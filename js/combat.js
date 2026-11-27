@@ -59,7 +59,7 @@ const tier = (team, k) => TT[team].tiers[k] || 0;
 const SIM_DT = 0.02;
 function startBattle(units, motion, side, seed = 1) {
   SIMRNG.seed(seed); for (const u of units) { if (!u.bench) { u.x = cellX(u.c); u.z = cellZ(u.r); u.mv = null; } }
-  Object.assign(B, {seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
+  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
   for (const team of [0, 1]) TT[team] = teamTiers(alive(team));
   for (const u of alive()) {
     const st = motion.st[u.id]; const mySide = u.team === 0 ? side : (side === 'A' ? 'N' : 'A');
@@ -203,8 +203,16 @@ function battleStep(dt) {
     } else { u.cd = Math.max(u.cd, .15); stepToward(u, t); }
   }
   const a0 = alive(0).length, a1 = alive(1).length;
-  if ((!a0 || !a1 || B.t > 48) && !B.over) { B.over = true; let win = a0 > 0 && !a1; if (B.t > 48 && a0 && a1) { const p = t => alive(t).reduce((s, u) => s + u.hp / u.maxHp, 0); win = p(0) >= p(1); B.timeout = true; } later(1.1, () => endBattle(win)); if (!a1 || !a0) { slowmo(.3, 1.2); } celebrate(win ? 0 : 1); }
+  if ((!a0 || !a1 || B.t > 48) && !B.over) { B.over = true; let win = a0 > 0 && !a1; if (B.t > 48 && a0 && a1) { const p = t => alive(t).reduce((s, u) => s + u.hp / u.maxHp, 0); win = p(0) >= p(1); B.timeout = true; } later(1.1, () => (B.onEnd || endBattle)(win)); if (!a1 || !a0) { slowmo(.3, 1.2); } celebrate(win ? 0 : 1); }
 }
+// a compact fingerprint of a finished battle: identical in the browser and the headless simulator
+function battleDigest(units) { const per = units.map(u => [u.id, u.team, u.star, u.dead ? 1 : 0, Math.round(u.hp), Math.round(B.stats[u.uid] || 0), u.casts]); const s = JSON.stringify(per) + ':' + B.t.toFixed(4);
+  let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
+// build the two sides exactly as the simulator does: team 1 is given in its own frame (rows 3–5) and mirrored
+function simUnits(a, b) { const units = [];
+  for (const x of a) { const u = makeUnit(x.id, x.star || 1, 0, x.c, x.r); u.bench = false; units.push(u); }
+  for (const x of b) { const r = x.r >= 3 ? 5 - x.r : x.r; const u = makeUnit(x.id, x.star || 1, 1, 6 - x.c, r); u.bench = false; units.push(u); }
+  return units; }
 // a projectile whose hit is resolved on simulation time; the visual (shoot) is cosmetic and optional
 function launch(o) { const a = o.from, b = o.to; const dist = Math.hypot(b[0] - a[0], b[2] - a[2]) || .1; const dur = o.dur || dist / (o.sp || 9); const hit = o.hit;
   if (hit) later(dur, hit); if (typeof shoot === 'function') shoot(Object.assign({}, o, {dur, hit: null})); }

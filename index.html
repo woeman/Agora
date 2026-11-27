@@ -271,7 +271,7 @@ body.m-title #top{display:none}
     // a quiet arena behind the title, so the canvas is never empty
     const m = MOTM.god; await prepArena(m); buildArena(m);
     showTitle(); requestAnimationFrame(frame);
-    window.__agora = {S, B, R, newRun, fight, buy, setSide, startShop, nextRound, rivalTeam, syncUnits, autoFill, motion};
+    window.__agora = {S, B, R, simBattleSync, newRun, fight, buy, setSide, startShop, nextRound, rivalTeam, syncUnits, autoFill, motion};
   };
   boot();
 }

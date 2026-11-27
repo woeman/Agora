@@ -116,6 +116,16 @@ function endBattle(win) {
 }
 function nextRound() { $('result').classList.remove('show'); if (S.rep <= 0 || S.round >= 9) { finalScreen(); return; } S.round++; startRound(); }
 
+// developer check: run one battle synchronously in the page, with every visual effect live, and return the
+// digest. tools/test.js compares it with the headless simulator to prove the two run the same battle.
+function simBattleSync({a, b, motion = 'god', side = 'A', seed = 1, maxT = 70, gold = 0}) {
+  const keep = {mode: S.mode, units: B.units, gold: S.gold, side: S.side}; S.mode = 'simcheck'; S.gold = gold; S.side = side; let done = null;
+  const units = simUnits(a, b); startBattle(units, MOTM[motion], side, seed); B.onEnd = w => { done = {win: w}; };
+  let guard = 0; while (!done && guard++ < maxT / SIM_DT) { if (B.cut) { const f = B.cut.fn; B.cut = null; f(); } battleStep(SIM_DT); }
+  const out = {win: done ? done.win : null, t: +B.t.toFixed(2), hash: battleDigest(units), rngCalls: SIMRNG.calls};
+  B.on = false; B.onEnd = null; B.units = keep.units; S.mode = keep.mode; S.gold = keep.gold; S.side = keep.side; resetFx(); return out;
+}
+
 // ---------------------------------------------------------------- saves & settings
 function saveRun() { try { localStorage.setItem('agora60-run', JSON.stringify({v: 1, round: S.round, gold: S.gold, rep: S.rep, wins: S.wins, army: S.army, shop: S.shop, motions: S.motions, side: S.side, record: S.record, seed: S.seed, streak: S.streak})); } catch (e) {} }
 function clearRun() { try { localStorage.removeItem('agora60-run'); } catch (e) {} }
