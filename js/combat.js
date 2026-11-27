@@ -160,7 +160,7 @@ function heal(u, amt, quiet) { if (u.dead || amt <= 0) return; if (B.rule === 'g
   if (!quiet || got > 30) { const [x, y, z] = wpos(u, .5); for (let i = 0; i < 5; i++) part({x: x + srr(-.25, .25), y: y + srr(-.3, .3), z, vy: srr(.8, 1.5), life: srr(.6, 1), col: '#a8ffb0', k: 'glow', s: srr(.05, .09)}); if (got >= 40 && !quiet) num(x, y + .2, z, '+' + Math.round(got), '#9cf5a4', {size: .72}); } }
 function shieldU(u, amt, t = 99) { if (u.dead) return; if (B.rule === 'god') amt *= 1.5; u.shield += amt; u.shieldT = Math.max(u.shieldT, t); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .7, col: '#cfe6ff', life: .45}); if (G.ok) light(u.x, 1, u.z + .3, '#bcd8ff', .8, 1.6, .5, {follow: u}); }
 function ko(u, src) {
-  if (u.dead) return; u.dead = true; u.hp = 0; sfx('ko'); shake(4); stopT(.07);
+  if (u.dead) return; u.dead = true; u.hp = 0; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
   if (figReady(u.id)) { u.dieT = 0; const col = FACTIONS[u.d.f].col; gfx({k: 'soul', x: u.x, y: (u.fy || 0) + .2, z: u.z, col: lighten(col, .3), r: .26, h: 1.5, life: 1.3, spin: 5}); gfx({k: 'wave', x: u.x, y: u.fy || 0, z: u.z, col, r: 1.5, life: .7}); const [x0, y0, z0] = wpos(u, .7); debris(x0, y0, z0, col, 10, 2.6, {glow: .8}); burst(x0, y0, z0, col, 22, 3); sparks(x0, y0, z0, '#ffffff', 10, 5); light(x0, y0, z0, col, 2.4, 3.2, .6); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 1.4, col, life: .6, w: .08}); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .9, w: .35}); }
   else shatter(u);
   const [x, y, z] = wpos(u, 1.1); fxAdd({k: 'text', x, y, z, txt: 'persuaded', col: '#e8dcc8', life: 1.1, small: true});
@@ -273,5 +273,5 @@ function doCast(u, forced, quick) {
 }
 function castFx(u) { const col = FACTIONS[u.d.f].col; fxAdd({k: 'circle', x: u.x, z: u.z, h: u.fy || 0, r: .62, col, life: .8, n: 5, step: 2, spin: 2}); const [x, y, z] = wpos(u, .6);
   for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; part({x: x + Math.cos(a) * .4, y: y - .5, z: z + Math.sin(a) * .4, vy: srr(1.5, 2.8), life: srr(.4, .7), col, k: 'spark', s: .025, drag: 1}); }
-  part({x, y: y + .2, z, life: .35, col, k: 'flare', s: .9}); sfx('cast', u.d.f);
+  part({x, y: y + .2, z, life: .35, col, k: 'flare', s: .9}); sfx('cast', u.d.f); arenaEvent('cast', {u});
   if (G.ok) { light(x, y + .3, z, col, 1.6, 3.2, .7); const b = u.fy || 0; gfx({k: 'helix', x: u.x, y: b, z: u.z, col, r: .4, h: 1.9, life: .85, follow: u}); gfx({k: 'helix', x: u.x, y: b, z: u.z, col, r: .3, h: 1.6, life: .75, rev: 1, spin: 6, follow: u, a: .6}); gfx({k: 'wave', x: u.x, y: b, z: u.z, col, r: .95, life: .5}); } }

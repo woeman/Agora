@@ -69,12 +69,12 @@ function showInfo(u, soft) {
     ${own ? `<button id="bSell" type="button">Sell for ${d.c * 3 ** (star - 1)} obol${d.c * 3 ** (star - 1) > 1 ? 's' : ''} <kbd>E</kbd></button>` : ''}`;
   el.classList.add('show'); el.classList.toggle('own', !!own); if (G.ok) fvAttach(el.querySelector('.fvh'), d.id, {star}); const bs = $('bSell'); if (bs) bs.onclick = () => sellArmy(u.ref);
 }
-function syncToggles() { $('bSound').textContent = S.sound ? 'Sound on' : 'Muted'; $('bSound').setAttribute('aria-pressed', S.sound); $('tCut').checked = S.cutins; $('tSound').checked = S.sound; }
+function syncToggles() { $('bSound').textContent = S.sound ? 'Sound on' : 'Muted'; $('bSound').setAttribute('aria-pressed', S.sound); }
 
 // ---------------------------------------------------------------- banner (the motion is read)
 function showBanner(m) {
   const el = $('banner'); const ex = Object.entries(m.st); const ayes = ex.filter(e => e[1][0] === 'A').map(e => CHM[e[0]].short), noes = ex.filter(e => e[1][0] === 'N').map(e => CHM[e[0]].short);
-  el.innerHTML = `<div class="bi"><div class="lbl">Debate ${ROMAN[S.round]} of X</div><div class="tm">The motion before the floor</div><h1>${esc(m.q)}</h1>
+  el.innerHTML = `<div class="bi"><div class="lbl">Debate ${ROMAN[S.round]} of X</div><div class="tm">${typeof arenaOf === 'function' ? 'The motion before ' + esc(arenaOf(m).name.replace(/^The /, 'the ')) : 'The motion before the floor'}</div><h1>${esc(m.q)}</h1>
     <div class="cols"><div class="aye"><b>${esc(m.aye)}</b><span>${ayes.map(esc).join(' · ')}</span></div><div class="no"><b>${esc(m.no)}</b><span>${noes.map(esc).join(' · ')}</span></div></div>
     <p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p><p class="go">Click to take your places</p></div>`;
   el.classList.add('show'); el.onclick = () => { unlock(); hideBanner(); };
@@ -85,7 +85,7 @@ function hideBanner() { const el = $('banner'); if (!el.classList.contains('show
 // ---------------------------------------------------------------- battle HUD, subtitles, cut-ins
 function updateHud() { if (!updateHud.n || R.t - updateHud.n > .2) { updateHud.n = R.t; const a = alive(0).length, b = alive(1).length; $('hud').innerHTML = `<span class="you">${sideName(S.side)} · you <b>${a}</b></span><span class="tm">${Math.max(0, Math.ceil(48 - B.t))}</span><span class="them"><b>${b}</b> rivals · ${sideName(S.side === 'A' ? 'N' : 'A')}</span><span class="rl">${esc(B.motion.rule.name)}${B.rule === 'history' && B.esc ? ' · +' + B.esc * 15 + '%' : ''}</span>`; } }
 function showVs(m) { const el = $('vs'); const mine = S.side, theirs = S.side === 'A' ? 'N' : 'A';
-  el.innerHTML = `<div class="vi"><div class="sides"><div class="${mine === 'A' ? 'a' : 'n'}">${sideName(mine)}<span class="you">you</span></div><i>against</i><div class="${theirs === 'A' ? 'a' : 'n'}">${sideName(theirs)}<span class="them">rivals</span></div></div><div class="q">${esc(m.q)}</div></div>`;
+  el.innerHTML = `<div class="vi"><div class="sides"><div class="${mine === 'A' ? 'a' : 'n'}">${sideName(mine)}<span class="you">you</span></div><i>against</i><div class="${theirs === 'A' ? 'a' : 'n'}">${sideName(theirs)}<span class="them">rivals</span></div></div><div class="q">${esc(m.q)}</div>${typeof arenaOf === 'function' && ARENAS[m.id] ? `<div class="ar">${esc(arenaOf(m).name)}</div>` : ''}</div>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(showVs.h); showVs.h = setTimeout(() => el.classList.remove('on'), 1950); }
 function speak(u, st) {
   const el = $('subs'); const d = document.createElement('div'); d.className = 'sub ' + (st[0] === 'A' ? 'aye' : 'no') + (u.team ? ' rival' : '');
@@ -93,7 +93,7 @@ function speak(u, st) {
   el.appendChild(d); while (el.children.length > 2) el.removeChild(el.firstChild); setTimeout(() => d.classList.add('out'), 4200); setTimeout(() => d.remove(), 5000);
   if (B.said) B.said.push(u.id);
 }
-function wantCut(u) { if (!S.cutins || RM || u.cutDone || u.lastWords) return false; if (B.t - B.lastCut < 3.2 || B.cutsUsed >= 5) return false;
+function wantCut(u) { const cf = CINE[CFG.cinematics] || CINE.normal; if (!cf.max || RM || u.cutDone || u.lastWords) return false; if (B.t - B.lastCut < cf.gap || B.cutsUsed >= cf.max) return false;
   const ok = u.team === 0 ? (u.d.c >= 4 || u.star >= 2) : (u.d.c >= 5 || u.star >= 3); if (ok) { u.cutDone = true; B.cutsUsed++; B.lastCut = B.t; } return ok; }
 function cutin(u) {
   const el = $('cutin'), d = u.d, F = FACTIONS[d.f], meta = ART_META[d.id]; const st = B.motion.st[d.id];
@@ -167,14 +167,14 @@ function renderCodex() {
 }
 function initUI() {
   $('bRefresh').onclick = () => { unlock(); refresh(); }; $('bFight').onclick = () => { unlock(); fight(); };
-  $('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : 1; settingsSave(); ui(); };
+  $('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 4 : 1; settingsSave(); ui(); };
   $('bSound').onclick = () => { unlock(); setSound(!S.sound); };
   $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex();
   $('cxClose').onclick = closeCodex; $('codex').onclick = e => { if (e.target.id === 'codex') closeCodex(); };
   for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');
-  $('tCut').onchange = e => { S.cutins = e.target.checked; settingsSave(); }; $('tSound').onchange = e => { unlock(); setSound(e.target.checked); };
+  $('mSettings').onclick = () => openSettings(); initSettings();
   $('mTitle').onclick = () => { $('menu').classList.remove('show'); showTitle(); };
   $('mAbandon').onclick = () => { $('menu').classList.remove('show'); clearRun(); showTitle(); };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && e.target.id !== 'bMenu') $('menu').classList.remove('show'); });

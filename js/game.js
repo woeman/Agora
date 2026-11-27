@@ -10,7 +10,7 @@ const motion = () => MOTM[S.motions[S.round]];
 function newRun() {
   clearRun(); const seed = (Date.now() % 1e9) | 0; const r = srng(seed);
   const order = shuffle(MOTIONS.map(m => m.id), r).slice(0, 10);
-  Object.assign(S, {round: 0, gold: START_GOLD, rep: 20, wins: 0, army: [], shop: [], sel: null, motions: order, side: 'A', record: [], seed, streak: 0, sideSet: false});
+  Object.assign(S, {round: 0, gold: START_GOLD, rep: 20, wins: 0, army: [], shop: [], sel: null, motions: order, side: 'A', record: [], seed, streak: 0, sideSet: false, attempt: 0});
   hideTitle(); startRound();
 }
 async function startRound() {
@@ -127,13 +127,11 @@ function simBattleSync({a, b, motion = 'god', side = 'A', seed = 1, maxT = 70, g
 }
 
 // ---------------------------------------------------------------- saves & settings
-function saveRun() { try { localStorage.setItem('agora60-run', JSON.stringify({v: 1, round: S.round, gold: S.gold, rep: S.rep, wins: S.wins, army: S.army, shop: S.shop, motions: S.motions, side: S.side, record: S.record, seed: S.seed, streak: S.streak})); } catch (e) {} }
-function clearRun() { try { localStorage.removeItem('agora60-run'); } catch (e) {} }
-function loadRun() { try { const r = JSON.parse(localStorage.getItem('agora60-run') || 'null'); if (r && r.v === 1 && Array.isArray(r.army) && r.army.every(a => CHM[a.id]) && r.motions.every(id => MOTM[id])) return r; } catch (e) {} return null; }
-async function continueRun() { const r = loadRun(); if (!r) { newRun(); return; } Object.assign(S, {round: r.round, gold: r.gold, rep: r.rep, wins: r.wins, army: r.army, motions: r.motions, side: r.side, record: r.record || [], seed: r.seed, streak: r.streak || 0, sel: null});
+function saveRun() { store.set('run', {v: RUN_VERSION, round: S.round, gold: S.gold, rep: S.rep, wins: S.wins, army: S.army, shop: S.shop, motions: S.motions, side: S.side, record: S.record, seed: S.seed, streak: S.streak, attempt: S.attempt || 0, lvl: S.lvl, xp: S.xp, locked: S.locked}); }
+function clearRun() { store.del('run'); }
+function loadRun() { const r = migrateRun(store.get('run')); return validRun(r, CHM, MOTM) ? r : null; }
+async function continueRun() { const r = loadRun(); if (!r) { newRun(); return; } Object.assign(S, {round: r.round, gold: r.gold, rep: r.rep, wins: r.wins, army: r.army, motions: r.motions, side: r.side, record: r.record || [], seed: r.seed, streak: r.streak || 0, attempt: r.attempt || 0, sel: null});
   hideTitle(); const m = motion(); S.mode = 'intro'; await prepArena(m); buildArena(m); preloadSplash(m); S.shop = r.shop && r.shop.length ? r.shop : rollShop(); syncUnits(); layoutView(true); ui(); showBanner(m); music('shop'); }
-function settingsLoad() { try { const s = JSON.parse(localStorage.getItem('agora60-settings') || '{}'); if ('sound' in s) S.sound = !!s.sound; if ('cutins' in s) S.cutins = !!s.cutins; if ('speed' in s) S.speed = s.speed === 2 ? 2 : 1; } catch (e) {} }
-function settingsSave() { try { localStorage.setItem('agora60-settings', JSON.stringify({sound: S.sound, cutins: S.cutins, speed: S.speed})); } catch (e) {} }
 
 // ---------------------------------------------------------------- view framing
 const SHOPBOX = [[-3.9, 0, -3.5], [3.9, 0, -3.5], [-4.5, -.6, 4.7], [4.5, -.6, 4.7], [-3, 1.55, -3], [3, 1.55, -3]];
@@ -256,11 +254,13 @@ function render() {
   const A = R.arena; if (!A) { if (G.ok) G.gl.clear(G.gl.COLOR_BUFFER_BIT); return; }
   const v = R.view; const px = ((v.ox + v.s * R.W / 2) - R.W / 2) * .06 + Math.sin(R.t * .05) * 6, py = ((v.oy + v.s * R.H / 2) - R.H / 2) * .06;
   g.drawImage(A.bg, -R.W * .04 + px, -R.H * .04 + py, R.W * 1.08, R.H * 1.08);
-  drawRays(g);
+  arenaBack(g, A, px, py);
+  if (!(A.ar && A.ar.bespoke)) drawRays(g);
   const sk = R.shake; R.shakeX = sk ? rr(-sk, sk) : 0; R.shakeY = sk ? rr(-sk, sk) * .7 : 0;
   const p1 = 1 + R.punch, s = v.s * p1, ox = (v.ox - R.W / 2) * p1 + R.W / 2 + R.shakeX, oy = (v.oy - R.H / 2) * p1 + R.H / 2 + R.shakeY;
   const wt = c => c.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
-  wt(g); g.imageSmoothingQuality = 'high'; g.drawImage(A.floor, 0, 0, R.W, R.H);
+  wt(g); g.imageSmoothingQuality = 'high'; if (A.arch) { const M = A.archM; g.drawImage(A.arch, M.x, M.y, M.w, M.h); } g.drawImage(A.floor, 0, 0, R.W, R.H);
+  arenaMid(g, A);
   drawBraziers(g);
   if (S.mode === 'shop' || S.mode === 'intro') drawPlanning(g);
   bloomed(g, wt, c => drawFx(c, 'ground'), .7);
@@ -273,6 +273,7 @@ function render() {
   wt(t); drawWeather(t); for (const u of list) drawBars(t, u);
   t.setTransform(dpr, 0, 0, dpr, 0, 0); drawNums(t);
   for (let i = R.flashes.length - 1; i >= 0; i--) { const f = R.flashes[i]; const a = f.a * (1 - f.t / f.life); t.globalCompositeOperation = 'lighter'; t.fillStyle = rgba(f.col, a); t.fillRect(0, 0, R.W, R.H); t.globalCompositeOperation = 'source-over'; }
+  t.setTransform(dpr, 0, 0, dpr, 0, 0); arenaFront(t, A);
   const vg = t.createRadialGradient(R.W / 2, R.H * .5, Math.min(R.W, R.H) * .4, R.W / 2, R.H * .5, Math.max(R.W, R.H) * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); t.fillStyle = vg; t.fillRect(0, 0, R.W, R.H);
 }
 // draw a layer of effects offscreen, then add a soft glow of it (a cheap bloom from downsampled copies)
@@ -281,7 +282,7 @@ function bloomed(dst, wt, draw, k, clear) {
   const W = dst.canvas.width, H = dst.canvas.height;
   if (BL.w !== W || BL.h !== H) { BL.w = W; BL.h = H; for (const [n, d] of [['a', 1], ['b', 2], ['c', 4], ['d', 8], ['e', 16]]) { const c = BL[n] || document.createElement('canvas'); c.width = Math.max(1, Math.round(W / d)); c.height = Math.max(1, Math.round(H / d)); BL[n] = c; BL[n + 'g'] = c.getContext('2d'); } }
   const a = BL.ag; a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-over'; a.globalAlpha = 1; a.clearRect(0, 0, W, H); wt(a); draw(a); a.setTransform(1, 0, 0, 1, 0, 0);
-  if (!FX.length && !PT.length && !PJ.length) { dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0); dst.drawImage(BL.a, 0, 0); dst.restore(); return; }
+  if ((!FX.length && !PT.length && !PJ.length) || !Q().bloom) { dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0); dst.drawImage(BL.a, 0, 0); dst.restore(); return; }
   let prev = BL.a; for (const n of ['b', 'c', 'd', 'e']) { const c = BL[n], g = BL[n + 'g']; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = true; g.drawImage(prev, 0, 0, c.width, c.height); prev = c;
     if (n === 'd' && clear) { // only light should glow: dark smoke must not add opacity to a see-through layer
       const im = g.getImageData(0, 0, c.width, c.height), D = im.data; for (let i = 0; i < D.length; i += 4) { const m = Math.max(D[i], D[i + 1], D[i + 2]); if (m < 10) { D[i + 3] = 0; continue; } const f = 255 / m; D[i + 3] = D[i + 3] * m / 255; D[i] = Math.min(255, D[i] * f); D[i + 1] = Math.min(255, D[i + 1] * f); D[i + 2] = Math.min(255, D[i + 2] * f); } g.putImageData(im, 0, 0); } }
@@ -315,7 +316,7 @@ function frame(ts) {
     B.acc = (B.acc || 0) + simdt; let n = 0; while (B.acc >= SIM_DT && n++ < 40) { B.acc -= SIM_DT; battleStep(SIM_DT); }
     stepProj(sdt); updateHud();
   }
-  animUnits(dt, sdt); stepParts(sdt); stepFx(sdt); stepNums(dt); stepWeather(dt); if (G.ok) { stepGL(sdt); fvRender(dt); }
+  arenaStep(dt); animUnits(dt, sdt); stepParts(sdt); stepFx(sdt); stepNums(dt); stepWeather(dt); if (G.ok) { stepGL(sdt); fvRender(dt); }
   R.shake = Math.max(0, R.shake - dt * 22); R.punch = Math.max(0, R.punch - dt * .2);
   for (let i = R.flashes.length - 1; i >= 0; i--) { R.flashes[i].t += dt; if (R.flashes[i].t >= R.flashes[i].life) R.flashes.splice(i, 1); }
   const k = Math.min(1, dt * (S.mode === 'battle' ? 1.7 : 5)); R.view.s = lerp(R.view.s, R.tv.s, k); R.view.ox = lerp(R.view.ox, R.tv.ox, k); R.view.oy = lerp(R.view.oy, R.tv.oy, k);

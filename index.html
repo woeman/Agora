@@ -206,6 +206,26 @@ body.m-title #top{display:none}
   .cxc{grid-template-columns:1fr}.det{position:static}.fl{grid-template-columns:repeat(3,minmax(0,1fr))}.mo .mcols,.minutes .mcols,.bi .cols{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.sl.on{animation:none}#banner .bi h1{animation:none}}
+
+/* ---- design tokens (Phase I) ---- */
+:root{--f-display:'Cinzel',Georgia,serif;--f-body:'Cormorant Garamond',Georgia,serif;--sp1:4px;--sp2:8px;--sp3:14px;--sp4:22px;--r1:3px;--r2:6px;--bronze:#b98a4a;--parch:#efe0c0;--blood:#b3263a;--azure:#4fc3ff;--ease:cubic-bezier(.2,.8,.2,1);--motion:1}
+.orn{position:relative}.orn::before,.orn::after{content:'';position:absolute;left:12px;right:12px;height:1px;background:linear-gradient(90deg,transparent,var(--gold) 20%,var(--gold2) 50%,var(--gold) 80%,transparent);opacity:.55;pointer-events:none}.orn::before{top:5px}.orn::after{bottom:5px}
+#settings{position:fixed;inset:0;z-index:65;display:none;place-items:center;background:rgba(3,2,5,.72)}#settings.show{display:grid}
+#settings .sbox{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;padding:var(--sp4);-webkit-user-select:text;user-select:text}
+#settings .shd{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp2)}#settings h2{margin:0;font:600 24px var(--f-display);color:var(--gold2);letter-spacing:.06em}
+#settings h4{margin:var(--sp3) 0 var(--sp2);font:600 13px var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+#settings button{font:inherit;color:var(--ink);background:rgba(255,240,210,.05);border:1px solid var(--line);border-radius:var(--r1);padding:5px 12px;cursor:pointer}#settings button:hover{border-color:var(--gold);color:var(--gold2)}
+#settings .stabs{display:flex;flex-wrap:wrap;gap:var(--sp1);border-bottom:1px solid var(--line);padding-bottom:var(--sp2)}#settings .stabs .on{background:rgba(226,183,102,.18);border-color:var(--gold);color:var(--gold2)}
+#settings .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r1);overflow:hidden}#settings .seg button{border:0;border-radius:0;border-right:1px solid var(--line)}#settings .seg button:last-child{border-right:0}#settings .seg [aria-checked=true]{background:rgba(226,183,102,.24);color:var(--gold2)}
+#settings .sl{display:grid;grid-template-columns:90px 1fr 34px;align-items:center;gap:var(--sp2);margin:var(--sp2) 0}#settings .sl b{font-weight:600;text-align:right;color:var(--gold2)}#settings input[type=range]{accent-color:var(--gold)}
+#settings .ck{display:flex;gap:var(--sp2);align-items:flex-start;margin:var(--sp2) 0;cursor:pointer}#settings .ck input{accent-color:var(--gold);margin-top:5px}#settings .ck small{display:block;color:var(--dim);font-size:14px}
+#settings .note{color:var(--dim);font-size:15px;margin:var(--sp2) 0}#settings .row{display:flex;gap:var(--sp2);flex-wrap:wrap}
+#settings .filebtn{border:1px solid var(--line);border-radius:var(--r1);padding:5px 12px;cursor:pointer}#settings .filebtn input{display:none}#settings .filebtn:hover{border-color:var(--gold)}
+#arenacard{position:fixed;left:50%;top:21%;transform:translate(-50%,0);z-index:40;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s var(--ease),transform .9s var(--ease)}#arenacard.show{opacity:1;transform:translate(-50%,-6px)}
+#arenacard .an{font:600 30px var(--f-display);letter-spacing:.12em;color:var(--gold2);text-shadow:0 2px 18px rgba(0,0,0,.9),0 0 30px rgba(226,183,102,.35)}#arenacard .as{font:italic 18px var(--f-body);color:var(--ink);text-shadow:0 2px 10px #000;margin-top:2px}
+#arenacard .an::before,#arenacard .an::after{content:'';display:inline-block;width:60px;height:1px;margin:0 14px;vertical-align:middle;background:linear-gradient(90deg,transparent,var(--gold))}#arenacard .an::after{transform:scaleX(-1)}
+#vs .ar{margin-top:6px;font:600 14px var(--f-display);letter-spacing:.22em;text-transform:uppercase;color:var(--gold);opacity:.85}
+body.rm #arenacard{transition:opacity .2s}
 </style>
 </head>
 <body class="m-title">
@@ -218,7 +238,7 @@ body.m-title #top{display:none}
   <div class="stats"><span id="gold"></span><span id="rep"></span></div>
   <div class="tb"><button id="bCodex" type="button">Codex</button><button id="bSpeed" type="button">1×</button><button id="bSound" type="button" aria-pressed="true">Sound on</button><button id="bMenu" type="button" aria-label="Menu">☰</button></div>
 </header>
-<div id="menu" class="pan"><label><input type="checkbox" id="tSound"> Sound and music</label><label><input type="checkbox" id="tCut"> Splash-art cut-ins</label><button id="mTitle" type="button">Back to the title</button><button id="mAbandon" type="button">Abandon this session</button></div>
+<div id="menu" class="pan"><button id="mSettings" type="button">Settings</button><button id="mTitle" type="button">Back to the title</button><button id="mAbandon" type="button">Abandon this session</button></div>
 <aside id="traits" class="pan"></aside>
 <aside id="side" class="pan"></aside>
 <section id="shop" class="pan" aria-label="The crowd">
@@ -246,13 +266,16 @@ body.m-title #top{display:none}
   <p class="fine">Drag champions from the bench onto your half of the floor. Three copies make a ★★.</p>
 </div></div>
 <div id="codex"><div class="cxp pan"><div class="cxh"><h2>Codex</h2><div class="tabs"><button type="button" data-tab="champions">Champions</button><button type="button" data-tab="motions">Motions</button><button type="button" data-tab="synergies">Factions &amp; roles</button></div><button id="cxClose" type="button">Close</button></div><div id="cxBody"></div></div></div>
-<div id="toast" role="status"></div>
+<div id="settings" class="modal" role="dialog" aria-label="Settings"><div class="sbox pan orn"><div class="shd"><h2>Settings</h2><button type="button" class="sclose">Close</button></div><nav class="stabs"></nav><div class="sbody"></div></div></div>
+<div id="toast" role="status"></div><div id="arenacard" aria-live="polite"><div class="an"></div><div class="as"></div></div>
 <script src="js/util.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/data.js"></script>
 <script src="js/content/entanglements.js"></script>
+<script src="js/assets.js"></script>
 <script src="js/render.js"></script>
+<script src="js/arenas.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/figurine.js"></script>
 <script src="js/figspecs.js"></script>
@@ -260,6 +283,8 @@ body.m-title #top{display:none}
 <script src="js/combat.js"></script>
 <script src="js/abilities.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/save.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script>
@@ -268,11 +293,11 @@ body.m-title #top{display:none}
   initCanvas(); try { glInit(); } catch (e) { console.warn(e); G.ok = false; } if (G.ok) { figHeadsLoad(); figPrebuild(CH.map(c => c.id)); } initInput(); initUI();
   const boot = async () => {
     try { await Promise.race([document.fonts.load('700 20px Cinzel'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-    TOK.clear();
+    TOK.clear(); await assetsInit();
     // a quiet arena behind the title, so the canvas is never empty
-    const m = MOTM.god; await prepArena(m); buildArena(m);
+    const m = MOTM.state; await prepArena(m); buildArena(m);
     showTitle(); requestAnimationFrame(frame);
-    window.__agora = {S, B, R, simBattleSync, newRun, fight, buy, setSide, startShop, nextRound, rivalTeam, syncUnits, autoFill, motion};
+    window.__agora = {S, B, R, simBattleSync, restartRound: startRound, newRun, fight, buy, setSide, startShop, nextRound, rivalTeam, syncUnits, autoFill, motion};
   };
   boot();
 }

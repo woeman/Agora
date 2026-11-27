@@ -3,11 +3,11 @@
 const AU={ctx:null,buf:{},loading:false,ready:false,mus:null,state:'',duck:1};
 function unlock(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
  try{const C=window.AudioContext||window.webkitAudioContext;AU.ctx=new C();}catch(e){return;}
- const a=AU.ctx;AU.master=a.createGain();AU.master.gain.value=S.sound?.9:0;
+ const a=AU.ctx;AU.master=a.createGain();AU.master.gain.value=S.sound?CFG.master:0;
  const comp=a.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3.5;comp.attack.value=.005;comp.release.value=.25;AU.master.connect(comp);comp.connect(a.destination);
  AU.rev=a.createConvolver();AU.rev.buffer=impulse(3.6,2.6);AU.revOut=a.createGain();AU.revOut.gain.value=.55;AU.rev.connect(AU.revOut);AU.revOut.connect(AU.master);
- AU.music=a.createGain();AU.music.gain.value=.55;AU.music.connect(AU.master);AU.musicRev=a.createGain();AU.musicRev.gain.value=.6;AU.music.connect(AU.musicRev);AU.musicRev.connect(AU.rev);
- AU.fx=a.createGain();AU.fx.gain.value=.8;AU.fx.connect(AU.master);AU.fxRev=a.createGain();AU.fxRev.gain.value=.3;AU.fx.connect(AU.fxRev);AU.fxRev.connect(AU.rev);
+ AU.music=a.createGain();AU.music.gain.value=CFG.music;AU.music.connect(AU.master);AU.musicRev=a.createGain();AU.musicRev.gain.value=.6;AU.music.connect(AU.musicRev);AU.musicRev.connect(AU.rev);
+ AU.fx=a.createGain();AU.fx.gain.value=CFG.sfx;AU.fx.connect(AU.master);AU.fxRev=a.createGain();AU.fxRev.gain.value=.3;AU.fx.connect(AU.fxRev);AU.fxRev.connect(AU.rev);
  loadSamples();ambience();if(AU.pending){music(...AU.pending);AU.pending=null;}}
 function impulse(sec,decay){const a=AU.ctx,len=Math.floor(a.sampleRate*sec),b=a.createBuffer(2,len,a.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++){const t=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-t,decay)*(t<.01?t/.01:1);}}return b;}
 async function loadSamples(){if(AU.loading)return;AU.loading=true;
@@ -17,7 +17,7 @@ async function loadSamples(){if(AU.loading)return;AU.loading=true;
    try{const b=await AU.ctx.decodeAudioData(u8.buffer);arr.push({m:+k,b});}catch(e){}}
   arr.sort((a,b)=>a.m-b.m);if(arr.length)AU.buf[inst]=arr;}catch(e){}}
  AU.ready=true;}
-function setSound(on){S.sound=on;if(AU.master)AU.master.gain.setTargetAtTime(on?.9:0,AU.ctx.currentTime,.05);settingsSave();syncToggles();}
+function setSound(on){S.sound=on;CFG.sound=on;if(AU.master)AU.master.gain.setTargetAtTime(on?CFG.master:0,AU.ctx.currentTime,.05);settingsSave();syncToggles();}
 // play a sampled note; falls back to a synth voice when the sample is missing
 function note(inst,m,when,dur,vel=.6,o={}){const a=AU.ctx;if(!a)return;const set=AU.buf[inst];const t=Math.max(a.currentTime,when);const out=o.bus||AU.music;
  const g=a.createGain();const att=o.att||.008,rel=o.rel||.4;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel,t+att);

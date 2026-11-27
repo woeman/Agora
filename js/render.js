@@ -35,7 +35,7 @@ function initCanvas() {
   addEventListener('resize', () => { clearTimeout(R.rt); R.rt = setTimeout(() => resize(), 140); });
 }
 function resize(first) {
-  const W = innerWidth, H = innerHeight; let dpr = Math.min(2, devicePixelRatio || 1);
+  const W = innerWidth, H = innerHeight; let dpr = Math.min(typeof Q === 'function' ? Q().dpr : 2, devicePixelRatio || 1);
   if (W * H * dpr * dpr > 4.6e6) dpr = Math.sqrt(4.6e6 / (W * H));
   R.W = W; R.H = H; R.dpr = dpr; R.cv.width = R.cv2.width = Math.round(W * dpr); R.cv.height = R.cv2.height = Math.round(H * dpr); if (typeof glResize === 'function') glResize();
   fitCamera(); if (R.arena) buildArena(R.arena.m, true);
@@ -143,7 +143,8 @@ function buildArena(m, keep) {
   const [bc, bg] = mkc(W * dpr * 1.08, H * dpr * 1.08); bg.scale(dpr * 1.08, dpr * 1.08);
   bg.fillStyle = '#07060a'; bg.fillRect(0, 0, W, H);
   const sp = IMG['sp_' + m.art], meta = ART_META[m.art];
-  if (sp) {
+  const painted = typeof arenaBuild === 'function' && arenaBuild(A, m); // a bespoke or painted arena replaces the splash backdrop
+  if (sp && !painted) {
     const s = Math.max(W / sp.width, H * 1.05 / sp.height) * 1.02; const w = sp.width * s, h = sp.height * s;
     let x = W * .5 - meta.fx * w, y = H * .13 - meta.fy * h; x = clamp(x, W - w, 0); y = clamp(y, H - h, 0);
     // soft focus: draw small then large
@@ -155,13 +156,13 @@ function buildArena(m, keep) {
   let gr = bg.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(6,5,10,.18)'); gr.addColorStop(.45, 'rgba(6,5,10,.5)'); gr.addColorStop(1, 'rgba(4,3,6,.92)'); bg.fillStyle = gr; bg.fillRect(0, 0, W, H);
   bg.globalCompositeOperation = 'soft-light'; bg.fillStyle = rgba(m.light, .35); bg.fillRect(0, 0, W, H); bg.globalCompositeOperation = 'source-over';
   gr = bg.createRadialGradient(W / 2, H * .45, Math.min(W, H) * .2, W / 2, H * .5, Math.max(W, H) * .78); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.75)'); bg.fillStyle = gr; bg.fillRect(0, 0, W, H);
-  A.bg = bc;
+  if (!painted) { A.bg = bc; A.arch = null; }
   // world layer (base coords)
   const cs = clamp(Math.sqrt(7e6 / (W * H * dpr * dpr)), 1, 1.4); A.cs = cs; const [fc, fg] = mkc(W * dpr * cs, H * dpr * cs); fg.scale(dpr * cs, dpr * cs);
   const FL = FLOORS[m.floor];
   // shadow pit under the dais
-  const pc = proj(0, -.5, .5); gr = fg.createRadialGradient(pc[0], pc[1], 0, pc[0], pc[1], pc[2] * 7.5); gr.addColorStop(0, rgba(FL.fog, .95)); gr.addColorStop(.6, rgba(FL.fog, .7)); gr.addColorStop(1, rgba(FL.fog, 0)); fg.fillStyle = gr; fg.fillRect(0, 0, W, H);
-  drawColumns(fg, m, FL);
+  const pc = proj(0, -.5, .5); const bes = A.ar && A.ar.bespoke; gr = fg.createRadialGradient(pc[0], pc[1], 0, pc[0], pc[1], pc[2] * (bes ? 5.2 : 7.5)); gr.addColorStop(0, rgba(FL.fog, bes ? .8 : .95)); gr.addColorStop(.6, rgba(FL.fog, bes ? .35 : .7)); gr.addColorStop(1, rgba(FL.fog, 0)); fg.fillStyle = gr; fg.fillRect(0, 0, W, H);
+  if (!(A.ar && A.ar.bespoke)) drawColumns(fg, m, FL);
   // dais top
   const tex = IMG['fl_' + m.floor], btex = IMG['bn_' + m.floor];
   if (tex) mode7(fg, tex, -4.1, 4.1, -3.5, 3.5, 0, dpr * cs);

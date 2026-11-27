@@ -11,7 +11,7 @@ function smokeSpr() { let s = SPR.get('smoke'); if (s) return s; const [c, g] = 
 function flareSpr(col) { let s = SPR.get('f' + col); if (s) return s; const [c, g] = mkc(128, 128); g.translate(64, 64); g.globalCompositeOperation = 'lighter'; for (const [w, h] of [[64, 3], [3, 64], [40, 2], [2, 40]]) { const gr = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h)); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.3, rgba(col, .5)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.save(); if (w === 40 || h === 40) g.rotate(Math.PI / 4); g.fillRect(-w, -h, w * 2, h * 2); g.restore(); } g.drawImage(glowSpr(col), -24, -24, 48, 48); SPR.set('f' + col, c); return c; }
 
 // ---------------------------------------------------------------- particles
-function part(o) { if (PT.length > 1500) PT.splice(0, PT.length - 1500); const p = Object.assign({x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, life: .6, t: 0, s: .08, s1: null, col: '#ffffff', a: 1, k: 'glow', add: true, rot: 0, vr: 0}, o); PT.push(p); return p; }
+function part(o) { const cap = typeof Q === 'function' ? Q().particles : 1500; if (PT.length > cap) PT.splice(0, PT.length - cap); const p = Object.assign({x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, life: .6, t: 0, s: .08, s1: null, col: '#ffffff', a: 1, k: 'glow', add: true, rot: 0, vr: 0}, o); PT.push(p); return p; }
 function burst(x, y, z, col, n = 12, sp = 2.2, o = {}) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, e = rr(-.2, 1), v = sp * rr(.35, 1); part(Object.assign({x, y, z, vx: Math.cos(a) * v, vy: e * v * .8 + .6, vz: Math.sin(a) * v, g: -5, drag: 2.2, life: rr(.35, .8), col, k: rnd() < .55 ? 'spark' : 'glow', s: rr(.03, .07)}, o)); } }
 function sparks(x, y, z, col, n = 10, sp = 4, o = {}) { for (let i = 0; i < n; i++) { const a = rnd() * TAU; part(Object.assign({x, y, z, vx: Math.cos(a) * sp * rr(.4, 1), vy: rr(.5, 2.5), vz: Math.sin(a) * sp * rr(.4, 1), g: -9, drag: 1.5, life: rr(.25, .55), col, k: 'spark', s: rr(.02, .04)}, o)); } }
 function dirSparks(x, y, z, dx, dz, col, n = 10, sp = 5) { for (let i = 0; i < n; i++) { const a = Math.atan2(dz, dx) + rr(-.7, .7), v = sp * rr(.4, 1); part({x, y, z, vx: Math.cos(a) * v, vy: rr(.3, 2.2), vz: Math.sin(a) * v, g: -9, drag: 1.4, life: rr(.2, .45), col, k: 'spark', s: rr(.02, .04)}); } }
@@ -247,9 +247,9 @@ function drawNums(g) {
 }
 
 // ---------------------------------------------------------------- screen effects
-function shake(a) { if (!RM) R.shake = Math.max(R.shake, a); }
-function flash(col, a = .35, life = .25) { if (RM) a *= .4; R.flashes.push({col, a, t: 0, life}); }
-function punch(a = .03) { if (!RM) R.punch = Math.max(R.punch, a); }
+function shake(a) { if (!RM) R.shake = Math.max(R.shake, a * (typeof CFG !== 'undefined' ? CFG.intensity : 1)); }
+function flash(col, a = .35, life = .25) { if (RM) a *= .4; if (typeof CFG !== 'undefined') a *= .35 + .65 * CFG.intensity; R.flashes.push({col, a, t: 0, life}); }
+function punch(a = .03) { if (!RM) R.punch = Math.max(R.punch, a * (typeof CFG !== 'undefined' ? CFG.intensity : 1)); }
 
 // ---------------------------------------------------------------- weather & atmosphere
 function initWeather(m) { WX.length = 0; const n = {rain: 140, ash: 60, embers: 50, petals: 34, motes: 46, gold: 50, stars: 40}[m.weather] || 30; for (let i = 0; i < n; i++) WX.push(newW(m.weather, true)); }
