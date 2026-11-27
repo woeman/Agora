@@ -1,0 +1,37 @@
+# Licensing and provenance
+
+## Code
+
+Phase I adds no third-party code libraries. There are no npm runtime dependencies. The browser parity tool uses Playwright, which is Apache-2.0, only as a development tool. Three.js is not used.
+
+## Fonts
+
+Cinzel and Cormorant Garamond are loaded from Google Fonts. Both are under the SIL Open Font License 1.1. They are not bundled. To ship offline, download them and serve them locally, keeping the OFL text.
+
+## Audio
+
+`audio/*.json` holds base64 instrument samples in General MIDI soundfont format, carried over from the original game. **Their source is not recorded in the original project. The owner should confirm it before any public release.**
+
+The file format and instrument names match the widely used `midi-js-soundfonts` builds, for example FluidR3_GM. FluidR3_GM is under the MIT licence, and the MusyngKite builds are under CC BY-SA 3.0. If one of these is the source, record which one here and add its attribution. The procedural score and the effects are synthesised in code.
+
+## Art
+
+`art/p`, `art/s`, `art/h` and `art/f` are from the original game and are unchanged. **Their provenance is not recorded in the project. The owner should confirm it, and any licence terms, before public release.**
+
+Everything that is new in Phase I is drawn procedurally in code:
+
+- the arenas
+- the stage sigils and halos
+- the banners
+- the colossus
+
+New painted art must follow `docs/ART_ASSET_BRIEF.md` and be logged here with its author, source and licence.
+
+## Text
+
+The game's text uses three categories of material, and keeps them apart:
+
+- **Positions on motions** (`MOTIONS[].st`): paraphrases of each thinker's documented views, written for the game. They are not quotations.
+- **Epithets** (`js/content/stages.js`): original titles written for the game.
+- **Entanglement notes** (`js/content/entanglements.js`): factual and dated. Each relationship is marked historical, retrospective or legendary.
+- **Rival exchanges**: invented dialogue. The game labels them on screen as "Invented exchange, written for this game", and they are never presented as things the thinkers said.
