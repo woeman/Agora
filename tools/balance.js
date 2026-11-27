@@ -56,6 +56,19 @@ for (let i = 0; i < N; i++) {
 // star scaling: a ★★ champion against two ★ copies of itself (the cost-equivalent of what it absorbed, minus one)
 const star = {};
 for (const c of A.CH) { let w = 0; const k = 6; for (let j = 0; j < k; j++) { const r = runBattle({a: place([c.id], [2]), b: place([c.id, c.id], [1, 1]), motion: pickR(A.MOTIONS).id, side: 'A', seed: 99 + j * 31}); if (r.win) w++; } star[c.id] = w / k; }
+// entanglements: the same match-ups with the system on and off (members + fillers against a cost-matched team)
+const ent = [];
+if (A.ENT) {
+  const rngE = (() => { let s2 = SEED + 5; return () => (s2 = s2 * 16807 % 2147483647) / 2147483647; })(); const pickE = a => a[Math.floor(rngE() * a.length)];
+  const K = 80;
+  const trial = (mk) => { let on = 0, off = 0; for (let j = 0; j < K; j++) { const {a, b, motion} = mk(j); const seed = 500 + j * 13;
+      A.setEnt(true); if (runBattle({a, b, motion, side: 'A', seed}).win) on++; A.setEnt(false); if (runBattle({a, b, motion, side: 'A', seed}).win) off++; } A.setEnt(true); return {on: on / K, off: off / K, uplift: (on - off) / K}; };
+  const fill = (ids, n) => { const out = [...ids]; while (out.length < n) { const c = pickE(A.CH); if (!out.includes(c.id)) out.push(c.id); } return out; };
+  for (const al of A.ENT.alliances) { const res = trial(j => { const mem = al.members.slice(0, Math.max(al.need, al.members.length)); const ids = fill(mem, 4); const opp = team(4, ids.reduce((s3, id) => s3 + A.CHM[id].c, 0), new Set(ids)); return {a: place(ids, ids.map(() => 1)), b: place(opp, opp.map(() => 1)), motion: pickE(A.MOTIONS).id}; });
+    ent.push({type: 'alliance', id: al.id, name: al.name, ...res}); }
+  for (const rv of A.ENT.rivalries) { const res = trial(j => { const a0 = fill([rv.a], 4), b0 = fill([rv.b], 4).filter(id => !a0.includes(id) || id === rv.b); while (b0.length < 4) { const c = pickE(A.CH); if (!a0.includes(c.id) && !b0.includes(c.id)) b0.push(c.id); } return {a: place(a0, a0.map(() => 1)), b: place(b0, b0.map(() => 1)), motion: pickE(A.MOTIONS).id}; });
+    ent.push({type: 'rivalry', id: rv.id, name: rv.name, a: rv.a, ...res}); }
+}
 console.error = origErr;
 const secs = (Date.now() - t0) / 1000;
 
@@ -69,7 +82,7 @@ durations.sort((a, b) => a - b); const q = p => durations[Math.floor(p * (durati
 const report = {generated: new Date().toISOString(), battles: N, seed: SEED, seconds: secs, draws, timeouts, timeoutRate: timeouts / Math.max(1, N - draws),
   duration: {p10: q(.1), median: q(.5), p90: q(.9)}, errors: errors.slice(0, 50), errorCount: errors.length, neverCast: A.CH.map(c => c.id).filter(id => !casted.has(id)),
   champions: champs, factions: table(faction, 'faction', k => A.FACTIONS[k].name), roles: table(role, 'role', k => A.ROLES[k].name), cost: table(cost, 'cost', k => 'cost ' + k),
-  motions: table(motionS, 'motion', k => A.MOTM[k].q), starTwoVsTwoOnes: star, flagged};
+  motions: table(motionS, 'motion', k => A.MOTM[k].q), starTwoVsTwoOnes: star, flagged, entanglements: ent};
 fs.mkdirSync(OUT, {recursive: true});
 fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify(report, null, 1));
 const pct = v => (v * 100).toFixed(1) + '%';
@@ -83,6 +96,8 @@ const md = [`# Balance simulation report`, ``, `Generated ${report.generated} ·
   `## By role`, ``, `| Role | n | Win rate | Avg damage |`, `|---|---|---|---|`, ...report.roles.map(c => `| ${c.name} | ${c.n} | ${pct(c.wr)} | ${Math.round(c.dmg)} |`), ``,
   `## Motion: how often the team arguing "your" side wins`, ``, `| Motion | n | Team-0 win rate |`, `|---|---|---|`, ...report.motions.map(c => `| ${c.name} | ${c.n} | ${pct(c.wr)} |`), ``,
   `## Star scaling: one ★★ against two ★ copies of itself (6 seeds each)`, ``, `Expected to be above 50% since a ★★ absorbs three copies. Champions at or below 50%: ${Object.entries(star).filter(([, v]) => v <= .5).map(([k, v]) => A.CHM[k].short + ' ' + pct(v)).join(', ') || 'none'}.`, ``,
+  `## Entanglements: the same match-ups with the system on and off (80 each)`, ``, `For alliances, team 0 fields the members plus random fillers against a cost-matched team. For rivalries, team 0 holds the first-named thinker, team 1 the second; the uplift is for team 0. Small, positive alliance uplifts are the design target (roughly +2 to +10 points).`, ``, `| Type | Entanglement | Win rate on | off | Uplift |`, `|---|---|---|---|---|`,
+  ...ent.map(e => `| ${e.type} | ${e.name} | ${pct(e.on)} | ${pct(e.off)} | ${e.uplift >= 0 ? '+' : ''}${(e.uplift * 100).toFixed(1)} |`), ``,
   `## All champions`, ``, `| Champion | Cost | n | Win rate | vs tier |`, `|---|---|---|---|---|`, ...champs.map(c => `| ${c.name} | ${A.CHM[c.k].c} | ${c.n} | ${pct(c.wr)} | ${(c.vsTier * 100).toFixed(1)} |`), ``].join('\n');
 fs.writeFileSync(path.join(OUT, 'latest.md'), md);
 console.log(`${N} battles in ${secs.toFixed(1)}s · timeouts ${pct(report.timeoutRate)} · median ${q(.5)}s · errors ${errors.length} · outliers ${flagged.length}`);

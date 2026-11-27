@@ -39,7 +39,7 @@ function makeContext() {
   // lexical (const/let) globals are not properties of the context: export what the harness needs
   vm.runInContext(`globalThis.__api = {B, CH, CHM, FACTIONS, ROLES, MOTIONS, MOTM, ABIL, STARMUL, POOL, SIMRNG, SIM_DT,
     makeUnit, simUnits, battleDigest, startBattle, battleStep, alive, teamTiers, TT: () => TT, setTT: v => { TT = v; },
-    ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null};`, ctx);
+    setEnt: v => { ENT_ENABLED = v; }, ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null};`, ctx);
   return ctx;
 }
 

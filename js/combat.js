@@ -73,6 +73,7 @@ function startBattle(units, motion, side, seed = 1) {
     if (B.rule === 'self') u.mana = u.maxMana - srr(0, 18);
     u.mana = Math.min(u.mana, u.maxMana); u.hpLag = u.hp; u.cd = .25 + srnd() * .55;
   }
+  applyEntanglements();
   for (const team of [0, 1]) { // crowns
     const list = alive(team); if (!list.length) continue; const top = [...list].sort((a, b) => b.d.c * 3 ** (b.star - 1) - a.d.c * 3 ** (a.star - 1) || b.maxHp - a.maxHp)[0];
     const sv = tier(team, 'sovereign'); if (sv) { top.crownF = sv; const m = sv >= 2 ? 1.6 : 1.3; top.maxHp *= m; top.hp = top.maxHp; }
@@ -83,12 +84,28 @@ function startBattle(units, motion, side, seed = 1) {
   // agitators leap at the weakest rival
   later(.15, () => { for (const u of alive()) if (rol(u, 'agitator') >= 2) { const v = weakest(enemiesOf(u)); if (v) leapTo(u, v, .5); } });
 }
+// intellectual entanglements: alliances among allies, rivalries across the floor (js/content/entanglements.js)
+let ENT_ENABLED = true; // the simulator switches this off to measure what entanglements are worth
+function applyEntanglements() {
+  B.ent = {all: [[], []], riv: []}; if (typeof ALLIANCES === 'undefined' || !ENT_ENABLED) return;
+  for (const team of [0, 1]) { const list = alive(team); const ids = [...new Set(list.map(u => u.id))];
+    for (const {a, present} of activeAlliances(ids)) { B.ent.all[team].push(a.id); const f = a.fx;
+      for (const u of list) { if (!present.includes(u.id)) continue; (u.entAl = u.entAl || []).push(a);
+        if (f.mana) u.mana = Math.min(u.maxMana, u.mana + f.mana); if (f.arm) u.arm += f.arm; if (f.shield) { u.shield += u.maxHp * f.shield; u.shieldT = 99; }
+        u.entDmg = (u.entDmg || 0) + (f.dmg || 0); u.entAs = (u.entAs || 0) + (f.as || 0); u.entAb = (u.entAb || 0) + (f.ab || 0); } } }
+  const all = alive(); for (const r of activeRivalries(alive(0).map(u => u.id), alive(1).map(u => u.id))) { B.ent.riv.push(r.id);
+    for (const u of all) { if (u.id !== r.a && u.id !== r.b) continue; const other = u.id === r.a ? r.b : r.a; const foes = all.filter(v => v.id === other && v.team !== u.team); if (foes.length) { u.rivals = (u.rivals || []).concat(foes); u.rivalOf = r; } } }
+  if (typeof entangleFx === 'function') entangleFx(B.ent);
+}
+const RIVAL_DMG = .18;
+function sharedAlliance(u, v, key) { if (!u.entAl || !v.entAl) return null; return u.entAl.find(a => a.fx[key] && v.entAl.includes(a)) || null; }
 function later(t, fn) { B.ev.push({t: B.t + t, fn}); }
 
 // ---------------------------------------------------------------- damage pipeline
 function dmgMul(src, kind) {
   let m = 1 + buffV(src, 'dmg') - buffV(src, 'weak'); const T = TT[src.team].tiers;
   if (src.conv) m += .2;
+  if (src.entDmg) m += src.entDmg;
   if (src.crownF) m += src.crownF >= 2 ? .6 : .3; if (src.crownM) m += .3;
   if ((T.hellenic || 0) >= 2) m += .15;
   const ab = fac(src, 'abyss'); if (ab) m += (ab >= 2 ? 1 : .5) * (1 - src.hp / src.maxHp);
@@ -110,6 +127,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (!tgt || tgt.dead || tgt.banish > 0 || amt <= 0) return 0;
   const [tx, ty, tz] = wpos(tgt, .7);
   if (src && kind !== 'true' && kind !== 'reflect') amt *= dmgMul(src, kind);
+  if (src && src.rivals && kind !== 'reflect' && src.rivals.includes(tgt)) amt *= 1 + RIVAL_DMG;
   if (src && kind === 'atk') { let miss = 0; if (src.blind > 0 || src.dream > 0) miss = .5; if (B.rule === 'certainty') miss = 1 - (1 - miss) * .8;
     if (srnd() < miss) { num(tx, ty, tz, src.dream > 0 ? 'dreaming' : B.rule === 'certainty' && !src.blind ? 'doubt' : 'miss', '#b8b0c8', {size: .75}); glyphs(tx, ty, tz, ['?'], '#c8c0ff', 1); return 0; } }
   let crit = false; if (src && kind === 'atk') { const cc = .15 + (fac(src, 'logical') >= 2 ? .2 : 0); if (srnd() < cc) { amt *= 1.5; crit = true; } }
@@ -150,6 +168,7 @@ function ko(u, src) {
   const killer = 1 - u.team;
   if (killer === 0) { const iv = tier(0, 'invisible'); if (iv && B.obols < (iv >= 2 ? 5 : 2)) { B.obols++; coinFountain(x, y, z); }
     if (B.rule === 'markets' && B.ruleObols < 4) { B.ruleObols++; coinFountain(x, y, z); } }
+  if (u.entAl) for (const v of alive(u.team)) { const a = sharedAlliance(u, v, 'grief'); if (a) { heal(v, v.maxHp * a.fx.grief); fxAdd({k: 'ring', x: v.x, z: v.z, r0: .1, r1: .8, col: '#e8d8ff', life: .7}); } }
   for (const v of alive(u.team)) { const va = fac(v, 'vanguard'); if (va) { addBuff(v, 'as', .15, 99); if (va >= 2) heal(v, v.maxHp * .15); fxAdd({k: 'ring', x: v.x, z: v.z, r0: .1, r1: .6, col: '#ff5a3c', life: .5}); } }
   if (B.rule === 'death') { later(.12, () => { u.lastWords = true; doCast(u, true, true); }); }
 }
@@ -168,6 +187,7 @@ function stepToward(u, t) { if (u.root > 0) return; const [tc, tr] = tileOf(t); 
 function findTarget(u) {
   if (u.taunt && u.taunt.t > 0 && !u.taunt.by.dead) return u.taunt.by;
   const pool = enemiesOf(u); if (!pool.length) return null;
+  if (u.rivals) { const rv = u.rivals.find(v => !v.dead && !(v.banish > 0) && teamOf(v) !== teamOf(u) && cheb(u, v) <= u.rng + 1); if (rv) return rv; }
   if (u.target && !u.target.dead && !(u.target.banish > 0) && teamOf(u.target) !== teamOf(u) && cheb(u, u.target) <= u.rng) return u.target;
   return nearestTo(u, pool);
 }
@@ -197,6 +217,7 @@ function battleStep(dt) {
     if (cheb(u, t) <= u.rng) {
       u.cd -= dt;
       if (u.cd <= 0) { let asm = 1 + buffV(u, 'as'); const rf = tier(teamOf(u), 'reformer'); asm += [0, .08, .16, .25][rf]; if (u.slow > 0) asm *= .6;
+        if (u.entAs) asm += u.entAs;
         if (fac(u, 'enlightened')) asm += .06 * Math.min(u.exp || 0, fac(u, 'enlightened') >= 2 ? 10 : 5);
         if (B.rule === 'reason') asm += Math.min(.6, (u.trial || 0) * .04);
         u.cd = 1 / (u.as * asm); attack(u, t); }
@@ -237,12 +258,13 @@ function fatePulse() { sfx('gong'); flash('#c8d0ff', .18, .6); fxAdd({k: 'circle
   const us = sshuffle(alive()); us.forEach((u, i) => later(.05 + i * .06, () => { if (!u.dead && !(u.banish > 0)) doCast(u, true, true); })); }
 
 // ---------------------------------------------------------------- casting
-function abPower(u) { let s = ABMUL[u.star - 1]; const v = rol(u, 'visionary'); if (v) s *= 1 + [0, .25, .55, .9][v]; const a = fac(u, 'architects'); if (a) s *= a >= 2 ? 1.6 : 1.3; return s; }
+function abPower(u) { let s = ABMUL[u.star - 1]; const v = rol(u, 'visionary'); if (v) s *= 1 + [0, .25, .55, .9][v]; const a = fac(u, 'architects'); if (a) s *= a >= 2 ? 1.6 : 1.3; if (u.entAb) s *= 1 + u.entAb; return s; }
 function doCast(u, forced, quick) {
   if (!ABIL[u.id]) return; const t = (u.target && !u.target.dead && teamOf(u.target) !== teamOf(u)) ? u.target : nearestTo(u, enemiesOf(u));
   if (!forced) u.mana = 0; u.castT = .5; u.casts++;
   if (B.rule === 'desire' && !u.dead) damage(null, u, u.maxHp * .08, 'true', {quiet: true});
   if (fac(u, 'hellenic')) for (const v of alliesOf(u)) if (v !== u && v.d.f === 'hellenic') v.mana = Math.min(v.maxMana, v.mana + 25);
+  if (u.entAl) for (const v of alliesOf(u)) { if (v === u) continue; const a = sharedAlliance(u, v, 'teach'); if (a) v.mana = Math.min(v.maxMana, v.mana + a.fx.teach); }
   const fire = () => { if (!u.lastWords && u.dead) return; castFx(u); try { ABIL[u.id](u, t || u, abPower(u)); } catch (e) { console.error(u.id, e); } };
   // speak to the motion
   const st = B.motion.st[u.id]; if (st && !B.spoke.has(u.uid) && typeof speak === 'function') { B.spoke.add(u.uid); speak(u, st); }
