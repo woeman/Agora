@@ -217,7 +217,7 @@ body.m-title #top{display:none}
 #settings button{font:inherit;color:var(--ink);background:rgba(255,240,210,.05);border:1px solid var(--line);border-radius:var(--r1);padding:5px 12px;cursor:pointer}#settings button:hover{border-color:var(--gold);color:var(--gold2)}
 #settings .stabs{display:flex;flex-wrap:wrap;gap:var(--sp1);border-bottom:1px solid var(--line);padding-bottom:var(--sp2)}#settings .stabs .on{background:rgba(226,183,102,.18);border-color:var(--gold);color:var(--gold2)}
 #settings .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r1);overflow:hidden}#settings .seg button{border:0;border-radius:0;border-right:1px solid var(--line)}#settings .seg button:last-child{border-right:0}#settings .seg [aria-checked=true]{background:rgba(226,183,102,.24);color:var(--gold2)}
-#settings .sl{display:grid;grid-template-columns:90px 1fr 34px;align-items:center;gap:var(--sp2);margin:var(--sp2) 0}#settings .sl b{font-weight:600;text-align:right;color:var(--gold2)}#settings input[type=range]{accent-color:var(--gold)}
+#settings .srange{display:grid;grid-template-columns:90px 1fr 34px;align-items:center;gap:var(--sp2);margin:var(--sp2) 0}#settings .srange b{font-weight:600;text-align:right;color:var(--gold2)}#settings input[type=range]{accent-color:var(--gold)}
 #settings .ck{display:flex;gap:var(--sp2);align-items:flex-start;margin:var(--sp2) 0;cursor:pointer}#settings .ck input{accent-color:var(--gold);margin-top:5px}#settings .ck small{display:block;color:var(--dim);font-size:14px}
 #settings .note{color:var(--dim);font-size:15px;margin:var(--sp2) 0}#settings .row{display:flex;gap:var(--sp2);flex-wrap:wrap}
 #settings .filebtn{border:1px solid var(--line);border-radius:var(--r1);padding:5px 12px;cursor:pointer}#settings .filebtn input{display:none}#settings .filebtn:hover{border-color:var(--gold)}
@@ -251,7 +251,7 @@ body.m-title #top{display:none}
 #info .fhint{margin-top:6px}#info .fhint button,.cxFolio{font:inherit;font-size:14px;color:var(--ink);background:rgba(255,240,210,.05);border:1px solid var(--line);border-radius:var(--r1);padding:3px 10px;cursor:pointer;pointer-events:auto}
 #traits .eh3{margin-top:10px}body.m-battle #traits .rel{display:none}#folio .fvh{border:0!important;background:none!important;box-shadow:none!important;border-radius:0;overflow:visible}#folio .fvh::before{background:radial-gradient(ellipse at 50% 78%,rgba(8,6,10,.6),rgba(8,6,10,0) 65%)}#traits .ent .eg{display:grid;place-items:center;width:24px;font:700 18px var(--f-display);color:var(--gold2)}#traits .ent .rel{margin-left:4px}
 .sub.rivalry{border-left-color:var(--them)}.sub .inv{display:block;font:500 11px var(--f-body);color:var(--dim);letter-spacing:.04em}
-@media (max-width:760px){#folio .fbox{grid-template-columns:1fr;height:calc(100vh - 24px);overflow:auto}#folio .fart{height:420px}#folio .ftext{overflow:visible}}
+@media (max-width:760px){#folio .ftext{padding:16px}#folio .fst{font-size:14px}#folio .fst th,#folio .fst td{padding:4px 3px}#folio .fst th small{letter-spacing:0;font-size:9px}#folio .fbox{grid-template-columns:1fr;height:calc(100vh - 24px);overflow:auto}#folio .fart{height:420px}#folio .ftext{overflow:visible}}
 body.rm #arenacard{transition:opacity .2s}
 </style>
 </head>

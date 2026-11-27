@@ -40,7 +40,7 @@ function closeSettings() { $('settings').classList.remove('show'); }
 function renderSettings() {
   const el = $('settings'), tab = el.dataset.tab;
   const seg = (key, opts) => `<div class="seg" role="radiogroup" data-key="${key}">${Object.entries(opts).map(([v, o]) => `<button type="button" role="radio" aria-checked="${String(CFG[key]) === v}" data-v="${v}">${esc(o.label || o)}</button>`).join('')}</div>`;
-  const slider = (key, label) => `<label class="sl"><span>${label}</span><input type="range" min="0" max="1" step=".05" value="${CFG[key]}" data-key="${key}"><b>${Math.round(CFG[key] * 100)}</b></label>`;
+  const slider = (key, label) => `<label class="srange"><span>${label}</span><input type="range" min="0" max="1" step=".05" value="${CFG[key]}" data-key="${key}"><b>${Math.round(CFG[key] * 100)}</b></label>`;
   const chk = (key, label, note) => `<label class="ck"><input type="checkbox" data-key="${key}" ${CFG[key] ? 'checked' : ''}><span>${label}${note ? `<small>${note}</small>` : ''}</span></label>`;
   const tabs = {graphics: 'Graphics', audio: 'Sound', cinema: 'Cinematics', access: 'Accessibility', data: 'Save data'};
   let body = '';

@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// AGORA test suite: node tools/test.js
+// Runs headless (no browser). Covers content integrity, art files, the asset manifest,
+// entanglement ids, determinism, an all-champions fuzz, save migration and stage content.
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const {api, runBattle, ROOT} = require('./simcore');
+let pass = 0, fail = 0; const failures = [];
+function t(name, fn) { try { const r = fn(); if (r === false) throw new Error('returned false'); pass++; console.log('  ok  ' + name); } catch (e) { fail++; failures.push(name + ': ' + e.message); console.log('  FAIL ' + name + ' — ' + e.message); } }
+const eq = (a, b, m) => { if (a !== b) throw new Error(`${m || ''} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
+const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
+const A = api();
+
+console.log('content');
+t('60 champions, 12 factions, 5 per faction', () => { eq(A.CH.length, 60); eq(Object.keys(A.FACTIONS).length, 12); for (const f of Object.keys(A.FACTIONS)) eq(A.CH.filter(c => c.f === f).length, 5, f); });
+t('every champion has a signature ability implementation', () => { const miss = A.CH.filter(c => typeof A.ABIL[c.id] !== 'function').map(c => c.id); eq(miss.join(','), ''); });
+t('every champion has required fields', () => { for (const c of A.CH) for (const k of ['id', 'name', 'short', 'f', 'r', 'c', 'dates', 'idea', 'ab', 'abd', 'work']) ok(c[k] !== undefined && c[k] !== '', c.id + '.' + k); });
+t('13 motions; every stance references a real champion', () => { eq(A.MOTIONS.length, 13); for (const m of A.MOTIONS) for (const id of Object.keys(m.st)) ok(A.CHM[id], m.id + ' → ' + id); });
+t('every champion holds a position on at least one motion', () => { const none = A.CH.filter(c => !A.MOTIONS.some(m => m.st[c.id])).map(c => c.id); eq(none.join(','), ''); });
+
+console.log('art and manifest');
+t('portrait, splash and head art exist for all 60', () => { const miss = []; for (const c of A.CH) for (const d of ['p', 's', 'h']) if (!fs.existsSync(path.join(ROOT, `art/${d}/${c.id}.webp`))) miss.push(d + '/' + c.id); eq(miss.join(','), ''); });
+const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/manifest.json'), 'utf8'));
+t('manifest format and unique ids', () => { eq(man.format, 'agora-asset-manifest'); const ids = man.assets.map(a => a.id); eq(new Set(ids).size, ids.length, 'duplicate ids'); });
+t('manifest: every "present" file exists on disk', () => { const miss = man.assets.filter(a => a.status === 'present' && !fs.existsSync(path.join(ROOT, a.path))).map(a => a.path); eq(miss.join(','), ''); });
+t('manifest: no "planned" file is claimed present', () => { const bad = man.assets.filter(a => a.status === 'planned' && fs.existsSync(path.join(ROOT, a.path))).map(a => a.path); eq(bad.join(','), '', 'run tools/gen-manifest.js:'); });
+t('manifest: every entry has id, path, category, status, priority', () => { for (const a of man.assets) for (const k of ['id', 'path', 'category', 'status', 'priority']) ok(a[k], a.id + ' ' + k); });
+t('art brief exists and mentions every planned category', () => { const b = fs.readFileSync(path.join(ROOT, 'docs/ART_ASSET_BRIEF.md'), 'utf8'); for (const k of ['assets/arenas', 'assets/champions', 'assets/factions', 'assets/ui']) ok(b.includes(k), k); });
+
+console.log('entanglements');
+const E = A.ENT;
+t('alliance members and rival ids are real champions', () => { for (const a of E.alliances) for (const m of a.members) ok(A.CHM[m], a.id + ' ' + m); for (const r of E.rivalries) { ok(A.CHM[r.a], r.id); ok(A.CHM[r.b], r.id); } });
+t('every entanglement has a known relationship type and a note', () => { for (const e of E.alliances.concat(E.rivalries)) { ok(E.kinds[e.rel], e.id + ' rel ' + e.rel); ok(e.note && e.note.length > 20, e.id + ' note'); } });
+t('entanglement ids unique', () => { const ids = E.alliances.concat(E.rivalries).map(e => e.id); eq(new Set(ids).size, ids.length); });
+t('rivalries have exactly two invented lines', () => { for (const r of E.rivalries) eq((r.lines || []).length, 2, r.id); });
+t('no champion is in more than 3 alliances (no mandatory web)', () => { const n = {}; for (const a of E.alliances) for (const m of a.members) n[m] = (n[m] || 0) + 1; const over = Object.entries(n).filter(([, v]) => v > 3); eq(over.length, 0, JSON.stringify(over)); });
+
+console.log('determinism');
+const teamA = [{id: 'kant', star: 2, c: 2, r: 4}, {id: 'hobbes', star: 1, c: 3, r: 5}, {id: 'plato', star: 1, c: 4, r: 4}, {id: 'socrates', star: 1, c: 1, r: 3}];
+const teamB = [{id: 'nietzsche', star: 2, c: 3, r: 4}, {id: 'marx', star: 1, c: 2, r: 4}, {id: 'engels', star: 1, c: 4, r: 3}, {id: 'locke', star: 1, c: 1, r: 5}];
+t('same seed, same battle (hash, time, rng calls)', () => { const a = runBattle({a: teamA, b: teamB, motion: 'state', seed: 42}), b = runBattle({a: teamA, b: teamB, motion: 'state', seed: 42}); eq(a.hash, b.hash); eq(a.t, b.t); eq(a.rngCalls, b.rngCalls); });
+t('different seeds diverge', () => { const h = new Set([1, 2, 3, 4, 5].map(s => runBattle({a: teamA, b: teamB, motion: 'god', seed: s}).hash)); ok(h.size >= 3, 'only ' + h.size + ' distinct'); });
+t('every motion resolves without error', () => { for (const m of A.MOTIONS) { const r = runBattle({a: teamA, b: teamB, motion: m.id, seed: 7}); ok(r.win !== undefined, m.id); } });
+t('entanglements on/off are both deterministic', () => { A.setEnt(false); const a = runBattle({a: teamA, b: teamB, seed: 9}), a2 = runBattle({a: teamA, b: teamB, seed: 9}); A.setEnt(true); eq(a.hash, a2.hash); });
+
+console.log('fuzz');
+t('every champion at every star fights and casts without throwing', () => { let casts = 0;
+  for (const c of A.CH) for (const star of [1, 2, 3]) { const foe = A.CH[(A.CH.indexOf(c) * 7 + star) % 60].id;
+    const r = runBattle({a: [{id: c.id, star, c: 3, r: 4}, {id: 'aristotle', star: 1, c: 2, r: 3}], b: [{id: foe, star: 1, c: 3, r: 4}, {id: 'seneca', star: 1, c: 4, r: 3}], motion: A.MOTIONS[star * 3 % 13].id, seed: star * 100 + A.CH.indexOf(c), maxT: 40});
+    const me = r.units.find(u => u.id === c.id && u.team === 0); casts += me.casts || 0;
+    for (const u of r.units) { ok(Number.isFinite(u.hp), c.id + ' hp NaN'); } }
+  ok(casts > 120, 'only ' + casts + ' casts across 180 battles'); });
+t('200 random full-board battles: no NaN, all end', () => { let to = 0;
+  for (let i = 0; i < 200; i++) { const pick = k => Array.from({length: 5}, (_, j) => ({id: A.CH[(i * 13 + j * 11 + k * 29) % 60].id, star: 1 + ((i + j) % 3 === 0), c: j + 1, r: 3 + (j % 3)}));
+    const r = runBattle({a: pick(0), b: pick(1), motion: A.MOTIONS[i % 13].id, seed: 1000 + i}); if (r.timeout) to++; for (const u of r.units) ok(Number.isFinite(u.hp) && Number.isFinite(u.dmg), 'NaN in battle ' + i); }
+  ok(to < 20, to + ' timeouts'); });
+
+console.log('saves and settings');
+const SV = require('../js/save.js');
+t('v1 run migrates to v2 with attempt counter', () => { const r = SV.migrateRun({v: 1, army: [{id: 'kant', star: 1}], motions: ['god'], gold: 5, round: 2}); eq(r.v, 2); eq(r.attempt, 0); ok(Array.isArray(r.ent)); });
+t('unknown run version is rejected', () => { eq(SV.migrateRun({v: 99}), null); eq(SV.migrateRun('junk'), null); });
+t('validRun rejects bad champions and stars', () => { ok(SV.validRun({army: [{id: 'kant', star: 2}], motions: ['god'], gold: 1, round: 1}, A.CHM, A.MOTM)); ok(!SV.validRun({army: [{id: 'nobody', star: 1}], motions: ['god'], gold: 1, round: 1}, A.CHM, A.MOTM)); ok(!SV.validRun({army: [{id: 'kant', star: 4}], motions: ['god'], gold: 1, round: 1}, A.CHM, A.MOTM)); });
+t('v1 settings migrate (cutins → cinematics)', () => { eq(SV.migrateSettings({sound: false, cutins: false, speed: 2}).cinematics, 'off'); eq(SV.migrateSettings({cutins: true}).cinematics, 'normal'); eq(SV.migrateSettings({sound: false}).sound, false); });
+t('profile migration fills defaults', () => { const p = SV.migrateProfile(null); eq(p.v, 1); ok(p.ent && p.seen); });
+
+console.log('stages');
+const ctx = {console, clamp: (v, a, b) => Math.max(a, Math.min(b, v))}; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/content/stages.js'), 'utf8') + ';globalThis.__s={STAGES,EPITHETS,epithet,stageOf}', ctx);
+const ST = ctx.__s;
+t('three stages: Mortal, Enlightened, Ascendant', () => { eq(ST.STAGES.map(s => s.n).join(','), 'Mortal,Enlightened,Ascendant'); });
+t('two epithets for every champion, none duplicated', () => { const all = []; for (const c of A.CH) { const e = ST.EPITHETS[c.id]; ok(e && e.length === 2 && e[0] && e[1], c.id); all.push(...e); } eq(new Set(all).size, all.length, 'duplicate epithet'); });
+t('epithet(): none at Mortal, set at 2 and 3', () => { eq(ST.epithet('kant', 1), ''); ok(ST.epithet('kant', 2)); ok(ST.epithet('kant', 3)); });
+
+console.log('page wiring');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+t('every script tag points at a real file', () => { const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]); ok(srcs.length > 15); const miss = srcs.filter(s => !fs.existsSync(path.join(ROOT, s))); eq(miss.join(','), ''); });
+t('every js file is loaded by the page', () => { const all = []; const walk = d => { for (const f of fs.readdirSync(path.join(ROOT, d))) { const p = d + '/' + f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (f.endsWith('.js')) all.push(p); } }; walk('js'); const un = all.filter(f => !html.includes(`src="${f}"`)); eq(un.join(','), ''); });
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) { console.log(failures.join('\n')); process.exit(1); }
