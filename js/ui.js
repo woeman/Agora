@@ -1,0 +1,181 @@
+'use strict';
+// =====================================================================
+// UI — panels, overlays, cut-ins, minutes, codex, title
+// =====================================================================
+const COSTC = ['', '#9aa3ad', '#5fc27a', '#4aa3ff', '#b46cff', '#ffc23a'];
+const sideName = sd => sd === 'A' ? 'Aye' : 'No';
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 2400); }
+function setMode() { document.body.className = 'm-' + S.mode; }
+function emb(f, size = 22) { return `<img class="emb" alt="" src="${emblemURL(FACTIONS[f].emb, FACTIONS[f].col, 48)}" width="${size}" height="${size}">`; }
+const ROLEICON = {questioner: '?', bulwark: '⛨', visionary: '◉', scholar: '✒', reformer: '⚖', agitator: '✦'};
+function roleChip(r) { return `<span class="ri" style="--rc:${ROLES[r].col}">${ROLEICON[r]}</span>`; }
+function fmtAb(d, star) { const s = ABMUL[star - 1]; return esc(d.abd).replace(/\{([dhs]):(\d+)\}/g, (m, k, v) => `<b class="n ${k}">${Math.round(+v * s)}</b>`); }
+
+function ui() {
+  setMode(); const m = motion(); const lim = LIMIT[S.round] || 3;
+  // header
+  $('pips').innerHTML = S.motions.map((id, i) => { const rec = S.record[i]; const cls = i === S.round && S.mode !== 'final' ? 'cur' : rec ? (rec.win ? 'won' : 'lost') : ''; return `<i class="${cls}" title="${esc(MOTM[id].q)}">${ROMAN[i]}</i>`; }).join('');
+  $('mhNo').textContent = m ? `Debate ${ROMAN[S.round]}` : ''; $('mhQ').textContent = m ? m.q : '';
+  $('gold').innerHTML = `<b>${S.gold}</b> obols`; $('rep').innerHTML = `<b>${Math.max(0, S.rep)}</b> reputation`; $('rep').classList.toggle('low', S.rep <= 6);
+  $('bSpeed').textContent = S.speed + '×'; syncToggles();
+  if (!m) return;
+  renderTraits(); renderSide(m); renderShop(m);
+  $('count').innerHTML = `<b>${onBoard().length}</b> / ${lim} on the floor`;
+  for (const b of document.querySelectorAll('.mside button')) b.classList.toggle('on', b.dataset.side === S.side);
+  $('bFight').disabled = !(S.mode === 'shop' || S.mode === 'intro');
+}
+function renderTraits() {
+  const list = B.units.filter(u => u.team === 0 && !u.bench); const {cnt, tiers} = teamTiers(list);
+  const keys = Object.keys(cnt).sort((a, b) => (tiers[b] > 0) - (tiers[a] > 0) || cnt[b] - cnt[a]);
+  $('traits').innerHTML = `<h3>Your schools</h3>` + (keys.length ? keys.map(k => { const F = FACTIONS[k], Ro = ROLES[k], T = F || Ro, t = tiers[k], th = T.th;
+    const pips = th.map((x, i) => `<i class="${cnt[k] >= x ? 'on' : ''}">${x}</i>`).join('');
+    return `<div class="tr ${t ? 'act' : ''}" style="--tc:${T.col}">${F ? emb(k, 24) : roleChip(k)}<div><div class="tn">${esc(F ? F.name.replace('The ', '') : Ro.name)} <span class="cnt">${cnt[k]}</span></div><div class="pp">${pips}</div>${t ? `<div class="tt">${esc(T.txt[t - 1])}</div>` : `<div class="tt dim">${esc(T.txt[0])}</div>`}</div></div>`; }).join('') : `<p class="empty">Place champions on your side of the floor. Two from one faction or role wake its bonus.</p>`);
+}
+function renderSide(m) {
+  const rs = S.side === 'A' ? 'N' : 'A';
+  const mine = sd => { const ids = [...new Set(S.army.map(a => a.id))].filter(id => m.st[id] && m.st[id][0] === sd); return ids.map(id => `<img src="${portraitURL(id)}" alt="${esc(CHM[id].short)}" title="${esc(CHM[id].short)}">`).join(''); };
+  const rv = B.units.filter(u => u.team === 1);
+  $('side').innerHTML = `<div class="mot"><div class="lbl">Debate ${ROMAN[S.round]} of X · the motion</div><h2>${esc(m.q)}</h2><p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p></div>
+   <div class="lbl">Choose your side</div>
+   <div class="choose">${['A', 'N'].map(sd => `<button class="sideb ${sd === 'A' ? 'aye' : 'no'} ${S.side === sd ? 'on' : ''}" data-side="${sd}"><span class="sn">${sideName(sd)}</span><small>${esc((sd === 'A' ? m.aye : m.no).replace(/^(Aye|No) — /, ''))}</small><span class="mine">${mine(sd) || '<em>none of yours</em>'}</span></button>`).join('')}</div>
+   <p class="hint">Your champions who share your side argue with <b>Conviction</b>: +20% Conviction and damage, and a head start on mana.</p>
+   <div class="lbl">Your rivals argue ${sideName(rs)}</div>
+   <div class="rv">${rv.map(u => `<div class="rvc ${u.conv ? 'cv' : ''}" data-uid="${u.uid}"><img src="${portraitURL(u.id)}" alt=""><span>${esc(u.d.short)}${u.star > 1 ? ' ' + '★'.repeat(u.star) : ''}</span></div>`).join('')}</div>
+   ${S.round < 9 ? `<div class="next">Next motion · <i>${esc(MOTM[S.motions[S.round + 1]].q)}</i></div>` : `<div class="next">The final debate</div>`}`;
+  for (const b of $('side').querySelectorAll('.sideb')) b.onclick = () => setSide(b.dataset.side);
+  for (const c of $('side').querySelectorAll('.rvc')) { c.onmouseenter = () => { const u = B.units.find(x => x.uid === +c.dataset.uid); if (u) showInfo(u, true); }; c.onmouseleave = () => showInfo(S.sel, true); }
+}
+function renderShop(m) {
+  const el = $('cards'); el.innerHTML = '';
+  S.shop.forEach((id, i) => { const b = document.createElement('button'); b.className = 'card'; b.type = 'button';
+    if (!id) { b.classList.add('gone'); b.disabled = true; b.innerHTML = '<span>bought</span>'; el.appendChild(b); return; }
+    const d = CHM[id], F = FACTIONS[d.f], st = m.st[id]; const own = S.army.filter(a => a.id === id && a.star === 1).length;
+    b.style.setProperty('--fc', F.col); b.style.setProperty('--cc', COSTC[d.c]); if (S.gold < d.c) b.classList.add('poor');
+    b.innerHTML = `<div class="art"><img src="${portraitURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : ''}">${sideName(st[0])}</span>` : ''}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
+      <div class="nm">${esc(d.short)}</div><div class="tags">${emb(d.f, 16)}<span>${esc(F.name.replace('The ', ''))}</span></div><div class="tags">${roleChip(d.r)}<span>${ROLES[d.r].name}</span></div>`;
+    b.onclick = () => { unlock(); buy(i); }; b.onmouseenter = () => showInfo({id, star: 1, d, team: 0, shopCard: true}, true); b.onmouseleave = () => showInfo(S.sel, true);
+    el.appendChild(b); });
+}
+function showInfo(u, soft) {
+  const el = $('info'); if (!u) { el.classList.remove('show'); return; }
+  const d = u.d || CHM[u.id], F = FACTIONS[d.f], Ro = ROLES[d.r], m = motion(), st = m && m.st[d.id], star = u.star || 1;
+  const rb = ROLEBASE[d.r], hp = u.maxHp ? Math.round(u.maxHp) : Math.round(rb.hp * (1 + .15 * (d.c - 1)) * STARMUL[star - 1]), atk = u.atk ? Math.round(u.atk) : Math.round(rb.atk * (1 + .12 * (d.c - 1)) * STARMUL[star - 1]);
+  const own = u.team === 0 && u.ref && (S.mode === 'shop' || S.mode === 'intro');
+  el.innerHTML = `<div class="ih${G.ok ? ' fv3' : ''}" style="--fc:${F.col}">${G.ok ? `<div class="fvh" style="background-image:url(${portraitURL(d.id)})"></div>` : `<img src="${portraitURL(d.id)}" alt="">`}<div><div class="nm">${esc(d.name)} <span class="st">${'★'.repeat(star)}</span></div><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div><div class="isub">${emb(d.f, 15)} ${esc(F.name)} · ${roleChip(d.r)} ${Ro.name} · cost ${d.c}</div></div></div>
+    <div class="stats"><span><b>${hp}</b> Conviction</span><span><b>${atk}</b> attack</span><span><b>${Math.round(u.arm ?? rb.arm)}</b> armour</span><span><b>${rb.rng}</b> range</span></div>
+    <div class="ab"><b>${esc(d.ab)}</b> · ${fmtAb(d, star)}</div>
+    ${st ? `<div class="pos ${st[0] === 'A' ? 'aye' : 'no'}"><span>${sideName(st[0])}</span> ${esc(st[1])}</div>` : `<div class="pos none">No recorded position on this motion.</div>`}
+    <div class="idea">${esc(d.idea)}</div><div class="work">${esc(d.work)}</div>
+    ${own ? `<button id="bSell" type="button">Sell for ${d.c * 3 ** (star - 1)} obol${d.c * 3 ** (star - 1) > 1 ? 's' : ''} <kbd>E</kbd></button>` : ''}`;
+  el.classList.add('show'); el.classList.toggle('own', !!own); if (G.ok) fvAttach(el.querySelector('.fvh'), d.id, {star}); const bs = $('bSell'); if (bs) bs.onclick = () => sellArmy(u.ref);
+}
+function syncToggles() { $('bSound').textContent = S.sound ? 'Sound on' : 'Muted'; $('bSound').setAttribute('aria-pressed', S.sound); $('tCut').checked = S.cutins; $('tSound').checked = S.sound; }
+
+// ---------------------------------------------------------------- banner (the motion is read)
+function showBanner(m) {
+  const el = $('banner'); const ex = Object.entries(m.st); const ayes = ex.filter(e => e[1][0] === 'A').map(e => CHM[e[0]].short), noes = ex.filter(e => e[1][0] === 'N').map(e => CHM[e[0]].short);
+  el.innerHTML = `<div class="bi"><div class="lbl">Debate ${ROMAN[S.round]} of X</div><div class="tm">The motion before the floor</div><h1>${esc(m.q)}</h1>
+    <div class="cols"><div class="aye"><b>${esc(m.aye)}</b><span>${ayes.map(esc).join(' · ')}</span></div><div class="no"><b>${esc(m.no)}</b><span>${noes.map(esc).join(' · ')}</span></div></div>
+    <p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p><p class="go">Click to take your places</p></div>`;
+  el.classList.add('show'); el.onclick = () => { unlock(); hideBanner(); };
+  clearTimeout(showBanner.h); showBanner.h = setTimeout(hideBanner, 9000);
+}
+function hideBanner() { const el = $('banner'); if (!el.classList.contains('show')) return; el.classList.remove('show'); if (S.mode === 'intro') startShop(); }
+
+// ---------------------------------------------------------------- battle HUD, subtitles, cut-ins
+function updateHud() { if (!updateHud.n || R.t - updateHud.n > .2) { updateHud.n = R.t; const a = alive(0).length, b = alive(1).length; $('hud').innerHTML = `<span class="you">${sideName(S.side)} · you <b>${a}</b></span><span class="tm">${Math.max(0, Math.ceil(48 - B.t))}</span><span class="them"><b>${b}</b> rivals · ${sideName(S.side === 'A' ? 'N' : 'A')}</span><span class="rl">${esc(B.motion.rule.name)}${B.rule === 'history' && B.esc ? ' · +' + B.esc * 15 + '%' : ''}</span>`; } }
+function showVs(m) { const el = $('vs'); const mine = S.side, theirs = S.side === 'A' ? 'N' : 'A';
+  el.innerHTML = `<div class="vi"><div class="sides"><div class="${mine === 'A' ? 'a' : 'n'}">${sideName(mine)}<span class="you">you</span></div><i>against</i><div class="${theirs === 'A' ? 'a' : 'n'}">${sideName(theirs)}<span class="them">rivals</span></div></div><div class="q">${esc(m.q)}</div></div>`;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(showVs.h); showVs.h = setTimeout(() => el.classList.remove('on'), 1950); }
+function speak(u, st) {
+  const el = $('subs'); const d = document.createElement('div'); d.className = 'sub ' + (st[0] === 'A' ? 'aye' : 'no') + (u.team ? ' rival' : '');
+  d.innerHTML = `<img src="${portraitURL(u.id)}" alt=""><div><b>${esc(u.d.short)}</b> <span class="sd">${sideName(st[0])}</span><span class="ln">${esc(st[1])}</span></div>`;
+  el.appendChild(d); while (el.children.length > 2) el.removeChild(el.firstChild); setTimeout(() => d.classList.add('out'), 4200); setTimeout(() => d.remove(), 5000);
+  if (B.said) B.said.push(u.id);
+}
+function wantCut(u) { if (!S.cutins || RM || u.cutDone || u.lastWords) return false; if (B.t - B.lastCut < 3.2 || B.cutsUsed >= 5) return false;
+  const ok = u.team === 0 ? (u.d.c >= 4 || u.star >= 2) : (u.d.c >= 5 || u.star >= 3); if (ok) { u.cutDone = true; B.cutsUsed++; B.lastCut = B.t; } return ok; }
+function cutin(u) {
+  const el = $('cutin'), d = u.d, F = FACTIONS[d.f], meta = ART_META[d.id]; const st = B.motion.st[d.id];
+  el.style.setProperty('--fc', F.col); el.classList.toggle('rival', u.team === 1);
+  el.querySelector('.art').style.backgroundImage = `url(${splashURL(d.id)})`; el.querySelector('.art').style.backgroundPosition = `${Math.round(meta.fx * 100)}% ${Math.round(meta.fy * 100)}%`;
+  el.querySelector('.who').textContent = d.name; el.querySelector('.abn').textContent = d.ab; el.querySelector('.ln').textContent = st ? st[1] : d.idea;
+  el.querySelector('.fac').innerHTML = `${emb(d.f, 18)} ${esc(F.name)}${u.team ? ' · rival' : ''}`;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); sfx('cutin', d.f); setTimeout(() => el.classList.remove('on'), 1250);
+}
+function preloadSplash(m) { imgAsync('sp_' + m.art, splashURL(m.art)); }
+function preloadCuts() { for (const u of B.units) if (u.d.c >= 4 || u.star >= 2) { const i = new Image(); i.src = splashURL(u.id); } }
+
+// ---------------------------------------------------------------- result & the record
+function showResult(r) {
+  const el = $('result'), m = r.m; const carriedTxt = r.carried === 'A' ? 'The Ayes have it' : 'The Noes have it';
+  const mine = r.said.filter(x => x.team === 0), theirs = r.said.filter(x => x.team === 1);
+  const line = x => `<div class="mn ${x.side === 'A' ? 'aye' : 'no'}"><img src="${portraitURL(x.id)}" alt=""><div><b>${esc(CHM[x.id].short)}</b> <span>${sideName(x.side)}</span><p>${esc(x.line)}</p></div></div>`;
+  el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">Debate ${ROMAN[S.round]} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>
+    <div class="nums"><span><b>${r.win ? 0 : '−' + r.loss}</b> reputation</span><span><b>+${r.inc}</b> obols${r.interest ? ` (${r.interest} interest)` : ''}${r.obols ? ` · ${r.obols} from the market` : ''}</span>${r.best ? `<span>Best speaker <b>${esc(r.best.d.short)}</b> · ${Math.round(r.bv)} damage</span>` : ''}</div>
+    <div class="minutes"><div class="lbl">The minutes</div>${(mine.length || theirs.length) ? `<div class="mcols"><div><h4>Your floor</h4>${mine.map(line).join('') || '<p class="empty">No one on your floor had a recorded view.</p>'}</div><div><h4>Your rivals</h4>${theirs.map(line).join('')}</div></div>` : ''}</div>
+    <button id="bNext" type="button">${S.rep <= 0 ? 'See the record' : S.round >= 9 ? 'Close the session' : 'Next motion'} <kbd>Enter</kbd></button></div>`;
+  el.classList.add('show'); $('bNext').onclick = nextRound; ui();
+}
+function finalScreen() {
+  S.mode = 'final'; clearRun(); setMode(); layoutView(); const el = $('result'); const ok = S.rep > 0;
+  const rows = S.record.map((x, i) => { const m = MOTM[x.m]; const ay = x.said.filter(s => s[1] === 'A').map(s => CHM[s[0]].short), no = x.said.filter(s => s[1] === 'N').map(s => CHM[s[0]].short);
+    return `<tr class="${x.win ? 'won' : 'lost'}"><td>${ROMAN[i]}</td><td><b>${esc(m.q)}</b><small>You argued ${sideName(x.side)} · ${x.win ? 'carried' : 'defeated'}</small></td><td><small>Aye: ${esc(ay.join(', ') || '—')}<br>No: ${esc(no.join(', ') || '—')}</small></td></tr>`; }).join('');
+  el.innerHTML = `<div class="rc final ${ok ? 'win' : 'loss'}"><div class="lbl">The session closes</div><h2>${ok ? 'Your school endures' : 'Your school is out-argued'}</h2><div class="ver">${S.wins} of ${S.record.length} motions carried · ${Math.max(0, S.rep)} reputation left</div>
+    <table class="rec"><tbody>${rows}</tbody></table><div class="row"><button id="bCopy" type="button">Copy the record</button><button id="bAgain" type="button">A new session</button><button id="bHome" type="button">Title</button></div></div>`;
+  el.classList.add('show'); $('bAgain').onclick = () => { el.classList.remove('show'); newRun(); }; $('bHome').onclick = () => { el.classList.remove('show'); showTitle(); };
+  $('bCopy').onclick = async () => { const txt = S.record.map((x, i) => { const m = MOTM[x.m]; return `${ROMAN[i]}. ${m.q} — argued ${sideName(x.side)}, ${x.win ? 'carried' : 'defeated'}\n` + x.said.map(s => `   ${sideName(s[1])}: ${CHM[s[0]].short} — ${m.st[s[0]][1]}`).join('\n'); }).join('\n\n');
+    try { await navigator.clipboard.writeText('AGORA · the record\n\n' + txt); toast('Copied the record.'); } catch (e) { toast('Copying was refused here.'); } };
+  music('result', ok);
+}
+
+// ---------------------------------------------------------------- title
+let slideT = null;
+function showTitle() {
+  S.mode = 'title'; setMode(); resetFx(); B.units = []; const el = $('title'); el.classList.add('show');
+  const sl = $('slides'); if (!sl.children.length) { for (const id of ['socrates', 'hobbes', 'kant', 'marx', 'buddha', 'nietzsche', 'aquinas', 'smith', 'laozi', 'hegel', 'russell', 'heraclitus']) { const d = document.createElement('div'); d.className = 'sl'; d.style.backgroundImage = `url(${splashURL(id)})`; d.style.backgroundPosition = `${Math.round(ART_META[id].fx * 100)}% ${Math.round(ART_META[id].fy * 100)}%`; sl.appendChild(d); } }
+  let i = 0; const show = () => { [...sl.children].forEach((d, k) => d.classList.toggle('on', k === i % sl.children.length)); i++; }; show(); clearInterval(slideT); slideT = setInterval(show, 6500);
+  const sv = loadRun(); $('bCont').hidden = !sv; if (sv) $('bCont').textContent = `Continue · debate ${ROMAN[sv.round]}`;
+  music('title');
+}
+function hideTitle() { $('title').classList.remove('show'); clearInterval(slideT); }
+
+// ---------------------------------------------------------------- codex
+let CX = {tab: 'champions', sel: null};
+function openCodex(tab, sel) { CX.tab = tab || CX.tab; if (sel) CX.sel = sel; $('codex').classList.add('show'); renderCodex(); }
+function closeCodex() { $('codex').classList.remove('show'); }
+function renderCodex() {
+  const el = $('cxBody'); for (const b of document.querySelectorAll('#codex .tabs button')) b.classList.toggle('on', b.dataset.tab === CX.tab);
+  if (CX.tab === 'champions') {
+    const sel = CX.sel && CHM[CX.sel] ? CHM[CX.sel] : null;
+    const grid = Object.keys(FACTIONS).map(f => { const F = FACTIONS[f]; return `<div class="fg" style="--fc:${F.col}"><div class="fh">${emb(f, 22)}<b>${F.n}. ${esc(F.name)}</b><span>${esc(F.motto)}</span></div><div class="fl">${CH.filter(c => c.f === f).sort((a, b) => a.c - b.c).map(c => `<button type="button" class="cc ${sel === c ? 'on' : ''}" data-id="${c.id}" style="--cc:${COSTC[c.c]}"><img src="${portraitURL(c.id)}" alt="" loading="lazy"><span>${esc(c.short)}</span></button>`).join('')}</div></div>`; }).join('');
+    let det = '<div class="det empty"><p>Choose a champion to read their entry.</p></div>';
+    if (sel) { const F = FACTIONS[sel.f]; const pos = MOTIONS.filter(m => m.st[sel.id]).map(m => `<li class="${m.st[sel.id][0] === 'A' ? 'aye' : 'no'}"><b>${esc(m.q)}</b> <span>${sideName(m.st[sel.id][0])}</span><p>${esc(m.st[sel.id][1])}</p></li>`).join('');
+      det = `<div class="det" style="--fc:${F.col}"><div class="splash${G.ok ? ' has3' : ''}" style="background-image:url(${splashURL(sel.id)});background-position:${Math.round(ART_META[sel.id].fx * 100)}% ${Math.round(ART_META[sel.id].fy * 100)}%">${G.ok ? '<div class="fvh big" title="Drag to turn"></div>' : ''}</div><h3>${esc(sel.name)}</h3><div class="isub">${esc(sel.dates)} · ${esc(sel.from)}</div><div class="isub">${emb(sel.f, 15)} ${esc(F.name)} · ${roleChip(sel.r)} ${ROLES[sel.r].name} · cost ${sel.c}</div>
+        <p class="idea">${esc(sel.idea)}</p><p class="work"><b>Works</b> ${esc(sel.work)}</p><p class="ab"><b>${esc(sel.ab)}</b> · ${fmtAb(sel, 1)}</p><h4>Positions</h4><ul class="pos">${pos || '<li>None recorded.</li>'}</ul></div>`; }
+    el.innerHTML = `<div class="cxc"><div class="grid">${grid}</div>${det}</div>`;
+    for (const b of el.querySelectorAll('.cc')) b.onclick = () => { CX.sel = b.dataset.id; renderCodex(); };
+    if (sel && G.ok) fvAttach(el.querySelector('.fvh.big'), sel.id);
+  } else if (CX.tab === 'motions') {
+    el.innerHTML = `<p class="note">Each line is a short paraphrase of the thinker’s view; some sit close to their own words in translation.</p>` + MOTIONS.map(m => { const L = sd => Object.entries(m.st).filter(e => e[1][0] === sd).map(([id, s]) => `<li><b>${esc(CHM[id].short)}</b> ${esc(s[1])}</li>`).join('');
+      return `<div class="mo"><h3>${esc(m.q)}</h3><p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p><div class="mcols"><div class="aye"><h4>${esc(m.aye)}</h4><ul>${L('A')}</ul></div><div class="no"><h4>${esc(m.no)}</h4><ul>${L('N')}</ul></div></div></div>`; }).join('');
+  } else {
+    el.innerHTML = `<div class="syn"><h3>Factions</h3>${Object.entries(FACTIONS).map(([k, F]) => `<div class="sy" style="--tc:${F.col}">${emb(k, 26)}<div><b>${F.n}. ${esc(F.name)}</b> <span class="mt">${esc(F.motto)}</span><p>(${F.th[0]}) ${esc(F.txt[0])}</p><p>(${F.th[1]}) ${esc(F.txt[1])}</p><p class="mem">${CH.filter(c => c.f === k).map(c => esc(c.short)).join(' · ')}</p></div></div>`).join('')}
+      <h3>Roles</h3>${Object.entries(ROLES).map(([k, Ro]) => `<div class="sy" style="--tc:${Ro.col}">${roleChip(k)}<div><b>${Ro.name}</b> <span class="mt">${esc(Ro.about)}</span>${Ro.th.map((t, i) => `<p>(${t}) ${esc(Ro.txt[i])}</p>`).join('')}<p class="mem">${CH.filter(c => c.r === k).map(c => esc(c.short)).join(' · ')}</p></div></div>`).join('')}
+      <h3>How a debate works</h3><p>Buy champions from the crowd, place up to the floor limit on your side, and choose a side of the motion. Champions who hold your side argue with Conviction. Your rivals are those who held the other view. Three copies of a champion become one at ★★; three ★★ become ★★★. Every debate you keep, or lose some reputation; at zero, your school is out-argued.</p><p>Keys: 1–5 buy · D new crowd · F begin · E sell the selected · A / N choose a side.</p></div>`;
+  }
+}
+function initUI() {
+  $('bRefresh').onclick = () => { unlock(); refresh(); }; $('bFight').onclick = () => { unlock(); fight(); };
+  $('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : 1; settingsSave(); ui(); };
+  $('bSound').onclick = () => { unlock(); setSound(!S.sound); };
+  $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex();
+  $('cxClose').onclick = closeCodex; $('codex').onclick = e => { if (e.target.id === 'codex') closeCodex(); };
+  for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
+  $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
+  $('bMenu').onclick = () => $('menu').classList.toggle('show');
+  $('tCut').onchange = e => { S.cutins = e.target.checked; settingsSave(); }; $('tSound').onchange = e => { unlock(); setSound(e.target.checked); };
+  $('mTitle').onclick = () => { $('menu').classList.remove('show'); showTitle(); };
+  $('mAbandon').onclick = () => { $('menu').classList.remove('show'); clearRun(); showTitle(); };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && e.target.id !== 'bMenu') $('menu').classList.remove('show'); });
+}
