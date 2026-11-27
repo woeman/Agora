@@ -79,7 +79,6 @@ function fxAdd(o) { const f = Object.assign({t: 0, life: 1, layer: 'top'}, o);
 function stepFx(dt) { for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; if (f.tick) f.tick(f, dt); if (f.t >= f.life) FX.splice(i, 1); } }
 function ellipseAt(g, x, h, z, r) { const c = proj(x, h, z), a = proj(x + r, h, z), b = proj(x, h, z + r), b2 = proj(x, h, z - r); g.ellipse(c[0], c[1], Math.abs(a[0] - c[0]), Math.abs(b[1] - b2[1]) / 2, 0, 0, TAU); return c; }
 function groundCircle(g, x, h, z, r, n = 40) { g.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * TAU; const p = proj(x + Math.cos(a) * r, h, z + Math.sin(a) * r); g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); } }
-function wpos(u, dy = .62) { return [u.x, (u.fy || 0) + dy, u.z]; }
 function drawFx(g, layer) {
   for (const f of FX) { if (f.layer !== layer || f.t < 0) continue; const k = clamp(f.t / f.life, 0, 1), fade = k < .12 ? k / .12 : 1 - Math.max(0, (k - .6) / .4);
     g.globalAlpha = 1; g.globalCompositeOperation = 'lighter';

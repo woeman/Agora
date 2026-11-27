@@ -7,16 +7,24 @@ const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 const easeOut = t => 1 - (1 - t) ** 3;
 const easeIn = t => t * t * t;
 const easeBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+// Two random streams. rnd/rr/pick are COSMETIC (particles, music, jitter) and may use Math.random freely.
+// srnd/srr/spick/sshuffle are the SIMULATION stream: combat and abilities draw only from it, so a battle
+// replays exactly from its seed (in the browser and in the headless simulator alike).
 const rnd = Math.random;
 const rr = (a, b) => a + (b - a) * rnd();
 const pick = a => a[Math.floor(rnd() * a.length)];
+const SIMRNG = {s: 1, calls: 0, seed(n) { this.s = ((n >>> 0) % 2147483646) + 1; this.calls = 0; }, next() { this.calls++; return (this.s = this.s * 16807 % 2147483647) / 2147483647; }};
+const srnd = () => SIMRNG.next();
+const srr = (a, b) => a + (b - a) * srnd();
+const spick = a => a[Math.floor(srnd() * a.length)];
 const TAU = Math.PI * 2;
-const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; // may be overridden by settings
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function mkc(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return [c, c.getContext('2d')]; }
 // seeded rng
 function srng(seed) { let s = (seed >>> 0) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function sshuffle(a) { return shuffle(a, srnd); }
 function shuffle(a, r = rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // colours
 function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }

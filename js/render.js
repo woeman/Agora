@@ -4,12 +4,9 @@
 // portrait plaques for champions. World: x right, y up, z toward the viewer.
 // Grid cell (c,r): x = c−3, z = r−2.5. Rows 0–2 rival, 3–5 yours. Bench z = 4.15.
 // =====================================================================
-const COLS = 7, ROWS = 6, BENCHN = 8, BENCHZ = 4.15, BENCHY = -0.35;
-const TEAMC = ['#4fc3ff', '#ff4d5e'], SIDEC = {A: '#f3c661', N: '#dfe8f6'};
 const TOKW = 220, TOKH = 262, TOK_WU = 1.0;          // token canvas px, token width in world units
 const R = {W: 0, H: 0, dpr: 1, view: {s: 1, ox: 0, oy: 0}, tv: {s: 1, ox: 0, oy: 0}, shake: 0, shakeX: 0, shakeY: 0, flashes: [], punch: 0, t: 0};
 const CAM = {th: 58 * Math.PI / 180, D: 13, T: [0, 0, .5]};
-const cellX = c => c - 3, cellZ = r => r - 2.5, benchX = i => i - 3.5;
 
 function camSetup() { CAM.s = Math.sin(CAM.th); CAM.c = Math.cos(CAM.th); CAM.C = [0, CAM.T[1] + CAM.D * CAM.s, CAM.T[2] + CAM.D * CAM.c]; }
 function projRaw(x, y, z) { const vx = x - CAM.C[0], vy = y - CAM.C[1], vz = z - CAM.C[2]; const yc = vy * CAM.c - vz * CAM.s, zc = -vy * CAM.s - vz * CAM.c; return [vx / zc, -yc / zc, zc]; }

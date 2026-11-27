@@ -96,10 +96,12 @@ function fight() {
   if (S.mode !== 'shop' && S.mode !== 'intro') return; hideBanner();
   if (onBoard().length < LIMIT[S.round]) autoFill(); if (!onBoard().length) { toast('Buy a champion first, then place them on your side of the floor.'); return; }
   syncUnits(); S.mode = 'battle'; S.sel = null; resetFx(); layoutView(); ui(); setLayers(); music('battle'); sfx('horn');
-  const m = motion(); startBattle(B.units, m, S.side); B.said = []; showVs(m); B.hold = 1.15;
+  const m = motion(); S.battleSeed = battleSeed(); startBattle(B.units, m, S.side, S.battleSeed); B.said = []; showVs(m); B.hold = 1.15;
   flash(m.light, .18, .5); for (const u of alive()) if (u.conv) { fxAdd({k: 'ring', x: u.x, z: u.z, r0: .1, r1: .9, col: SIDEC[u.side], life: .7}); }
   preloadCuts();
 }
+// each debate has its own seed, derived from the run seed, the round and how many times it has been fought
+function battleSeed() { return hashStr(S.seed + ':' + S.round + ':' + (S.attempt || 0)) % 2147483646; }
 function endBattle(win) {
   if (S.mode !== 'battle') return; S.mode = 'result'; B.on = false; const m = motion();
   const left = B.units.filter(u => u.team === 1 && !u.dead).length; const loss = win ? 0 : 1 + Math.ceil(left / 2) + Math.floor(S.round / 4);
@@ -168,8 +170,9 @@ function animUnits(dt, sdt) {
   for (const u of B.units) {
     if (IN.drag && IN.drag.u === u && IN.drag.moved) continue;
     const baseY = u.bench ? BENCHY : 0;
-    if (u.mv) { const t = ease(clamp(u.mv.t, 0, 1)); u.x = lerp(cellX(u.mv.c0), cellX(u.mv.c1), t); u.z = lerp(cellZ(u.mv.r0), cellZ(u.mv.r1), t); u.fy = baseY + Math.sin(Math.PI * t) * (u.mv.hop || .12); }
-    else { const tx = u.bench ? benchX(u.ref ? u.ref.c : u.c) : cellX(u.c), tz = u.bench ? BENCHZ : cellZ(u.r); u.x = lerp(u.x, tx, Math.min(1, dt * 14)); u.z = lerp(u.z, tz, Math.min(1, dt * 14)); u.fy = lerp(u.fy || 0, baseY, Math.min(1, dt * 12)); }
+    const simOwned = B.on && S.mode === 'battle' && !u.bench; // the simulation sets x/z during a battle
+    if (u.mv) { const t = ease(clamp(u.mv.t, 0, 1)); if (!simOwned) { u.x = lerp(cellX(u.mv.c0), cellX(u.mv.c1), t); u.z = lerp(cellZ(u.mv.r0), cellZ(u.mv.r1), t); } u.fy = baseY + Math.sin(Math.PI * t) * (u.mv.hop || .12); }
+    else { const tx = u.bench ? benchX(u.ref ? u.ref.c : u.c) : cellX(u.c), tz = u.bench ? BENCHZ : cellZ(u.r); if (!simOwned) { u.x = lerp(u.x, tx, Math.min(1, dt * 14)); u.z = lerp(u.z, tz, Math.min(1, dt * 14)); } u.fy = lerp(u.fy || 0, baseY, Math.min(1, dt * 12)); }
     u.lev = Math.max(0, (u.lev || 0) - sdt); u.float3 = lerp(u.float3 || 0, u.lev > 0 ? .32 + Math.sin(R.t * 3 + u.ph) * .05 : 0, Math.min(1, dt * 6));
     u.lunge = Math.max(0, u.lunge - sdt * 4); u.rec = Math.max(0, u.rec - sdt * 6); u.flash = Math.max(0, u.flash - dt * 4.5); u.sq = Math.max(0, (u.sq || 0) - sdt * 5);
     if (u.dead) { if (u.dieT != null && u.dieT < 1) { u.dieT += sdt * 1.25; if (rnd() < .8) { const [x, y, z] = wpos(u, rr(.2, 1.1)); part({x: x + rr(-.35, .35), y, z: z - .2, vy: rr(.6, 1.6), vx: rr(-.3, .3), life: rr(.6, 1.1), col: rnd() < .5 ? FACTIONS[u.d.f].col : '#ffc070', k: 'ember', s: rr(.025, .05), ph: rnd() * 6}); } } continue; }
@@ -292,10 +295,14 @@ function frame(ts) {
   if (S.mode === 'battle' && B.on) {
     sdt = dt * S.speed;
     if (B.hold > 0) { B.hold -= dt; sdt = 0; }
-    if (B.cut) { B.cut.t -= dt; sdt *= .04; if (B.cut.t <= 0) { const f = B.cut.fn; B.cut = null; f(); } }
+    // a cut-in freezes simulated time (the cast resolves at the same instant with or without it); visuals crawl at 4%
+    let simdt;
+    if (B.cut) { B.cut.t -= dt; sdt *= .04; simdt = 0; if (B.cut.t <= 0) { const f = B.cut.fn; B.cut = null; f(); } }
     if (B.hitstop > 0) { B.hitstop -= dt; sdt *= .05; }
     if (B.slowmo && B.slowmo.t > 0) { B.slowmo.t -= dt; sdt *= B.slowmo.ts; }
-    const n = Math.max(1, Math.ceil(sdt / .02)); for (let i = 0; i < n; i++) battleStep(sdt / n);
+    if (simdt === undefined) simdt = sdt;
+    // fixed-step simulation: deterministic regardless of frame rate
+    B.acc = (B.acc || 0) + simdt; let n = 0; while (B.acc >= SIM_DT && n++ < 40) { B.acc -= SIM_DT; battleStep(SIM_DT); }
     stepProj(sdt); updateHud();
   }
   animUnits(dt, sdt); stepParts(sdt); stepFx(sdt); stepNums(dt); stepWeather(dt); if (G.ok) { stepGL(sdt); fvRender(dt); }
