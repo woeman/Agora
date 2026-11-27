@@ -225,6 +225,33 @@ body.m-title #top{display:none}
 #arenacard .an{font:600 30px var(--f-display);letter-spacing:.12em;color:var(--gold2);text-shadow:0 2px 18px rgba(0,0,0,.9),0 0 30px rgba(226,183,102,.35)}#arenacard .as{font:italic 18px var(--f-body);color:var(--ink);text-shadow:0 2px 10px #000;margin-top:2px}
 #arenacard .an::before,#arenacard .an::after{content:'';display:inline-block;width:60px;height:1px;margin:0 14px;vertical-align:middle;background:linear-gradient(90deg,transparent,var(--gold))}#arenacard .an::after{transform:scaleX(-1)}
 #vs .ar{margin-top:6px;font:600 14px var(--f-display);letter-spacing:.22em;text-transform:uppercase;color:var(--gold);opacity:.85}
+#ascend{position:fixed;left:50%;top:30%;transform:translate(-50%,0) scale(.96);z-index:42;pointer-events:none;opacity:0;transition:opacity .35s var(--ease),transform .8s var(--ease);text-align:center}#ascend.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#ascend .ai{padding:14px 34px;background:radial-gradient(ellipse at center,rgba(10,8,14,.88),rgba(10,8,14,0) 72%)}
+#ascend .stg{font:600 14px var(--f-display);letter-spacing:.3em;text-transform:uppercase;color:var(--fc)}#ascend.s3 .stg{color:var(--gold2)}
+#ascend .anm{font:700 40px var(--f-display);letter-spacing:.08em;color:var(--ink);text-shadow:0 0 24px var(--fc),0 2px 10px #000}#ascend.s3 .anm{color:var(--gold2);text-shadow:0 0 30px rgba(255,210,110,.7),0 2px 10px #000}
+#ascend .aep{font:italic 600 21px var(--f-body);color:var(--parch);text-shadow:0 2px 8px #000}
+#info .stage{color:var(--gold);font-style:italic}
+#folio{position:fixed;inset:0;z-index:62;display:none;place-items:center;background:rgba(3,2,5,.78)}#folio.show{display:grid}
+#folio .fbox{position:relative;width:min(1080px,calc(100vw - 32px));height:min(720px,calc(100vh - 40px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);overflow:hidden;-webkit-user-select:text;user-select:text}
+#folio .fbody{display:contents}#folio .fclose{position:absolute;right:12px;top:12px;z-index:3;font:inherit;color:var(--ink);background:rgba(10,8,14,.7);border:1px solid var(--line);border-radius:var(--r1);padding:4px 10px;cursor:pointer}
+#folio .fart{position:relative;overflow:hidden;background:#0a0810;border-right:1px solid var(--line)}
+#folio .fsplash{position:absolute;inset:0;background-size:cover;filter:saturate(.95) brightness(.8)}#folio .fart::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,5,8,0) 40%,rgba(6,5,8,.9) 88%),radial-gradient(ellipse at 50% 30%,transparent 50%,rgba(0,0,0,.5));pointer-events:none}
+#folio .fvh.fol{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:62%;height:58%;z-index:2;cursor:grab}#folio .fvh canvas,#folio .fvh .fv{width:100%;height:100%;display:block}
+#folio .fcap{position:absolute;left:0;right:0;bottom:44px;text-align:center;z-index:2;font:600 11px var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+#folio .fstages{position:absolute;left:12px;right:12px;bottom:10px;z-index:3;display:flex;gap:6px;justify-content:center}
+#folio .fstages button{font:600 13px var(--f-display);letter-spacing:.06em;color:var(--ink);background:rgba(10,8,14,.75);border:1px solid var(--line);border-radius:var(--r1);padding:5px 10px;cursor:pointer}#folio .fstages [aria-selected=true]{border-color:var(--fc);color:var(--gold2);box-shadow:0 0 14px color-mix(in srgb,var(--fc) 50%,transparent)}
+#folio .ftext{overflow:auto;padding:22px 26px}#folio h2{margin:2px 0 4px;font:700 30px var(--f-display);color:var(--gold2)}#folio h4{margin:18px 0 6px;font:600 13px var(--f-display);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+#folio .fstage{font:600 13px var(--f-display);letter-spacing:.18em;text-transform:uppercase;color:var(--fc)}#folio .fstage i{font:italic 600 17px var(--f-body);letter-spacing:0;text-transform:none;color:var(--parch)}
+#folio .fblurb{color:var(--dim);font-style:italic}#folio .note{color:var(--dim);font-size:14px}#folio .note .on{color:var(--gold2)}
+#folio .fst{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}#folio .fst th,#folio .fst td{padding:4px 8px;text-align:center;border-bottom:1px solid rgba(226,190,120,.12)}#folio .fst td:first-child{text-align:left;color:var(--dim)}#folio .fst th small{display:block;font:600 10px var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}#folio .fst .on{color:var(--gold2);background:rgba(226,183,102,.08)}
+#folio .ents{list-style:none;padding:0;margin:0;display:grid;gap:8px}#folio .ents li{padding:8px 10px;border:1px solid var(--line);border-radius:var(--r1);background:rgba(255,240,210,.03)}#folio .ents li.rivalry{border-color:rgba(255,77,94,.35)}#folio .ents li.unseen{opacity:.72}
+#folio .eh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#folio .dsc{margin-left:auto;font-size:12px;color:var(--dim)}#folio .seen .dsc{color:var(--gold)}#folio .ew{font-size:14px;color:var(--dim)}#folio .en{margin:4px 0;font-size:15px}#folio .ex{margin:2px 0;font-size:14px;color:var(--gold2)}
+.rel{font:600 10px var(--f-display);letter-spacing:.12em;text-transform:uppercase;padding:1px 6px;border-radius:2px;border:1px solid}.rel.historical{color:#9fe0a8;border-color:rgba(159,224,168,.5)}.rel.retrospective{color:#a8c4ff;border-color:rgba(168,196,255,.5)}.rel.legendary{color:#e8b8ff;border-color:rgba(232,184,255,.5)}
+#folio .pos{list-style:none;padding:0;margin:0}#folio .pos li{margin:6px 0;padding-left:10px;border-left:2px solid var(--aye)}#folio .pos li.no{border-left-color:var(--no)}#folio .pos p{margin:2px 0;font-size:15px;color:var(--dim)}
+#info .fhint{margin-top:6px}#info .fhint button,.cxFolio{font:inherit;font-size:14px;color:var(--ink);background:rgba(255,240,210,.05);border:1px solid var(--line);border-radius:var(--r1);padding:3px 10px;cursor:pointer;pointer-events:auto}
+#traits .eh3{margin-top:10px}body.m-battle #traits .rel{display:none}#folio .fvh{border:0!important;background:none!important;box-shadow:none!important;border-radius:0;overflow:visible}#folio .fvh::before{background:radial-gradient(ellipse at 50% 78%,rgba(8,6,10,.6),rgba(8,6,10,0) 65%)}#traits .ent .eg{display:grid;place-items:center;width:24px;font:700 18px var(--f-display);color:var(--gold2)}#traits .ent .rel{margin-left:4px}
+.sub.rivalry{border-left-color:var(--them)}.sub .inv{display:block;font:500 11px var(--f-body);color:var(--dim);letter-spacing:.04em}
+@media (max-width:760px){#folio .fbox{grid-template-columns:1fr;height:calc(100vh - 24px);overflow:auto}#folio .fart{height:420px}#folio .ftext{overflow:visible}}
 body.rm #arenacard{transition:opacity .2s}
 </style>
 </head>
@@ -267,12 +294,13 @@ body.rm #arenacard{transition:opacity .2s}
 </div></div>
 <div id="codex"><div class="cxp pan"><div class="cxh"><h2>Codex</h2><div class="tabs"><button type="button" data-tab="champions">Champions</button><button type="button" data-tab="motions">Motions</button><button type="button" data-tab="synergies">Factions &amp; roles</button></div><button id="cxClose" type="button">Close</button></div><div id="cxBody"></div></div></div>
 <div id="settings" class="modal" role="dialog" aria-label="Settings"><div class="sbox pan orn"><div class="shd"><h2>Settings</h2><button type="button" class="sclose">Close</button></div><nav class="stabs"></nav><div class="sbody"></div></div></div>
-<div id="toast" role="status"></div><div id="arenacard" aria-live="polite"><div class="an"></div><div class="as"></div></div>
+<div id="toast" role="status"></div><div id="folio" class="modal" role="dialog" aria-label="Champion folio"><div class="fbox pan orn"><button type="button" class="fclose">Close <kbd>Esc</kbd></button><div class="fbody"></div></div></div><div id="ascend" aria-live="polite"></div><div id="arenacard" aria-live="polite"><div class="an"></div><div class="as"></div></div>
 <script src="js/util.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/data.js"></script>
 <script src="js/content/entanglements.js"></script>
+<script src="js/content/stages.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/render.js"></script>
 <script src="js/arenas.js"></script>
@@ -285,6 +313,7 @@ body.rm #arenacard{transition:opacity .2s}
 <script src="js/audio.js"></script>
 <script src="js/save.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/folio.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script>

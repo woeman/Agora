@@ -47,7 +47,7 @@ function combine() {
       set.sort((a, b) => (b.loc === 'board') - (a.loc === 'board') || (b.c >= 0) - (a.c >= 0)); const three = set.slice(0, 3), keep = three[0];
       for (const a of three) if (a !== keep) S.army.splice(S.army.indexOf(a), 1);
       keep.star = st + 1; if (keep.loc === 'bench' && keep.c < 0) keep.c = freeBench();
-      did = true; S.combined = keep; sfx('combine'); toast(`${d.short} rises to ${'★'.repeat(st + 1)}`); }
+      did = true; S.combined = keep; sfx('combine'); }
     if (!did) break; }
   S.army = S.army.filter(a => a.c >= 0 || a.loc === 'board');
 }
@@ -89,7 +89,12 @@ function syncUnits() {
   if (S.combined) { const u = units.find(x => x.ref === S.combined); if (u) starUp(u); S.combined = null; }
   TT[0] = teamTiers(units.filter(u => u.team === 0 && !u.bench)); TT[1] = teamTiers(units.filter(u => u.team === 1));
 }
-function starUp(u) { const col = u.star >= 3 ? '#ffd870' : '#e8eef8'; fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: 1, w: .5}); const [x, y, z] = wpos(u, .7); burst(x, y, z, col, 30, 3); part({x, y, z, life: .6, col, k: 'flare', s: 1.6}); fxAdd({k: 'ring', x: u.x, z: u.z, h: u.fy, r0: .2, r1: 1.2, col, life: .6}); flash(col, .12); }
+function starUp(u) { u.ascAt = R.t; if (typeof arenaEvent === 'function') arenaEvent('ascend', {u}); ascendCard(u.d, u.star);
+  if (!RM) for (let i = 0; i < 10; i++) later2(.12 * i, () => { const [x, y, z] = wpos(u, rr(.1, 1.3)); part({x: x + rr(-.4, .4), y, z, vy: rr(.8, 1.6), life: 1.1, col: u.star >= 3 ? '#ffd870' : FACTIONS[u.d.f].col, k: 'glow', s: .05}); });
+  starBurst(u); }
+// cosmetic timers (shop time, not simulation time)
+function later2(t, f) { setTimeout(f, t * 1000); }
+function starBurst(u) { const col = u.star >= 3 ? '#ffd870' : '#e8eef8'; fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: 1, w: .5}); const [x, y, z] = wpos(u, .7); burst(x, y, z, col, 30, 3); part({x, y, z, life: .6, col, k: 'flare', s: 1.6}); fxAdd({k: 'ring', x: u.x, z: u.z, h: u.fy, r0: .2, r1: 1.2, col, life: .6}); flash(col, .12); }
 
 // ---------------------------------------------------------------- the debate
 function fight() {
@@ -106,7 +111,8 @@ function endBattle(win) {
   if (S.mode !== 'battle') return; S.mode = 'result'; B.on = false; const m = motion();
   const left = B.units.filter(u => u.team === 1 && !u.dead).length; const loss = win ? 0 : 1 + Math.ceil(left / 2) + Math.floor(S.round / 4);
   S.rep -= loss; if (win) { S.wins++; S.streak = Math.max(1, S.streak + 1); } else S.streak = Math.min(-1, S.streak - 1);
-  const interest = Math.min(3, Math.floor(S.gold / 10)); const rf = tier(0, 'reformer') >= 2 ? 1 : 0; const inc = 5 + interest + (win ? 1 : 0) + rf + B.obols + B.ruleObols; S.gold += inc;
+  const interest = Math.min(3, Math.floor(S.gold / 10)); const rf = tier(0, 'reformer') >= 2 ? 1 : 0; const entOb = (B.ent ? B.ent.all[0] : []).reduce((n, id) => n + ((ALLIANCES.find(a => a.id === id) || {fx: {}}).fx.obol || 0), 0); B.entObols = entOb;
+  const inc = 5 + interest + (win ? 1 : 0) + rf + B.obols + B.ruleObols + entOb; S.gold += inc;
   let best = null, bv = -1; for (const u of B.units) if (u.team === 0 && (B.stats[u.uid] || 0) > bv) { bv = B.stats[u.uid] || 0; best = u; }
   const said = []; const seen = new Set(); for (const u of B.units) { const st = m.st[u.id]; if (!st || seen.has(u.id)) continue; seen.add(u.id); said.push({id: u.id, side: st[0], line: st[1], team: u.team, conv: u.conv}); }
   const carried = win ? S.side : (S.side === 'A' ? 'N' : 'A');
@@ -169,7 +175,8 @@ function initInput() {
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
     if (S.mode === 'shop' || S.mode === 'intro') { if (k === 'd' || k === 'r') refresh(); else if (k === 'f' || k === 'enter') fight(); else if (k >= '1' && k <= '5') buy(+k - 1); else if (k === 'e' && S.sel && S.sel.team === 0) sellArmy(S.sel.ref); else if (k === 'a') setSide('A'); else if (k === 'n') setSide('N'); }
     else if (S.mode === 'result' && (k === 'enter' || k === ' ')) nextRound();
-    if (k === 'escape') { closeCodex(); hideBanner(); } });
+    if (k === 'i' && S.mode !== 'title') { const u = IN.hover || S.sel || (IN.shopHover && {id: IN.shopHover}); if (u) openFolio(u.id, u.star || 1); }
+    if (k === 'escape') { if (typeof closeFolio === 'function' && closeFolio()) return; closeCodex(); hideBanner(); } });
 }
 function overShop(x, y) { const r = $('shop').getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
 
@@ -195,6 +202,7 @@ function animUnits(dt, sdt) {
     if (u.bench) continue;
     // status emitters
     if (has(u, 'burn') && rnd() < sdt * 14) { const [x, y, z] = wpos(u, rr(.2, 1)); part({x: x + rr(-.25, .25), y, z, vy: rr(.6, 1.2), life: .5, col: rnd() < .5 ? '#ff9a3a' : '#ff5a1a', k: 'glow', s: .07, s1: .01}); }
+    if (u.star === 2 && rnd() < dt * 1.6) { const [x, y, z] = wpos(u, rr(.05, .3)); part({x: x + rr(-.3, .3), y, z, vy: rr(.2, .45), life: 1.1, col: FACTIONS[u.d.f].col, k: 'glow', s: .03}); }
     if (u.star === 3 && rnd() < dt * 5) { const [x, y, z] = wpos(u, rr(.1, 1.2)); part({x: x + rr(-.35, .35), y, z, vy: rr(.3, .7), life: 1, col: '#ffd870', k: 'glow', s: .04}); }
     if (u.conv && S.mode === 'battle' && rnd() < dt * 2.5) { const [x, y, z] = wpos(u, rr(.1, .4)); part({x: x + rr(-.35, .35), y, z, vy: rr(.4, .8), life: .9, col: SIDEC[u.side], k: 'glow', s: .035}); }
   }
@@ -210,7 +218,7 @@ function drawUnit(g, u) {
   const lift = Math.max(0, Y - baseH); g.save(); g.translate(gx, gy); g.scale(1, .5); const sr = (figReady(u.id) ? .36 : .42) * k * (1 - Math.min(.5, lift * .5)); const gr = g.createRadialGradient(0, 0, 0, 0, 0, sr); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-sr, -sr, sr * 2, sr * 2); g.restore();
   // team ring
   if (!u.bench) { const col = TEAMC[teamOf(u)]; g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(col, S.sel === u ? .95 : .55); g.lineWidth = Math.max(1.2, k * .025); groundCircle(g, X, baseH + .01, Z, figReady(u.id) ? .34 : .4, 28); g.stroke(); g.globalCompositeOperation = 'source-over'; }
-  if (figReady(u.id)) { const t = figTop(u); u._bar = [t[0], t[1] + TOK_WU * k * TOKH / TOKW - TOK_WU * k * .05, TOK_WU * k * .92, TOK_WU * k * TOKH / TOKW]; return; }
+  if (figReady(u.id)) { drawStage(g, u, X, baseH, Z, k); const t = figTop(u); u._bar = [t[0], t[1] + TOK_WU * k * TOKH / TOKW - TOK_WU * k * .05, TOK_WU * k * .92, TOK_WU * k * TOKH / TOKW]; return; }
   const tok = token(u.id, u.star, u.team); const w = TOK_WU * k, h = w * TOKH / TOKW; const [fx, fy] = proj(X, Y, Z);
   let lean = 0; if (u.lunge > 0) lean = Math.sin(Math.PI * (1 - u.lunge)) * .12 * Math.sign(u.lx || 1); if (u.rec > 0) lean -= u.rec * .08 * Math.sign(u.rx || 1); if (dragging) lean = Math.sin(R.t * 6) * .05;
   g.save(); g.translate(fx, fy); g.rotate(lean);
@@ -225,6 +233,20 @@ function drawUnit(g, u) {
   // shield bubble
   if (u.shield > 1 && !u.bench) { const cy = fy - h * .5; g.globalCompositeOperation = 'lighter'; const r = w * .62; const gg = g.createRadialGradient(fx, cy, r * .6, fx, cy, r); gg.addColorStop(0, 'rgba(180,210,255,0)'); gg.addColorStop(.85, `rgba(190,220,255,${.16 + .06 * Math.sin(R.t * 5)})`); gg.addColorStop(1, 'rgba(220,240,255,0)'); g.fillStyle = gg; g.beginPath(); g.ellipse(fx, cy, r, r * 1.25, 0, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
   u._bar = [fx, fy, w, h];
+}
+// stage marks drawn beneath the WebGL figure: Enlightened gets a turning faction sigil on the floor,
+// Ascendant a gilded sigil and a halo behind the head. Light only, so the floor stays readable.
+function drawStage(g, u, X, Y, Z, k) {
+  const st = u.star || 1, ak = G.ok ? ascK(u) : 0; if (st < 2 && !ak) return;
+  const fc = FACTIONS[u.d.f].col, col = st === 3 ? '#ffd870' : fc, rot = R.t * (RM ? 0 : .35) + u.ph, n = st === 3 ? 12 : 6, r0 = u.bench ? .36 : .44;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(col, .45 + ak * .5); g.lineWidth = Math.max(1, k * .012);
+  groundCircle(g, X, Y + .012, Z, r0, 36); g.stroke();
+  for (let i = 0; i < n; i++) { const a = rot + i / n * TAU, p1 = proj(X + Math.cos(a) * r0, Y + .012, Z + Math.sin(a) * r0), p2 = proj(X + Math.cos(a) * (r0 + .06), Y + .012, Z + Math.sin(a) * (r0 + .06)); g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); }
+  if (st === 3 || ak) { const p = figPose(u), h = figH(u), c = proj(p.x, p.y + h * .86, p.z - .05), r = k * .2 * (1 + ak * .6), pulse = .55 + .15 * Math.sin(R.t * 2.4 + u.ph);
+    const gr = g.createRadialGradient(c[0], c[1], r * .2, c[0], c[1], r * 1.6); gr.addColorStop(0, rgba('#fff0c0', .0)); gr.addColorStop(.55, rgba('#ffd870', .22 * pulse + ak * .3)); gr.addColorStop(1, rgba('#ffd870', 0)); g.fillStyle = gr; g.fillRect(c[0] - r * 1.6, c[1] - r * 1.6, r * 3.2, r * 3.2);
+    g.strokeStyle = rgba('#ffe6a0', .5 * pulse + ak * .4); g.lineWidth = Math.max(1, k * .01); g.beginPath(); g.ellipse(c[0], c[1], r, r * .96, 0, 0, TAU); g.stroke(); }
+  if (ak) { const b = proj(X, Y, Z), tp = proj(X, Y + 2.6, Z), w = k * .5 * ak; const gr = g.createLinearGradient(0, b[1], 0, tp[1]); gr.addColorStop(0, rgba(col, .45 * ak)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(b[0] - w / 2, tp[1], w, b[1] - tp[1]); }
+  g.restore();
 }
 function drawBars(g, u) {
   if (u.dead || !u._bar || (u.bench && !figReady(u.id))) return; const [fx, fy, w, h] = u._bar; if (u.bench) { if (S.mode === 'battle' && IN.hover !== u) return; const fs = Math.max(11, Math.round(w * .12)); g.font = `700 ${fs}px Cinzel, serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(6,5,8,.9)'; const nm = u.d.short + (u.star > 1 ? ' ' + '★'.repeat(u.star) : ''); const ty = fy - h + w * .05; g.strokeText(nm, fx, ty); g.fillStyle = '#f4ead8'; g.fillText(nm, fx, ty); return; }

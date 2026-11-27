@@ -197,13 +197,21 @@ function setCommon(o) { const gl = G.gl, U = G.u; gl.uniform1f(U.uFlash, o.flash
   gl.uniform3fv(U.uEdge, o.edge || [0, 0, 0]); gl.uniform3fv(U.uTint, o.tint || [0, 0, 0]); gl.uniform1f(U.uTintK, o.tintK || 0); gl.uniform3fv(U.uGlowCol, o.glowCol || [1, 1, 1]); }
 function drawMesh(m, M, o) { const gl = G.gl, U = G.u; gl.uniformMatrix4fv(U.uM, false, M); gl.uniformMatrix3fv(U.uN, false, M4.nrm(M)); setCommon(o); bindMesh(m); gl.drawElements(gl.TRIANGLES, m.n, m.u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0); }
 const STARCOL = [[.55, .36, .2], [.75, .78, .84], [.95, .76, .3]];
+const STAGE_SCALE = [1, 1.05, 1.1]; // Enlightened and Ascendant figures stand a little taller
+// 0..1..0 over the 1.8 s ascension sequence that follows a combine
+function ascK(u) { if (!u.ascAt) return 0; const k = (R.t - u.ascAt) / 1.8; if (k >= 1 || k < 0) { if (k >= 1) u.ascAt = 0; return 0; } return Math.sin(Math.PI * k); }
 function drawPedestal(u) {
   const gl = G.gl; gl.uniform1f(G.u.uMode, 1); const fy = (u.fy ?? (u.bench ? BENCHY : 0)) + (u.float3 || 0), dis = u.dead ? clamp(u.dieT * 1.4, 0, 1) : 0; if (dis >= 1) return;
   const pp = figPose(u), x = pp.x, z = pp.z, fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255);
   const base = (A_MARBLE[R.arena.m.floor] || [.8, .78, .74]).map(v => v * .55 + .3);
   const o = {dis, edge: fc, spec: .35};
+  // stage plinths: Mortal stands on a plain drum; Enlightened gains a faction-lit step; Ascendant a second, gilded step
+  const st = u.star || 1, asc = ascK(u);
+  if (st >= 2) { gl.uniform3fv(G.u.uCol, base.map(v => v * .8)); drawMesh(G.cyl, M4.trs(x, fy - .005, z, 0, 0, 0, .375, .035, .375), o);
+    gl.uniform3fv(G.u.uCol, fc); drawMesh(G.cyl, M4.trs(x, fy + .028, z, 0, 0, 0, .382, .008, .382), Object.assign({}, o, {glow: .55 + .25 * Math.sin(R.t * 2 + u.ph), glowCol: fc})); }
+  if (st >= 3) { gl.uniform3fv(G.u.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(x, fy - .03, z, 0, 0, 0, .43, .03, .43), Object.assign({}, o, {spec: .9, glow: .25, glowCol: [1, .82, .4]})); }
   gl.uniform3fv(G.u.uCol, base); drawMesh(G.cyl, M4.trs(x, fy, z, 0, 0, 0, .31, PED_H * .78, .31), o);
-  gl.uniform3fv(G.u.uCol, STARCOL[u.star - 1]); drawMesh(G.cyl, M4.trs(x, fy + PED_H * .78, z, 0, 0, 0, .335, PED_H * .22, .335), Object.assign({}, o, {spec: .9}));
+  gl.uniform3fv(G.u.uCol, STARCOL[st - 1]); drawMesh(G.cyl, M4.trs(x, fy + PED_H * .78, z, 0, 0, 0, .335, PED_H * .22, .335), Object.assign({}, o, {spec: .9, glow: (st === 3 ? .35 : st === 2 ? .12 : 0) + asc * .8, glowCol: STARCOL[st - 1]}));
   gl.uniform3fv(G.u.uCol, teamOf(u) === 0 ? [.25, .7, 1] : [1, .28, .36]); drawMesh(G.cyl, M4.trs(x, fy + .015, z, 0, 0, 0, .325, .03, .325), Object.assign({}, o, {glow: .6, glowCol: teamOf(u) === 0 ? [.3, .75, 1] : [1, .3, .4]}));
 }
 const A_MARBLE = {marble: [.86, .83, .78], obsidian: [.2, .19, .23], porphyry: [.48, .16, .18], jade: [.3, .58, .48], lapis: [.2, .27, .55]};
@@ -215,6 +223,7 @@ function figPose(u) { // world position and orientation of the figure
   if (u.stun > 0 && !u.dead) { roll += Math.sin(R.t * 9 + u.ph) * .06; }
   if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); y += k * .2; pitch -= k * .08; }
   const bob = S.mode === 'battle' && !u.bench && !u.dead ? Math.sin(R.t * 2 + u.ph) * .012 : 0;
+  const ak = u.ascAt ? ascK(u) : 0; if (ak) { y += ak * .45; yaw += ak * ak * 2.4; }
   return {x, y: y + bob, z, yaw, pitch, roll};
 }
 const M4T = (x, y, z) => M4.trs(x, y, z, 0, 0, 0, 1, 1, 1);
@@ -231,14 +240,14 @@ function figAnim(u, f) { // head [yaw, pitch, roll] and per-arm [pitch, roll] fo
   return out; }
 function drawFigure(u) {
   const f = fig(u.id); if (!f) return; const gl = G.gl, U = G.u; gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
-  const p = figPose(u), sc = (u.bench ? .86 : 1) * FIG_SCALE * f.scale, q = u.sq || 0;
+  const p = figPose(u), sc = (u.bench ? .86 : 1) * FIG_SCALE * f.scale * STAGE_SCALE[(u.star || 1) - 1], q = u.sq || 0, ak = ascK(u);
   const M = M4.mul(M4.trs(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, sc * (1 + q * .14), sc * (1 - q * .26), sc * (1 + q * .1)), M4T(0, -f.base, 0));
   const fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255);
   const sel = S.sel === u || IN.hover === u;
   const o = {flash: Math.min(1, u.flash || 0) * .85, dis: u.dead ? clamp(u.dieT, 0, 1) : 0, edge: fc, spec: .2,
     ghost: u.banish > 0 ? .25 : (u.alpha ?? 1) < 1 ? .15 : 0,
     tint: u.charm > 0 ? [1, .3, .55] : (u.empty > 0 || u.mananull > 0) ? [.05, .03, .08] : [0, 0, 0], tintK: u.charm > 0 ? .25 : (u.empty > 0 || u.mananull > 0) ? .3 : 0,
-    glow: (sel ? .3 : 0) + (u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0) + (u.conv && S.mode === 'battle' ? .06 : 0) + (u.star === 3 ? .07 + .05 * Math.sin(R.t * 3) : 0), glowCol: sel ? [1, 1, 1] : u.castT > 0 ? fc : u.star === 3 ? [1, .85, .4] : u.side ? (u.side === 'A' ? [1, .8, .4] : [.85, .9, 1]) : fc};
+    glow: (sel ? .3 : 0) + (u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0) + (u.conv && S.mode === 'battle' ? .06 : 0) + (u.star === 3 ? .07 + .05 * Math.sin(R.t * 3) : 0) + ak * .9, glowCol: sel ? [1, 1, 1] : u.castT > 0 ? fc : ak > 0 || u.star === 3 ? [1, .85, .4] : u.side ? (u.side === 'A' ? [1, .8, .4] : [.85, .9, 1]) : fc};
   const A = figAnim(u, f);
   drawFigParts(f, M, A, o);
   // afterimages while leaping or dashing
@@ -253,7 +262,7 @@ function drawFigParts(f, M, A, o, lite) {
 }
 function drawPiece(p) { const gl = G.gl; gl.uniform1f(G.u.uMode, 1); gl.uniform3fv(G.u.uCol, p.col); const k = 1 - Math.max(0, (p.t - p.life + .4) / .4); drawMesh(G.cube, M4.trs(p.x, p.y, p.z, p.ry, p.rx, 0, p.s * k, p.s * k, p.s * k), {spec: .5, glow: p.glow || 0, glowCol: p.col}); }
 // screen-space top of a figure (for bars and labels) and its hit box
-function figH(u) { const f = G.figs[u.id]; return (f && f.ready ? f.top * f.scale : 1) * FIG_SCALE * (u.bench ? .86 : 1); }
+function figH(u) { const f = G.figs[u.id]; return (f && f.ready ? f.top * f.scale : 1) * FIG_SCALE * (u.bench ? .86 : 1) * STAGE_SCALE[(u.star || 1) - 1]; }
 function figTop(u) { const p = figPose(u); return proj(p.x, p.y + figH(u) * .97, p.z); }
 function figBox(u) { const p = figPose(u), h = figH(u), w = .5 * (u.bench ? .86 : 1); const pts = [[-w / 2, 0], [w / 2, 0], [-w / 2, h], [w / 2, h]].map(([x, y]) => proj(p.x + x, p.y + y, p.z));
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); const b = proj(u.x, u.bench ? BENCHY : 0, u.z); return {x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(b[1], ...ys) - Math.min(...ys)}; }
@@ -283,9 +292,12 @@ function fvRender(dt) {
   const LP = new Float32Array(48), LC = new Float32Array(48); LP.set([-2.5, 2.4, 2.2, 7], 0); LC.set([1, .66, .38, .45], 0); LP.set([2.4, 1.6, -1.6, 6], 4); LC.set([.5, .6, 1, .5], 4); gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC);
   gl.uniform1f(U.uImpact, 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uBack, 0, 0, 0, 0);
   gl.uniform1f(U.uMode, 1); gl.uniform3fv(U.uCol, [.62, .58, .54]); drawMesh(G.cyl, M4.trs(0, 0, 0, 0, 0, 0, .42, .12, .42), {spec: .35});
-  gl.uniform3fv(U.uCol, STARCOL[(FV.star || 1) - 1]); drawMesh(G.cyl, M4.trs(0, .12, 0, 0, 0, 0, .44, .03, .44), {spec: .9});
+  const fst = FV.star || 1, ffc = hex2rgb(FACTIONS[CHM[FV.id].f].col).map(v => v / 255);
+  if (fst >= 2) { gl.uniform3fv(U.uCol, ffc); drawMesh(G.cyl, M4.trs(0, -.02, 0, 0, 0, 0, .5, .02, .5), {spec: .4, glow: .6, glowCol: ffc}); }
+  if (fst >= 3) { gl.uniform3fv(U.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(0, -.06, 0, 0, 0, 0, .56, .04, .56), {spec: .9, glow: .3, glowCol: [1, .82, .4]}); }
+  gl.uniform3fv(U.uCol, STARCOL[fst - 1]); drawMesh(G.cyl, M4.trs(0, .12, 0, 0, 0, 0, .44, .03, .44), {spec: .9, glow: fst === 3 ? .35 : 0, glowCol: STARCOL[2]});
   gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
   const sc = FIG_SCALE * f.scale, M = M4.mul(M4.trs(0, .15, 0, FV.yaw, 0, 0, sc, sc, sc), M4T(0, -f.base, 0));
-  drawFigParts(f, M, figAnim({ph: 0, dead: false}, f), {spec: .22});
+  drawFigParts(f, M, figAnim({ph: 0, dead: false}, f), {spec: .22, glow: fst === 3 ? .1 + .05 * Math.sin(R.t * 3) : 0, glowCol: [1, .85, .4]});
   useCtx(G.main);
 }

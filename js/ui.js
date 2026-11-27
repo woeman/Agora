@@ -30,6 +30,8 @@ function renderTraits() {
   $('traits').innerHTML = `<h3>Your schools</h3>` + (keys.length ? keys.map(k => { const F = FACTIONS[k], Ro = ROLES[k], T = F || Ro, t = tiers[k], th = T.th;
     const pips = th.map((x, i) => `<i class="${cnt[k] >= x ? 'on' : ''}">${x}</i>`).join('');
     return `<div class="tr ${t ? 'act' : ''}" style="--tc:${T.col}">${F ? emb(k, 24) : roleChip(k)}<div><div class="tn">${esc(F ? F.name.replace('The ', '') : Ro.name)} <span class="cnt">${cnt[k]}</span></div><div class="pp">${pips}</div>${t ? `<div class="tt">${esc(T.txt[t - 1])}</div>` : `<div class="tt dim">${esc(T.txt[0])}</div>`}</div></div>`; }).join('') : `<p class="empty">Place champions on your side of the floor. Two from one faction or role wake its bonus.</p>`);
+  const al = typeof activeAlliances === 'function' ? activeAlliances([...new Set(list.map(u => u.id))]) : [];
+  if (al.length) $('traits').innerHTML += `<h3 class="eh3">Entanglements</h3>` + al.map(({a}) => `<div class="tr act ent"><span class="eg">∞</span><div><div class="tn">${esc(a.name)} <span class="rel ${a.rel}">${esc(ENT_KINDS[a.rel].name)}</span></div><div class="tt">${esc(a.txt)}</div></div></div>`).join('');
 }
 function renderSide(m) {
   const rs = S.side === 'A' ? 'N' : 'A';
@@ -53,7 +55,7 @@ function renderShop(m) {
     b.style.setProperty('--fc', F.col); b.style.setProperty('--cc', COSTC[d.c]); if (S.gold < d.c) b.classList.add('poor');
     b.innerHTML = `<div class="art"><img src="${portraitURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : ''}">${sideName(st[0])}</span>` : ''}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
       <div class="nm">${esc(d.short)}</div><div class="tags">${emb(d.f, 16)}<span>${esc(F.name.replace('The ', ''))}</span></div><div class="tags">${roleChip(d.r)}<span>${ROLES[d.r].name}</span></div>`;
-    b.onclick = () => { unlock(); buy(i); }; b.onmouseenter = () => showInfo({id, star: 1, d, team: 0, shopCard: true}, true); b.onmouseleave = () => showInfo(S.sel, true);
+    b.onclick = () => { unlock(); buy(i); }; b.onmouseenter = () => { IN.shopHover = id; showInfo({id, star: 1, d, team: 0, shopCard: true}, true); }; b.onmouseleave = () => { IN.shopHover = null; showInfo(S.sel, true); };
     el.appendChild(b); });
 }
 function showInfo(u, soft) {
@@ -61,13 +63,14 @@ function showInfo(u, soft) {
   const d = u.d || CHM[u.id], F = FACTIONS[d.f], Ro = ROLES[d.r], m = motion(), st = m && m.st[d.id], star = u.star || 1;
   const rb = ROLEBASE[d.r], hp = u.maxHp ? Math.round(u.maxHp) : Math.round(rb.hp * (1 + .15 * (d.c - 1)) * STARMUL[star - 1]), atk = u.atk ? Math.round(u.atk) : Math.round(rb.atk * (1 + .12 * (d.c - 1)) * STARMUL[star - 1]);
   const own = u.team === 0 && u.ref && (S.mode === 'shop' || S.mode === 'intro');
-  el.innerHTML = `<div class="ih${G.ok ? ' fv3' : ''}" style="--fc:${F.col}">${G.ok ? `<div class="fvh" style="background-image:url(${portraitURL(d.id)})"></div>` : `<img src="${portraitURL(d.id)}" alt="">`}<div><div class="nm">${esc(d.name)} <span class="st">${'★'.repeat(star)}</span></div><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div><div class="isub">${emb(d.f, 15)} ${esc(F.name)} · ${roleChip(d.r)} ${Ro.name} · cost ${d.c}</div></div></div>
+  el.innerHTML = `<div class="ih${G.ok ? ' fv3' : ''}" style="--fc:${F.col}">${G.ok ? `<div class="fvh" style="background-image:url(${portraitURL(d.id)})"></div>` : `<img src="${portraitURL(d.id)}" alt="">`}<div><div class="nm">${esc(d.name)} <span class="st">${'★'.repeat(star)}</span></div><div class="isub stage">${esc(stageOf(star).n)}${epithet(d.id, star) ? ' · ' + esc(epithet(d.id, star)) : ''}</div><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div><div class="isub">${emb(d.f, 15)} ${esc(F.name)} · ${roleChip(d.r)} ${Ro.name} · cost ${d.c}</div></div></div>
     <div class="stats"><span><b>${hp}</b> Conviction</span><span><b>${atk}</b> attack</span><span><b>${Math.round(u.arm ?? rb.arm)}</b> armour</span><span><b>${rb.rng}</b> range</span></div>
     <div class="ab"><b>${esc(d.ab)}</b> · ${fmtAb(d, star)}</div>
     ${st ? `<div class="pos ${st[0] === 'A' ? 'aye' : 'no'}"><span>${sideName(st[0])}</span> ${esc(st[1])}</div>` : `<div class="pos none">No recorded position on this motion.</div>`}
     <div class="idea">${esc(d.idea)}</div><div class="work">${esc(d.work)}</div>
+    <div class="fhint"><button type="button" id="bFolio">Folio <kbd>I</kbd></button></div>
     ${own ? `<button id="bSell" type="button">Sell for ${d.c * 3 ** (star - 1)} obol${d.c * 3 ** (star - 1) > 1 ? 's' : ''} <kbd>E</kbd></button>` : ''}`;
-  el.classList.add('show'); el.classList.toggle('own', !!own); if (G.ok) fvAttach(el.querySelector('.fvh'), d.id, {star}); const bs = $('bSell'); if (bs) bs.onclick = () => sellArmy(u.ref);
+  el.classList.add('show'); el.classList.toggle('own', !!own); if (G.ok) fvAttach(el.querySelector('.fvh'), d.id, {star}); const bs = $('bSell'); if (bs) bs.onclick = () => sellArmy(u.ref); const bf = $('bFolio'); if (bf) bf.onclick = () => openFolio(d.id, star);
 }
 function syncToggles() { $('bSound').textContent = S.sound ? 'Sound on' : 'Muted'; $('bSound').setAttribute('aria-pressed', S.sound); }
 
@@ -84,10 +87,32 @@ function hideBanner() { const el = $('banner'); if (!el.classList.contains('show
 
 // ---------------------------------------------------------------- battle HUD, subtitles, cut-ins
 function updateHud() { if (!updateHud.n || R.t - updateHud.n > .2) { updateHud.n = R.t; const a = alive(0).length, b = alive(1).length; $('hud').innerHTML = `<span class="you">${sideName(S.side)} · you <b>${a}</b></span><span class="tm">${Math.max(0, Math.ceil(48 - B.t))}</span><span class="them"><b>${b}</b> rivals · ${sideName(S.side === 'A' ? 'N' : 'A')}</span><span class="rl">${esc(B.motion.rule.name)}${B.rule === 'history' && B.esc ? ' · +' + B.esc * 15 + '%' : ''}</span>`; } }
+// when a debate opens: learn the entanglements in play, and let rivals trade one exchange.
+// Rival lines are invented for this game and are labelled so.
+function entangleFx(E) {
+  if (typeof discoverEnt !== 'function') return; const ids = E.all[0].concat(E.riv); const fresh = discoverEnt(ids);
+  if (fresh.length) setTimeout(() => toast(`Entanglement discovered: ${fresh.map(id => (ALLIANCES.find(a => a.id === id) || RIVALRIES.find(r => r.id === id)).name).join(', ')}. Read more in the Folio (I).`), 2300);
+  const r = E.riv.length ? RIVALRIES.find(x => x.id === E.riv[0]) : null; if (!r || !CFG.subtitles) return;
+  const ua = B.units.find(u => u.id === r.a && !u.dead), ub = B.units.find(u => u.id === r.b && !u.dead && u.team !== (ua && ua.team)); if (!ua || !ub) return;
+  const line = (u, txt, dl) => setTimeout(() => { if (!B.on) return; const el = $('subs'); const d = document.createElement('div'); d.className = 'sub rivalry' + (u.team ? ' rival' : '');
+    d.innerHTML = `<img src="${portraitURL(u.id)}" alt=""><div><b>${esc(u.d.short)}</b> <span class="sd">Rivalry · ${esc(r.name)}</span><span class="ln">${esc(txt)}</span><small class="inv">Invented exchange, written for this game</small></div>`;
+    el.appendChild(d); while (el.children.length > 2) el.removeChild(el.firstChild); say(txt); setTimeout(() => d.classList.add('out'), 3800); setTimeout(() => d.remove(), 4600); }, dl);
+  line(ua, r.lines[0], 2100); line(ub, r.lines[1], 4300);
+}
+// the ascension card: stage name and epithet when three copies combine
+function ascendCard(d, star) {
+  const el = $('ascend'); if (!el) return; const sg = stageOf(star);
+  el.innerHTML = `<div class="ai" style="--fc:${FACTIONS[d.f].col}"><div class="stg">${'★'.repeat(star)} ${esc(sg.n)}</div><div class="anm">${esc(d.short)}</div><div class="aep">${esc(epithet(d.id, star))}</div></div>`;
+  el.classList.remove('on', 's3'); void el.offsetWidth; el.classList.add('on'); el.classList.toggle('s3', star >= 3); clearTimeout(ascendCard.h); ascendCard.h = setTimeout(() => el.classList.remove('on'), 2600);
+  if (star >= 3 && !RM) flash('#ffd870', .1, .4);
+}
 function showVs(m) { const el = $('vs'); const mine = S.side, theirs = S.side === 'A' ? 'N' : 'A';
   el.innerHTML = `<div class="vi"><div class="sides"><div class="${mine === 'A' ? 'a' : 'n'}">${sideName(mine)}<span class="you">you</span></div><i>against</i><div class="${theirs === 'A' ? 'a' : 'n'}">${sideName(theirs)}<span class="them">rivals</span></div></div><div class="q">${esc(m.q)}</div>${typeof arenaOf === 'function' && ARENAS[m.id] ? `<div class="ar">${esc(arenaOf(m).name)}</div>` : ''}</div>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(showVs.h); showVs.h = setTimeout(() => el.classList.remove('on'), 1950); }
+function say(text) { // optional read-aloud through the browser's own voices
+  if (!CFG.voice || !S.sound || typeof speechSynthesis === 'undefined') return; try { speechSynthesis.cancel(); const v = new SpeechSynthesisUtterance(text); v.rate = 1.02; v.volume = CFG.master * CFG.sfx; speechSynthesis.speak(v); } catch (e) {} }
 function speak(u, st) {
+  say(st[1]); if (!CFG.subtitles) return;
   const el = $('subs'); const d = document.createElement('div'); d.className = 'sub ' + (st[0] === 'A' ? 'aye' : 'no') + (u.team ? ' rival' : '');
   d.innerHTML = `<img src="${portraitURL(u.id)}" alt=""><div><b>${esc(u.d.short)}</b> <span class="sd">${sideName(st[0])}</span><span class="ln">${esc(st[1])}</span></div>`;
   el.appendChild(d); while (el.children.length > 2) el.removeChild(el.firstChild); setTimeout(() => d.classList.add('out'), 4200); setTimeout(() => d.remove(), 5000);
@@ -152,9 +177,10 @@ function renderCodex() {
     let det = '<div class="det empty"><p>Choose a champion to read their entry.</p></div>';
     if (sel) { const F = FACTIONS[sel.f]; const pos = MOTIONS.filter(m => m.st[sel.id]).map(m => `<li class="${m.st[sel.id][0] === 'A' ? 'aye' : 'no'}"><b>${esc(m.q)}</b> <span>${sideName(m.st[sel.id][0])}</span><p>${esc(m.st[sel.id][1])}</p></li>`).join('');
       det = `<div class="det" style="--fc:${F.col}"><div class="splash${G.ok ? ' has3' : ''}" style="background-image:url(${splashURL(sel.id)});background-position:${Math.round(ART_META[sel.id].fx * 100)}% ${Math.round(ART_META[sel.id].fy * 100)}%">${G.ok ? '<div class="fvh big" title="Drag to turn"></div>' : ''}</div><h3>${esc(sel.name)}</h3><div class="isub">${esc(sel.dates)} · ${esc(sel.from)}</div><div class="isub">${emb(sel.f, 15)} ${esc(F.name)} · ${roleChip(sel.r)} ${ROLES[sel.r].name} · cost ${sel.c}</div>
-        <p class="idea">${esc(sel.idea)}</p><p class="work"><b>Works</b> ${esc(sel.work)}</p><p class="ab"><b>${esc(sel.ab)}</b> · ${fmtAb(sel, 1)}</p><h4>Positions</h4><ul class="pos">${pos || '<li>None recorded.</li>'}</ul></div>`; }
+        <p class="idea">${esc(sel.idea)}</p><p class="work"><b>Works</b> ${esc(sel.work)}</p><p class="ab"><b>${esc(sel.ab)}</b> · ${fmtAb(sel, 1)}</p><p><button type="button" class="cxFolio">Open the folio: stages, numbers and entanglements</button></p><h4>Positions</h4><ul class="pos">${pos || '<li>None recorded.</li>'}</ul></div>`; }
     el.innerHTML = `<div class="cxc"><div class="grid">${grid}</div>${det}</div>`;
     for (const b of el.querySelectorAll('.cc')) b.onclick = () => { CX.sel = b.dataset.id; renderCodex(); };
+    const cf = el.querySelector('.cxFolio'); if (cf) cf.onclick = () => openFolio(sel.id, 1);
     if (sel && G.ok) fvAttach(el.querySelector('.fvh.big'), sel.id);
   } else if (CX.tab === 'motions') {
     el.innerHTML = `<p class="note">Each line is a short paraphrase of the thinker’s view; some sit close to their own words in translation.</p>` + MOTIONS.map(m => { const L = sd => Object.entries(m.st).filter(e => e[1][0] === sd).map(([id, s]) => `<li><b>${esc(CHM[id].short)}</b> ${esc(s[1])}</li>`).join('');
@@ -174,7 +200,7 @@ function initUI() {
   for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');
-  $('mSettings').onclick = () => openSettings(); initSettings();
+  $('mSettings').onclick = () => openSettings(); initSettings(); initFolio();
   $('mTitle').onclick = () => { $('menu').classList.remove('show'); showTitle(); };
   $('mAbandon').onclick = () => { $('menu').classList.remove('show'); clearRun(); showTitle(); };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && e.target.id !== 'bMenu') $('menu').classList.remove('show'); });
