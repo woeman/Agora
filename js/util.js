@@ -34,9 +34,11 @@ function rgba(hex, a) { const [r, g, b] = hex2rgb(hex); return `rgba(${r},${g},$
 function lighten(hex, k) { return mixc(hex, '#ffffff', k); }
 function darken(hex, k) { return mixc(hex, '#000000', k); }
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
-const loadImg = src => new Promise(res => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+// in the single-file build (tools/build-single.js) every file is embedded in __EMB; in the dev build this is the path itself
+const assetURL = p => (typeof __EMB !== 'undefined' && __EMB[p]) || p;
+const loadImg = src => new Promise(res => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(im); im.onerror = () => res(null); im.src = assetURL(src); });
 const IMG = {};
 function img(key, src) { if (IMG[key]) return IMG[key]; const p = loadImg(src).then(im => (IMG[key] = im || null, im)); IMG[key] = null; IMG['p:' + key] = p; return null; }
 async function imgAsync(key, src) { if (IMG[key]) return IMG[key]; if (IMG['p:' + key]) return IMG['p:' + key]; const p = loadImg(src); IMG['p:' + key] = p; const im = await p; IMG[key] = im; return im; }
-const portraitURL = id => `art/p/${id}.webp`;
-const splashURL = id => `art/s/${id}.webp`;
+const portraitURL = id => assetURL(`art/p/${id}.webp`);
+const splashURL = id => assetURL(`art/s/${id}.webp`);

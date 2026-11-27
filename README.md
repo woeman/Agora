@@ -4,6 +4,10 @@ A tactical auto-battler of philosophers. You recruit thinkers, place them on a 7
 
 ## Launch
 
+**Easiest:** double-click `AGORA_Sixty_Minds.html`. It is one self-contained file (about 25 MB) with every script, image and sound embedded, and it needs no server. Build it from this source with `node tools/build-single.js`.
+
+**From source (for development):**
+
 The game is static files with no build step. Browsers block `fetch()` from `file://`, so serve the folder locally:
 
 ```bash
@@ -39,6 +43,7 @@ Any static server works, for example `npx serve .` or `php -S localhost:8123`. O
 node tools/test.js                    # 32 checks: content, art, manifest, entanglements, determinism, fuzz, saves, stages, page wiring
 node tools/balance.js --battles 3000  # seeded balance report → docs/balance/latest.md
 node tools/gen-manifest.js            # rebuild assets/manifest.json after adding art
+node tools/build-single.js            # bundle everything into ../AGORA_Sixty_Minds.html (works from file://)
 # browser/headless parity (needs the server running and Playwright installed):
 NODE_PATH=$(npm root -g) node tools/browser-parity.js
 ```

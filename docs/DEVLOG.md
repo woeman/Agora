@@ -10,6 +10,7 @@ Read this first when you resume. The newest entry is at the top.
 - **Balance:** `node tools/balance.js --battles 3000 --seed 7 --out docs/balance`.
 - **Parity:** with the server running, `NODE_PATH=$(npm root -g) node tools/browser-parity.js`. Expect 12/12.
 - **After adding art:** run `node tools/gen-manifest.js`.
+- **Single-file build:** `node tools/build-single.js` writes `../AGORA_Sixty_Minds.html`, about 25 MB, and it runs from file://. Images go through `assetURL()` in util.js, and JSON goes through a `fetch` shim. Rebuild it after every change.
 
 ## Rules that must not break
 
