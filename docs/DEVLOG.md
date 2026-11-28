@@ -31,6 +31,7 @@ Read this first when you resume. The newest entry is at the top.
   - the share of your persuasion carried by Convinced champions
 
   The counters live in `B.rep`, filled by `damage`, `heal` and `ko`. They are presentation only: nothing in the simulation reads them. On phones the headers shorten (Argued, Won, Held, Healed) and Convinced becomes ✦.
+- **Sideways-phone placement (handoff issue 1), fixed.** There were two causes. The motion card overflowed a sideways phone, so the Aye and Nay buttons sat below the fold and the card kept covering the floor; it is now compacted and scrolls. The unit bar also sat bottom-right over your own tiles, so taps meant for a tile landed on the bar; sideways it now sits in the empty left margin. Checked on the Pixel 7 landscape profile by tapping tiles (0,3), (0,4), (0,5), (6,3), (3,4) and so on, and each move landed.
 - Quick star check: a scratch script that runs `runBattle` with a ★★ against two ★ for every champion over 8 seeds. It is not in the repo, but it takes 20 lines using `tools/simcore.js`.
 
 ## 2026-11-28 — Duel combat adopted, refined figurines
@@ -52,7 +53,7 @@ Will played the duel prototype and preferred it, so it is now the default combat
 
 **Known**: Marx's head texture shows a dark patch at the side of the hair (it comes from the painting's projection and was there before). Arms are still simple tubes and hands have no fingers.
 
-**Queue (in order)**: 1) Suno music into `audio/` when delivered to `/mnt/project-files/agora/music/`; 2) the sideways-phone tap-to-place bug. (Star scaling and the report are done; see above.)
+**Queue**: Suno music into `audio/` once the mp3s are in `/mnt/project-files/agora/music/` (see its README for slots, gains and loop notes). Star scaling, the report and the sideways-phone bug are done; see above.
 
 ## 2026-11-28 — Mobile milestone (Phase II, cross-platform): handoff
 
