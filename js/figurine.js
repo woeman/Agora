@@ -17,10 +17,16 @@ const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], vsub = (a, b) =>
 const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const vlen = a => Math.hypot(a[0], a[1], a[2]), vnorm = a => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, vlerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const cmix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], cmul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-const hx = c => { if (!c) return null; if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+// colours carry their material (MT) through mixing and shading, so every vertex knows whether it is cloth, skin, hair or metal
+const MT = {cloth: 0, skin: 1, hair: 2, gold: 3, leather: 4, paper: 5, glass: 6, steel: 7, silk: 8};
+const tagm = (c, mt) => { const o = c.slice(); o.mt = mt; if (c.e) o.e = c.e; return o; };
+const cmix = (a, b, t) => { const o = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; const m = t < .5 ? a.mt : b.mt; if (m != null) o.mt = m; return o; };
+const cmul = (a, s) => { const o = [a[0] * s, a[1] * s, a[2] * s]; if (a.mt != null) o.mt = a.mt; return o; };
+const HEXMT = {'#c9a040': 3, '#c9b050': 3, '#e8c060': 3, '#d4af37': 3, '#b8902a': 3, '#5a3a20': 4, '#3a2a1a': 4, '#4a2a18': 4, '#6a4020': 4, '#6a4024': 4, '#5a3a1c': 4, '#c8ccd8': 7};
+const hx = c => { if (!c) return null; if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16), o = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; const m = HEXMT[c.toLowerCase()]; if (m != null) o.mt = m; return o; };
+const PAPER = Object.assign([.9, .86, .74], {mt: 5}), PAPER2 = Object.assign([.92, .88, .76], {mt: 5}), PAPER3 = Object.assign([.9, .85, .72], {mt: 5});
 const glow = (c, k = 1) => { c = hx(c); const m = (c[0] + c[1] + c[2]) / 3, d = .28; // emissive props read as lit glass and gilt, not neon
-  const o = [Math.min(1, (c[0] * (1 - d) + m * d) * 1.08), Math.min(1, (c[1] * (1 - d) + m * d) * 1.08), Math.min(1, (c[2] * (1 - d) + m * d) * 1.08)]; o.e = k * .62; return o; }; // emissive: stored as negative texture weight
+  const o = [Math.min(1, (c[0] * (1 - d) + m * d) * 1.08), Math.min(1, (c[1] * (1 - d) + m * d) * 1.08), Math.min(1, (c[2] * (1 - d) + m * d) * 1.08)]; o.e = k * .62; o.mt = MT.glass; return o; }; // emissive: stored as negative texture weight
 function h3(x, y, z) { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); }
 function vn(x, y, z) { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz; const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
   const L = (a, b, t) => a + (b - a) * t; return L(L(L(h3(ix, iy, iz), h3(ix + 1, iy, iz), u), L(h3(ix, iy + 1, iz), h3(ix + 1, iy + 1, iz), u), v), L(L(h3(ix, iy, iz + 1), h3(ix + 1, iy, iz + 1), u), L(h3(ix, iy + 1, iz + 1), h3(ix + 1, iy + 1, iz + 1), u), v), w); }
@@ -29,9 +35,9 @@ function rotAxis(v, k, a) { const c = Math.cos(a), s = Math.sin(a); return vadd(
 
 // ---------------------------------------------------------------- mesh builder
 class MB {
-  constructor() { this.p = []; this.c = []; this.uv = []; this.i = []; this.n = null; }
+  constructor() { this.p = []; this.c = []; this.uv = []; this.i = []; this.m = []; this.mt = 0; this.n = null; }
   get nv() { return this.p.length / 3; }
-  v(p, c, uv, tw) { this.p.push(p[0], p[1], p[2]); this.c.push(c[0], c[1], c[2], c.e ? -c.e : (tw || 0)); this.uv.push(uv ? uv[0] : 0, uv ? uv[1] : 0); return this.nv - 1; }
+  v(p, c, uv, tw) { this.p.push(p[0], p[1], p[2]); this.c.push(c[0], c[1], c[2], c.e ? -c.e : (tw || 0)); this.m.push(1, c.mt ?? this.mt); this.uv.push(uv ? uv[0] : 0, uv ? uv[1] : 0); return this.nv - 1; }
   grid(nu, nv, f, o = {}) {
     const base = this.nv, cols = o.wrap ? nu : nu + 1, keep = [], i0 = this.i.length;
     for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) { const r = f(i / nu, j / nv); this.v(r.p, r.c, r.uv, r.tw); keep.push(r.k !== false); }
@@ -53,9 +59,9 @@ class MB {
     for (let q = 0; q < N.length; q += 3) { const l = Math.hypot(N[q], N[q + 1], N[q + 2]) || 1; N[q] /= l; N[q + 1] /= l; N[q + 2] /= l; }
     this.n = N; return this; }
   map(fn, v0 = 0, v1 = this.nv) { for (let k = v0; k < v1; k++) { const q = fn([this.p[k * 3], this.p[k * 3 + 1], this.p[k * 3 + 2]], k); this.p[k * 3] = q[0]; this.p[k * 3 + 1] = q[1]; this.p[k * 3 + 2] = q[2]; } }
-  append(m) { const b = this.nv; for (const x of m.p) this.p.push(x); for (const x of m.c) this.c.push(x); for (const x of m.uv) this.uv.push(x); for (const x of m.i) this.i.push(x + b); if (m.n) { const N = new Float32Array(this.p.length); if (this.n) N.set(this.n); N.set(m.n, b * 3); this.n = N; } }
+  append(m) { const b = this.nv; for (const x of m.p) this.p.push(x); for (const x of m.c) this.c.push(x); for (const x of m.uv) this.uv.push(x); for (const x of m.i) this.i.push(x + b); for (const x of m.m) this.m.push(x); if (m.n) { const N = new Float32Array(this.p.length); if (this.n) N.set(this.n); N.set(m.n, b * 3); this.n = N; } }
   fan(ring, ctrP, col, inside) { // close a ring of vertex indices with a centre vertex
-    const c = this.v(ctrP, col), i0 = this.i.length; for (let k = 0; k < ring.length; k++) this.i.push(c, ring[k], ring[(k + 1) % ring.length]);
+    const c = this.v(ctrP, col.mt == null && ring.length ? tagm(col, this.m[ring[0] * 2 + 1]) : col), i0 = this.i.length; for (let k = 0; k < ring.length; k++) this.i.push(c, ring[k], ring[(k + 1) % ring.length]);
     this.orient(i0, () => inside); }
 }
 
@@ -89,8 +95,8 @@ function tube(mb, pts, rf, o = {}) {
   const T = C.map((p, i) => vnorm(vsub(C[Math.min(i + 1, m)], C[Math.max(i - 1, 0)])));
   let n0 = Math.abs(T[0][1]) < .95 ? vnorm(vcross(T[0], [0, 1, 0])) : vnorm(vcross(T[0], [1, 0, 0])); const N = [n0];
   for (let i = 1; i <= m; i++) { const q = N[i - 1]; N.push(vnorm(vsub(q, vmul(T[i], vdot(q, T[i]))))); }
-  const g = mb.grid(nu, m, (u, v) => { const i = Math.round(v * m), a = u * TAU, b = vcross(T[i], N[i]), r = rf(v, a);
-    const p = vadd(C[i], vadd(vmul(N[i], Math.cos(a) * r), vmul(b, Math.sin(a) * r))); return {p, c: o.col ? (typeof o.col === 'function' ? o.col(v, a, p) : o.col) : [1, 1, 1]}; }, {wrap: true});
+  const g = mb.grid(nu, m, (u, v) => { const i = Math.round(v * m), a = u * TAU, b = vcross(T[i], N[i]), dir = vadd(vmul(N[i], Math.cos(a)), vmul(b, Math.sin(a))), r = rf(v, a, dir, i);
+    const p = vadd(C[i], vmul(dir, r)); return {p, c: o.col ? (typeof o.col === 'function' ? o.col(v, a, p) : o.col) : [1, 1, 1]}; }, {wrap: true});
   const near = q => { let best = C[0], bd = 1e9; for (const c of C) { const d = vlen(vsub(q, c)); if (d < bd) { bd = d; best = c; } } return best; };
   mb.orient(mb.i.length - m * nu * 6, near);
   const colAt = v => o.col ? (typeof o.col === 'function' ? o.col(v, 0, C[Math.round(v * m)]) : o.col) : [1, 1, 1];
@@ -106,6 +112,39 @@ function torus(mb, C, R, r, col, o = {}) { const ax = o.ax || [0, 1, 0], up = Ma
   const a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, full = o.a0 == null;
   mb.grid(o.nu || 28, o.nv || 8, (u, v) => { const a = a0 + (a1 - a0) * u, b = v * TAU, rr0 = R * (o.rf ? o.rf(a) : 1); const ring = vadd(vmul(e1, Math.cos(a) * rr0), vmul(e2, Math.sin(a) * rr0)); const rd = vnorm(ring);
     const rt = r * (o.tf ? o.tf(a) : 1); const p = vadd(C, vadd(ring, vadd(vmul(rd, Math.cos(b) * rt), vmul(ax, Math.sin(b) * rt)))); return {p, c: typeof col === 'function' ? col(a, b) : col}; }, {wrap: false, ctr: m => { const q = vsub(m, C); const pr = vsub(q, vmul(ax, vdot(q, ax))); return vadd(C, vmul(vnorm(pr), R)); }}); }
+
+// ---------------------------------------------------------------- ambient occlusion, baked once per figure
+// Every part is splatted, in its rest pose, into one occupancy grid; each vertex then casts a few short rays across
+// the hemisphere over its normal. Creases, armpits, the throat under a beard and the folds of a robe darken, and
+// nothing is computed per frame: the result rides along as a vertex attribute.
+const aoDirs = n => { const D = []; for (let i = 0; i < n; i++) { const z = 1 - (i + .5) / n * .8, r = Math.sqrt(1 - z * z), a = i * 2.39996; D.push([Math.cos(a) * r, Math.sin(a) * r, z]); } return D; };
+const AO_DIRS = aoDirs(14), AO_DIRS_LO = aoDirs(9); // board figures take fewer rays: they are built while you play
+const AO_STEPS = [2.2, 3.2, 4.6, 6.6, 9.4, 13.5, 19];
+function bakeAO(meshes, o = {}) {
+  const h = o.h || .009, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const m of meshes) for (let i = 0; i < m.p.length; i += 3) for (let k = 0; k < 3; k++) { const v = m.p[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+  for (let k = 0; k < 3; k++) { lo[k] -= 4 * h; hi[k] += 4 * h; }
+  const nx = Math.ceil((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1, Gd = new Uint8Array(nx * ny * nz), ih = 1 / h;
+  for (const m of meshes) { const P = m.p, I = m.i;
+    for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      const ab = Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]), ac = Math.hypot(P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]), bc = Math.hypot(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2]);
+      const n = Math.max(1, Math.ceil(Math.max(ab, ac, bc) * ih * 1.3));
+      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const fu = u / n, fv = v / n, fw = 1 - fu - fv;
+        const i = ((P[a] * fw + P[b] * fu + P[c] * fv - lo[0]) * ih) | 0, j = ((P[a + 1] * fw + P[b + 1] * fu + P[c + 1] * fv - lo[1]) * ih) | 0, k = ((P[a + 2] * fw + P[b + 2] * fu + P[c + 2] * fv - lo[2]) * ih) | 0;
+        Gd[(k * ny + j) * nx + i] = 1; } } }
+  const gy = o.ground ?? -1e9, smax = AO_STEPS[AO_STEPS.length - 1], str = o.k ?? 1.15, DIRS = (FG.det || 1) < 1 ? AO_DIRS_LO : AO_DIRS;
+  for (const m of meshes) { const P = m.p, N = m.n, M = m.m;
+    for (let q = 0, vi = 0; q < P.length; q += 3, vi++) { const n0 = N[q], n1 = N[q + 1], n2 = N[q + 2];
+      // a tangent frame about the normal
+      let t0, t1, t2; if (Math.abs(n1) < .9) { t0 = n2; t1 = 0; t2 = -n0; } else { t0 = 0; t1 = -n2; t2 = n1; } const tl = Math.hypot(t0, t1, t2) || 1; t0 /= tl; t1 /= tl; t2 /= tl;
+      const b0 = n1 * t2 - n2 * t1, b1 = n2 * t0 - n0 * t2, b2 = n0 * t1 - n1 * t0;
+      const sx = P[q] + n0 * h * 1.4, sy = P[q + 1] + n1 * h * 1.4, sz = P[q + 2] + n2 * h * 1.4; let occ = 0;
+      for (const d of DIRS) { const w0 = t0 * d[0] + b0 * d[1] + n0 * d[2], w1 = t1 * d[0] + b1 * d[1] + n1 * d[2], w2 = t2 * d[0] + b2 * d[1] + n2 * d[2];
+        for (const st of AO_STEPS) { const r = st * h, x = sx + w0 * r, y = sy + w1 * r, z = sz + w2 * r;
+          if (y < gy) { occ += .8 * (1 - r / (smax * h * 1.6)); break; }
+          const i = ((x - lo[0]) * ih) | 0, j = ((y - lo[1]) * ih) | 0, k = ((z - lo[2]) * ih) | 0; if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) break;
+          if (Gd[(k * ny + j) * nx + i]) { occ += 1 - r / (smax * h * 1.6); break; } } }
+      M[vi * 2] = Math.max(.18, 1 - occ / DIRS.length * str); } } }
 
 // ---------------------------------------------------------------- head data
 function headData(id) {
@@ -137,12 +176,12 @@ function skinTone(c) { // lift painted shadow out of a sampled skin colour, keep
 // ---------------------------------------------------------------- head
 // built in head-local units (face height 1, centred between brow and chin), then placed in figure space
 function buildHead(id, S, hd, px) {
-  const mb = new MB(), sk = S.skin ? hx(S.skin) : cmix(hd.skin, skinTone(hd.skin), .5), hc = hx(S.hc) || hd.hair || [.25, .2, .16], bc = hx(S.bc) || hd.beard || hc;
+  const mb = new MB(), sk = tagm(S.skin ? hx(S.skin) : cmix(hd.skin, skinTone(hd.skin), .5), MT.skin), hc = tagm(hx(S.hc) || hd.hair || [.25, .2, .16], MT.hair), bc = tagm(hx(S.bc) || hd.beard || hc, MT.hair);
   const {rx, ry, rz, cy, cz, k} = hd, C = [0, cy, cz];
   const tex = [], texMark = (v0, v1, gain = 1, lo = .06, hi = .5, dif = true) => tex.push([v0, v1, gain, lo, hi, dif]);
   // skull + face
   let v0 = mb.nv; const bald = S.hair === 'bald' || S.hair === 'balding' || S.hair === 'tonsure';
-  ellip(mb, C, [rx, ry, rz], {nu: 64, nv: 48, col: (d, p) => p[1] > (bald ? 2 : .35) && d[2] < .2 ? hc : sk,
+  ellip(mb, C, [rx, ry, rz], {nu: Math.round(64 * Math.sqrt(FG.det || 1)), nv: Math.round(48 * Math.sqrt(FG.det || 1)), col: (d, p) => p[1] > (bald ? 2 : .35) && d[2] < .2 ? hc : sk,
     rot: q => { const p = vadd(C, q); if (q[2] > -.05) { const z = hd.zf(p[0], p[1]); if (z != null) { const w = hd.wf(p[0], p[1]); q[2] = Math.max(q[2], q[2] + (z - p[2]) * w); } }
       if (q[1] < -.25 * ry) { const t = sst(-.25, -1, q[1] / ry); q[0] *= 1 - .18 * t; } return q; }});
   texMark(v0, mb.nv, 1);
@@ -151,7 +190,7 @@ function buildHead(id, S, hd, px) {
   // hair
   hairMesh(mb, S, hd, hc, C, texMark);
   beardMesh(mb, S, hd, bc, sk, texMark);
-  if (S.gl) glasses(mb, hd, hx(S.gl));
+  if (S.gl) glasses(mb, hd, tagm(hx(S.gl), MT.steel));
   if (S.hat) hatMesh(mb, S, hd, texMark);
   if (S.halo) { const hc2 = hx(S.halo); torus(mb, [0, cy + .08, cz - rz - .1], 1.0, .04, glow(hc2, .55), {ax: [0, 0, 1], nu: 48, nv: 6}); }
   // texture projection: weight by how directly the painting saw each surface
@@ -160,6 +199,8 @@ function buildHead(id, S, hd, px) {
   for (const [a, b, gain, lo, hi, dif] of tex) for (let i = a; i < b; i++) { const p = [mb.p[i * 3], mb.p[i * 3 + 1], mb.p[i * 3 + 2]], n = [mb.n[i * 3], mb.n[i * 3 + 1], mb.n[i * 3 + 2]];
     const uv = hd.uv(p); mb.uv[i * 2] = uv[0]; mb.uv[i * 2 + 1] = uv[1]; const inb = sst(0, .03, Math.min(uv[0], 1 - uv[0], uv[1], 1 - uv[1]));
     const pre = mb.c[i * 4 + 3], fade = pre <= -2 ? -pre - 2 : 1, vis = hd.vis(n); if (pre >= 0 || pre <= -2) mb.c[i * 4 + 3] = sst(lo, hi, vis) * inb * gain * fade;
+    // where the painting shows background or deep shadow instead of hair (Marx's temples), keep the sculpted hair colour
+    if (px && mb.c[i * 4 + 3] > 0) { const hr = mb.m[i * 2 + 1] === MT.hair, ref = hr ? hc : sk, tc = texAt(px, uv), lh = ref[0] * .3 + ref[1] * .59 + ref[2] * .11; if (tc && (hr || vis < .75) && tc[0] * .3 + tc[1] * .59 + tc[2] * .11 < lh * (hr ? .42 : .3)) mb.c[i * 4 + 3] *= .12; }
     if (!dif) continue; mark[i] = 1; if (px && vis > .42 && inb > .9) { const c = texAt(px, uv); if (c) { known[i] = 1; mb.c[i * 4] = c[0]; mb.c[i * 4 + 1] = c[1]; mb.c[i * 4 + 2] = c[2]; } } }
   if (px) diffuse(mb, known, mark, 60, .72);
   return mb; }
@@ -186,12 +227,16 @@ function hairMesh(mb, S, hd, hc, C, texMark) {
     bun: [.08, .06, .08, .01, .02, -.26], swept: [.12, .06, .08, .03, .02, -.26], balding_wild: [.02, .24, .22, .1, -.08, -.3]}[st] || [.05, .04, .05, 0, .02, -.26];
   const [tTop, tSide, tBack, curl, ySide, yBack] = P, line = k.brow[1] + (st === 'balding' || st === 'balding_wild' ? .3 : st === 'wig' ? -.02 : .0);
   const v0 = mb.nv;
-  ellip(mb, C, [rx, ry, rz], {nu: 56, nv: 40, v0: 0, v1: .82, col: hc,
+  ellip(mb, C, [rx, ry, rz], {nu: Math.round(56 * (FG.det || 1)), nv: Math.round(40 * (FG.det || 1)), v0: 0, v1: .82, col: hc,
     disp: d => { const top = sst(.2, .9, d[1]), back = sst(.1, -.8, d[2]); let t = tSide + (tTop - tSide) * top + (tBack - tSide) * back * (1 - top);
       if (st === 'balding' || st === 'balding_wild') t *= sst(.7, .45, d[1]); if (st === 'tonsure') t *= sst(.86, .78, d[1]);
       if (curl) t += curl * (fbm(d[0] * 7 + 3, d[1] * 7, d[2] * 7) - .45) * 2; if (st === 'ushnisha') t += .03 * Math.abs(Math.sin(d[0] * 40) * Math.sin(d[1] * 40) * Math.sin(d[2] * 40)) ** .5;
       if (st === 'wig') t += .02 * Math.sin(d[2] * 9) * (1 - top);
-      return Math.max(.012, t) / ((rx + ry + rz) / 3); },
+      // over the face the hair sinks into the skull at the hairline, so the painted forehead runs on into painted hair without a step
+      const yy = cy + d[1] * ry, fr = sst(.05, .5, d[2]) * sst(.85, .6, Math.abs(d[0])); t *= 1 - fr * (1 - sst(line - .02, line + .22, yy));
+      if (d[2] > 0) t *= 1 - sst(0, .25, hd.wf(d[0] * rx * .97, yy)) * (1 - sst(line, line + .16, yy)); // and thins to nothing where it is cut away around the face
+      const ybd = ySide + (yBack - ySide) * sst(.1, -.8, d[2]); t *= .25 + .75 * sst(ybd, ybd + .16, yy); // and thins to its lower edge over the temples and nape
+      return Math.max(.004, t) / ((rx + ry + rz) / 3); },
     keep: (d, p) => { const y = p[1]; const front = d[2] > .05 && Math.abs(d[0]) < .9; if (front && hd.wf(p[0] * .97, y) > .25 && y < line) return false; if (front && y < line - .02 && d[2] > .45) return false;
       const yb = ySide + (yBack - ySide) * sst(.1, -.8, d[2]); if (y < yb) return false;
       if ((st === 'balding' || st === 'balding_wild') && d[1] > .55) return false; if (st === 'tonsure' && d[1] > .84) return false; return true; }});
@@ -221,13 +266,15 @@ function beardMesh(mb, S, hd, bc, sk, texMark) {
     const L = (st === 'long' ? .95 : st === 'full' ? .42 : .16) * (S.bl || 1), wide = st === 'short' ? 1.0 : 1.12, th = st === 'short' ? .045 : .08;
     // shell over the jaw and cheeks
     const sh = mb.nv;
-    ellip(mb, [0, hd.cy, cz], [rx + th, hd.ry + th * .6, hd.rz + th], {nu: 48, nv: 36, v0: .4, v1: 1, col: bc,
-      rot: q => { const p = vadd([0, hd.cy, cz], q); if (q[2] > -.1) { const z = hd.zf(p[0] / (1 + th), p[1]); if (z != null) { const w = hd.wf(p[0] / (1 + th), p[1]); q[2] = Math.max(q[2], q[2] + (z + th * .8 - p[2]) * w); } } return q; },
+    ellip(mb, [0, hd.cy, cz], [rx + th, hd.ry + th * .6, hd.rz + th], {nu: Math.round(48 * (FG.det || 1)), nv: Math.round(36 * (FG.det || 1)), v0: .4, v1: 1, col: bc,
+      rot: q => { const p = vadd([0, hd.cy, cz], q), yTop = Math.abs(p[0]) < .2 ? mo[1] - .05 : k.nose[1] - .05 + Math.abs(p[0]) * .1, tt = .15 + .85 * sst(yTop, yTop - .16, p[1]); // the shell thins to nothing at its top edge, so the cheeks show no step
+        const rr = [rx + th, hd.ry + th * .6, hd.rz + th], sc = [1 - (1 - tt) * th / rr[0], 1 - (1 - tt) * th * .6 / rr[1], 1 - (1 - tt) * th / rr[2]]; q = [q[0] * sc[0], q[1] * sc[1], q[2] * sc[2]]; const p2 = vadd([0, hd.cy, cz], q);
+        if (q[2] > -.1) { const z = hd.zf(p2[0] / (1 + th * tt), p2[1]); if (z != null) { const w = hd.wf(p2[0] / (1 + th * tt), p2[1]); q[2] = Math.max(q[2], q[2] + (z + th * .8 * tt - p2[2]) * w); } } return q; },
       keep: (d, p) => d[2] > -.35 && p[1] < (Math.abs(p[0]) < .2 ? mo[1] - .05 : k.nose[1] - .05 + Math.abs(p[0]) * .1) && p[1] > ch[1] - .2 && Math.abs(p[0]) > (p[1] > mo[1] - .12 ? .16 : 0)});
     // the beard mass below the chin
     const zt = ch[2] - .14, rows = st === 'long' ? [[mo[1] - .08, jw * .9, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .3, jw * .85, .27], [ch[1] - .6, jw * .6, .21], [ch[1] - L * .9, jw * .32, .13], [ch[1] - L, jw * .12, .07]]
       : st === 'full' ? [[mo[1] - .08, jw * .95, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .22, jw * .9, .26], [ch[1] - L, jw * .4, .14]] : [[mo[1] - .08, jw * .9, .2], [ch[1] - .02, jw * .95, .24], [ch[1] - L, jw * .5, .12]];
-    sweep(mb, rows.map((r, i) => [r[0], r[1], r[2], 2, zt + i * .02]), {nu: 44, per: 3, col: (t, y, p, f) => cmul(bc, clamp(.84 + f * 2.6, .62, 1.12)), fold: (t, y) => .05 * (fbm(t * 3, y * 6, 2) - .5) + .025 * Math.sin(t * 16 + y * 4) + .014 * Math.sin(t * 37 + y * 9), ctr: m => [0, m[1], zt], capBot: true}); // locks of hair, lit and shadowed strand by strand
+    sweep(mb, rows.map((r, i) => [r[0], r[1], r[2], 2, zt + i * .02]), {nu: Math.round(52 * (FG.det || 1)), per: Math.round(4 * (FG.det || 1)), col: (t, y, p, f) => cmul(bc, clamp(.84 + f * 2.6, .62, 1.12)), fold: (t, y) => .05 * (fbm(Math.cos(t) * 2, Math.sin(t) * 2 + y * 6, 2) - .5) + .045 * crease(t * 14 + y * 3 + fbm(Math.cos(t), y * 4, 3) * 3) + .022 * crease(t * 33 + y * 9), ctr: m => [0, m[1], zt], capBot: true}); // locks of hair, lit and shadowed strand by strand
   }
   texMark(v0, mb.nv, S.bt ?? .7, .12, .55, false);
   for (let i = v0; i < mb.nv; i++) { const y = mb.p[i * 3 + 1]; mb.c[i * 4 + 3] = -2 - sst(ch[1] - (S.bt2 ?? .32), ch[1] + .02, y); } }
@@ -252,22 +299,29 @@ function hatMesh(mb, S, hd, texMark) {
   if (t === 'crown') { const n = 9; sweep(mb, [[top - .25, rx * 1.12, rz * 1.12], [top - .02, rx * 1.15, rz * 1.15]].map(r => [r[0], r[1], r[2], 2, cz]), {nu: 36, per: 2, col: () => c1});
     for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.sin(a) * rx * 1.13, z = cz + Math.cos(a) * rz * 1.13; tube(mb, [[x, top - .05, z], [x * 1.04, top + .28, z + (z - cz) * .04]], v => .07 * (1 - v) + .005, {col: c1, ns: 3, nu: 6});
       ellip(mb, [x * 1.02, top - .13, cz + Math.cos(a) * rz * 1.16], [.04, .04, .04], {col: glow(c2, .6), nu: 8, nv: 6}); } }
-  if (t === 'laurel') { const lc = hx('#6a8a3a'), gc = hx('#c9b050'); for (let i = 0; i < 22; i++) { const a = (i / 22 - .5) * 4.4 + Math.PI, x = Math.sin(a) * rx * 1.04, z = cz + Math.cos(a) * rz * 1.04, y = cy + .32 - Math.cos(a) * .06;
-      ellip(mb, [x, y, z], [.07, .035, .1], {col: i % 3 ? lc : gc, nu: 8, nv: 6, rot: q => rotAxis(q, [0, 1, 0], a + .6)}); } }
+  if (t === 'laurel') { const lc = hx('#6a8a3a'), gc = hx('#c9b050'), lk = 1.04 + ({curly: .24, wild: .42, short: .08, balding: .12, long: .12}[S.hair] ?? .1); for (let i = 0; i < 26; i++) { const a = (i / 26 - .5) * 4.6 + Math.PI, x = Math.sin(a) * rx * lk, z = cz + Math.cos(a) * rz * lk, y = cy + .36 - Math.cos(a) * .07;
+      for (const tilt of [-.5, .5]) ellip(mb, [x, y + tilt * .05, z], [.06, .03, .13], {col: i % 4 ? lc : gc, nu: 10, nv: 6, rot: q => rotAxis(rotAxis(q, [1, 0, 0], tilt), [0, 1, 0], a + .4 * tilt)}); } }
   texMark(v0, mb.nv, .9, .15, .5); }
 
 // ---------------------------------------------------------------- body
-const SH_Y = .736, SH_X = .163;
+const SH_Y = .718, SH_X = .154; // the shoulder joint sits inside the deltoid, so the arm grows out of the torso
 function bodyProfile(S) { const w = S.w || 1, f = S.f; const sx = f ? .9 : 1, wx = f ? .86 : 1;
-  return [[.80, .04, .042, 2], [.776, .05, .05, 2], [.763, .105 * sx, .072, 2.3], [.748, .148 * sx * w, .082, 2.7], [.728, .158 * sx * w, .088, 2.6], [.68, .15 * w * (f ? .92 : 1), .093, 2.3], [.62, .14 * w * wx, .09, 2.1], [.55, .128 * w * wx, .085, 2], [.5, .124 * w * wx, .083, 2], [.44, .134 * w, .09, 2]]; }
-function fold(amp, k1 = 9, k2 = 17, seed = 0) { return (th, y) => { const a = amp(y); if (!a) return 0; const ph = fbm(th * .6 + seed, y * 2.5, seed) * 4; return a * (.62 * Math.sin(k1 * th + ph) + .38 * Math.sin(k2 * th + 1.7 + ph * 1.3)); }; }
+  return [[.80, .04, .042, 2], [.79, .056, .05, 2], [.777, .088 * sx, .062, 2.1], [.763, .122 * sx * w, .074, 2.3], [.748, .148 * sx * w, .082, 2.5], [.731, .163 * sx * w, .088, 2.5], [.71, .163 * w * (f ? .94 : 1), .091, 2.4], [.68, .153 * w * (f ? .92 : 1), .093, 2.3], [.62, .14 * w * wx, .09, 2.1], [.55, .128 * w * wx, .085, 2], [.5, .124 * w * wx, .083, 2], [.44, .134 * w, .09, 2]]; }
+// cloth folds: rounded ridges and sharp creases (|sin| has a cusp at its zero), wandering as they fall; the phase
+// noise is sampled on a circle so a full turn of cloth closes without a seam
+const crease = x => 2 * Math.abs(Math.sin(x * .5)) - 1.273;
+function fold(amp, k1 = 9, k2 = 17, seed = 0) { return (th, y) => { const a = amp(y); if (!a) return 0; const ph = fbm(Math.cos(th) * .9 + seed, Math.sin(th) * .9 + y * 2.5, seed) * 4; return a * (.62 * crease(k1 * th + ph) + .38 * crease(k2 * th + 1.7 + ph * 1.3)); }; }
+// a himation: diagonal swags under its rolled upper edge, from the left shoulder down to the right hip
+function drapeFold(th, y, w) { const x = .15 * w * Math.sin(th), d = y - (.44 + (x + .14) / .3 * .32); if (d > .03) return 0;
+  return .05 * Math.exp(-(((d + .013) / .011) ** 2)) + .03 * crease(48 * d + 1.5 * Math.sin(th * 3)) * sst(.0, -.05, d) * (1 - sst(-.2, -.45, d)); }
 function buildBody(S, sk) {
-  const body = new MB(), shells = [], g = S.g, c = hx(S.c), c2 = hx(S.c2) || cmul(c, .8), tr = hx(S.t), legs = hx(S.legs) || cmul(c, .75), hose = hx(S.hose) || [.88, .85, .8], shoe = hx(S.shoe) || [.08, .07, .07];
-  const prof = bodyProfile(S), skirt = g === 'robe' || g === 'gown' || g === 'hanfu' || g === 'habit';
+  const body = new MB(), shells = [], g = S.g, c = g === 'armour' ? tagm(hx(S.c), MT.gold) : g === 'plate' ? tagm(hx(S.c), MT.steel) : hx(S.c), c2 = hx(S.c2) || cmul(c, .8), tr = hx(S.t), legs = hx(S.legs) || cmul(c, .75), hose = hx(S.hose) || [.88, .85, .8], shoe = tagm(hx(S.shoe) || [.08, .07, .07], MT.leather);
+  const prof = bodyProfile(S), skirt = g === 'robe' || g === 'gown' || g === 'hanfu' || g === 'habit', tailored = g === 'coat' || g === 'frock' || g === 'suit' || g === 'trench';
+  const openAt = y => g === 'suit' ? (y > .56 ? .52 * sst(.56, .77, y) : 0) : g === 'coat' ? .32 + .1 * sst(.7, .45, y) : .22;
   const drapeC = hx(S.drape), bareR = S.bare === 'R';
   const dl = (x, y) => y < .44 + (x + .14) / .3 * .32; // himation line: left shoulder down to the right hip
   const trimBand = (y, y0, w = .018) => tr && Math.abs(y - y0) < w;
-  const shade = (col, f) => cmul(col, 1 + f * 4.5);
+  const shade = (col, f) => cmul(col, clamp(1 + f * 1.8, .8, 1.12)); // the baked occlusion does the real work in the creases
   const colTorso = (th, y, p, f) => {
     let col = c; const front = Math.cos(th), xs = p[0], ang = Math.acos(clamp(front, -1, 1));
     if (g === 'coat' || g === 'frock' || g === 'suit' || g === 'trench') { const open = g === 'suit' ? (y > .56 ? .52 * sst(.56, .77, y) : 0) : g === 'coat' ? .32 + .1 * sst(.7, .45, y) : .22;
@@ -280,31 +334,40 @@ function buildBody(S, sk) {
       if (bareR && y > .5) col = cmix(col, sk, sst(-.012, .012, d)); }
     if (g === 'robe' && tr && S.stole) col = cmix(col, tr, sst(.975, .99, front));
     return shade(col, f); };
-  const torsoFold = g === 'armour' || g === 'plate' ? () => 0 : fold(y => .01 * sst(.7, .5, y) + (drapeC ? .012 : 0), 9, 21, 3);
+  const torsoFold = g === 'armour' || g === 'plate' ? () => 0 : fold(y => .022 * sst(.72, .5, y) + (drapeC ? .006 : 0), 9, 17, 3);
+  const drF = drapeC ? (th, y) => drapeFold(th, y, S.w || 1) : () => 0;
   const dr = g === 'armour' ? (th, y) => { const fx = Math.sin(th), fz = Math.cos(th); return fz > 0 ? (.012 * Math.exp(-(((y - .665) / .04) ** 2)) * (1 - Math.abs(Math.abs(fx) - .4) * 2.2) + .004 * Math.cos(y * 70) * sst(.6, .5, y)) * fz : 0; }
-    : g === 'plate' ? (th, y) => Math.cos(th) > 0 ? .008 * Math.cos(th) ** 6 * sst(.5, .7, y) : 0 : null;
+    : g === 'plate' ? (th, y) => Math.cos(th) > 0 ? .008 * Math.cos(th) ** 6 * sst(.5, .7, y) : 0
+    : tailored ? (th, y) => { const ang = Math.acos(clamp(Math.cos(th), -1, 1)), op = openAt(y); if (!op && g === 'suit') return 0; // lapels and front edges stand proud of the cloth beneath
+      return (g === 'suit' || g === 'frock' ? .006 * sst(.55, .64, y) : .0035) * Math.exp(-(((ang - op + .035) / .035) ** 2)); } : null;
   if (S.lotus) sweep(body, prof.concat([[.42, .14, .095, 2]]), {nu: 52, per: 3, capBot: true, fold: torsoFold, col: colTorso});
   else if (skirt) {
     const rows = prof.concat([[.34, .148 * (S.w || 1), .1, 2], [.22, .162 * (S.w || 1), .112, 2], [.11, .176 * (S.w || 1), .124, 2], [.035, .19 * (S.w || 1), .135, 2], [.0, .188 * (S.w || 1), .133, 2]]);
-    const hemC = hx(S.hem) || c2;
-    sweep(body, rows, {nu: 76, per: 4, capBot: true, capCol: cmul(c, .5), fold: (th, y) => torsoFold(th, y) + .022 * sst(.5, .05, y) * (.6 * Math.sin(9 * th + fbm(th, y * 3, 1) * 3) + .4 * Math.sin(16 * th + 2)), dr,
+    const hemC = hx(S.hem) || c2, skirtFold = fold(y => .02 * sst(.56, .46, y) + .15 * sst(.5, 0, y), 9, 15, 11), hv0 = body.nv;
+    sweep(body, rows, {nu: Math.round(96 * (FG.det || 1)), per: Math.round(4 * (FG.det || 1)), capBot: true, capCol: cmul(c, .5), fold: (th, y) => torsoFold(th, y) + drF(th, y) + skirtFold(th, y), dr,
       col: (th, y, p, f) => { if (y < .07 && drapeC && (!S.rag)) return shade(hemC, f); if (trimBand(y, .03)) return shade(tr, f); return colTorso(th, y, p, f); },
       keep: S.rag ? (th, y) => y > .02 + .03 * fbm(th * 3, 1, 1) : null});
-    if (!S.lotus) for (const sx of [-1, 1]) ellip(body, [sx * .05, .014, .132 * (S.w || 1)], [.03, .016, .045], {col: S.barefoot ? sk : shoe, nu: 10, nv: 6});
+    // the hem lifts in the hollows of the folds and rests on the ground on their ridges
+    body.map(p => { if (p[1] > .05) return p; const th = Math.atan2(p[0], p[2]), f = skirtFold(th, .02) / .15; return [p[0], p[1] + .012 * clamp(.5 - f * .6, 0, 1) * sst(.05, .0, p[1]), p[2]]; }, hv0, body.nv);
+    if (!S.lotus) for (const sx of [-1, 1]) foot(body, [sx * .052, 0, .075 * (S.w || 1)], S.barefoot ? sk : shoe, sx, {bare: S.barefoot, s: .9});
   } else {
-    sweep(body, prof.concat([[.4, .136 * (S.w || 1), .09, 2], [.37, .12, .08, 2]]), {nu: 76, per: 4, capBot: true, fold: torsoFold, dr, col: colTorso});
+    sweep(body, prof.concat([[.4, .136 * (S.w || 1), .09, 2], [.37, .12, .08, 2]]), {nu: Math.round(76 * (FG.det || 1)), per: 4, capBot: true, fold: (th, y) => torsoFold(th, y) + drF(th, y), dr, col: colTorso});
     // legs
     for (const sx of [-1, 1]) {
       const hip = [sx * .062, .44, 0], knee = [sx * .066, .245, .012], ank = [sx * .066, .055, 0];
       const breech = g === 'coat';
-      tube(body, [hip, knee, ank], v => (breech ? (v < .5 ? .062 - v * .02 : .046 - (v - .5) * .02) : .058 - v * .018), {col: v => breech && v > .52 ? hose : g === 'armour' ? (v > .45 ? hx(S.greave) || c : sk) : g === 'plate' ? c : legs, ns: 10, nu: 12, capA: 1});
-      ellip(body, [sx * .068, .028, .03], [.042, .03, .08], {col: g === 'armour' ? cmul(hx('#5a3a20'), 1) : shoe, nu: 12, nv: 8, v1: .62});
+      const grv = g === 'armour', gc = grv ? tagm(hx(S.greave) || c, MT.gold) : null;
+      // a leg with a thigh, a knee and a calf; greaves stand proud of the shin with a ridge down the front
+      tube(body, [hip, knee, ank], (v, a, dir = [0, 0, 1]) => { let r = legR(v) * (breech ? 1.04 : 1); if (breech && v < .52) r += .004 + .003 * Math.sin(a * 4 + v * 20);
+        if (grv && v > .45) r += .006 + .006 * Math.max(0, dir[2]) ** 4 * sst(.45, .55, v) * sst(1, .9, v); if (!grv && g !== 'plate' && !breech) r += .004 + .002 * Math.sin(a * 3 + v * 11 + sx); return r; },
+        {col: v => breech && v > .52 ? hose : grv ? (v > .45 ? gc : sk) : g === 'plate' ? c : legs, ns: Math.round(16 * (FG.det || 1)), nu: Math.round(14 * (FG.det || 1)), capA: 1});
+      foot(body, [sx * .067, 0, .005], grv ? tagm(hx('#5a3a20'), MT.leather) : shoe, sx, {strap: grv});
       if (g === 'coat') ellip(body, [sx * .068, .052, .095], [.018, .012, .006], {col: hx('#c9a040'), nu: 6, nv: 4});
     }
     // coat skirts / pteruges
     if (g === 'coat' || g === 'frock' || g === 'suit' || g === 'trench') { const sh = new MB(), y1 = g === 'suit' ? .36 : g === 'trench' ? .17 : g === 'coat' ? .25 : .27, fl = g === 'coat' ? .06 : g === 'trench' ? .07 : g === 'suit' ? .01 : .03, op = g === 'coat' ? .55 : g === 'suit' ? .2 : .3;
       sweep(sh, [[.52, .126, .085], [.45, .14, .094], [(.45 + y1) / 2, .148 + fl * .5, .1 + fl * .4], [y1, .15 + fl, .102 + fl * .7]].map(r => [r[0], r[1] * (S.w || 1) + .006, r[2] + .006, 2]),
-        {nu: 44, per: 3, thr: (y, v) => [op + v * .25 * (g === 'coat' ? 1 : .4), TAU - op - v * .25 * (g === 'coat' ? 1 : .4)], fold: fold(y => .03 * sst(.5, .25, y), 7, 13, 5), col: (th, y, p, f) => (trimBand(y, y1 + .012, .012) || (tr && Math.abs(Math.cos(th)) > .82 && Math.cos(th) > 0)) ? shade(tr, f) : shade(c, f)});
+        {nu: 44, per: 3, thr: (y, v) => [op + v * .25 * (g === 'coat' ? 1 : .4), TAU - op - v * .25 * (g === 'coat' ? 1 : .4)], fold: fold(y => .055 * sst(.52, .22, y) + .008, 7, 13, 5), col: (th, y, p, f) => (trimBand(y, y1 + .012, .012) || (tr && Math.abs(Math.cos(th)) > .82 && Math.cos(th) > 0)) ? shade(tr, f) : shade(c, f)});
       shells.push({mb: sh, back: cmul(c2, .55)}); }
     if (g === 'armour') { const sh = new MB(); sweep(sh, [[.47, .14, .095], [.4, .15, .1], [.32, .158, .106]].map(r => [r[0], r[1] + .008, r[2] + .006, 2]), {nu: 48, per: 3, col: (th, y) => (y < .345 ? hx('#c9a040') : Math.sin(th * 14) > 0 ? hx(S.pteruges || '#5a3a1c') : cmul(hx(S.pteruges || '#5a3a1c'), .8)), dr: th => .006 * (Math.sin(th * 14) > 0 ? 1 : -1)});
       sweep(sh, [[.36, .132, .09], [.27, .14, .095]].map(r => [r[0], r[1], r[2], 2]), {nu: 40, per: 2, col: () => c2, fold: fold(() => .03, 11, 19, 2)}); shells.push({mb: sh, back: cmul(c2, .5)}); }
@@ -317,24 +380,52 @@ function buildBody(S, sk) {
   neckwear(body, S, c, c2, sk);
   // cloak
   if (S.cloak) { const sh = new MB(), cc = hx(S.cloak), lc = hx(S.cl) || cmul(cc, .55), op = S.cop ?? .75, short = S.mantle ? .5 : 0;
-    const rows = [[.79, .062, .062], [.766, .125, .092], [.748, .182, .102], [.72, .19, .11], [.6, .178, .115], [.45, .18, .125], [.3, .198, .143], [.15, .215, .158], [.035, .228, .168]].filter(r => r[0] >= short).map(r => [r[0], r[1] * (S.w || 1), r[2], 2, -.01]);
-    sweep(sh, rows, {nu: 56, per: 3, thr: (y, v) => { const a = op * (1 - .5 * sst(.6, .79, y)) + .1 * sst(.6, .2, y); return [a, TAU - a]; },
-      fold: fold(y => .028 * sst(.72, .2, y) + .006, 8, 15, 7), col: (th, y, p, f) => { const e = Math.min(Math.abs(th - op), Math.abs(TAU - op - th)); return shade(tr && (y < .05 || (S.ctrim !== false && Math.cos(th) > Math.cos(op + .14))) ? tr : cc, f); }});
+    const rows = [[.795, .062, .06], [.784, .1, .078], [.77, .14, .092], [.753, .18, .104], [.73, .2, .113], [.7, .198, .114], [.6, .18, .116], [.45, .18, .125], [.3, .198, .143], [.15, .215, .158], [.035, .228, .168]].filter(r => r[0] >= short).map(r => [r[0], r[1] * (S.w || 1), r[2], 2, -.01]);
+    sweep(sh, rows, {nu: Math.round(72 * (FG.det || 1)), per: 3, thr: (y, v) => { const a = op * (1 - .5 * sst(.6, .79, y)) + .1 * sst(.6, .2, y); return [a, TAU - a]; },
+      fold: fold(y => .075 * sst(.74, .12, y) + .012, 8, 15, 7), col: (th, y, p, f) => { const e = Math.min(Math.abs(th - op), Math.abs(TAU - op - th)); return shade(tr && (y < .05 || (S.ctrim !== false && Math.cos(th) > Math.cos(op + .14))) ? tr : cc, f); }});
     shells.push({mb: sh, back: lc});
     if (S.clasp !== false && g !== 'suit') ellip(body, [0, .748, .088], [.028, .028, .012], {col: glow(tr || hx('#c9a040'), .25), nu: 10, nv: 6}); }
   if (S.hood) { ellip(body, [0, .775, -.07], [.115, .08, .09], {col: hx(S.hood), disp: d => .06 * Math.sin(Math.atan2(d[0], d[2]) * 5) * (1 - Math.abs(d[1]))}); }
   // belt, emblem, lap, lotus
   if (S.belt === 'rope') { torus(body, [0, .515, 0], 1, .012, hx(S.beltc || '#c8b48a'), {rf: a => Math.hypot(Math.sin(a) * .126, Math.cos(a) * .086), nu: 40, nv: 6, ax: [0, 1, 0]});
     tube(body, [[.03, .51, .086], [.045, .4, .1], [.04, .28, .115]], () => .009, {col: hx(S.beltc || '#c8b48a'), capB: 1, ns: 6}); }
-  if (S.belt === 'sash') sweep(body, [[.57, .132, .09], [.49, .128, .088]].map(r => [r[0], r[1] + .008, r[2] + .006, 2]), {nu: 44, per: 2, col: () => hx(S.beltc || '#3a2a1a')});
-  if (S.emb) { const ec = S.emb === 'sun' ? glow('#e8b040', .7) : S.emb === 'cross' ? hx('#3a7a4a') : glow('#c9a040', .3); ellip(body, [S.emb === 'medal' ? .07 : 0, .66, .096], S.emb === 'cross' ? [.022, .05, .01] : [.035, .035, .012], {col: ec, nu: 12, nv: 6});
+  if (S.belt === 'sash') sweep(body, [[.57, .132, .09], [.49, .128, .088]].map(r => [r[0], r[1] + .008, r[2] + .006, 2]), {nu: 44, per: 2, col: () => tagm(hx(S.beltc || '#3a2a1a'), MT.silk)});
+  if (S.emb && S.emb !== 'yinyang') { const ec = S.emb === 'sun' ? glow('#e8b040', .7) : S.emb === 'cross' ? hx('#3a7a4a') : glow('#c9a040', .3); ellip(body, [S.emb === 'medal' ? .07 : 0, .66, .096], S.emb === 'cross' ? [.022, .05, .01] : [.035, .035, .012], {col: ec, nu: 12, nv: 6});
     if (S.emb === 'sun') for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; tube(body, [[Math.cos(a) * .035, .66 + Math.sin(a) * .035, .1], [Math.cos(a) * .065, .66 + Math.sin(a) * .065, .098]], v => .006 * (1 - v), {col: glow('#e8b040', .8), ns: 2, nu: 5}); } }
   if (S.lotus) { ellip(body, [0, .455, .03], [.25 * (S.w || 1), .07, .18], {col: (d, p) => shade(Math.abs(p[0]) < .06 && d[2] > .3 ? (drapeC || c) : c, .01 * Math.sin(Math.atan2(d[0], d[2]) * 9)), nu: 32, nv: 14});
     for (const sx of [-1, 1]) ellip(body, [sx * .12, .43, .14], [.08, .045, .06], {col: sk, nu: 10, nv: 6});
     const pc = hx(S.petal || '#e8a0b8'); for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) { const a = (i + r * .5) / 12 * TAU, R0 = r ? .16 : .21;
       ellip(body, [Math.sin(a) * R0, .4 + r * .02, Math.cos(a) * R0], [.055, .026, .085], {col: (d) => cmix(pc, glow('#fff0f4', .2), sst(.2, 1, d[2] * .5 + .5) * .5), nu: 10, nv: 6, rot: q => rotAxis(rotAxis(q, [1, 0, 0], -.55), [0, 1, 0], a)}); }
     ellip(body, [0, .38, 0], [.24, .035, .24], {col: hx('#4a6a3a'), nu: 24, nv: 6}); }
+  // buttons down a waistcoat or a jacket front
+  if (tailored && !S.nobtn) { const bc = S.btn ? hx(S.btn) : tr ? tagm(tr, MT.gold) : tagm(cmul(c, .55), MT.leather), ys = g === 'suit' ? [.53, .48] : g === 'coat' ? [.7, .655, .61, .565, .52] : [.66, .6, .54];
+    for (const y of ys) { const r = profAt(prof, y), th = g === 'suit' ? .09 : 0; ellip(body, [Math.sin(th) * r[0] * SLIMI, y, Math.cos(th) * r[1] + .004], [.008, .008, .004], {col: bc, nu: 8, nv: 5}); } }
+  if (S.emb === 'yinyang') ellip(body, [0, .5, profAt(prof, .5)[1] + .006], [.034, .034, .006], {nu: 28, nv: 8, col: d => { const x = d[0], y = d[1], r = Math.hypot(x, y); if (r > .9) return tagm(hx('#c9a040'), MT.gold);
+    const up = y > 0, top = Math.hypot(x, y - .45) < .45, bot = Math.hypot(x, y + .45) < .45; let dark = x < 0; if (top) dark = true; if (bot) dark = false; if (Math.hypot(x, y - .45) < .13) dark = false; if (Math.hypot(x, y + .45) < .13) dark = true; return dark ? [.06, .05, .05] : [.92, .9, .86]; }});
+  if (S.perch) perch(body, S.perch, S.perchSide || 1);
   return {body, shells}; }
+const SLIMI = 1; // buttons are placed before the figure is slimmed
+function profAt(prof, y) { for (let k = 1; k < prof.length; k++) if (y >= prof[k][0]) { const a = prof[k - 1], b = prof[k], t = (a[0] - y) / (a[0] - b[0]); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; } return [prof[prof.length - 1][1], prof[prof.length - 1][2]]; }
+// a bird on the shoulder: Hegel's owl of Minerva, Kierkegaard's raven
+function perch(mb, kind, sx) { const owl = kind === 'owl', c = tagm(hx(owl ? '#8a6a48' : '#1a1a20'), MT.hair), c2 = tagm(hx(owl ? '#d8c8a8' : '#2a2a34'), MT.hair), o = [sx * .135, .79, -.005];
+  ellip(mb, vadd(o, [0, .045, 0]), [.032, .048, .034], {col: (d) => d[2] > .55 && owl ? c2 : c, nu: 14, nv: 10, disp: d => .04 * Math.sin(d[1] * 20 + Math.atan2(d[0], d[2]) * 3) * (d[2] < 0 ? 1 : .3)});
+  ellip(mb, vadd(o, [0, .1, .008]), [.026, .024, .024], {col: c, nu: 14, nv: 10});
+  if (owl) { for (const ex of [-1, 1]) { ellip(mb, vadd(o, [ex * .011, .104, .028]), [.009, .009, .004], {col: c2, nu: 10, nv: 6}); ellip(mb, vadd(o, [ex * .011, .104, .031]), [.004, .004, .003], {col: tagm(glow('#e0a020', .5), MT.glass), nu: 8, nv: 5});
+      tube(mb, [vadd(o, [ex * .014, .118, .004]), vadd(o, [ex * .02, .134, 0])], v => .005 * (1 - v), {col: c, nu: 5}); } }
+  else for (const ex of [-1, 1]) ellip(mb, vadd(o, [ex * .012, .106, .02]), [.003, .003, .003], {col: tagm([.9, .85, .7], MT.glass), nu: 6, nv: 4});
+  tube(mb, [vadd(o, [0, .098, .03]), vadd(o, [0, owl ? .092 : .096, owl ? .04 : .055])], v => (owl ? .005 : .006) * (1 - v * .8), {col: tagm(hx(owl ? '#4a3a2a' : '#3a3a30'), MT.leather), nu: 6, capB: 1});
+  tube(mb, [vadd(o, [0, .02, -.03]), vadd(o, [0, .0, -.06])], v => .016 * (1 - v * .6), {col: c, nu: 8}); // tail
+  for (const ex of [-1, 1]) ellip(mb, vadd(o, [ex * .022, .045, -.008]), [.012, .04, .028], {col: c, nu: 10, nv: 8, disp: d => .1 * Math.sin(d[1] * 14)}); }
+const LEG_R = [[0, .06], [.2, .056], [.42, .046], [.5, .041], [.58, .043], [.7, .045], [.85, .036], [1, .029]];
+const legR = v => { for (let k = 1; k < LEG_R.length; k++) if (v <= LEG_R[k][0]) { const [a, ra] = LEG_R[k - 1], [b, rb] = LEG_R[k], t = (v - a) / (b - a); return ra + (rb - ra) * t * t * (3 - 2 * t); } return .029; };
+// a foot: a narrow heel, a high instep and a tapering toe on a flat sole; bare feet get toes and sandal straps
+function foot(mb, at, col, sx, o = {}) { const s = o.s || 1, sole = tagm(cmul(hx('#3a2a1a'), .8), MT.leather), DT = FG.det || 1;
+  ellip(mb, [at[0], .022 * s, at[2] + .03 * s], [.033 * s, .024 * s, .07 * s], {col: (d, p) => !o.bare && p[1] < .006 ? sole : col, nu: Math.round(16 * DT), nv: Math.round(10 * DT),
+    rot: q => { const z = q[2] / (.07 * s); q[0] *= z < 0 ? 1 - .2 * z * z : 1 - .12 * z * z; q[1] *= z < 0 ? 1.15 : 1 - .45 * z * z; q[1] = Math.max(q[1], -.0215 * s); q[0] += sx * .006 * s * Math.max(0, z); return q; }});
+  if (o.bare) { for (let i = 0; i < 4; i++) ellip(mb, [at[0] + sx * (-.016 + i * .011) * s, .009 * s, at[2] + (.093 - i * i * .003) * s], [.0065 * s, .0065 * s, .009 * s], {col, nu: 8, nv: 6});
+    ellip(mb, [at[0], .003 * s, at[2] + .03 * s], [.035 * s, .004 * s, .074 * s], {col: sole, nu: 14, nv: 4});
+    for (const z of [.055, -.005]) torus(mb, [at[0], .019 * s, at[2] + z * s], .028 * s, .0035, sole, {ax: [0, 0, 1], nu: 16, nv: 4, rf: a => Math.sin(a) > -.2 ? 1 : 1.2}); }
+  if (o.strap) for (const y of [.05, .08, .11]) torus(mb, [at[0], y, at[2]], .036, .004, sole, {nu: 16, nv: 4}); }
 function neckwear(mb, S, c, c2, sk) {
   const n = S.neck, wc = hx(S.nc) || [.93, .91, .86];
   if (n === 'cravat') { sweep(mb, [[.79, .03, .02], [.76, .05, .03], [.72, .052, .035], [.68, .03, .025]].map(r => [r[0], r[1], r[2], 2, .074]), {nu: 18, per: 2, col: (th, y, p, f) => cmul(wc, 1 + f * 3), fold: (th, y) => .12 * Math.sin(th * 5 + y * 60), ctr: m => [0, m[1], .07], capBot: true});
@@ -358,23 +449,63 @@ const POSE = { // elbow, hand for the right arm (x<0); the left arm mirrors x
   pipe: [[-.15, .62, .13], [-.06, .76, .13]], pocket: [[-.2, .56, .0], [-.15, .47, .06]], hip: [[-.25, .6, -.03], [-.16, .5, .02]],
   scroll: [[-.2, .58, .06], [-.12, .63, .16]], sword: [[-.22, .58, .06], [-.24, .6, .16]],
 };
+// An arm sculpted rather than piped: a deltoid at the shoulder, the swell of the upper arm, a narrow elbow, the
+// forearm's belly and a slim wrist. Sleeves sit over it with their own weight: folds bunch at the elbow, a wide
+// sleeve hangs from the forearm like a bell, a short sleeve ends in a turned hem.
+const ARM_R = [[0, .04], [.1, .043], [.24, .04], [.4, .035], [.5, .031], [.56, .031], [.66, .033], [.8, .029], [.93, .024], [1, .022]];
+const armR = v => { for (let k = 1; k < ARM_R.length; k++) if (v <= ARM_R[k][0]) { const [a, ra] = ARM_R[k - 1], [b, rb] = ARM_R[k], t = (v - a) / (b - a); return ra + (rb - ra) * t * t * (3 - 2 * t); } return .022; };
 function buildArm(S, side, sk) { // side -1 right, +1 left
   const mb = new MB(), key = side < 0 ? 'R' : 'L', pose = POSE[S[key] || 'rest'] || POSE.rest, mir = p => [p[0] * -side, p[1], p[2]];
   const Sh = [side * SH_X, SH_Y, -.005], E = mir(pose[0]), H = mir(pose[1]);
   const c = hx(S.armc) || (S.drape && side > 0 ? hx(S.drape) : hx(S.c)), sl = S.sl || 'fit', bare = sl === 'bare' || (S.bare === 'R' && side < 0), cuff = S.cuff;
-  const wide = sl === 'wide', sc = hx(S.cloak && S.cloakArm ? S.cloak : null) || c;
-  const wristIn = vlerp(E, H, .86);
-  tube(mb, [vadd(Sh, [-side * .05, .004, 0]), Sh, E, wristIn], v => bare ? .037 - v * .01 : wide ? .042 + .03 * sst(.45, 1, v) : sl === 'short' ? (v < .25 ? .046 : .035 - v * .007) : .04 - v * .009,
-    {col: v => bare || (sl === 'short' && v > .28) ? sk : shade0(sc, 0), ns: 14, nu: 12, capA: 1, capB: wide ? 'flat' : 1, capCol: wide ? cmul(sc, .3) : null});
-  if (cuff) { const d = vnorm(vsub(H, E)), cc = cuff === 'lace' ? [.93, .91, .86] : hx(cuff); torus(mb, vadd(wristIn, vmul(d, .012)), .04, .014, cc, {ax: d, nu: 20, nv: 6, tf: a => cuff === 'lace' ? 1 + .35 * Math.sin(a * 9) : 1}); }
-  // hand
-  const d = vnorm(vsub(H, E)); const hs = S['h' + key] || handFor(S[key]);
-  const hp = vadd(H, vmul(d, .015)), hr = hs === 'open' ? [.029, .011, .032] : hs === 'fist' ? [.026, .026, .028] : [.024, .021, .031];
-  ellip(mb, hp, hr, {col: sk, nu: 12, nv: 8, rot: q => alignTo(q, d, hs === 'open' ? [0, 1, 0] : null)});
-  if (hs === 'point') tube(mb, [vadd(hp, vmul(d, .02)), vadd(hp, vmul(d, .07))], v => .009 * (1 - v * .3), {col: sk, capB: 1, nu: 6});
-  else if (!['chin', 'temple', 'pipe'].includes(S[key])) tube(mb, [vadd(hp, vadd(vmul(d, -.005), [side * -.018, .01, .01])), vadd(hp, vadd(vmul(d, .025), [side * -.025, .02, .015]))], () => .009, {col: sk, capB: 1, nu: 6});
+  const wide = sl === 'wide', sc = hx(S.cloak && S.cloakArm ? S.cloak : null) || c, DT = FG.det || 1;
+  const wristIn = vlerp(E, H, .8), skin = v => bare || (sl === 'short' && v > .3);
+  const ph = side * 1.7 + (S.c ? parseInt(S.c.slice(1, 3), 16) * .05 : 0);
+  const rf = (v, a, dir = [0, 0, 1]) => { const r0 = armR(v) * .9; if (skin(v)) return r0 + (v < .15 ? .004 * Math.max(0, dir[1]) : 0) - .003 * Math.max(0, -vdot(dir, vnorm(vsub(Sh, E)))) * sst(.4, .5, v) * sst(.62, .52, v);
+    const el = Math.exp(-(((v - .52) / .08) ** 2)); // the cloth gathers into rings at the bend of the elbow
+    let r = r0 + .007 + .004 * Math.sin(a * 3 + ph + v * 6) + el * (.005 + .004 * Math.sin(v * 70 + a * 2 + ph));
+    r += .0035 * Math.sin(a * 5 + v * 9 + ph * 2) * (1 - el); // long folds down the sleeve
+    if (sl === 'short' && v > .2) r += .006 * sst(.2, .29, v);
+    if (wide) r += .012 * sst(.3, 1, v) + .055 * Math.max(0, -dir[1]) ** 1.5 * sst(.35, 1, v) + .006 * Math.sin(a * 6 + v * 8);
+    else if (v > .86) r += .003 * sst(.86, .95, v); // a sleeve that ends a little proud of the wrist
+    return r; };
+  tube(mb, [vadd(Sh, [-side * .05, .006, 0]), Sh, E, wristIn], rf,
+    {col: v => skin(v) ? sk : sc, ns: Math.round(22 * DT), nu: Math.round(16 * DT), capA: 1, capB: wide ? 'flat' : 1, capCol: wide ? cmul(sc, .3) : null});
+  if (!wide) tube(mb, [vlerp(E, H, .74), vlerp(E, H, 1.02)], v => armR(.9 + v * .1) * .9, {col: sk, nu: 10, capB: 1});
+  if (cuff) { const d = vnorm(vsub(H, E)), cc = cuff === 'lace' ? [.93, .91, .86] : hx(cuff); torus(mb, vadd(wristIn, vmul(d, .012)), .036, .012, cc, {ax: d, nu: 24, nv: 6, tf: a => cuff === 'lace' ? 1 + .35 * Math.sin(a * 9) : 1}); }
+  if (S.g === 'armour') { const gc = tagm(hx(S.c), MT.gold); for (let k = 0; k < 2; k++) // a domed pauldron with one lame beneath it
+      ellip(mb, vadd(Sh, [side * (.008 + k * .01), .012 - k * .026, 0]), k ? [.046, .022, .05] : [.054, .034, .058], {col: gc, nu: 22, nv: 10, v1: .5, rot: q => rotAxis(q, [0, 0, 1], side * (.3 + k * .2))}); }
+  const d = vnorm(vsub(H, E)), hs = S['h' + key] || handFor(S[key]);
+  hand(mb, H, d, side, hs, S[key] || 'rest', sk);
   const pr = S['p' + key]; if (pr) prop(mb, pr, H, d, side, S);
   return {mb, pivot: Sh}; }
+// A hand with a palm, four fingers in three joints and an opposed thumb, curled to suit what it is doing.
+const HANDS = { // finger curls per joint [base, middle, tip] (radians); spread; thumb [out, curl]
+  open: {f: [[.12, .18, .12], [.1, .15, .1], [.12, .18, .12], [.18, .22, .15]], sp: .1, th: [.75, .25]},
+  hold: {f: [[.95, 1.1, .7], [1, 1.15, .75], [1.05, 1.2, .8], [1.1, 1.2, .8]], sp: .02, th: [.35, .6]},
+  fist: {f: [[1.45, 1.55, 1.1], [1.5, 1.6, 1.1], [1.5, 1.6, 1.1], [1.5, 1.6, 1.1]], sp: 0, th: [.25, 1]},
+  point: {f: [[.05, .05, .05], [1.45, 1.55, 1.1], [1.5, 1.6, 1.1], [1.5, 1.6, 1.1]], sp: .02, th: [.3, .9]},
+  rest: {f: [[.35, .45, .3], [.4, .5, .35], [.45, .55, .35], [.5, .55, .4]], sp: .04, th: [.4, .3]},
+};
+function hand(mb, H, d, side, hs, pose, sk) {
+  const st = HANDS[hs === 'open' ? 'open' : hs === 'fist' ? 'fist' : hs === 'point' ? 'point' : pose === 'rest' || pose === 'pocket' || pose === 'hip' ? 'rest' : 'hold'];
+  const med = [-side, 0, 0], perp = (v, ax) => vnorm(vsub(v, vmul(ax, vdot(v, ax))));
+  // the palm faces up for an open gesture, inward for everything else
+  let pn = hs === 'open' ? perp([med[0] * .45, 1, .2], d) : hs === 'point' ? perp([med[0], -.6, 0], d) : perp(vadd(med, [0, -.15, -.2]), d);
+  let tx = vcross(d, pn); if (vdot(tx, hs === 'open' ? [side, 0, 0] : [0, .3, 1]) < 0) tx = vmul(tx, -1); // the thumb side of the hand
+  const DT = FG.det || 1, nu = Math.max(5, Math.round(7 * DT)), L = .074, at = (o, x, y, z) => vadd(o, vadd(vmul(tx, x), vadd(vmul(pn, y), vmul(d, z))));
+  const c0 = at(H, 0, 0, .006);
+  ellip(mb, at(c0, 0, 0, .021), [.0215, .0105, .026], {col: sk, nu: Math.round(14 * DT), nv: Math.round(10 * DT), rot: q => vadd(vadd(vmul(tx, q[0]), vmul(pn, q[1] - .003 * Math.max(0, q[1] / .0105) * (1 - (q[0] / .0215) ** 2))), vmul(d, q[2]))});
+  const fl = [.95, 1, .96, .78], fx = [.0135, .0045, -.0045, -.0135];
+  for (let f = 0; f < 4; f++) { let p = at(c0, fx[f], .001, .043), dir = vnorm(vadd(d, vmul(tx, (fx[f] / .0135) * st.sp * .5))), up = pn; const pts = [vsub(p, vmul(dir, .006)), p];
+    const seg = [.021, .014, .011].map(x => x * fl[f]);
+    for (let j = 0; j < 3; j++) { const ax = vnorm(vcross(dir, up)); dir = rotAxis(dir, ax, -st.f[f][j]); up = rotAxis(up, ax, -st.f[f][j]); p = vadd(p, vmul(dir, seg[j])); pts.push(p); }
+    tube(mb, pts, v => (.0058 - .0014 * v) * (f === 3 ? .88 : 1), {col: sk, ns: Math.round(8 * DT), nu, capB: 1}); }
+  // thumb: from the heel of the palm, out to the side and then across
+  let p = at(c0, .017, .004, .012), dir = vnorm(vadd(vmul(d, .75), vadd(vmul(tx, st.th[0]), vmul(pn, .15)))); const pts = [p];
+  for (let j = 0; j < 2; j++) { p = vadd(p, vmul(dir, j ? .016 : .022)); pts.push(p); dir = vnorm(rotAxis(dir, d, 0) ); dir = vnorm(vsub(dir, vmul(tx, st.th[1] * .55))); dir = vnorm(vsub(dir, vmul(pn, st.th[1] * .35))); }
+  pts.push(vadd(p, vmul(dir, .012)));
+  tube(mb, pts, v => .0072 - .0018 * v, {col: sk, ns: Math.round(8 * DT), nu, capB: 1}); }
 const shade0 = (c) => c;
 function handFor(pose) { return ({gesture: 'open', orb: 'open', mudra: 'open', raise: 'point', point: 'point', fist: 'fist', lantern: 'fist', staff: 'fist', sword: 'fist'})[pose] || 'hold'; }
 function alignTo(q, d, up) { // rotate local q (z = along d) into world
@@ -382,9 +513,13 @@ function alignTo(q, d, up) { // rotate local q (z = along d) into world
 function prop(mb, t, H, d, side, S) {
   const gold = hx('#c9a040'), at = vadd(H, vmul(d, .03)), up = [0, 1, 0];
   const pc = hx(S.propc);
-  if (t === 'book') { const cc = pc || hx('#6a2418'); const ax = vnorm([-side * .5, .2, 1]), ay = vnorm(vcross(ax, [side, 0, 0])), az = vcross(ax, ay);
-    box(mb, vadd(at, [side * -.03, -.01, .02]), [.03, .11, .085], [ax, vnorm(vcross(az, ax)), az], fi => fi < 2 || fi === 4 ? cc : [.9, .86, .74]); }
-  if (t === 'scroll') { tube(mb, [vadd(at, [-.075, -.01, 0]), vadd(at, [.075, .01, 0])], () => .02, {col: [.9, .85, .72], capA: 'flat', capB: 'flat', nu: 12});
+  if (t === 'book') { const cc = tagm(pc || hx('#6a2418'), MT.leather), gl = tagm(hx('#c9a040'), MT.gold); const ax = vnorm([-side * .5, .2, 1]), ay = vnorm(vcross(ax, [side, 0, 0])), az = vcross(ax, ay), R = [ax, vnorm(vcross(az, ax)), az];
+    // a bound book: page block, two boards, a rounded spine with gilt bands
+    const c0 = vadd(at, [side * -.03, -.01, .02]); box(mb, vadd(c0, vmul(R[2], .002)), [.022, .102, .078], R, PAPER);
+    for (const s2 of [-1, 1]) box(mb, vadd(c0, vmul(R[0], s2 * .0125)), [.004, .11, .084], R, cc);
+    const sp = vsub(c0, vmul(R[2], .041)); tube(mb, [vsub(sp, vmul(R[1], .055)), vadd(sp, vmul(R[1], .055))], () => .0135, {col: cc, nu: 10, capA: 'flat', capB: 'flat'});
+    for (const y of [-.035, -.012, .012, .035]) torus(mb, vadd(sp, vmul(R[1], y)), .0136, .0018, gl, {ax: R[1], nu: 12, nv: 4}); }
+  if (t === 'scroll') { tube(mb, [vadd(at, [-.075, -.01, 0]), vadd(at, [.075, .01, 0])], () => .02, {col: PAPER3, capA: 'flat', capB: 'flat', nu: 12});
     for (const s2 of [-1, 1]) tube(mb, [vadd(at, [s2 * .075, s2 * .01, 0]), vadd(at, [s2 * .09, s2 * .012, 0])], () => .026, {col: hx('#6a4020'), capA: 1, capB: 1, nu: 10}); }
   if (t === 'lantern') { const c0 = vadd(H, [0, -.08, .01]); box(mb, c0, [.05, .07, .05], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], glow('#ffc060', .85)); for (const y of [-.04, .04]) box(mb, vadd(c0, [0, y, 0]), [.062, .012, .062], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], hx('#3a2a1a'));
     tube(mb, [vadd(c0, [0, .045, 0]), vadd(H, [0, -.005, 0])], () => .004, {col: hx('#3a2a1a'), nu: 5}); }
@@ -396,7 +531,7 @@ function prop(mb, t, H, d, side, S) {
     const col = {orb: glow('#ffc050', .65), star: glow('#80b0ff', .7), flame: glow('#ff7a20', 1), heart: glow('#ff8a40', .9), globe: glow('#e8b850', .5), bolt: glow('#c070ff', 1), darkorb: glow('#7a40c0', .8), apple: hx('#a01818'), firepage: glow('#ff9a30', .9), butterfly: glow('#80c0ff', .8)}[t];
     const r = t === 'apple' ? .028 : t === 'globe' ? .055 : .042, c0 = vadd(at, [0, t === 'heart' ? 0 : .05, .01]);
     if (t === 'butterfly') { for (const s2 of [-1, 1]) ellip(mb, vadd(c0, [s2 * .03, .01, 0]), [.035, .025, .006], {col, nu: 10, nv: 6, rot: q => rotAxis(q, [0, 1, 0], s2 * .5)}); }
-    else if (t === 'firepage') { box(mb, vadd(at, [0, .02, .01]), [.07, .09, .004], [[1, 0, 0], vnorm([0, 1, -.3]), vnorm([0, .3, 1])], [.92, .88, .76]); ellip(mb, vadd(at, [0, .09, .01]), [.03, .05, .03], {col, nu: 10, nv: 8}); }
+    else if (t === 'firepage') { box(mb, vadd(at, [0, .02, .01]), [.07, .09, .004], [[1, 0, 0], vnorm([0, 1, -.3]), vnorm([0, .3, 1])], PAPER2); ellip(mb, vadd(at, [0, .09, .01]), [.03, .05, .03], {col, nu: 10, nv: 8}); }
     else ellip(mb, c0, [r, r, r], {col, nu: 14, nv: 10, disp: t === 'flame' ? dd => .3 * Math.max(0, dd[1]) : t === 'globe' ? dd => .05 * Math.sin(dd[0] * 9) * Math.sin(dd[1] * 9) : null}); }
   if (t === 'cube') box(mb, vadd(at, [0, .05, .01]), [.05, .05, .05], [vnorm([1, 1, 0]), vnorm([-1, 1, 0]), [0, 0, 1]], glow('#a0e0ff', .7));
   if (t === 'quill') tube(mb, [vsub(at, vmul(d, .02)), vadd(at, [0, .09, .02]), vadd(at, [side * -.02, .17, .02])], v => .004 + .016 * Math.sin(Math.PI * Math.min(1, v * 1.2)), {col: [.95, .94, .9], ns: 8, nu: 6});
@@ -404,18 +539,39 @@ function prop(mb, t, H, d, side, S) {
   if (t === 'chains') for (let i = 0; i < 4; i++) torus(mb, vadd(H, [side * .01 * i, -.05 - i * .035, .0]), .018, .006, glow('#e8b040', .5), {ax: i % 2 ? [1, 0, 0] : [0, 0, 1], nu: 12, nv: 5});
   if (t === 'shield') { ellip(mb, vadd(H, [side * .02, -.01, .05]), [.13, .16, .025], {col: (dd) => Math.hypot(dd[0], dd[1]) > .93 ? gold : hx(S.shieldc || '#2a4a9a'), nu: 24, nv: 10});
     ellip(mb, vadd(H, [side * .02, 0, .075]), [.035, .045, .01], {col: gold, nu: 10, nv: 6}); }
-  if (t === 'paper') box(mb, vadd(at, [0, .03, .01]), [.075, .1, .004], [[1, 0, 0], vnorm([0, 1, -.4]), vnorm([0, .4, 1])], [.92, .88, .76]);
+  if (t === 'paper') box(mb, vadd(at, [0, .03, .01]), [.075, .1, .004], [[1, 0, 0], vnorm([0, 1, -.4]), vnorm([0, .4, 1])], PAPER2);
   if (t === 'blade') box(mb, vadd(at, [0, .06, .01]), [.012, .12, .03], [[1, 0, 0], vnorm([0, 1, .3]), vnorm([0, -.3, 1])], glow('#ffe8a0', .9));
   if (t === 'sword') { box(mb, vadd(H, [0, .2, .015]), [.02, .34, .006], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], hx('#c8ccd8')); box(mb, vadd(H, [0, .03, .015]), [.09, .016, .02], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], gold); }
   if (t === 'pipe' || t === 'cigar' || t === 'cig') { const a = vadd(at, [side * -.01, .02, .03]), b = vadd(a, [side * -.06, .015, .04]); tube(mb, [a, b], () => t === 'cig' ? .005 : .009, {col: t === 'pipe' ? hx('#4a2a18') : t === 'cig' ? [.95, .94, .9] : hx('#6a4024'), capA: 1, capB: 1, nu: 6});
     if (t === 'pipe') tube(mb, [b, vadd(b, [0, .035, 0])], () => .016, {col: hx('#4a2a18'), capA: 1, nu: 8}); ellip(mb, t === 'pipe' ? vadd(b, [0, .036, 0]) : b, [.008, .008, .008], {col: glow('#ff6020', .9), nu: 6, nv: 4}); }
+  if (t === 'lens') { const c0 = vadd(at, [0, .045, .012]); torus(mb, c0, .03, .0045, gold, {ax: [0, 0, 1], nu: 24, nv: 5}); ellip(mb, c0, [.028, .028, .005], {col: tagm([.62, .74, .8], MT.glass), nu: 18, nv: 8}); }
+  if (t === 'rose') { const g2 = tagm(hx('#3a5a2a'), MT.leather), rc = hx('#b0182a'), top = vadd(at, [side * -.01, .1, .02]); tube(mb, [vadd(at, [0, -.03, 0]), at, top], () => .0035, {col: g2, nu: 5});
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .006 + i * .0018; ellip(mb, vadd(top, [Math.cos(a) * r, .008 - i * .0012, Math.sin(a) * r]), [.011, .009, .006], {col: cmul(rc, .8 + .03 * i), nu: 8, nv: 6, rot: q => rotAxis(q, [0, 1, 0], a)}); }
+    ellip(mb, vadd(at, [side * -.004, .05, .01]), [.014, .004, .008], {col: g2, nu: 8, nv: 4}); }
+  if (t === 'scales') { const top = vadd(at, [0, .13, .02]), bar = .075; tube(mb, [vadd(at, [0, -.01, .02]), top], () => .004, {col: gold, nu: 6, capB: 1}); ellip(mb, vadd(top, [0, .006, 0]), [.008, .008, .008], {col: gold, nu: 8, nv: 6});
+    tube(mb, [vadd(top, [-bar, -.004, 0]), vadd(top, [0, .002, 0]), vadd(top, [bar, -.004, 0])], () => .0028, {col: gold, nu: 5, ns: 6});
+    for (const s2 of [-1, 1]) { const pc0 = vadd(top, [s2 * bar, -.075, 0]); for (const a of [0, 2.1, 4.2]) tube(mb, [vadd(top, [s2 * bar, -.004, 0]), vadd(pc0, [Math.cos(a) * .022, .004, Math.sin(a) * .022])], () => .0009, {col: gold, nu: 4});
+      ellip(mb, pc0, [.026, .009, .026], {col: gold, nu: 16, nv: 6, v0: .5}); } }
+  if (t === 'wheat') { const wc = tagm(hx('#d0a848'), MT.paper); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, b = vadd(at, [Math.cos(a) * .006, -.05, Math.sin(a) * .006]), tp = vadd(at, [Math.cos(a) * .03, .12 + .01 * Math.sin(i * 3), Math.sin(a) * .03 + .02]);
+      tube(mb, [b, at, tp], () => .0022, {col: wc, nu: 4, ns: 6}); ellip(mb, vadd(tp, [0, .02, 0]), [.0055, .022, .0055], {col: cmul(wc, 1.05), nu: 8, nv: 8, disp: d => .25 * Math.abs(Math.sin(d[1] * 14))}); } }
+  if (t === 'coins') for (let i = 0; i < 5; i++) tube(mb, [vadd(at, [i * .002 * side, .01 + i * .0055, .015]), vadd(at, [i * .002 * side, .0145 + i * .0055, .015])], () => .016, {col: gold, nu: 16, capA: 'flat', capB: 'flat'});
+  if (t === 'hourglass') { const c0 = vadd(at, [0, .055, .015]), gc = tagm([.8, .82, .78], MT.glass), sand = tagm(hx('#d8b070'), MT.paper);
+    sweep(mb, [[.045, .022, .022], [.025, .018, .018], [.003, .003, .003], [-.025, .018, .018], [-.045, .022, .022]].map(r => [c0[1] + r[0], r[1], r[2], 2, c0[2], c0[0]]), {nu: 18, per: 3, col: (th, y) => y < c0[1] - .02 ? sand : gc});
+    for (const y of [-.05, .05]) tube(mb, [vadd(c0, [0, y - .004, 0]), vadd(c0, [0, y + .004, 0])], () => .03, {col: hx('#5a3a20'), nu: 16, capA: 'flat', capB: 'flat'});
+    for (const a of [0, 2.1, 4.2]) tube(mb, [vadd(c0, [Math.cos(a) * .026, -.05, Math.sin(a) * .026]), vadd(c0, [Math.cos(a) * .026, .05, Math.sin(a) * .026])], () => .003, {col: hx('#5a3a20'), nu: 5}); }
+  if (t === 'cane') { const wd = tagm(hx('#3a2418'), MT.leather), bot = [H[0] + side * .03, .015, H[2] + .05]; tube(mb, [bot, vadd(H, [0, -.01, .005])], () => .007, {col: wd, nu: 8, capA: 1});
+    tube(mb, [vadd(H, [0, -.01, .005]), vadd(H, [0, .02, .01]), vadd(H, [-side * .02, .03, .02]), vadd(H, [-side * .035, .015, .025])], () => .007, {col: wd, nu: 8, ns: 8, capB: 1}); }
+  if (t === 'grapes') { const gc = tagm(hx('#4a1a4a'), MT.glass), c0 = vadd(at, [0, -.03, .02]); for (let i = 0; i < 14; i++) { const r = i < 1 ? 0 : i < 6 ? .012 : .02, a = i * 2.4; ellip(mb, vadd(c0, [Math.cos(a) * r * (1 - i * .03), -i * .0045, Math.sin(a) * r * .7]), [.0085, .0085, .0085], {col: gc, nu: 8, nv: 6}); }
+    ellip(mb, vadd(c0, [.012, .014, -.004]), [.022, .004, .016], {col: tagm(hx('#4a6a2a'), MT.leather), nu: 10, nv: 4}); }
+  if (t === 'astrolabe') { const c0 = vadd(at, [0, .055, .015]); for (const ax of [[0, 1, 0], vnorm([1, 0, .4]), vnorm([0, .5, 1])]) torus(mb, c0, .038, .0025, gold, {ax, nu: 32, nv: 4});
+    ellip(mb, c0, [.012, .012, .012], {col: tagm(hx('#3a5a8a'), MT.glass), nu: 10, nv: 8}); tube(mb, [vadd(c0, [0, -.05, 0]), vadd(c0, [0, .05, 0])], () => .0025, {col: gold, nu: 5}); }
   if (t === 'flask') { ellip(mb, vadd(at, [0, .04, .01]), [.04, .04, .04], {col: glow('#40ffb0', .8), nu: 12, nv: 8}); tube(mb, [vadd(at, [0, .075, .01]), vadd(at, [0, .11, .01])], () => .012, {col: hx('#a0c8c0'), capB: 1, nu: 6}); }
 }
 
 // ---------------------------------------------------------------- assembly
 function figBuild(id, px) {
   const S = FIGSPEC[id], hd = headData(id); if (!S || !hd) return null;
-  const sk = hx(S.skin) || skinTone(hd.skin);
+  const sk = tagm(hx(S.skin) || skinTone(hd.skin), MT.skin);
   const {body, shells} = buildBody(S, sk);
   const head = buildHead(id, S, hd, px);
   // head-local → figure space
@@ -428,7 +584,9 @@ function figBuild(id, px) {
   // a slimmer, more statuesque build: narrow the body, sleeves and props a touch about the centre line
   for (const m of [body, ...shells.map(s => s.mb)]) m.map(p => [p[0] * SLIM, p[1], p[2]]);
   for (const a of arms) { a.mb.map(p => [p[0] * SLIM, p[1], p[2]]); a.pivot = [a.pivot[0] * SLIM, a.pivot[1], a.pivot[2]]; }
-  for (const m of [body, head, arms[0].mb, arms[1].mb, ...shells.map(s => s.mb)]) if (!m.n) m.normals();
+  const parts = [body, head, arms[0].mb, arms[1].mb, ...shells.map(s => s.mb)]; for (const m of parts) if (!m.n) m.normals();
+  bakeAO(parts, {ground: S.lotus ? .36 : 0});
   const R = hd.H.R, ez = [R[2], R[5], R[8]];
   const hyaw = clamp(Math.atan2(ez[0], ez[2]), -.7, .7) * .6 + (S.hyaw || 0), hpitch = -clamp(Math.asin(clamp(ez[1], -1, 1)), -.5, .5) * .3;
-  return {body, head, arms, shells, neck: [0, .8, 0], base, scale, top: S.lotus ? top - .36 : top, hat: S.hat, hyaw, hpitch}; }
+  const hairCol = cmul(hx(S.hc) || hd.hair || [.25, .2, .16], .5);
+  return {body, head, arms, shells, hairCol, neck: [0, .8, 0], base, scale, top: S.lotus ? top - .36 : top, hat: S.hat, hyaw, hpitch}; }

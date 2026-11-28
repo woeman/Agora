@@ -21,6 +21,29 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-28 (night) — Refined figurines: materials, sculpting, idle life, signature details
+
+Will asked for the champions to look as refined as possible (options 1 to 5 of the menu in the project thread). All of it is in `js/figurine.js`, `js/gl3d.js` and the `FIGSIG` table at the end of `js/figspecs.js`.
+
+**Look**
+- *Materials.* Every vertex carries a material (`MT`: cloth, skin, hair, gilt, leather and wood, paper, glass, steel, silk) in a new `aM` attribute. Colours carry their material through `cmix`/`cmul`, and `hx()` tags known hexes (gilt, leather, steel). The shader gives each its own grain, specular lobe and wrap: gilt and steel mirror a dim hall, skin has a warm terminator, hair has a sheen across the strands, wool and silk a soft sheen at the silhouette.
+- *Baked occlusion.* `bakeAO()` splats all parts into one voxel grid and casts 9 (board) or 14 (close-up) short rays per vertex, plus the ground. It is baked once per figure into `aM.x`, so creases, armpits, the throat and folds darken with no per-frame cost. The plinth shows a soft contact shadow.
+- *Tone.* Figures and plinths use an ACES curve; effects keep the old curve.
+- *Sculpting.* Sloped shoulders and a lower shoulder joint, arms with deltoid, elbow and forearm (`ARM_R`), sleeves that bunch at the elbow and hang like bells when wide, hands with a palm, three-jointed fingers and a thumb (`hand()`, `HANDS`), legs with knee and calf (`LEG_R`), shaped feet with soles, sandals on bare feet (`foot()`). Cloth folds use `crease()` (rounded ridges, sharp valleys, seamless around the body): robes fold deeply towards the hem, the hem lifts in the hollows, himations get a rolled edge and diagonal swags (`drapeFold`), cloaks hang in heavy folds, coats have lapels and buttons, armour has pauldrons and brighter bronze greaves. Books are bound (boards, page block, spine bands). Beards fall in locks.
+- *Faces.* The painted head texture is feathered at its cut-out edge; hair thins into the skull at the hairline, temples and nape, and the beard shell thins at its top edge, so the face seams are much softer. Where the painting shows background on the head (Marx's temples), the sculpted colour is kept. The inside of thick hair renders as shadowed hair, not a dark hole.
+- *Signature details* (`FIGSIG`): Marcus's laurel, Hegel's owl of Minerva, Kierkegaard's raven, Spinoza's lens, Luxemburg's rose, scales for Rawls and Montesquieu, wheat for Malthus, coins for Smith, canes for Bentham and Heidegger, an hourglass for Hume, grapes for Epicurus, a flask for Avicenna, an armillary for Averroes, a yin-yang for Laozi, a cigarette for Camus, red Capital for Marx, On Liberty for Mill. New props live in `prop()`; the birds in `perch()`.
+- *Brushwork* (close-up only): `fvDetail()` high-passes a patch of the champion's splash painting into a 256 px grey texture and runs it through the cloth (`uDet`, `uDetK`).
+
+**Idle life**: breathing (chest and shoulders rise), weight shifting from foot to foot, slow glances that settle and hold, a hand that turns over a point, and hems and cloaks that stir (vertex shader, `uSw`). Off with reduced motion and on Low quality.
+
+**Detail levels**: `FIG_DET` builds board figures at 0.78 density and close-ups at 1.5. Board figures average 20.7k triangles (the old ones were 22.2k), close-ups 51k. Board builds take about 33 ms on this machine (27 before), close-ups 84 ms.
+
+**Measured** (headless Chromium, SwiftShader, 12 figures mid-duel, `BENCH=1 node tools/fig-shots.js board`): the figure pass takes 355 ms against 332 ms before on the Pixel profile, and 432 against 360 on desktop. SwiftShader renders on the CPU, so this overstates the cost on a phone GPU, where the extra shader work over ~12 small figures is small; the triangle count went down. Not measured on a real Pixel.
+
+**Look-dev tool**: `tools/fig-shots.js` (no server needed): `view ids dir yaws` for close-ups (`BIG=2`, `HEAD=1`), `sheet dir` for all 60, `board dir` for a duel on desktop and Pixel (`BENCH=1` times the figure pass), `stats all board|view` for triangles and build time.
+
+**Known**: pauldrons still read as thin plates; some heads keep a faint seam where the painting's hair meets sculpted hair; pteruges are flat strips.
+
 ## 2026-11-28 — Star scaling and the post-battle report
 
 - **Star scaling.** `STARMUL` went from `[1, 1.8, 3.24]` to `[1, 2, 3.9]`. A ★★ against two ★ copies of itself now wins 75% in duels (it was 60%, with 24 of 60 champions at or below 50%) and 69% in classic. A ★★★ against two ★★ wins 86%. Measure with `node tools/balance.js --duel` (the star section) or the quick check described below. The duel outliers were retuned in `DUEL_TUNE`; what remains flagged (about ±8–9) sits within the confidence intervals.

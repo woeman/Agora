@@ -11,7 +11,7 @@ const FIGSPEC = {
   aristotle: {g: 'robe', c: '#e8dcc0', t: G1, drape: '#1e5c3c', sl: 'short', R: 'chin', L: 'scroll', pL: 'scroll', hair: 'short', hc: '#8c847c', beard: 'short', bc: '#9a9088', emb: 'medal'},
   heraclitus: {g: 'robe', c: '#8e2216', drape: '#b8361a', bare: 'R', t: '#e0702a', sl: 'short', R: 'gesture', pR: 'flame', L: 'rest', hair: 'curly', hc: '#2a1a10', beard: 'full', bc: '#2c1c12', barefoot: 1},
   diogenes: {g: 'robe', c: '#c8b48c', drape: '#b4a07a', bare: 'R', rag: 1, sl: 'bare', R: 'lantern', pR: 'lantern', L: 'rest', hair: 'balding', hc: '#cfc8bf', beard: 'full', bc: '#bdb4a8', barefoot: 1},
-  marcus: {g: 'armour', c: '#8a6a30', c2: '#6e1218', greave: '#7a5a2a', pteruges: '#5a3a1c', cloak: '#7c1520', cl: '#3a0a10', cop: .95, t: G1, sl: 'short', armc: '#6e1218', R: 'chin', L: 'book', pL: 'book', propc: '#5a3a20', hair: 'curly', hc: '#2c2018', beard: 'short', bc: '#33241a'},
+  marcus: {g: 'armour', c: '#8a6a30', c2: '#6e1218', greave: '#a88238', pteruges: '#5a3a1c', cloak: '#7c1520', cl: '#3a0a10', cop: .95, t: G1, sl: 'short', armc: '#6e1218', R: 'chin', L: 'book', pL: 'book', propc: '#5a3a20', hair: 'curly', hc: '#2c2018', beard: 'short', bc: '#33241a'},
   seneca: {g: 'robe', c: '#e2d4b4', t: G1, drape: '#6c1420', sl: 'short', R: 'scroll', pR: 'scroll', L: 'rest', hair: 'short', hc: '#a09488', beard: 'short', bc: '#968a80', emb: 'medal'},
   epictetus: {g: 'robe', c: '#ddd0b2', drape: '#cbbd9c', bare: 'R', rag: 1, sl: 'bare', R: 'fist', L: 'fist', pR: 'chains', pL: 'chains', hair: 'curly', hc: '#2a1c14', beard: 'full', bc: '#2a1c14', barefoot: 1, w: 1.06},
   epicurus: {g: 'robe', c: '#e6dac0', t: G1, drape: '#9c2a1c', sl: 'short', R: 'cup', pR: 'cup', L: 'rest', hair: 'short', hc: '#4a4038', beard: 'full', bc: '#5e544c', hat: 'laurel'},
@@ -67,3 +67,27 @@ const FIGSPEC = {
   zhuangzi: {g: 'robe', c: '#e4e0d8', c2: '#1e2a5a', cross: 1, cloak: '#1e2a5a', cl: '#e4e0d8', cop: .6, sl: 'wide', R: 'temple', L: 'orb', pL: 'butterfly', hair: 'topknot', hc: '#2a2018', beard: 'goatee', bc: '#2a2018'},
   nagarjuna: {g: 'robe', lotus: 1, c: '#d4a040', drape: '#9a1c1c', t: '#d4a040', bare: 'R', sl: 'wide', R: 'mudra', L: 'lap', pL: 'scroll', hair: 'topknot', hc: '#1e1612', beard: 'goatee', bc: '#2a1e14'},
 };
+
+// Signature details read off each splash painting: what makes a thinker recognisable at a glance on the board.
+const FIGSIG = {
+  marcus: {hat: 'laurel'},
+  hegel: {perch: 'owl', perchSide: 1},
+  kierkegaard: {perch: 'raven', perchSide: -1},
+  spinoza: {L: 'book', pL: 'lens'},
+  luxemburg: {L: 'heart', pL: 'rose'},
+  rawls: {L: 'cup', pL: 'scales'},
+  montesquieu: {L: 'cup', pL: 'scales'},
+  malthus: {L: 'staff', pL: 'wheat'},
+  smith: {L: 'book', pL: 'coins'},
+  bentham: {L: 'staff', pL: 'cane'},
+  heidegger: {L: 'staff', pL: 'cane'},
+  hume: {L: 'book', pL: 'hourglass'},
+  epicurus: {L: 'book', pL: 'grapes'},
+  avicenna: {R: 'book', pR: 'flask'},
+  averroes: {R: 'orb', pR: 'astrolabe'},
+  laozi: {emb: 'yinyang'},
+  camus: {L: 'pipe', pL: 'cig'},
+  marx: {L: 'book', pL: 'book', propc: '#7a1414'},
+  mill: {L: 'book', pL: 'book', propc: '#2a3a5a'},
+};
+for (const [id, v] of Object.entries(FIGSIG)) if (FIGSPEC[id]) Object.assign(FIGSPEC[id], v);
