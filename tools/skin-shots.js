@@ -34,6 +34,22 @@ const [mode = 'clips', a1, a2] = process.argv.slice(2);
     }
     if (page.errs.length) console.log('page errors:', [...new Set(page.errs)].join(' | '));
   }
+  if (mode === 'sheet') { // every model in five poses: a quick check for broken rigs, torn robes and bad textures
+    const out = a2 || path.join(ROOT, '..', 'shots'); fs.mkdirSync(out, {recursive: true});
+    const W = 200, H = 300, page = await mkPage({viewport: {width: W, height: H}});
+    await page.evaluate(([W, H]) => { document.querySelectorAll('body > *').forEach(e => { e.style.visibility = 'hidden'; });
+      const d = document.createElement('div'); d.id = 'shotbox'; d.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;visibility:visible;z-index:99999;background:radial-gradient(#2a2622,#0c0b0a)`; document.body.appendChild(d); }, [W, H]);
+    const ids = a1 && a1 !== 'all' ? a1.split(',') : await page.evaluate(() => Object.keys(ASSETS.byId).filter(k => /\.model$/.test(k)).map(k => k.split('.')[1]));
+    const POSES = [['idle', 1, .5], ['argue', 2.2, 0], ['bow', 2.6, .9], ['cast', 1.1, 0], ['hit', .5, .5]], rows = [];
+    for (const id of ids) {
+      await page.evaluate(id => { fvAttach(document.getElementById('shotbox'), id, {star: 1}); }, id);
+      try { await page.waitForFunction(id => { useCtx(FV.C); const ok = !!skModel(id) || SK.fail[id]; useCtx(G.main); return ok; }, id, {timeout: 60000}); } catch (e) { console.log('timeout', id); continue; }
+      const row = [];
+      for (const [c, t, yaw] of POSES) { await page.evaluate(([c, t, yaw]) => { window.__skFreeze = {c, t}; FV.yaw = yaw; FV.drag = {x: 0, yaw}; }, [c, t, yaw]); await page.waitForTimeout(100); const f = path.join(out, `_s_${id}_${c}.png`); await page.screenshot({path: f}); row.push(f); }
+      rows.push([id, row]); }
+    fs.writeFileSync(path.join(out, '_sheet.json'), JSON.stringify(rows)); console.log('sheet', rows.length, 'models');
+    if (page.errs.length) console.log('page errors:', [...new Set(page.errs)].join(' | '));
+  }
   if (mode === 'duel') {
     const out = a1 || path.join(ROOT, '..', 'shots'); fs.mkdirSync(out, {recursive: true});
     const devs = [['desktop', {viewport: {width: 1280, height: 800}}], ['pixel', {viewport: {width: 412, height: 915}, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true}]];

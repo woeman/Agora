@@ -21,6 +21,27 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-28 (late) — Animated 3D champions (Meshy)
+
+Will wanted real movement in duels (gestures, bows, reeling back, cheering) instead of figurines nodding forward. Each champion is now a rigged, animated 3D model made with Meshy from their splash painting. The sculpted figurine stays as the fallback for any champion without a model, and while a model loads.
+
+**Pipeline** (`tools/meshy.js run <ids|all>`; state, concept images and raw GLBs in `/mnt/project-files/agora/meshy/<id>/`; resumable, and a finished stage is never paid for twice):
+1. *Concept* (9 credits): image-to-image with `nano-banana-pro` turns the seated, half-length splash into a full-length, A-posed, front-on figure with empty hands, on white. Laozi and Buddha tripped moderation with the generic prompt and have their own descriptions in `CONCEPT`.
+2. *Model* (30): image-to-3D (`latest`, Meshy 7.1), 2K texture, remeshed in the same task to about 14k triangles.
+3. *Rig* (5): biped, 24 bones (no fingers).
+4. *Clips* (30): ten library actions in one call: idle 0, talk 313, argue 308, point 314, deny 409, bow 41, hit 178, cheer 306, fall 185, cast 129.
+That comes to 74 credits a champion.
+
+**Packing** (`tools/glb-pack.js anim.glb <id>`): the GLB is baked into `art/m/<id>.agm` (gzipped; int16 positions, int8 normals, 4 bones per vertex, clips resampled at 20 fps as int16 quaternions, root translation) and `art/m/<id>.webp` (1024 px colour). Each is about 450 KB plus 180 KB. `gen-manifest.js` lists a model as `champ.<id>.model` once its file exists.
+
+**Runtime** (`js/skin3d.js`): GPU skinning in the figure shader (`uB[40]`, `aJ`, `aWt`, `uSk`; the dequantisation is folded into the bone matrices), lit and tinted by the same shader as the figurines (flash, dissolve, glow, ghost and charm tint). `drawSkinned(u)` replaces `drawFigure(u)` on the board, and the close-up viewer uses `skViewer`. Clips cross-fade over 0.22 s. Root motion is mostly removed so champions stay on their plinths (`SK_ROOT`), and long clips play only their useful part (`SK_CUT`).
+
+**What drives the clips** (presentation only; the simulation is untouched): a bow when the debate opens; one of the four talking clips each time `argue()` counts a point (`u.exp`), cycling while the exchange goes on; a hit reaction on a solid blow (`u.rec`, at most every 1.4 s); the cast clip on a move (`u.castT`); a cheer for the winners (`u.lev` from `celebrate`); a fall on defeat. Animated champions take 2.2 s to fall and then fade (`dieT` runs slower for them).
+
+**Measured** (SwiftShader, 12 on the board, Pixel profile, `BENCH=1 node tools/skin-shots.js duel`): the figure pass takes 463 ms with 12 models against 564 ms with 12 figurines. Models are fewer triangles than close-up figurines and need no per-figure build (figurines take about 33 ms each to build).
+
+**Look-dev**: `node tools/skin-shots.js clips <ids>` for every clip at four moments, and `duel` for Socrates against Marcus on the board.
+
 ## 2026-11-28 (night) — Refined figurines: materials, sculpting, idle life, signature details
 
 Will asked for the champions to look as refined as possible (options 1 to 5 of the menu in the project thread). All of it is in `js/figurine.js`, `js/gl3d.js` and the `FIGSIG` table at the end of `js/figspecs.js`.
