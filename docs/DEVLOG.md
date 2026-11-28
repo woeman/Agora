@@ -21,6 +21,18 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-28 — Star scaling and the post-battle report
+
+- **Star scaling.** `STARMUL` went from `[1, 1.8, 3.24]` to `[1, 2, 3.9]`. A ★★ against two ★ copies of itself now wins 75% in duels (it was 60%, with 24 of 60 champions at or below 50%) and 69% in classic. A ★★★ against two ★★ wins 86%. Measure with `node tools/balance.js --duel` (the star section) or the quick check described below. The duel outliers were retuned in `DUEL_TUNE`; what remains flagged (about ±8–9) sits within the confidence intervals.
+- **Post-battle report.** On the result screen, `reportHTML()` in `ui.js` lists for both sides:
+  - Persuasion (damage dealt) and Won over (persuasions)
+  - Withstood (damage received) and Restored (healing)
+  - Moves (casts) and the Convinced mark
+  - the share of your persuasion carried by Convinced champions
+
+  The counters live in `B.rep`, filled by `damage`, `heal` and `ko`. They are presentation only: nothing in the simulation reads them. On phones the headers shorten (Argued, Won, Held, Healed) and Convinced becomes ✦.
+- Quick star check: a scratch script that runs `runBattle` with a ★★ against two ★ for every champion over 8 seeds. It is not in the repo, but it takes 20 lines using `tools/simcore.js`.
+
 ## 2026-11-28 — Duel combat adopted, refined figurines
 
 Will played the duel prototype and preferred it, so it is now the default combat form. Classic stays under Settings > Graphics > Combat form.
@@ -40,7 +52,7 @@ Will played the duel prototype and preferred it, so it is now the default combat
 
 **Known**: Marx's head texture shows a dark patch at the side of the hair (it comes from the painting's projection and was there before). Arms are still simple tubes and hands have no fingers.
 
-**Queue (in order)**: 1) Suno music into `audio/` when delivered to `/mnt/project-files/agora/music/`; 2) star scaling (★★ loses to two ★); 3) post-battle report; 4) sideways-phone tap-to-place bug.
+**Queue (in order)**: 1) Suno music into `audio/` when delivered to `/mnt/project-files/agora/music/`; 2) the sideways-phone tap-to-place bug. (Star scaling and the report are done; see above.)
 
 ## 2026-11-28 — Mobile milestone (Phase II, cross-platform): handoff
 

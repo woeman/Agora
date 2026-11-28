@@ -2,7 +2,7 @@
 // =====================================================================
 // COMBAT — real-time auto-battle on a 7×6 grid
 // =====================================================================
-const B = {on: false, t: 0, units: [], ev: [], rule: null, side: 'A', esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set()};
+const B = {on: false, t: 0, units: [], ev: [], rule: null, side: 'A', esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set()};
 let UID = 1;
 const alive = t => B.units.filter(u => !u.dead && !u.bench && (t === undefined || teamOf(u) === t));
 const teamOf = u => u.charm > 0 ? 1 - u.team : u.team;
@@ -59,7 +59,7 @@ const tier = (team, k) => TT[team].tiers[k] || 0;
 const SIM_DT = 0.02;
 function startBattle(units, motion, side, seed = 1) {
   SIMRNG.seed(seed); for (const u of units) { if (!u.bench) { u.x = cellX(u.c); u.z = cellZ(u.r); u.mv = null; } }
-  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
+  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
   for (const team of [0, 1]) TT[team] = teamTiers(alive(team));
   for (const u of alive()) {
     const st = motion.st[u.id]; const mySide = u.team === 0 ? side : (side === 'A' ? 'N' : 'A');
@@ -149,6 +149,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
     const col = crit ? '#ffd23a' : kind === 'atk' ? '#ffffff' : kind === 'dot' ? '#ffa860' : '#ffe8c0';
     if (total >= 1) num(tx, ty, tz, Math.round(total) + (crit ? '!' : ''), col, {size: crit ? 1.3 : kind === 'atk' ? .8 : kind === 'dot' ? .72 : 1.05, crit, tgt: tgt.uid});
     if (crit) { stopT(.05); shake(2.5); sparks(tx, ty, tz, '#ffd23a', 10, 5); } }
+  if (B.rep) B.rep.taken[tgt.uid] = (B.rep.taken[tgt.uid] || 0) + total; // post-battle report only; never read by the simulation
   if (src) { B.stats[src.uid] = (B.stats[src.uid] || 0) + total;
     const ls = src.lifesteal + (B.rule === 'pleasure' ? .15 : 0); if (ls > 0 && !src.dead && kind !== 'reflect') heal(src, total * ls, true);
     if (B.rule === 'morality' && kind !== 'reflect' && kind !== 'true' && !src.dead) damage(null, src, total * .2, 'reflect', {quiet: true}); }
@@ -156,11 +157,11 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (tgt.hp <= 0.5 && !(tgt.undying > 0)) ko(tgt, src);
   return total;
 }
-function heal(u, amt, quiet) { if (u.dead || amt <= 0) return; if (B.rule === 'god') amt *= 1.5; const before = u.hp; u.hp = Math.min(u.maxHp, u.hp + amt); const got = u.hp - before; if (G.ok && got > u.maxHp * .08) light(u.x, 1, u.z + .3, '#8affa0', .9, 1.6, .5, {follow: u});
+function heal(u, amt, quiet) { if (u.dead || amt <= 0) return; if (B.rule === 'god') amt *= 1.5; const before = u.hp; u.hp = Math.min(u.maxHp, u.hp + amt); const got = u.hp - before; if (B.rep) B.rep.healed[u.uid] = (B.rep.healed[u.uid] || 0) + got; if (G.ok && got > u.maxHp * .08) light(u.x, 1, u.z + .3, '#8affa0', .9, 1.6, .5, {follow: u});
   if (!quiet || got > 30) { const [x, y, z] = wpos(u, .5); for (let i = 0; i < 5; i++) part({x: x + srr(-.25, .25), y: y + srr(-.3, .3), z, vy: srr(.8, 1.5), life: srr(.6, 1), col: '#a8ffb0', k: 'glow', s: srr(.05, .09)}); if (got >= 40 && !quiet) num(x, y + .2, z, '+' + Math.round(got), '#9cf5a4', {size: .72}); } }
 function shieldU(u, amt, t = 99) { if (u.dead) return; if (B.rule === 'god') amt *= 1.5; u.shield += amt; u.shieldT = Math.max(u.shieldT, t); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .7, col: '#cfe6ff', life: .45}); if (G.ok) light(u.x, 1, u.z + .3, '#bcd8ff', .8, 1.6, .5, {follow: u}); }
 function ko(u, src) {
-  if (u.dead) return; u.dead = true; u.hp = 0; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
+  if (u.dead) return; u.dead = true; u.hp = 0; if (src && B.rep) B.rep.kos[src.uid] = (B.rep.kos[src.uid] || 0) + 1; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
   if (figReady(u.id)) { u.dieT = 0; const col = FACTIONS[u.d.f].col; gfx({k: 'soul', x: u.x, y: (u.fy || 0) + .2, z: u.z, col: lighten(col, .3), r: .26, h: 1.5, life: 1.3, spin: 5}); gfx({k: 'wave', x: u.x, y: u.fy || 0, z: u.z, col, r: 1.5, life: .7}); const [x0, y0, z0] = wpos(u, .7); debris(x0, y0, z0, col, 10, 2.6, {glow: .8}); burst(x0, y0, z0, col, 22, 3); sparks(x0, y0, z0, '#ffffff', 10, 5); light(x0, y0, z0, col, 2.4, 3.2, .6); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 1.4, col, life: .6, w: .08}); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .9, w: .35}); }
   else shatter(u);
   const [x, y, z] = wpos(u, 1.1); fxAdd({k: 'text', x, y, z, txt: 'persuaded', col: '#e8dcc8', life: 1.1, small: true});

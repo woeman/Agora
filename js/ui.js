@@ -188,12 +188,24 @@ function preloadSplash(m) { imgAsync('sp_' + m.art, splashURL(m.art)); }
 function preloadCuts() { for (const u of B.units) if (u.d.c >= 4 || u.star >= 2) { const i = new Image(); i.src = splashURL(u.id); } }
 
 // ---------------------------------------------------------------- result & the record
+// the post-battle report: who persuaded, who was won over, who held, who was restored, who spoke, and how much Conviction carried
+function reportHTML() {
+  if (!B.units || !B.units.length) return ''; const R2 = B.rep || {taken: {}, healed: {}, kos: {}}, n = v => Math.round(v || 0);
+  const row = u => `<tr class="${u.dead ? 'dn' : ''}"><td><img src="${portraitURL(u.id)}" alt=""><b>${esc(u.d.short)}</b>${u.star > 1 ? ` <i>${'★'.repeat(u.star)}</i>` : ''}${u.conv ? ' <span class="cv" title="Convinced: argues their own documented view"><span class="l">Convinced</span><span class="s">✦</span></span>' : ''}</td><td>${n(B.stats[u.uid])}</td><td>${n(R2.kos[u.uid])}</td><td>${n(R2.taken[u.uid])}</td><td>${n(R2.healed[u.uid])}</td><td>${u.casts || 0}</td></tr>`;
+  const side = t => B.units.filter(u => u.team === t && !u.bench).sort((a, b) => (B.stats[b.uid] || 0) - (B.stats[a.uid] || 0));
+  const mine = side(0), theirs = side(1); const tot = mine.reduce((s, u) => s + (B.stats[u.uid] || 0), 0), cv = mine.filter(u => u.conv).reduce((s, u) => s + (B.stats[u.uid] || 0), 0);
+  const th = (l, sh, t) => `<th title="${t}"><span class="l">${l}</span><span class="s">${sh}</span></th>`;
+  const head = '<thead><tr><th>Champion</th>' + th('Persuasion', 'Argued', 'Damage dealt') + th('Won over', 'Won', 'Opponents persuaded') + th('Withstood', 'Held', 'Damage received') + th('Restored', 'Healed', 'Health restored') + th('Moves', 'Moves', 'Abilities used') + '</tr></thead>';
+  const conv = mine.some(u => u.conv) ? `Convinced champions carried <b>${tot ? Math.round(cv / tot * 100) : 0}%</b> of your persuasion.` : 'None of your champions held a documented view on this motion, so no one argued with Conviction.';
+  return `<details class="report" open><summary class="lbl">The report of the debate</summary><p class="rnote">${conv}</p><div class="rtab"><table><caption>Your floor</caption>${head}<tbody>${mine.map(row).join('')}</tbody></table><table><caption>Your rivals</caption>${head}<tbody>${theirs.map(row).join('')}</tbody></table></div></details>`;
+}
 function showResult(r) {
   const el = $('result'), m = r.m; const carriedTxt = r.carried === 'A' ? 'The Ayes have it' : 'The Nays have it';
   const mine = r.said.filter(x => x.team === 0), theirs = r.said.filter(x => x.team === 1);
   const line = x => `<div class="mn ${x.side === 'A' ? 'aye' : 'no'}"><img src="${portraitURL(x.id)}" alt=""><div><b>${esc(CHM[x.id].short)}</b> <span>${sideName(x.side)}</span><p>${esc(x.line)}</p></div></div>`;
   el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">Debate ${ROMAN[S.round]} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>
     <div class="nums"><span><b>${r.win ? 0 : '−' + r.loss}</b> reputation</span><span><b>+${r.inc}</b> obols${r.interest ? ` (${r.interest} interest)` : ''}${r.obols ? ` · ${r.obols} from the market` : ''}</span>${r.best ? `<span>Best speaker <b>${esc(r.best.d.short)}</b> · ${Math.round(r.bv)} damage</span>` : ''}</div>
+    ${reportHTML()}
     <div class="minutes"><div class="lbl">The minutes</div>${(mine.length || theirs.length) ? `<div class="mcols"><div><h4>Your floor</h4>${mine.map(line).join('') || '<p class="empty">No one on your floor had a recorded view.</p>'}</div><div><h4>Your rivals</h4>${theirs.map(line).join('')}</div></div>` : ''}</div>
     <button id="bNext" type="button">${S.rep <= 0 ? 'See the record' : S.round >= 9 ? 'Close the session' : 'Next motion'} <kbd>Enter</kbd></button></div>`;
   el.classList.add('show'); $('bNext').onclick = nextRound; ui();
