@@ -6,14 +6,15 @@
 // (2D canvas below) and the effects (2D canvas above), with the same camera.
 // =====================================================================
 const G = {ok: false, figs: {}, lights: [], debris: [], impact: 0, efx: []};
+const FIG_DET = {board: .78, view: 1.5}; // mesh density for board figures and for the close-up viewer
 const PED_H = .12, FACE_LIM = 1.55; // figures turn to face their target, but not fully away from the camera
-const VS = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aUv;attribute vec4 aCol;
-uniform mat4 uP,uV,uM;uniform mat3 uN;varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;
-void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=uN*aNor;vUv=aUv;vY=aPos.y;vCol=aCol;vO=aPos;gl_Position=uP*uV*w;}`;
+const VS = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aUv;attribute vec4 aCol;attribute vec2 aM;
+uniform mat4 uP,uV,uM;uniform mat3 uN;varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;varying vec2 vM;
+void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=uN*aNor;vUv=aUv;vY=aPos.y;vCol=aCol;vO=aPos;vM=aM;gl_Position=uP*uV*w;}`;
 const FS = `precision highp float;
 uniform sampler2D uTex;uniform float uMode;uniform vec3 uCol;uniform vec3 uAmb;uniform vec3 uKeyDir;uniform vec3 uKeyCol;uniform vec3 uRimCol;uniform vec3 uCam;
 uniform vec4 uLP[12];uniform vec4 uLC[12];uniform int uNL;uniform float uFlash,uDis,uGhost,uImpact,uGlow,uSpec;uniform vec3 uEdge,uTint,uGlowCol;uniform float uTintK;uniform vec4 uBack;uniform vec4 uFX;uniform vec4 uE;
-varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;
+varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;varying vec2 vM;
 float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
 void main(){
@@ -25,11 +26,22 @@ void main(){
   else if(m>2.5){ a=smoothstep(pr-.22,pr,vUv.x)*(1.-smoothstep(pr,pr+.035,vUv.x)); }
   float I=uFX.w*a*(uE.y+uE.x*pow(fr,1.6))*(.4+sc*1.2);
   gl_FragColor=vec4(uCol*I,0.);return;}
- vec4 base;vec3 emis=vec3(0.);bool fig=uMode>1.5;bool ped=uMode>2.1;float w=0.;
+ vec4 base;vec3 emis=vec3(0.);bool fig=uMode>1.5;bool ped=uMode>2.1;bool sculpt=fig&&!ped;float w=0.;
+ // materials, baked per vertex: 0 cloth, 1 skin, 2 hair, 3 gilt, 4 leather and wood, 5 paper, 6 glass, 7 steel, 8 silk
+ float mt=sculpt?floor(vM.y+.5):-1.;float ao=sculpt?vM.x:1.;
+ bool SK=mt==1.,HR=mt==2.,GD=mt==3.,LE=mt==4.,PA=mt==5.,GL=mt==6.,ST=mt==7.,SI=mt==8.,CL=mt==0.;float metal=(GD||ST)?1.:0.;
  if(uMode<.5)base=texture2D(uTex,vUv);else if(!fig)base=vec4(uCol,1.);
  else{vec4 t=ped?vec4(0.):texture2D(uTex,vUv);w=max(vCol.a,0.)*smoothstep(.5,.95,t.a);vec3 vc=vCol.rgb;emis=vc*max(-vCol.a,0.);
-  // a fine, quiet weave (or marble grain on a plinth) instead of a coarse felt
-  float br=ped?.93+.1*nz(vec2(vO.x*9.+vO.z*4.,vO.y*30.+vO.z*9.))*nz(vO.xz*23.):.965+.05*nz(vO.xy*vec2(150.,170.)+vO.z*61.)+.03*nz(vO.xy*vec2(23.,9.));base=vec4(mix(vc*br,t.rgb*1.08,w),1.);
+  // surface grain: a fine weave on wool, a soft twill on silk, strands in hair, a hammered sheen on metal, marble on a plinth
+  float br;
+  if(ped)br=.93+.1*nz(vec2(vO.x*9.+vO.z*4.,vO.y*30.+vO.z*9.))*nz(vO.xz*23.);
+  else if(HR)br=.8+.32*nz(vec2((vO.x+vO.z)*260.,vO.y*22.))+.08*nz(vO.xy*40.);
+  else if(metal>.5)br=.95+.1*nz(vO.xy*vec2(90.,110.)+vO.z*40.);
+  else if(SK)br=.98+.04*nz(vO.xy*300.+vO.z*170.);
+  else if(SI)br=.97+.04*nz(vec2(vO.x*60.+vO.y*60.,vO.z*200.));
+  else if(PA||LE)br=.94+.08*nz(vO.xy*vec2(70.,80.)+vO.z*30.);
+  else br=.955+.06*nz(vO.xy*vec2(150.,170.)+vO.z*61.)+.035*nz(vO.xy*vec2(23.,9.));
+  base=vec4(mix(vc*br,t.rgb*1.08,w),1.);
   if(!gl_FrontFacing&&uBack.a>.5)base.rgb=uBack.rgb*br;}
  if(base.a<.5)discard;
  float n=fig?nz(vO.xy*vec2(11.,9.)+vO.z*7.)*.62+nz(vO.zy*3.)*.38:nz(vUv*vec2(14.,18.))*.62+nz(vUv*4.)*.38;
@@ -38,23 +50,34 @@ void main(){
  if(uGhost>0.&&h21(floor(gl_FragCoord.xy))>uGhost)discard;
  vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N;
  vec3 V=normalize(uCam-vW);
- float wr=fig?.3*w:0.; float kd=max((dot(N,-uKeyDir)+wr)/(1.+wr),0.); // skin wraps the light a little, like wax or flesh
- float hemi=fig?mix(.5,1.12,N.y*.5+.5):1.;
- float ao=fig&&!ped?mix(.58,1.,smoothstep(.02,.46,vY))*mix(.86,1.,smoothstep(.62,.74,vY)+smoothstep(.8,.7,vY)):1.; // grounded hems, a soft shadow under the jaw
- vec3 L=(uAmb*hemi+uKeyCol*kd)*ao;
+ float ndl=dot(N,-uKeyDir);
+ float wr=SK?.5:CL||SI?.18:HR?.25:0.; float kd=max((ndl+wr)/(1.+wr),0.); // skin and wool wrap the light, like flesh and felt
+ float hemi=fig?mix(.42,1.15,N.y*.5+.5):1.;
+ if(ped){float r=length(vO.xz);if(vO.y>.118)ao=mix(.52,1.,smoothstep(.13,.235,r));} // the figure's soft shadow on its plinth
+ float sh=mix(1.,ao,.65); // occlusion also shades the key light: creases stay dark under direct light
+ vec3 L=uAmb*hemi*ao+uKeyCol*kd*sh*(1.-metal*.75);
+ if(SK)L+=uKeyCol*vec3(.42,.12,.06)*max(0.,1.-abs(ndl+.05)*3.2)*sh; // light bleeding red through the skin at the terminator
  float rim=pow(1.-max(dot(N,V),0.),2.2);
- L+=uRimCol*rim*(fig?.7:1.);
+ L+=uRimCol*rim*(fig?.7:1.)*(sculpt?ao:1.);
+ // specular lobe by material: exponent and strength
+ float sp=CL?8.:SK?22.:HR?40.:GD?64.:LE?18.:PA?6.:GL?50.:ST?96.:SI?16.:30.;
+ float ss=CL?.12:SK?.32:HR?.5:GD?3.2:LE?.45:PA?.08:GL?1.2:ST?3.:SI?.75:1.;
+ vec3 spT=metal>.5?(GD?base.rgb*1.6+.06:mix(base.rgb,vec3(1.),.5)):vec3(1.);
  vec3 spec=vec3(0.);
  for(int i=0;i<12;i++){if(i>=uNL)break;vec3 d=uLP[i].xyz-vW;float r=length(d);float at=max(0.,1.-r/max(uLP[i].w,.001));at*=at;vec3 ld=d/max(r,.001);
-  L+=uLC[i].rgb*uLC[i].a*at*(max(dot(N,ld),0.)*.85+.15);
-  spec+=uLC[i].rgb*uLC[i].a*at*pow(max(dot(N,normalize(ld+V)),0.),24.)*uSpec;}
- spec+=uKeyCol*pow(max(dot(N,normalize(-uKeyDir+V)),0.),ped?60.:30.)*uSpec*(ped?1.4:.6);
- if(fig&&!ped)spec+=(uKeyCol*.5+uRimCol)*pow(rim,3.)*.16*(1.-w)*ao; // a soft cloth sheen at the silhouette
+  L+=uLC[i].rgb*uLC[i].a*at*(max(dot(N,ld),0.)*.85+.15)*(sculpt?sh:1.)*(1.-metal*.6);
+  spec+=uLC[i].rgb*uLC[i].a*at*pow(max(dot(N,normalize(ld+V)),0.),sculpt?sp:24.)*uSpec*(sculpt?ss:1.)*spT;}
+ spec+=uKeyCol*pow(max(dot(N,normalize(-uKeyDir+V)),0.),ped?60.:sculpt?sp:30.)*uSpec*(ped?1.4:sculpt?ss*2.4*sh:.6)*spT;
+ if(sculpt&&metal>.5){vec3 Rf=reflect(-V,N);float sky=smoothstep(-.25,.85,Rf.y);vec3 env=mix(vec3(.05,.045,.04),mix(uAmb*1.4,uKeyCol*1.2,sky),sky)+uRimCol*pow(1.-max(dot(N,V),0.),3.)*.8; // gilt and steel mirror a dim hall and a bright window
+  spec+=env*spT*.55*ao;}
+ if(sculpt&&(CL||SI))spec+=(uKeyCol*.5+uRimCol)*pow(rim,SI?2.:3.)*(SI?.3:.16)*(1.-w)*ao; // a soft sheen at the silhouette of wool and silk
+ if(HR){vec3 T=normalize(cross(N,vec3(1.,0.,0.)));float th=dot(T,normalize(-uKeyDir+V));spec+=uKeyCol*.18*pow(sqrt(max(0.,1.-th*th)),70.)*ao*(.4+.6*nz(vec2((vO.x+vO.z)*200.,vO.y*14.)));} // a sheen across the strands
  vec3 c=base.rgb*L*(1.-min(1.,length(emis)))+spec+emis*1.5;
  c=mix(c,uTint,uTintK);
  c+=uGlowCol*uGlow*(.35+rim*1.4);
-// a soft filmic shoulder and a touch of saturation: painted-miniature rather than plastic
- c=c*(1.+c*.1)/(1.+c*.78)*1.3; float lu=dot(c,vec3(.299,.587,.114)); c=mix(vec3(lu),c,1.1);
+ // filmic tone curve (ACES fit) and a little saturation: a lit statuette rather than plastic
+ if(sculpt||ped){c*=.86;c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);float lu=dot(c,vec3(.299,.587,.114));c=mix(vec3(lu),c,1.08);}
+ else{c=c*(1.+c*.1)/(1.+c*.78)*1.3; float lu=dot(c,vec3(.299,.587,.114)); c=mix(vec3(lu),c,1.1);}
  c+=vec3(1.,.96,.88)*uFlash;
  c+=uEdge*edge*2.6;
  if(!gl_FrontFacing)c*=(fig&&uBack.a>.5)?.72:.3;
@@ -69,7 +92,7 @@ function ctxMake(cv) {
   const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   const C = {gl, prog, cv, figs: {}, elemU32: !!gl.getExtension('OES_element_index_uint'),
-    a: {pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'), uv: gl.getAttribLocation(prog, 'aUv'), col: gl.getAttribLocation(prog, 'aCol')}, u: {}};
+    a: {pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'), uv: gl.getAttribLocation(prog, 'aUv'), col: gl.getAttribLocation(prog, 'aCol'), m: gl.getAttribLocation(prog, 'aM')}, u: {}};
   for (const k of ['uP', 'uV', 'uM', 'uN', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE', 'uNL']) C.u[k] = gl.getUniformLocation(prog, k);
   const prev = G.cur; useCtx(C); C.cyl = meshCylinder(1, 1, 40); C.cube = meshCube(); C.efm = efxMeshes(C); if (prev) useCtx(prev);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); return C; }
@@ -123,18 +146,22 @@ function fig(id) { if (!G.ok) return null; let f = G.figs[id]; if (f) return f.r
   if (!FG.heads) { figHeadsLoad(); return null; }
   f = G.figs[id] = {ready: false}; buildFig(id, f, G.cur); return null; }
 function upMesh(m, C) { const gl = C.gl, mk = (d, t = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; }; const big = m.nv > 65535 && C.elemU32;
-  return {pos: mk(new Float32Array(m.p)), nor: mk(m.n), col: mk(new Float32Array(m.c)), uv: mk(new Float32Array(m.uv)), idx: mk(big ? new Uint32Array(m.i) : new Uint16Array(m.i), gl.ELEMENT_ARRAY_BUFFER), n: m.i.length, u32: big}; }
+  return {pos: mk(new Float32Array(m.p)), nor: mk(m.n), col: mk(new Float32Array(m.c)), uv: mk(new Float32Array(m.uv)), mat: m.m && m.m.length ? mk(new Float32Array(m.m)) : null, idx: mk(big ? new Uint32Array(m.i) : new Uint16Array(m.i), gl.ELEMENT_ARRAY_BUFFER), n: m.i.length, u32: big}; }
 FG.built = {}; FG.wait = []; FG.low = [];
 const figSlot = () => new Promise(r => FG.wait.push(r));
 // on-demand figures build one per frame; background prefetch waits for quiet planning frames (never during a debate)
 function figPump() { const r = FG.wait.shift(); if (r) { r(); return; } if (FG.low.length && FG.heads && G.ok && !FG.wait.length && S.mode !== 'battle' && !IN.drag && (FG.tick = (FG.tick || 0) + 1) % 8 === 0) { const id = FG.low.shift(); if (!G.main.figs[id]) { const c = G.cur; useCtx(G.main); fig(id); useCtx(c); } } }
 function figPrebuild(ids) { FG.low.push(...ids.filter(id => !FG.low.includes(id))); }
 async function buildFig(id, f, C) {
-  const im = await loadImg(`art/h/${id}.webp`); let F = FG.built[id];
+  // two levels of detail: the board's figures are a few hundred pixels tall, the close-up viewer's fill a card
+  const det = C === G.main ? FIG_DET.board : FIG_DET.view, key = id + '@' + det;
+  const im = await loadImg(`art/h/${id}.webp`); let F = FG.built[key];
   if (!F) await figSlot();
-  if (!F && im) { try { const [pc, pg] = mkc(im.naturalWidth || im.width, im.naturalHeight || im.height); pg.drawImage(im, 0, 0); F = FG.built[id] = figBuild(id, pg.getImageData(0, 0, pc.width, pc.height)); } catch (e) { console.warn('figurine failed', id, e); } }
+  if (!F && im) { try { const [pc, pg] = mkc(im.naturalWidth || im.width, im.naturalHeight || im.height); pg.drawImage(im, 0, 0); FG.det = det; F = FG.built[key] = figBuild(id, pg.getImageData(0, 0, pc.width, pc.height)); } catch (e) { console.warn('figurine failed', id, e); } finally { FG.det = 1; } }
   if (!F || !im) { f.fail = true; return; }
-  const TS = C === G.main ? 256 : 512, gl = C.gl, [tc, tg] = mkc(TS, TS); tg.drawImage(im, 0, 0, TS, TS);
+  const TS = C === G.main ? 256 : 512, gl = C.gl, [tc, tg] = mkc(TS, TS);
+  // the painting's cut-out edge is feathered, so the painted hair and face fade into the sculpted head instead of ending in a seam
+  if ('filter' in tg) { tg.filter = `blur(${TS / 80}px)`; tg.drawImage(im, 0, 0, TS, TS); tg.filter = 'none'; tg.globalCompositeOperation = 'source-atop'; } tg.drawImage(im, 0, 0, TS, TS); tg.globalCompositeOperation = 'source-over';
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -199,6 +226,7 @@ function glRender(view) {
 function bindMesh(m) { const gl = G.gl, a = G.a; gl.bindBuffer(gl.ARRAY_BUFFER, m.pos); gl.enableVertexAttribArray(a.pos); gl.vertexAttribPointer(a.pos, 3, gl.FLOAT, false, 0, 0);
   if (a.col >= 0) { if (m.col) { gl.bindBuffer(gl.ARRAY_BUFFER, m.col); gl.enableVertexAttribArray(a.col); gl.vertexAttribPointer(a.col, 4, gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(a.col); gl.vertexAttrib4f(a.col, 1, 1, 1, 0); } }
   gl.bindBuffer(gl.ARRAY_BUFFER, m.nor); gl.enableVertexAttribArray(a.nor); gl.vertexAttribPointer(a.nor, 3, gl.FLOAT, false, 0, 0);
+  if (a.m >= 0) { if (m.mat) { gl.bindBuffer(gl.ARRAY_BUFFER, m.mat); gl.enableVertexAttribArray(a.m); gl.vertexAttribPointer(a.m, 2, gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(a.m); gl.vertexAttrib2f(a.m, 1, -1); } }
   if (a.uv >= 0) { gl.bindBuffer(gl.ARRAY_BUFFER, m.uv); gl.enableVertexAttribArray(a.uv); gl.vertexAttribPointer(a.uv, 2, gl.FLOAT, false, 0, 0); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idx); }
 function setCommon(o) { const gl = G.gl, U = G.u; gl.uniform1f(U.uFlash, o.flash || 0); gl.uniform1f(U.uDis, o.dis || 0); gl.uniform1f(U.uGhost, o.ghost || 0); gl.uniform1f(U.uGlow, o.glow || 0); gl.uniform1f(U.uSpec, o.spec ?? .25);
   gl.uniform3fv(U.uEdge, o.edge || [0, 0, 0]); gl.uniform3fv(U.uTint, o.tint || [0, 0, 0]); gl.uniform1f(U.uTintK, o.tintK || 0); gl.uniform3fv(U.uGlowCol, o.glowCol || [1, 1, 1]); }
