@@ -27,9 +27,9 @@ const [mode = 'view', a1, a2, a3] = process.argv.slice(2);
       const d = document.createElement('div'); d.id = 'shotbox'; d.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;visibility:visible;z-index:99999;background:radial-gradient(#2a2622,#0c0b0a)`; document.body.appendChild(d); }, [W, H]);
     for (const id of ids) {
       await page.evaluate(id => fvAttach(document.getElementById('shotbox'), id, {star: 1}), id);
-      await page.waitForFunction(id => { useCtx(FV.C); const ok = !!fig(id); useCtx(G.main); return ok; }, id, {timeout: 60000});
+      try { await page.waitForFunction(id => { useCtx(FV.C); const ok = !!fig(id); useCtx(G.main); return ok; }, id, {timeout: 60000}); } catch (e) { console.log('timeout on', id, [...new Set(page.errs)].join(' | ')); continue; }
       for (let k = 0; k < yaws.length; k++) {
-        await page.evaluate(y => { FV.drag = {x: 0, yaw: y}; FV.yaw = y; }, yaws[k]); await page.waitForTimeout(350);
+        await page.evaluate(y => { FV.drag = {x: 0, yaw: y}; FV.yaw = y; }, yaws[k]); await page.waitForTimeout(k ? 350 : 1500);
         await page.screenshot({path: path.join(out, `${id}${yaws.length > 1 ? '_' + k : ''}.png`), clip: process.env.HEAD ? {x: W * .25, y: H * .08, width: W * .5, height: H * .36} : {x: 0, y: 0, width: W, height: H}});
       }
     }

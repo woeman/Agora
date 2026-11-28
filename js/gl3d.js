@@ -15,7 +15,7 @@ void main(){vec3 p=aPos;
  if(uSw.z!=0.){float ch=smoothstep(.5,.66,p.y)*smoothstep(.8,.7,p.y);p.xz*=1.+uSw.z*ch;p.y+=uSw.z*.25*smoothstep(.55,.75,p.y);} // breathing
  vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=uN*aNor;vUv=aUv;vY=aPos.y;vCol=aCol;vO=aPos;vM=aM;gl_Position=uP*uV*w;}`;
 const FS = `precision highp float;
-uniform sampler2D uTex;uniform float uMode;uniform vec3 uCol;uniform vec3 uAmb;uniform vec3 uKeyDir;uniform vec3 uKeyCol;uniform vec3 uRimCol;uniform vec3 uCam;
+uniform sampler2D uTex;uniform sampler2D uDet;uniform float uDetK;uniform float uMode;uniform vec3 uCol;uniform vec3 uAmb;uniform vec3 uKeyDir;uniform vec3 uKeyCol;uniform vec3 uRimCol;uniform vec3 uCam;
 uniform vec4 uLP[12];uniform vec4 uLC[12];uniform int uNL;uniform float uFlash,uDis,uGhost,uImpact,uGlow,uSpec;uniform vec3 uEdge,uTint,uGlowCol;uniform float uTintK;uniform vec4 uBack;uniform vec4 uFX;uniform vec4 uE;
 varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;varying vec2 vM;
 float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -44,6 +44,8 @@ void main(){
   else if(SI)br=.97+.04*nz(vec2(vO.x*60.+vO.y*60.,vO.z*200.));
   else if(PA||LE)br=.94+.08*nz(vO.xy*vec2(70.,80.)+vO.z*30.);
   else br=.955+.06*nz(vO.xy*vec2(150.,170.)+vO.z*61.)+.035*nz(vO.xy*vec2(23.,9.));
+  // in close-up, the brushwork of the champion's own painting runs through the cloth
+  if(uDetK>0.&&(CL||SI||LE)){float dt=texture2D(uDet,vec2(atan(vO.x,vO.z)*.3183+.5,vO.y*2.1)).r;br*=1.+(dt-.5)*uDetK;}
   base=vec4(mix(vc*br,t.rgb*1.08,w),1.);
   if(!gl_FrontFacing&&uBack.a>.5)base.rgb=uBack.rgb*br;}
  if(base.a<.5)discard;
@@ -96,7 +98,7 @@ function ctxMake(cv) {
   gl.useProgram(prog);
   const C = {gl, prog, cv, figs: {}, elemU32: !!gl.getExtension('OES_element_index_uint'),
     a: {pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'), uv: gl.getAttribLocation(prog, 'aUv'), col: gl.getAttribLocation(prog, 'aCol'), m: gl.getAttribLocation(prog, 'aM')}, u: {}};
-  for (const k of ['uP', 'uV', 'uM', 'uN', 'uSw', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE', 'uNL']) C.u[k] = gl.getUniformLocation(prog, k);
+  for (const k of ['uP', 'uV', 'uM', 'uN', 'uSw', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE', 'uNL', 'uDet', 'uDetK']) C.u[k] = gl.getUniformLocation(prog, k);
   const prev = G.cur; useCtx(C); C.cyl = meshCylinder(1, 1, 40); C.cube = meshCube(); C.efm = efxMeshes(C); if (prev) useCtx(prev);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); return C; }
 function useCtx(C) { G.cur = C; G.efm = C.efm; G.gl = C.gl; G.prog = C.prog; G.u = C.u; G.a = C.a; G.elemU32 = C.elemU32; G.cyl = C.cyl; G.cube = C.cube; G.figs = C.figs; G.cv = C.cv; }
@@ -352,8 +354,24 @@ function fvRender(dt) {
   if (fst >= 2) { gl.uniform3fv(U.uCol, ffc); drawMesh(G.cyl, M4.trs(0, -.02, 0, 0, 0, 0, .5, .02, .5), {spec: .4, glow: .6, glowCol: ffc}); }
   if (fst >= 3) { gl.uniform3fv(U.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(0, -.06, 0, 0, 0, 0, .56, .04, .56), {spec: .9, glow: .3, glowCol: [1, .82, .4]}); }
   gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .77, .72], null, fst), M4.trs(0, 0, 0, 0, 0, 0, 1.55, .15 / .122, 1.55), {spec: .55, glow: fst === 3 ? .1 : 0, glowCol: STARCOL[2]});
+  const detT = fvDetail(FV.id); if (detT) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, detT); gl.uniform1i(U.uDet, 1); gl.activeTexture(gl.TEXTURE0); } gl.uniform1f(U.uDetK, detT ? .5 : 0);
   gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
   const sc = FIG_SCALE * f.scale, M = M4.mul(M4.trs(0, .15, 0, FV.yaw, 0, 0, sc, sc, sc), M4T(0, -f.base, 0));
   drawFigParts(f, M, figAnim({ph: 0, dead: false}, f), {spec: .22, glow: fst === 3 ? .1 + .05 * Math.sin(R.t * 3) : 0, glowCol: [1, .85, .4]});
-  useCtx(G.main);
+  gl.uniform1f(U.uDetK, 0); useCtx(G.main);
 }
+// Brushwork for the close-up: a high-passed patch of the champion's splash painting (robes and hands sit in its lower
+// middle), kept as a small grey texture. Only the viewer uses it; the board's figures are too small to show it.
+FV.det = {};
+function fvDetail(id) { const C = FV.C; if (!C) return null; const e = FV.det[id]; if (e) return e.tex || null; FV.det[id] = {};
+  imgAsync('splash:' + id, `art/s/${id}.webp`).then(im => { if (!im) return; try { const N = 256, [c, g] = mkc(N, N), W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+    g.drawImage(im, W * .25, H * .58, W * .5, H * .36, 0, 0, N, N); const d = g.getImageData(0, 0, N, N), P = d.data, L = new Float32Array(N * N), B = new Float32Array(N * N), T = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) L[i] = P[i * 4] * .3 + P[i * 4 + 1] * .59 + P[i * 4 + 2] * .11;
+    const r = 10; for (let y = 0; y < N; y++) { let a = 0; for (let x = -r; x <= r; x++) a += L[y * N + clamp(x, 0, N - 1)]; for (let x = 0; x < N; x++) { T[y * N + x] = a / (2 * r + 1); a += L[y * N + Math.min(N - 1, x + r + 1)] - L[y * N + Math.max(0, x - r)]; } }
+    for (let x = 0; x < N; x++) { let a = 0; for (let y = -r; y <= r; y++) a += T[clamp(y, 0, N - 1) * N + x]; for (let y = 0; y < N; y++) { B[y * N + x] = a / (2 * r + 1); a += T[Math.min(N - 1, y + r + 1) * N + x] - T[Math.max(0, y - r) * N + x]; } }
+    let v = 0; for (let i = 0; i < N * N; i++) { const q = L[i] - B[i]; v += q * q; } const sd = Math.sqrt(v / (N * N)) || 1;
+    for (let i = 0; i < N * N; i++) { const q = clamp(128 + (L[i] - B[i]) / sd * 40, 0, 255); P[i * 4] = P[i * 4 + 1] = P[i * 4 + 2] = q; P[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
+    const gl = C.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT); FV.det[id].tex = t; } catch (e) { console.warn('brushwork unavailable', id, e); } });
+  return null; }
