@@ -88,5 +88,23 @@ t('web build lists every file with a hash and the service worker is filled in', 
 t('every champion splash has a face box inside the image', () => { const src = fs.readFileSync(path.join(ROOT, 'js/meta.js'), 'utf8'); const F = vm.runInNewContext(src + ';ART_FACE');
   for (const c of A.CH) { const b = F[c.id]; ok(b && b.length === 4 && b[0] >= 0 && b[1] >= 0 && b[2] <= 1 && b[3] <= 1 && b[2] > b[0] + .05 && b[3] > b[1] + .05, c.id); } });
 
+console.log('forms, shop levels, tenets and the Assembly');
+{ const LS = require('./lobby-sim'), C = LS.ctx, M = C.__m;
+  const odds = vm.runInContext('LVL_ODDS', C), need = vm.runInContext('XPNEED', C);
+  t('shop odds: every level sums to 100, early levels are 1s and 2s, 5-costs only from level 7', () => { for (let l = 1; l <= M.MAXLVL; l++) eq(odds[l].reduce((a, b) => a + b, 0), 100, 'level ' + l); ok(odds[3][0] + odds[3][1] === 100); for (let l = 1; l < 7; l++) eq(odds[l][4], 0, 'level ' + l); for (let k = 3; k < 5; k++) for (let l = 2; l <= M.MAXLVL; l++) ok(odds[l][k] >= odds[l - 1][k], `cost ${k + 1} level ${l}`); });
+  t('study: levels rise at the thresholds and stop at the top', () => { const p = {lvl: 3, xp: 0}; eq(C.addXp(p, 4), 0); eq(C.addXp(p, 2), 1); eq(p.lvl, 4); eq(p.xp, 0); C.addXp(p, 999); eq(p.lvl, M.MAXLVL); eq(p.xp, 0); for (let l = 1; l < M.MAXLVL; l++) ok(need[l] >= need[l - 1]); });
+  t('the floor holds as many as the level (one more with The Open Floor)', () => { const fc = vm.runInContext('floorCap', C); eq(fc({lvl: 5, tenets: []}), 5); eq(fc({lvl: 5, tenets: ['openfloor']}), 6); });
+  t('a crowd never offers a champion the shared pool has run out of', () => { const r = C.srng(9), used = {}; for (const c of A.CH) if (c.c === 1 && c.id !== 'diogenes') used[c.id] = A.POOL[1]; const p = {lvl: 1, tenets: []};
+    for (let k = 0; k < 40; k++) for (const id of C.rollCrowd(p, null, used, r)) eq(id, 'diogenes'); });
+  t('tenet offers: three distinct tenets, none already held, at most one devotion', () => { for (let s = 1; s < 40; s++) { const p = {tenets: s % 2 ? ['dev_citadel'] : []}; const o = C.tenetOffer(p, C.srng(s)); eq(o.length, 3); eq(new Set(o).size, 3); ok(!o.some(x => p.tenets.includes(x))); ok(o.filter(x => x.startsWith('dev_')).length <= (p.tenets.length ? 0 : 1)); for (const x of o) ok(M.TENETS[x] && M.TENETS[x].txt); } });
+  t('combat tenets scale only the owning side, before the debate opens', () => { const u = A.simUnits([{id: 'diogenes', star: 1, c: 3, r: 3}, {id: 'kant', star: 1, c: 2, r: 3}], [{id: 'diogenes', star: 1, c: 3, r: 3}]); const hp = u.map(x => x.maxHp);
+    C.applyTenets(u, 0, ['smallschools'], A.MOTM.god, 'A'); ok(Math.abs(u[0].maxHp / hp[0] - 1.3) < 1e-9); eq(u[1].maxHp, hp[1]); eq(u[2].maxHp, hp[2]); });
+  const g1 = LS.playLobby(5), g2 = LS.playLobby(5);
+  t('an Assembly plays to one winner, with every place from 1 to 8 given once', () => { const pl = g1.players.map(p => p.place).sort((a, b) => a - b); eq(pl.join(','), '1,2,3,4,5,6,7,8'); ok(g1.rounds >= 10 && g1.rounds <= 40, 'rounds ' + g1.rounds); });
+  t('an Assembly replays exactly from its seed', () => { eq(JSON.stringify(g1.players), JSON.stringify(g2.players)); eq(g1.rounds, g2.rounds); });
+  t('pairing: everyone alive debates once a round; an odd school meets a ghost', () => { const L = C.lobbyNew('assembly', 3, true); L.players[7].alive = false; const pr = C.lobbyPair(L, 4); const seen = pr.flatMap(x => x[2] ? [x[0]] : [x[0], x[1]]).sort(); eq(seen.join(','), '0,1,2,3,4,5,6'); eq(pr.filter(x => x[2]).length, 1); });
+  t('the debate worker is built from files that exist', () => { const src = fs.readFileSync(path.join(ROOT, 'js/modes.js'), 'utf8'); const list = JSON.parse(src.match(/AIW_FILES = (\[[^\]]+\])/)[1].replace(/'/g, '"')); for (const f of list) ok(fs.existsSync(path.join(ROOT, f)), f); ok(html.includes('js/modes.js')); });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) { console.log(failures.join('\n')); process.exit(1); }

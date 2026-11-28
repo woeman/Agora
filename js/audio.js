@@ -109,7 +109,7 @@ function music(state,win){if(!AU.ctx){AU.pending=[state,win];return;}if(state===
   if(win){[[0,7,12,16],[5,9,12,17],[7,11,14,19],[12,16,19,24]].forEach((ch,i)=>{for(const n of ch){note('french_horn',root+n-12,t+i*.45,.5,.32,F);note('choir_aahs',root+n,t+i*.45,.6,.25,{bus:AU.music,att:.04,rel:.7});}});note('tubular_bells',root+24,t+1.4,1.6,.4,F);note('timpani',38,t+1.35,.8,.7,F);}
   else{[[0,3,7],[-2,2,5],[-4,0,3],[-5,-1,2]].forEach((ch,i)=>{for(const n of ch)note('cello',root+n-12,t+i*.6,.7,.3,{bus:AU.music,att:.06,rel:.8});});note('choir_aahs',root-5,t+1.8,1.6,.3,{bus:AU.music,att:.2,rel:1.2});}}}
 function schedule(){const a=AU.ctx,m=AU.mus;if(!a||!m||!S.sound)return;const st=AU.state;if(st==='result'||!st)return;
- const trad=R.arena&&R.arena.m.floor==='jade'?'chinese':'greek',mode=MODES[trad],prog=PROG[trad];const rd=S.mode==='title'?0:S.round;const fin0=B.slowmo&&B.slowmo.t>0;const bpm=st==='battle'?(fin0?60:94+rd*2.5):st==='title'?56:68;const spb=60/bpm/2;// eighth notes
+ const trad=R.arena&&R.arena.m.floor==='jade'?'chinese':'greek',mode=MODES[trad],prog=PROG[trad];const rd=S.mode==="title"?0:Math.min(S.round,9);const fin0=B.slowmo&&B.slowmo.t>0;const bpm=st==='battle'?(fin0?60:94+rd*2.5):st==='title'?56:68;const spb=60/bpm/2;// eighth notes
  const root=st==='title'?50:[50,52,48,53,50,55,47,52,49,50][rd]||50;const F={bus:AU.music};const fin=st==='battle'&&rd===9;
  while(m.next<a.currentTime+.25){const t=m.next,s=m.step%16,bar=Math.floor(m.step/16),ch=prog[bar%4];
   const deg=i=>root+mode[((i%mode.length)+mode.length)%mode.length]+12*Math.floor(i/mode.length);

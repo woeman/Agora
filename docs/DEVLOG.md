@@ -21,6 +21,32 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-28 (overnight) — Forms of play: the Assembly of Eight, shop levels, tenets
+
+Will plays the same build every session and asked for a TFT-style eight-player lobby and shop levels whose odds climb. Everything lives in the new `js/modes.js`; game.js, ui.js and mobile.js only call into it. No combat, figurine or animation code was touched.
+
+**Forms** (chosen in a picker that opens from "Begin a session"; the last choice is remembered)
+- *The Assembly of Eight*: you and seven AI schools (named after historical schools: the Academy, the Stoa, Nalanda…) draw from **one shared pool**. Each round the living schools are paired (no repeat of last round where possible; an odd school meets a "ghost" copy of another floor, whose owner loses nothing). You see your next opponent's actual floor while you shop. Reputation starts at 100; a defeat costs `stageDmg(round)` plus 1 per surviving rival star (+1 for 4–5 costs). Eliminated schools take places 8, 7… The last standing wins. Win and loss streaks pay 1–3 obols.
+- *The Small Council*: the same with four schools and 60 reputation, for a short sitting.
+- *The Ten Motions*: the classic session, now with levels too (see below).
+
+**Shop levels** (every form)
+- Level 3 to 10. Level = how many may take the floor. `LVL_ODDS` sets the cost odds per level: level 3 is 75/25 1s and 2s, 4-costs appear at 5, 5-costs at 7, level 10 is 5/10/20/40/25.
+- Study: 4 obols for 4 study (button in the shop and the X key). Free study each round (2 in the Assembly and Ten Motions, 3 in the Council). `XPNEED` = 2, 2, 6, 10, 16, 24, 36, 48, 60.
+- In the Ten Motions each debate still guarantees its old floor size (`LIMIT[round]` is now a minimum level), so the campaign is no harder; studying past it buys better odds and a wider floor. Note the old per-round `ODDS` table is no longer used by the shop (tools/shop-odds.js still reads it).
+
+**Tenets** (toggle in the picker, on by default): three times a session choose 1 of 3. One offer is always a *Devotion* to one of the twelve schools (+20% for its champions, twice as common in your crowd, one joins you), which pushes you into a school you would not usually build. Others: Small Schools, Great Minds, Zeal, The Contrarian, Fellowship, The Scholarch (combat); The Treasury, Patronage, Private Tutors, Disputation, The Dialectic (economy); The Open Floor (+1 floor). Combat tenets scale health/attack of the floor *before* `startBattle`, so they never touch `srnd` and debates still replay from their seed. AI schools take tenets too.
+
+**AI schools**: five temperaments (Pragmatists, Ambitious fast-levellers, Disciples who reroll for ★★/★★★ cheap units, Partisans of one school, Specialists of one role). They study, buy, roll down, sell when the bench is full, combine and place melee in front. All AI choices draw from seeded `srng` streams.
+
+**Other schools' debates** run in a Web Worker built from the same combat files (`AIW_FILES`), stubbed as in simcore, while you watch your own debate; the result screen fills in the standings when they finish. In the single-file build the worker is assembled from the inline scripts. If a worker cannot start, a power estimate (`quickVerdict`) stands in.
+
+**Tools**: `node tools/lobby-sim.js --lobbies 20 [--form council] [--no-tenets]` plays whole lobbies headless with real debates (about 7 ms a debate): rounds to a winner (median 20 for the Assembly), places by temperament, levels and damage by round, winning schools and tenet results. 10 new tests (45 in all) cover odds, study, the shared pool, tenet offers, tenet scaling, a full lobby with places 1–8, seed replay and pairing.
+
+**Tuning seen in the simulator (16 lobbies)**: winners came from 9 different main schools; Disciples place best (3.4 average), Ambitious worst (5.4) but still win sometimes. Small Schools and The Contrarian are the strongest tenets, Patronage the weakest (buffed with 6 obols on taking it).
+
+**Saves**: `form`, `lvl`, `xp`, `tenets`, `offer` and the whole `lobby` are saved; old saves load as the Ten Motions. A lobby saved after its debate resumes at the next round.
+
 ## 2026-11-28 (night) — Refined figurines: materials, sculpting, idle life, signature details
 
 Will asked for the champions to look as refined as possible (options 1 to 5 of the menu in the project thread). All of it is in `js/figurine.js`, `js/gl3d.js` and the `FIGSIG` table at the end of `js/figspecs.js`.
