@@ -320,13 +320,13 @@ function render() {
   arenaMid(g, A);
   drawBraziers(g);
   if (S.mode === 'shop' || S.mode === 'intro') drawPlanning(g);
-  bloomed(g, wt, c => drawFx(c, 'ground'), .7);
+  bloomed(g, wt, c => drawFx(c, 'ground'), .7); if (typeof duelDrawGround === 'function') { wt(g); duelDrawGround(g); }
   const list = [...B.units].sort((a, b) => a.z - b.z); for (const u of list) drawUnit(g, u);
   if (G.ok && G.impact > 0) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = 'rgba(6,4,10,.9)'; g.fillRect(0, 0, R.W, R.H); }
   // the figures
   if (G.ok) glRender({s, ox, oy});
   // effects above the figures
-  bloomed(t, wt, c => { drawFx(c, 'top'); drawProj(c); drawParts(c); }, 1, true);
+  bloomed(t, wt, c => { drawFx(c, 'top'); drawProj(c); drawParts(c); }, 1, true); if (typeof duelDrawTop === 'function') { wt(t); duelDrawTop(t); }
   wt(t); drawWeather(t); for (const u of list) drawBars(t, u);
   t.setTransform(dpr, 0, 0, dpr, 0, 0); drawNums(t);
   for (let i = R.flashes.length - 1; i >= 0; i--) { const f = R.flashes[i]; const a = f.a * (1 - f.t / f.life); t.globalCompositeOperation = 'lighter'; t.fillStyle = rgba(f.col, a); t.fillRect(0, 0, R.W, R.H); t.globalCompositeOperation = 'source-over'; }

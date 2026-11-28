@@ -13,7 +13,7 @@ const {api, runBattle, ROOT} = require('./simcore');
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => { if (a.startsWith('--')) acc.push([a.slice(2), arr[i + 1] && !arr[i + 1].startsWith('--') ? arr[i + 1] : true]); return acc; }, []));
 const N = +(args.battles || 3000), SEED = +(args.seed || 7), OUT = path.resolve(ROOT, args.out || 'docs/balance');
-const A = api();
+const A = api(); if (args.duel) A.setDuel(true); const TAG = args.duel ? 'duel' : 'latest';
 const rng = (() => { let s = SEED; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
 const pickR = a => a[Math.floor(rng() * a.length)];
 const MELEE = new Set(['bulwark', 'questioner', 'agitator']);
@@ -84,9 +84,9 @@ const report = {generated: new Date().toISOString(), battles: N, seed: SEED, sec
   champions: champs, factions: table(faction, 'faction', k => A.FACTIONS[k].name), roles: table(role, 'role', k => A.ROLES[k].name), cost: table(cost, 'cost', k => 'cost ' + k),
   motions: table(motionS, 'motion', k => A.MOTM[k].q), starTwoVsTwoOnes: star, flagged, entanglements: ent};
 fs.mkdirSync(OUT, {recursive: true});
-fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify(report, null, 1));
+fs.writeFileSync(path.join(OUT, TAG + '.json'), JSON.stringify(report, null, 1));
 const pct = v => (v * 100).toFixed(1) + '%';
-const md = [`# Balance simulation report`, ``, `Generated ${report.generated} · ${N} battles · seed ${SEED} · ${secs.toFixed(1)}s headless.`, ``,
+const md = [`# Balance simulation report${args.duel ? ' (duel combat)' : ''}`, ``, `Generated ${report.generated} · ${N} battles · seed ${SEED} · ${secs.toFixed(1)}s headless.`, ``,
   `**What this is.** Random teams of 3–6 champions with similar summed cost, a quarter of units at ★★, random motion and side, placed by the game's own auto-fill rule. No items, doctrines, economy or human positioning. Treat every number as a lead to investigate, not a balance verdict.`, ``,
   `- Timeouts (48s limit, decided on remaining Conviction): ${pct(report.timeoutRate)}`, `- Battle length: p10 ${q(.1)}s · median ${q(.5)}s · p90 ${q(.9)}s`, `- Ability errors caught: ${errors.length}${errors.length ? ' (first: ' + errors[0] + ')' : ''}`, `- Champions that never cast: ${report.neverCast.length ? report.neverCast.join(', ') : 'none'}`, ``,
   `## Outliers against their cost tier (|Δ| > 8 points, n ≥ 150)`, ``, `| Champion | Cost | Win rate | 95% CI | vs tier | Avg damage |`, `|---|---|---|---|---|---|`,
@@ -99,6 +99,6 @@ const md = [`# Balance simulation report`, ``, `Generated ${report.generated} ·
   `## Entanglements: the same match-ups with the system on and off (80 each)`, ``, `For alliances, team 0 fields the members plus random fillers against a cost-matched team. For rivalries, team 0 holds the first-named thinker, team 1 the second; the uplift is for team 0. Small, positive alliance uplifts are the design target (roughly +2 to +10 points).`, ``, `| Type | Entanglement | Win rate on | off | Uplift |`, `|---|---|---|---|---|`,
   ...ent.map(e => `| ${e.type} | ${e.name} | ${pct(e.on)} | ${pct(e.off)} | ${e.uplift >= 0 ? '+' : ''}${(e.uplift * 100).toFixed(1)} |`), ``,
   `## All champions`, ``, `| Champion | Cost | n | Win rate | vs tier |`, `|---|---|---|---|---|`, ...champs.map(c => `| ${c.name} | ${A.CHM[c.k].c} | ${c.n} | ${pct(c.wr)} | ${(c.vsTier * 100).toFixed(1)} |`), ``].join('\n');
-fs.writeFileSync(path.join(OUT, 'latest.md'), md);
+fs.writeFileSync(path.join(OUT, TAG + '.md'), md);
 console.log(`${N} battles in ${secs.toFixed(1)}s · timeouts ${pct(report.timeoutRate)} · median ${q(.5)}s · errors ${errors.length} · outliers ${flagged.length}`);
 console.log('flagged:', flagged.map(c => `${c.name} ${(c.vsTier * 100).toFixed(0)}`).join(', '));

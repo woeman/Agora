@@ -9,6 +9,7 @@
 // =====================================================================
 const FIG_SCALE = 1.18; // Phase II: a little smaller, so the floor breathes and the figures read as miniatures
 const FG = {heads: null, req: null};
+const HEAD_K = .84, SLIM = .94; // refinement pass: head size against the body, and body width
 function figHeadsLoad() { if (!FG.req) FG.req = fetch('art/h/heads.json').then(r => r.json()).then(d => { FG.heads = d; }).catch(() => { FG.heads = {}; }); return FG.req; }
 
 // ---------------------------------------------------------------- maths
@@ -18,7 +19,8 @@ const vlen = a => Math.hypot(a[0], a[1], a[2]), vnorm = a => { const l = vlen(a)
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const cmix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], cmul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 const hx = c => { if (!c) return null; if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
-const glow = (c, k = 1) => { c = hx(c); const o = [Math.min(1, c[0] * 1.15), Math.min(1, c[1] * 1.15), Math.min(1, c[2] * 1.15)]; o.e = k; return o; }; // emissive: stored as negative texture weight
+const glow = (c, k = 1) => { c = hx(c); const m = (c[0] + c[1] + c[2]) / 3, d = .28; // emissive props read as lit glass and gilt, not neon
+  const o = [Math.min(1, (c[0] * (1 - d) + m * d) * 1.08), Math.min(1, (c[1] * (1 - d) + m * d) * 1.08), Math.min(1, (c[2] * (1 - d) + m * d) * 1.08)]; o.e = k * .62; return o; }; // emissive: stored as negative texture weight
 function h3(x, y, z) { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); }
 function vn(x, y, z) { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz; const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
   const L = (a, b, t) => a + (b - a) * t; return L(L(L(h3(ix, iy, iz), h3(ix + 1, iy, iz), u), L(h3(ix, iy + 1, iz), h3(ix + 1, iy + 1, iz), u), v), L(L(h3(ix, iy, iz + 1), h3(ix + 1, iy, iz + 1), u), L(h3(ix, iy + 1, iz + 1), h3(ix + 1, iy + 1, iz + 1), u), v), w); }
@@ -223,9 +225,9 @@ function beardMesh(mb, S, hd, bc, sk, texMark) {
       rot: q => { const p = vadd([0, hd.cy, cz], q); if (q[2] > -.1) { const z = hd.zf(p[0] / (1 + th), p[1]); if (z != null) { const w = hd.wf(p[0] / (1 + th), p[1]); q[2] = Math.max(q[2], q[2] + (z + th * .8 - p[2]) * w); } } return q; },
       keep: (d, p) => d[2] > -.35 && p[1] < (Math.abs(p[0]) < .2 ? mo[1] - .05 : k.nose[1] - .05 + Math.abs(p[0]) * .1) && p[1] > ch[1] - .2 && Math.abs(p[0]) > (p[1] > mo[1] - .12 ? .16 : 0)});
     // the beard mass below the chin
-    const zt = ch[2] - .14, rows = st === 'long' ? [[mo[1] - .08, jw * .9, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .3, jw * .85, .27], [ch[1] - .62, jw * .55, .2], [ch[1] - L, .06, .05]]
+    const zt = ch[2] - .14, rows = st === 'long' ? [[mo[1] - .08, jw * .9, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .3, jw * .85, .27], [ch[1] - .6, jw * .6, .21], [ch[1] - L * .9, jw * .32, .13], [ch[1] - L, jw * .12, .07]]
       : st === 'full' ? [[mo[1] - .08, jw * .95, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .22, jw * .9, .26], [ch[1] - L, jw * .4, .14]] : [[mo[1] - .08, jw * .9, .2], [ch[1] - .02, jw * .95, .24], [ch[1] - L, jw * .5, .12]];
-    sweep(mb, rows.map((r, i) => [r[0], r[1], r[2], 2, zt + i * .02]), {nu: 30, per: 3, col: () => bc, fold: (t, y) => .05 * (fbm(t * 3, y * 6, 2) - .5) + .03 * Math.sin(t * 16 + y * 4), ctr: m => [0, m[1], zt], capBot: true});
+    sweep(mb, rows.map((r, i) => [r[0], r[1], r[2], 2, zt + i * .02]), {nu: 44, per: 3, col: (t, y, p, f) => cmul(bc, clamp(.84 + f * 2.6, .62, 1.12)), fold: (t, y) => .05 * (fbm(t * 3, y * 6, 2) - .5) + .025 * Math.sin(t * 16 + y * 4) + .014 * Math.sin(t * 37 + y * 9), ctr: m => [0, m[1], zt], capBot: true}); // locks of hair, lit and shadowed strand by strand
   }
   texMark(v0, mb.nv, S.bt ?? .7, .12, .55, false);
   for (let i = v0; i < mb.nv; i++) { const y = mb.p[i * 3 + 1]; mb.c[i * 4 + 3] = -2 - sst(ch[1] - (S.bt2 ?? .32), ch[1] + .02, y); } }
@@ -417,11 +419,16 @@ function figBuild(id, px) {
   const {body, shells} = buildBody(S, sk);
   const head = buildHead(id, S, hd, px);
   // head-local → figure space
-  const fs = .158 * 1.17 * (S.hs || 1), hy = 1 - (hd.cy + hd.ry) * fs, hz = .012 - hd.cz * fs;
+  // refined proportions: the head is a sixth smaller than the earlier miniature, sitting at the same chin line, so the
+  // figure reads nearer five heads tall than four. The whole figure is then raised back to its old height (see scale).
+  const fs0 = .158 * 1.17 * (S.hs || 1), fs = fs0 * HEAD_K, chin = 1 - 2 * hd.ry * fs0, hy = chin - (hd.cy - hd.ry) * fs, hz = .012 - hd.cz * fs0 + (fs0 - fs) * .4, top = chin + 2 * hd.ry * fs;
   head.map(p => [p[0] * fs, p[1] * fs + hy, p[2] * fs + hz]);
   const arms = [buildArm(S, -1, sk), buildArm(S, 1, sk)];
-  const base = S.lotus ? .36 : 0, scale = (S.h || 1) * (S.lotus ? 1.14 : 1);
+  const base = S.lotus ? .36 : 0, scale = (S.h || 1) * (S.lotus ? 1.14 : 1) / top;
+  // a slimmer, more statuesque build: narrow the body, sleeves and props a touch about the centre line
+  for (const m of [body, ...shells.map(s => s.mb)]) m.map(p => [p[0] * SLIM, p[1], p[2]]);
+  for (const a of arms) { a.mb.map(p => [p[0] * SLIM, p[1], p[2]]); a.pivot = [a.pivot[0] * SLIM, a.pivot[1], a.pivot[2]]; }
   for (const m of [body, head, arms[0].mb, arms[1].mb, ...shells.map(s => s.mb)]) if (!m.n) m.normals();
   const R = hd.H.R, ez = [R[2], R[5], R[8]];
   const hyaw = clamp(Math.atan2(ez[0], ez[2]), -.7, .7) * .6 + (S.hyaw || 0), hpitch = -clamp(Math.asin(clamp(ez[1], -1, 1)), -.5, .5) * .3;
-  return {body, head, arms, shells, neck: [0, .8, 0], base, scale, top: S.lotus ? 1 - .36 : 1, hat: S.hat, hyaw, hpitch}; }
+  return {body, head, arms, shells, neck: [0, .8, 0], base, scale, top: S.lotus ? top - .36 : top, hat: S.hat, hyaw, hpitch}; }

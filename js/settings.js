@@ -3,7 +3,7 @@
 // SETTINGS — graphics quality, motion, cinematics, separate volumes, speed,
 // and the save-data controls. Everything persists in agora60-settings (v2).
 // =====================================================================
-const CFG_DEFAULT = {v: 2, quality: 'auto', fps: 60, dynres: true, haptics: true, motion: 'system', cinematics: 'normal', intensity: 1, master: .9, music: .55, sfx: .8, sound: true, speed: 1, dialogue: true, voice: false, subtitles: true};
+const CFG_DEFAULT = {v: 2, quality: 'auto', fps: 60, dynres: true, haptics: true, motion: 'system', cinematics: 'normal', intensity: 1, master: .9, music: .55, sfx: .8, sound: true, speed: 1, dialogue: true, voice: false, subtitles: true, combat: 'duel'};
 const CFG = Object.assign({}, CFG_DEFAULT);
 const QUALITY = {
   low: {dpr: 1, particles: 260, bloom: false, weather: .4, lights: 6, prebuild: false, label: 'Low', note: 'For older laptops: no bloom, fewer particles, 1× resolution.'},
@@ -48,7 +48,8 @@ function renderSettings() {
   if (tab === 'graphics') body = `<h4>Quality</h4>${seg('quality', QOPTS)}<p class="note">${CFG.quality === 'auto' ? `Automatic chose <b>${esc(QUALITY[effQuality()].label)}</b> for this ${PF.form}. ` : ''}${esc(Q().note)} Resolution scale ${R.dpr ? R.dpr.toFixed(2) : '—'}× (dynamic ${Math.round(PF.dyn * 100)}%), about ${Math.round(PF.fpsAvg)} fps, WebGL figurines ${G.ok ? 'on' : PF.glLost ? 'paused: the GPU context was lost and will be restored' : 'unavailable (painted tokens are used)'}.</p>
     <h4>Frame rate</h4>${seg('fps', {30: '30 fps · saves battery', 60: '60 fps'})}
     ${chk('dynres', 'Dynamic resolution', 'Lowers the rendering resolution a little when frames are slow, and raises it again when there is headroom.')}
-    <h4>Battle speed</h4>${seg('speed', {1: '1×', 2: '2×', 4: '4×'})}`;
+    <h4>Battle speed</h4>${seg('speed', {1: '1×', 2: '2×', 4: '4×'})}
+    <h4>Combat form</h4>${seg('combat', {duel: 'Duels', classic: 'Classic'})}<p class="note">${CFG.combat === 'duel' ? 'Duels: champions pair off with the opponent best suited to them, nearest first and rivals above all, and argue until one is persuaded. Lighter to draw.' : 'Classic: every champion strikes the nearest foe with blows and projectiles.'} Takes effect from the next debate.</p>`;
   else if (tab === 'audio') body = `${chk('sound', 'Sound and music')}${slider('master', 'Master')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${chk('voice', 'Read champion lines aloud', 'Uses your browser’s speech voices, where available.')}${PF.touch ? chk('haptics', 'Haptic feedback', PF.native ? 'Vibrations on recruiting, placing, upgrading and victory.' : PF.os === 'ios' ? 'iPhone browsers do not allow vibration; this works in the installed app.' : 'Short vibrations on recruiting, placing, upgrading and victory.') : ''}`;
   else if (tab === 'cinema') body = `<h4>Splash-art cut-ins</h4>${seg('cinematics', CINE)}<p class="note">Cut-ins pause the debate for about a second. Rare is gentler on long sessions; the outcome of a debate is the same at every setting.</p>${slider('intensity', 'Screen shake and flashes')}`;
   else if (tab === 'access') body = `<h4>Motion</h4>${seg('motion', {system: 'Follow system', full: 'Full', reduced: 'Reduced'})}<p class="note">Reduced motion removes screen shake, slow pans and cut-ins, and softens flashes.</p>${chk('subtitles', 'Show champion lines during debates')}`;
