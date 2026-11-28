@@ -3506,6 +3506,286 @@
   },
   {
    "status": "present",
+   "id": "champ.hayek.model",
+   "category": "champion",
+   "path": "art/m/hayek.agm",
+   "texture": "art/m/hayek.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.keynes.model",
+   "category": "champion",
+   "path": "art/m/keynes.agm",
+   "texture": "art/m/keynes.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.smith.model",
+   "category": "champion",
+   "path": "art/m/smith.agm",
+   "texture": "art/m/smith.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.proudhon.model",
+   "category": "champion",
+   "path": "art/m/proudhon.agm",
+   "texture": "art/m/proudhon.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.engels.model",
+   "category": "champion",
+   "path": "art/m/engels.agm",
+   "texture": "art/m/engels.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.gramsci.model",
+   "category": "champion",
+   "path": "art/m/gramsci.agm",
+   "texture": "art/m/gramsci.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.luxemburg.model",
+   "category": "champion",
+   "path": "art/m/luxemburg.agm",
+   "texture": "art/m/luxemburg.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.marx.model",
+   "category": "champion",
+   "path": "art/m/marx.agm",
+   "texture": "art/m/marx.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.kierkegaard.model",
+   "category": "champion",
+   "path": "art/m/kierkegaard.agm",
+   "texture": "art/m/kierkegaard.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.schopenhauer.model",
+   "category": "champion",
+   "path": "art/m/schopenhauer.agm",
+   "texture": "art/m/schopenhauer.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.camus.model",
+   "category": "champion",
+   "path": "art/m/camus.agm",
+   "texture": "art/m/camus.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.sartre.model",
+   "category": "champion",
+   "path": "art/m/sartre.agm",
+   "texture": "art/m/sartre.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.nietzsche.model",
+   "category": "champion",
+   "path": "art/m/nietzsche.agm",
+   "texture": "art/m/nietzsche.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.adorno.model",
+   "category": "champion",
+   "path": "art/m/adorno.agm",
+   "texture": "art/m/adorno.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.derrida.model",
+   "category": "champion",
+   "path": "art/m/derrida.agm",
+   "texture": "art/m/derrida.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.beauvoir.model",
+   "category": "champion",
+   "path": "art/m/beauvoir.agm",
+   "texture": "art/m/beauvoir.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.foucault.model",
+   "category": "champion",
+   "path": "art/m/foucault.agm",
+   "texture": "art/m/foucault.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.heidegger.model",
+   "category": "champion",
+   "path": "art/m/heidegger.agm",
+   "texture": "art/m/heidegger.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.kuhn.model",
+   "category": "champion",
+   "path": "art/m/kuhn.agm",
+   "texture": "art/m/kuhn.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.popper.model",
+   "category": "champion",
+   "path": "art/m/popper.agm",
+   "texture": "art/m/popper.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.rawls.model",
+   "category": "champion",
+   "path": "art/m/rawls.agm",
+   "texture": "art/m/rawls.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.wittgenstein.model",
+   "category": "champion",
+   "path": "art/m/wittgenstein.agm",
+   "texture": "art/m/wittgenstein.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.russell.model",
+   "category": "champion",
+   "path": "art/m/russell.agm",
+   "texture": "art/m/russell.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.nagarjuna.model",
+   "category": "champion",
+   "path": "art/m/nagarjuna.agm",
+   "texture": "art/m/nagarjuna.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.zhuangzi.model",
+   "category": "champion",
+   "path": "art/m/zhuangzi.agm",
+   "texture": "art/m/zhuangzi.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.confucius.model",
+   "category": "champion",
+   "path": "art/m/confucius.agm",
+   "texture": "art/m/confucius.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.laozi.model",
+   "category": "champion",
+   "path": "art/m/laozi.agm",
+   "texture": "art/m/laozi.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.buddha.model",
+   "category": "champion",
+   "path": "art/m/buddha.agm",
+   "texture": "art/m/buddha.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
    "id": "floor.bench_jade",
    "category": "board",
    "path": "art/f/bench_jade.webp",
