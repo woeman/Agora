@@ -25,10 +25,11 @@ void main(){
   else if(m>2.5){ a=smoothstep(pr-.22,pr,vUv.x)*(1.-smoothstep(pr,pr+.035,vUv.x)); }
   float I=uFX.w*a*(uE.y+uE.x*pow(fr,1.6))*(.4+sc*1.2);
   gl_FragColor=vec4(uCol*I,0.);return;}
- vec4 base;vec3 emis=vec3(0.);bool fig=uMode>1.5;
+ vec4 base;vec3 emis=vec3(0.);bool fig=uMode>1.5;bool ped=uMode>2.1;float w=0.;
  if(uMode<.5)base=texture2D(uTex,vUv);else if(!fig)base=vec4(uCol,1.);
- else{vec4 t=texture2D(uTex,vUv);float w=max(vCol.a,0.)*smoothstep(.5,.95,t.a);vec3 vc=vCol.rgb;emis=vc*max(-vCol.a,0.);
-  float br=.9+.18*nz(vO.xy*vec2(80.,95.)+vO.z*47.);base=vec4(mix(vc*br,t.rgb*1.08,w),1.);
+ else{vec4 t=ped?vec4(0.):texture2D(uTex,vUv);w=max(vCol.a,0.)*smoothstep(.5,.95,t.a);vec3 vc=vCol.rgb;emis=vc*max(-vCol.a,0.);
+  // a fine, quiet weave (or marble grain on a plinth) instead of a coarse felt
+  float br=ped?.93+.1*nz(vec2(vO.x*9.+vO.z*4.,vO.y*30.+vO.z*9.))*nz(vO.xz*23.):.965+.05*nz(vO.xy*vec2(150.,170.)+vO.z*61.)+.03*nz(vO.xy*vec2(23.,9.));base=vec4(mix(vc*br,t.rgb*1.08,w),1.);
   if(!gl_FrontFacing&&uBack.a>.5)base.rgb=uBack.rgb*br;}
  if(base.a<.5)discard;
  float n=fig?nz(vO.xy*vec2(11.,9.)+vO.z*7.)*.62+nz(vO.zy*3.)*.38:nz(vUv*vec2(14.,18.))*.62+nz(vUv*4.)*.38;
@@ -37,15 +38,18 @@ void main(){
  if(uGhost>0.&&h21(floor(gl_FragCoord.xy))>uGhost)discard;
  vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N;
  vec3 V=normalize(uCam-vW);
- float kd=max(dot(N,-uKeyDir),0.);
- vec3 L=uAmb+uKeyCol*kd;
+ float wr=fig?.3*w:0.; float kd=max((dot(N,-uKeyDir)+wr)/(1.+wr),0.); // skin wraps the light a little, like wax or flesh
+ float hemi=fig?mix(.5,1.12,N.y*.5+.5):1.;
+ float ao=fig&&!ped?mix(.58,1.,smoothstep(.02,.46,vY))*mix(.86,1.,smoothstep(.62,.74,vY)+smoothstep(.8,.7,vY)):1.; // grounded hems, a soft shadow under the jaw
+ vec3 L=(uAmb*hemi+uKeyCol*kd)*ao;
  float rim=pow(1.-max(dot(N,V),0.),2.2);
- L+=uRimCol*rim;
+ L+=uRimCol*rim*(fig?.7:1.);
  vec3 spec=vec3(0.);
  for(int i=0;i<12;i++){if(i>=uNL)break;vec3 d=uLP[i].xyz-vW;float r=length(d);float at=max(0.,1.-r/max(uLP[i].w,.001));at*=at;vec3 ld=d/max(r,.001);
   L+=uLC[i].rgb*uLC[i].a*at*(max(dot(N,ld),0.)*.85+.15);
   spec+=uLC[i].rgb*uLC[i].a*at*pow(max(dot(N,normalize(ld+V)),0.),24.)*uSpec;}
- spec+=uKeyCol*pow(max(dot(N,normalize(-uKeyDir+V)),0.),30.)*uSpec*.6;
+ spec+=uKeyCol*pow(max(dot(N,normalize(-uKeyDir+V)),0.),ped?60.:30.)*uSpec*(ped?1.4:.6);
+ if(fig&&!ped)spec+=(uKeyCol*.5+uRimCol)*pow(rim,3.)*.16*(1.-w)*ao; // a soft cloth sheen at the silhouette
  vec3 c=base.rgb*L*(1.-min(1.,length(emis)))+spec+emis*1.5;
  c=mix(c,uTint,uTintK);
  c+=uGlowCol*uGlow*(.35+rim*1.4);
@@ -203,6 +207,14 @@ const STARCOL = [[.55, .36, .2], [.75, .78, .84], [.95, .76, .3]];
 const STAGE_SCALE = [1, 1.05, 1.1]; // Enlightened and Ascendant figures stand a little taller
 // 0..1..0 over the 1.8 s ascension sequence that follows a combine
 function ascK(u) { if (!u.ascAt) return 0; const k = (R.t - u.ascAt) / 1.8; if (k >= 1 || k < 0) { if (k >= 1) u.ascAt = 0; return 0; } return Math.sin(Math.PI * k); }
+// a turned marble plinth: base step, a coloured inlay, the drum, a cove and a rolled lip. Cached by stone, side and stage.
+const PEDM = {};
+function pedMesh(stone, team, st) {
+  const key = (G.cur === G.main ? 'm' : 'v') + stone.join() + team + st; if (G.cur.ped && G.cur.ped[key]) return G.cur.ped[key];
+  const mb = new MB(), gild = STARCOL[st - 1], inl = team == null ? glow([.85, .7, .4], .25) : glow(team === 0 ? [.3, .66, .95] : [.92, .32, .36], .55);
+  const prof = [[.122, .25], [.12, .262], [.113, .272], [.106, .265], [.1, .252], [.094, .246], [.036, .246], [.03, .258], [.024, .262], [.016, .262], [.01, .278], [0, .284]].map(([y, r]) => [y, r, r, 2]);
+  sweep(mb, prof, {nu: 48, per: 2, capTop: true, capBot: true, capCol: stone, col: (th, y) => y > .119 ? stone : y > .1 ? cmul(gild, 1.02) : y > .015 && y < .03 ? inl : y < .015 ? cmul(stone, .82) : stone});
+  mb.normals(); (G.cur.ped = G.cur.ped || {})[key] = upMesh(mb, G.cur); return G.cur.ped[key]; }
 function drawPedestal(u) {
   const gl = G.gl; gl.uniform1f(G.u.uMode, 1); const fy = (u.fy ?? (u.bench ? BENCHY : 0)) + (u.float3 || 0), dis = u.dead ? clamp(u.dieT * 1.4, 0, 1) : 0; if (dis >= 1) return;
   const pp = figPose(u), x = pp.x, z = pp.z, fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255);
@@ -213,18 +225,20 @@ function drawPedestal(u) {
   if (st >= 2) { gl.uniform3fv(G.u.uCol, base.map(v => v * .8)); drawMesh(G.cyl, M4.trs(x, fy - .005, z, 0, 0, 0, .33, .035, .33), o);
     gl.uniform3fv(G.u.uCol, fc); drawMesh(G.cyl, M4.trs(x, fy + .028, z, 0, 0, 0, .336, .008, .336), Object.assign({}, o, {glow: .55 + .25 * Math.sin(R.t * 2 + u.ph), glowCol: fc})); }
   if (st >= 3) { gl.uniform3fv(G.u.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(x, fy - .03, z, 0, 0, 0, .38, .03, .38), Object.assign({}, o, {spec: .9, glow: .25, glowCol: [1, .82, .4]})); }
-  gl.uniform3fv(G.u.uCol, base); drawMesh(G.cyl, M4.trs(x, fy, z, 0, 0, 0, .27, PED_H * .78, .27), o);
-  gl.uniform3fv(G.u.uCol, STARCOL[st - 1]); drawMesh(G.cyl, M4.trs(x, fy + PED_H * .78, z, 0, 0, 0, .295, PED_H * .22, .295), Object.assign({}, o, {spec: .9, glow: (st === 3 ? .35 : st === 2 ? .12 : 0) + asc * .8, glowCol: STARCOL[st - 1]}));
-  gl.uniform3fv(G.u.uCol, teamOf(u) === 0 ? [.25, .7, 1] : [1, .28, .36]); drawMesh(G.cyl, M4.trs(x, fy + .015, z, 0, 0, 0, .285, .03, .285), Object.assign({}, o, {glow: .6, glowCol: teamOf(u) === 0 ? [.3, .75, 1] : [1, .3, .4]}));
+  gl.uniform1f(G.u.uMode, 2.5); drawMesh(pedMesh(base, teamOf(u), st), M4.trs(x, fy, z, 0, 0, 0, 1, PED_H / .122, 1), Object.assign({}, o, {spec: .55, glow: (st === 3 ? .12 : 0) + asc * .6, glowCol: STARCOL[st - 1]}));
 }
 const A_MARBLE = {marble: [.86, .83, .78], obsidian: [.2, .19, .23], porphyry: [.48, .16, .18], jade: [.3, .58, .48], lapis: [.2, .27, .55]};
+// In a disputation the figures carry themselves like orators, not brawlers: a lean, a turn of the shoulders,
+// a measured gesture. DIG scales every bodily reaction down (lunges, recoils, hops, squash, flinches, wobble).
+const DIG = () => !!(B.duelMode && DUEL.on);
 function figPose(u) { // world position and orientation of the figure
+  const dg = DIG();
   const fy = (u.fy ?? (u.bench ? BENCHY : 0)) + PED_H; let x = u.x, z = u.z, y = fy + (u.float3 || 0);
   let yaw = (u.yaw || 0) + Math.sin(R.t * .6 + u.ph) * .04, pitch = 0, roll = 0;
-  if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); const m = u.rng <= 1 ? .34 : .1; x += u.lx * k * m; z += u.lz * k * m; pitch += k * (u.rng <= 1 ? .22 : .08); }
-  if (u.rec > 0) { x += u.rx * u.rec * .14; z += u.rz * u.rec * .14; pitch -= u.rec * .2; roll += (u.rx > 0 ? -1 : 1) * u.rec * .1; }
-  if (u.stun > 0 && !u.dead) { roll += Math.sin(R.t * 9 + u.ph) * .06; }
-  if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); y += k * .2; pitch -= k * .08; }
+  if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); const m = dg ? .035 : u.rng <= 1 ? .34 : .1; x += u.lx * k * m; z += u.lz * k * m; pitch += k * (dg ? .06 : u.rng <= 1 ? .22 : .08); }
+  if (u.rec > 0) { const m = dg ? .2 : 1; x += u.rx * u.rec * .14 * m; z += u.rz * u.rec * .14 * m; pitch -= u.rec * .2 * m; roll += (u.rx > 0 ? -1 : 1) * u.rec * .1 * (dg ? 0 : 1); }
+  if (u.stun > 0 && !u.dead) { roll += dg ? .03 : Math.sin(R.t * 9 + u.ph) * .06; } // in a duel a stunned thinker simply falters
+  if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); y += k * (dg ? .03 : .2); pitch -= k * (dg ? .05 : .08); }
   const bob = S.mode === 'battle' && !u.bench && !u.dead ? Math.sin(R.t * 2 + u.ph) * .012 : 0;
   const ak = u.ascAt ? ascK(u) : 0; if (ak) { y += ak * .45; yaw += ak * ak * 2.4; }
   return {x, y: y + bob, z, yaw, pitch, roll};
@@ -232,22 +246,22 @@ function figPose(u) { // world position and orientation of the figure
 const M4T = (x, y, z) => M4.trs(x, y, z, 0, 0, 0, 1, 1, 1);
 const pivotM = (M, p, yaw, pitch, roll) => M4.mul(M, M4.mul(M4.trs(p[0], p[1], p[2], yaw, pitch, roll, 1, 1, 1), M4T(-p[0], -p[1], -p[2])));
 function figAnim(u, f) { // head [yaw, pitch, roll] and per-arm [pitch, roll] for the current action
-  const t = R.t + u.ph, out = {h: [Math.sin(t * .7) * .12, Math.sin(t * .5) * .04, 0], a: [[Math.sin(t * 1.6) * .03, 0], [Math.sin(t * 1.6 + 1) * .03, 0]]};
+  const t = R.t + u.ph, dg = DIG(), out = {h: [Math.sin(t * .7) * .12, Math.sin(t * .5) * .04, 0], a: [[Math.sin(t * 1.6) * .03, 0], [Math.sin(t * 1.6 + 1) * .03, 0]]};
   if (u.dead) return out;
   const sp = f.pose || {}, act = ['gesture', 'point', 'raise', 'fist', 'orb', 'staff', 'sword', 'lantern'], strike = act.includes(sp.R) ? 0 : act.includes(sp.L) ? 1 : 0;
-  if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); out.a[strike][0] -= k * 1.15; out.a[strike][1] += (strike ? 1 : -1) * k * .25; out.h[1] += k * .12; }
-  if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); out.a[0][0] -= k * .95; out.a[0][1] -= k * .7; out.a[1][0] -= k * .95; out.a[1][1] += k * .7; out.h[1] -= k * .3; }
-  if (u.rec > 0) { out.h[1] -= u.rec * .35; out.a[0][0] += u.rec * .3; out.a[1][0] += u.rec * .3; }
-  if (u.stun > 0) out.h[2] += Math.sin(t * 8) * .2;
+  if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); out.a[strike][0] -= k * (dg ? .55 : 1.15); out.a[strike][1] += (strike ? 1 : -1) * k * (dg ? .1 : .25); out.h[1] += k * (dg ? .05 : .12); } // a duellist makes a point with an open hand
+  if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) * (dg ? .55 : 1); out.a[0][0] -= k * .95; out.a[0][1] -= k * .7; out.a[1][0] -= k * .95; out.a[1][1] += k * .7; out.h[1] -= k * .3; }
+  if (u.rec > 0) { const m = dg ? .3 : 1; out.h[1] -= u.rec * .35 * m; out.a[0][0] += u.rec * .3 * m; out.a[1][0] += u.rec * .3 * m; }
+  if (u.stun > 0) out.h[2] += dg ? -.08 : Math.sin(t * 8) * .2;
   if (u.lev > 0) { const k = Math.min(1, u.lev); out.a[0][1] -= k * .5; out.a[1][1] += k * .5; out.h[1] -= k * .15; }
   return out; }
 function drawFigure(u) {
   const f = fig(u.id); if (!f) return; const gl = G.gl, U = G.u; gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
-  const p = figPose(u), sc = (u.bench ? .86 : 1) * FIG_SCALE * f.scale * STAGE_SCALE[(u.star || 1) - 1], q = u.sq || 0, ak = ascK(u);
+  const p = figPose(u), sc = (u.bench ? .86 : 1) * FIG_SCALE * f.scale * STAGE_SCALE[(u.star || 1) - 1], q = DIG() ? 0 : u.sq || 0, ak = ascK(u);
   const M = M4.mul(M4.trs(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, sc * (1 + q * .14), sc * (1 - q * .26), sc * (1 + q * .1)), M4T(0, -f.base, 0));
   const fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255);
   const sel = S.sel === u || IN.hover === u;
-  const o = {flash: Math.min(1, u.flash || 0) * .85, dis: u.dead ? clamp(u.dieT, 0, 1) : 0, edge: fc, spec: .2,
+  const o = {flash: Math.min(1, u.flash || 0) * (DIG() ? .22 : .85), dis: u.dead ? clamp(u.dieT, 0, 1) : 0, edge: fc, spec: .2,
     ghost: u.banish > 0 ? .25 : (u.alpha ?? 1) < 1 ? .15 : 0,
     tint: u.charm > 0 ? [1, .3, .55] : (u.empty > 0 || u.mananull > 0) ? [.05, .03, .08] : [0, 0, 0], tintK: u.charm > 0 ? .25 : (u.empty > 0 || u.mananull > 0) ? .3 : 0,
     glow: (sel ? .3 : 0) + (u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0) + (u.conv && S.mode === 'battle' ? .06 : 0) + (u.star === 3 ? .07 + .05 * Math.sin(R.t * 3) : 0) + ak * .9, glowCol: sel ? [1, 1, 1] : u.castT > 0 ? fc : ak > 0 || u.star === 3 ? [1, .85, .4] : u.side ? (u.side === 'A' ? [1, .8, .4] : [.85, .9, 1]) : fc};
@@ -291,14 +305,14 @@ function fvRender(dt) {
   const t = 1 / Math.tan(fov / 2), n = .2, fa = 40, P = new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
   const z = vnorm(vsub(eye, tgt)), x = vnorm(vcross([0, 1, 0], z)), y = vcross(z, x), V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1]);
   gl.uniformMatrix4fv(U.uP, false, P); gl.uniformMatrix4fv(U.uV, false, V); gl.uniform3fv(U.uCam, eye);
-  gl.uniform3fv(U.uAmb, [.4, .37, .35]); gl.uniform3fv(U.uKeyDir, vnorm([-.5, -.6, -.65])); gl.uniform3fv(U.uKeyCol, [.82, .74, .64]); gl.uniform3fv(U.uRimCol, [.42, .38, .5]);
+  gl.uniform3fv(U.uAmb, [.33, .31, .31]); gl.uniform3fv(U.uKeyDir, vnorm([-.55, -.62, -.56])); gl.uniform3fv(U.uKeyCol, [.95, .84, .7]); gl.uniform3fv(U.uRimCol, [.36, .38, .5]);
   const LP = new Float32Array(48), LC = new Float32Array(48); LP.set([-2.5, 2.4, 2.2, 7], 0); LC.set([1, .66, .38, .45], 0); LP.set([2.4, 1.6, -1.6, 6], 4); LC.set([.5, .6, 1, .5], 4); gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, 2);
   gl.uniform1f(U.uImpact, 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uBack, 0, 0, 0, 0);
-  gl.uniform1f(U.uMode, 1); gl.uniform3fv(U.uCol, [.62, .58, .54]); drawMesh(G.cyl, M4.trs(0, 0, 0, 0, 0, 0, .42, .12, .42), {spec: .35});
+  gl.uniform1f(U.uMode, 1);
   const fst = FV.star || 1, ffc = hex2rgb(FACTIONS[CHM[FV.id].f].col).map(v => v / 255);
   if (fst >= 2) { gl.uniform3fv(U.uCol, ffc); drawMesh(G.cyl, M4.trs(0, -.02, 0, 0, 0, 0, .5, .02, .5), {spec: .4, glow: .6, glowCol: ffc}); }
   if (fst >= 3) { gl.uniform3fv(U.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(0, -.06, 0, 0, 0, 0, .56, .04, .56), {spec: .9, glow: .3, glowCol: [1, .82, .4]}); }
-  gl.uniform3fv(U.uCol, STARCOL[fst - 1]); drawMesh(G.cyl, M4.trs(0, .12, 0, 0, 0, 0, .44, .03, .44), {spec: .9, glow: fst === 3 ? .35 : 0, glowCol: STARCOL[2]});
+  gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .77, .72], null, fst), M4.trs(0, 0, 0, 0, 0, 0, 1.55, .15 / .122, 1.55), {spec: .55, glow: fst === 3 ? .1 : 0, glowCol: STARCOL[2]});
   gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
   const sc = FIG_SCALE * f.scale, M = M4.mul(M4.trs(0, .15, 0, FV.yaw, 0, 0, sc, sc, sc), M4T(0, -f.base, 0));
   drawFigParts(f, M, figAnim({ph: 0, dead: false}, f), {spec: .22, glow: fst === 3 ? .1 + .05 * Math.sin(R.t * 3) : 0, glowCol: [1, .85, .4]});

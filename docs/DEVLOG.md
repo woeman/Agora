@@ -21,6 +21,27 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-28 — Duel combat adopted, refined figurines
+
+Will played the duel prototype and preferred it, so it is now the default combat form. Classic stays under Settings > Graphics > Combat form.
+
+**Done**
+- `js/duel.js` merged from the prototype onto the mobile/PWA build; the Opening disputes panel, settings toggle and simulator flags came with it. `CFG.combat` defaults to `'duel'`.
+- Duel balance pass: `DUEL_TUNE` in `duel.js` scales argument strength and resolve per champion in duels only. Wittgenstein's Silence reaches 1 tile and lasts 2 s in duels (2 tiles, 3 s in classic). Wittgenstein went from +17.5 to within noise; see `docs/balance/duel.md`.
+- Figurines (`figurine.js`, `gl3d.js` shader):
+  - heads 16% smaller at the same chin line and bodies 6% slimmer, so figures read nearer five heads tall
+  - a fine weave in place of the coarse felt noise, skin wrap lighting, hemispheric ambient, grounded hems and a jaw shadow, and a soft cloth sheen
+  - beards with rounded ends and lit and shadowed locks
+  - emissive props desaturated and dimmed, so they read as glass and gilt rather than neon
+  - turned marble plinths (`pedMesh`), with a gilt lip by stage and a thin team-coloured inlay, on the board and in the close-up viewer
+- Dignified duels (`DIG()` in `gl3d.js`, wrappers in `duel.js`): small leans in place of lunges, no squash, no wobble, small hops and flinches, a soft hit flash, shake at 8% and flashes at 20%. Fine gilt cords with a small lozenge for the balance, a small mote of light with a thread for each argument (no logic symbols), single fine oratory arcs, quiet yield rings, an italic "A and B" label when a dispute opens, and no exclamation marks on numbers. Brawl effects (slash, scorch, crack, hammer, boulder, bolt, axes, static) are dropped in duels.
+
+**Verified**: 35/35 tests pass, close-up turntables and board shots on desktop and a Pixel 7 profile, and no console errors. Browser parity was not run, because it needs a local server, which this environment refuses.
+
+**Known**: Marx's head texture shows a dark patch at the side of the hair (it comes from the painting's projection and was there before). Arms are still simple tubes and hands have no fingers.
+
+**Queue (in order)**: 1) Suno music into `audio/` when delivered to `/mnt/project-files/agora/music/`; 2) star scaling (★★ loses to two ★); 3) post-battle report; 4) sideways-phone tap-to-place bug.
+
 ## 2026-11-28 — Mobile milestone (Phase II, cross-platform): handoff
 
 Will is pausing until next week. The milestone is at a stable stopping point. The game is installable as a home-screen app, works offline, and updates itself when a new build is published.

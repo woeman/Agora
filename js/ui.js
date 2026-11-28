@@ -33,6 +33,12 @@ function renderTraits() {
     const pips = th.map((x, i) => `<i class="${cnt[k] >= x ? 'on' : ''}">${x}</i>`).join('');
     return `<div class="tr ${t ? 'act' : ''}" data-k="${k}" style="--tc:${T.col}">${F ? emb(k, 24) : roleChip(k)}<div><div class="tn">${esc(F ? F.name.replace('The ', '') : Ro.name)} <span class="cnt">${cnt[k]}</span></div><div class="pp">${pips}</div>${t ? `<div class="tt">${esc(T.txt[t - 1])}</div>` : `<div class="tt dim">${esc(T.txt[0])}</div>`}</div></div>`; }).join('') : `<p class="empty">Place champions on your side of the floor. Two from one faction or role wake its bonus.</p>`);
   const al = typeof activeAlliances === 'function' ? activeAlliances([...new Set(list.map(u => u.id))]) : [];
+  if (typeof duelPreview === 'function' && CFG.combat === 'duel' && list.length && (S.mode === 'shop' || S.mode === 'intro')) { const pv = duelPreview(B.units, motion(), S.side);
+    const rows = pv.pairs.map(({a, b, edge, rival}) => { const me = a.team === 0 ? a : b, them = me === a ? b : a; const tag = rival ? '<span class="rel historical">rivals</span>' : '';
+      const ed = edge ? (edge === me ? `<div class="tt">Your edge: ${esc(ROLE_EDGE_WHY[me.d.r])}.</div>` : `<div class="tt dim">Their edge: ${esc(ROLE_EDGE_WHY[them.d.r])}.</div>`) : '';
+      return `<div class="tr ${edge === me ? 'act' : ''}"><span class="eg">⇄</span><div><div class="tn">${esc(me.d.short)} · ${esc(them.d.short)} ${tag}</div>${ed}</div></div>`; }).join('');
+    const sp = pv.seconds.filter(x => x.u.team === 1).length, mine = pv.seconds.filter(x => x.u.team === 0).length;
+    $('traits').innerHTML += `<h3 class="eh3">Opening disputes</h3>` + rows + (sp ? `<p class="empty">${sp} of their champions will interject, unpaired.</p>` : '') + (mine ? `<p class="empty">${mine} of yours will interject, unpaired.</p>` : ''); }
   for (const r of $('traits').querySelectorAll('.tr[data-k]')) { const k = r.dataset.k; r.onmouseenter = e => { if (!PF.touch) showRoster(k, r); }; r.onmouseleave = () => { if (!PF.touch) hideRoster(); };
     r.onclick = e => { if (PF.touch) { e.stopPropagation(); ROS.k === k ? hideRoster() : showRoster(k, r); } }; }
   if (al.length) $('traits').innerHTML += `<h3 class="eh3">Entanglements</h3>` + al.map(({a}) => `<div class="tr act ent"><span class="eg">∞</span><div><div class="tn">${esc(a.name)} <span class="rel ${a.rel}">${esc(ENT_KINDS[a.rel].name)}</span></div><div class="tt">${esc(a.txt)}</div></div></div>`).join('');

@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/combat.js', 'js/abilities.js'];
+const FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js'];
 
 // everything the combat code calls for sound, light, particles and text
 const NOOP_FNS = ['fxAdd', 'part', 'burst', 'sparks', 'dirSparks', 'smoke', 'glyphs', 'shatter', 'num', 'shake', 'flash', 'punch',
@@ -39,7 +39,7 @@ function makeContext() {
   // lexical (const/let) globals are not properties of the context: export what the harness needs
   vm.runInContext(`globalThis.__api = {B, CH, CHM, FACTIONS, ROLES, MOTIONS, MOTM, ABIL, STARMUL, POOL, SIMRNG, SIM_DT,
     makeUnit, simUnits, battleDigest, startBattle, battleStep, alive, teamTiers, TT: () => TT, setTT: v => { TT = v; },
-    setEnt: v => { ENT_ENABLED = v; }, ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null};`, ctx);
+    setEnt: v => { ENT_ENABLED = v; }, setDuel: v => { DUEL.on = !!v; }, DUEL, ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null};`, ctx);
   return ctx;
 }
 
