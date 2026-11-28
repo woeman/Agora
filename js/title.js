@@ -58,6 +58,8 @@ function titleUnit(id, side) { return {id, d: CHM[id], side, ph: side * 2.1 + Ma
 // called from render(): while the title is up it replaces the board's frame entirely (the board is hidden behind it)
 function titleRender() {
   if (!TS.on || S.mode !== 'title') return false;
+  // a dialog over the title (form of session, Codex, settings) holds the scene still, so the blur behind it costs nothing
+  if (['formPick', 'codex', 'settings'].some(id => { const e = document.getElementById(id); return e && e.classList.contains('show'); })) { TS.last = 0; return true; }
   // on phones the title runs at 30 frames a second (every other frame is skipped; the scene moves slowly)
   if (PF.form !== 'desktop' && (TS.skip = !TS.skip)) return true;
   const now = R.t, dt = TS.last ? clamp(now - TS.last, 0, .1) : 0; TS.last = now; TS.t += dt; const still = RM;
