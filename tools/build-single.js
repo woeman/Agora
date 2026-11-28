@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const out = path.resolve(process.argv[2] || path.join(ROOT, '..', 'AGORA_Sixty_Minds.html'));
 const walk = d => fs.readdirSync(path.join(ROOT, d)).flatMap(f => { const p = d + '/' + f; return fs.statSync(path.join(ROOT, p)).isDirectory() ? walk(p) : [p]; });
-const MIME = {webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', avif: 'image/avif'};
+const MIME = {webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', avif: 'image/avif', agm: 'application/octet-stream'};
 const emb = {}, json = {};
 for (const p of walk('art').concat(fs.existsSync(path.join(ROOT, 'assets')) ? walk('assets') : [])) {
   const ext = p.split('.').pop().toLowerCase(), buf = fs.readFileSync(path.join(ROOT, p));

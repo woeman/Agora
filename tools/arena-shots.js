@@ -6,7 +6,7 @@
 //   node tools/arena-shots.js arenas [outdir] [ids]          each motion's arena in the planning phase (ids: comma list of motion ids)
 //   DEV=desktop|pixel limits the devices; BENCH=1 prints frame times
 const fs = require('fs'), path = require('path'); const ROOT = path.join(__dirname, '..');
-const TYPES = {html: 'text/html', js: 'application/javascript', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg', ogg: 'audio/ogg', webmanifest: 'application/manifest+json'};
+const TYPES = {html: 'text/html', js: 'application/javascript', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', agm: 'application/octet-stream', mp3: 'audio/mpeg', ogg: 'audio/ogg', webmanifest: 'application/manifest+json'};
 const [mode = 'title', a1, a2] = process.argv.slice(2);
 const DEVS = [['desktop', {viewport: {width: 1280, height: 800}}], ['pixel', {viewport: {width: 412, height: 915}, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true}], ['pixelland', {viewport: {width: 915, height: 412}, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true}]];
 (async () => {

@@ -8,12 +8,14 @@
 const G = {ok: false, figs: {}, lights: [], debris: [], impact: 0, efx: []};
 const FIG_DET = {board: .78, view: 1.5}; // mesh density for board figures and for the close-up viewer
 const PED_H = .12, FACE_LIM = 1.55; // figures turn to face their target, but not fully away from the camera
-const VS = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aUv;attribute vec4 aCol;attribute vec2 aM;
-uniform mat4 uP,uV,uM;uniform mat3 uN;uniform vec4 uSw;varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;varying vec2 vM;
-void main(){vec3 p=aPos;
+const SK_MAXJ = 40; // bones a skinned (Meshy) champion may have; 160 vertex uniform vectors, well inside every phone GPU
+const VS = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aUv;attribute vec4 aCol;attribute vec2 aM;attribute vec4 aJ;attribute vec4 aWt;
+uniform mat4 uP,uV,uM;uniform mat3 uN;uniform vec4 uSw;uniform float uSk;uniform mat4 uB[${SK_MAXJ}];varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;varying vec2 vM;
+void main(){vec3 p=aPos;vec3 nn=aNor;
+ if(uSk>.5){mat4 S=uB[int(aJ.x)]*aWt.x+uB[int(aJ.y)]*aWt.y+uB[int(aJ.z)]*aWt.z+uB[int(aJ.w)]*aWt.w;p=(S*vec4(p,1.)).xyz;nn=mat3(S)*nn;} // skinned champions: four bones per vertex
  if(uSw.y>0.){float hk=uSw.y*smoothstep(.62,0.,p.y);p.x+=hk*sin(uSw.x*1.3+p.y*7.+p.z*5.);p.z+=hk*.7*sin(uSw.x*1.05+p.y*6.+p.x*6.+1.);} // hems and cloaks stir
  if(uSw.z!=0.){float ch=smoothstep(.5,.66,p.y)*smoothstep(.8,.7,p.y);p.xz*=1.+uSw.z*ch;p.y+=uSw.z*.25*smoothstep(.55,.75,p.y);} // breathing
- vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=uN*aNor;vUv=aUv;vY=aPos.y;vCol=aCol;vO=aPos;vM=aM;gl_Position=uP*uV*w;}`;
+ vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=uN*nn;vUv=aUv;vY=p.y;vCol=aCol;vO=aPos;vM=aM;gl_Position=uP*uV*w;}`;
 const FS = `precision highp float;
 uniform sampler2D uTex;uniform sampler2D uDet;uniform float uDetK;uniform float uMode;uniform vec3 uCol;uniform vec3 uAmb;uniform vec3 uKeyDir;uniform vec3 uKeyCol;uniform vec3 uRimCol;uniform vec3 uCam;
 uniform vec4 uLP[12];uniform vec4 uLC[12];uniform int uNL;uniform float uFlash,uDis,uGhost,uImpact,uGlow,uSpec;uniform vec3 uEdge,uTint,uGlowCol;uniform float uTintK;uniform vec4 uBack;uniform vec4 uFX;uniform vec4 uE;
@@ -97,9 +99,10 @@ function ctxMake(cv) {
   const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   const C = {gl, prog, cv, figs: {}, elemU32: !!gl.getExtension('OES_element_index_uint'),
-    a: {pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'), uv: gl.getAttribLocation(prog, 'aUv'), col: gl.getAttribLocation(prog, 'aCol'), m: gl.getAttribLocation(prog, 'aM')}, u: {}};
-  for (const k of ['uP', 'uV', 'uM', 'uN', 'uSw', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE', 'uNL', 'uDet', 'uDetK']) C.u[k] = gl.getUniformLocation(prog, k);
+    a: {pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'), uv: gl.getAttribLocation(prog, 'aUv'), col: gl.getAttribLocation(prog, 'aCol'), m: gl.getAttribLocation(prog, 'aM'), j: gl.getAttribLocation(prog, 'aJ'), w: gl.getAttribLocation(prog, 'aWt')}, u: {}};
+  for (const k of ['uP', 'uV', 'uM', 'uN', 'uSw', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE', 'uNL', 'uDet', 'uDetK', 'uSk', 'uB']) C.u[k] = gl.getUniformLocation(prog, k);
   const prev = G.cur; useCtx(C); C.cyl = meshCylinder(1, 1, 40); C.cube = meshCube(); C.efm = efxMeshes(C); if (prev) useCtx(prev);
+  for (const k of ['j', 'w']) if (C.a[k] >= 0) { gl.disableVertexAttribArray(C.a[k]); gl.vertexAttrib4f(C.a[k], 0, 0, 0, 0); } gl.uniform1f(C.u.uSk, 0);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); return C; }
 function useCtx(C) { G.cur = C; G.efm = C.efm; G.gl = C.gl; G.prog = C.prog; G.u = C.u; G.a = C.a; G.elemU32 = C.elemU32; G.cyl = C.cyl; G.cube = C.cube; G.figs = C.figs; G.cv = C.cv; }
 function glInit() {
@@ -176,7 +179,7 @@ async function buildFig(id, f, C) {
     neck: F.neck, hairCol: F.hairCol, base: F.base, scale: F.scale, top: top - F.base, pose: FIGSPEC[id], hyaw: F.hyaw, hpitch: F.hpitch, ready: true});
 }
 function preloadFigs(ids) { for (const id of ids) fig(id); }
-function figReady(id) { return G.ok && !!fig(id); }
+function figReady(id) { return G.ok && (!!skModel(id, G.main) || !!fig(id)); }
 
 // ---------------------------------------------------------------- matrices
 const M4 = {
@@ -222,9 +225,9 @@ function glRender(view) {
   for (const {l, k} of live) { const p = l.follow && !l.follow.dead ? [l.follow.x, (l.follow.fy || 0) + .8, l.follow.z] : l.obj ? [l.obj.x, l.obj.y, l.obj.z] : [l.x, l.y, l.z]; const fl = l.flicker ? .7 + .3 * Math.sin(R.t * 30 + n) : 1; LP.set([p[0], p[1], p[2], l.rad], n * 4); LC.set([...l.col, k * 1.6 * fl], n * 4); n++; }
   gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, n);
   gl.uniform1f(U.uImpact, G.impact > 0 ? 1 : 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
-  const list = B.units.filter(u => (!u.dead || (u.dieT ?? 1) < 1) && fig(u.id));
+  const list = B.units.filter(u => (!u.dead || (u.dieT ?? 1) < 1) && (skModel(u.id) || fig(u.id)));
   for (const u of list) drawPedestal(u);
-  for (const u of list) drawFigure(u);
+  for (const u of list) if (!drawSkinned(u)) drawFigure(u);
   for (const p of G.debris) drawPiece(p);
   drawEfx();
 }
@@ -250,7 +253,7 @@ function pedMesh(stone, team, st) {
   sweep(mb, prof, {nu: 48, per: 2, capTop: true, capBot: true, capCol: stone, col: (th, y) => y > .119 ? stone : y > .1 ? cmul(gild, 1.02) : y > .015 && y < .03 ? inl : y < .015 ? cmul(stone, .82) : stone});
   mb.normals(); (G.cur.ped = G.cur.ped || {})[key] = upMesh(mb, G.cur); return G.cur.ped[key]; }
 function drawPedestal(u) {
-  const gl = G.gl; gl.uniform1f(G.u.uMode, 1); const fy = (u.fy ?? (u.bench ? BENCHY : 0)) + (u.float3 || 0), dis = u.dead ? clamp(u.dieT * 1.4, 0, 1) : 0; if (dis >= 1) return;
+  const gl = G.gl; gl.uniform1f(G.u.uMode, 1); const fy = (u.fy ?? (u.bench ? BENCHY : 0)) + (u.float3 || 0), dis = u.dead ? clamp(skModel(u.id) ? (u.dieT - .7) / .3 : u.dieT * 1.4, 0, 1) : 0; if (dis >= 1) return;
   const pp = figPose(u), x = pp.x, z = pp.z, fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255);
   const base = (A_MARBLE[R.arena.m.floor] || [.8, .78, .74]).map(v => v * .55 + .3);
   const o = {dis, edge: fc, spec: .35};
@@ -322,7 +325,7 @@ function drawFigParts(f, M, A, o, lite) {
 }
 function drawPiece(p) { const gl = G.gl; gl.uniform1f(G.u.uMode, 1); gl.uniform3fv(G.u.uCol, p.col); const k = 1 - Math.max(0, (p.t - p.life + .4) / .4); drawMesh(G.cube, M4.trs(p.x, p.y, p.z, p.ry, p.rx, 0, p.s * k, p.s * k, p.s * k), {spec: .5, glow: p.glow || 0, glowCol: p.col}); }
 // screen-space top of a figure (for bars and labels) and its hit box
-function figH(u) { const f = G.figs[u.id]; return (f && f.ready ? f.top * f.scale : 1) * FIG_SCALE * (u.bench ? .86 : 1) * STAGE_SCALE[(u.star || 1) - 1]; }
+function figH(u) { const f = G.figs[u.id], sk = skModel(u.id, G.main); return (sk ? SK_H : f && f.ready ? f.top * f.scale : 1) * FIG_SCALE * (u.bench ? .86 : 1) * STAGE_SCALE[(u.star || 1) - 1]; }
 function figTop(u) { const p = figPose(u); return proj(p.x, p.y + figH(u) * .97, p.z); }
 function figBox(u) { const p = figPose(u), h = figH(u), w = .5 * (u.bench ? .86 : 1); const pts = [[-w / 2, 0], [w / 2, 0], [-w / 2, h], [w / 2, h]].map(([x, y]) => proj(p.x + x, p.y + y, p.z));
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); const b = proj(u.x, u.bench ? BENCHY : 0, u.z); return {x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(b[1], ...ys) - Math.min(...ys)}; }
@@ -341,9 +344,9 @@ function fvRender(dt) {
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   useCtx(FV.C); const gl = G.gl, U = G.u; gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  const f = fig(FV.id); if (!f) { useCtx(G.main); return; }
+  const sk = skModel(FV.id), f = sk ? null : fig(FV.id); if (!f && !sk) { useCtx(G.main); return; }
   if (!FV.drag) FV.yaw += dt * .55;
-  const ht = f.top * f.scale * FIG_SCALE + .15, asp = w / h, fov = .52, tgt = [0, ht * .5, 0];
+  const ht = (sk ? SK_H : f.top * f.scale * FIG_SCALE) + .15, asp = w / h, fov = .52, tgt = [0, ht * .5, 0];
   const D = Math.max(ht * .54 / Math.tan(fov / 2), .62 / (Math.tan(fov / 2) * asp)), el = .16, eye = [0, tgt[1] + Math.sin(el) * D, Math.cos(el) * D];
   const t = 1 / Math.tan(fov / 2), n = .2, fa = 40, P = new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
   const z = vnorm(vsub(eye, tgt)), x = vnorm(vcross([0, 1, 0], z)), y = vcross(z, x), V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1]);
@@ -357,6 +360,7 @@ function fvRender(dt) {
   if (fst >= 3) { gl.uniform3fv(U.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(0, -.06, 0, 0, 0, 0, .56, .04, .56), {spec: .9, glow: .3, glowCol: [1, .82, .4]}); }
   gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .77, .72], null, fst), M4.trs(0, 0, 0, 0, 0, 0, 1.55, .15 / .122, 1.55), {spec: .55, glow: fst === 3 ? .1 : 0, glowCol: STARCOL[2]});
   const detT = fvDetail(FV.id); if (detT) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, detT); gl.uniform1i(U.uDet, 1); gl.activeTexture(gl.TEXTURE0); } gl.uniform1f(U.uDetK, detT ? .5 : 0);
+  if (sk) { gl.uniform1f(U.uDetK, 0); skViewer(FV.id, FV.yaw, {spec: .22, glow: fst === 3 ? .1 + .05 * Math.sin(R.t * 3) : 0, glowCol: [1, .85, .4]}); useCtx(G.main); return; }
   gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
   const sc = FIG_SCALE * f.scale, M = M4.mul(M4.trs(0, .15, 0, FV.yaw, 0, 0, sc, sc, sc), M4T(0, -f.base, 0));
   drawFigParts(f, M, figAnim({ph: 0, dead: false}, f), {spec: .22, glow: fst === 3 ? .1 + .05 * Math.sin(R.t * 3) : 0, glowCol: [1, .85, .4]});
