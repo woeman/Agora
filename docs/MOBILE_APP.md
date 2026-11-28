@@ -18,7 +18,19 @@ Agora is published to GitHub Pages and installed from Safari as a home-screen ap
 
 To check offline play, turn on Airplane Mode and launch it from the home screen.
 
-**Android (Chrome):** open the same address, then tap **⋮ → Install app** (or **Add to Home screen**).
+## Install on Android (Pixel and other phones, in Chrome)
+
+1. Open **https://woeman.github.io/Agora/** in Chrome.
+2. Tap **⤓ Install the app** on the title screen, then **Install**. Or use Chrome's **⋮** menu and choose **Install app** (or **Add to home screen**, then **Install**).
+3. Agora appears in the app drawer and on the home screen. It opens full-screen and plays offline.
+
+Chrome's own "Install" pop-up is decided by Chrome's usage heuristics, so it may not appear on the first visit. The title-screen button and the ⋮ menu always work. Haptics work on Android.
+
+The title-screen button is shown only when it can do something:
+- in Chrome and Edge, when the browser offers installation
+- in iPhone and iPad Safari, where it explains Share, then Add to Home Screen
+
+It hides once the game is installed or opened from the home screen.
 
 **Desktop (Chrome or Edge):** use the install icon in the address bar.
 

@@ -148,6 +148,26 @@ function pfUpdates() {
     setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
   }).catch(e => console.warn('Offline support unavailable:', e && e.message));
 }
+// "Install the app" on the title screen. Chrome and Edge (Android, desktop) hand over an install
+// prompt; we keep it (without suppressing Chrome's own banner) and show a button that opens it.
+// iPhone and iPad Safari have no prompt, so the button explains Share → Add to Home Screen.
+// Hidden once installed, inside the native shell, or when opened from the home screen.
+const INST = {evt: null};
+function pfInstall() {
+  const row = document.getElementById('instRow'), btn = document.getElementById('bInstall'), hint = document.getElementById('instHint');
+  if (!row || PF.native || PF.standalone || !/^https?:$/.test(location.protocol)) return;
+  const show = () => { row.hidden = false; };
+  addEventListener('beforeinstallprompt', e => { INST.evt = e; show(); });
+  addEventListener('appinstalled', () => { row.hidden = true; INST.evt = null; });
+  const iosSafari = PF.os === 'ios' && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  if (iosSafari) show();
+  btn.onclick = async () => {
+    if (INST.evt) { const e = INST.evt; INST.evt = null; try { await e.prompt(); const r = await e.userChoice; if (r && r.outcome === 'accepted') row.hidden = true; } catch (err) {} return; }
+    hint.hidden = !hint.hidden;
+    hint.textContent = iosSafari ? 'Tap the Share button, then “Add to Home Screen”. Agora then opens full-screen and plays offline.'
+      : 'Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.';
+  };
+}
 function pfOfferUpdate() {
   if (!UPD.ready || UPD.shown) return;
   if (S.mode === 'battle') { setTimeout(pfOfferUpdate, 4000); return; } // wait for the debate to end
@@ -160,5 +180,5 @@ function pfOfferUpdate() {
 }
 function pfInit() {
   pfForm(); addEventListener('resize', pfForm); addEventListener('orientationchange', () => setTimeout(() => { pfForm(); resize(); }, 120));
-  pfLifecycle(); pfNativeChrome(); pfUpdates();
+  pfLifecycle(); pfNativeChrome(); pfUpdates(); pfInstall();
 }
