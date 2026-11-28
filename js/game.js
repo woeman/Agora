@@ -351,7 +351,7 @@ function bloomed(dst, wt, draw, k, clear) {
 function drawPlanning(g) {
   const A = R.arena; const dragging = (IN.drag && IN.drag.moved) || (S.sel && S.sel.team === 0 && S.sel.ref && (S.mode === 'shop' || S.mode === 'intro')); g.globalCompositeOperation = 'lighter';
   for (const t of A.tiles) { if (t.r < 3) continue; const hov = IN.hoverTile && IN.hoverTile.loc === 'board' && IN.hoverTile.c === t.c && IN.hoverTile.r === t.r;
-    g.beginPath(); t.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(120,200,255,.28)' : dragging ? 'rgba(120,200,255,.07)' : 'rgba(120,200,255,.025)'; g.fill(); if (hov) { g.strokeStyle = 'rgba(160,220,255,.9)'; g.lineWidth = 1.5; g.stroke(); } }
+    g.beginPath(); t.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(120,200,255,.32)' : dragging ? `rgba(120,200,255,${PF.touch ? .13 + .05 * Math.sin(R.t * 4) : .07})` : 'rgba(120,200,255,.025)'; g.fill(); if (dragging && PF.touch && !hov) { g.strokeStyle = 'rgba(160,220,255,.35)'; g.lineWidth = 1; g.stroke(); } if (hov) { g.strokeStyle = 'rgba(160,220,255,.9)'; g.lineWidth = 1.5; g.stroke(); } }
   for (const b of A.bench) { const hov = IN.hoverTile && IN.hoverTile.loc === 'bench' && IN.hoverTile.c === b.i; if (!hov && !dragging) continue; g.beginPath(); b.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(255,220,150,.3)' : 'rgba(255,220,150,.06)'; g.fill(); }
   g.globalCompositeOperation = 'source-over';
 }

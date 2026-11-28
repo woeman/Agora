@@ -123,8 +123,10 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 @keyframes lbt{0%{transform:translateY(-100%)}14%,82%{transform:none}100%{transform:translateY(-100%)}}@keyframes lbb{0%{transform:translateY(100%)}14%,82%{transform:none}100%{transform:translateY(100%)}}
 #cutin .band{position:absolute;left:-8vw;right:-8vw;top:50%;height:min(40vh,380px);margin-top:calc(min(40vh,380px) / -2);transform:skewY(-5deg);overflow:hidden;border-block:3px solid var(--fc);box-shadow:0 0 60px color-mix(in srgb,var(--fc) 50%,transparent);animation:band 1.25s cubic-bezier(.2,.8,.2,1) both;background:#0a080c}
 @keyframes band{0%{clip-path:inset(0 100% 0 0)}13%{clip-path:inset(0 0 0 0)}84%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 100%);opacity:.6}}
-#cutin .art{position:absolute;inset:-12% -4%;background-size:cover;transform:skewY(5deg);animation:kb 1.25s linear both}
-@keyframes kb{from{transform:skewY(5deg) scale(1.12) translateX(-2.5%)}to{transform:skewY(5deg) scale(1.2) translateX(2.5%)}}
+#cutin .art,#cutin .artbg{position:absolute;inset:-12% -4%;background-repeat:no-repeat;transform:skewY(5deg)}
+#cutin .artbg{background-size:cover;background-position:center;filter:blur(22px) brightness(.45) saturate(1.2);inset:-20% -6%}
+#cutin .art{animation:kb 1.25s linear both;-webkit-mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent),linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 11%,#000 89%,transparent),linear-gradient(transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+@keyframes kb{from{transform:skewY(5deg) scale(1)}to{transform:skewY(5deg) scale(1.05)}}
 #cutin .band::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,4,8,.92) 0%,rgba(6,4,8,.45) 42%,rgba(6,4,8,0) 70%);z-index:1}
 #cutin .band::after{content:'';position:absolute;top:0;bottom:0;width:30%;left:-30%;background:linear-gradient(90deg,transparent,rgba(255,250,235,.45),transparent);z-index:2;animation:sweep 1.25s ease-out both}
 @keyframes sweep{0%,10%{left:-30%}60%,100%{left:120%}}
@@ -306,11 +308,11 @@ body.mob .ctl{display:flex;gap:8px;margin-top:8px;align-items:center}body.mob .c
 #mscrim{position:fixed;inset:0;z-index:12;background:rgba(3,2,5,.45)}body.mob #mscrim.show{display:block}
 body.mob #ubar{bottom:calc(var(--dockh) + var(--sab) + 6px)}
 /* debate: the battlefield is the screen */
-body.mob.m-battle #traits h3{display:none}#ubar .emb{width:14px!important;height:14px!important;vertical-align:-2px}body.mob .ubar img.emb{border:0}
+body.mob.m-battle #traits h3,body.mob.m-battle #traits .tr .tt,body.mob.m-battle #traits .tr .pp{display:none!important}body.mob.m-battle #traits .tr{display:flex;grid-template-columns:none;padding:0;border:0}body.mob #banner{background:radial-gradient(ellipse at center,rgba(5,4,8,.9),rgba(5,4,8,.98))}#ubar .emb{width:14px!important;height:14px!important;vertical-align:-2px}body.mob .ubar img.emb{border:0}
 body.mob.m-battle #traits{display:flex;position:fixed;bottom:auto;top:calc(46px + var(--sat));left:calc(6px + var(--sal));right:auto;width:auto;height:auto;max-height:none;padding:4px 6px;background:rgba(8,6,12,.6);flex-direction:row;gap:6px;border-radius:var(--r1)}body.mob.m-battle #traits .tr{display:flex}body.mob.m-battle #traits .ent{display:none}
 body.mob #hud{top:calc(46px + var(--sat));left:auto;right:calc(8px + var(--sar));transform:none;gap:8px;font-size:12px}
 body.mob #subs{bottom:calc(10px + var(--sab));width:calc(100vw - 16px)}body.mob .sub{grid-template-columns:32px 1fr;padding:5px 8px}body.mob .sub img{width:32px;height:42px}body.mob .sub .ln{font-size:16px}
-body.mob #cutin .who{font-size:30px}body.mob #ascend .anm{font-size:30px}body.mob #ascend{top:24%;width:92vw}
+body.mob #cutin .who{font-size:30px}body.mob.land #cutin .band{height:62vh;margin-top:-31vh}body.mob.land #cutin .lb{height:7vh}body.mob.land #cutin .who{font-size:24px}body.mob.land #cutin .abn{font-size:17px}body.mob.land #cutin .ln{font-size:14px;margin-top:5px}body.mob.land #cutin .fac{font-size:11px}body:is(.mob,.tab).port #cutin .txt,body:is(.mob,.tab).port #cutin.rival .txt{left:5vw;right:5vw;top:calc(50% + min(20vh,190px) + 18px);transform:none;max-width:none;text-align:center;animation-name:txup;padding:12px 14px 14px;background:radial-gradient(ellipse at 50% 40%,rgba(6,4,8,.92),rgba(6,4,8,.75) 60%,transparent 75%)}body:is(.mob,.tab).port #cutin .ln{max-width:none;margin:8px auto 0}body:is(.mob,.tab).port #cutin .band::before{background:linear-gradient(0deg,rgba(6,4,8,.55),rgba(6,4,8,0) 35%)}@keyframes txup{0%,8%{opacity:0;transform:translateY(18px)}22%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}body.mob #ascend .anm{font-size:30px}body.mob #ascend{top:24%;width:92vw}
 /* the motion phase: a full-screen card with the two sides as the choice */
 body.mob #banner{padding:calc(16px + var(--sat)) 14px calc(16px + var(--sab))}body.mob #banner .bi{max-height:100%;overflow:auto}body.mob #banner h1{font-size:30px}body.mob #banner .cols span{font-size:14px}
 .bsides{display:none}body.touch .bsides{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
@@ -359,7 +361,7 @@ body.rm #arenacard{transition:opacity .2s}
 <div id="hud"></div>
 <div id="vs"></div>
 <div id="subs"></div>
-<div id="cutin"><div class="lb t"></div><div class="lb b"></div><div class="band"><div class="art"></div></div><div class="txt"><div class="fac"></div><div class="who"></div><div class="abn"></div><div class="ln"></div></div></div>
+<div id="cutin"><div class="lb t"></div><div class="lb b"></div><div class="band"><div class="artbg"></div><div class="art"></div></div><div class="txt"><div class="fac"></div><div class="who"></div><div class="abn"></div><div class="ln"></div></div></div>
 <div id="banner"></div>
 <div id="result"></div>
 <div id="title"><div id="slides"></div><div class="tc">

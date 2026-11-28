@@ -12,6 +12,8 @@
 // Active when body.mob (phone) or body.tab (tablet); desktop is untouched.
 // =====================================================================
 const MOB = {sheet: 'shop', on: false, lpFired: false};
+const PHONE_SHOP = [[-3.55, 0, -3.15], [3.55, 0, -3.15], [-3.95, -.6, 4.55], [3.95, -.6, 4.55], [-3, 1.25, -3], [3, 1.25, -3]];
+const PHONE_BATTLE = [[-3.55, 0, -3.2], [3.55, 0, -3.2], [-3.65, 0, 3.05], [3.65, 0, 3.05], [-3, 1.45, -3], [3, 1.45, -3]];
 const mobOn = () => PF.form !== 'desktop';
 const phone = () => PF.form === 'phone';
 function mobInit() {
@@ -125,7 +127,9 @@ function mobLayout() {
   else if (phone()) { if (battle) Bt = H - 74; else { const dk = $('dock').getBoundingClientRect(); Bt = dk.top - 4; const sh = MOB.sheet && $(MOB.sheet); if (sh && MOB.sheet === 'shop') Bt = sh.getBoundingClientRect().top - 2; if (S.sel) Bt = Math.min(Bt, $('ubar').getBoundingClientRect().top - 2 || Bt); } }
   else { // tablet: the desktop panels stay, but the crowd and the unit bar sit at the bottom
     if (!battle) { Bt = $('shop').getBoundingClientRect().top - 6; } else Bt = H - 90; }
-  return fitBox(battle ? BATTLEBOX : SHOPBOX, {x: L, y: T, w: Math.max(100, Rr - L), h: Math.max(100, Bt - T)});
+  // phones crop the decorative border and, in a debate, the bench: the champions get the pixels
+  const box = phone() ? (battle ? PHONE_BATTLE : PHONE_SHOP) : battle ? BATTLEBOX : SHOPBOX;
+  return fitBox(box, {x: L, y: T, w: Math.max(100, Rr - L), h: Math.max(100, Bt - T)});
 }
 (function hook() {
   // wrap a few shared functions; on desktop they behave exactly as before

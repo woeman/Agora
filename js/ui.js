@@ -144,13 +144,39 @@ function speak(u, st) {
 }
 function wantCut(u) { const cf = CINE[CFG.cinematics] || CINE.normal; if (!cf.max || RM || u.cutDone || u.lastWords) return false; if (B.t - B.lastCut < cf.gap || B.cutsUsed >= cf.max) return false;
   const ok = u.team === 0 ? (u.d.c >= 4 || u.star >= 2) : (u.d.c >= 5 || u.star >= 3); if (ok) { u.cutDone = true; B.cutsUsed++; B.lastCut = B.t; } return ok; }
+// Place the splash so the face box (ART_FACE) is whole inside the slanted band, on the side away from the
+// text, at about 60% of the band's height; the rest of the painting fills out from there. Where the
+// painting runs out, a blurred, darkened copy fills the gap and the edges feather into it.
+function cutinArt(el, id, rival) {
+  const art = el.querySelector('.art'), bg = el.querySelector('.artbg'), url = `url(${splashURL(id)})`, m = ART_META[id] || {w: 1440, h: 810, fx: .5, fy: .25};
+  const f = ART_FACE[id] || [m.fx - .12, Math.max(0, m.fy - .14), m.fx + .12, m.fy + .14];
+  const vw = innerWidth, vh = innerHeight, Hb = el.querySelector('.band').offsetHeight || Math.min(.4 * vh, 380), Wb = vw * 1.16, bandL = -.08 * vw, bandT = vh / 2 - Hb / 2;
+  const artL = bandL - .04 * Wb, artT = bandT - .12 * Hb, artW = Wb * 1.08, artH = Hb * 1.24, tan = Math.tan(5 * Math.PI / 180);
+  const fw = (f[2] - f[0]) * m.w, fh = (f[3] - f[1]) * m.h, narrow = vh > vw && vw < 1100; // portrait phone: text sits under the band, face centred
+  // scale: face takes ~60% of the band height, never wider than a third of the screen (half on a phone)
+  // and grow it (up to a face of 80% of the band) until the painting spans most of the band's width
+  let k = Math.min(Math.max(.6 * Hb / fh, .8 * artW / m.w), .8 * Hb / fh, (narrow ? .62 : .36) * vw / fw);
+  const iw = m.w * k, ih = m.h * k, fcx = (f[0] + f[2]) / 2 * m.w * k, fcy = (f[1] + f[3]) / 2 * m.h * k;
+  const tx = (narrow ? (rival ? .47 : .53) : rival ? .3 : .7) * vw, ty = vh / 2 - (tx - vw / 2) * tan + .03 * Hb;
+  const bandTopAt = x => bandT - (x - vw / 2) * tan, pad = .05 * Hb;
+  let ox = tx - fcx - artL, oy = ty - fcy - artT; // image origin in art-box coordinates
+  // fill the box where the image is big enough, as long as the face stays whole inside the band
+  const faceOK = (ox2, oy2) => { const x0 = artL + ox2 + f[0] * iw, x1 = artL + ox2 + f[2] * iw, y0 = artT + oy2 + f[1] * ih, y1 = artT + oy2 + f[3] * ih;
+    return x0 > 0 && x1 < vw && y0 > Math.max(bandTopAt(x0), bandTopAt(x1)) + pad && y1 < Math.min(bandTopAt(x0), bandTopAt(x1)) + Hb - pad; };
+  if (iw >= artW) { const c = Math.min(0, Math.max(artW - iw, ox)); if (faceOK(c, oy)) ox = c; }
+  if (ih >= artH) { const c = Math.min(0, Math.max(artH - ih, oy)); if (faceOK(ox, c)) oy = c; }
+  const sz = `${iw.toFixed(1)}px ${ih.toFixed(1)}px`, pos = `${ox.toFixed(1)}px ${oy.toFixed(1)}px`;
+  Object.assign(art.style, {backgroundImage: url, backgroundSize: sz, backgroundPosition: pos, webkitMaskSize: sz, maskSize: sz, webkitMaskPosition: pos, maskPosition: pos,
+    transformOrigin: `${(ox + fcx).toFixed(0)}px ${(oy + fcy).toFixed(0)}px`});
+  bg.style.backgroundImage = url;
+}
 function cutin(u) { if (u && u.d && u.d.c >= 5) hapt('legendary');
   const el = $('cutin'), d = u.d, F = FACTIONS[d.f], meta = ART_META[d.id]; const st = B.motion.st[d.id];
   el.style.setProperty('--fc', F.col); el.classList.toggle('rival', u.team === 1);
-  el.querySelector('.art').style.backgroundImage = `url(${splashURL(d.id)})`; el.querySelector('.art').style.backgroundPosition = `${Math.round(meta.fx * 100)}% ${Math.round(meta.fy * 100)}%`;
+  
   el.querySelector('.who').textContent = d.name; el.querySelector('.abn').textContent = d.ab; el.querySelector('.ln').textContent = st ? st[1] : d.idea;
   el.querySelector('.fac').innerHTML = `${emb(d.f, 18)} ${esc(F.name)}${u.team ? ' · rival' : ''}`;
-  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); sfx('cutin', d.f); setTimeout(() => el.classList.remove('on'), 1250);
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); cutinArt(el, d.id, u.team === 1); sfx('cutin', d.f); clearTimeout(cutin.h); cutin.h = setTimeout(() => el.classList.remove('on'), 1250);
 }
 function preloadSplash(m) { imgAsync('sp_' + m.art, splashURL(m.art)); }
 function preloadCuts() { for (const u of B.units) if (u.d.c >= 4 || u.star >= 2) { const i = new Image(); i.src = splashURL(u.id); } }
