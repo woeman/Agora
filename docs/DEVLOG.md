@@ -6,11 +6,12 @@ Read this first when you resume. The newest entry is at the top.
 
 - **Working copy:** `/mnt/project-files/agora/game`, a git repo. The untouched original is in `/mnt/project-files/agora/original`, and commit `506ecc2` is the same original as a checkpoint.
 - **Serve it:** `cd game && python3 -m http.server 8123`.
-- **Check everything:** run `node tools/test.js`, which should report 32 passed.
+- **Check everything:** run `node tools/test.js`, which should report 35 passed.
 - **Balance:** `node tools/balance.js --battles 3000 --seed 7 --out docs/balance`.
 - **Parity:** with the server running, `NODE_PATH=$(npm root -g) node tools/browser-parity.js`. Expect 12/12.
 - **After adding art:** run `node tools/gen-manifest.js`.
 - **Single-file build:** `node tools/build-single.js` writes `../AGORA_Sixty_Minds.html`, about 25 MB, and it runs from file://. Images go through `assetURL()` in util.js, and JSON goes through a `fetch` shim. Rebuild it after every change.
+- **Installable web app:** `node tools/build-web.js www` writes the PWA (game files, `sw.js`, `version.json`). Pushing `main` to GitHub publishes it via `.github/workflows/pages.yml`. See `docs/MOBILE_APP.md` for install and update steps.
 
 ## Rules that must not break
 
@@ -19,6 +20,71 @@ Read this first when you resume. The newest entry is at the top.
 3. **No invented quotations attributed to real people.** Rival lines are fiction and are labelled so on screen. Epithets are titles. Entanglement notes are factual and dated.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
+
+## 2026-11-28 — Mobile milestone (Phase II, cross-platform): handoff
+
+Will is pausing until next week. The milestone is at a stable stopping point. The game is installable as a home-screen app, works offline, and updates itself when a new build is published.
+
+**Done**
+- `js/platform.js` handles everything platform-specific:
+  - form factor (phone, tablet, desktop) and orientation
+  - automatic quality with manual presets, plus dynamic resolution and a 30/60 fps cap
+  - WebGL context-loss recovery
+  - lifecycle: background, lock and calls pause the simulation, audio and drawing, and the game saves
+  - haptics, via Capacitor or `navigator.vibrate`
+  - a durable storage mirror, via Capacitor Preferences or `storage.persist`
+  - service-worker updates
+- `js/mobile.js` is the phone and tablet interface:
+  - a phase strip, plus a dock with Schools, Motion, Recruit and Debate
+  - bottom sheets with grab handles
+  - a unit bar with Inspect, bench/floor and hold-to-sell
+  - tap to select, tap to place, and long-press to inspect
+  - a camera fit per orientation
+- Requests from Will during the milestone:
+  - Aye/Nay markers on figures and shop cards, and "Yours" ribbons in the shop
+  - "Nay" replaces "No" in the interface; saves still use `'N'`
+  - a shop lock (L key or button, kept in saves)
+  - school rosters on hover or tap
+  - champion names by side in the left panel
+  - relevant-thinker shop odds ×1.5 (see `tools/shop-odds.js`)
+  - smaller figures and arena ambience
+  - ability splashes framed on each face (`ART_FACE` in `meta.js`, `cutinArt()` in `ui.js`)
+- Performance:
+  - bloom about 2.5× cheaper, and skipped when nothing glows
+  - decoded audio halved by converting samples to mono, with 32 kHz contexts on phones
+  - figures pre-built only when idle
+- Offline and installable:
+  - local OFL fonts in `fonts/`
+  - `manifest.webmanifest` and icons in `icons/` (regenerate with `tools/icon.html`)
+  - `tools/build-web.js` and `tools/sw-template.js`: a versioned cache, delta updates, and a "Restart to update" prompt that never appears mid-debate
+  - `.github/workflows/pages.yml`
+- The single file now embeds the fonts too.
+
+**Verified here** (headless Chromium with SwiftShader, on emulated device profiles)
+- 35/35 tests pass, and the parity check gives 12/12 identical battles.
+- Touch flow works on iPhone 13, iPhone SE, iPhone 13 landscape and iPad Mini profiles: choose a side, buy, tap-select, tap-place, debate. There is no horizontal scroll and there are no console errors.
+- All 60 ability splashes were screenshotted on desktop, upright phone, sideways phone and upright iPad, and the face is whole in each.
+- PWA:
+  - installs and caches 243 files
+  - launches offline with fonts and art
+  - a published update triggers the prompt, the restart loads the new build, the old cache is deleted, and the save is kept
+
+**Not verified**
+- No real iPhone, Android phone or tablet has been tested. Nor has Safari/WebKit: Playwright here only has Chromium.
+- Frame rates on real GPUs are unmeasured. SwiftShader numbers only show where the JS time goes.
+- Haptics and the Capacitor plugins have not been run.
+
+**Known issues and next steps**
+1. On a sideways phone, tap-to-place didn't move the champion in the test run. The target tile may be under the side rail. Investigate with `scratchpad/mob2.js land`-style checks.
+2. Capacitor native wrapper, not started (details in `docs/MOBILE_APP.md`):
+   - `package.json`, `capacitor.config` with `webDir 'www'`, and `cap add ios android`
+   - icons and splash screens
+   - Xcode and Android build guides
+   - store privacy answers: no data collected
+3. Still owed from the brief:
+   - a mobile performance and compatibility report with real-device numbers
+   - long-session memory checks on hardware
+4. The strategy-depth work (star scaling, economy, post-battle report) moves after mobile; see ROADMAP.
 
 ## 2026-11-27 — Phase I complete
 

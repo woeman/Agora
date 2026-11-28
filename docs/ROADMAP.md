@@ -15,7 +15,11 @@ Each phase ends playable, tested (`tools/test.js` plus a browser smoke test) and
 
 See PHASE1_REPORT.md.
 
-## Phase II: Depth of play (recommended next milestone)
+## Phase II: Cross-platform mobile 🚧 (in progress, see DEVLOG 2026-11-28 and MOBILE_APP.md)
+
+Installable offline web app, phone and tablet interface, touch controls, performance work. Native Capacitor builds for the App Store and Play Store are the remaining part.
+
+## Phase IIb: Depth of play (after mobile)
 
 1. **Economy and star scaling.**
    - Fix the weak ★★ found by the simulator: retune `STARMUL`/`ABMUL` so that one ★★ reliably beats two ★ copies, aiming for about 65–75%.

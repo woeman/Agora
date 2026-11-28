@@ -1,8 +1,10 @@
 # AGORA: Sixty Minds — The War of Ideas
 
-A tactical auto-battler of philosophers. You recruit thinkers, place them on a 7×6 floor and argue a motion, Aye or No, against a rival school. This repository holds the Phase I vertical slice of "a playable mythology of human thought".
+A tactical auto-battler of philosophers. You recruit thinkers, place them on a 7×6 floor and argue a motion, Aye or Nay, against a rival school. This repository holds the Phase I vertical slice of "a playable mythology of human thought".
 
 ## Launch
+
+**On a phone:** open **https://woeman.github.io/Agora/** in Safari, then tap Share and Add to Home Screen. It plays offline and updates itself when a new build is published. See [docs/MOBILE_APP.md](docs/MOBILE_APP.md).
 
 **Easiest:** double-click `AGORA_Sixty_Minds.html`. It is one self-contained file (about 25 MB) with every script, image and sound embedded, and it needs no server. Build it from this source with `node tools/build-single.js`.
 
@@ -20,9 +22,9 @@ Any static server works, for example `npx serve .` or `php -S localhost:8123`. O
 
 **Requirements**
 
-- A current desktop browser: Chrome, Edge, Firefox or Safari 16+.
+- A current browser: Chrome, Edge, Firefox or Safari 16+, on desktop, phone or tablet.
 - WebGL is optional. Without it, the figurines fall back to painted tokens.
-- Fonts come from Google Fonts. Offline, Georgia is used instead.
+- Fonts are bundled in `fonts/` (SIL Open Font License), so it looks the same offline.
 
 ## Controls
 

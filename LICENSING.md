@@ -6,7 +6,7 @@ Phase I adds no third-party code libraries. There are no npm runtime dependencie
 
 ## Fonts
 
-Cinzel and Cormorant Garamond are loaded from Google Fonts. Both are under the SIL Open Font License 1.1. They are not bundled. To ship offline, download them and serve them locally, keeping the OFL text.
+Cinzel and Cormorant Garamond are bundled in `fonts/` (latin and latin-ext subsets, from Google Fonts) so the game works offline. Both are under the SIL Open Font License 1.1; the licence texts with their copyright lines are `fonts/OFL-Cinzel.txt` and `fonts/OFL-CormorantGaramond.txt`, and ship with every build.
 
 ## Audio
 

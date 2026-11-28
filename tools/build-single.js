@@ -3,7 +3,7 @@
 //   node tools/build-single.js [out.html]     (default: ../AGORA_Sixty_Minds.html)
 // Every script is inlined in load order; every image, the audio samples and the JSON data files are
 // embedded. Images are looked up through assetURL() (js/util.js); JSON through a fetch() shim.
-// Only the Google Fonts link stays external: offline, the game falls back to Georgia.
+// The fonts (fonts/, OFL) are embedded too, so it looks the same offline.
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -28,6 +28,12 @@ let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 let n = 0;
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => { n++; const code = fs.readFileSync(path.join(ROOT, src), 'utf8').replace(/<\/script/gi, '<\\/script'); return `<script>/* ${src} */\n${code}\n</script>`; });
 html = html.replace(/<script>/, shim + '\n<script>'); // before the first game script
+// local fonts: inline the stylesheet with each font as a data URI, so the single file looks right offline
+html = html.replace(/<link rel="stylesheet" href="fonts\/fonts\.css">/, () => {
+  const css = fs.readFileSync(path.join(ROOT, 'fonts/fonts.css'), 'utf8').replace(/url\(([^)]+\.woff2)\)/g, (m, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, 'fonts', f)).toString('base64')})`);
+  return `<style>${css}</style>`; });
+html = html.replace(/<link rel="manifest"[^>]*>\n?/, ''); // the installable app is the web build (tools/build-web.js)
+html = html.replace(/(<link rel="(?:apple-touch-icon|icon)"[^>]*href=")(icons\/[^"]+)"/g, (m, a, f) => a + `data:image/png;base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}"`);
 // any remaining relative url(...) in the stylesheet
 html = html.replace(/url\((['"]?)((?:art|assets)\/[^)'"]+)\1\)/g, (m, q, p) => emb[p] ? `url(${emb[p]})` : m);
 fs.writeFileSync(out, html);

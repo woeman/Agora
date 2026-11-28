@@ -127,7 +127,38 @@ function pfNativeChrome() {
   const SB = capPlugin('StatusBar'); if (SB) { try { SB.setStyle({style: 'DARK'}); SB.setOverlaysWebView && SB.setOverlaysWebView({overlay: true}); } catch (e) {} }
   const SS = capPlugin('SplashScreen'); if (SS) setTimeout(() => { try { SS.hide(); } catch (e) {} }, 300);
 }
+// --------------------------------------------------------------- installed web app (PWA)
+// When served over http(s) (not file://, not inside the native shell) the service worker stores the
+// whole game for offline play. When a newer build is published it downloads in the background and
+// waits; the game then offers "Restart to update" at a calm moment (never mid-debate). Saves live
+// in localStorage, which updates do not touch.
+const UPD = {reg: null, ready: false, shown: false};
+function pfUpdates() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || PF.native || /[?&]nosw\b/.test(location.search)) return;
+  if (location.hostname === 'localhost' && !/[?&]sw\b/.test(location.search)) return; // local development: no caching unless asked (?sw)
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (UPD.asked && !reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.register('./sw.js').then(reg => {
+    UPD.reg = reg;
+    const watch = w => { if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { UPD.ready = true; pfOfferUpdate(); } }); };
+    if (reg.waiting && navigator.serviceWorker.controller) { UPD.ready = true; pfOfferUpdate(); }
+    watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing));
+    // look for a new build when the app comes back to the front, and every half hour while open
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(e => console.warn('Offline support unavailable:', e && e.message));
+}
+function pfOfferUpdate() {
+  if (!UPD.ready || UPD.shown) return;
+  if (S.mode === 'battle') { setTimeout(pfOfferUpdate, 4000); return; } // wait for the debate to end
+  UPD.shown = true;
+  const t = document.createElement('div'); t.id = 'updt';
+  t.innerHTML = '<span>A new version of Agora is ready.</span><button type="button" class="pri" id="bUpd">Restart to update</button><button type="button" id="bUpdLater">Later</button>';
+  document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('show'));
+  document.getElementById('bUpd').onclick = () => { if (S.mode === 'shop' || S.mode === 'intro') saveRun(); UPD.asked = true; const w = UPD.reg && UPD.reg.waiting; if (w) w.postMessage('skip-waiting'); else location.reload(); };
+  document.getElementById('bUpdLater').onclick = () => t.classList.remove('show');
+}
 function pfInit() {
   pfForm(); addEventListener('resize', pfForm); addEventListener('orientationchange', () => setTimeout(() => { pfForm(); resize(); }, 120));
-  pfLifecycle(); pfNativeChrome();
+  pfLifecycle(); pfNativeChrome(); pfUpdates();
 }
