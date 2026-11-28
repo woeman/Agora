@@ -24,6 +24,8 @@ for (const d of CH) {
   add({id: `champ.${d.id}.splash`, category: 'champion', path: `art/s/${d.id}.webp`, size: 'varies (about 1000-1440 px wide)', format: 'webp', alpha: false, use: 'Cut-ins, Codex, Folio; focal point in ART_META', priority: 'existing'});
   add({id: `champ.${d.id}.head`, category: 'champion', path: `art/h/${d.id}.webp`, size: [384, 384], aspect: '1:1', format: 'webp', alpha: true, use: 'Texture for the WebGL figurine head (heads.json holds the UV fit)', priority: 'existing'});
 }
+// rigged, animated 3D models (tools/meshy.js, tools/glb-pack.js); only listed once made, the figurine is the fallback
+for (const d of CH) if (exists(`art/m/${d.id}.agm`)) add({id: `champ.${d.id}.model`, category: 'champion', path: `art/m/${d.id}.agm`, texture: `art/m/${d.id}.webp`, format: 'agm1', use: 'Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine', priority: 'P1'});
 for (const f of fs.readdirSync(path.join(ROOT, 'art/f'))) add({id: `floor.${f.replace(/\.webp$/, '')}`, category: 'board', path: `art/f/${f}`, format: 'webp', alpha: false, use: 'Floor and bench textures', priority: 'existing'});
 // ---- planned: arenas (three parallax layers each)
 const LAYER = {

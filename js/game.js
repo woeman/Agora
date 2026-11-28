@@ -218,7 +218,7 @@ function animUnits(dt, sdt) {
     else { const tx = u.bench ? benchX(u.ref ? u.ref.c : u.c) : cellX(u.c), tz = u.bench ? BENCHZ : cellZ(u.r); if (!simOwned) { u.x = lerp(u.x, tx, Math.min(1, dt * 14)); u.z = lerp(u.z, tz, Math.min(1, dt * 14)); } u.fy = lerp(u.fy || 0, baseY, Math.min(1, dt * 12)); }
     u.lev = Math.max(0, (u.lev || 0) - sdt); u.float3 = lerp(u.float3 || 0, u.lev > 0 ? .32 + Math.sin(R.t * 3 + u.ph) * .05 : 0, Math.min(1, dt * 6));
     u.lunge = Math.max(0, u.lunge - sdt * 4); u.rec = Math.max(0, u.rec - sdt * 6); u.flash = Math.max(0, u.flash - dt * 4.5); u.sq = Math.max(0, (u.sq || 0) - sdt * 5);
-    if (u.dead) { if (u.dieT != null && u.dieT < 1) { u.dieT += sdt * 1.25; if (rnd() < .8) { const [x, y, z] = wpos(u, rr(.2, 1.1)); part({x: x + rr(-.35, .35), y, z: z - .2, vy: rr(.6, 1.6), vx: rr(-.3, .3), life: rr(.6, 1.1), col: rnd() < .5 ? FACTIONS[u.d.f].col : '#ffc070', k: 'ember', s: rr(.025, .05), ph: rnd() * 6}); } } continue; }
+    if (u.dead) { if (u.dieT != null && u.dieT < 1) { u.dieT += sdt * (typeof skModel === 'function' && skModel(u.id, G.main) ? .45 : 1.25); if (rnd() < .8) { const [x, y, z] = wpos(u, rr(.2, 1.1)); part({x: x + rr(-.35, .35), y, z: z - .2, vy: rr(.6, 1.6), vx: rr(-.3, .3), life: rr(.6, 1.1), col: rnd() < .5 ? FACTIONS[u.d.f].col : '#ffc070', k: 'ember', s: rr(.025, .05), ph: rnd() * 6}); } } continue; }
     // turn a little toward the target, as a sculpture would
     const tg = u.target && !u.target.dead && S.mode === 'battle' ? u.target : null; let want = S.mode === 'battle' ? 0 : clamp(-u.x * .05, -.25, .25);
     if (tg) { let a = Math.atan2(tg.x - u.x, tg.z - u.z); if (Math.abs(a) > FACE_LIM) a = Math.sign(Math.abs(u.yaw || 0) > .2 ? u.yaw : (tg.x - u.x) || 1) * FACE_LIM; want = a; }

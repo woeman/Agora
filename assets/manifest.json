@@ -1,7 +1,7 @@
 {
  "format": "agora-asset-manifest",
  "version": 1,
- "generated": "2026-11-27",
+ "generated": "2026-11-28",
  "note": "status \"present\" = file exists and is used; \"planned\" = specified in docs/ART_ASSET_BRIEF.md, not yet made. The game never requests planned files unless ASSET_PROBE is on.",
  "assets": [
   {
@@ -3183,6 +3183,26 @@
     384,
     384
    ]
+  },
+  {
+   "status": "present",
+   "id": "champ.socrates.model",
+   "category": "champion",
+   "path": "art/m/socrates.agm",
+   "texture": "art/m/socrates.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
+  },
+  {
+   "status": "present",
+   "id": "champ.marcus.model",
+   "category": "champion",
+   "path": "art/m/marcus.agm",
+   "texture": "art/m/marcus.webp",
+   "format": "agm1",
+   "use": "Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine",
+   "priority": "P1"
   },
   {
    "status": "present",
