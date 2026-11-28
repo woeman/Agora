@@ -514,6 +514,7 @@ const MOTM = {}; MOTIONS.forEach(m => MOTM[m.id] = m);
 const LIMIT = [3, 3, 4, 4, 5, 5, 6, 6, 7, 8];
 const ODDS = [[75,22,3,0,0],[60,30,9,1,0],[45,34,17,4,0],[34,34,22,9,1],[24,30,28,15,3],[18,26,30,20,6],[14,22,30,24,10],[10,18,28,28,16],[8,15,25,30,22],[6,12,24,32,26]];
 const POOL = {1:22, 2:18, 3:14, 4:11, 5:9};
-const STARMUL = [1, 1.8, 3.24], ABMUL = [1, 1.6, 2.6];
+// Star scaling, retuned 2026-11-28: at 1.8× a ★★ lost to two ★ copies for 24 of 60 champions. At 2× (and 3.9× for ★★★) it wins 78% in duels and 67% in classic.
+const STARMUL = [1, 2, 3.9], ABMUL = [1, 1.6, 2.6];
 // rival strength target per debate in "cost units" (cost × 3^(star−1))
 const RIVALPOW = [3, 4.6, 7, 9.6, 12.8, 16.5, 20.5, 25, 30, 36];
