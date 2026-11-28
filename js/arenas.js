@@ -230,7 +230,7 @@ function paintedAmb(g, A, px, py) {
     else if (mode === 'sun') k = .6 + .14 * Math.sin(t * .6 + p.ph);
     else if (mode === 'storm') k = .15 + .1 * Math.sin(t * .7 + p.ph) + (F ? F.flash * 1.4 : 0);
     else k = .5 + .22 * Math.sin(t * .9 + p.ph);
-    k *= (.45 + p.k * .55) * (p.warm ? heat : 1); const s = p.r * (3.2 + k * 1.6);
+    k *= (.45 + p.k * .55) * (p.warm ? heat : 1); const s = Math.min(p.r * (3.2 + k * 1.6), Math.max(W, H) * .09);
     g.globalAlpha = clamp(k * (mode === 'sun' ? .2 : .34), 0, 1); g.drawImage(glowSpr(p.col), p.x + px - s, p.y + py - s, s * 2, s * 2);
   }
   g.globalAlpha = 1;

@@ -319,6 +319,7 @@ function drawBars(g, u) {
 
 // ---------------------------------------------------------------- render
 function render() {
+  if (typeof titleRender === 'function' && titleRender()) return; // the title is its own scene; the board behind it is not drawn
   const g = R.ctx, t = R.ctx2, dpr = R.dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#050407'; g.fillRect(0, 0, R.W, R.H);
   t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, R.cv2.width, R.cv2.height);
   const A = R.arena; if (!A) { if (G.ok) G.gl.clear(G.gl.COLOR_BUFFER_BIT); return; }

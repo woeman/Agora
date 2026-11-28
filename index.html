@@ -169,19 +169,52 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 .rc .row{display:flex;gap:8px;flex-wrap:wrap}.rc .row button+button{background:rgba(255,255,255,.05);color:var(--ink);border-color:var(--line)}
 .rec{width:100%;border-collapse:collapse;margin-top:10px}.rec td{padding:7px 6px;border-top:1px solid rgba(255,255,255,.08);vertical-align:top;font-size:15px}.rec td:first-child{font:700 13px 'Cinzel',serif;color:var(--gold);width:36px}
 .rec small{display:block;color:var(--dim);font-size:14px}.rec tr.won td:first-child{color:var(--aye)}.rec tr.lost td:first-child{color:#ff9aa4}
-/* title */
-#title{position:fixed;inset:0;z-index:50;display:none;background:#050407}
+/* title: the agora at dusk (js/title.js) */
+#title{position:fixed;inset:0;z-index:50;display:none;background:#0a0608;overflow:hidden}
 #title.show{display:block}
-#slides,.sl{position:absolute;inset:0}.sl{background-size:cover;opacity:0;transition:opacity 2.2s ease}.sl.on{opacity:1;animation:kenb 14s linear both}
-@keyframes kenb{from{transform:scale(1.04)}to{transform:scale(1.14) translate(-1.5%,1%)}}
-#title::before{content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 50% 60%,rgba(5,4,8,.35),rgba(5,4,8,.9) 78%),linear-gradient(180deg,rgba(5,4,8,.3),rgba(5,4,8,.85))}
-.tc{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}
-.tc h1{font:900 clamp(64px,12vw,150px)/.9 'Cinzel',serif;margin:0;color:var(--gold2);text-shadow:0 0 50px rgba(226,183,102,.45),0 8px 30px rgba(0,0,0,.8)}
-.tc .tag{font:italic 600 clamp(20px,2.6vw,30px) 'Cormorant Garamond',serif;color:#f4ead8;max-width:720px;text-wrap:balance}
-.tc .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
-.tc button{min-height:50px;padding:10px 26px;border-radius:3px;font:700 17px 'Cinzel',serif;background:rgba(10,8,12,.6);border:1px solid var(--line)}
-.tc button.pri{background:linear-gradient(180deg,#e9c672,#b98a32);color:#1a1206;border-color:#f6dca0;box-shadow:0 0 30px rgba(226,183,102,.35)}
-.tc .how{max-width:640px;font-size:17px;color:#d8cdb8;margin-top:16px}.tc .fine{font-size:14px;color:var(--dim)}
+#tstage{position:absolute;inset:0}
+@media (hover:hover) and (pointer:fine){#tstage{animation:tdrift 38s ease-in-out infinite alternate}}
+@keyframes tdrift{from{transform:scale(1.0)}to{transform:scale(1.045) translateY(-.6%)}}
+#tbg{position:absolute;inset:0;background:#1a0e10 center/cover no-repeat;opacity:0;transition:opacity 1.6s ease}#title.lit #tbg{opacity:1}
+#tgl,#tfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tshade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(8,4,8,.62) 0%,rgba(8,4,8,.18) 30%,rgba(8,4,8,0) 48%,rgba(8,4,8,0) 80%,rgba(8,4,8,.7) 100%),radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)}
+.tc{will-change:transform;position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(14px,4vh,40px) 20px calc(16px + var(--sab,0px));box-sizing:border-box;pointer-events:none}
+.tc>*{pointer-events:auto}
+.tlogo{display:flex;flex-direction:column;align-items:center;gap:4px}
+.tc .lbl{font:600 clamp(11px,1.3vw,14px) 'Cinzel',serif;letter-spacing:.28em;color:#e9c98a;opacity:0;text-transform:uppercase}
+.tc h1{font:900 clamp(66px,12.5vw,168px)/.86 'Cinzel',serif;margin:0;letter-spacing:.04em;position:relative;isolation:isolate}
+.tc h1::before{content:'AGORA';position:absolute;inset:0;z-index:-1;color:transparent;letter-spacing:.04em;text-shadow:0 6px 22px rgba(0,0,0,.8),0 0 40px rgba(255,170,80,.35);opacity:0;transition:opacity 1.2s .6s}#title.lit h1::before{opacity:1}
+.tc h1 span{display:inline-block;background:linear-gradient(176deg,#fff6dc 0%,#f6d58e 28%,#c8913e 52%,#f4cf80 70%,#8a5a22 100%);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;transform:translateY(.35em) scale(.92);filter:blur(6px)}
+.tc h1::after{content:'AGORA';position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,250,235,.95) 50%,transparent 62%) -160% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.04em;opacity:0;pointer-events:none}
+#title.lit h1 span{animation:tletter 1.25s cubic-bezier(.2,.75,.2,1) forwards}
+#title.lit h1 span:nth-child(2){animation-delay:.12s}#title.lit h1 span:nth-child(3){animation-delay:.24s}#title.lit h1 span:nth-child(4){animation-delay:.36s}#title.lit h1 span:nth-child(5){animation-delay:.48s}
+#title.lit h1::after{animation:tsheen 6s 1.8s ease-in-out infinite}
+#title.lit .lbl{animation:tfade 1.4s .9s forwards}#title.lit .tsub{animation:tfade 1.4s 1.2s forwards}#title.lit .tmenu{animation:tfade 1.2s 1.5s forwards}
+#title.done h1 span,#title.done .lbl,#title.done .tsub,#title.done .tmenu{animation:none;opacity:1;transform:none;filter:none}
+@keyframes tletter{to{opacity:1;transform:none;filter:none}}
+@keyframes tsheen{0%{opacity:1;background-position:-160% 0}45%,100%{opacity:1;background-position:160% 0}}
+@keyframes tfade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.tc .tsub{font:italic 600 clamp(18px,2.3vw,28px) 'Cormorant Garamond',serif;color:#f6ead2;opacity:0;text-shadow:0 2px 12px rgba(0,0,0,.9);display:flex;align-items:center;gap:14px}
+.tc .tsub::before,.tc .tsub::after{content:'';width:clamp(28px,6vw,80px);height:1px;background:linear-gradient(90deg,transparent,#e2b766,transparent)}
+#tcap{position:absolute;left:0;right:0;top:var(--capy,45%);transform:translateY(-100%);opacity:0;pointer-events:none}
+#tcap .q{font:italic 600 clamp(20px,2.6vw,32px) 'Cormorant Garamond',serif;color:#fff3dc;text-shadow:0 2px 14px rgba(0,0,0,.95),0 0 30px rgba(0,0,0,.6)}
+#tcap .vs{display:flex;justify-content:center;align-items:baseline;gap:14px;margin-top:4px;font:700 clamp(12px,1.3vw,15px) 'Cinzel',serif;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 8px rgba(0,0,0,.95)}
+#tcap .nm{display:flex;gap:8px;align-items:baseline}#tcap .nm b{color:color-mix(in srgb,var(--fc) 45%,#fff2d8)}#tcap .nm i{font:italic 600 14px 'Cormorant Garamond',serif;letter-spacing:0;text-transform:none;color:#e2b766}
+#tcap .sep{font:italic 500 15px 'Cormorant Garamond',serif;letter-spacing:0;text-transform:none;color:#cdbca0}
+.tmenu{margin-top:auto;opacity:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.tc .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.tc button{min-height:48px;padding:10px 24px;border-radius:2px;font:700 16px 'Cinzel',serif;letter-spacing:.06em;color:#f4e6c8;background:linear-gradient(180deg,rgba(26,16,14,.82),rgba(10,6,8,.88));border:1px solid rgba(226,183,102,.55);box-shadow:inset 0 1px 0 rgba(255,230,180,.12),0 6px 20px rgba(0,0,0,.5);cursor:pointer;transition:transform .15s,box-shadow .2s,border-color .2s}
+.tc button:hover{border-color:#f0cf85;box-shadow:inset 0 1px 0 rgba(255,230,180,.2),0 0 24px rgba(226,183,102,.3)}.tc button:active{transform:translateY(1px)}
+.tc button.pri{min-width:240px;font-size:18px;background:linear-gradient(180deg,#f6dc94,#c8913e 60%,#a87326);color:#1d1206;border-color:#ffe6a8;box-shadow:0 0 0 1px rgba(60,30,6,.6) inset,0 0 34px rgba(255,190,90,.38),0 8px 24px rgba(0,0,0,.55);position:relative;overflow:hidden}
+.tc button.pri::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) -150% 0/250% 100% no-repeat;animation:tsheen 5s 3s ease-in-out infinite}
+#thow{position:absolute;left:50%;bottom:calc(110px + var(--sab,0px));transform:translateX(-50%);width:min(620px,calc(100vw - 32px));box-sizing:border-box;padding:14px 18px;background:rgba(10,6,8,.92);border:1px solid rgba(226,183,102,.45);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.6);text-align:left;z-index:3}
+#thow p{margin:0 0 8px;font-size:16px;color:#e4d8c2}#thow .fine{margin:0;font-size:14px;color:var(--dim)}
+body.mob #title .tc{padding:calc(14px + var(--sat)) 14px calc(14px + var(--sab))}
+@media (orientation:portrait){.tc .lbl{letter-spacing:.12em;font-size:10px}.tc button{padding:10px 16px;font-size:15px}.tc button.pri{min-width:min(300px,80vw)}#thow{bottom:calc(150px + var(--sab,0px))}}
+@media (orientation:landscape) and (max-height:560px){.tc .lbl{display:none}.tc h1{font-size:min(12vw,21vh)}.tc .tsub{font-size:17px}
+  .tmenu{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));margin:0;align-items:stretch}.tmenu .row{flex-direction:column;gap:6px}.tc button{min-height:40px;padding:6px 16px;font-size:14px}.tc button.pri{min-width:0;font-size:15px}
+  #thow{bottom:auto;top:50%;transform:translate(-50%,-50%);max-height:80vh;overflow:auto}}
+@media (prefers-reduced-motion:reduce){#tstage,#title.lit h1::after,.tc button.pri::after{animation:none}}
 /* codex */
 #codex{position:fixed;inset:0;z-index:60;display:none;background:rgba(3,2,5,.7);padding:16px}#codex.show{display:block}
 .cxp{height:100%;max-width:1280px;margin:0 auto;display:flex;flex-direction:column;padding:0}
@@ -332,7 +365,7 @@ body.mob #banner{padding:calc(16px + var(--sat)) 14px calc(16px + var(--sab))}bo
 body.mob #result .rb,body.mob #result>div{max-width:100%}body.mob #result{padding:calc(10px + var(--sat)) 10px calc(10px + var(--sab));overflow:auto;align-items:start}
 body.mob #codex{padding:calc(6px + var(--sat)) 6px calc(6px + var(--sab))}body.mob #settings .sbox,body.mob #folio .fbox{width:calc(100vw - 12px);max-height:calc(100vh - 12px - var(--sat) - var(--sab))}
 body.mob #toast{top:calc(84px + var(--sat));max-width:92vw;text-align:center}
-body.mob #title .tc{padding:calc(20px + var(--sat)) 18px calc(20px + var(--sab))}
+
 /* phone landscape: the motion card is compacted so both side buttons stay on screen (they were below the fold, which blocked the floor) */
 body.mob.land #banner{padding:calc(8px + var(--sat)) 14px calc(8px + var(--sab))}body.mob.land #banner .bi{max-height:calc(100dvh - 16px - var(--sat,0px) - var(--sab,0px))}body.mob.land #banner h1{font-size:24px;margin:2px 0 6px}body.mob.land #banner .bi .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}body.mob.land #banner .cols span{font-size:13px}body.mob.land .bsides{margin-top:8px}body.mob.land .bsides button{min-height:48px;padding:8px}
 /* phone landscape: a right-hand rail and side sheets */
@@ -377,14 +410,18 @@ body.rm #arenacard{transition:opacity .2s}
 <div id="cutin"><div class="lb t"></div><div class="lb b"></div><div class="band"><div class="artbg"></div><div class="art"></div></div><div class="txt"><div class="fac"></div><div class="who"></div><div class="abn"></div><div class="ln"></div></div></div>
 <div id="banner"></div>
 <div id="result"></div>
-<div id="title"><div id="slides"></div><div class="tc">
-  <div class="lbl">Sixty champions · twelve factions · thirteen motions</div>
-  <h1>Agora</h1>
-  <div class="tag">Take a side, fill the floor with those who held it, and out-argue the ones who didn’t.</div>
-  <div class="row"><button id="bNew" class="pri" type="button">Begin a session</button><button id="bCont" type="button" hidden>Continue</button><button id="bTCodex" type="button">Codex</button></div>
+<div id="title"><div id="tstage"><div id="tbg"></div><canvas id="tgl"></canvas><canvas id="tfx"></canvas></div><div class="tshade"></div><div class="tc">
+  <div class="tlogo"><div class="lbl">Sixty champions · twelve factions · thirteen motions</div>
+  <h1 aria-label="Agora"><span>A</span><span>G</span><span>O</span><span>R</span><span>A</span></h1>
+  <div class="tsub">Sixty Minds · The War of Ideas</div></div>
+  <div id="tcap" aria-hidden="true"><div class="q"></div><div class="vs"><span class="nm"></span><span class="sep">against</span><span class="nm"></span></div></div>
+  <div class="tmenu">
+  <div class="row"><button id="bCont" type="button" hidden>Continue</button><button id="bNew" class="pri" type="button">Begin a session</button></div>
+  <div class="row"><button id="bTCodex" type="button">Codex</button><button id="bHow" type="button" aria-expanded="false">How it works</button></div>
   <div class="row inst" id="instRow" hidden><button id="bInstall" type="button">⤓ Install the app</button><p class="insthint" id="instHint" hidden></p></div>
-  <p class="how">Each debate puts a motion to the floor — <i>Does God exist? Is the state necessary? Is death the end?</i> Choose Aye or Nay. Your rivals are the champions who really argued the other side. Your own champions who share your view fight with Conviction, and every motion bends the rules of the floor.</p>
-  <p class="fine">Drag champions from the bench onto your half of the floor. Three copies make a ★★.</p>
+  </div>
+  <div id="thow" hidden><p>Each debate puts a motion to the floor: <i>Does God exist? Is the state necessary? Is death the end?</i> Choose Aye or Nay. Your rivals are the champions who really argued the other side. Your own champions who share your view fight with Conviction, and every motion bends the rules of the floor.</p>
+  <p class="fine">Drag champions from the bench onto your half of the floor. Three copies make a ★★.</p></div>
 </div></div>
 <div id="codex"><div class="cxp pan"><div class="cxh"><h2>Codex</h2><div class="tabs"><button type="button" data-tab="champions">Champions</button><button type="button" data-tab="motions">Motions</button><button type="button" data-tab="synergies">Factions &amp; roles</button></div><button id="cxClose" type="button">Close</button></div><div id="cxBody"></div></div></div>
 <div id="settings" class="modal" role="dialog" aria-label="Settings"><div class="sbox pan orn"><div class="shd"><h2>Settings</h2><button type="button" class="sclose">Close</button></div><nav class="stabs"></nav><div class="sbody"></div></div></div>
@@ -415,6 +452,7 @@ body.rm #arenacard{transition:opacity .2s}
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/mobile.js"></script>
+<script src="js/title.js"></script>
 <script>
 {
   pfInit(); settingsLoad();

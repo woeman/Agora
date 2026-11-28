@@ -21,6 +21,21 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-28 (night) — A new title screen and painted arenas
+
+Will asked for a more impressive title screen and an overhaul of the backgrounds and arguing floors, using Meshy if useful.
+
+**Painted arenas (all 13).** Meshy text-to-image (nano-banana-pro, 9 credits each, about 370 credits in all) made, for each arena, a wide backdrop (`assets/arenas/<id>/far.webp`), an upright one for phones held vertically (`farp.webp`), and a floor material (`floor.webp`). Import with `python3 tools/arena-import.py <dir of <arena>_far.png, _tall.png, _floor.png>` then `node tools/gen-manifest.js`. The prompts are in the PR description.
+- `arenaBuild` picks `farp` when the screen is taller than wide. A painted backdrop replaces the splash backdrop and, for the Citadel and Cathedral, their procedural walls; the lightning, the Leviathan stir and Nietzsche's dimming still play over it (`paintedAmb`).
+- *Floors.* `arenaFloorTex(id)` cuts the material into the 7×6 slabs at the exact grid (160 px per world unit, the layout of `art/f/floor_*.webp`), each slab from its own patch of stone, rotated and bevelled, with metal joints, a border in the arena's motif (meander, chain, quatrefoil, coin, vine, wave, gear, rivet, bead, lotus), corner rosettes, a gilt midline and a medallion. The bench and the dais faces take the same stone. Per-arena trim, inlay, motif and emblem: `ARENA_LOOK` in `js/arenas.js`.
+- *Living light.* `tools/arena-import.py` finds each painting's light sources (torches, candles, windows, furnaces) into `js/content/arenaglow.js`; the game makes them flicker (fire), waver (candle), shimmer (sun) or pulse (cold), throws sparks from fires, drifts haze through the corners, and glints the mirrors. Low quality keeps only the glows.
+- *Measured* (SwiftShader, three arenas, planning phase): Pixel profile 81 to 93 ms per frame against 81 to 94 before, desktop 130 to 134 against 130 to 153. The board's duel render: 3.5 ms mean on the Pixel profile.
+
+**Title screen** (`js/title.js`, markup and CSS in `index.html`). A painted agora at dusk (`assets/title/far.webp`, `farp.webp`) with an empty speaking platform; on it two champions who really argued opposite sides of a motion dispute in 3D: one makes a point, a mote runs along a gilt cord, the other gives ground and answers. Every ten seconds they dissolve and the next motion's rivals appear (`TITLE_PAIRS`, checked against each motion's stances). The logo assembles letter by letter with a passing sheen; the long explanation moved behind "How it works". Sideways phones put the menu in a column on the right.
+- The title has its own GL context (`TS.C`, figures at board detail on phones, `C.det` in `buildFig`). While it is up, `render()` skips the board entirely. On phones it runs at 30 fps and 1.35× resolution, and the slow camera drift is desktop only.
+- Note for the Meshy-model work: the title draws figures with `drawFigParts`; once `skin3d.js` lands, `titleGL` should call its single-model draw (`skViewer`) when a champion has a model.
+
+**Known**: SwiftShader shows a large compositing cost on the title on the phone profile that disappears after any style change; it did not reproduce as JS or GL cost, and a real GPU should not show it, but it is worth a look on the Pixel itself.
 ## 2026-11-28 (overnight) — Forms of play: the Assembly of Eight, shop levels, tenets
 
 Will plays the same build every session and asked for a TFT-style eight-player lobby and shop levels whose odds climb. Everything lives in the new `js/modes.js`; game.js, ui.js and mobile.js only call into it. No combat, figurine or animation code was touched.

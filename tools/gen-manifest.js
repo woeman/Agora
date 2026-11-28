@@ -37,6 +37,9 @@ for (const [m, id] of Object.entries(ARENA_IDS)) for (const [layer, L] of Object
   add({id: `arena.${id}.${layer}`, category: 'arena', motion: m, path: `assets/arenas/${id}/${layer}.webp`, size: L.size, aspect: L.aspect, format: 'webp', alpha: L.alpha, parallax: L.parallax, composition: L.comp, camera: L.camera,
     safeZone: 'Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9', layering: `${layer} layer; drawn ${layer === 'far' ? 'first, screen space' : layer === 'mid' ? 'under the board, world anchored' : 'after the board, screen space'}`,
     fallback: id === 'citadel' || id === 'cathedral' ? 'Procedural painting in js/arenas.js' : 'Splash-art backdrop with procedural columns', priority: id === 'citadel' || id === 'cathedral' ? 'P1' : 'P2', preload: false});
+// ---- the title screen: the agora at dusk, wide and upright, with an empty speaking platform where two champions stand (js/title.js)
+add({id: 'ui.title.far', category: 'ui', path: 'assets/title/far.webp', size: [1376, 768], aspect: '16:9', format: 'webp', alpha: false, use: 'Title screen backdrop; the platform top sits at TITLE_STAGE.far in js/title.js', priority: 'P1', preload: true});
+add({id: 'ui.title.farp', category: 'ui', path: 'assets/title/farp.webp', size: [768, 1376], aspect: '9:16', format: 'webp', alpha: false, use: 'Title screen backdrop for phones held upright', priority: 'P1', preload: true});
 // ---- planned: champion stage art
 for (const d of CH) {
   add({id: `champ.${d.id}.full`, category: 'champion', path: `assets/champions/${d.id}/full.webp`, size: [1024, 1536], aspect: '2:3', format: 'webp', alpha: true, composition: 'Full figure, standing, three-quarter view, feet at 94% height, head top at 6%', camera: 'Eye level, 35mm equivalent', use: 'Folio left panel (Mortal/Enlightened stage)', fallback: 'Splash art', priority: ['kant', 'nietzsche', 'hobbes', 'marx', 'plato', 'smith'].includes(d.id) ? 'P1' : 'P3'});

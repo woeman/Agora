@@ -228,15 +228,13 @@ function finalScreen() {
 }
 
 // ---------------------------------------------------------------- title
-let slideT = null;
 function showTitle() {
   S.mode = 'title'; setMode(); resetFx(); B.units = []; const el = $('title'); el.classList.add('show');
-  const sl = $('slides'); if (!sl.children.length) { for (const id of ['socrates', 'hobbes', 'kant', 'marx', 'buddha', 'nietzsche', 'aquinas', 'smith', 'laozi', 'hegel', 'russell', 'heraclitus']) { const d = document.createElement('div'); d.className = 'sl'; d.style.backgroundImage = `url(${splashURL(id)})`; d.style.backgroundPosition = `${Math.round(ART_META[id].fx * 100)}% ${Math.round(ART_META[id].fy * 100)}%`; sl.appendChild(d); } }
-  let i = 0; const show = () => { [...sl.children].forEach((d, k) => d.classList.toggle('on', k === i % sl.children.length)); i++; }; show(); clearInterval(slideT); slideT = setInterval(show, 6500);
+  titleShow();
   const sv = loadRun(); $('bCont').hidden = !sv; if (sv) $('bCont').textContent = sv.lobby ? `Continue · ${FORMS[sv.form] ? FORMS[sv.form].short : 'Assembly'}, round ${rn(sv.round)}` : `Continue · debate ${rn(sv.round)}`;
   music('title');
 }
-function hideTitle() { $('title').classList.remove('show'); clearInterval(slideT); }
+function hideTitle() { $('title').classList.remove('show'); $('thow').hidden = true; titleHide(); }
 
 // ---------------------------------------------------------------- codex
 let CX = {tab: 'champions', sel: null};
@@ -268,7 +266,7 @@ function initUI() {
   $('bRefresh').onclick = () => { unlock(); refresh(); }; $('bLock').onclick = () => { unlock(); toggleLock(); }; $('bFight').onclick = () => { unlock(); fight(); };
   $('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 4 : 1; settingsSave(); ui(); };
   $('bSound').onclick = () => { unlock(); setSound(!S.sound); };
-  $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex();
+  $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex(); $('bHow').onclick = () => { const h = $('thow'); h.hidden = !h.hidden; $('bHow').setAttribute('aria-expanded', String(!h.hidden)); };
   $('cxClose').onclick = closeCodex; $('codex').onclick = e => { if (e.target.id === 'codex') closeCodex(); };
   for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };

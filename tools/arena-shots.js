@@ -30,6 +30,7 @@ const DEVS = [['desktop', {viewport: {width: 1280, height: 800}}], ['pixel', {vi
       for (const id of ids) {
         await page.evaluate(async id => { try { hideBanner(); } catch (e) {} if (typeof mobSheet === 'function') try { mobSheet(null); } catch (e) {} const m = MOTM[id]; S.motions[S.round] = id; await prepArena(m); buildArena(m); syncUnits(); layoutView(true); ui(); try { hideBanner(); } catch (e) {} const ac = document.getElementById('arenacard'); if (ac) ac.classList.remove('show'); }, id);
         await page.waitForTimeout(1800); await page.screenshot({path: path.join(out, `arena_${id}_${name}.png`)});
+        if (process.env.BENCH) console.log(name, id, await page.evaluate(() => new Promise(r => { const ts = []; let last = performance.now(); const f = () => { const n = performance.now(); ts.push(n - last); last = n; if (ts.length < 60) requestAnimationFrame(f); else { ts.sort((a, b) => a - b); r({median: ts[30].toFixed(1), p90: ts[54].toFixed(1)}); } }; requestAnimationFrame(f); })));
       }
     }
     if (page.errs.length) console.log(name, 'page errors:', [...new Set(page.errs)].join(' | '));

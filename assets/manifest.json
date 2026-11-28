@@ -4911,6 +4911,46 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "ui.title.far",
+   "category": "ui",
+   "path": "assets/title/far.webp",
+   "size": [
+    1376,
+    768
+   ],
+   "aspect": "16:9",
+   "format": "webp",
+   "alpha": false,
+   "use": "Title screen backdrop; the platform top sits at TITLE_STAGE.far in js/title.js",
+   "priority": "P1",
+   "preload": true,
+   "actual": [
+    1376,
+    768
+   ]
+  },
+  {
+   "status": "present",
+   "id": "ui.title.farp",
+   "category": "ui",
+   "path": "assets/title/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "use": "Title screen backdrop for phones held upright",
+   "priority": "P1",
+   "preload": true,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
    "status": "planned",
    "id": "champ.socrates.full",
    "category": "champion",
