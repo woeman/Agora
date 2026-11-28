@@ -67,3 +67,27 @@ const FIGSPEC = {
   zhuangzi: {g: 'robe', c: '#e4e0d8', c2: '#1e2a5a', cross: 1, cloak: '#1e2a5a', cl: '#e4e0d8', cop: .6, sl: 'wide', R: 'temple', L: 'orb', pL: 'butterfly', hair: 'topknot', hc: '#2a2018', beard: 'goatee', bc: '#2a2018'},
   nagarjuna: {g: 'robe', lotus: 1, c: '#d4a040', drape: '#9a1c1c', t: '#d4a040', bare: 'R', sl: 'wide', R: 'mudra', L: 'lap', pL: 'scroll', hair: 'topknot', hc: '#1e1612', beard: 'goatee', bc: '#2a1e14'},
 };
+
+// Signature details read off each splash painting: what makes a thinker recognisable at a glance on the board.
+const FIGSIG = {
+  marcus: {hat: 'laurel'},
+  hegel: {perch: 'owl', perchSide: 1},
+  kierkegaard: {perch: 'raven', perchSide: -1},
+  spinoza: {L: 'book', pL: 'lens'},
+  luxemburg: {L: 'heart', pL: 'rose'},
+  rawls: {L: 'cup', pL: 'scales'},
+  montesquieu: {L: 'cup', pL: 'scales'},
+  malthus: {L: 'staff', pL: 'wheat'},
+  smith: {L: 'book', pL: 'coins'},
+  bentham: {L: 'staff', pL: 'cane'},
+  heidegger: {L: 'staff', pL: 'cane'},
+  hume: {L: 'book', pL: 'hourglass'},
+  epicurus: {L: 'book', pL: 'grapes'},
+  avicenna: {R: 'book', pR: 'flask'},
+  averroes: {R: 'orb', pR: 'astrolabe'},
+  laozi: {emb: 'yinyang'},
+  camus: {L: 'pipe', pL: 'cig'},
+  marx: {L: 'book', pL: 'book', propc: '#7a1414'},
+  mill: {L: 'book', pL: 'book', propc: '#2a3a5a'},
+};
+for (const [id, v] of Object.entries(FIGSIG)) if (FIGSPEC[id]) Object.assign(FIGSPEC[id], v);

@@ -295,7 +295,7 @@ function hatMesh(mb, S, hd, texMark) {
   if (t === 'crown') { const n = 9; sweep(mb, [[top - .25, rx * 1.12, rz * 1.12], [top - .02, rx * 1.15, rz * 1.15]].map(r => [r[0], r[1], r[2], 2, cz]), {nu: 36, per: 2, col: () => c1});
     for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.sin(a) * rx * 1.13, z = cz + Math.cos(a) * rz * 1.13; tube(mb, [[x, top - .05, z], [x * 1.04, top + .28, z + (z - cz) * .04]], v => .07 * (1 - v) + .005, {col: c1, ns: 3, nu: 6});
       ellip(mb, [x * 1.02, top - .13, cz + Math.cos(a) * rz * 1.16], [.04, .04, .04], {col: glow(c2, .6), nu: 8, nv: 6}); } }
-  if (t === 'laurel') { const lc = hx('#6a8a3a'), gc = hx('#c9b050'); for (let i = 0; i < 22; i++) { const a = (i / 22 - .5) * 4.4 + Math.PI, x = Math.sin(a) * rx * 1.04, z = cz + Math.cos(a) * rz * 1.04, y = cy + .32 - Math.cos(a) * .06;
+  if (t === 'laurel') { const lc = hx('#6a8a3a'), gc = hx('#c9b050'), lk = 1.04 + ({curly: .24, wild: .42, short: .08, balding: .12, long: .12}[S.hair] ?? .1); for (let i = 0; i < 26; i++) { const a = (i / 26 - .5) * 4.6 + Math.PI, x = Math.sin(a) * rx * lk, z = cz + Math.cos(a) * rz * lk, y = cy + .36 - Math.cos(a) * .07;
       ellip(mb, [x, y, z], [.07, .035, .1], {col: i % 3 ? lc : gc, nu: 8, nv: 6, rot: q => rotAxis(q, [0, 1, 0], a + .6)}); } }
   texMark(v0, mb.nv, .9, .15, .5); }
 
@@ -312,7 +312,8 @@ function drapeFold(th, y, w) { const x = .15 * w * Math.sin(th), d = y - (.44 + 
   return .05 * Math.exp(-(((d + .013) / .011) ** 2)) + .03 * crease(48 * d + 1.5 * Math.sin(th * 3)) * sst(.0, -.05, d) * (1 - sst(-.2, -.45, d)); }
 function buildBody(S, sk) {
   const body = new MB(), shells = [], g = S.g, c = g === 'armour' ? tagm(hx(S.c), MT.gold) : g === 'plate' ? tagm(hx(S.c), MT.steel) : hx(S.c), c2 = hx(S.c2) || cmul(c, .8), tr = hx(S.t), legs = hx(S.legs) || cmul(c, .75), hose = hx(S.hose) || [.88, .85, .8], shoe = tagm(hx(S.shoe) || [.08, .07, .07], MT.leather);
-  const prof = bodyProfile(S), skirt = g === 'robe' || g === 'gown' || g === 'hanfu' || g === 'habit';
+  const prof = bodyProfile(S), skirt = g === 'robe' || g === 'gown' || g === 'hanfu' || g === 'habit', tailored = g === 'coat' || g === 'frock' || g === 'suit' || g === 'trench';
+  const openAt = y => g === 'suit' ? (y > .56 ? .52 * sst(.56, .77, y) : 0) : g === 'coat' ? .32 + .1 * sst(.7, .45, y) : .22;
   const drapeC = hx(S.drape), bareR = S.bare === 'R';
   const dl = (x, y) => y < .44 + (x + .14) / .3 * .32; // himation line: left shoulder down to the right hip
   const trimBand = (y, y0, w = .018) => tr && Math.abs(y - y0) < w;
@@ -332,7 +333,9 @@ function buildBody(S, sk) {
   const torsoFold = g === 'armour' || g === 'plate' ? () => 0 : fold(y => .022 * sst(.72, .5, y) + (drapeC ? .006 : 0), 9, 17, 3);
   const drF = drapeC ? (th, y) => drapeFold(th, y, S.w || 1) : () => 0;
   const dr = g === 'armour' ? (th, y) => { const fx = Math.sin(th), fz = Math.cos(th); return fz > 0 ? (.012 * Math.exp(-(((y - .665) / .04) ** 2)) * (1 - Math.abs(Math.abs(fx) - .4) * 2.2) + .004 * Math.cos(y * 70) * sst(.6, .5, y)) * fz : 0; }
-    : g === 'plate' ? (th, y) => Math.cos(th) > 0 ? .008 * Math.cos(th) ** 6 * sst(.5, .7, y) : 0 : null;
+    : g === 'plate' ? (th, y) => Math.cos(th) > 0 ? .008 * Math.cos(th) ** 6 * sst(.5, .7, y) : 0
+    : tailored ? (th, y) => { const ang = Math.acos(clamp(Math.cos(th), -1, 1)), op = openAt(y); if (!op && g === 'suit') return 0; // lapels and front edges stand proud of the cloth beneath
+      return (g === 'suit' || g === 'frock' ? .006 * sst(.55, .64, y) : .0035) * Math.exp(-(((ang - op + .035) / .035) ** 2)); } : null;
   if (S.lotus) sweep(body, prof.concat([[.42, .14, .095, 2]]), {nu: 52, per: 3, capBot: true, fold: torsoFold, col: colTorso});
   else if (skirt) {
     const rows = prof.concat([[.34, .148 * (S.w || 1), .1, 2], [.22, .162 * (S.w || 1), .112, 2], [.11, .176 * (S.w || 1), .124, 2], [.035, .19 * (S.w || 1), .135, 2], [.0, .188 * (S.w || 1), .133, 2]]);
@@ -383,14 +386,32 @@ function buildBody(S, sk) {
   if (S.belt === 'rope') { torus(body, [0, .515, 0], 1, .012, hx(S.beltc || '#c8b48a'), {rf: a => Math.hypot(Math.sin(a) * .126, Math.cos(a) * .086), nu: 40, nv: 6, ax: [0, 1, 0]});
     tube(body, [[.03, .51, .086], [.045, .4, .1], [.04, .28, .115]], () => .009, {col: hx(S.beltc || '#c8b48a'), capB: 1, ns: 6}); }
   if (S.belt === 'sash') sweep(body, [[.57, .132, .09], [.49, .128, .088]].map(r => [r[0], r[1] + .008, r[2] + .006, 2]), {nu: 44, per: 2, col: () => tagm(hx(S.beltc || '#3a2a1a'), MT.silk)});
-  if (S.emb) { const ec = S.emb === 'sun' ? glow('#e8b040', .7) : S.emb === 'cross' ? hx('#3a7a4a') : glow('#c9a040', .3); ellip(body, [S.emb === 'medal' ? .07 : 0, .66, .096], S.emb === 'cross' ? [.022, .05, .01] : [.035, .035, .012], {col: ec, nu: 12, nv: 6});
+  if (S.emb && S.emb !== 'yinyang') { const ec = S.emb === 'sun' ? glow('#e8b040', .7) : S.emb === 'cross' ? hx('#3a7a4a') : glow('#c9a040', .3); ellip(body, [S.emb === 'medal' ? .07 : 0, .66, .096], S.emb === 'cross' ? [.022, .05, .01] : [.035, .035, .012], {col: ec, nu: 12, nv: 6});
     if (S.emb === 'sun') for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; tube(body, [[Math.cos(a) * .035, .66 + Math.sin(a) * .035, .1], [Math.cos(a) * .065, .66 + Math.sin(a) * .065, .098]], v => .006 * (1 - v), {col: glow('#e8b040', .8), ns: 2, nu: 5}); } }
   if (S.lotus) { ellip(body, [0, .455, .03], [.25 * (S.w || 1), .07, .18], {col: (d, p) => shade(Math.abs(p[0]) < .06 && d[2] > .3 ? (drapeC || c) : c, .01 * Math.sin(Math.atan2(d[0], d[2]) * 9)), nu: 32, nv: 14});
     for (const sx of [-1, 1]) ellip(body, [sx * .12, .43, .14], [.08, .045, .06], {col: sk, nu: 10, nv: 6});
     const pc = hx(S.petal || '#e8a0b8'); for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) { const a = (i + r * .5) / 12 * TAU, R0 = r ? .16 : .21;
       ellip(body, [Math.sin(a) * R0, .4 + r * .02, Math.cos(a) * R0], [.055, .026, .085], {col: (d) => cmix(pc, glow('#fff0f4', .2), sst(.2, 1, d[2] * .5 + .5) * .5), nu: 10, nv: 6, rot: q => rotAxis(rotAxis(q, [1, 0, 0], -.55), [0, 1, 0], a)}); }
     ellip(body, [0, .38, 0], [.24, .035, .24], {col: hx('#4a6a3a'), nu: 24, nv: 6}); }
+  // buttons down a waistcoat or a jacket front
+  if (tailored && !S.nobtn) { const bc = S.btn ? hx(S.btn) : tr ? tagm(tr, MT.gold) : tagm(cmul(c, .55), MT.leather), ys = g === 'suit' ? [.53, .48] : g === 'coat' ? [.7, .655, .61, .565, .52] : [.66, .6, .54];
+    for (const y of ys) { const r = profAt(prof, y), th = g === 'suit' ? .09 : 0; ellip(body, [Math.sin(th) * r[0] * SLIMI, y, Math.cos(th) * r[1] + .004], [.008, .008, .004], {col: bc, nu: 8, nv: 5}); } }
+  if (S.emb === 'yinyang') ellip(body, [0, .5, profAt(prof, .5)[1] + .006], [.034, .034, .006], {nu: 28, nv: 8, col: d => { const x = d[0], y = d[1], r = Math.hypot(x, y); if (r > .9) return tagm(hx('#c9a040'), MT.gold);
+    const up = y > 0, top = Math.hypot(x, y - .45) < .45, bot = Math.hypot(x, y + .45) < .45; let dark = x < 0; if (top) dark = true; if (bot) dark = false; if (Math.hypot(x, y - .45) < .13) dark = false; if (Math.hypot(x, y + .45) < .13) dark = true; return dark ? [.06, .05, .05] : [.92, .9, .86]; }});
+  if (S.perch) perch(body, S.perch, S.perchSide || 1);
   return {body, shells}; }
+const SLIMI = 1; // buttons are placed before the figure is slimmed
+function profAt(prof, y) { for (let k = 1; k < prof.length; k++) if (y >= prof[k][0]) { const a = prof[k - 1], b = prof[k], t = (a[0] - y) / (a[0] - b[0]); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; } return [prof[prof.length - 1][1], prof[prof.length - 1][2]]; }
+// a bird on the shoulder: Hegel's owl of Minerva, Kierkegaard's raven
+function perch(mb, kind, sx) { const owl = kind === 'owl', c = tagm(hx(owl ? '#8a6a48' : '#1a1a20'), MT.hair), c2 = tagm(hx(owl ? '#d8c8a8' : '#2a2a34'), MT.hair), o = [sx * .135, .79, -.005];
+  ellip(mb, vadd(o, [0, .045, 0]), [.032, .048, .034], {col: (d) => d[2] > .55 && owl ? c2 : c, nu: 14, nv: 10, disp: d => .04 * Math.sin(d[1] * 20 + Math.atan2(d[0], d[2]) * 3) * (d[2] < 0 ? 1 : .3)});
+  ellip(mb, vadd(o, [0, .1, .008]), [.026, .024, .024], {col: c, nu: 14, nv: 10});
+  if (owl) { for (const ex of [-1, 1]) { ellip(mb, vadd(o, [ex * .011, .104, .028]), [.009, .009, .004], {col: c2, nu: 10, nv: 6}); ellip(mb, vadd(o, [ex * .011, .104, .031]), [.004, .004, .003], {col: tagm(glow('#e0a020', .5), MT.glass), nu: 8, nv: 5});
+      tube(mb, [vadd(o, [ex * .014, .118, .004]), vadd(o, [ex * .02, .134, 0])], v => .005 * (1 - v), {col: c, nu: 5}); } }
+  else for (const ex of [-1, 1]) ellip(mb, vadd(o, [ex * .012, .106, .02]), [.003, .003, .003], {col: tagm([.9, .85, .7], MT.glass), nu: 6, nv: 4});
+  tube(mb, [vadd(o, [0, .098, .03]), vadd(o, [0, owl ? .092 : .096, owl ? .04 : .055])], v => (owl ? .005 : .006) * (1 - v * .8), {col: tagm(hx(owl ? '#4a3a2a' : '#3a3a30'), MT.leather), nu: 6, capB: 1});
+  tube(mb, [vadd(o, [0, .02, -.03]), vadd(o, [0, .0, -.06])], v => .016 * (1 - v * .6), {col: c, nu: 8}); // tail
+  for (const ex of [-1, 1]) ellip(mb, vadd(o, [ex * .022, .045, -.008]), [.012, .04, .028], {col: c, nu: 10, nv: 8, disp: d => .1 * Math.sin(d[1] * 14)}); }
 const LEG_R = [[0, .06], [.2, .056], [.42, .046], [.5, .041], [.58, .043], [.7, .045], [.85, .036], [1, .029]];
 const legR = v => { for (let k = 1; k < LEG_R.length; k++) if (v <= LEG_R[k][0]) { const [a, ra] = LEG_R[k - 1], [b, rb] = LEG_R[k], t = (v - a) / (b - a); return ra + (rb - ra) * t * t * (3 - 2 * t); } return .029; };
 // a foot: a narrow heel, a high instep and a tapering toe on a flat sole; bare feet get toes and sandal straps
@@ -448,6 +469,8 @@ function buildArm(S, side, sk) { // side -1 right, +1 left
     {col: v => skin(v) ? sk : sc, ns: Math.round(22 * DT), nu: Math.round(16 * DT), capA: 1, capB: wide ? 'flat' : 1, capCol: wide ? cmul(sc, .3) : null});
   if (!wide) tube(mb, [vlerp(E, H, .74), vlerp(E, H, 1.02)], v => armR(.9 + v * .1) * .9, {col: sk, nu: 10, capB: 1});
   if (cuff) { const d = vnorm(vsub(H, E)), cc = cuff === 'lace' ? [.93, .91, .86] : hx(cuff); torus(mb, vadd(wristIn, vmul(d, .012)), .036, .012, cc, {ax: d, nu: 24, nv: 6, tf: a => cuff === 'lace' ? 1 + .35 * Math.sin(a * 9) : 1}); }
+  if (S.g === 'armour') { const gc = tagm(hx(S.c), MT.gold); for (let k = 0; k < 3; k++) { const y0 = .018 - k * .022; // three lames of a pauldron over the shoulder
+      ellip(mb, vadd(Sh, [side * (.012 + k * .004), y0, 0]), [.05 - k * .004, .02, .052 - k * .004], {col: (dd) => Math.abs(dd[1]) > .82 ? cmul(gc, 1.15) : gc, nu: 18, nv: 8, v1: .62, rot: q => rotAxis(q, [0, 0, 1], side * (.35 + k * .12))}); } }
   const d = vnorm(vsub(H, E)), hs = S['h' + key] || handFor(S[key]);
   hand(mb, H, d, side, hs, S[key] || 'rest', sk);
   const pr = S['p' + key]; if (pr) prop(mb, pr, H, d, side, S);
@@ -486,8 +509,12 @@ function alignTo(q, d, up) { // rotate local q (z = along d) into world
 function prop(mb, t, H, d, side, S) {
   const gold = hx('#c9a040'), at = vadd(H, vmul(d, .03)), up = [0, 1, 0];
   const pc = hx(S.propc);
-  if (t === 'book') { const cc = pc || hx('#6a2418'); const ax = vnorm([-side * .5, .2, 1]), ay = vnorm(vcross(ax, [side, 0, 0])), az = vcross(ax, ay);
-    box(mb, vadd(at, [side * -.03, -.01, .02]), [.03, .11, .085], [ax, vnorm(vcross(az, ax)), az], fi => fi < 2 || fi === 4 ? cc : PAPER); }
+  if (t === 'book') { const cc = tagm(pc || hx('#6a2418'), MT.leather), gl = tagm(hx('#c9a040'), MT.gold); const ax = vnorm([-side * .5, .2, 1]), ay = vnorm(vcross(ax, [side, 0, 0])), az = vcross(ax, ay), R = [ax, vnorm(vcross(az, ax)), az];
+    // a bound book: page block, two boards, a rounded spine with gilt bands
+    const c0 = vadd(at, [side * -.03, -.01, .02]); box(mb, vadd(c0, vmul(R[2], .002)), [.022, .102, .078], R, PAPER);
+    for (const s2 of [-1, 1]) box(mb, vadd(c0, vmul(R[0], s2 * .0125)), [.004, .11, .084], R, cc);
+    const sp = vsub(c0, vmul(R[2], .041)); tube(mb, [vsub(sp, vmul(R[1], .055)), vadd(sp, vmul(R[1], .055))], () => .0135, {col: cc, nu: 10, capA: 'flat', capB: 'flat'});
+    for (const y of [-.035, -.012, .012, .035]) torus(mb, vadd(sp, vmul(R[1], y)), .0136, .0018, gl, {ax: R[1], nu: 12, nv: 4}); }
   if (t === 'scroll') { tube(mb, [vadd(at, [-.075, -.01, 0]), vadd(at, [.075, .01, 0])], () => .02, {col: PAPER3, capA: 'flat', capB: 'flat', nu: 12});
     for (const s2 of [-1, 1]) tube(mb, [vadd(at, [s2 * .075, s2 * .01, 0]), vadd(at, [s2 * .09, s2 * .012, 0])], () => .026, {col: hx('#6a4020'), capA: 1, capB: 1, nu: 10}); }
   if (t === 'lantern') { const c0 = vadd(H, [0, -.08, .01]); box(mb, c0, [.05, .07, .05], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], glow('#ffc060', .85)); for (const y of [-.04, .04]) box(mb, vadd(c0, [0, y, 0]), [.062, .012, .062], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], hx('#3a2a1a'));
@@ -513,6 +540,27 @@ function prop(mb, t, H, d, side, S) {
   if (t === 'sword') { box(mb, vadd(H, [0, .2, .015]), [.02, .34, .006], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], hx('#c8ccd8')); box(mb, vadd(H, [0, .03, .015]), [.09, .016, .02], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], gold); }
   if (t === 'pipe' || t === 'cigar' || t === 'cig') { const a = vadd(at, [side * -.01, .02, .03]), b = vadd(a, [side * -.06, .015, .04]); tube(mb, [a, b], () => t === 'cig' ? .005 : .009, {col: t === 'pipe' ? hx('#4a2a18') : t === 'cig' ? [.95, .94, .9] : hx('#6a4024'), capA: 1, capB: 1, nu: 6});
     if (t === 'pipe') tube(mb, [b, vadd(b, [0, .035, 0])], () => .016, {col: hx('#4a2a18'), capA: 1, nu: 8}); ellip(mb, t === 'pipe' ? vadd(b, [0, .036, 0]) : b, [.008, .008, .008], {col: glow('#ff6020', .9), nu: 6, nv: 4}); }
+  if (t === 'lens') { const c0 = vadd(at, [0, .045, .012]); torus(mb, c0, .03, .0045, gold, {ax: [0, 0, 1], nu: 24, nv: 5}); ellip(mb, c0, [.028, .028, .005], {col: tagm([.62, .74, .8], MT.glass), nu: 18, nv: 8}); }
+  if (t === 'rose') { const g2 = tagm(hx('#3a5a2a'), MT.leather), rc = hx('#b0182a'), top = vadd(at, [side * -.01, .1, .02]); tube(mb, [vadd(at, [0, -.03, 0]), at, top], () => .0035, {col: g2, nu: 5});
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .006 + i * .0018; ellip(mb, vadd(top, [Math.cos(a) * r, .008 - i * .0012, Math.sin(a) * r]), [.011, .009, .006], {col: cmul(rc, .8 + .03 * i), nu: 8, nv: 6, rot: q => rotAxis(q, [0, 1, 0], a)}); }
+    ellip(mb, vadd(at, [side * -.004, .05, .01]), [.014, .004, .008], {col: g2, nu: 8, nv: 4}); }
+  if (t === 'scales') { const top = vadd(at, [0, .13, .02]), bar = .075; tube(mb, [vadd(at, [0, -.01, .02]), top], () => .004, {col: gold, nu: 6, capB: 1}); ellip(mb, vadd(top, [0, .006, 0]), [.008, .008, .008], {col: gold, nu: 8, nv: 6});
+    tube(mb, [vadd(top, [-bar, -.004, 0]), vadd(top, [0, .002, 0]), vadd(top, [bar, -.004, 0])], () => .0028, {col: gold, nu: 5, ns: 6});
+    for (const s2 of [-1, 1]) { const pc0 = vadd(top, [s2 * bar, -.075, 0]); for (const a of [0, 2.1, 4.2]) tube(mb, [vadd(top, [s2 * bar, -.004, 0]), vadd(pc0, [Math.cos(a) * .022, .004, Math.sin(a) * .022])], () => .0009, {col: gold, nu: 4});
+      ellip(mb, pc0, [.026, .009, .026], {col: gold, nu: 16, nv: 6, v0: .5}); } }
+  if (t === 'wheat') { const wc = tagm(hx('#d0a848'), MT.paper); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, b = vadd(at, [Math.cos(a) * .006, -.05, Math.sin(a) * .006]), tp = vadd(at, [Math.cos(a) * .03, .12 + .01 * Math.sin(i * 3), Math.sin(a) * .03 + .02]);
+      tube(mb, [b, at, tp], () => .0022, {col: wc, nu: 4, ns: 6}); ellip(mb, vadd(tp, [0, .02, 0]), [.0055, .022, .0055], {col: cmul(wc, 1.05), nu: 8, nv: 8, disp: d => .25 * Math.abs(Math.sin(d[1] * 14))}); } }
+  if (t === 'coins') for (let i = 0; i < 5; i++) tube(mb, [vadd(at, [i * .002 * side, .01 + i * .0055, .015]), vadd(at, [i * .002 * side, .0145 + i * .0055, .015])], () => .016, {col: gold, nu: 16, capA: 'flat', capB: 'flat'});
+  if (t === 'hourglass') { const c0 = vadd(at, [0, .055, .015]), gc = tagm([.8, .82, .78], MT.glass), sand = tagm(hx('#d8b070'), MT.paper);
+    sweep(mb, [[.045, .022, .022], [.025, .018, .018], [.003, .003, .003], [-.025, .018, .018], [-.045, .022, .022]].map(r => [c0[1] + r[0], r[1], r[2], 2, c0[2], c0[0]]), {nu: 18, per: 3, col: (th, y) => y < c0[1] - .02 ? sand : gc});
+    for (const y of [-.05, .05]) tube(mb, [vadd(c0, [0, y - .004, 0]), vadd(c0, [0, y + .004, 0])], () => .03, {col: hx('#5a3a20'), nu: 16, capA: 'flat', capB: 'flat'});
+    for (const a of [0, 2.1, 4.2]) tube(mb, [vadd(c0, [Math.cos(a) * .026, -.05, Math.sin(a) * .026]), vadd(c0, [Math.cos(a) * .026, .05, Math.sin(a) * .026])], () => .003, {col: hx('#5a3a20'), nu: 5}); }
+  if (t === 'cane') { const wd = tagm(hx('#3a2418'), MT.leather), bot = [H[0] + side * .03, .015, H[2] + .05]; tube(mb, [bot, vadd(H, [0, -.01, .005])], () => .007, {col: wd, nu: 8, capA: 1});
+    tube(mb, [vadd(H, [0, -.01, .005]), vadd(H, [0, .02, .01]), vadd(H, [-side * .02, .03, .02]), vadd(H, [-side * .035, .015, .025])], () => .007, {col: wd, nu: 8, ns: 8, capB: 1}); }
+  if (t === 'grapes') { const gc = tagm(hx('#4a1a4a'), MT.glass), c0 = vadd(at, [0, -.03, .02]); for (let i = 0; i < 14; i++) { const r = i < 1 ? 0 : i < 6 ? .012 : .02, a = i * 2.4; ellip(mb, vadd(c0, [Math.cos(a) * r * (1 - i * .03), -i * .0045, Math.sin(a) * r * .7]), [.0085, .0085, .0085], {col: gc, nu: 8, nv: 6}); }
+    ellip(mb, vadd(c0, [.012, .014, -.004]), [.022, .004, .016], {col: tagm(hx('#4a6a2a'), MT.leather), nu: 10, nv: 4}); }
+  if (t === 'astrolabe') { const c0 = vadd(at, [0, .055, .015]); for (const ax of [[0, 1, 0], vnorm([1, 0, .4]), vnorm([0, .5, 1])]) torus(mb, c0, .038, .0025, gold, {ax, nu: 32, nv: 4});
+    ellip(mb, c0, [.012, .012, .012], {col: tagm(hx('#3a5a8a'), MT.glass), nu: 10, nv: 8}); tube(mb, [vadd(c0, [0, -.05, 0]), vadd(c0, [0, .05, 0])], () => .0025, {col: gold, nu: 5}); }
   if (t === 'flask') { ellip(mb, vadd(at, [0, .04, .01]), [.04, .04, .04], {col: glow('#40ffb0', .8), nu: 12, nv: 8}); tube(mb, [vadd(at, [0, .075, .01]), vadd(at, [0, .11, .01])], () => .012, {col: hx('#a0c8c0'), capB: 1, nu: 6}); }
 }
 
