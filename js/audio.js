@@ -2,7 +2,7 @@
 // AUDIO — sampled orchestra (soundfont notes) and a live, layered score. Carried over from the first Agora.
 const AU={ctx:null,buf:{},loading:false,ready:false,mus:null,state:'',duck:1};
 function unlock(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
- try{const C=window.AudioContext||window.webkitAudioContext;AU.ctx=new C();}catch(e){return;}
+ try{const C=window.AudioContext||window.webkitAudioContext;const lite=typeof PF!=='undefined'&&PF.form!=='desktop';try{AU.ctx=lite?new C({sampleRate:32000,latencyHint:'playback'}):new C({latencyHint:'interactive'});}catch(e){AU.ctx=new C();}}catch(e){return;}
  const a=AU.ctx;AU.master=a.createGain();AU.master.gain.value=S.sound?CFG.master:0;
  const comp=a.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3.5;comp.attack.value=.005;comp.release.value=.25;AU.master.connect(comp);comp.connect(a.destination);
  AU.rev=a.createConvolver();AU.rev.buffer=impulse(3.6,2.6);AU.revOut=a.createGain();AU.revOut.gain.value=.55;AU.rev.connect(AU.revOut);AU.revOut.connect(AU.master);
@@ -14,9 +14,11 @@ async function loadSamples(){if(AU.loading)return;AU.loading=true;
  const order=['taiko_drum','timpani','choir_aahs','string_ensemble_1','orchestral_harp','koto','french_horn','tubular_bells','contrabass','cello','shakuhachi'];
  for(const inst of order){try{const r=await fetch('audio/'+inst+'.json');if(!r.ok)continue;const j=await r.json();const arr=[];
   for(const k of Object.keys(j)){const bin=atob(j[k]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-   try{const b=await AU.ctx.decodeAudioData(u8.buffer);arr.push({m:+k,b});}catch(e){}}
+   try{const b=await AU.ctx.decodeAudioData(u8.buffer);arr.push({m:+k,b:toMono(b)});}catch(e){}}
   arr.sort((a,b)=>a.m-b.m);if(arr.length)AU.buf[inst]=arr;}catch(e){}}
  AU.ready=true;}
+// soundfont notes are recorded as identical stereo pairs: keep one channel and halve their memory
+function toMono(b){if(b.numberOfChannels<2)return b;const m=AU.ctx.createBuffer(1,b.length,b.sampleRate),o=m.getChannelData(0),L=b.getChannelData(0),R=b.getChannelData(1);for(let i=0;i<b.length;i++)o[i]=(L[i]+R[i])*.5;return m;}
 function setSound(on){S.sound=on;CFG.sound=on;if(AU.master)AU.master.gain.setTargetAtTime(on?CFG.master:0,AU.ctx.currentTime,.05);settingsSave();syncToggles();}
 // play a sampled note; falls back to a synth voice when the sample is missing
 function note(inst,m,when,dur,vel=.6,o={}){const a=AU.ctx;if(!a)return;const set=AU.buf[inst];const t=Math.max(a.currentTime,when);const out=o.bus||AU.music;

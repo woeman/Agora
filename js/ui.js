@@ -3,9 +3,9 @@
 // UI — panels, overlays, cut-ins, minutes, codex, title
 // =====================================================================
 const COSTC = ['', '#9aa3ad', '#5fc27a', '#4aa3ff', '#b46cff', '#ffc23a'];
-const sideName = sd => sd === 'A' ? 'Aye' : 'No';
+const sideName = sd => sd === 'A' ? 'Aye' : 'Nay'; // display only: internal codes stay 'A' / 'N'
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 2400); }
-function setMode() { document.body.className = 'm-' + S.mode; }
+function setMode() { const b = document.body; for (const c of [...b.classList]) if (c.startsWith('m-')) b.classList.remove(c); b.classList.add('m-' + S.mode); if (typeof hideRoster === 'function') hideRoster(); if (typeof mobMode === 'function') mobMode(); }
 function emb(f, size = 22) { return `<img class="emb" alt="" src="${emblemURL(FACTIONS[f].emb, FACTIONS[f].col, 48)}" width="${size}" height="${size}">`; }
 const ROLEICON = {questioner: '?', bulwark: '⛨', visionary: '◉', scholar: '✒', reformer: '⚖', agitator: '✦'};
 function roleChip(r) { return `<span class="ri" style="--rc:${ROLES[r].col}">${ROLEICON[r]}</span>`; }
@@ -20,26 +20,49 @@ function ui() {
   $('bSpeed').textContent = S.speed + '×'; syncToggles();
   if (!m) return;
   renderTraits(); renderSide(m); renderShop(m);
-  $('count').innerHTML = `<b>${onBoard().length}</b> / ${lim} on the floor`;
+  $('count').innerHTML = `<b>${onBoard().length}</b> / ${lim} on the floor<small class="odds" title="Thinkers with a recorded view on this motion, Aye or Nay, are weighted 1.5× in each draw.">Thinkers with a view on this motion appear 1.5× as often</small>`;
   for (const b of document.querySelectorAll('.mside button')) b.classList.toggle('on', b.dataset.side === S.side);
   $('bFight').disabled = !(S.mode === 'shop' || S.mode === 'intro');
+  const lk = $('bLock'); if (lk) { lk.setAttribute('aria-pressed', !!S.locked); lk.querySelector('.lk').textContent = S.locked ? '🔒' : '🔓'; lk.querySelector('.lt').textContent = S.locked ? 'Locked' : 'Lock'; } $('shop').classList.toggle('locked', !!S.locked);
+  if (typeof mobUI === 'function') mobUI();
 }
 function renderTraits() {
   const list = B.units.filter(u => u.team === 0 && !u.bench); const {cnt, tiers} = teamTiers(list);
   const keys = Object.keys(cnt).sort((a, b) => (tiers[b] > 0) - (tiers[a] > 0) || cnt[b] - cnt[a]);
   $('traits').innerHTML = `<h3>Your schools</h3>` + (keys.length ? keys.map(k => { const F = FACTIONS[k], Ro = ROLES[k], T = F || Ro, t = tiers[k], th = T.th;
     const pips = th.map((x, i) => `<i class="${cnt[k] >= x ? 'on' : ''}">${x}</i>`).join('');
-    return `<div class="tr ${t ? 'act' : ''}" style="--tc:${T.col}">${F ? emb(k, 24) : roleChip(k)}<div><div class="tn">${esc(F ? F.name.replace('The ', '') : Ro.name)} <span class="cnt">${cnt[k]}</span></div><div class="pp">${pips}</div>${t ? `<div class="tt">${esc(T.txt[t - 1])}</div>` : `<div class="tt dim">${esc(T.txt[0])}</div>`}</div></div>`; }).join('') : `<p class="empty">Place champions on your side of the floor. Two from one faction or role wake its bonus.</p>`);
+    return `<div class="tr ${t ? 'act' : ''}" data-k="${k}" style="--tc:${T.col}">${F ? emb(k, 24) : roleChip(k)}<div><div class="tn">${esc(F ? F.name.replace('The ', '') : Ro.name)} <span class="cnt">${cnt[k]}</span></div><div class="pp">${pips}</div>${t ? `<div class="tt">${esc(T.txt[t - 1])}</div>` : `<div class="tt dim">${esc(T.txt[0])}</div>`}</div></div>`; }).join('') : `<p class="empty">Place champions on your side of the floor. Two from one faction or role wake its bonus.</p>`);
   const al = typeof activeAlliances === 'function' ? activeAlliances([...new Set(list.map(u => u.id))]) : [];
+  for (const r of $('traits').querySelectorAll('.tr[data-k]')) { const k = r.dataset.k; r.onmouseenter = e => { if (!PF.touch) showRoster(k, r); }; r.onmouseleave = () => { if (!PF.touch) hideRoster(); };
+    r.onclick = e => { if (PF.touch) { e.stopPropagation(); ROS.k === k ? hideRoster() : showRoster(k, r); } }; }
   if (al.length) $('traits').innerHTML += `<h3 class="eh3">Entanglements</h3>` + al.map(({a}) => `<div class="tr act ent"><span class="eg">∞</span><div><div class="tn">${esc(a.name)} <span class="rel ${a.rel}">${esc(ENT_KINDS[a.rel].name)}</span></div><div class="tt">${esc(a.txt)}</div></div></div>`).join('');
 }
+// every champion in a school (faction or role): yours highlighted, floor marked, with cost. Hover on desktop, tap on touch.
+const ROS = {el: null, k: null};
+function showRoster(k, anchor) {
+  if (!ROS.el) { ROS.el = document.createElement('div'); ROS.el.className = 'roster pan'; document.body.appendChild(ROS.el); document.addEventListener('pointerdown', e => { if (ROS.k && !e.target.closest('.roster,#traits')) hideRoster(); }); }
+  const F = FACTIONS[k], Ro = ROLES[k], T = F || Ro, list = CH.filter(c => F ? c.f === k : c.r === k).sort((a, b) => a.c - b.c || a.short.localeCompare(b.short));
+  const own = id => S.army.filter(a => a.id === id), fl = id => S.army.some(a => a.id === id && a.loc === 'board'), m = motion();
+  ROS.el.style.setProperty('--tc', T.col); ROS.k = k;
+  ROS.el.innerHTML = `<h5>${esc(F ? F.name : Ro.name)} · ${list.filter(c => own(c.id).length).length} of ${list.length} yours</h5><div class="rl">${list.map(c => { const o = own(c.id), st = m && m.st[c.id];
+    return `<div class="rc ${o.length ? 'own' : ''} ${fl(c.id) ? 'fl' : ''}" style="--cc:${COSTC[c.c]}"><img src="${portraitURL(c.id)}" alt=""><b>${esc(c.short)}${o.length ? ' ' + '★'.repeat(Math.max(...o.map(a => a.star))) : ''}</b>${st ? `<small class="${st[0] === 'A' ? 'aye' : 'no'}">${sideName(st[0])}</small>` : ''}<span class="cc">${c.c}</span></div>`; }).join('')}</div>
+    <div class="rt">${esc(T.txt[0])}</div>`;
+  ROS.el.classList.add('show');
+  if (!document.body.classList.contains('mob')) { const r = anchor.getBoundingClientRect(), w = 300; let x = r.right + 8; if (x + w > innerWidth - 8) x = Math.max(8, r.left - w - 8); ROS.el.style.left = x + 'px'; ROS.el.style.top = Math.min(innerHeight - ROS.el.offsetHeight - 8, Math.max(64, r.top)) + 'px'; }
+}
+function hideRoster() { if (ROS.el) ROS.el.classList.remove('show'); ROS.k = null; }
 function renderSide(m) {
   const rs = S.side === 'A' ? 'N' : 'A';
-  const mine = sd => { const ids = [...new Set(S.army.map(a => a.id))].filter(id => m.st[id] && m.st[id][0] === sd); return ids.map(id => `<img src="${portraitURL(id)}" alt="${esc(CHM[id].short)}" title="${esc(CHM[id].short)}">`).join(''); };
+  // your champions on each side, by name, floor first then bench
+  const nm = a => esc(CHM[a.id].short) + (a.star > 1 ? ' ' + '★'.repeat(a.star) : '');
+  const mine = sd => { const list = S.army.filter(a => m.st[a.id] && m.st[a.id][0] === sd), fl = list.filter(a => a.loc === 'board'), bn = list.filter(a => a.loc !== 'board'); if (!list.length) return '';
+    return `${list.map(a => `<img src="${portraitURL(a.id)}" alt="">`).join('')}${fl.length ? `<span class="grp"><i>Floor</i><b>${fl.map(nm).join(', ')}</b></span>` : ''}${bn.length ? `<span class="grp"><i>Bench</i>${bn.map(nm).join(', ')}</span>` : ''}`; };
+  const none = S.army.filter(a => !m.st[a.id]);
   const rv = B.units.filter(u => u.team === 1);
   $('side').innerHTML = `<div class="mot"><div class="lbl">Debate ${ROMAN[S.round]} of X · the motion</div><h2>${esc(m.q)}</h2><p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p></div>
    <div class="lbl">Choose your side</div>
-   <div class="choose">${['A', 'N'].map(sd => `<button class="sideb ${sd === 'A' ? 'aye' : 'no'} ${S.side === sd ? 'on' : ''}" data-side="${sd}"><span class="sn">${sideName(sd)}</span><small>${esc((sd === 'A' ? m.aye : m.no).replace(/^(Aye|No) — /, ''))}</small><span class="mine">${mine(sd) || '<em>none of yours</em>'}</span></button>`).join('')}</div>
+   <div class="choose">${['A', 'N'].map(sd => `<button class="sideb ${sd === 'A' ? 'aye' : 'no'} ${S.side === sd ? 'on' : ''}" data-side="${sd}"><span class="sn">${sideName(sd)}</span><small>${esc((sd === 'A' ? m.aye : m.no).replace(/^(Aye|Nay|No) — /, ''))}</small><span class="mine">${mine(sd) || '<em>none of yours</em>'}</span></button>`).join('')}</div>
+   ${none.length ? `<p class="nostance">No recorded view, argue without Conviction: ${none.map(nm).join(', ')}</p>` : ''}
    <p class="hint">Your champions who share your side argue with <b>Conviction</b>: +20% Conviction and damage, and a head start on mana.</p>
    <div class="lbl">Your rivals argue ${sideName(rs)}</div>
    <div class="rv">${rv.map(u => `<div class="rvc ${u.conv ? 'cv' : ''}" data-uid="${u.uid}"><img src="${portraitURL(u.id)}" alt=""><span>${esc(u.d.short)}${u.star > 1 ? ' ' + '★'.repeat(u.star) : ''}</span></div>`).join('')}</div>
@@ -48,12 +71,13 @@ function renderSide(m) {
   for (const c of $('side').querySelectorAll('.rvc')) { c.onmouseenter = () => { const u = B.units.find(x => x.uid === +c.dataset.uid); if (u) showInfo(u, true); }; c.onmouseleave = () => showInfo(S.sel, true); }
 }
 function renderShop(m) {
-  const el = $('cards'); el.innerHTML = '';
+  const el = $('cards'); el.innerHTML = ''; if (G.ok) figPrebuild(S.shop.filter(Boolean));
   S.shop.forEach((id, i) => { const b = document.createElement('button'); b.className = 'card'; b.type = 'button';
     if (!id) { b.classList.add('gone'); b.disabled = true; b.innerHTML = '<span>bought</span>'; el.appendChild(b); return; }
-    const d = CHM[id], F = FACTIONS[d.f], st = m.st[id]; const own = S.army.filter(a => a.id === id && a.star === 1).length;
+    const d = CHM[id], F = FACTIONS[d.f], st = m.st[id]; const own = S.army.filter(a => a.id === id && a.star === 1).length, mineAll = S.army.filter(a => a.id === id), onFl = mineAll.filter(a => a.loc === 'board').length, onBn = mineAll.length - onFl;
+    if (mineAll.length) b.classList.add('owned');
     b.style.setProperty('--fc', F.col); b.style.setProperty('--cc', COSTC[d.c]); if (S.gold < d.c) b.classList.add('poor');
-    b.innerHTML = `<div class="art"><img src="${portraitURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : ''}">${sideName(st[0])}</span>` : ''}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
+    b.innerHTML = `<div class="art"><img src="${portraitURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${mineAll.length ? `<span class="yours">Yours · ${onFl ? 'on the floor' + (onFl > 1 ? ' ×' + onFl : '') : ''}${onFl && onBn ? ', ' : ''}${onBn ? 'bench' + (onBn > 1 ? ' ×' + onBn : '') : ''}${mineAll.some(a => a.star > 1) ? ' ' + '★'.repeat(Math.max(...mineAll.map(a => a.star))) : ''}</span>` : ''}${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : 'against'}">${st[0] === S.side ? '✓ ' : ''}${sideName(st[0])}<small>${st[0] === S.side ? 'with you' : '✗ against you'}</small></span>` : `<span class="stance none">No stance</span>`}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
       <div class="nm">${esc(d.short)}</div><div class="tags">${emb(d.f, 16)}<span>${esc(F.name.replace('The ', ''))}</span></div><div class="tags">${roleChip(d.r)}<span>${ROLES[d.r].name}</span></div>`;
     b.onclick = () => { unlock(); buy(i); }; b.onmouseenter = () => { IN.shopHover = id; showInfo({id, star: 1, d, team: 0, shopCard: true}, true); }; b.onmouseleave = () => { IN.shopHover = null; showInfo(S.sel, true); };
     el.appendChild(b); });
@@ -120,7 +144,7 @@ function speak(u, st) {
 }
 function wantCut(u) { const cf = CINE[CFG.cinematics] || CINE.normal; if (!cf.max || RM || u.cutDone || u.lastWords) return false; if (B.t - B.lastCut < cf.gap || B.cutsUsed >= cf.max) return false;
   const ok = u.team === 0 ? (u.d.c >= 4 || u.star >= 2) : (u.d.c >= 5 || u.star >= 3); if (ok) { u.cutDone = true; B.cutsUsed++; B.lastCut = B.t; } return ok; }
-function cutin(u) {
+function cutin(u) { if (u && u.d && u.d.c >= 5) hapt('legendary');
   const el = $('cutin'), d = u.d, F = FACTIONS[d.f], meta = ART_META[d.id]; const st = B.motion.st[d.id];
   el.style.setProperty('--fc', F.col); el.classList.toggle('rival', u.team === 1);
   el.querySelector('.art').style.backgroundImage = `url(${splashURL(d.id)})`; el.querySelector('.art').style.backgroundPosition = `${Math.round(meta.fx * 100)}% ${Math.round(meta.fy * 100)}%`;
@@ -133,7 +157,7 @@ function preloadCuts() { for (const u of B.units) if (u.d.c >= 4 || u.star >= 2)
 
 // ---------------------------------------------------------------- result & the record
 function showResult(r) {
-  const el = $('result'), m = r.m; const carriedTxt = r.carried === 'A' ? 'The Ayes have it' : 'The Noes have it';
+  const el = $('result'), m = r.m; const carriedTxt = r.carried === 'A' ? 'The Ayes have it' : 'The Nays have it';
   const mine = r.said.filter(x => x.team === 0), theirs = r.said.filter(x => x.team === 1);
   const line = x => `<div class="mn ${x.side === 'A' ? 'aye' : 'no'}"><img src="${portraitURL(x.id)}" alt=""><div><b>${esc(CHM[x.id].short)}</b> <span>${sideName(x.side)}</span><p>${esc(x.line)}</p></div></div>`;
   el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">Debate ${ROMAN[S.round]} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>
@@ -192,7 +216,7 @@ function renderCodex() {
   }
 }
 function initUI() {
-  $('bRefresh').onclick = () => { unlock(); refresh(); }; $('bFight').onclick = () => { unlock(); fight(); };
+  $('bRefresh').onclick = () => { unlock(); refresh(); }; $('bLock').onclick = () => { unlock(); toggleLock(); }; $('bFight').onclick = () => { unlock(); fight(); };
   $('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 4 : 1; settingsSave(); ui(); };
   $('bSound').onclick = () => { unlock(); setSound(!S.sound); };
   $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex();

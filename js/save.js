@@ -28,8 +28,8 @@ function migrateProfile(p) { if (!p || typeof p !== 'object' || p.v !== PROFILE_
 
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(SAVE_KEYS[k]) || 'null'); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(SAVE_KEYS[k], JSON.stringify(v)); return true; } catch (e) { return false; } },
-  del(k) { try { localStorage.removeItem(SAVE_KEYS[k]); } catch (e) {} },
+  set(k, v) { try { localStorage.setItem(SAVE_KEYS[k], JSON.stringify(v)); if (typeof pfStoreMark === 'function') pfStoreMark(SAVE_KEYS[k]); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(SAVE_KEYS[k]); if (typeof pfStoreMark === 'function') pfStoreMark(SAVE_KEYS[k]); } catch (e) {} },
 };
 
 // the profile: knowledge, not power. Nothing here changes combat.

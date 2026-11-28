@@ -278,7 +278,28 @@ function paintCathedralMid(g, P, A) {
 
 // ---------------------------------------------------------------- per-frame animation
 // back: after the far layer (screen space). mid: after the arch layer (world transform set). front: overlay (screen space).
+// ambience shared by every arena: a breathing aura behind the far rail, pillars of light in the side wedges,
+// and motes rising through the visible margins. Screen space, outside the floor rectangle, and budgeted by quality.
+function arenaAmbience(g, A, px, py) {
+  const W = R.W, H = R.H, m = A.m, col = (A.ar && A.ar.pal && A.ar.pal.accent) || m.light, t = R.t, q = Q(), still = RM;
+  const n = q === QUALITY.low ? 14 : q === QUALITY.medium ? 28 : 44;
+  if (!A.motes || A.motes.length !== n) A.motes = Array.from({length: n}, (_, i) => ({side: i % 3, x: Math.random(), y: Math.random(), s: .6 + Math.random() * 1.4, v: .012 + Math.random() * .03, ph: Math.random() * 6.28}));
+  g.save(); g.globalCompositeOperation = 'lighter';
+  // aura behind the far rail
+  const br = .16 + .06 * Math.sin(t * .4) + (A.fx ? A.fx.flash * .2 : 0), cx = W * .5 + px * .5, cy = H * .14 + py * .5;
+  let gr = g.createRadialGradient(cx, cy, 0, cx, cy, W * .42); gr.addColorStop(0, rgba(col, br)); gr.addColorStop(.45, rgba(col, br * .35)); gr.addColorStop(1, rgba(col, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H * .5);
+  // two pillars of light in the side wedges
+  for (const sx of [.07, .93]) { const x = W * sx + px * .3, a = .07 + .035 * Math.sin(t * .7 + sx * 9); gr = g.createLinearGradient(x - W * .05, 0, x + W * .05, 0); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(.5, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - W * .05, 0, W * .1, H); }
+  // motes: in the left wedge, the right wedge, or the top band
+  const spr = glowSpr(col);
+  for (const o of A.motes) { if (!still) { o.y -= o.v * (1 / 60); if (o.y < -.02) { o.y = 1.02; o.x = Math.random(); } }
+    let x, y; if (o.side === 0) { x = o.x * .2; y = o.y; } else if (o.side === 1) { x = .8 + o.x * .2; y = o.y; } else { x = .15 + o.x * .7; y = o.y * .17; }
+    x = x * W + Math.sin(t * .6 + o.ph) * 8 + px * .4; y = y * H + py * .4; const sz = (5 + o.s * 6) * (1 + .3 * Math.sin(t * 2 + o.ph)); g.globalAlpha = .35 + .25 * Math.sin(t * 1.3 + o.ph); g.drawImage(spr, x - sz, y - sz, sz * 2, sz * 2); }
+  g.restore();
+}
 function arenaBack(g, A, px, py) {
+  arenaAmbience(g, A, px, py);
   const ar = A.ar; if (!ar || !A.fx) return; const W = R.W, H = R.H, F = A.fx;
   if (ar.id === 'citadel') {
     // drifting cloud banks

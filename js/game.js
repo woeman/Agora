@@ -10,26 +10,30 @@ const motion = () => MOTM[S.motions[S.round]];
 function newRun() {
   clearRun(); const seed = (Date.now() % 1e9) | 0; const r = srng(seed);
   const order = shuffle(MOTIONS.map(m => m.id), r).slice(0, 10);
-  Object.assign(S, {round: 0, gold: START_GOLD, rep: 20, wins: 0, army: [], shop: [], sel: null, motions: order, side: 'A', record: [], seed, streak: 0, sideSet: false, attempt: 0});
+  Object.assign(S, {round: 0, gold: START_GOLD, rep: 20, wins: 0, army: [], shop: [], sel: null, motions: order, side: 'A', record: [], seed, streak: 0, sideSet: false, attempt: 0, locked: false});
   hideTitle(); startRound();
 }
 async function startRound() {
   const m = motion(); S.mode = 'intro'; S.sel = null; S.sideSet = false; resetFx();
   await prepArena(m); buildArena(m); preloadSplash(m);
-  S.shop = rollShop(); S.side = defaultSide(); syncUnits(); layoutView(true); ui();
+  // a locked crowd carries over (bought slots stay empty); otherwise a fresh one. A fully bought locked crowd rolls fresh.
+  if (!(S.locked && S.shop && S.shop.some(Boolean))) { S.shop = rollShop(); S.locked = false; } S.side = defaultSide(); syncUnits(); layoutView(true); ui();
   showBanner(m); music('shop'); sfx('reveal');
 }
 function startShop() { S.mode = 'shop'; ui(); layoutView(); saveRun(); }
 function resetFx() { PT.length = 0; FX.length = 0; NUMS.length = 0; PJ.length = 0; B.ev = []; B.on = false; B.cut = null; R.flashes = []; $('subs').innerHTML = ''; $('cutin').classList.remove('on'); }
 function defaultSide() { const m = motion(); let a = 0, n = 0; for (const x of S.army) { const st = m.st[x.id]; if (!st) continue; const w = x.loc === 'board' ? 2 : 1; if (st[0] === 'A') a += w; else n += w; } return n > a ? 'N' : 'A'; }
-function autoSide() { if (S.sideSet) return; const d = defaultSide(); if (d !== S.side) { S.side = d; setTimeout(() => toast(`Your champions lean ${d === 'A' ? 'Aye' : 'No'}, so you argue ${d === 'A' ? 'Aye' : 'No'}. Your rivals now argue ${d === 'A' ? 'No' : 'Aye'}.`), 60); setTimeout(flashRival, 30); } }
+function autoSide() { if (S.sideSet) return; const d = defaultSide(); if (d !== S.side) { S.side = d; setTimeout(() => toast(`Your champions lean ${sideName(d)}, so you argue ${sideName(d)}. Your rivals now argue ${sideName(d === 'A' ? 'N' : 'A')}.`), 60); setTimeout(flashRival, 30); } }
 function setSide(sd) { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.side === sd) return; S.side = sd; S.sideSet = true; sfx('rally'); syncUnits(); ui(); flashRival(); }
 function flashRival() { for (const u of B.units) if (u.team === 1) { u.flash = 1; fxAdd({k: 'ring', x: u.x, z: u.z, r0: .1, r1: .7, col: '#ff6a7a', life: .5}); } }
 
 // ---------------------------------------------------------------- shop & pool
 function poolLeft(id) { let used = 0; for (const a of S.army) if (a.id === id) used += 3 ** (a.star - 1); return POOL[CHM[id].c] - used; }
 function rollShop() { const w = ODDS[S.round], out = []; for (let i = 0; i < 5; i++) { let r = rnd() * 100, cost = 1; for (let k = 0; k < 5; k++) { if (r < w[k]) { cost = k + 1; break; } r -= w[k]; }
-  let ids = CH.filter(c => c.c === cost && poolLeft(c.id) > 0).map(c => c.id); if (!ids.length) ids = CH.filter(c => c.c <= cost).map(c => c.id); out.push(pick(ids)); } return out; }
+  let ids = CH.filter(c => c.c === cost && poolLeft(c.id) > 0).map(c => c.id); if (!ids.length) ids = CH.filter(c => c.c <= cost).map(c => c.id); out.push(pickRelevant(ids, motion())); } return out; }
+// thinkers who held a view on the motion (either side) turn up a little more often; the weight is side-blind on purpose
+const RELEVANT_W = 1.5;
+function pickRelevant(ids, m) { if (!m) return pick(ids); const w = ids.map(id => m.st[id] ? RELEVANT_W : 1), tot = w.reduce((a, b) => a + b, 0); let r = rnd() * tot; for (let i = 0; i < ids.length; i++) { r -= w[i]; if (r < 0) return ids[i]; } return ids[ids.length - 1]; }
 const onBoard = () => S.army.filter(a => a.loc === 'board');
 function freeBench() { for (let i = 0; i < BENCHN; i++) if (!S.army.some(a => a.loc === 'bench' && a.c === i)) return i; return -1; }
 function buy(i) {
@@ -37,7 +41,7 @@ function buy(i) {
   if (S.gold < d.c) { toast(`${d.short} costs ${d.c} obol${d.c > 1 ? 's' : ''}.`); sfx('wrong'); return; }
   const three = S.army.filter(a => a.id === id && a.star === 1).length >= 2; const c = freeBench();
   if (c < 0 && !three) { toast('Your bench is full. Sell someone, or place them on the floor.'); sfx('wrong'); return; }
-  S.gold -= d.c; S.shop[i] = null; sfx('buy');
+  S.gold -= d.c; S.shop[i] = null; sfx('buy'); hapt('recruit');
   if (c >= 0) S.army.push({id, star: 1, loc: 'bench', c, r: 0}); else S.army.push({id, star: 1, loc: 'bench', c: -1, r: 0});
   combine(); autoSide(); syncUnits(); ui(); saveRun();
 }
@@ -51,13 +55,14 @@ function combine() {
     if (!did) break; }
   S.army = S.army.filter(a => a.c >= 0 || a.loc === 'board');
 }
-function sellArmy(a) { if (S.mode !== 'shop' && S.mode !== 'intro') return; const v = CHM[a.id].c * 3 ** (a.star - 1); S.gold += v; S.army.splice(S.army.indexOf(a), 1); S.sel = null; sfx('coin'); toast(`Sold ${CHM[a.id].short} for ${v}.`); autoSide(); syncUnits(); ui(); saveRun(); }
-function refresh() { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.gold < 2) { toast('A fresh crowd costs 2 obols.'); sfx('wrong'); return; } S.gold -= 2; S.shop = rollShop(); sfx('shuffle'); ui(); saveRun(); }
+function sellArmy(a) { if (S.mode !== 'shop' && S.mode !== 'intro') return; const v = CHM[a.id].c * 3 ** (a.star - 1); S.gold += v; S.army.splice(S.army.indexOf(a), 1); S.sel = null; sfx('coin'); hapt('sell'); toast(`Sold ${CHM[a.id].short} for ${v}.`); autoSide(); syncUnits(); ui(); saveRun(); }
+function refresh() { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.gold < 2) { toast('A fresh crowd costs 2 obols.'); sfx('wrong'); return; } S.gold -= 2; S.locked = false; S.shop = rollShop(); sfx('shuffle'); ui(); saveRun(); }
+function toggleLock() { if (S.mode !== 'shop' && S.mode !== 'intro') return; S.locked = !S.locked; sfx(S.locked ? 'place' : 'shuffle'); hapt('tick'); toast(S.locked ? 'Crowd locked: these thinkers will wait for you next round.' : 'Crowd unlocked.'); ui(); saveRun(); }
 function moveArmy(a, loc, c, r) {
   const lim = LIMIT[S.round]; const other = S.army.find(x => x !== a && x.loc === loc && x.c === c && (loc === 'bench' || x.r === r));
   if (loc === 'board' && a.loc !== 'board' && !other && onBoard().length >= lim) { toast(`Only ${lim} may take the floor in this debate.`); sfx('wrong'); return false; }
   if (other) { other.loc = a.loc; other.c = a.c; other.r = a.r; }
-  a.loc = loc; a.c = c; a.r = r; sfx('place'); return true;
+  a.loc = loc; a.c = c; a.r = r; sfx('place'); hapt('place'); return true;
 }
 function autoFill() { const lim = LIMIT[S.round]; const bench = S.army.filter(a => a.loc === 'bench').sort((a, b) => b.star * 10 + CHM[b.id].c - (a.star * 10 + CHM[a.id].c));
   for (const a of bench) { if (onBoard().length >= lim) break; const melee = CHM[a.id].r === 'bulwark' || CHM[a.id].r === 'questioner' || CHM[a.id].r === 'agitator'; const rows = melee ? [3, 4, 5] : [5, 4, 3];
@@ -89,7 +94,7 @@ function syncUnits() {
   if (S.combined) { const u = units.find(x => x.ref === S.combined); if (u) starUp(u); S.combined = null; }
   TT[0] = teamTiers(units.filter(u => u.team === 0 && !u.bench)); TT[1] = teamTiers(units.filter(u => u.team === 1));
 }
-function starUp(u) { u.ascAt = R.t; if (typeof arenaEvent === 'function') arenaEvent('ascend', {u}); ascendCard(u.d, u.star);
+function starUp(u) { u.ascAt = R.t; hapt(u.star >= 3 ? 'ascend' : 'upgrade'); if (typeof arenaEvent === 'function') arenaEvent('ascend', {u}); ascendCard(u.d, u.star);
   if (!RM) for (let i = 0; i < 10; i++) later2(.12 * i, () => { const [x, y, z] = wpos(u, rr(.1, 1.3)); part({x: x + rr(-.4, .4), y, z, vy: rr(.8, 1.6), life: 1.1, col: u.star >= 3 ? '#ffd870' : FACTIONS[u.d.f].col, k: 'glow', s: .05}); });
   starBurst(u); }
 // cosmetic timers (shop time, not simulation time)
@@ -108,7 +113,7 @@ function fight() {
 // each debate has its own seed, derived from the run seed, the round and how many times it has been fought
 function battleSeed() { return hashStr(S.seed + ':' + S.round + ':' + (S.attempt || 0)) % 2147483646; }
 function endBattle(win) {
-  if (S.mode !== 'battle') return; S.mode = 'result'; B.on = false; const m = motion();
+  if (S.mode !== 'battle') return; S.mode = 'result'; B.on = false; const m = motion(); hapt(win ? 'win' : 'loss');
   const left = B.units.filter(u => u.team === 1 && !u.dead).length; const loss = win ? 0 : 1 + Math.ceil(left / 2) + Math.floor(S.round / 4);
   S.rep -= loss; if (win) { S.wins++; S.streak = Math.max(1, S.streak + 1); } else S.streak = Math.min(-1, S.streak - 1);
   const interest = Math.min(3, Math.floor(S.gold / 10)); const rf = tier(0, 'reformer') >= 2 ? 1 : 0; const entOb = (B.ent ? B.ent.all[0] : []).reduce((n, id) => n + ((ALLIANCES.find(a => a.id === id) || {fx: {}}).fx.obol || 0), 0); B.entObols = entOb;
@@ -136,7 +141,7 @@ function simBattleSync({a, b, motion = 'god', side = 'A', seed = 1, maxT = 70, g
 function saveRun() { store.set('run', {v: RUN_VERSION, round: S.round, gold: S.gold, rep: S.rep, wins: S.wins, army: S.army, shop: S.shop, motions: S.motions, side: S.side, record: S.record, seed: S.seed, streak: S.streak, attempt: S.attempt || 0, lvl: S.lvl, xp: S.xp, locked: S.locked}); }
 function clearRun() { store.del('run'); }
 function loadRun() { const r = migrateRun(store.get('run')); return validRun(r, CHM, MOTM) ? r : null; }
-async function continueRun() { const r = loadRun(); if (!r) { newRun(); return; } Object.assign(S, {round: r.round, gold: r.gold, rep: r.rep, wins: r.wins, army: r.army, motions: r.motions, side: r.side, record: r.record || [], seed: r.seed, streak: r.streak || 0, attempt: r.attempt || 0, sel: null});
+async function continueRun() { const r = loadRun(); if (!r) { newRun(); return; } Object.assign(S, {round: r.round, gold: r.gold, rep: r.rep, wins: r.wins, army: r.army, motions: r.motions, side: r.side, record: r.record || [], seed: r.seed, streak: r.streak || 0, attempt: r.attempt || 0, locked: !!r.locked, sel: null});
   hideTitle(); const m = motion(); S.mode = 'intro'; await prepArena(m); buildArena(m); preloadSplash(m); S.shop = r.shop && r.shop.length ? r.shop : rollShop(); syncUnits(); layoutView(true); ui(); showBanner(m); music('shop'); }
 
 // ---------------------------------------------------------------- view framing
@@ -153,27 +158,50 @@ function layoutView(snap) {
 }
 
 // ---------------------------------------------------------------- input
-const IN = {drag: null, hover: null, hoverTile: null, px: 0, py: 0};
+const IN = {drag: null, hover: null, hoverTile: null, px: 0, py: 0, pid: null, touch: false, lp: null};
+// an interrupted gesture: the champion returns to where it stood; nothing is bought, sold or moved
+function cancelDrag(keepSel) { if (IN.lp) { clearTimeout(IN.lp); IN.lp = null; } const d = IN.drag; IN.drag = null; IN.hoverTile = null; IN.pid = null; $('shop').classList.remove('sellzone'); if (d) { syncUnits(); if (keepSel) S.sel = B.units.find(x => x.ref === d.u.ref) || null; } }
 function unitScreen(u) { if (figReady(u.id)) return figBox(u); const k = proj(u.x, (u.fy || 0), u.z)[2]; const w = TOK_WU * k, h = w * TOKH / TOKW; const p = proj(u.x, (u.fy || 0) + (u.lift || 0), u.z); return {x: p[0] - w / 2, y: p[1] - h + w * .05, w, h}; }
 function unitAt(px, py) { const [bx, by] = fromScreen(px, py); const list = B.units.filter(u => !u.dead).sort((a, b) => b.z - a.z); for (const u of list) { const r = unitScreen(u); if (bx >= r.x + r.w * .08 && bx <= r.x + r.w * .92 && by >= r.y + r.h * .06 && by <= r.y + r.h) return u; } return null; }
 function spotAt(px, py) { const [bx, by] = fromScreen(px, py); const p = unproj(bx, by, 0); const c = Math.round(p[0] + 3), r = Math.round(p[2] + 2.5); if (c >= 0 && c < COLS && r >= 0 && r < ROWS && Math.abs(p[0]) < 3.6 && p[2] > -3.1 && p[2] < 3.1) return {loc: 'board', c, r};
   const q = unproj(bx, by, BENCHY); if (q[2] > 3.55 && q[2] < 4.85) { const i = Math.round(q[0] + 3.5); if (i >= 0 && i < BENCHN) return {loc: 'bench', c: i, r: 0}; } return null; }
 function initInput() {
-  const cv = R.cv;
-  cv.addEventListener('pointerdown', e => { unlock(); IN.px = e.clientX; IN.py = e.clientY; const u = unitAt(e.clientX, e.clientY);
-    if (u && u.team === 0 && (S.mode === 'shop' || S.mode === 'intro')) { IN.drag = {u, sx: e.clientX, sy: e.clientY, moved: false}; cv.setPointerCapture(e.pointerId); hideBanner(); }
-    else if (u) { S.sel = u; showInfo(u); } else { S.sel = null; showInfo(null); } });
-  cv.addEventListener('pointermove', e => { IN.px = e.clientX; IN.py = e.clientY; const d = IN.drag;
-    if (d) { if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) { d.moved = true; sfx('place'); } if (d.moved) { const [bx, by] = fromScreen(e.clientX, e.clientY); const p = unproj(bx, by + 30, 0); d.u.x = p[0]; d.u.z = p[2]; d.u.fy = .35; IN.hoverTile = spotAt(e.clientX, e.clientY); $('shop').classList.toggle('sellzone', overShop(e.clientX, e.clientY)); } return; }
+  // One pointer model for mouse, pen and touch:
+  //   tap own champion → select it (the floor shows where it may go) · tap a valid tile/bench slot → move it there
+  //   drag → move · long-press (480 ms, no movement) → Folio · tap empty floor → deselect
+  // Selling by drag works only with a mouse; on touch, selling is the hold-to-sell control (no accidental sales).
+  // pointercancel (a call, a system gesture, a second finger) puts the champion back where it was.
+  const cv = R.cv, planning = () => S.mode === 'shop' || S.mode === 'intro';
+  const clearLP = () => { if (IN.lp) { clearTimeout(IN.lp); IN.lp = null; } };
+  cv.addEventListener('pointerdown', e => {
+    unlock(); if (IN.pid != null && IN.pid !== e.pointerId) { cancelDrag(); return; } // a second finger cancels
+    IN.pid = e.pointerId; IN.touch = e.pointerType !== "mouse"; IN.px = IN.sx = e.clientX; IN.py = IN.sy = e.clientY;
+    const u = unitAt(e.clientX, e.clientY);
+    if (u && u.team === 0 && planning()) {
+      IN.drag = {u, sx: e.clientX, sy: e.clientY, moved: false}; cv.setPointerCapture(e.pointerId); hideBanner();
+      clearLP(); IN.lp = setTimeout(() => { IN.lp = null; const d = IN.drag; if (d && !d.moved) { cancelDrag(true); hapt('tick'); openFolio(d.u.id, d.u.star); } }, 480);
+      return; }
+    if (u) { clearLP(); if (IN.touch) { IN.lp = setTimeout(() => { IN.lp = null; hapt('tick'); openFolio(u.id, u.star); }, 480); } S.sel = u; showInfo(u); return; }
+    // tap-to-place: a champion is selected and the tap lands on a legal spot
+    if (S.sel && S.sel.team === 0 && S.sel.ref && planning()) { const sp = spotAt(e.clientX, e.clientY);
+      if (sp && (sp.loc === 'bench' || sp.r >= 3)) { if (moveArmy(S.sel.ref, sp.loc, sp.c, sp.r)) { autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === S.sel.ref) || null; ui(); saveRun(); showInfo(S.sel); } return; }
+      if (sp && sp.r < 3) { toast('That half of the floor belongs to your rivals.'); hapt('wrong'); return; } }
+    S.sel = null; showInfo(null); });
+  cv.addEventListener('pointermove', e => { if (IN.pid != null && e.pointerId !== IN.pid) return; IN.px = e.clientX; IN.py = e.clientY; const d = IN.drag;
+    if (IN.lp && Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 10) clearLP();
+    if (d) { if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > (IN.touch ? 10 : 6)) { d.moved = true; clearLP(); sfx('place'); S.sel = d.u; }
+      if (d.moved) { const [bx, by] = fromScreen(e.clientX, e.clientY); const p = unproj(bx, by + (IN.touch ? 60 : 30), 0); d.u.x = p[0]; d.u.z = p[2]; d.u.fy = .35; IN.hoverTile = spotAt(e.clientX, e.clientY - (IN.touch ? 30 : 0)); if (!IN.touch) $('shop').classList.toggle('sellzone', overShop(e.clientX, e.clientY)); } return; }
+    if (IN.touch) return; // no hover on touch screens
     const u = unitAt(e.clientX, e.clientY); if (u !== IN.hover) { IN.hover = u; cv.style.cursor = u && u.team === 0 && S.mode !== 'battle' ? 'grab' : u ? 'pointer' : 'default'; if (!S.sel) showInfo(u, true); } });
-  const up = e => { const d = IN.drag; if (!d) return; IN.drag = null; IN.hoverTile = null; $('shop').classList.remove('sellzone');
-    if (!d.moved) { S.sel = d.u; showInfo(d.u); return; }
-    if (overShop(e.clientX, e.clientY)) { sellArmy(d.u.ref); return; }
-    const sp = spotAt(e.clientX, e.clientY); if (sp && (sp.loc === 'bench' || sp.r >= 3)) moveArmy(d.u.ref, sp.loc, sp.c, sp.r); else if (sp && sp.r < 3) toast('That half of the floor belongs to your rivals.');
-    autoSide(); syncUnits(); ui(); saveRun(); };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const up = e => { if (IN.pid != null && e.pointerId !== IN.pid) return; IN.pid = null; clearLP(); const d = IN.drag; if (!d) return; IN.drag = null; const tile = IN.hoverTile; IN.hoverTile = null; $('shop').classList.remove('sellzone');
+    if (!d.moved) { S.sel = d.u; showInfo(d.u); hapt('tick'); return; }
+    if (!IN.touch && overShop(e.clientX, e.clientY)) { sellArmy(d.u.ref); return; }
+    const sp = IN.touch ? tile : spotAt(e.clientX, e.clientY); if (sp && (sp.loc === 'bench' || sp.r >= 3)) moveArmy(d.u.ref, sp.loc, sp.c, sp.r); else if (sp && sp.r < 3) { toast('That half of the floor belongs to your rivals.'); hapt('wrong'); }
+    autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === d.u.ref) || null; ui(); saveRun(); showInfo(S.sel); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => cancelDrag());
+  cv.addEventListener('contextmenu', e => { if (IN.touch) e.preventDefault(); });
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
-    if (S.mode === 'shop' || S.mode === 'intro') { if (k === 'd' || k === 'r') refresh(); else if (k === 'f' || k === 'enter') fight(); else if (k >= '1' && k <= '5') buy(+k - 1); else if (k === 'e' && S.sel && S.sel.team === 0) sellArmy(S.sel.ref); else if (k === 'a') setSide('A'); else if (k === 'n') setSide('N'); }
+    if (S.mode === 'shop' || S.mode === 'intro') { if (k === 'd' || k === 'r') refresh(); else if (k === 'l') toggleLock(); else if (k === 'f' || k === 'enter') fight(); else if (k >= '1' && k <= '5') buy(+k - 1); else if (k === 'e' && S.sel && S.sel.team === 0) sellArmy(S.sel.ref); else if (k === 'a') setSide('A'); else if (k === 'n') setSide('N'); }
     else if (S.mode === 'result' && (k === 'enter' || k === ' ')) nextRound();
     if (k === 'i' && S.mode !== 'title') { const u = IN.hover || S.sel || (IN.shopHover && {id: IN.shopHover}); if (u) openFolio(u.id, u.star || 1); }
     if (k === 'escape') { if (typeof closeFolio === 'function' && closeFolio()) return; closeCodex(); hideBanner(); } });
@@ -215,9 +243,11 @@ function drawUnit(g, u) {
   const X = u.x + ox, Z = u.z + oz, Y = (u.fy || 0) + bob; u.lift = bob;
   const [gx, gy, k] = proj(X, baseH, Z);
   // shadow
-  const lift = Math.max(0, Y - baseH); g.save(); g.translate(gx, gy); g.scale(1, .5); const sr = (figReady(u.id) ? .36 : .42) * k * (1 - Math.min(.5, lift * .5)); const gr = g.createRadialGradient(0, 0, 0, 0, 0, sr); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-sr, -sr, sr * 2, sr * 2); g.restore();
+  const lift = Math.max(0, Y - baseH); g.save(); g.translate(gx, gy); g.scale(1, .5); const sr = (figReady(u.id) ? .32 : .42) * k * (1 - Math.min(.5, lift * .5)); const gr = g.createRadialGradient(0, 0, 0, 0, 0, sr); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-sr, -sr, sr * 2, sr * 2); g.restore();
   // team ring
-  if (!u.bench) { const col = TEAMC[teamOf(u)]; g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(col, S.sel === u ? .95 : .55); g.lineWidth = Math.max(1.2, k * .025); groundCircle(g, X, baseH + .01, Z, figReady(u.id) ? .34 : .4, 28); g.stroke(); g.globalCompositeOperation = 'source-over'; }
+  if (u.team === 0 && u.side && !dragging) { const kk = proj(X, baseH, Z)[2]; g.save(); g.lineWidth = Math.max(2, kk * .045); if (u.conv) { g.strokeStyle = rgba('#ffd870', .85); g.shadowColor = '#ffd870'; g.shadowBlur = 8; } else { g.strokeStyle = 'rgba(150,140,160,.55)'; g.setLineDash([kk * .06, kk * .05]); }
+    groundCircle(g, X, baseH + .012, Z, u.bench ? .27 : .335, 30); g.stroke(); g.restore(); }
+  if (!u.bench) { const col = TEAMC[teamOf(u)]; g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(col, S.sel === u ? .95 : .55); g.lineWidth = Math.max(1.2, k * .025); groundCircle(g, X, baseH + .01, Z, figReady(u.id) ? .3 : .4, 28); g.stroke(); g.globalCompositeOperation = 'source-over'; }
   if (figReady(u.id)) { drawStage(g, u, X, baseH, Z, k); const t = figTop(u); u._bar = [t[0], t[1] + TOK_WU * k * TOKH / TOKW - TOK_WU * k * .05, TOK_WU * k * .92, TOK_WU * k * TOKH / TOKW]; return; }
   const tok = token(u.id, u.star, u.team); const w = TOK_WU * k, h = w * TOKH / TOKW; const [fx, fy] = proj(X, Y, Z);
   let lean = 0; if (u.lunge > 0) lean = Math.sin(Math.PI * (1 - u.lunge)) * .12 * Math.sign(u.lx || 1); if (u.rec > 0) lean -= u.rec * .08 * Math.sign(u.rx || 1); if (dragging) lean = Math.sin(R.t * 6) * .05;
@@ -238,7 +268,7 @@ function drawUnit(g, u) {
 // Ascendant a gilded sigil and a halo behind the head. Light only, so the floor stays readable.
 function drawStage(g, u, X, Y, Z, k) {
   const st = u.star || 1, ak = G.ok ? ascK(u) : 0; if (st < 2 && !ak) return;
-  const fc = FACTIONS[u.d.f].col, col = st === 3 ? '#ffd870' : fc, rot = R.t * (RM ? 0 : .35) + u.ph, n = st === 3 ? 12 : 6, r0 = u.bench ? .36 : .44;
+  const fc = FACTIONS[u.d.f].col, col = st === 3 ? '#ffd870' : fc, rot = R.t * (RM ? 0 : .35) + u.ph, n = st === 3 ? 12 : 6, r0 = u.bench ? .33 : .4;
   g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(col, .45 + ak * .5); g.lineWidth = Math.max(1, k * .012);
   groundCircle(g, X, Y + .012, Z, r0, 36); g.stroke();
   for (let i = 0; i < n; i++) { const a = rot + i / n * TAU, p1 = proj(X + Math.cos(a) * r0, Y + .012, Z + Math.sin(a) * r0), p2 = proj(X + Math.cos(a) * (r0 + .06), Y + .012, Z + Math.sin(a) * (r0 + .06)); g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); }
@@ -249,7 +279,7 @@ function drawStage(g, u, X, Y, Z, k) {
   g.restore();
 }
 function drawBars(g, u) {
-  if (u.dead || !u._bar || (u.bench && !figReady(u.id))) return; const [fx, fy, w, h] = u._bar; if (u.bench) { if (S.mode === 'battle' && IN.hover !== u) return; const fs = Math.max(11, Math.round(w * .12)); g.font = `700 ${fs}px Cinzel, serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(6,5,8,.9)'; const nm = u.d.short + (u.star > 1 ? ' ' + '★'.repeat(u.star) : ''); const ty = fy - h + w * .05; g.strokeText(nm, fx, ty); g.fillStyle = '#f4ead8'; g.fillText(nm, fx, ty); return; }
+  if (u.dead || !u._bar || (u.bench && !figReady(u.id))) return; const [fx, fy, w, h] = u._bar; if (u.bench) { if (S.mode === 'battle' && IN.hover !== u) return; const fs = Math.max(11, Math.round(w * .12)); g.font = `700 ${fs}px Cinzel, serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(6,5,8,.9)'; const nm = u.d.short + (u.star > 1 ? ' ' + '★'.repeat(u.star) : '') + (u.side && u.team === 0 ? (u.conv ? ' ✓' : ' ✗') : ''); const ty = fy - h + w * .05; g.strokeText(nm, fx, ty); g.fillStyle = u.team === 0 && u.side ? (u.conv ? '#ffd870' : '#a8a0b4') : '#f4ead8'; g.fillText(nm, fx, ty); return; }
   const top = fy - h + w * .05 + h * .02, bw = w * .84, bh = Math.max(3.5, w * .055), bx = fx - bw / 2, by = top - bh * 2.6;
   g.fillStyle = 'rgba(6,5,8,.85)'; g.fillRect(bx - 1.5, by - 1.5, bw + 3, bh * 1.75 + 4);
   const tot = Math.max(u.maxHp, u.hp + u.shield); const hpw = bw * u.hp / tot, lagw = bw * Math.max(u.hp, u.hpLag) / tot, shw = bw * u.shield / tot;
@@ -259,10 +289,15 @@ function drawBars(g, u) {
   g.fillStyle = 'rgba(0,0,0,.35)'; const seg = u.maxHp > 2400 ? 500 : 250; for (let v = seg; v < tot; v += seg) g.fillRect(bx + bw * v / tot, by, 1, bh);
   const mw = bw * clamp(u.mana / u.maxMana, 0, 1); g.fillStyle = u.silence > 0 || u.mananull > 0 ? '#5a5a6a' : '#a8c4ff'; g.fillRect(bx, by + bh + 1.5, mw, bh * .55);
   // stance badge
-  if (u.side) { const txt = u.side === 'A' ? 'AYE' : 'NO'; const fs = Math.max(8, Math.round(bh * 1.7)); g.font = `700 ${fs}px Cinzel, serif`; const tw = g.measureText(txt).width + 8; const x0 = bx - 2, y0 = by - fs - 4;
-    g.fillStyle = u.conv ? SIDEC[u.side] : 'rgba(40,36,46,.9)'; g.fillRect(x0, y0, tw, fs + 2); g.fillStyle = u.conv ? '#120e08' : '#9a94a6'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(txt, x0 + 4, y0 + 1.5); }
+  // stance badge: which side this thinker really argued, and whether that is the side they fight for here.
+  // Yours: bright with ✓ when they share your side; muted and struck through when they argue against it.
+  if (u.side) { const mine = u.team === 0, txt = (u.side === 'A' ? 'AYE' : 'NAY') + (mine ? (u.conv ? ' ✓' : '') : ''); const fs = Math.max(10, Math.round(bh * 2.3)); g.font = `700 ${fs}px Cinzel, serif`; const tw = g.measureText(txt).width + 10; const x0 = bx - 2, y0 = by - fs - 5;
+    g.fillStyle = u.conv ? SIDEC[u.side] : 'rgba(34,30,40,.94)'; g.fillRect(x0, y0, tw, fs + 3); if (mine && u.conv) { g.strokeStyle = '#fff3c8'; g.lineWidth = 1; g.strokeRect(x0 + .5, y0 + .5, tw - 1, fs + 2); }
+    g.fillStyle = u.conv ? '#120e08' : '#8e889a'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(txt, x0 + 5, y0 + 2);
+    if (mine && !u.conv) { g.strokeStyle = '#ff6a78'; g.lineWidth = Math.max(1.5, fs * .12); g.beginPath(); g.moveTo(x0 + 3, y0 + fs * .6); g.lineTo(x0 + tw - 3, y0 + fs * .6); g.stroke(); } }
+  else if (u.team === 0 && S.mode !== 'battle') { const fs = Math.max(9, Math.round(bh * 2)); g.font = `600 ${fs}px Cinzel, serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = 'rgba(34,30,40,.85)'; const tw = g.measureText('NO STANCE').width + 8; g.fillRect(bx - 2, by - fs - 5, tw, fs + 3); g.fillStyle = '#8e889a'; g.fillText('NO STANCE', bx + 2, by - fs - 3); }
   if (u.crownM || u.crownF) { drawEmblem(g, 'crown', fx + bw * .42, by - bh * 2.2, bh * 1.5, '#ffd870'); }
-  if (figReady(u.id) && (S.mode !== 'battle' || S.sel === u || IN.hover === u)) { const fs = Math.max(11, Math.round(bh * 2.2)); g.font = `700 ${fs}px Cinzel, serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(6,5,8,.9)'; const nm = u.d.short + (u.star > 1 ? ' ' + '★'.repeat(u.star) : ''); const ny = by - (u.side ? Math.max(8, Math.round(bh * 1.7)) + 7 : 3); g.strokeText(nm, fx, ny); g.fillStyle = u.star === 3 ? '#ffd870' : '#f4ead8'; g.fillText(nm, fx, ny); }
+  if (figReady(u.id) && (S.mode !== 'battle' || S.sel === u || IN.hover === u) && (PF.form !== 'phone' || S.sel === u || u.team === 0 && !u.bench && onBoard().length <= 3)) { const fs = Math.max(11, Math.round(bh * 2.2)); g.font = `700 ${fs}px Cinzel, serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(6,5,8,.9)'; const nm = u.d.short + (u.star > 1 ? ' ' + '★'.repeat(u.star) : ''); const ny = by - (u.side || (u.team === 0 && S.mode !== 'battle') ? Math.max(10, Math.round(bh * 2.3)) + 8 : 3); g.strokeText(nm, fx, ny); g.fillStyle = u.star === 3 ? '#ffd870' : '#f4ead8'; g.fillText(nm, fx, ny); }
   // statuses
   if (u.stun > 0) { g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const a = R.t * 5 + i * TAU / 3; g.drawImage(flareSpr('#ffe8a0'), fx + Math.cos(a) * w * .32 - 7, by - 10 + Math.sin(a) * 4 - 7, 14, 14); } g.globalCompositeOperation = 'source-over'; }
   if (u.silence > 0) { g.font = `700 ${Math.round(bh * 3)}px Cinzel, serif`; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.fillText('…', fx, by - bh * 2); }
@@ -302,18 +337,19 @@ function render() {
 const BL = {};
 function bloomed(dst, wt, draw, k, clear) {
   const W = dst.canvas.width, H = dst.canvas.height;
-  if (BL.w !== W || BL.h !== H) { BL.w = W; BL.h = H; for (const [n, d] of [['a', 1], ['b', 2], ['c', 4], ['d', 8], ['e', 16]]) { const c = BL[n] || document.createElement('canvas'); c.width = Math.max(1, Math.round(W / d)); c.height = Math.max(1, Math.round(H / d)); BL[n] = c; BL[n + 'g'] = c.getContext('2d'); } }
-  const a = BL.ag; a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-over'; a.globalAlpha = 1; a.clearRect(0, 0, W, H); wt(a); draw(a); a.setTransform(1, 0, 0, 1, 0, 0);
-  if ((!FX.length && !PT.length && !PJ.length) || !Q().bloom) { dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0); dst.drawImage(BL.a, 0, 0); dst.restore(); return; }
+  const sc = Q().bloomHalf ? 2 : 1; if (BL.w !== W || BL.h !== H || BL.sc !== sc) { BL.w = W; BL.h = H; BL.sc = sc; for (const [n, d] of [['a', sc], ['b', 2 * sc], ['c', 4 * sc], ['d', 8 * sc], ['e', 16 * sc]]) { const c = BL[n] || document.createElement('canvas'); c.width = Math.max(1, Math.round(W / d)); c.height = Math.max(1, Math.round(H / d)); BL[n] = c; BL[n + 'g'] = c.getContext('2d'); } }
+  // nothing to glow, or bloom switched off: draw straight into the destination (no full-screen copies)
+  if ((!FX.length && !PT.length && !PJ.length) || !Q().bloom) { dst.save(); wt(dst); draw(dst); dst.restore(); dst.setTransform(1, 0, 0, 1, 0, 0); return; }
+  const half = Q().bloomHalf, a = BL.ag; a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-over'; a.globalAlpha = 1; a.clearRect(0, 0, BL.a.width, BL.a.height); wt(a); if (half) { const m = a.getTransform(); a.setTransform(m.a * .5, m.b, m.c, m.d * .5, m.e * .5, m.f * .5); } draw(a); a.setTransform(1, 0, 0, 1, 0, 0);
   let prev = BL.a; for (const n of ['b', 'c', 'd', 'e']) { const c = BL[n], g = BL[n + 'g']; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = true; g.drawImage(prev, 0, 0, c.width, c.height); prev = c;
-    if (n === 'd' && clear) { // only light should glow: dark smoke must not add opacity to a see-through layer
+    if (n === 'd' && clear && PT.some(p => p.k === 'smoke')) { // only light should glow: dark smoke must not add opacity to a see-through layer
       const im = g.getImageData(0, 0, c.width, c.height), D = im.data; for (let i = 0; i < D.length; i += 4) { const m = Math.max(D[i], D[i + 1], D[i + 2]); if (m < 10) { D[i + 3] = 0; continue; } const f = 255 / m; D[i + 3] = D[i + 3] * m / 255; D[i] = Math.min(255, D[i] * f); D[i + 1] = Math.min(255, D[i + 1] * f); D[i + 2] = Math.min(255, D[i + 2] * f); } g.putImageData(im, 0, 0); } }
   dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0); dst.imageSmoothingEnabled = true; dst.globalCompositeOperation = 'lighter';
   dst.globalAlpha = .9 * k; dst.drawImage(BL.e, 0, 0, W, H); dst.globalAlpha = .8 * k; dst.drawImage(BL.d, 0, 0, W, H);
-  dst.globalAlpha = 1; dst.globalCompositeOperation = 'source-over'; dst.drawImage(BL.a, 0, 0); dst.restore();
+  dst.globalAlpha = 1; dst.globalCompositeOperation = 'source-over'; if (half) dst.drawImage(BL.a, 0, 0, W, H); else dst.drawImage(BL.a, 0, 0); dst.restore();
 }
 function drawPlanning(g) {
-  const A = R.arena; const dragging = IN.drag && IN.drag.moved; g.globalCompositeOperation = 'lighter';
+  const A = R.arena; const dragging = (IN.drag && IN.drag.moved) || (S.sel && S.sel.team === 0 && S.sel.ref && (S.mode === 'shop' || S.mode === 'intro')); g.globalCompositeOperation = 'lighter';
   for (const t of A.tiles) { if (t.r < 3) continue; const hov = IN.hoverTile && IN.hoverTile.loc === 'board' && IN.hoverTile.c === t.c && IN.hoverTile.r === t.r;
     g.beginPath(); t.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(120,200,255,.28)' : dragging ? 'rgba(120,200,255,.07)' : 'rgba(120,200,255,.025)'; g.fill(); if (hov) { g.strokeStyle = 'rgba(160,220,255,.9)'; g.lineWidth = 1.5; g.stroke(); } }
   for (const b of A.bench) { const hov = IN.hoverTile && IN.hoverTile.loc === 'bench' && IN.hoverTile.c === b.i; if (!hov && !dragging) continue; g.beginPath(); b.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(255,220,150,.3)' : 'rgba(255,220,150,.06)'; g.fill(); }
@@ -322,7 +358,8 @@ function drawPlanning(g) {
 
 // ---------------------------------------------------------------- the loop
 function frame(ts) {
-  const now = ts / 1000; let dt = Math.min(.05, now - (R.last || now)); R.last = now; R.t += dt;
+  if (!pfShouldDraw(ts)) { requestAnimationFrame(frame); return; }
+  const now = ts / 1000; let dt = Math.min(.05, now - (R.last || now)); if (R.last) pfFrame((now - R.last) * 1000); R.last = now; if (PF.paused) dt = 0; R.t += dt;
   if (G.ok) figPump();
   let sdt = dt;
   if (S.mode === 'battle' && B.on) {

@@ -12,7 +12,7 @@ uniform mat4 uP,uV,uM;uniform mat3 uN;varying vec3 vW;varying vec3 vN;varying ve
 void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=uN*aNor;vUv=aUv;vY=aPos.y;vCol=aCol;vO=aPos;gl_Position=uP*uV*w;}`;
 const FS = `precision highp float;
 uniform sampler2D uTex;uniform float uMode;uniform vec3 uCol;uniform vec3 uAmb;uniform vec3 uKeyDir;uniform vec3 uKeyCol;uniform vec3 uRimCol;uniform vec3 uCam;
-uniform vec4 uLP[12];uniform vec4 uLC[12];uniform float uFlash,uDis,uGhost,uImpact,uGlow,uSpec;uniform vec3 uEdge,uTint,uGlowCol;uniform float uTintK;uniform vec4 uBack;uniform vec4 uFX;uniform vec4 uE;
+uniform vec4 uLP[12];uniform vec4 uLC[12];uniform int uNL;uniform float uFlash,uDis,uGhost,uImpact,uGlow,uSpec;uniform vec3 uEdge,uTint,uGlowCol;uniform float uTintK;uniform vec4 uBack;uniform vec4 uFX;uniform vec4 uE;
 varying vec3 vW;varying vec3 vN;varying vec2 vUv;varying float vY;varying vec4 vCol;varying vec3 vO;
 float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
@@ -42,13 +42,15 @@ void main(){
  float rim=pow(1.-max(dot(N,V),0.),2.2);
  L+=uRimCol*rim;
  vec3 spec=vec3(0.);
- for(int i=0;i<12;i++){vec3 d=uLP[i].xyz-vW;float r=length(d);float at=max(0.,1.-r/max(uLP[i].w,.001));at*=at;vec3 ld=d/max(r,.001);
+ for(int i=0;i<12;i++){if(i>=uNL)break;vec3 d=uLP[i].xyz-vW;float r=length(d);float at=max(0.,1.-r/max(uLP[i].w,.001));at*=at;vec3 ld=d/max(r,.001);
   L+=uLC[i].rgb*uLC[i].a*at*(max(dot(N,ld),0.)*.85+.15);
   spec+=uLC[i].rgb*uLC[i].a*at*pow(max(dot(N,normalize(ld+V)),0.),24.)*uSpec;}
  spec+=uKeyCol*pow(max(dot(N,normalize(-uKeyDir+V)),0.),30.)*uSpec*.6;
  vec3 c=base.rgb*L*(1.-min(1.,length(emis)))+spec+emis*1.5;
  c=mix(c,uTint,uTintK);
  c+=uGlowCol*uGlow*(.35+rim*1.4);
+// a soft filmic shoulder and a touch of saturation: painted-miniature rather than plastic
+ c=c*(1.+c*.1)/(1.+c*.78)*1.3; float lu=dot(c,vec3(.299,.587,.114)); c=mix(vec3(lu),c,1.1);
  c+=vec3(1.,.96,.88)*uFlash;
  c+=uEdge*edge*2.6;
  if(!gl_FrontFacing)c*=(fig&&uBack.a>.5)?.72:.3;
@@ -64,7 +66,7 @@ function ctxMake(cv) {
   gl.useProgram(prog);
   const C = {gl, prog, cv, figs: {}, elemU32: !!gl.getExtension('OES_element_index_uint'),
     a: {pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor'), uv: gl.getAttribLocation(prog, 'aUv'), col: gl.getAttribLocation(prog, 'aCol')}, u: {}};
-  for (const k of ['uP', 'uV', 'uM', 'uN', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE']) C.u[k] = gl.getUniformLocation(prog, k);
+  for (const k of ['uP', 'uV', 'uM', 'uN', 'uTex', 'uMode', 'uCol', 'uAmb', 'uKeyDir', 'uKeyCol', 'uRimCol', 'uCam', 'uLP', 'uLC', 'uFlash', 'uDis', 'uGhost', 'uImpact', 'uGlow', 'uSpec', 'uEdge', 'uTint', 'uTintK', 'uGlowCol', 'uBack', 'uFX', 'uE', 'uNL']) C.u[k] = gl.getUniformLocation(prog, k);
   const prev = G.cur; useCtx(C); C.cyl = meshCylinder(1, 1, 40); C.cube = meshCube(); C.efm = efxMeshes(C); if (prev) useCtx(prev);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); return C; }
 function useCtx(C) { G.cur = C; G.efm = C.efm; G.gl = C.gl; G.prog = C.prog; G.u = C.u; G.a = C.a; G.elemU32 = C.elemU32; G.cyl = C.cyl; G.cube = C.cube; G.figs = C.figs; G.cv = C.cv; }
@@ -120,7 +122,8 @@ function upMesh(m, C) { const gl = C.gl, mk = (d, t = gl.ARRAY_BUFFER) => { cons
   return {pos: mk(new Float32Array(m.p)), nor: mk(m.n), col: mk(new Float32Array(m.c)), uv: mk(new Float32Array(m.uv)), idx: mk(big ? new Uint32Array(m.i) : new Uint16Array(m.i), gl.ELEMENT_ARRAY_BUFFER), n: m.i.length, u32: big}; }
 FG.built = {}; FG.wait = []; FG.low = [];
 const figSlot = () => new Promise(r => FG.wait.push(r));
-function figPump() { const r = FG.wait.shift(); if (r) { r(); return; } if (FG.low.length && FG.heads && G.ok && !FG.wait.length) { const id = FG.low.shift(); if (!G.main.figs[id]) { const c = G.cur; useCtx(G.main); fig(id); useCtx(c); } } }
+// on-demand figures build one per frame; background prefetch waits for quiet planning frames (never during a debate)
+function figPump() { const r = FG.wait.shift(); if (r) { r(); return; } if (FG.low.length && FG.heads && G.ok && !FG.wait.length && S.mode !== 'battle' && !IN.drag && (FG.tick = (FG.tick || 0) + 1) % 8 === 0) { const id = FG.low.shift(); if (!G.main.figs[id]) { const c = G.cur; useCtx(G.main); fig(id); useCtx(c); } } }
 function figPrebuild(ids) { FG.low.push(...ids.filter(id => !FG.low.includes(id))); }
 async function buildFig(id, f, C) {
   const im = await loadImg(`art/h/${id}.webp`); let F = FG.built[id];
@@ -179,9 +182,9 @@ function glRender(view) {
   // lights: braziers + the brightest live effect lights
   const LP = new Float32Array(48), LC = new Float32Array(48); let n = 0;
   for (const [x, z] of BRAZ) { const fl = .85 + .15 * Math.sin(R.t * 11 + x * 3) * Math.sin(R.t * 7.3 + z); LP.set([x, 1, z, 3.6], n * 4); LC.set([1, .62, .3, .32 * fl], n * 4); n++; }
-  const live = G.lights.map(l => ({l, k: l.int * (1 - l.t / l.life)})).sort((a, b) => b.k - a.k).slice(0, 8);
+  const live = G.lights.map(l => ({l, k: l.int * (1 - l.t / l.life)})).sort((a, b) => b.k - a.k).slice(0, Q().lights - BRAZ.length);
   for (const {l, k} of live) { const p = l.follow && !l.follow.dead ? [l.follow.x, (l.follow.fy || 0) + .8, l.follow.z] : l.obj ? [l.obj.x, l.obj.y, l.obj.z] : [l.x, l.y, l.z]; const fl = l.flicker ? .7 + .3 * Math.sin(R.t * 30 + n) : 1; LP.set([p[0], p[1], p[2], l.rad], n * 4); LC.set([...l.col, k * 1.6 * fl], n * 4); n++; }
-  gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC);
+  gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, n);
   gl.uniform1f(U.uImpact, G.impact > 0 ? 1 : 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
   const list = B.units.filter(u => (!u.dead || (u.dieT ?? 1) < 1) && fig(u.id));
   for (const u of list) drawPedestal(u);
@@ -207,12 +210,12 @@ function drawPedestal(u) {
   const o = {dis, edge: fc, spec: .35};
   // stage plinths: Mortal stands on a plain drum; Enlightened gains a faction-lit step; Ascendant a second, gilded step
   const st = u.star || 1, asc = ascK(u);
-  if (st >= 2) { gl.uniform3fv(G.u.uCol, base.map(v => v * .8)); drawMesh(G.cyl, M4.trs(x, fy - .005, z, 0, 0, 0, .375, .035, .375), o);
-    gl.uniform3fv(G.u.uCol, fc); drawMesh(G.cyl, M4.trs(x, fy + .028, z, 0, 0, 0, .382, .008, .382), Object.assign({}, o, {glow: .55 + .25 * Math.sin(R.t * 2 + u.ph), glowCol: fc})); }
-  if (st >= 3) { gl.uniform3fv(G.u.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(x, fy - .03, z, 0, 0, 0, .43, .03, .43), Object.assign({}, o, {spec: .9, glow: .25, glowCol: [1, .82, .4]})); }
-  gl.uniform3fv(G.u.uCol, base); drawMesh(G.cyl, M4.trs(x, fy, z, 0, 0, 0, .31, PED_H * .78, .31), o);
-  gl.uniform3fv(G.u.uCol, STARCOL[st - 1]); drawMesh(G.cyl, M4.trs(x, fy + PED_H * .78, z, 0, 0, 0, .335, PED_H * .22, .335), Object.assign({}, o, {spec: .9, glow: (st === 3 ? .35 : st === 2 ? .12 : 0) + asc * .8, glowCol: STARCOL[st - 1]}));
-  gl.uniform3fv(G.u.uCol, teamOf(u) === 0 ? [.25, .7, 1] : [1, .28, .36]); drawMesh(G.cyl, M4.trs(x, fy + .015, z, 0, 0, 0, .325, .03, .325), Object.assign({}, o, {glow: .6, glowCol: teamOf(u) === 0 ? [.3, .75, 1] : [1, .3, .4]}));
+  if (st >= 2) { gl.uniform3fv(G.u.uCol, base.map(v => v * .8)); drawMesh(G.cyl, M4.trs(x, fy - .005, z, 0, 0, 0, .33, .035, .33), o);
+    gl.uniform3fv(G.u.uCol, fc); drawMesh(G.cyl, M4.trs(x, fy + .028, z, 0, 0, 0, .336, .008, .336), Object.assign({}, o, {glow: .55 + .25 * Math.sin(R.t * 2 + u.ph), glowCol: fc})); }
+  if (st >= 3) { gl.uniform3fv(G.u.uCol, STARCOL[2]); drawMesh(G.cyl, M4.trs(x, fy - .03, z, 0, 0, 0, .38, .03, .38), Object.assign({}, o, {spec: .9, glow: .25, glowCol: [1, .82, .4]})); }
+  gl.uniform3fv(G.u.uCol, base); drawMesh(G.cyl, M4.trs(x, fy, z, 0, 0, 0, .27, PED_H * .78, .27), o);
+  gl.uniform3fv(G.u.uCol, STARCOL[st - 1]); drawMesh(G.cyl, M4.trs(x, fy + PED_H * .78, z, 0, 0, 0, .295, PED_H * .22, .295), Object.assign({}, o, {spec: .9, glow: (st === 3 ? .35 : st === 2 ? .12 : 0) + asc * .8, glowCol: STARCOL[st - 1]}));
+  gl.uniform3fv(G.u.uCol, teamOf(u) === 0 ? [.25, .7, 1] : [1, .28, .36]); drawMesh(G.cyl, M4.trs(x, fy + .015, z, 0, 0, 0, .285, .03, .285), Object.assign({}, o, {glow: .6, glowCol: teamOf(u) === 0 ? [.3, .75, 1] : [1, .3, .4]}));
 }
 const A_MARBLE = {marble: [.86, .83, .78], obsidian: [.2, .19, .23], porphyry: [.48, .16, .18], jade: [.3, .58, .48], lapis: [.2, .27, .55]};
 function figPose(u) { // world position and orientation of the figure
@@ -289,7 +292,7 @@ function fvRender(dt) {
   const z = vnorm(vsub(eye, tgt)), x = vnorm(vcross([0, 1, 0], z)), y = vcross(z, x), V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1]);
   gl.uniformMatrix4fv(U.uP, false, P); gl.uniformMatrix4fv(U.uV, false, V); gl.uniform3fv(U.uCam, eye);
   gl.uniform3fv(U.uAmb, [.4, .37, .35]); gl.uniform3fv(U.uKeyDir, vnorm([-.5, -.6, -.65])); gl.uniform3fv(U.uKeyCol, [.82, .74, .64]); gl.uniform3fv(U.uRimCol, [.42, .38, .5]);
-  const LP = new Float32Array(48), LC = new Float32Array(48); LP.set([-2.5, 2.4, 2.2, 7], 0); LC.set([1, .66, .38, .45], 0); LP.set([2.4, 1.6, -1.6, 6], 4); LC.set([.5, .6, 1, .5], 4); gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC);
+  const LP = new Float32Array(48), LC = new Float32Array(48); LP.set([-2.5, 2.4, 2.2, 7], 0); LC.set([1, .66, .38, .45], 0); LP.set([2.4, 1.6, -1.6, 6], 4); LC.set([.5, .6, 1, .5], 4); gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, 2);
   gl.uniform1f(U.uImpact, 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uBack, 0, 0, 0, 0);
   gl.uniform1f(U.uMode, 1); gl.uniform3fv(U.uCol, [.62, .58, .54]); drawMesh(G.cyl, M4.trs(0, 0, 0, 0, 0, 0, .42, .12, .42), {spec: .35});
   const fst = FV.star || 1, ffc = hex2rgb(FACTIONS[CHM[FV.id].f].col).map(v => v / 255);

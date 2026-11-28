@@ -35,8 +35,8 @@ function initCanvas() {
   addEventListener('resize', () => { clearTimeout(R.rt); R.rt = setTimeout(() => resize(), 140); });
 }
 function resize(first) {
-  const W = innerWidth, H = innerHeight; let dpr = Math.min(typeof Q === 'function' ? Q().dpr : 2, devicePixelRatio || 1);
-  if (W * H * dpr * dpr > 4.6e6) dpr = Math.sqrt(4.6e6 / (W * H));
+  const W = innerWidth, H = innerHeight; let dpr = Math.min(typeof Q === 'function' ? Q().dpr : 2, devicePixelRatio || 1) * (typeof PF !== 'undefined' ? PF.dyn : 1);
+  const cap = typeof PF !== 'undefined' && PF.form !== 'desktop' ? 3.2e6 : 4.6e6; if (W * H * dpr * dpr > cap) dpr = Math.sqrt(cap / (W * H)); dpr = Math.max(.75, dpr);
   R.W = W; R.H = H; R.dpr = dpr; R.cv.width = R.cv2.width = Math.round(W * dpr); R.cv.height = R.cv2.height = Math.round(H * dpr); if (typeof glResize === 'function') glResize();
   fitCamera(); if (R.arena) buildArena(R.arena.m, true);
   if (typeof layoutView === 'function') layoutView(true);

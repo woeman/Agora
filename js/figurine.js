@@ -7,7 +7,7 @@
 // shape and pose, and the painting is projected back onto that sculpted head.
 // Figure space: feet at y=0, crown at y≈1, facing +z; x is the figure's left.
 // =====================================================================
-const FIG_SCALE = 1.36;
+const FIG_SCALE = 1.18; // Phase II: a little smaller, so the floor breathes and the figures read as miniatures
 const FG = {heads: null, req: null};
 function figHeadsLoad() { if (!FG.req) FG.req = fetch('art/h/heads.json').then(r => r.json()).then(d => { FG.heads = d; }).catch(() => { FG.heads = {}; }); return FG.req; }
 

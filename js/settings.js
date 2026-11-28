@@ -3,17 +3,18 @@
 // SETTINGS — graphics quality, motion, cinematics, separate volumes, speed,
 // and the save-data controls. Everything persists in agora60-settings (v2).
 // =====================================================================
-const CFG_DEFAULT = {v: 2, quality: 'high', motion: 'system', cinematics: 'normal', intensity: 1, master: .9, music: .55, sfx: .8, sound: true, speed: 1, dialogue: true, voice: false, subtitles: true};
+const CFG_DEFAULT = {v: 2, quality: 'auto', fps: 60, dynres: true, haptics: true, motion: 'system', cinematics: 'normal', intensity: 1, master: .9, music: .55, sfx: .8, sound: true, speed: 1, dialogue: true, voice: false, subtitles: true};
 const CFG = Object.assign({}, CFG_DEFAULT);
 const QUALITY = {
-  low: {dpr: 1, particles: 260, bloom: false, weather: .4, label: 'Low', note: 'For older laptops: no bloom, fewer particles, 1× resolution.'},
-  medium: {dpr: 1.5, particles: 700, bloom: true, weather: .7, label: 'Medium', note: 'Balanced.'},
-  high: {dpr: 2, particles: 1500, bloom: true, weather: 1, label: 'High', note: 'Full resolution, bloom and particle budget.'},
+  low: {dpr: 1, particles: 260, bloom: false, weather: .4, lights: 6, prebuild: false, label: 'Low', note: 'For older laptops: no bloom, fewer particles, 1× resolution.'},
+  medium: {dpr: 1.5, particles: 600, bloom: true, bloomHalf: true, weather: .7, lights: 8, prebuild: false, label: 'Medium', note: 'Balanced.'},
+  high: {dpr: 2, particles: 1200, bloom: true, weather: 1, lights: 12, prebuild: true, label: 'High', note: 'Full resolution, bloom and particle budget.'},
 };
 const CINE = { // how often splash-art cut-ins interrupt a debate
   off: {max: 0, gap: 99, label: 'Off'}, rare: {max: 2, gap: 9, label: 'Rare'}, normal: {max: 5, gap: 3.2, label: 'Normal'}, frequent: {max: 8, gap: 2, label: 'Frequent'},
 };
-const Q = () => QUALITY[CFG.quality] || QUALITY.high;
+const Q = () => QUALITY[typeof effQuality === 'function' ? effQuality() : CFG.quality] || QUALITY.high;
+const QOPTS = {auto: {label: 'Automatic'}, low: QUALITY.low, medium: QUALITY.medium, high: QUALITY.high};
 const sysReduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function settingsLoad() {
@@ -44,9 +45,11 @@ function renderSettings() {
   const chk = (key, label, note) => `<label class="ck"><input type="checkbox" data-key="${key}" ${CFG[key] ? 'checked' : ''}><span>${label}${note ? `<small>${note}</small>` : ''}</span></label>`;
   const tabs = {graphics: 'Graphics', audio: 'Sound', cinema: 'Cinematics', access: 'Accessibility', data: 'Save data'};
   let body = '';
-  if (tab === 'graphics') body = `<h4>Quality</h4>${seg('quality', QUALITY)}<p class="note">${esc(Q().note)} Current resolution scale ${R.dpr ? R.dpr.toFixed(2) : '—'}×, WebGL figurines ${G.ok ? 'on' : 'unavailable (painted tokens are used)'}.</p>
+  if (tab === 'graphics') body = `<h4>Quality</h4>${seg('quality', QOPTS)}<p class="note">${CFG.quality === 'auto' ? `Automatic chose <b>${esc(QUALITY[effQuality()].label)}</b> for this ${PF.form}. ` : ''}${esc(Q().note)} Resolution scale ${R.dpr ? R.dpr.toFixed(2) : '—'}× (dynamic ${Math.round(PF.dyn * 100)}%), about ${Math.round(PF.fpsAvg)} fps, WebGL figurines ${G.ok ? 'on' : PF.glLost ? 'paused: the GPU context was lost and will be restored' : 'unavailable (painted tokens are used)'}.</p>
+    <h4>Frame rate</h4>${seg('fps', {30: '30 fps · saves battery', 60: '60 fps'})}
+    ${chk('dynres', 'Dynamic resolution', 'Lowers the rendering resolution a little when frames are slow, and raises it again when there is headroom.')}
     <h4>Battle speed</h4>${seg('speed', {1: '1×', 2: '2×', 4: '4×'})}`;
-  else if (tab === 'audio') body = `${chk('sound', 'Sound and music')}${slider('master', 'Master')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${chk('voice', 'Read champion lines aloud', 'Uses your browser’s speech voices, where available.')}`;
+  else if (tab === 'audio') body = `${chk('sound', 'Sound and music')}${slider('master', 'Master')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${chk('voice', 'Read champion lines aloud', 'Uses your browser’s speech voices, where available.')}${PF.touch ? chk('haptics', 'Haptic feedback', PF.native ? 'Vibrations on recruiting, placing, upgrading and victory.' : PF.os === 'ios' ? 'iPhone browsers do not allow vibration; this works in the installed app.' : 'Short vibrations on recruiting, placing, upgrading and victory.') : ''}`;
   else if (tab === 'cinema') body = `<h4>Splash-art cut-ins</h4>${seg('cinematics', CINE)}<p class="note">Cut-ins pause the debate for about a second. Rare is gentler on long sessions; the outcome of a debate is the same at every setting.</p>${slider('intensity', 'Screen shake and flashes')}`;
   else if (tab === 'access') body = `<h4>Motion</h4>${seg('motion', {system: 'Follow system', full: 'Full', reduced: 'Reduced'})}<p class="note">Reduced motion removes screen shake, slow pans and cut-ins, and softens flashes.</p>${chk('subtitles', 'Show champion lines during debates')}`;
   else body = `<p class="note">Your session, settings and discoveries are saved in this browser. Export them to keep a copy or move to another browser.</p>
@@ -55,7 +58,7 @@ function renderSettings() {
   el.querySelector('.stabs').innerHTML = Object.entries(tabs).map(([k, v]) => `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('');
   el.querySelector('.sbody').innerHTML = body;
   for (const b of el.querySelectorAll('.stabs button')) b.onclick = () => { el.dataset.tab = b.dataset.tab; renderSettings(); };
-  for (const g of el.querySelectorAll('.seg')) for (const b of g.querySelectorAll('button')) b.onclick = () => { const k = g.dataset.key; let v = b.dataset.v; if (k === 'speed') v = +v; CFG[k] = v; if (k === 'speed') S.speed = v; settingsSave(); applySettings(k !== 'quality'); if (k === 'quality') resize(); renderSettings(); if (typeof ui === 'function' && S.mode !== 'title') ui(); };
+  for (const g of el.querySelectorAll('.seg')) for (const b of g.querySelectorAll('button')) b.onclick = () => { const k = g.dataset.key; let v = b.dataset.v; if (k === 'speed' || k === 'fps') v = +v; CFG[k] = v; if (k === 'speed') S.speed = v; settingsSave(); applySettings(k !== 'quality'); if (k === 'quality') { PF.dyn = 1; resize(); } renderSettings(); if (typeof ui === 'function' && S.mode !== 'title') ui(); };
   for (const i of el.querySelectorAll('input[type=range]')) i.oninput = () => { CFG[i.dataset.key] = +i.value; i.nextElementSibling.textContent = Math.round(i.value * 100); settingsSave(); applySettings(true); };
   for (const i of el.querySelectorAll('input[type=checkbox]')) i.onchange = () => { const k = i.dataset.key; if (k === 'sound') { unlock(); setSound(i.checked); } else { CFG[k] = i.checked; settingsSave(); } };
   const ex = $('sxExport'); if (ex) ex.onclick = () => { const blob = new Blob([exportSave()], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'agora-save-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
