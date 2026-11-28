@@ -133,7 +133,9 @@ const FLOORS = {marble: {face: '#9a8f80', faceD: '#4a4238', col: '#e8e0d0', fog:
   lapis: {face: '#25346e', faceD: '#0a1030', col: '#34489a', fog: '#080c20'}};
 const BRAZ = [[-3.82, -3.22], [3.82, -3.22], [-3.82, 3.22], [3.82, 3.22]];
 async function prepArena(m) {
-  await Promise.all([imgAsync('fl_' + m.floor, `art/f/floor_${m.floor}.webp`), imgAsync('bn_' + m.floor, `art/f/bench_${m.floor}.webp`), imgAsync('sp_' + m.art, splashURL(m.art))]);
+  // the arena's painted backdrop and floor arrive with it, so the room does not change under the player a moment later
+  const aid = typeof arenaOf === 'function' ? arenaOf(m).id : null, lay = aid ? ['far', 'farp', 'floor'].map(l => assetAsync(AID.arenaLayer(aid, l))) : [];
+  await Promise.all([imgAsync('fl_' + m.floor, `art/f/floor_${m.floor}.webp`), imgAsync('bn_' + m.floor, `art/f/bench_${m.floor}.webp`), imgAsync('sp_' + m.art, splashURL(m.art)), ...lay]);
 }
 function buildArena(m, keep) {
   const A = keep && R.arena && R.arena.m === m ? R.arena : {m, t0: R.t};
@@ -159,12 +161,12 @@ function buildArena(m, keep) {
   if (!painted) { A.bg = bc; A.arch = null; }
   // world layer (base coords)
   const cs = clamp(Math.sqrt(7e6 / (W * H * dpr * dpr)), 1, 1.4); A.cs = cs; const [fc, fg] = mkc(W * dpr * cs, H * dpr * cs); fg.scale(dpr * cs, dpr * cs);
-  const FL = FLOORS[m.floor];
+  const FL = A.FL || FLOORS[m.floor];
   // shadow pit under the dais
-  const pc = proj(0, -.5, .5); const bes = A.ar && A.ar.bespoke; gr = fg.createRadialGradient(pc[0], pc[1], 0, pc[0], pc[1], pc[2] * (bes ? 5.2 : 7.5)); gr.addColorStop(0, rgba(FL.fog, bes ? .8 : .95)); gr.addColorStop(.6, rgba(FL.fog, bes ? .35 : .7)); gr.addColorStop(1, rgba(FL.fog, 0)); fg.fillStyle = gr; fg.fillRect(0, 0, W, H);
-  if (!(A.ar && A.ar.bespoke)) drawColumns(fg, m, FL);
+  const pc = proj(0, -.5, .5); const bes = A.ar && (A.ar.bespoke || A.painted); gr = fg.createRadialGradient(pc[0], pc[1], 0, pc[0], pc[1], pc[2] * (bes ? 5.2 : 7.5)); gr.addColorStop(0, rgba(FL.fog, bes ? .8 : .95)); gr.addColorStop(.6, rgba(FL.fog, bes ? .35 : .7)); gr.addColorStop(1, rgba(FL.fog, 0)); fg.fillStyle = gr; fg.fillRect(0, 0, W, H);
+  if (!(A.ar && (A.ar.bespoke || A.painted))) drawColumns(fg, m, FL);
   // dais top
-  const tex = IMG['fl_' + m.floor], btex = IMG['bn_' + m.floor];
+  const tex = A.floorTex || IMG['fl_' + m.floor], btex = A.benchTex || IMG['bn_' + m.floor];
   if (tex) mode7(fg, tex, -4.1, 4.1, -3.5, 3.5, 0, dpr * cs);
   // lighting: pool of light on the centre, falling away to the edges
   { const c = proj(0, 0, .2); const r = c[2] * 6.2; fg.save(); const Q = [[-4.1, 0, -3.5], [4.1, 0, -3.5], [4.1, 0, 3.5], [-4.1, 0, 3.5]].map(p => proj(...p)); fg.beginPath(); Q.forEach((p, i) => fg[i ? 'lineTo' : 'moveTo'](p[0], p[1])); fg.closePath(); fg.clip(); fg.globalCompositeOperation = 'multiply'; fg.translate(c[0], c[1]); fg.scale(1, .62);

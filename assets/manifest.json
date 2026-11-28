@@ -1,7 +1,7 @@
 {
  "format": "agora-asset-manifest",
  "version": 1,
- "generated": "2026-11-27",
+ "generated": "2026-11-28",
  "note": "status \"present\" = file exists and is used; \"planned\" = specified in docs/ART_ASSET_BRIEF.md, not yet made. The game never requests planned files unless ASSET_PROBE is on.",
  "assets": [
   {
@@ -3325,7 +3325,7 @@
    ]
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.citadel.far",
    "category": "arena",
    "motion": "state",
@@ -3344,7 +3344,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Procedural painting in js/arenas.js",
    "priority": "P1",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3369,6 +3373,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.citadel.farp",
+   "category": "arena",
+   "motion": "state",
+   "path": "assets/arenas/citadel/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Procedural painting in js/arenas.js",
+   "priority": "P1",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.citadel.floor",
+   "category": "arena",
+   "motion": "state",
+   "path": "assets/arenas/citadel/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Procedural painting in js/arenas.js",
+   "priority": "P1",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.citadel.near",
    "category": "arena",
@@ -3391,7 +3447,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.cathedral.far",
    "category": "arena",
    "motion": "god",
@@ -3410,7 +3466,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Procedural painting in js/arenas.js",
    "priority": "P1",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3435,6 +3495,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.cathedral.farp",
+   "category": "arena",
+   "motion": "god",
+   "path": "assets/arenas/cathedral/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Procedural painting in js/arenas.js",
+   "priority": "P1",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.cathedral.floor",
+   "category": "arena",
+   "motion": "god",
+   "path": "assets/arenas/cathedral/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Procedural painting in js/arenas.js",
+   "priority": "P1",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.cathedral.near",
    "category": "arena",
@@ -3457,7 +3569,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.exchange.far",
    "category": "arena",
    "motion": "markets",
@@ -3476,7 +3588,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3501,6 +3617,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.exchange.farp",
+   "category": "arena",
+   "motion": "markets",
+   "path": "assets/arenas/exchange/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.exchange.floor",
+   "category": "arena",
+   "motion": "markets",
+   "path": "assets/arenas/exchange/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.exchange.near",
    "category": "arena",
@@ -3523,7 +3691,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.labyrinth.far",
    "category": "arena",
    "motion": "certainty",
@@ -3542,7 +3710,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3567,6 +3739,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.labyrinth.farp",
+   "category": "arena",
+   "motion": "certainty",
+   "path": "assets/arenas/labyrinth/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.labyrinth.floor",
+   "category": "arena",
+   "motion": "certainty",
+   "path": "assets/arenas/labyrinth/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.labyrinth.near",
    "category": "arena",
@@ -3589,7 +3813,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.academy.far",
    "category": "arena",
    "motion": "reason",
@@ -3608,7 +3832,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3633,6 +3861,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.academy.farp",
+   "category": "arena",
+   "motion": "reason",
+   "path": "assets/arenas/academy/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.academy.floor",
+   "category": "arena",
+   "motion": "reason",
+   "path": "assets/arenas/academy/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.academy.near",
    "category": "arena",
@@ -3655,7 +3935,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.garden.far",
    "category": "arena",
    "motion": "pleasure",
@@ -3674,7 +3954,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3699,6 +3983,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.garden.farp",
+   "category": "arena",
+   "motion": "pleasure",
+   "path": "assets/arenas/garden/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.garden.floor",
+   "category": "arena",
+   "motion": "pleasure",
+   "path": "assets/arenas/garden/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.garden.near",
    "category": "arena",
@@ -3721,7 +4057,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.oblivion.far",
    "category": "arena",
    "motion": "death",
@@ -3740,7 +4076,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3765,6 +4105,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.oblivion.farp",
+   "category": "arena",
+   "motion": "death",
+   "path": "assets/arenas/oblivion/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.oblivion.floor",
+   "category": "arena",
+   "motion": "death",
+   "path": "assets/arenas/oblivion/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.oblivion.near",
    "category": "arena",
@@ -3787,7 +4179,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.orrery.far",
    "category": "arena",
    "motion": "freewill",
@@ -3806,7 +4198,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3831,6 +4227,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.orrery.farp",
+   "category": "arena",
+   "motion": "freewill",
+   "path": "assets/arenas/orrery/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.orrery.floor",
+   "category": "arena",
+   "motion": "freewill",
+   "path": "assets/arenas/orrery/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.orrery.near",
    "category": "arena",
@@ -3853,7 +4301,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.wilds.far",
    "category": "arena",
    "motion": "nature",
@@ -3872,7 +4320,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3897,6 +4349,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.wilds.farp",
+   "category": "arena",
+   "motion": "nature",
+   "path": "assets/arenas/wilds/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.wilds.floor",
+   "category": "arena",
+   "motion": "nature",
+   "path": "assets/arenas/wilds/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.wilds.near",
    "category": "arena",
@@ -3919,7 +4423,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.forge.far",
    "category": "arena",
    "motion": "history",
@@ -3938,7 +4442,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -3963,6 +4471,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.forge.farp",
+   "category": "arena",
+   "motion": "history",
+   "path": "assets/arenas/forge/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.forge.floor",
+   "category": "arena",
+   "motion": "history",
+   "path": "assets/arenas/forge/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.forge.near",
    "category": "arena",
@@ -3985,7 +4545,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.tribunal.far",
    "category": "arena",
    "motion": "morality",
@@ -4004,7 +4564,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -4029,6 +4593,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.tribunal.farp",
+   "category": "arena",
+   "motion": "morality",
+   "path": "assets/arenas/tribunal/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.tribunal.floor",
+   "category": "arena",
+   "motion": "morality",
+   "path": "assets/arenas/tribunal/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.tribunal.near",
    "category": "arena",
@@ -4051,7 +4667,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.mirrors.far",
    "category": "arena",
    "motion": "self",
@@ -4070,7 +4686,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -4095,6 +4715,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.mirrors.farp",
+   "category": "arena",
+   "motion": "self",
+   "path": "assets/arenas/mirrors/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.mirrors.floor",
+   "category": "arena",
+   "motion": "self",
+   "path": "assets/arenas/mirrors/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.mirrors.near",
    "category": "arena",
@@ -4117,7 +4789,7 @@
    "preload": false
   },
   {
-   "status": "planned",
+   "status": "present",
    "id": "arena.wheel.far",
    "category": "arena",
    "motion": "desire",
@@ -4136,7 +4808,11 @@
    "layering": "far layer; drawn first, screen space",
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
-   "preload": false
+   "preload": false,
+   "actual": [
+    1376,
+    768
+   ]
   },
   {
    "status": "planned",
@@ -4161,6 +4837,58 @@
    "preload": false
   },
   {
+   "status": "present",
+   "id": "arena.wheel.farp",
+   "category": "arena",
+   "motion": "desire",
+   "path": "assets/arenas/wheel/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0.06,
+   "composition": "The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.",
+   "camera": "High, looking steeply down into the arena",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "farp layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    768,
+    1376
+   ]
+  },
+  {
+   "status": "present",
+   "id": "arena.wheel.floor",
+   "category": "arena",
+   "motion": "desire",
+   "path": "assets/arenas/wheel/floor.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "parallax": 0,
+   "composition": "Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).",
+   "camera": "Orthographic top-down",
+   "safeZone": "Floor rectangle in screen space approx x 22-78%, y 17-80% at 16:9",
+   "layering": "floor layer; drawn after the board, screen space",
+   "fallback": "Splash-art backdrop with procedural columns",
+   "priority": "P2",
+   "preload": false,
+   "actual": [
+    1024,
+    1024
+   ]
+  },
+  {
    "status": "planned",
    "id": "arena.wheel.near",
    "category": "arena",
@@ -4181,6 +4909,46 @@
    "fallback": "Splash-art backdrop with procedural columns",
    "priority": "P2",
    "preload": false
+  },
+  {
+   "status": "present",
+   "id": "ui.title.far",
+   "category": "ui",
+   "path": "assets/title/far.webp",
+   "size": [
+    1376,
+    768
+   ],
+   "aspect": "16:9",
+   "format": "webp",
+   "alpha": false,
+   "use": "Title screen backdrop; the platform top sits at TITLE_STAGE.far in js/title.js",
+   "priority": "P1",
+   "preload": true,
+   "actual": [
+    1376,
+    768
+   ]
+  },
+  {
+   "status": "present",
+   "id": "ui.title.farp",
+   "category": "ui",
+   "path": "assets/title/farp.webp",
+   "size": [
+    768,
+    1376
+   ],
+   "aspect": "9:16",
+   "format": "webp",
+   "alpha": false,
+   "use": "Title screen backdrop for phones held upright",
+   "priority": "P1",
+   "preload": true,
+   "actual": [
+    768,
+    1376
+   ]
   },
   {
    "status": "planned",
