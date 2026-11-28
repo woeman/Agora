@@ -410,13 +410,14 @@ body.rm #arenacard{transition:opacity .2s}
 <script src="js/platform.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/folio.js"></script>
+<script src="js/modes.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/mobile.js"></script>
 <script>
 {
   pfInit(); settingsLoad();
-  initCanvas(); try { glInit(); } catch (e) { console.warn(e); G.ok = false; } if (G.ok) { pfWatchGL(); figHeadsLoad(); if (Q().prebuild && PF.form === 'desktop') figPrebuild(CH.map(c => c.id)); } initInput(); initUI(); mobInit();
+  initCanvas(); try { glInit(); } catch (e) { console.warn(e); G.ok = false; } if (G.ok) { pfWatchGL(); figHeadsLoad(); if (Q().prebuild && PF.form === 'desktop') figPrebuild(CH.map(c => c.id)); } initInput(); initUI(); mobInit(); modesInit();
   const boot = async () => {
     await pfStoreHydrate(); Object.assign(PROFILE, migrateProfile(store.get('profile'))); if (PF.native) settingsLoad();
     try { await Promise.race([document.fonts.load('700 20px Cinzel'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}

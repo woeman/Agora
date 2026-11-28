@@ -76,9 +76,9 @@ function mobUI() {
   const planning = S.mode === 'shop' || S.mode === 'intro';
   const ph = S.mode === 'shop' && MOB.sheet !== 'shop' ? 'Position' : PHASES[S.mode] || '';
   $('mstrip').querySelector('.ph').textContent = ph;
-  $('mstrip').querySelector('.mq').textContent = `${ROMAN[S.round]} · ${m.q}`;
+  $('mstrip').querySelector(".mq").textContent = `${rn(S.round)} · ${m.q}`;
   $('mstrip').querySelector('.ms').innerHTML = `<b class="${S.side === 'A' ? 'aye' : 'no'}">${sideName(S.side)}</b>`;
-  const lim = LIMIT[S.round] || 3, n = onBoard().length, act = Object.values(teamTiers(B.units.filter(u => u.team === 0 && !u.bench)).tiers).filter(x => x > 0).length;
+  const lim = floorLimit(), n = onBoard().length, act = Object.values(teamTiers(B.units.filter(u => u.team === 0 && !u.bench)).tiers).filter(x => x > 0).length;
   const dk = $('dock'); dk.querySelector('[data-s=traits] span').textContent = act ? `Schools · ${act}` : 'Schools';
   dk.querySelector('[data-s=shop] span').innerHTML = `Recruit <b>${S.gold}</b>`;
   dk.querySelector('#dGo span').textContent = `Debate · ${n}/${lim}`; $('dGo').disabled = !planning || !S.army.length;
@@ -103,11 +103,11 @@ function mobUnitBar(u) {
   el.querySelector('.uX').onclick = () => { S.sel = null; mobUnitBar(null); };
   const mv = el.querySelector('.uMv'); if (mv) mv.onclick = () => { const a = u.ref;
     if (a.loc === 'board') { const c = freeBench(); if (c < 0) { toast('The bench is full.'); hapt('wrong'); return; } moveArmy(a, 'bench', c, 0); }
-    else { const spot = freeCell(); if (!spot) { toast(`Only ${LIMIT[S.round]} may take the floor in this debate.`); hapt('wrong'); return; } moveArmy(a, 'board', spot.c, spot.r); }
+    else { const spot = freeCell(); if (!spot) { toast(`Only ${floorLimit()} may take the floor in this debate.`); hapt('wrong'); return; } moveArmy(a, 'board', spot.c, spot.r); }
     autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === a) || null; ui(); saveRun(); mobUnitBar(S.sel); };
   const sb = el.querySelector('.uSell'); if (sb) holdButton(sb, 700, () => { const a = u.ref; S.sel = null; mobUnitBar(null); sellArmy(a); }, () => toast('Hold the button to sell.'));
 }
-function freeCell() { if (onBoard().length >= (LIMIT[S.round] || 3)) return null; const used = new Set(S.army.filter(a => a.loc === 'board').map(a => a.c + ',' + a.r));
+function freeCell() { if (onBoard().length >= floorLimit()) return null; const used = new Set(S.army.filter(a => a.loc === 'board').map(a => a.c + ',' + a.r));
   for (const r of [4, 3, 5]) for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!used.has(c + ',' + r)) return {c, r}; return null; }
 // press and hold to confirm; releasing early cancels
 function holdButton(b, ms, done, early) {
