@@ -53,9 +53,10 @@ const [mode = 'view', a1, a2, a3] = process.argv.slice(2);
   if (mode === 'board') {
     const out = a1 || path.join(ROOT, '..', 'shots'); fs.mkdirSync(out, {recursive: true});
     const devs = [['desktop', {viewport: {width: 1280, height: 800}}], ['pixel', {viewport: {width: 412, height: 915}, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true}]];
-    for (const [name, opts] of devs) {
+    for (const [name, opts] of devs.filter(d => !process.env.DEV || d[0] === process.env.DEV)) {
       const page = await mkPage(opts);
       await page.evaluate(() => window.__agora.newRun()); await page.waitForTimeout(1200);
+      if (process.env.BENCH) await page.evaluate(() => { window.__bench = 1; });
       await page.evaluate(() => { try { setSide('A'); hideBanner(); if (typeof mobSheet === 'function') mobSheet(null); } catch (e) {} });
       const res = await page.evaluate(async () => {
         const t = {a: ['socrates', 'marcus', 'nietzsche', 'confucius', 'kant', 'diogenes'], b: ['plato', 'aristotle', 'hume', 'descartes', 'marx', 'laozi']};
@@ -64,11 +65,13 @@ const [mode = 'view', a1, a2, a3] = process.argv.slice(2);
         CFG.combat = 'duel'; resetFx(); const units = simUnits(place(t.a), place(t.b)); B.units = units; preloadFigs(units.map(u => u.id));
         const t0 = performance.now(); await new Promise(r => { const k = () => (units.every(u => figReady(u.id)) || performance.now() - t0 > 60000) ? r() : setTimeout(k, 200); k(); });
         S.mode = 'battle'; S.speed = 1; layoutView(); startBattle(units, MOTIONS[0], 'A', 4242); B.hold = 0;
+        if (window.__bench) { await new Promise(r => setTimeout(r, 1500)); const gl = G.main.gl, ts = []; for (let i = 0; i < 40; i++) { const t0 = performance.now(); glRender(R.view); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); ts.push(performance.now() - t0); } ts.sort((x, y) => x - y); window.__benchRes = ts[20]; window.__benchN = B.units.filter(u => fig(u.id)).length; }
         const orig = window.render, ft = []; window.render = function () { const a = performance.now(); orig(); ft.push(performance.now() - a); };
         await new Promise(r => setTimeout(r, +(window.__shotDelay || 4500))); window.render = orig; ft.sort((x, y) => x - y);
         return {frames: ft.length, mean: ft.reduce((s, x) => s + x, 0) / ft.length, p95: ft[Math.floor(ft.length * .95)]}; });
       await page.screenshot({path: path.join(out, `board_${name}.png`)});
       console.log(name, 'render() ms mean', res.mean.toFixed(1), 'p95', res.p95.toFixed(1), 'frames', res.frames);
+      if (process.env.BENCH) console.log(name, 'figure pass median ms', (await page.evaluate(() => window.__benchRes)).toFixed(2), 'figures', await page.evaluate(() => window.__benchN));
       if (page.errs.length) console.log('page errors:', [...new Set(page.errs)].join(' | '));
       await page.close();
     }

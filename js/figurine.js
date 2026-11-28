@@ -117,7 +117,8 @@ function torus(mb, C, R, r, col, o = {}) { const ax = o.ax || [0, 1, 0], up = Ma
 // Every part is splatted, in its rest pose, into one occupancy grid; each vertex then casts a few short rays across
 // the hemisphere over its normal. Creases, armpits, the throat under a beard and the folds of a robe darken, and
 // nothing is computed per frame: the result rides along as a vertex attribute.
-const AO_DIRS = (() => { const D = [], n = 14; for (let i = 0; i < n; i++) { const z = 1 - (i + .5) / n * .8, r = Math.sqrt(1 - z * z), a = i * 2.39996; D.push([Math.cos(a) * r, Math.sin(a) * r, z]); } return D; })();
+const aoDirs = n => { const D = []; for (let i = 0; i < n; i++) { const z = 1 - (i + .5) / n * .8, r = Math.sqrt(1 - z * z), a = i * 2.39996; D.push([Math.cos(a) * r, Math.sin(a) * r, z]); } return D; };
+const AO_DIRS = aoDirs(14), AO_DIRS_LO = aoDirs(9); // board figures take fewer rays: they are built while you play
 const AO_STEPS = [2.2, 3.2, 4.6, 6.6, 9.4, 13.5, 19];
 function bakeAO(meshes, o = {}) {
   const h = o.h || .009, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -131,19 +132,19 @@ function bakeAO(meshes, o = {}) {
       for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const fu = u / n, fv = v / n, fw = 1 - fu - fv;
         const i = ((P[a] * fw + P[b] * fu + P[c] * fv - lo[0]) * ih) | 0, j = ((P[a + 1] * fw + P[b + 1] * fu + P[c + 1] * fv - lo[1]) * ih) | 0, k = ((P[a + 2] * fw + P[b + 2] * fu + P[c + 2] * fv - lo[2]) * ih) | 0;
         Gd[(k * ny + j) * nx + i] = 1; } } }
-  const gy = o.ground ?? -1e9, smax = AO_STEPS[AO_STEPS.length - 1], str = o.k ?? 1.15;
+  const gy = o.ground ?? -1e9, smax = AO_STEPS[AO_STEPS.length - 1], str = o.k ?? 1.15, DIRS = (FG.det || 1) < 1 ? AO_DIRS_LO : AO_DIRS;
   for (const m of meshes) { const P = m.p, N = m.n, M = m.m;
     for (let q = 0, vi = 0; q < P.length; q += 3, vi++) { const n0 = N[q], n1 = N[q + 1], n2 = N[q + 2];
       // a tangent frame about the normal
       let t0, t1, t2; if (Math.abs(n1) < .9) { t0 = n2; t1 = 0; t2 = -n0; } else { t0 = 0; t1 = -n2; t2 = n1; } const tl = Math.hypot(t0, t1, t2) || 1; t0 /= tl; t1 /= tl; t2 /= tl;
       const b0 = n1 * t2 - n2 * t1, b1 = n2 * t0 - n0 * t2, b2 = n0 * t1 - n1 * t0;
       const sx = P[q] + n0 * h * 1.4, sy = P[q + 1] + n1 * h * 1.4, sz = P[q + 2] + n2 * h * 1.4; let occ = 0;
-      for (const d of AO_DIRS) { const w0 = t0 * d[0] + b0 * d[1] + n0 * d[2], w1 = t1 * d[0] + b1 * d[1] + n1 * d[2], w2 = t2 * d[0] + b2 * d[1] + n2 * d[2];
+      for (const d of DIRS) { const w0 = t0 * d[0] + b0 * d[1] + n0 * d[2], w1 = t1 * d[0] + b1 * d[1] + n1 * d[2], w2 = t2 * d[0] + b2 * d[1] + n2 * d[2];
         for (const st of AO_STEPS) { const r = st * h, x = sx + w0 * r, y = sy + w1 * r, z = sz + w2 * r;
           if (y < gy) { occ += .8 * (1 - r / (smax * h * 1.6)); break; }
           const i = ((x - lo[0]) * ih) | 0, j = ((y - lo[1]) * ih) | 0, k = ((z - lo[2]) * ih) | 0; if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) break;
           if (Gd[(k * ny + j) * nx + i]) { occ += 1 - r / (smax * h * 1.6); break; } } }
-      M[vi * 2] = Math.max(.18, 1 - occ / AO_DIRS.length * str); } } }
+      M[vi * 2] = Math.max(.18, 1 - occ / DIRS.length * str); } } }
 
 // ---------------------------------------------------------------- head data
 function headData(id) {
@@ -198,6 +199,8 @@ function buildHead(id, S, hd, px) {
   for (const [a, b, gain, lo, hi, dif] of tex) for (let i = a; i < b; i++) { const p = [mb.p[i * 3], mb.p[i * 3 + 1], mb.p[i * 3 + 2]], n = [mb.n[i * 3], mb.n[i * 3 + 1], mb.n[i * 3 + 2]];
     const uv = hd.uv(p); mb.uv[i * 2] = uv[0]; mb.uv[i * 2 + 1] = uv[1]; const inb = sst(0, .03, Math.min(uv[0], 1 - uv[0], uv[1], 1 - uv[1]));
     const pre = mb.c[i * 4 + 3], fade = pre <= -2 ? -pre - 2 : 1, vis = hd.vis(n); if (pre >= 0 || pre <= -2) mb.c[i * 4 + 3] = sst(lo, hi, vis) * inb * gain * fade;
+    // where the painting shows background or deep shadow instead of hair (Marx's temples), keep the sculpted hair colour
+    if (px && mb.c[i * 4 + 3] > 0) { const hr = mb.m[i * 2 + 1] === MT.hair, ref = hr ? hc : sk, tc = texAt(px, uv), lh = ref[0] * .3 + ref[1] * .59 + ref[2] * .11; if (tc && (hr || vis < .75) && tc[0] * .3 + tc[1] * .59 + tc[2] * .11 < lh * (hr ? .42 : .3)) mb.c[i * 4 + 3] *= .12; }
     if (!dif) continue; mark[i] = 1; if (px && vis > .42 && inb > .9) { const c = texAt(px, uv); if (c) { known[i] = 1; mb.c[i * 4] = c[0]; mb.c[i * 4 + 1] = c[1]; mb.c[i * 4 + 2] = c[2]; } } }
   if (px) diffuse(mb, known, mark, 60, .72);
   return mb; }
@@ -231,6 +234,7 @@ function hairMesh(mb, S, hd, hc, C, texMark) {
       if (st === 'wig') t += .02 * Math.sin(d[2] * 9) * (1 - top);
       // over the face the hair sinks into the skull at the hairline, so the painted forehead runs on into painted hair without a step
       const yy = cy + d[1] * ry, fr = sst(.05, .5, d[2]) * sst(.85, .6, Math.abs(d[0])); t *= 1 - fr * (1 - sst(line - .02, line + .22, yy));
+      if (d[2] > 0) t *= 1 - sst(0, .25, hd.wf(d[0] * rx * .97, yy)) * (1 - sst(line, line + .16, yy)); // and thins to nothing where it is cut away around the face
       const ybd = ySide + (yBack - ySide) * sst(.1, -.8, d[2]); t *= .25 + .75 * sst(ybd, ybd + .16, yy); // and thins to its lower edge over the temples and nape
       return Math.max(.004, t) / ((rx + ry + rz) / 3); },
     keep: (d, p) => { const y = p[1]; const front = d[2] > .05 && Math.abs(d[0]) < .9; if (front && hd.wf(p[0] * .97, y) > .25 && y < line) return false; if (front && y < line - .02 && d[2] > .45) return false;
@@ -270,7 +274,7 @@ function beardMesh(mb, S, hd, bc, sk, texMark) {
     // the beard mass below the chin
     const zt = ch[2] - .14, rows = st === 'long' ? [[mo[1] - .08, jw * .9, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .3, jw * .85, .27], [ch[1] - .6, jw * .6, .21], [ch[1] - L * .9, jw * .32, .13], [ch[1] - L, jw * .12, .07]]
       : st === 'full' ? [[mo[1] - .08, jw * .95, .22], [ch[1] - .02, jw * wide, .3], [ch[1] - .22, jw * .9, .26], [ch[1] - L, jw * .4, .14]] : [[mo[1] - .08, jw * .9, .2], [ch[1] - .02, jw * .95, .24], [ch[1] - L, jw * .5, .12]];
-    sweep(mb, rows.map((r, i) => [r[0], r[1], r[2], 2, zt + i * .02]), {nu: Math.round(52 * (FG.det || 1)), per: Math.round(4 * (FG.det || 1)), col: (t, y, p, f) => cmul(bc, clamp(.84 + f * 2.6, .62, 1.12)), fold: (t, y) => .05 * (fbm(t * 3, y * 6, 2) - .5) + .025 * Math.sin(t * 16 + y * 4) + .014 * Math.sin(t * 37 + y * 9), ctr: m => [0, m[1], zt], capBot: true}); // locks of hair, lit and shadowed strand by strand
+    sweep(mb, rows.map((r, i) => [r[0], r[1], r[2], 2, zt + i * .02]), {nu: Math.round(52 * (FG.det || 1)), per: Math.round(4 * (FG.det || 1)), col: (t, y, p, f) => cmul(bc, clamp(.84 + f * 2.6, .62, 1.12)), fold: (t, y) => .05 * (fbm(Math.cos(t) * 2, Math.sin(t) * 2 + y * 6, 2) - .5) + .045 * crease(t * 14 + y * 3 + fbm(Math.cos(t), y * 4, 3) * 3) + .022 * crease(t * 33 + y * 9), ctr: m => [0, m[1], zt], capBot: true}); // locks of hair, lit and shadowed strand by strand
   }
   texMark(v0, mb.nv, S.bt ?? .7, .12, .55, false);
   for (let i = v0; i < mb.nv; i++) { const y = mb.p[i * 3 + 1]; mb.c[i * 4 + 3] = -2 - sst(ch[1] - (S.bt2 ?? .32), ch[1] + .02, y); } }
@@ -296,7 +300,7 @@ function hatMesh(mb, S, hd, texMark) {
     for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.sin(a) * rx * 1.13, z = cz + Math.cos(a) * rz * 1.13; tube(mb, [[x, top - .05, z], [x * 1.04, top + .28, z + (z - cz) * .04]], v => .07 * (1 - v) + .005, {col: c1, ns: 3, nu: 6});
       ellip(mb, [x * 1.02, top - .13, cz + Math.cos(a) * rz * 1.16], [.04, .04, .04], {col: glow(c2, .6), nu: 8, nv: 6}); } }
   if (t === 'laurel') { const lc = hx('#6a8a3a'), gc = hx('#c9b050'), lk = 1.04 + ({curly: .24, wild: .42, short: .08, balding: .12, long: .12}[S.hair] ?? .1); for (let i = 0; i < 26; i++) { const a = (i / 26 - .5) * 4.6 + Math.PI, x = Math.sin(a) * rx * lk, z = cz + Math.cos(a) * rz * lk, y = cy + .36 - Math.cos(a) * .07;
-      ellip(mb, [x, y, z], [.07, .035, .1], {col: i % 3 ? lc : gc, nu: 8, nv: 6, rot: q => rotAxis(q, [0, 1, 0], a + .6)}); } }
+      for (const tilt of [-.5, .5]) ellip(mb, [x, y + tilt * .05, z], [.06, .03, .13], {col: i % 4 ? lc : gc, nu: 10, nv: 6, rot: q => rotAxis(rotAxis(q, [1, 0, 0], tilt), [0, 1, 0], a + .4 * tilt)}); } }
   texMark(v0, mb.nv, .9, .15, .5); }
 
 // ---------------------------------------------------------------- body
@@ -469,8 +473,8 @@ function buildArm(S, side, sk) { // side -1 right, +1 left
     {col: v => skin(v) ? sk : sc, ns: Math.round(22 * DT), nu: Math.round(16 * DT), capA: 1, capB: wide ? 'flat' : 1, capCol: wide ? cmul(sc, .3) : null});
   if (!wide) tube(mb, [vlerp(E, H, .74), vlerp(E, H, 1.02)], v => armR(.9 + v * .1) * .9, {col: sk, nu: 10, capB: 1});
   if (cuff) { const d = vnorm(vsub(H, E)), cc = cuff === 'lace' ? [.93, .91, .86] : hx(cuff); torus(mb, vadd(wristIn, vmul(d, .012)), .036, .012, cc, {ax: d, nu: 24, nv: 6, tf: a => cuff === 'lace' ? 1 + .35 * Math.sin(a * 9) : 1}); }
-  if (S.g === 'armour') { const gc = tagm(hx(S.c), MT.gold); for (let k = 0; k < 3; k++) { const y0 = .018 - k * .022; // three lames of a pauldron over the shoulder
-      ellip(mb, vadd(Sh, [side * (.012 + k * .004), y0, 0]), [.05 - k * .004, .02, .052 - k * .004], {col: (dd) => Math.abs(dd[1]) > .82 ? cmul(gc, 1.15) : gc, nu: 18, nv: 8, v1: .62, rot: q => rotAxis(q, [0, 0, 1], side * (.35 + k * .12))}); } }
+  if (S.g === 'armour') { const gc = tagm(hx(S.c), MT.gold); for (let k = 0; k < 2; k++) // a domed pauldron with one lame beneath it
+      ellip(mb, vadd(Sh, [side * (.008 + k * .01), .012 - k * .026, 0]), k ? [.046, .022, .05] : [.054, .034, .058], {col: gc, nu: 22, nv: 10, v1: .5, rot: q => rotAxis(q, [0, 0, 1], side * (.3 + k * .2))}); }
   const d = vnorm(vsub(H, E)), hs = S['h' + key] || handFor(S[key]);
   hand(mb, H, d, side, hs, S[key] || 'rest', sk);
   const pr = S['p' + key]; if (pr) prop(mb, pr, H, d, side, S);
@@ -584,4 +588,5 @@ function figBuild(id, px) {
   bakeAO(parts, {ground: S.lotus ? .36 : 0});
   const R = hd.H.R, ez = [R[2], R[5], R[8]];
   const hyaw = clamp(Math.atan2(ez[0], ez[2]), -.7, .7) * .6 + (S.hyaw || 0), hpitch = -clamp(Math.asin(clamp(ez[1], -1, 1)), -.5, .5) * .3;
-  return {body, head, arms, shells, neck: [0, .8, 0], base, scale, top: S.lotus ? top - .36 : top, hat: S.hat, hyaw, hpitch}; }
+  const hairCol = cmul(hx(S.hc) || hd.hair || [.25, .2, .16], .5);
+  return {body, head, arms, shells, hairCol, neck: [0, .8, 0], base, scale, top: S.lotus ? top - .36 : top, hat: S.hat, hyaw, hpitch}; }

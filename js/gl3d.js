@@ -66,7 +66,7 @@ void main(){
  L+=uRimCol*rim*(fig?.7:1.)*(sculpt?ao:1.);
  // specular lobe by material: exponent and strength
  float sp=CL?8.:SK?22.:HR?40.:GD?64.:LE?18.:PA?6.:GL?50.:ST?96.:SI?16.:30.;
- float ss=CL?.12:SK?.32:HR?.5:GD?3.2:LE?.45:PA?.08:GL?1.2:ST?3.:SI?.75:1.;
+ float ss=CL?.12:SK?.32:HR?.32:GD?3.2:LE?.45:PA?.08:GL?1.2:ST?3.:SI?.75:1.;
  vec3 spT=metal>.5?(GD?base.rgb*1.6+.06:mix(base.rgb,vec3(1.),.5)):vec3(1.);
  vec3 spec=vec3(0.);
  for(int i=0;i<12;i++){if(i>=uNL)break;vec3 d=uLP[i].xyz-vW;float r=length(d);float at=max(0.,1.-r/max(uLP[i].w,.001));at*=at;vec3 ld=d/max(r,.001);
@@ -173,7 +173,7 @@ async function buildFig(id, f, C) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   let top = 0; for (let i = 1; i < F.head.p.length; i += 3) top = Math.max(top, F.head.p[i]);
   Object.assign(f, {tex, body: upMesh(F.body, C), head: upMesh(F.head, C), shells: F.shells.map(s => ({m: upMesh(s.mb, C), back: s.back})), arms: F.arms.map(a => ({m: upMesh(a.mb, C), pivot: a.pivot})),
-    neck: F.neck, base: F.base, scale: F.scale, top: top - F.base, pose: FIGSPEC[id], hyaw: F.hyaw, hpitch: F.hpitch, ready: true});
+    neck: F.neck, hairCol: F.hairCol, base: F.base, scale: F.scale, top: top - F.base, pose: FIGSPEC[id], hyaw: F.hyaw, hpitch: F.hpitch, ready: true});
 }
 function preloadFigs(ids) { for (const id of ids) fig(id); }
 function figReady(id) { return G.ok && !!fig(id); }
@@ -285,7 +285,7 @@ function figAnim(u, f) { // head [yaw, pitch, roll] and per-arm [pitch, roll] fo
   const gl = (vn(t * .28, u.ph * 3 || 0, 0) - .5) * 2, glance = Math.sign(gl) * Math.pow(Math.abs(gl), .6) * .3, br = Math.sin(t * 1.5) * .5 + .5;
   const rh = k => ['gesture', 'point', 'orb', 'quill', 'mudra'].includes(sp[k]) ? Math.sin(t * .9 + (k === 'L' ? 2 : 0)) * .06 : 0;
   const out = {h: [glance + Math.sin(t * .7) * .04, Math.sin(t * .5) * .04 - br * .02, Math.sin(t * .33) * .03], a: [[Math.sin(t * 1.6) * .02 + rh('R'), br * .02], [Math.sin(t * 1.6 + 1) * .02 + rh('L'), -br * .02]],
-    sw: RM ? null : [t, .0035 + (u.lunge > 0 || u.rec > 0 ? .004 : 0), .009 * br, 0]};
+    sw: RM || Q() === QUALITY.low ? null : [t, .0035 + (u.lunge > 0 || u.rec > 0 ? .004 : 0), .009 * br, 0]};
   if (u.dead) { out.sw = null; return out; }
   const act = ['gesture', 'point', 'raise', 'fist', 'orb', 'staff', 'sword', 'lantern'], strike = act.includes(sp.R) ? 0 : act.includes(sp.L) ? 1 : 0;
   if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); out.a[strike][0] -= k * (dg ? .55 : 1.15); out.a[strike][1] += (strike ? 1 : -1) * k * (dg ? .1 : .25); out.h[1] += k * (dg ? .05 : .12); } // a duellist makes a point with an open hand
@@ -315,7 +315,9 @@ function drawFigParts(f, M, A, o, lite) {
   const ob = A.sw && !lite ? Object.assign({}, o, {sw: A.sw}) : o, lift = A.sw ? A.sw[2] * .2 : 0, Mu = lift ? M4.mul(M, M4T(0, lift, 0)) : M;
   drawMesh(f.body, M, ob);
   if (!lite) { for (const s of f.shells) { gl.uniform4f(U.uBack, s.back[0], s.back[1], s.back[2], 1); drawMesh(s.m, M, ob); } gl.uniform4f(U.uBack, 0, 0, 0, 0); }
+  const hb = f.hairCol; if (hb) gl.uniform4f(U.uBack, hb[0], hb[1], hb[2], 1); // the inside of a thick head of hair reads as hair in shadow, not as a hole
   drawMesh(f.head, pivotM(Mu, f.neck, A.h[0] + (f.hyaw || 0), A.h[1] + (f.hpitch || 0), A.h[2]), o);
+  if (hb) gl.uniform4f(U.uBack, 0, 0, 0, 0);
   for (let i = 0; i < 2; i++) drawMesh(f.arms[i].m, pivotM(Mu, f.arms[i].pivot, 0, A.a[i][0], A.a[i][1]), o);
 }
 function drawPiece(p) { const gl = G.gl; gl.uniform1f(G.u.uMode, 1); gl.uniform3fv(G.u.uCol, p.col); const k = 1 - Math.max(0, (p.t - p.life + .4) / .4); drawMesh(G.cube, M4.trs(p.x, p.y, p.z, p.ry, p.rx, 0, p.s * k, p.s * k, p.s * k), {spec: .5, glow: p.glow || 0, glowCol: p.col}); }
