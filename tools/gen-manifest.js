@@ -29,6 +29,8 @@ for (const f of fs.readdirSync(path.join(ROOT, 'art/f'))) add({id: `floor.${f.re
 const LAYER = {
   far: {size: [2560, 1440], aspect: '16:9', alpha: false, parallax: .06, comp: 'Sky and distant set-piece. Keep the centre 46% x 62% (the floor area) low-contrast; the camera only shows the top 12-19% band and the outer 22% wedges.', camera: 'Eye level, horizon at 38% height'},
   mid: {size: [2560, 1440], aspect: '16:9', alpha: true, parallax: 0, comp: 'Architecture around the dais, painted to the game camera (58 deg down). Transparent over the floor rectangle; content only in the outer wedges and the band above the far rail.', camera: 'Matches game camera: pitch 58 deg, distance 13'},
+  farp: {size: [768, 1376], aspect: '9:16', alpha: false, parallax: .06, comp: 'The far layer for phones held upright. The floor covers a band from about 32% to 66% of the height across the full width; the upper third and lower third show the setting.', camera: 'High, looking steeply down into the arena'},
+  floor: {size: [1024, 1024], aspect: '1:1', alpha: false, parallax: 0, comp: 'Floor material only, straight down, no tiles or borders: the game cuts it into the 7x6 slabs and adds the border, grid and inlays (arenaFloorTex in js/arenas.js).', camera: 'Orthographic top-down'},
   near: {size: [2560, 1440], aspect: '16:9', alpha: true, parallax: -.04, comp: 'Foreground framing (chains, pillars, foliage) in the corners only. Must not cover the 7x6 floor or the bench row.', camera: 'Close foreground, slightly blurred'},
 };
 for (const [m, id] of Object.entries(ARENA_IDS)) for (const [layer, L] of Object.entries(LAYER))

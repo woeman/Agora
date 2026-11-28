@@ -325,7 +325,7 @@ function render() {
   const v = R.view; const px = ((v.ox + v.s * R.W / 2) - R.W / 2) * .06 + Math.sin(R.t * .05) * 6, py = ((v.oy + v.s * R.H / 2) - R.H / 2) * .06;
   g.drawImage(A.bg, -R.W * .04 + px, -R.H * .04 + py, R.W * 1.08, R.H * 1.08);
   arenaBack(g, A, px, py);
-  if (!(A.ar && A.ar.bespoke)) drawRays(g);
+  if (!(A.ar && (A.ar.bespoke || A.painted))) drawRays(g);
   const sk = R.shake; R.shakeX = sk ? rr(-sk, sk) : 0; R.shakeY = sk ? rr(-sk, sk) * .7 : 0;
   const p1 = 1 + R.punch, s = v.s * p1, ox = (v.ox - R.W / 2) * p1 + R.W / 2 + R.shakeX, oy = (v.oy - R.H / 2) * p1 + R.H / 2 + R.shakeY;
   const wt = c => c.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
