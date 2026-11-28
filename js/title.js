@@ -48,7 +48,7 @@ function titleLayout() {
 }
 function titlePair(p) {
   const [mid, a, b] = p; TS.pair = {m: MOTM[mid], u: [titleUnit(a, 0), titleUnit(b, 1)]};
-  if (TS.C) { const c = G.cur; useCtx(TS.C); fig(a); fig(b); const n = TS.list[(TS.i + 1) % TS.list.length]; fig(n[1]); fig(n[2]); useCtx(c); } // the next pair builds while this one argues
+  if (TS.C) { const c = G.cur; useCtx(TS.C); const pre = id => typeof skAsset === 'function' && skAsset(id) ? skModel(id) : fig(id); pre(a); pre(b); const n = TS.list[(TS.i + 1) % TS.list.length]; pre(n[1]); pre(n[2]); useCtx(c); } // the next pair builds while this one argues
   const cap = $('tcap'); if (cap) { cap.querySelector('.q').textContent = MOTM[mid].q; const nm = cap.querySelectorAll('.nm');
     nm[0].innerHTML = `<b style="--fc:${FACTIONS[CHM[a].f].col}">${CHM[a].short}</b><i>Aye</i>`; nm[1].innerHTML = `<i>Nay</i><b style="--fc:${FACTIONS[CHM[b].f].col}">${CHM[b].short}</b>`;
   }
@@ -88,8 +88,8 @@ function titleGL(fade) {
   gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, 3); gl.uniform1f(U.uImpact, 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uBack, 0, 0, 0, 0); gl.uniform1f(U.uDetK, 0);
   const asp = w / h, fov = .5, tf = 1 / Math.tan(fov / 2);
   for (const u of TS.pair.u) {
-    const f = fig(u.id); if (!f) { out.push([TS.feet[u.side][0], TS.feet[u.side][1] - TS.figH * .62]); continue; }
-    const ht = f.top * f.scale * FIG_SCALE + .15, D = ht * tf / 2 / (TS.figH / TS.H), el = .1, tgt = [0, ht * .5, 0], eye = [0, tgt[1] + Math.sin(el) * D, Math.cos(el) * D];
+    const sk = typeof skModel === 'function' ? skModel(u.id) : null, f = sk ? null : fig(u.id); if (!f && !sk) { out.push([TS.feet[u.side][0], TS.feet[u.side][1] - TS.figH * .62]); continue; }
+    const ht = (sk ? SK_H : f.top * f.scale * FIG_SCALE) + .15, D = ht * tf / 2 / (TS.figH / TS.H), el = .1, tgt = [0, ht * .5, 0], eye = [0, tgt[1] + Math.sin(el) * D, Math.cos(el) * D];
     const n = .2, fa = 60, P = new Float32Array([tf / asp, 0, 0, 0, 0, tf, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
     const z = vnorm(vsub(eye, tgt)), x = vnorm(vcross([0, 1, 0], z)), y = vcross(z, x), V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1]);
     // shift the picture in clip space so this figure's feet land on its spot on the platform
@@ -98,12 +98,15 @@ function titleGL(fade) {
     gl.uniformMatrix4fv(U.uP, false, P); gl.uniformMatrix4fv(U.uV, false, V); gl.uniform3fv(U.uCam, eye);
     const yaw = (u.side ? -1 : 1) * (TS.tall ? .9 : 1.05) + Math.sin(R.t * .5 + u.ph) * .03;
     gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .76, .7], null, 2), M4.trs(0, 0, 0, yaw, 0, 0, 1.3, .15 / .122, 1.3), {spec: .5, dis: fade});
+    const fo = {spec: .24, dis: fade, glow: u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0, glowCol: [1, .82, .45], edge: hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255)};
+    if (sk) { const mode = S.mode; S.mode = 'battle'; skPose(sk, u, R.t); S.mode = mode; skDraw(sk, skMatrix(sk, 0, .15, 0, yaw, 0, 0, 1), fo); } // an animated champion: bow, gestures, reeling back
+    else {
     gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
     const sc = FIG_SCALE * f.scale; let px = 0, pz = 0, pitch = 0;
     if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); px += Math.sin(yaw) * k * .06; pz += Math.cos(yaw) * k * .06; pitch += k * .08; }
     if (u.rec > 0) { px -= Math.sin(yaw) * u.rec * .05; pz -= Math.cos(yaw) * u.rec * .05; pitch -= u.rec * .07; }
     const M = M4.mul(M4.trs(px, .15, pz, yaw, pitch, 0, sc, sc, sc), M4T(0, -f.base, 0));
-    drawFigParts(f, M, figAnim(u, f), {spec: .24, dis: fade, glow: u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0, glowCol: [1, .82, .45], edge: hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255)});
+    drawFigParts(f, M, figAnim(u, f), fo); }
     // the chest point on screen
     const cp = [Math.sin(yaw) * .12, .15 + ht * .62, Math.cos(yaw) * .12], PVc = M4.mul(P, V), cw = PVc[3] * cp[0] + PVc[7] * cp[1] + PVc[11] * cp[2] + PVc[15];
     out.push([((PVc[0] * cp[0] + PVc[4] * cp[1] + PVc[8] * cp[2] + PVc[12]) / cw + 1) / 2 * TS.W, (1 - (PVc[1] * cp[0] + PVc[5] * cp[1] + PVc[9] * cp[2] + PVc[13]) / cw) / 2 * TS.H]);

@@ -2,7 +2,7 @@
 // AGORA service worker. tools/build-web.js writes the real sw.js from this template, filling in
 // the build version and the file list with a content hash per file.
 //
-// · Install: every file of the game is stored in a cache named for this build. Files whose hash is
+// · Install: every file of the game (except the 3D champion models, see LAZY) is stored in a cache named for this build. Files whose hash is
 //   unchanged since the last build are copied from the old cache, so an update downloads only what
 //   changed. The worker then waits: the game asks the player before switching (see pfUpdates in
 //   js/platform.js), so a new version never replaces the old one in the middle of a debate.
@@ -14,6 +14,8 @@ const FILES = __FILES__; // {path: hash}
 const CACHE = 'agora-' + VERSION;
 const BASE = new URL('./', self.location).href;
 const key = p => BASE + p + '?v=' + FILES[p];
+// the 3D champions (about 35 MB) are not downloaded at install: each is cached the first time it is drawn, and kept across updates
+const LAZY = /^art\/m\//;
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -25,6 +27,7 @@ self.addEventListener('install', e => {
         const p = todo[i++], k = key(p);
         const old = await caches.match(k);
         if (old) { await c.put(k, old); continue; }
+        if (LAZY.test(p)) continue; // fetched and kept the first time the game asks for it
         const r = await fetch(BASE + p, {cache: 'reload'});
         if (!r.ok) throw new Error(p + ' ' + r.status);
         await c.put(k, r);

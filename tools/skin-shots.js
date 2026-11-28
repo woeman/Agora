@@ -55,7 +55,7 @@ const [mode = 'clips', a1, a2] = process.argv.slice(2);
     const devs = [['desktop', {viewport: {width: 1280, height: 800}}], ['pixel', {viewport: {width: 412, height: 915}, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true}]];
     for (const [name, opts] of devs.filter(d => !process.env.DEV || d[0] === process.env.DEV)) {
       const page = await mkPage(opts);
-      await page.evaluate(() => window.__agora.newRun()); await page.waitForTimeout(1200);
+      await page.evaluate(() => newRun({form: 'motions'})); await page.waitForTimeout(1200);
       await page.evaluate(() => { try { setSide('A'); hideBanner(); if (typeof mobSheet === 'function') mobSheet(null); } catch (e) {} });
       await page.evaluate(async (bench) => {
         const many = bench ? 6 : 1, a = [], b = [];
