@@ -69,20 +69,48 @@ function poly(g, pts) { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'm
 function vgrad(g, y0, y1, stops) { const gr = g.createLinearGradient(0, y0, 0, y1); stops.forEach(([t, c]) => gr.addColorStop(t, c)); return gr; }
 
 // ---------------------------------------------------------------- building an arena
+// ---------------------------------------------------------------- the look of each painted arena
+// trim: the metal of the floor's border, grid and inlays; inlay: the dark stone set between them; motif: the border's
+// pattern; emb: the floor's centre medallion (drawEmblem); glow: how the painting's light sources behave
+// (fire flickers, candle wavers, sun shimmers, cold pulses slowly, storm flashes with the lightning);
+// fog: a drifting haze in the corners; rays: shafts of light from above; sparks: embers rising from the fires.
+const ARENA_LOOK = {
+  citadel: {trim: '#c9a24a', inlay: '#5a1018', motif: 'chain', emb: 'crown', glow: 'storm', fog: '#1c2432', sparks: 1},
+  cathedral: {trim: '#d9b25e', inlay: '#1e3a86', motif: 'quatrefoil', emb: 'radiant', glow: 'candle', rays: 1},
+  exchange: {trim: '#e6b84a', inlay: '#2a0e0c', motif: 'coin', emb: 'coins', glow: 'candle', rays: 1},
+  labyrinth: {trim: '#9ab4ff', inlay: '#081034', motif: 'meander', emb: 'geometry', glow: 'cold', fog: '#1a2650'},
+  academy: {trim: '#ecc98c', inlay: '#3a1a10', motif: 'meander', emb: 'column', glow: 'sun', rays: 1},
+  garden: {trim: '#e8d09a', inlay: '#4e6a34', motif: 'vine', emb: 'laurel', glow: 'sun', rays: 1},
+  oblivion: {trim: '#b4c2d6', inlay: '#0e131a', motif: 'wave', emb: 'infinity', glow: 'cold', fog: '#465262'},
+  orrery: {trim: '#d8aa54', inlay: '#0c1644', motif: 'gear', emb: 'atom', glow: 'candle'},
+  wilds: {trim: '#a89660', inlay: '#22301a', motif: 'vine', emb: 'spiral', glow: 'sun', fog: '#2e3e2e', rays: 1},
+  forge: {trim: '#d0844a', inlay: '#1c0e08', motif: 'rivet', emb: 'star', glow: 'fire', sparks: 1, heat: 1},
+  tribunal: {trim: '#dcbc6c', inlay: '#1c2436', motif: 'meander', emb: 'lantern', glow: 'sun', rays: 1},
+  mirrors: {trim: '#e8c474', inlay: '#140e06', motif: 'bead', emb: 'yinyang', glow: 'candle', glints: 1},
+  wheel: {trim: '#d8a84a', inlay: '#24102e', motif: 'lotus', emb: 'spiral', glow: 'fire', fog: '#3a2052', sparks: 1},
+};
 // called from buildArena: returns true if it painted A.bg itself
 function arenaBuild(A, m) {
   const ar = arenaOf(m); A.ar = ar; A.fx = {flash: 0, dim: 0, tint: null, tintT: 0, bolts: [], next: 3 + Math.random() * 4, stir: 0};
-  const W = R.W, H = R.H, dpr = R.dpr;
-  // painted files win over procedural layers
-  const far = assetImg(AID.arenaLayer(ar.id, 'far')), mid = assetImg(AID.arenaLayer(ar.id, 'mid')), near = assetImg(AID.arenaLayer(ar.id, 'near'));
-  A.near = near || null;
+  const W = R.W, H = R.H, dpr = R.dpr, tall = H > W * 1.15;
+  // painted files win over procedural layers; a phone held upright gets the tall painting when there is one
+  const far = (tall && assetImg(AID.arenaLayer(ar.id, 'farp'))) || assetImg(AID.arenaLayer(ar.id, 'far')), mid = assetImg(AID.arenaLayer(ar.id, 'mid')), near = assetImg(AID.arenaLayer(ar.id, 'near'));
+  A.near = near || null; A.painted = !!far; A.look = ARENA_LOOK[ar.id] || null; A.FL = null; A.glowPts = null; A.fogTex = null;
+  const ftex = A.look && arenaFloorTex(ar.id); if (ftex) { A.floorTex = ftex.floor; A.benchTex = ftex.bench; A.FL = ftex.FL; } else { A.floorTex = A.benchTex = null; }
   if (!ar.bespoke && !far) return false;
   const [bc, bg] = mkc(W * dpr * 1.08, H * dpr * 1.08); bg.scale(dpr * 1.08, dpr * 1.08);
-  if (far) { const s = Math.max(W / far.width, H / far.height); bg.drawImage(far, (W - far.width * s) / 2, (H - far.height * s) / 2, far.width * s, far.height * s); }
+  if (far) { const s = Math.max(W / far.width, H / far.height), fw = far.width * s, fh = far.height * s, fx = (W - fw) / 2, fy = (H - fh) / 2; bg.imageSmoothingQuality = 'high'; bg.drawImage(far, fx, fy, fw, fh);
+    paintedGrade(bg, W, H, m);
+    // the painting's own light sources, mapped to the screen (the backdrop is drawn 8% oversize, offset by the parallax)
+    const pts = typeof ARENA_GLOW !== 'undefined' && ARENA_GLOW[ar.id] && ARENA_GLOW[ar.id][far === assetImg(AID.arenaLayer(ar.id, 'farp')) ? 'farp' : 'far'];
+    if (pts) A.glowPts = pts.map(([x, y, r, col, k], i) => ({x: -W * .04 + 1.08 * (fx + x * fw), y: -H * .04 + 1.08 * (fy + y * fh), r: Math.max(3, 1.08 * r * fw), col, k, ph: i * 2.39, warm: hex2rgb(col)[0] > hex2rgb(col)[2] + 20}));
+    if (A.look && A.look.fog && Q() !== QUALITY.low) A.fogTex = cloudTex(Math.min(900, W * .8), Math.min(380, H * .4), 7 + ar.id.length, A.look.fog, lighten(A.look.fog, .35)); }
   else if (ar.id === 'citadel') paintCitadelFar(bg, W, H, ar.pal, A);
   else if (ar.id === 'cathedral') paintCathedralFar(bg, W, H, ar.pal, A);
   A.bg = bc;
   // the mid layer is drawn in base (world) coordinates with a generous margin, because the view zooms and pans
+  // (a painted backdrop already shows the architecture, so the procedural walls and thrones stand down)
+  if (far && !mid) { A.arch = null; return true; }
   const M = A.archM = {x: -W * .35, y: -H * .6, w: W * 1.7, h: H * 1.75}; const cs = clamp(Math.sqrt(5e6 / (M.w * M.h * dpr * dpr)), .5, 1);
   const [ac, ag] = mkc(M.w * dpr * cs, M.h * dpr * cs); ag.scale(dpr * cs, dpr * cs); ag.translate(-M.x, -M.y);
   if (mid) { const s = Math.max(M.w / mid.width, M.h / mid.height); ag.drawImage(mid, M.x, M.y, mid.width * s, mid.height * s); }
@@ -90,6 +118,131 @@ function arenaBuild(A, m) {
   else if (ar.id === 'cathedral') paintCathedralMid(ag, ar.pal, A);
   A.arch = ac;
   return true;
+}
+// a painted backdrop is graded so the floor reads first: a soft vignette, the motion's light, and a shade where the dais stands
+function paintedGrade(g, W, H, m) {
+  let gr = g.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .3, W / 2, H * .5, Math.max(W, H) * .8); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgba(m.light, .18); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  const c = proj(0, 0, .6); gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], c[2] * 6.5); gr.addColorStop(0, 'rgba(4,3,6,.55)'); gr.addColorStop(.7, 'rgba(4,3,6,.25)'); gr.addColorStop(1, 'rgba(4,3,6,0)');
+  g.save(); g.translate(c[0], c[1]); g.scale(1, .75); g.translate(-c[0], -c[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H / .75); g.restore();
+}
+
+// ---------------------------------------------------------------- the arguing floor of a painted arena
+// The painted material (arena.<id>.floor) is cut into the 7×6 slabs at the game's exact grid, each slab from its own
+// part of the stone and bevelled, with a border in the arena's motif, a metal midline and a medallion. 160 px per world
+// unit, the same layout as art/f/floor_*.webp, so mode7 maps it unchanged. Built once per arena and kept.
+const FLOOR_CACHE = {};
+function arenaFloorTex(id) {
+  if (FLOOR_CACHE[id]) return FLOOR_CACHE[id];
+  const mat = assetImg(AID.arenaLayer(id, 'floor')), L = ARENA_LOOK[id]; if (!mat || !L) return null;
+  const U = 160, TW = 1312, TH = 1120, X0 = 96, Y0 = 80, r = srng(id.length * 131 + id.charCodeAt(0));
+  // the material's own colour, for the dais faces
+  const [ac, ag] = mkc(8, 8); ag.drawImage(mat, 0, 0, 8, 8); const px = ag.getImageData(0, 0, 8, 8).data; let cr = 0, cg = 0, cb = 0; for (let i = 0; i < 256; i += 4) { cr += px[i]; cg += px[i + 1]; cb += px[i + 2]; }
+  const avg = rgb2hex(cr / 64, cg / 64, cb / 64), lum = (cr * .3 + cg * .59 + cb * .11) / 64 / 255;
+  const [c, g] = mkc(TW, TH); const trim = L.trim, inlay = L.inlay;
+  // border: the stone darkened and steeped in the inlay colour
+  g.drawImage(mat, 0, 0, TW, TH); g.globalCompositeOperation = 'multiply'; g.fillStyle = mixc(inlay, '#000000', .2); g.globalAlpha = .82; g.fillRect(0, 0, TW, TH); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  floorMotif(g, L.motif, trim, TW, TH, X0, Y0);
+  // slabs
+  for (let rw = 0; rw < 6; rw++) for (let cl = 0; cl < 7; cl++) {
+    const x = X0 + cl * U, y = Y0 + rw * U, sz = mat.width * (.28 + r() * .1), sx = r() * (mat.width - sz), sy = r() * (mat.height - sz), rot = Math.floor(r() * 4);
+    g.save(); g.beginPath(); g.rect(x, y, U, U); g.clip(); g.translate(x + U / 2, y + U / 2); g.rotate(rot * Math.PI / 2); g.drawImage(mat, sx, sy, sz, sz, -U / 2, -U / 2, U, U); g.restore();
+    const v = (r() - .5) * .14; g.fillStyle = v > 0 ? `rgba(255,248,235,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(x, y, U, U);
+    // bevel: light from the far left, shade toward the viewer
+    let gr = g.createLinearGradient(x, y, x, y + 7); gr.addColorStop(0, 'rgba(255,250,240,.22)'); gr.addColorStop(1, 'rgba(255,250,240,0)'); g.fillStyle = gr; g.fillRect(x, y, U, 7);
+    gr = g.createLinearGradient(x, y, x + 6, y); gr.addColorStop(0, 'rgba(255,250,240,.14)'); gr.addColorStop(1, 'rgba(255,250,240,0)'); g.fillStyle = gr; g.fillRect(x, y, 6, U);
+    gr = g.createLinearGradient(x, y + U - 9, x, y + U); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = gr; g.fillRect(x, y + U - 9, U, 9);
+    gr = g.createLinearGradient(x + U - 7, y, x + U, y); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(x + U - 7, y, 7, U);
+  }
+  // very pale stone is toned down a little, so pale robes still stand out against it
+  if (lum > .68) { g.globalCompositeOperation = 'multiply'; g.fillStyle = mixc('#ffffff', '#8a8070', (lum - .68) * 1.6); g.fillRect(X0, Y0, 7 * U, 6 * U); g.globalCompositeOperation = 'source-over'; }
+  // joints between the slabs, with a hairline of metal in each
+  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 7; i++) { g.moveTo(X0 + i * U, Y0); g.lineTo(X0 + i * U, Y0 + 6 * U); } for (let i = 0; i <= 6; i++) { g.moveTo(X0, Y0 + i * U); g.lineTo(X0 + 7 * U, Y0 + i * U); } g.stroke();
+  g.strokeStyle = rgba(trim, lum > .55 ? .55 : .32); g.lineWidth = 1; g.stroke();
+  // the midline between the two halves, and the medallion at its centre
+  const my = Y0 + 3 * U; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(X0, my - 4, 7 * U, 9); metalLine(g, X0, my, X0 + 7 * U, my, trim, 4);
+  const mx = X0 + 3.5 * U, mr = 46; g.beginPath(); g.arc(mx, my, mr + 6, 0, TAU); g.fillStyle = 'rgba(0,0,0,.6)'; g.fill(); g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fillStyle = inlay; g.fill();
+  metalRing(g, mx, my, mr, trim, 4); metalRing(g, mx, my, mr - 9, trim, 1.5); drawEmblem(g, L.emb, mx, my, mr * .5, trim);
+  // the field fades a little toward its edges, as if the light falls off
+  const gr = g.createRadialGradient(TW / 2, TH / 2, TH * .25, TW / 2, TH / 2, TW * .62); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
+  // the bench: the same stone, darker, with eight recessed places
+  const BW = 1568, BH = 208, [bc, bg] = mkc(BW, BH); bg.drawImage(mat, 0, mat.height * .3, mat.width, mat.height * .25, 0, 0, BW, BH); bg.globalCompositeOperation = 'multiply'; bg.fillStyle = mixc(inlay, '#505050', .5); bg.fillRect(0, 0, BW, BH); bg.globalCompositeOperation = 'source-over';
+  metalLine(bg, 0, 5, BW, 5, trim, 2);
+  for (let i = 0; i < BENCHN; i++) { const cx = (benchX(i) + 4.9) * U, cy = (BENCHZ - 3.5) * U, w = .88 * U, h = .82 * U; roundRect(bg, cx - w / 2, cy - h / 2, w, h, 12); bg.fillStyle = 'rgba(0,0,0,.4)'; bg.fill();
+    const ig = bg.createLinearGradient(0, cy - h / 2, 0, cy + h / 2); ig.addColorStop(0, 'rgba(0,0,0,.45)'); ig.addColorStop(.25, 'rgba(0,0,0,0)'); ig.addColorStop(1, 'rgba(255,240,220,.06)'); bg.fillStyle = ig; bg.fill(); bg.strokeStyle = rgba(trim, .55); bg.lineWidth = 2; bg.stroke(); }
+  const face = mixc(avg, inlay, .35);
+  return FLOOR_CACHE[id] = {floor: c, bench: bc, FL: {face: mixc(face, '#000000', .2), faceD: mixc(face, '#000000', .78), col: avg, fog: mixc(inlay, '#000000', .55)}};
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// a gilt line: dark under-stroke, the metal, and a bright edge
+function metalLine(g, x0, y0, x1, y1, col, w) { g.lineCap = 'butt'; for (const [c, lw, dy] of [['rgba(0,0,0,.6)', w + 2, 1], [darken(col, .35), w, 0], [lighten(col, .45), Math.max(1, w * .35), -w * .2]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0 + dy); g.lineTo(x1, y1 + dy); g.stroke(); } }
+function metalRing(g, x, y, rad, col, w) { for (const [c, lw, d] of [['rgba(0,0,0,.6)', w + 2, 1], [darken(col, .3), w, 0], [lighten(col, .45), Math.max(1, w * .35), -w * .2]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(x, y + d, rad, 0, TAU); g.stroke(); } }
+// the border band around the slabs: two fillets and a running pattern between them, plus corner rosettes
+function floorMotif(g, motif, trim, TW, TH, X0, Y0) {
+  const o = 14, i0 = 22; // outer fillet inset, band start
+  const bands = [[i0, i0, TW - i0, i0, 0], [TW - i0, i0, TW - i0, TH - i0, 1], [TW - i0, TH - i0, i0, TH - i0, 0], [i0, TH - i0, i0, i0, 1]];
+  // fillets
+  g.lineJoin = 'miter'; for (const [inset, w] of [[o, 3], [X0 - 12, 2]]) { const iy = inset * Y0 / X0; for (const [c, lw, d] of [['rgba(0,0,0,.55)', w + 2, 1], [darken(trim, .3), w, 0], [lighten(trim, .4), 1, -.6]]) { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(inset, iy + d, TW - inset * 2, TH - iy * 2); } }
+  g.save(); g.strokeStyle = trim; g.fillStyle = trim; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+  // the band runs from (X0-12)… to … along each side: centre line of the band at bandC from the edge
+  const bx = (o + X0 - 12) / 2, by = (o * Y0 / X0 + Y0 - 12 * Y0 / X0) / 2, hw = (X0 - 12 - o) / 2 - 6, hh = (Y0 - 12 * Y0 / X0 - o * Y0 / X0) / 2 - 6;
+  const run = (x0, y0, x1, y1, half, f) => { const len = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / len, uy = (y1 - y0) / len, step = half * 2.2, n = Math.floor(len / step); const pad = (len - n * step) / 2;
+    for (let k = 0; k < n; k++) { const t = pad + (k + .5) * step; g.save(); g.translate(x0 + ux * t, y0 + uy * t); g.rotate(Math.atan2(uy, ux)); f(half, k, step); g.restore(); } };
+  const sides = [[X0, by, TW - X0, by, hh], [TW - bx, Y0, TW - bx, TH - Y0, hw], [TW - X0, TH - by, X0, TH - by, hh], [bx, TH - Y0, bx, Y0, hw]];
+  const pat = {
+    meander: (h) => { const s = h * 1.1; g.lineWidth = Math.max(2, h * .16); g.beginPath(); g.moveTo(-s, s * .8); g.lineTo(-s, -s * .8); g.lineTo(s * .7, -s * .8); g.lineTo(s * .7, s * .4); g.lineTo(-s * .3, s * .4); g.lineTo(-s * .3, -s * .3); g.lineTo(s * .25, -s * .3); g.moveTo(s * .7, s * .8); g.lineTo(s * 1.1, s * .8); g.lineTo(-s, s * .8); g.stroke(); },
+    chain: (h, k) => { g.lineWidth = Math.max(2, h * .2); g.beginPath(); if (k % 2) g.ellipse(0, 0, h * 1.25, h * .5, 0, 0, TAU); else g.ellipse(0, 0, h * 1.25, h * .22, 0, 0, TAU); g.stroke(); },
+    quatrefoil: (h) => { g.lineWidth = Math.max(1.5, h * .12); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.arc(Math.cos(a) * h * .38, Math.sin(a) * h * .38, h * .38, 0, TAU); g.stroke(); } g.beginPath(); g.arc(0, 0, h * .16, 0, TAU); g.fill(); },
+    coin: (h, k) => { g.lineWidth = Math.max(1.5, h * .12); g.beginPath(); g.arc(0, 0, h * .7, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, h * .45, 0, TAU); g.globalAlpha = .5; g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(h * 1.1, 0, h * .14, 0, TAU); g.fill(); },
+    vine: (h, k, st) => { g.lineWidth = Math.max(1.5, h * .12); g.beginPath(); g.moveTo(-st / 2, 0); g.bezierCurveTo(-st / 4, -h * .9, st / 4, h * .9, st / 2, 0); g.stroke(); for (const s of [-1, 1]) { g.save(); g.translate(s * st * .2, -s * h * .38); g.rotate(s * .8); g.beginPath(); g.ellipse(0, 0, h * .42, h * .17, 0, 0, TAU); g.fill(); g.restore(); } },
+    wave: (h, k, st) => { g.lineWidth = Math.max(1.5, h * .13); g.beginPath(); g.moveTo(-st / 2, h * .5); g.quadraticCurveTo(-st / 4, -h * .9, st * .05, -h * .2); g.arc(-st * .06, -h * .05, h * .28, -.3, Math.PI * 1.3, false); g.moveTo(st * .05, -h * .2); g.quadraticCurveTo(st * .3, h * .4, st / 2, h * .5); g.stroke(); },
+    gear: (h) => { g.lineWidth = Math.max(1.5, h * .1); const R0 = h * .62; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * TAU / 16, rr = i % 2 ? R0 : R0 * 1.28; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.stroke(); g.beginPath(); g.arc(0, 0, h * .22, 0, TAU); g.stroke(); },
+    rivet: (h, k) => { g.globalAlpha = .7; g.fillRect(-h * 1.05, -h * .62, h * 2.1, h * 1.24); g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(-h * .95, -h * .52, h * 1.9, h * 1.04); g.fillStyle = trim; for (const sx of [-1, 1]) for (const sy of [-1, 1]) { g.beginPath(); g.arc(sx * h * .7, sy * h * .3, h * .14, 0, TAU); g.fill(); } },
+    bead: (h, k) => { g.beginPath(); if (k % 2) g.ellipse(0, 0, h * .55, h * .3, 0, 0, TAU); else g.arc(0, 0, h * .22, 0, TAU); g.fill(); },
+    lotus: (h) => { g.lineWidth = Math.max(1.5, h * .11); for (const a of [-.7, 0, .7]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, h * .6); g.quadraticCurveTo(h * .42, 0, 0, -h * .75); g.quadraticCurveTo(-h * .42, 0, 0, h * .6); g.stroke(); g.restore(); } },
+  };
+  const f = pat[motif] || pat.meander; for (const [x0, y0, x1, y1, half] of sides) run(x0, y0, x1, y1, half, f);
+  // corner rosettes
+  for (const [cx, cy] of [[bx, by], [TW - bx, by], [TW - bx, TH - by], [bx, TH - by]]) { const rr = Math.min(hw, hh) + 4; g.beginPath(); g.arc(cx, cy, rr, 0, TAU); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(); metalRing(g, cx, cy, rr, trim, 2.5); g.fillStyle = trim; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; g.beginPath(); g.ellipse(cx + Math.cos(a) * rr * .45, cy + Math.sin(a) * rr * .45, rr * .32, rr * .12, a, 0, TAU); g.fill(); } }
+  g.restore();
+}
+
+// ---------------------------------------------------------------- a painted arena comes alive (screen space, cosmetic only)
+// Its light sources flicker or breathe, fires throw sparks, haze drifts through the corners, and the citadel's lightning
+// lights the whole painting. All of it is a handful of sprites per frame; Low quality keeps only the glows.
+function paintedAmb(g, A, px, py) {
+  const L = A.look, F = A.fx, t = R.t, still = RM, low = Q() === QUALITY.low; if (!L) return;
+  const W = R.W, H = R.H;
+  // haze: two soft banks crossing the lower corners
+  if (A.fogTex && !low) { const f = A.fogTex, fw = f.width, fh = f.height; g.globalAlpha = .32; for (const [y0, sp, dir] of [[H - fh * .85, 9, 1], [H * .02, 6, -1]]) { const x = ((t * sp * dir) % fw + fw) % fw; g.drawImage(f, x - fw + px * .6, y0 + py * .6); g.drawImage(f, x + px * .6, y0 + py * .6); if (W > fw * 2 - x) g.drawImage(f, x + fw + px * .6, y0 + py * .6); } g.globalAlpha = 1; }
+  if (L.rays && Q() !== QUALITY.low) drawRays(g);
+  // lightning lights up the painting itself (the colossus in the clouds, the towers)
+  if (F && F.flash > .02) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, F.flash) * .32; g.drawImage(A.bg, -W * .04 + px, -H * .04 + py, W * 1.08, H * 1.08); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  if (F && F.dim > .02) { g.fillStyle = `rgba(4,3,8,${F.dim * .45})`; g.fillRect(0, 0, W, H); }
+  if (!A.glowPts) return;
+  g.globalCompositeOperation = 'lighter';
+  const heat = L.heat ? .8 + .35 * Math.max(0, Math.sin(t * .9)) ** 6 : 1;
+  for (const p of A.glowPts) {
+    let k; const mode = L.glow === 'storm' ? (p.warm ? 'fire' : 'storm') : L.glow;
+    if (still) k = .7;
+    else if (mode === 'fire') k = .55 + .25 * Math.sin(t * 9.3 + p.ph) * Math.sin(t * 5.7 + p.ph * 2) + .2 * Math.sin(t * 2.1 + p.ph);
+    else if (mode === 'candle') k = .72 + .14 * Math.sin(t * 6.1 + p.ph) * Math.sin(t * 3.3 + p.ph * 1.7);
+    else if (mode === 'sun') k = .6 + .14 * Math.sin(t * .6 + p.ph);
+    else if (mode === 'storm') k = .15 + .1 * Math.sin(t * .7 + p.ph) + (F ? F.flash * 1.4 : 0);
+    else k = .5 + .22 * Math.sin(t * .9 + p.ph);
+    k *= (.45 + p.k * .55) * (p.warm ? heat : 1); const s = Math.min(p.r * (3.2 + k * 1.6), Math.max(W, H) * .09);
+    g.globalAlpha = clamp(k * (mode === 'sun' ? .2 : .34), 0, 1); g.drawImage(glowSpr(p.col), p.x + px - s, p.y + py - s, s * 2, s * 2);
+  }
+  g.globalAlpha = 1;
+  // sparks from the fires
+  if (L.sparks && !low && !still) { const n = Q() === QUALITY.medium ? 16 : 30; A.sparks = A.sparks || [];
+    const fires = A.glowPts.filter(p => p.warm); if (fires.length && A.sparks.length < n && Math.random() < .5) { const p = fires[Math.floor(Math.random() * fires.length)]; A.sparks.push({x: p.x + (Math.random() - .5) * p.r * 2, y: p.y, vx: (Math.random() - .5) * 14, vy: -18 - Math.random() * 30, life: 1.2 + Math.random() * 1.6, t: 0, col: Math.random() < .5 ? '#ffb050' : '#ff7a2a'}); }
+    const dt = clamp(t - (A.sparkT ?? t), 0, .05); A.sparkT = t;
+    for (let i = A.sparks.length - 1; i >= 0; i--) { const s = A.sparks[i]; s.t += dt; if (s.t >= s.life) { A.sparks.splice(i, 1); continue; } s.x += (s.vx + Math.sin(t * 3 + i) * 8) * dt; s.y += s.vy * dt; const a = 1 - s.t / s.life, z = 2 + 2 * a; g.globalAlpha = a * .8; g.drawImage(glowSpr(s.col), s.x + px - z, s.y + py - z, z * 2, z * 2); } g.globalAlpha = 1; }
+  // mirrors: a glint runs across a frame now and then
+  if (L.glints && !still) { const gdt = clamp(t - (A.glintLast ?? t), 0, .05); A.glintLast = t; A.glint = (A.glint || 0) - gdt; if (A.glint <= 0) { A.glint = 1.5 + Math.random() * 3; A.glintP = A.glowPts[Math.floor(Math.random() * A.glowPts.length)]; A.glintT = 0; }
+    if (A.glintP && A.glintT < .6) { A.glintT += gdt; const k = Math.sin(Math.PI * A.glintT / .6), s = 18 + A.glintP.r * 4; g.globalAlpha = k * .8; g.drawImage(flareSpr('#fff0c8'), A.glintP.x + px - s, A.glintP.y + py - s, s * 2, s * 2); g.globalAlpha = 1; } }
+  g.globalCompositeOperation = 'source-over';
 }
 
 // ================================================================ THE CITADEL OF LEVIATHAN
@@ -290,7 +443,7 @@ function arenaAmbience(g, A, px, py) {
   let gr = g.createRadialGradient(cx, cy, 0, cx, cy, W * .42); gr.addColorStop(0, rgba(col, br)); gr.addColorStop(.45, rgba(col, br * .35)); gr.addColorStop(1, rgba(col, 0));
   g.fillStyle = gr; g.fillRect(0, 0, W, H * .5);
   // two pillars of light in the side wedges
-  for (const sx of [.07, .93]) { const x = W * sx + px * .3, a = .07 + .035 * Math.sin(t * .7 + sx * 9); gr = g.createLinearGradient(x - W * .05, 0, x + W * .05, 0); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(.5, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - W * .05, 0, W * .1, H); }
+  if (!A.painted) for (const sx of [.07, .93]) { const x = W * sx + px * .3, a = .07 + .035 * Math.sin(t * .7 + sx * 9); gr = g.createLinearGradient(x - W * .05, 0, x + W * .05, 0); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(.5, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - W * .05, 0, W * .1, H); }
   // motes: in the left wedge, the right wedge, or the top band
   const spr = glowSpr(col);
   for (const o of A.motes) { if (!still) { o.y -= o.v * (1 / 60); if (o.y < -.02) { o.y = 1.02; o.x = Math.random(); } }
@@ -301,6 +454,7 @@ function arenaAmbience(g, A, px, py) {
 function arenaBack(g, A, px, py) {
   arenaAmbience(g, A, px, py);
   const ar = A.ar; if (!ar || !A.fx) return; const W = R.W, H = R.H, F = A.fx;
+  if (A.painted) { paintedAmb(g, A, px, py); if (ar.id === 'citadel') for (const b of F.bolts) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(210,225,255,${b.a})`; g.lineWidth = b.w; g.beginPath(); b.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); g.lineWidth = b.w * 4; g.strokeStyle = `rgba(140,170,255,${b.a * .25})`; g.stroke(); g.globalCompositeOperation = 'source-over'; } return; }
   if (ar.id === 'citadel') {
     // drifting cloud banks
     if (A.clouds) { const t = R.t; for (let i = 0; i < 3; i++) { const c = A.clouds[i], sp = [6, 11, 18][i], w = c.width, x = -((t * sp) % w);
@@ -338,7 +492,7 @@ function drawBanner(g, tex, b, F) {
 function arenaFront(g, A) {
   const ar = A.ar; if (!ar || !A.fx) return; const W = R.W, H = R.H, F = A.fx;
   if (A.near) { g.drawImage(A.near, 0, 0, W, H); }
-  else if (ar.id === 'citadel') { // hanging chains in the upper corners, swaying
+  else if (ar.id === 'citadel' && !A.painted) { // hanging chains in the upper corners, swaying
     g.strokeStyle = 'rgba(14,14,18,.92)'; g.lineWidth = 3;
     for (const [x0, len, ph] of [[W * .03, H * .3, 0], [W * .075, H * .2, 1.7], [W * .925, H * .24, 2.6], [W * .97, H * .34, .9]]) { const sway = Math.sin(R.t * .8 + ph) * 8; for (let y = 0; y < len; y += 9) { const x = x0 + sway * (y / len) ** 2; g.beginPath(); g.ellipse(x, y, 3, 5.5, 0, 0, TAU); g.stroke(); } }
   }

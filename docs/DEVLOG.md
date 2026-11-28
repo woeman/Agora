@@ -41,6 +41,46 @@ That comes to 74 credits a champion.
 **Measured** (SwiftShader, 12 on the board, Pixel profile, `BENCH=1 node tools/skin-shots.js duel`): the figure pass takes 463 ms with 12 models against 564 ms with 12 figurines. Models are fewer triangles than close-up figurines and need no per-figure build (figurines take about 33 ms each to build).
 
 **Look-dev**: `node tools/skin-shots.js clips <ids>` for every clip at four moments, and `duel` for Socrates against Marcus on the board.
+## 2026-11-28 (night) — A new title screen and painted arenas
+
+Will asked for a more impressive title screen and an overhaul of the backgrounds and arguing floors, using Meshy if useful.
+
+**Painted arenas (all 13).** Meshy text-to-image (nano-banana-pro, 9 credits each, about 370 credits in all) made, for each arena, a wide backdrop (`assets/arenas/<id>/far.webp`), an upright one for phones held vertically (`farp.webp`), and a floor material (`floor.webp`). Import with `python3 tools/arena-import.py <dir of <arena>_far.png, _tall.png, _floor.png>` then `node tools/gen-manifest.js`. The prompts are in the PR description.
+- `arenaBuild` picks `farp` when the screen is taller than wide. A painted backdrop replaces the splash backdrop and, for the Citadel and Cathedral, their procedural walls; the lightning, the Leviathan stir and Nietzsche's dimming still play over it (`paintedAmb`).
+- *Floors.* `arenaFloorTex(id)` cuts the material into the 7×6 slabs at the exact grid (160 px per world unit, the layout of `art/f/floor_*.webp`), each slab from its own patch of stone, rotated and bevelled, with metal joints, a border in the arena's motif (meander, chain, quatrefoil, coin, vine, wave, gear, rivet, bead, lotus), corner rosettes, a gilt midline and a medallion. The bench and the dais faces take the same stone. Per-arena trim, inlay, motif and emblem: `ARENA_LOOK` in `js/arenas.js`.
+- *Living light.* `tools/arena-import.py` finds each painting's light sources (torches, candles, windows, furnaces) into `js/content/arenaglow.js`; the game makes them flicker (fire), waver (candle), shimmer (sun) or pulse (cold), throws sparks from fires, drifts haze through the corners, and glints the mirrors. Low quality keeps only the glows.
+- *Measured* (SwiftShader, three arenas, planning phase): Pixel profile 81 to 93 ms per frame against 81 to 94 before, desktop 130 to 134 against 130 to 153. The board's duel render: 3.5 ms mean on the Pixel profile.
+
+**Title screen** (`js/title.js`, markup and CSS in `index.html`). A painted agora at dusk (`assets/title/far.webp`, `farp.webp`) with an empty speaking platform; on it two champions who really argued opposite sides of a motion dispute in 3D: one makes a point, a mote runs along a gilt cord, the other gives ground and answers. Every ten seconds they dissolve and the next motion's rivals appear (`TITLE_PAIRS`, checked against each motion's stances). The logo assembles letter by letter with a passing sheen; the long explanation moved behind "How it works". Sideways phones put the menu in a column on the right.
+- The title has its own GL context (`TS.C`, figures at board detail on phones, `C.det` in `buildFig`). While it is up, `render()` skips the board entirely. On phones it runs at 30 fps and 1.35× resolution, and the slow camera drift is desktop only.
+- Note for the Meshy-model work: the title draws figures with `drawFigParts`; once `skin3d.js` lands, `titleGL` should call its single-model draw (`skViewer`) when a champion has a model.
+
+**Known**: SwiftShader shows a large compositing cost on the title on the phone profile that disappears after any style change; it did not reproduce as JS or GL cost, and a real GPU should not show it, but it is worth a look on the Pixel itself.
+## 2026-11-28 (overnight) — Forms of play: the Assembly of Eight, shop levels, tenets
+
+Will plays the same build every session and asked for a TFT-style eight-player lobby and shop levels whose odds climb. Everything lives in the new `js/modes.js`; game.js, ui.js and mobile.js only call into it. No combat, figurine or animation code was touched.
+
+**Forms** (chosen in a picker that opens from "Begin a session"; the last choice is remembered)
+- *The Assembly of Eight*: you and seven AI schools (named after historical schools: the Academy, the Stoa, Nalanda…) draw from **one shared pool**. Each round the living schools are paired (no repeat of last round where possible; an odd school meets a "ghost" copy of another floor, whose owner loses nothing). You see your next opponent's actual floor while you shop. Reputation starts at 100; a defeat costs `stageDmg(round)` plus 1 per surviving rival star (+1 for 4–5 costs). Eliminated schools take places 8, 7… The last standing wins. Win and loss streaks pay 1–3 obols.
+- *The Small Council*: the same with four schools and 60 reputation, for a short sitting.
+- *The Ten Motions*: the classic session, now with levels too (see below).
+
+**Shop levels** (every form)
+- Level 3 to 10. Level = how many may take the floor. `LVL_ODDS` sets the cost odds per level: level 3 is 75/25 1s and 2s, 4-costs appear at 5, 5-costs at 7, level 10 is 5/10/20/40/25.
+- Study: 4 obols for 4 study (button in the shop and the X key). Free study each round (2 in the Assembly and Ten Motions, 3 in the Council). `XPNEED` = 2, 2, 6, 10, 16, 24, 36, 48, 60.
+- In the Ten Motions each debate still guarantees its old floor size (`LIMIT[round]` is now a minimum level), so the campaign is no harder; studying past it buys better odds and a wider floor. Note the old per-round `ODDS` table is no longer used by the shop (tools/shop-odds.js still reads it).
+
+**Tenets** (toggle in the picker, on by default): three times a session choose 1 of 3. One offer is always a *Devotion* to one of the twelve schools (+20% for its champions, twice as common in your crowd, one joins you), which pushes you into a school you would not usually build. Others: Small Schools, Great Minds, Zeal, The Contrarian, Fellowship, The Scholarch (combat); The Treasury, Patronage, Private Tutors, Disputation, The Dialectic (economy); The Open Floor (+1 floor). Combat tenets scale health/attack of the floor *before* `startBattle`, so they never touch `srnd` and debates still replay from their seed. AI schools take tenets too.
+
+**AI schools**: five temperaments (Pragmatists, Ambitious fast-levellers, Disciples who reroll for ★★/★★★ cheap units, Partisans of one school, Specialists of one role). They study, buy, roll down, sell when the bench is full, combine and place melee in front. All AI choices draw from seeded `srng` streams.
+
+**Other schools' debates** run in a Web Worker built from the same combat files (`AIW_FILES`), stubbed as in simcore, while you watch your own debate; the result screen fills in the standings when they finish. In the single-file build the worker is assembled from the inline scripts. If a worker cannot start, a power estimate (`quickVerdict`) stands in.
+
+**Tools**: `node tools/lobby-sim.js --lobbies 20 [--form council] [--no-tenets]` plays whole lobbies headless with real debates (about 7 ms a debate): rounds to a winner (median 20 for the Assembly), places by temperament, levels and damage by round, winning schools and tenet results. 10 new tests (45 in all) cover odds, study, the shared pool, tenet offers, tenet scaling, a full lobby with places 1–8, seed replay and pairing.
+
+**Tuning seen in the simulator (16 lobbies)**: winners came from 9 different main schools; Disciples place best (3.4 average), Ambitious worst (5.4) but still win sometimes. Small Schools and The Contrarian are the strongest tenets, Patronage the weakest (buffed with 6 obols on taking it).
+
+**Saves**: `form`, `lvl`, `xp`, `tenets`, `offer` and the whole `lobby` are saved; old saves load as the Ten Motions. A lobby saved after its debate resumes at the next round.
 
 ## 2026-11-28 (night) — Refined figurines: materials, sculpting, idle life, signature details
 

@@ -12,10 +12,10 @@ function roleChip(r) { return `<span class="ri" style="--rc:${ROLES[r].col}">${R
 function fmtAb(d, star) { const s = ABMUL[star - 1]; return esc(d.abd).replace(/\{([dhs]):(\d+)\}/g, (m, k, v) => `<b class="n ${k}">${Math.round(+v * s)}</b>`); }
 
 function ui() {
-  setMode(); const m = motion(); const lim = LIMIT[S.round] || 3;
+  setMode(); const m = motion(); const lim = floorLimit();
   // header
-  $('pips').innerHTML = S.motions.map((id, i) => { const rec = S.record[i]; const cls = i === S.round && S.mode !== 'final' ? 'cur' : rec ? (rec.win ? 'won' : 'lost') : ''; return `<i class="${cls}" title="${esc(MOTM[id].q)}">${ROMAN[i]}</i>`; }).join('');
-  $('mhNo').textContent = m ? `Debate ${ROMAN[S.round]}` : ''; $('mhQ').textContent = m ? m.q : '';
+  $('pips').className = S.lobby ? 'lob' : ''; if (S.lobby) $('pips').innerHTML = lobbyPips(); else $('pips').innerHTML = S.motions.map((id, i) => { const rec = S.record[i]; const cls = i === S.round && S.mode !== 'final' ? 'cur' : rec ? (rec.win ? 'won' : 'lost') : ''; return `<i class="${cls}" title="${esc(MOTM[id].q)}">${rn(i)}</i>`; }).join('');
+  $('mhNo').textContent = m ? (S.lobby ? `Round ${rn(S.round)}` : `Debate ${rn(S.round)}`) : ''; $('mhQ').textContent = m ? m.q : '';
   $('gold').innerHTML = `<b>${S.gold}</b> obols`; $('rep').innerHTML = `<b>${Math.max(0, S.rep)}</b> reputation`; $('rep').classList.toggle('low', S.rep <= 6);
   $('bSpeed').textContent = S.speed + '×'; syncToggles();
   if (!m) return;
@@ -24,7 +24,7 @@ function ui() {
   for (const b of document.querySelectorAll('.mside button')) b.classList.toggle('on', b.dataset.side === S.side);
   $('bFight').disabled = !(S.mode === 'shop' || S.mode === 'intro');
   const lk = $('bLock'); if (lk) { lk.setAttribute('aria-pressed', !!S.locked); lk.querySelector('.lk').textContent = S.locked ? '🔒' : '🔓'; lk.querySelector('.lt').textContent = S.locked ? 'Locked' : 'Lock'; } $('shop').classList.toggle('locked', !!S.locked);
-  if (typeof mobUI === 'function') mobUI();
+  renderLevel(); if (typeof mobUI === 'function') mobUI();
 }
 function renderTraits() {
   const list = B.units.filter(u => u.team === 0 && !u.bench); const {cnt, tiers} = teamTiers(list);
@@ -41,7 +41,8 @@ function renderTraits() {
     $('traits').innerHTML += `<h3 class="eh3">Opening disputes</h3>` + rows + (sp ? `<p class="empty">${sp} of their champions will interject, unpaired.</p>` : '') + (mine ? `<p class="empty">${mine} of yours will interject, unpaired.</p>` : ''); }
   for (const r of $('traits').querySelectorAll('.tr[data-k]')) { const k = r.dataset.k; r.onmouseenter = e => { if (!PF.touch) showRoster(k, r); }; r.onmouseleave = () => { if (!PF.touch) hideRoster(); };
     r.onclick = e => { if (PF.touch) { e.stopPropagation(); ROS.k === k ? hideRoster() : showRoster(k, r); } }; }
-  if (al.length) $('traits').innerHTML += `<h3 class="eh3">Entanglements</h3>` + al.map(({a}) => `<div class="tr act ent"><span class="eg">∞</span><div><div class="tn">${esc(a.name)} <span class="rel ${a.rel}">${esc(ENT_KINDS[a.rel].name)}</span></div><div class="tt">${esc(a.txt)}</div></div></div>`).join('');
+  if (al.length) $('traits').insertAdjacentHTML('beforeend', `<h3 class="eh3">Entanglements</h3>` + al.map(({a}) => `<div class="tr act ent"><span class="eg">∞</span><div><div class="tn">${esc(a.name)} <span class="rel ${a.rel}">${esc(ENT_KINDS[a.rel].name)}</span></div><div class="tt">${esc(a.txt)}</div></div></div>`).join(''));
+  $('traits').insertAdjacentHTML('beforeend', tenetsHTML());
 }
 // every champion in a school (faction or role): yours highlighted, floor marked, with cost. Hover on desktop, tap on touch.
 const ROS = {el: null, k: null};
@@ -65,14 +66,15 @@ function renderSide(m) {
     return `${list.map(a => `<img src="${portraitURL(a.id)}" alt="">`).join('')}${fl.length ? `<span class="grp"><i>Floor</i><b>${fl.map(nm).join(', ')}</b></span>` : ''}${bn.length ? `<span class="grp"><i>Bench</i>${bn.map(nm).join(', ')}</span>` : ''}`; };
   const none = S.army.filter(a => !m.st[a.id]);
   const rv = B.units.filter(u => u.team === 1);
-  $('side').innerHTML = `<div class="mot"><div class="lbl">Debate ${ROMAN[S.round]} of X · the motion</div><h2>${esc(m.q)}</h2><p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p></div>
+  $('side').innerHTML = `<div class="mot"><div class="lbl">${roundName()} · the motion</div><h2>${esc(m.q)}</h2><p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p></div>
    <div class="lbl">Choose your side</div>
    <div class="choose">${['A', 'N'].map(sd => `<button class="sideb ${sd === 'A' ? 'aye' : 'no'} ${S.side === sd ? 'on' : ''}" data-side="${sd}"><span class="sn">${sideName(sd)}</span><small>${esc((sd === 'A' ? m.aye : m.no).replace(/^(Aye|Nay|No) — /, ''))}</small><span class="mine">${mine(sd) || '<em>none of yours</em>'}</span></button>`).join('')}</div>
    ${none.length ? `<p class="nostance">No recorded view, argue without Conviction: ${none.map(nm).join(', ')}</p>` : ''}
    <p class="hint">Your champions who share your side argue with <b>Conviction</b>: +20% Conviction and damage, and a head start on mana.</p>
-   <div class="lbl">Your rivals argue ${sideName(rs)}</div>
+   ${S.lobby ? lobbySideHTML(rs) : `<div class="lbl">Your rivals argue ${sideName(rs)}</div>`}
    <div class="rv">${rv.map(u => `<div class="rvc ${u.conv ? 'cv' : ''}" data-uid="${u.uid}"><img src="${portraitURL(u.id)}" alt=""><span>${esc(u.d.short)}${u.star > 1 ? ' ' + '★'.repeat(u.star) : ''}</span></div>`).join('')}</div>
-   ${S.round < 9 ? `<div class="next">Next motion · <i>${esc(MOTM[S.motions[S.round + 1]].q)}</i></div>` : `<div class="next">The final debate</div>`}`;
+   ${S.lobby ? lobbyStandHTML() : ''}
+   ${!lastRound() ? `<div class="next">Next motion · <i>${esc(MOTM[S.motions[S.round + 1]].q)}</i></div>` : `<div class="next">The final debate</div>`}`;
   for (const b of $('side').querySelectorAll('.sideb')) b.onclick = () => setSide(b.dataset.side);
   for (const c of $('side').querySelectorAll('.rvc')) { c.onmouseenter = () => { const u = B.units.find(x => x.uid === +c.dataset.uid); if (u) showInfo(u, true); }; c.onmouseleave = () => showInfo(S.sel, true); }
 }
@@ -107,7 +109,7 @@ function syncToggles() { $('bSound').textContent = S.sound ? 'Sound on' : 'Muted
 // ---------------------------------------------------------------- banner (the motion is read)
 function showBanner(m) {
   const el = $('banner'); const ex = Object.entries(m.st); const ayes = ex.filter(e => e[1][0] === 'A').map(e => CHM[e[0]].short), noes = ex.filter(e => e[1][0] === 'N').map(e => CHM[e[0]].short);
-  el.innerHTML = `<div class="bi"><div class="lbl">Debate ${ROMAN[S.round]} of X</div><div class="tm">${typeof arenaOf === 'function' ? 'The motion before ' + esc(arenaOf(m).name.replace(/^The /, 'the ')) : 'The motion before the floor'}</div><h1>${esc(m.q)}</h1>
+  el.innerHTML = `<div class="bi"><div class="lbl">${roundName()}${S.lobby && oppOf() ? ` · you face ${esc(oppOf().p.name)}` : ''}</div><div class="tm">${typeof arenaOf === 'function' ? 'The motion before ' + esc(arenaOf(m).name.replace(/^The /, 'the ')) : 'The motion before the floor'}</div><h1>${esc(m.q)}</h1>
     <div class="cols"><div class="aye"><b>${esc(m.aye)}</b><span>${ayes.map(esc).join(' · ')}</span></div><div class="no"><b>${esc(m.no)}</b><span>${noes.map(esc).join(' · ')}</span></div></div>
     <p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p><p class="go">Click to take your places</p></div>`;
   el.classList.add('show'); el.onclick = () => { unlock(); hideBanner(); };
@@ -203,35 +205,36 @@ function showResult(r) {
   const el = $('result'), m = r.m; const carriedTxt = r.carried === 'A' ? 'The Ayes have it' : 'The Nays have it';
   const mine = r.said.filter(x => x.team === 0), theirs = r.said.filter(x => x.team === 1);
   const line = x => `<div class="mn ${x.side === 'A' ? 'aye' : 'no'}"><img src="${portraitURL(x.id)}" alt=""><div><b>${esc(CHM[x.id].short)}</b> <span>${sideName(x.side)}</span><p>${esc(x.line)}</p></div></div>`;
-  el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">Debate ${ROMAN[S.round]} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>
+  el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">${S.lobby ? 'Round' : 'Debate'} ${rn(S.round)} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>
     <div class="nums"><span><b>${r.win ? 0 : '−' + r.loss}</b> reputation</span><span><b>+${r.inc}</b> obols${r.interest ? ` (${r.interest} interest)` : ''}${r.obols ? ` · ${r.obols} from the market` : ''}</span>${r.best ? `<span>Best speaker <b>${esc(r.best.d.short)}</b> · ${Math.round(r.bv)} damage</span>` : ''}</div>
+    ${S.lobby ? lobbyResultHTML() : ''}
     ${reportHTML()}
     <div class="minutes"><div class="lbl">The minutes</div>${(mine.length || theirs.length) ? `<div class="mcols"><div><h4>Your floor</h4>${mine.map(line).join('') || '<p class="empty">No one on your floor had a recorded view.</p>'}</div><div><h4>Your rivals</h4>${theirs.map(line).join('')}</div></div>` : ''}</div>
-    <button id="bNext" type="button">${S.rep <= 0 ? 'See the record' : S.round >= 9 ? 'Close the session' : 'Next motion'} <kbd>Enter</kbd></button></div>`;
+    <button id="bNext" type="button">${S.lobby ? 'Next round' : S.rep <= 0 ? 'See the record' : lastRound() ? 'Close the session' : 'Next motion'} <kbd>Enter</kbd></button></div>`;
   el.classList.add('show'); $('bNext').onclick = nextRound; ui();
+  if (S.lobby && S._lobbyDone) { $('bNext').disabled = true; S._lobbyDone.then(sum => { lobbyResultFill(sum); ui(); }); }
 }
 function finalScreen() {
   S.mode = 'final'; clearRun(); setMode(); layoutView(); const el = $('result'); const ok = S.rep > 0;
   const rows = S.record.map((x, i) => { const m = MOTM[x.m]; const ay = x.said.filter(s => s[1] === 'A').map(s => CHM[s[0]].short), no = x.said.filter(s => s[1] === 'N').map(s => CHM[s[0]].short);
-    return `<tr class="${x.win ? 'won' : 'lost'}"><td>${ROMAN[i]}</td><td><b>${esc(m.q)}</b><small>You argued ${sideName(x.side)} · ${x.win ? 'carried' : 'defeated'}</small></td><td><small>Aye: ${esc(ay.join(', ') || '—')}<br>No: ${esc(no.join(', ') || '—')}</small></td></tr>`; }).join('');
-  el.innerHTML = `<div class="rc final ${ok ? 'win' : 'loss'}"><div class="lbl">The session closes</div><h2>${ok ? 'Your school endures' : 'Your school is out-argued'}</h2><div class="ver">${S.wins} of ${S.record.length} motions carried · ${Math.max(0, S.rep)} reputation left</div>
+    return `<tr class="${x.win ? 'won' : 'lost'}"><td>${rn(i)}</td><td><b>${esc(m.q)}</b><small>You argued ${sideName(x.side)} · ${x.win ? 'carried' : 'defeated'}</small></td><td><small>Aye: ${esc(ay.join(', ') || '—')}<br>No: ${esc(no.join(', ') || '—')}</small></td></tr>`; }).join('');
+  const LF = S.lobby ? lobbyFinalHTML() : null;
+  el.innerHTML = `<div class="rc final ${(LF ? LF.ok : ok) ? 'win' : 'loss'}">${LF ? LF.head : `<div class="lbl">The session closes</div><h2>${ok ? 'Your school endures' : 'Your school is out-argued'}</h2><div class="ver">${S.wins} of ${S.record.length} motions carried · ${Math.max(0, S.rep)} reputation left</div>`}
     <table class="rec"><tbody>${rows}</tbody></table><div class="row"><button id="bCopy" type="button">Copy the record</button><button id="bAgain" type="button">A new session</button><button id="bHome" type="button">Title</button></div></div>`;
   el.classList.add('show'); $('bAgain').onclick = () => { el.classList.remove('show'); newRun(); }; $('bHome').onclick = () => { el.classList.remove('show'); showTitle(); };
-  $('bCopy').onclick = async () => { const txt = S.record.map((x, i) => { const m = MOTM[x.m]; return `${ROMAN[i]}. ${m.q} — argued ${sideName(x.side)}, ${x.win ? 'carried' : 'defeated'}\n` + x.said.map(s => `   ${sideName(s[1])}: ${CHM[s[0]].short} — ${m.st[s[0]][1]}`).join('\n'); }).join('\n\n');
+  $('bCopy').onclick = async () => { const txt = S.record.map((x, i) => { const m = MOTM[x.m]; return `${rn(i)}. ${m.q} — argued ${sideName(x.side)}, ${x.win ? 'carried' : 'defeated'}\n` + x.said.map(s => `   ${sideName(s[1])}: ${CHM[s[0]].short} — ${m.st[s[0]][1]}`).join('\n'); }).join('\n\n');
     try { await navigator.clipboard.writeText('AGORA · the record\n\n' + txt); toast('Copied the record.'); } catch (e) { toast('Copying was refused here.'); } };
-  music('result', ok);
+  music('result', LF ? LF.ok : ok);
 }
 
 // ---------------------------------------------------------------- title
-let slideT = null;
 function showTitle() {
   S.mode = 'title'; setMode(); resetFx(); B.units = []; const el = $('title'); el.classList.add('show');
-  const sl = $('slides'); if (!sl.children.length) { for (const id of ['socrates', 'hobbes', 'kant', 'marx', 'buddha', 'nietzsche', 'aquinas', 'smith', 'laozi', 'hegel', 'russell', 'heraclitus']) { const d = document.createElement('div'); d.className = 'sl'; d.style.backgroundImage = `url(${splashURL(id)})`; d.style.backgroundPosition = `${Math.round(ART_META[id].fx * 100)}% ${Math.round(ART_META[id].fy * 100)}%`; sl.appendChild(d); } }
-  let i = 0; const show = () => { [...sl.children].forEach((d, k) => d.classList.toggle('on', k === i % sl.children.length)); i++; }; show(); clearInterval(slideT); slideT = setInterval(show, 6500);
-  const sv = loadRun(); $('bCont').hidden = !sv; if (sv) $('bCont').textContent = `Continue · debate ${ROMAN[sv.round]}`;
+  titleShow();
+  const sv = loadRun(); $('bCont').hidden = !sv; if (sv) $('bCont').textContent = sv.lobby ? `Continue · ${FORMS[sv.form] ? FORMS[sv.form].short : 'Assembly'}, round ${rn(sv.round)}` : `Continue · debate ${rn(sv.round)}`;
   music('title');
 }
-function hideTitle() { $('title').classList.remove('show'); clearInterval(slideT); }
+function hideTitle() { $('title').classList.remove('show'); $('thow').hidden = true; titleHide(); }
 
 // ---------------------------------------------------------------- codex
 let CX = {tab: 'champions', sel: null};
@@ -263,7 +266,7 @@ function initUI() {
   $('bRefresh').onclick = () => { unlock(); refresh(); }; $('bLock').onclick = () => { unlock(); toggleLock(); }; $('bFight').onclick = () => { unlock(); fight(); };
   $('bSpeed').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 4 : 1; settingsSave(); ui(); };
   $('bSound').onclick = () => { unlock(); setSound(!S.sound); };
-  $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex();
+  $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex(); $('bHow').onclick = () => { const h = $('thow'); h.hidden = !h.hidden; $('bHow').setAttribute('aria-expanded', String(!h.hidden)); };
   $('cxClose').onclick = closeCodex; $('codex').onclick = e => { if (e.target.id === 'codex') closeCodex(); };
   for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
