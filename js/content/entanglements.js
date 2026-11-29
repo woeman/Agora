@@ -73,6 +73,18 @@ const ALLIANCES = [
     note: 'Spinoza expounded Descartes’s Principles (1663); Leibniz visited Spinoza at The Hague in 1676. Descartes died in 1650.',
     fx: {ab: .04, mana: 10}, txt: 'Members cast 4% stronger and begin with 10 more mana.',
     line: 'Begin from what cannot be doubted, and build in straight lines.'},
+  {id: 'situation', name: 'The Commodity Form', members: ['debord', 'marx'], need: 2, rel: 'retrospective',
+    note: 'The Society of the Spectacle (1967) opens by rewriting the first line of Marx’s Capital: “commodities” become “spectacles”.',
+    fx: {dmg: .1, mana: 20}, txt: 'Both deal 10% more and begin with 20 more mana.',
+    line: 'First it was an accumulation of commodities. Now it is an accumulation of content.'},
+  {id: 'zen', name: 'The Zen Broadcast', members: ['watts', 'laozi'], need: 2, rel: 'retrospective',
+    note: 'Watts lectured and broadcast on Daoism for decades; his last book, Tao: The Watercourse Way, was finished after his death (1975).',
+    fx: {shield: .1, arm: 10}, txt: 'Both begin shielded for 10% of their Conviction and gain 10 armour.',
+    line: 'The Way that can be put on the radio is not the eternal Way. Tune in anyway.'},
+  {id: 'text', name: 'Nothing Outside the Text', members: ['barthes', 'derrida'], need: 2, rel: 'historical',
+    note: 'Both were at the centre of Parisian theory in the 1960s; both wrote for the journal Tel Quel.',
+    fx: {ab: .1, teach: 10}, txt: 'Both cast 10% stronger; when one casts, the other gains 10 mana.',
+    line: 'The author is dead. The text is undecidable. Nobody is marking these essays.'},
 ];
 
 // rivalries wake only when the two face each other from opposite sides of the floor
@@ -129,6 +141,15 @@ const RIVALRIES = [
   {id: 'ritual', name: 'Ritual and the Uncarved Block', a: 'confucius', b: 'laozi', rel: 'legendary',
     note: 'Sima Qian records Confucius visiting Laozi; many historians doubt the meeting, and Laozi’s existence.',
     lines: ['Order the rites, and the people order themselves.', 'Abandon the rites, and there is nothing to disorder.']},
+  {id: 'hyperreal', name: 'The Cave and the Simulacrum', a: 'baudrillard', b: 'plato', rel: 'retrospective',
+    note: 'Baudrillard inverted Plato: for Plato the copy betrays the original; for Baudrillard there is no longer any original to betray.',
+    lines: ['Leave the cave. The Forms are real.', 'There is no outside. The cave has a gift shop.']},
+  {id: 'producers', name: 'The Producers and the Producers', a: 'rand', b: 'marx', rel: 'retrospective',
+    note: 'Rand, who left Soviet Russia in 1926, built her ethics as a direct answer to Marxism.',
+    lines: ['From each according to his ability, to each according to his needs.', 'From each according to his ability. Full stop.']},
+  {id: 'medium', name: 'Message against Meaning', a: 'mcluhan', b: 'wittgenstein', rel: 'retrospective',
+    note: 'Both made the vehicle of thought the subject of philosophy: language games for one, media for the other. They never met.',
+    lines: ['The limits of my language are the limits of my world.', 'And the limits of your medium are the limits of your language.']},
 ];
 
 // a flat registry, plus lookups by champion

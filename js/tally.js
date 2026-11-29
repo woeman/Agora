@@ -46,8 +46,8 @@ function tlPump(now) {
 // ---------------------------------------------------------------- the closing recap: MVP and awards for the whole session
 const RECAP_JOKE = {
   role: {scholar: 'mostly footnotes', questioner: 'mostly rhetorical questions', agitator: 'mostly shouting', bulwark: 'mostly refusing to move', visionary: 'mostly grand theories', reformer: 'mostly policy proposals'},
-  fac: {abyss: 'mostly despair', eastern: 'mostly meaningful silence', logical: 'mostly pedantry', deconstructors: 'mostly scare quotes', invisible: 'mostly invoicing', covenant: 'mostly divine authority', vanguard: 'mostly pamphlets', citadel: 'mostly not minding'},
-  id: {hume: 'mostly sarcasm', socrates: 'mostly asking what you mean by that', diogenes: 'mostly rudeness', nietzsche: 'mostly moustache', kant: 'mostly on schedule', wittgenstein: 'mostly whereof one cannot speak', descartes: 'mostly doubt', sartre: 'mostly bad faith (yours)', camus: 'mostly boulder', marx: 'mostly the means of production', bentham: 'mostly arithmetic', zeno: 'mostly halfway there'},
+  fac: {abyss: 'mostly despair', eastern: 'mostly meaningful silence', logical: 'mostly pedantry', deconstructors: 'mostly scare quotes', invisible: 'mostly invoicing', covenant: 'mostly divine authority', vanguard: 'mostly pamphlets', citadel: 'mostly not minding', spectacle: 'mostly engagement'},
+  id: {hume: 'mostly sarcasm', baudrillard: 'mostly a copy of someone else', rand: 'mostly herself', watts: 'mostly vibes, professionally', mcluhan: 'mostly the medium', debord: 'mostly making a scene', socrates: 'mostly asking what you mean by that', diogenes: 'mostly rudeness', nietzsche: 'mostly moustache', kant: 'mostly on schedule', wittgenstein: 'mostly whereof one cannot speak', descartes: 'mostly doubt', sartre: 'mostly bad faith (yours)', camus: 'mostly boulder', marx: 'mostly the means of production', bentham: 'mostly arithmetic', zeno: 'mostly halfway there'},
 };
 const recapJoke = d => RECAP_JOKE.id[d.id] || RECAP_JOKE.fac[d.f] || RECAP_JOKE.role[d.r] || 'mostly vibes';
 function recapHTML() {

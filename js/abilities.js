@@ -1,6 +1,6 @@
 'use strict';
 // =====================================================================
-// ABILITIES — sixty signature casts. D(x) scales by star and bonuses.
+// ABILITIES — sixty-seven signature casts. D(x) scales by star and bonuses.
 // =====================================================================
 const D = (s, v) => v * s;
 const FC = u => FACTIONS[u.d.f].col;
@@ -160,6 +160,25 @@ const ABIL = {
     for (const v of alliesOf(u)) { heal(v, D(s, 250)); addBuff(v, 'immune', 1, 3); cleanse(v); aura(v, '#ffe0a0', 8); }
     for (const v of nbrs(u, enemiesOf(u), 2)) { stun(v, 1.5); fxAdd({k: 'ring', x: v.x, z: v.z, r0: .1, r1: .6, col: '#ffe8b0', life: .6}); }
     for (let i = 0; i < 16; i++) part({x: u.x + srr(-.6, .6), y: srr(1.2, 2.4), z: u.z + srr(-.4, .4), vx: srr(-1, 1), vy: srr(-.2, .4), vz: srr(-1, 1), life: 2, k: 'petal', add: false, col: spick(['#ffc0d8', '#fff0f4', '#ffd8a0']), s: .08, ph: srnd() * 6, g: -.4}); },
+  // ---- XIII · The Spectacle
+  postman(u, t, s) { const col = '#9fe0ff'; beam(wpos(u, .9), wpos(t, .8), col, .1, .35); fxAdd({k: 'static', u: t, life: 1.2}); sfx('void');
+    damage(u, t, D(s, 200)); impact(t, col); for (const v of [t, ...nbrs(t, enemiesOf(u))]) { v.mslow = Math.max(v.mslow || 0, 4); glyphs(...wpos(v, 1.2), ['▶', '♪', '★'], '#c8f0ff', 3); } },
+  watts(u, t, s) { const col = '#ffe8b0'; sfx('dao'); fxAdd({k: 'circle', x: u.x, z: u.z, r: .9, col, life: 1.3, chars: ['∞', '○', '~'], n: 3, step: 1});
+    for (const v of lowestPct(alliesOf(u), 2)) { shieldU(v, D(s, 130) + v.maxHp * .07, 4); beam(wpos(u, .8), wpos(v, .7), col, .08, .45); aura(v, col, 8); } },
+  barthes(u, t, s) { const col = '#e0c8ff'; sfx('question'); fxAdd({k: 'orbit', u: t, chars: ['†', '¶', '“', '”'], col, life: 1.6});
+    damage(u, t, D(s, 180)); impact(t, col, 1.1); t.muted = true; const [x, y, z] = wpos(t, 1.6); fxAdd({k: 'text', x, y, z, txt: 'author: deceased', col, life: 1.2, small: true}); },
+  mcluhan(u, t, s) { const col = '#b4ff4a'; const L = inLine(u, t, enemiesOf(u)); fxAdd({k: 'beam', a: wpos(u, .9), b: L.end, col, w: .3, life: .45}); sfx('light'); flash('#d8ffa0', .12, .3);
+    for (const v of (L.list.length ? L.list : [t])) { damage(u, v, D(s, 240), 'ab', {pierce: true}); impact(v, col, 1.1); fxAdd({k: 'static', u: v, life: .8}); } },
+  debord(u, t, s) { const col = '#ff7ad8'; sfx('rites'); shake(2); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 2.2, col, life: .7}); u.scene = 2.5; addBuff(u, 'dr', .4, 2.5);
+    for (const v of nbrs(u, enemiesOf(u), 2)) { if (ccOk(v)) v.taunt = {by: u, t: 2.5}; damage(u, v, D(s, 120)); beam(wpos(v, .8), wpos(u, .8), col, .06, .45); }
+    const [x, y, z] = wpos(u, 1.8); fxAdd({k: 'text', x, y, z, txt: 'look at me', col, life: 1.2, small: true}); },
+  rand(u, t, s) { const col = '#f0c040'; sfx('sun'); addBuff(u, 'arm', u.arm, 4); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .8, w: .45}); aura(u, col, 10);
+    damage(u, t, D(s, 310)); impact(t, col, 1.2); glyphs(...wpos(u, 1.3), ['$', 'A', '='], col, 4); },
+  baudrillard(u, t, s) { const col = '#ffb8f0'; sfx('dream'); flash('#ffd8f8', .15, .4);
+    for (const v of enemiesOf(u)) { addBuff(v, 'vuln', .15, 4); fxAdd({k: 'static', u: v, life: 1}); }
+    damage(u, t, D(s, 260)); impact(t, col);
+    const m = strongest(enemiesOf(u))[0]; if (m && ABIL[m.id] && m.id !== 'baudrillard' && !u.simulating) { const [x, y, z] = wpos(u, 2); fxAdd({k: 'text', x, y, z, txt: 'simulacrum: ' + m.d.short, col, life: 1.4, small: true});
+      later(.35, () => { if (u.dead) return; const v = t.dead ? nearestTo(u, enemiesOf(u)) : t; if (!v) return; u.simulating = true; try { ABIL[m.id](u, v, s * .85); } catch (e) { console.error('simulacrum', m.id, e); } u.simulating = false; }); } },
 };
 // extra bespoke effects used above
 FXDRAW.tide = (g, f, k, fade) => { const x = lerp(-4.5, 4.5, easeOut(k)); const c = proj(x, .4, f.z); const w = c[2] * 1.6; g.drawImage(glowSpr(f.col), c[0] - w, c[1] - w * .6, w * 2, w * 1.2); for (let i = 0; i < 3; i++) part({x: x + rr(-.3, .3), y: rr(.1, .9), z: f.z + rr(-.4, .4), vx: rr(1, 3), vy: rr(.2, 1), life: .5, col: '#ff6a4a', k: 'spark', s: .03}); };

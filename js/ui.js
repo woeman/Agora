@@ -302,3 +302,13 @@ function initUI() {
   $('leave').onclick = e => { if (e.target.id === 'leave') closeLeave(); };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && e.target.id !== 'bMenu') $('menu').classList.remove('show'); });
 }
+// The Spectacle's Hype, shown on its trait chip during a debate (presentation only: it reads B.hype)
+function hypePump() {
+  requestAnimationFrame(hypePump); const now = performance.now(); if (now - (hypePump.t || 0) < 200) return; hypePump.t = now;
+  const el = document.querySelector('#traits .tr[data-k="spectacle"]'); if (!el) return; let b = el.querySelector('.hype');
+  const n = typeof B !== 'undefined' && B.hype && S.mode === 'battle' ? B.hype[0] : 0;
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('span'); b.className = 'hype'; el.appendChild(b); }
+  const txt = `🔥${n}${B.viral[0] ? ' viral' : ''}`; if (b.textContent !== txt) { b.textContent = txt; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+}
+if (typeof document !== 'undefined') { const st = document.createElement('style'); st.textContent = `#traits .tr{position:relative}#traits .tr .hype{position:absolute;top:-6px;right:-4px;font:700 11px 'Cinzel',serif;color:#10140a;background:#b4ff4a;border-radius:9px;padding:1px 6px;box-shadow:0 0 10px rgba(180,255,74,.6);white-space:nowrap;pointer-events:none}#traits .tr .hype.pop{animation:hypePop .35s ease-out}@keyframes hypePop{0%{transform:scale(1.45)}100%{transform:scale(1)}}body.rm #traits .tr .hype.pop{animation:none}body.mob.m-battle #traits .tr .hype{position:static;margin-left:4px;align-self:center;font-size:10px;padding:0 5px}`; document.head.appendChild(st); requestAnimationFrame(hypePump); }

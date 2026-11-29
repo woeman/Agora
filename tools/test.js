@@ -12,14 +12,20 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
 const A = api();
 
 console.log('content');
-t('60 champions, 12 factions, 5 per faction', () => { eq(A.CH.length, 60); eq(Object.keys(A.FACTIONS).length, 12); for (const f of Object.keys(A.FACTIONS)) eq(A.CH.filter(c => c.f === f).length, 5, f); });
+t('67 champions, 13 factions: 5 per school, 7 in The Spectacle', () => { eq(A.CH.length, 67); eq(Object.keys(A.FACTIONS).length, 13); for (const f of Object.keys(A.FACTIONS)) eq(A.CH.filter(c => c.f === f).length, f === 'spectacle' ? 7 : 5, f); });
 t('every champion has a signature ability implementation', () => { const miss = A.CH.filter(c => typeof A.ABIL[c.id] !== 'function').map(c => c.id); eq(miss.join(','), ''); });
 t('every champion has required fields', () => { for (const c of A.CH) for (const k of ['id', 'name', 'short', 'f', 'r', 'c', 'dates', 'idea', 'ab', 'abd', 'work']) ok(c[k] !== undefined && c[k] !== '', c.id + '.' + k); });
-t('13 motions; every stance references a real champion', () => { eq(A.MOTIONS.length, 13); for (const m of A.MOTIONS) for (const id of Object.keys(m.st)) ok(A.CHM[id], m.id + ' → ' + id); });
+t('The Spectacle builds Hype from every cast and goes viral once; Rand refuses aid', () => { const {runBattle} = require('./simcore');
+  const a = ['postman', 'watts', 'barthes', 'mcluhan', 'debord', 'rand'].map((id, i) => ({id, star: 2, c: i, r: i < 3 ? 1 : 2}));
+  const b = ['socrates', 'plato', 'kant', 'hume', 'marx', 'nietzsche'].map((id, i) => ({id, star: 2, c: i, r: i < 3 ? 1 : 2}));
+  runBattle({a, b, motion: 'god', seed: 3}); ok(A.B.hype[0] >= 6 && A.B.hype[0] <= 15, 'hype ' + A.B.hype[0]); eq(A.B.hype[1], 0); ok(A.B.viral[0]);
+  const r = A.B.units.find(u => u.id === 'rand'); ok(r.noAid); });
+t('14 motions; every stance references a real champion', () => { eq(A.MOTIONS.length, 14); for (const m of A.MOTIONS) for (const id of Object.keys(m.st)) ok(A.CHM[id], m.id + ' → ' + id); });
 t('every champion holds a position on at least one motion', () => { const none = A.CH.filter(c => !A.MOTIONS.some(m => m.st[c.id])).map(c => c.id); eq(none.join(','), ''); });
 
 console.log('art and manifest');
-t('portrait, splash and head art exist for all 60', () => { const miss = []; for (const c of A.CH) for (const d of ['p', 's', 'h']) if (!fs.existsSync(path.join(ROOT, `art/${d}/${c.id}.webp`))) miss.push(d + '/' + c.id); eq(miss.join(','), ''); });
+// The Spectacle has paintings but no sculpted figurine head yet (they stand on the board as painted tokens)
+t('portrait and splash art for all 67, head art for every figurine', () => { const miss = []; for (const c of A.CH) for (const d of ['p', 's', 'h']) if (d === 'h' && c.f === 'spectacle') continue; else if (!fs.existsSync(path.join(ROOT, `art/${d}/${c.id}.webp`))) miss.push(d + '/' + c.id); eq(miss.join(','), ''); });
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/manifest.json'), 'utf8'));
 t('manifest format and unique ids', () => { eq(man.format, 'agora-asset-manifest'); const ids = man.assets.map(a => a.id); eq(new Set(ids).size, ids.length, 'duplicate ids'); });
 t('manifest: every "present" file exists on disk', () => { const miss = man.assets.filter(a => a.status === 'present' && !fs.existsSync(path.join(ROOT, a.path))).map(a => a.path); eq(miss.join(','), ''); });
