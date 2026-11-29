@@ -68,22 +68,25 @@ let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
 for (let v = 0; v < nv; v++) { const q = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = W[v * 4 + k]; if (!w) continue; const r = xf(skinM[J[v * 4 + k]], [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]); q[0] += r[0] * w; q[1] += r[1] * w; q[2] += r[2] * w; }
   for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], q[c]); hi[c] = Math.max(hi[c], q[c]); } }
 // ---- clips: sample every joint's local rotation (and the root's translation) at FPS
-const AN = A === RG ? A : A; const Apar = parentOf(AN);
+
 const nameToJoint = new Map(joints.map((n, i) => [RG.nodes[n].name, i]));
 const state = (() => { try { return JSON.parse(fs.readFileSync(path.join(path.dirname(src), 'state.json'), 'utf8')); } catch (e) { return {}; } })();
 const clipNames = state.clips ? state.clips.map(c => c[0]) : [];
-function sampler(s, t) { const T = AN.acc(s.input), V = AN.acc(s.output), nc = V.length / T.length; let i = 0; while (i < T.length - 1 && T[i + 1] <= t) i++;
+function sampler(AN, s, t) { const T = AN.acc(s.input), V = AN.acc(s.output), nc = V.length / T.length; let i = 0; while (i < T.length - 1 && T[i + 1] <= t) i++;
   if (t <= T[0]) return Array.from(V.subarray(0, nc)); if (i >= T.length - 1 || s.interpolation === 'STEP') return Array.from(V.subarray(i * nc, i * nc + nc));
   const k = (t - T[i]) / (T[i + 1] - T[i]), a = V.subarray(i * nc, i * nc + nc), b = V.subarray((i + 1) * nc, (i + 1) * nc + nc);
   if (nc === 4) { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; const sg = d < 0 ? -1 : 1; const o = [0, 1, 2, 3].map(c => a[c] * (1 - k) + b[c] * k * sg); const l = Math.hypot(...o); return o.map(x => x / l); }
   return Array.from(a).map((x, c) => x * (1 - k) + b[c] * k); }
-const clips = (AN.animations || []).map((an, ci) => {
+const clipsOf = (AN, names) => (AN.animations || []).map((an, ci) => {
   let dur = 0; const ch = {}; for (const c of an.channels) { const nm = AN.nodes[c.target.node].name, j = nameToJoint.get(nm); if (j == null) continue; const s = an.samplers[c.sampler]; const T = AN.acc(s.input); dur = Math.max(dur, T[T.length - 1]); (ch[j] = ch[j] || {})[c.target.path] = s; }
   const F = Math.max(2, Math.round(dur * FPS) + 1), nj = joints.length, rot = new Int16Array(F * nj * 4), tra = new Float32Array(F * 3);
   for (let f = 0; f < F; f++) { const t = Math.min(dur, f / FPS);
-    for (let j = 0; j < nj; j++) { const n = RG.nodes[joints[j]], c = ch[j] || {}; const q = c.rotation ? sampler(c.rotation, t) : (n.rotation || [0, 0, 0, 1]); for (let k = 0; k < 4; k++) rot[(f * nj + j) * 4 + k] = Math.round(q[k] * 32767);
-      if (JP[j] < 0 && j === roots[0]) { const tr = c.translation ? sampler(c.translation, t) : (n.translation || [0, 0, 0]); tra.set(tr, f * 3); } } }
-  return {name: clipNames[ci] || an.name || 'clip' + ci, src: an.name, frames: F, dur, rot, tra}; });
+    for (let j = 0; j < nj; j++) { const n = RG.nodes[joints[j]], c = ch[j] || {}; const q = c.rotation ? sampler(AN, c.rotation, t) : (n.rotation || [0, 0, 0, 1]); for (let k = 0; k < 4; k++) rot[(f * nj + j) * 4 + k] = Math.round(q[k] * 32767);
+      if (JP[j] < 0 && j === roots[0]) { const tr = c.translation ? sampler(AN, c.translation, t) : (n.translation || [0, 0, 0]); tra.set(tr, f * 3); } } }
+  return {name: names[ci] || an.name || 'clip' + ci, src: an.name, frames: F, dur, rot, tra}; });
+const clips = clipsOf(A, clipNames);
+// more clips made later on the same rig (tools/meshy.js strike): --extra strike.glb:strike[,name2]
+for (let i = 0; i < args.length; i++) if (args[i] === '--extra') { const [f, nm] = args[i + 1].split(':'); clips.push(...clipsOf(readGLB(f), (nm || '').split(','))); }
 // ---- write
 const blobs = [], hdr = {v: 1, id, fps: FPS, nv, ni: IX.length, joints: joints.map((n, i) => ({name: RG.nodes[n].name, parent: JP[i], t: RG.nodes[n].translation || [0, 0, 0], r: RG.nodes[n].rotation || [0, 0, 0, 1], s: RG.nodes[n].scale || [1, 1, 1]})),
   root: roots[0], pre: Array.from(pre[0]), lo, hi, blobs: {}, clips: []};

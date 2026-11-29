@@ -21,7 +21,7 @@ function add(o) { const st = exists(o.path) ? 'present' : (o.status || 'planned'
 // ---- existing art (the original game's, kept unchanged)
 for (const d of CH) {
   add({id: `champ.${d.id}.portrait`, category: 'champion', path: `art/p/${d.id}.webp`, size: [264, 352], aspect: '3:4', format: 'webp', alpha: false, use: 'Shop cards, unit card, subtitles, codex grid', priority: 'existing'});
-  add({id: `champ.${d.id}.card`, category: 'champion', path: `art/c/${d.id}.webp`, size: [360, 270], aspect: '4:3', format: 'webp', alpha: false, use: 'Shop cards (half-length crop of the splash, tools/gen-cards.py)', priority: 'existing'});
+  add({id: `champ.${d.id}.card`, category: 'champion', path: `art/c/${d.id}.webp`, size: [320, 320], aspect: '1:1', format: 'webp', alpha: false, use: 'Shop cards (half-length crop of the splash, tools/gen-cards.py)', priority: 'existing'});
   add({id: `champ.${d.id}.splash`, category: 'champion', path: `art/s/${d.id}.webp`, size: 'varies (about 1000-1440 px wide)', format: 'webp', alpha: false, use: 'Cut-ins, Codex, Folio; focal point in ART_META', priority: 'existing'});
   add({id: `champ.${d.id}.head`, category: 'champion', path: `art/h/${d.id}.webp`, size: [384, 384], aspect: '1:1', format: 'webp', alpha: true, use: 'Texture for the WebGL figurine head (heads.json holds the UV fit)', priority: 'existing'});
 }

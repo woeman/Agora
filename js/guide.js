@@ -78,7 +78,7 @@ function gdSteps() {
       html: `The shop. Tap <b>Kierkegaard</b>.<br>He’s cheap. He’s sad. He’s perfect.`},
     {gag: 'cheer', html: `A <b>✓</b> on a card means they really believe your side. Bonus: <b>Conviction</b>.<br>The bar over a thinker’s head is how much fight they have left.`},
     {at: '#cards', enter: () => sheet('shop'), until: () => owns('schopenhauer'), html: `Now hire <b>Schopenhauer</b>. Even gloomier. Great.`},
-    {at: () => $('traits'), enter: () => { S.sel = null; if (typeof ui === 'function') ui(); sheet('traits'); }, leave: () => sheet('shop'), gag: 'spin',
+    {at: () => $('traits'), enter: () => { S.sel = null; if (typeof ui === 'function') ui(); showInfo(null); document.body.classList.add('gd-noinfo'); sheet('traits'); }, leave: () => { document.body.classList.remove('gd-noinfo'); sheet('shop'); }, gag: 'spin',
       html: `Two from the same school (the Abyss) = a <b>synergy</b>. Free bonus.<br>Match more for bigger bonuses. Some thinkers count for three things; loners count for one.`},
     {gag: 'rps', html: `Every thinker has a <b>role</b>. Roles beat each other in a loop: rock, paper, scissors, but with beards.<br>Dotted lines show who argues with whom. Drag to rearrange.`},
     {at: () => gdMob() ? $('cards') : document.querySelector('#shop .rr'), enter: () => sheet('shop'),
@@ -111,7 +111,7 @@ function guideStart() {
   gdNext();
 }
 function guideStop() {
-  GD.on = false; GD.wait = null; holdOff(); document.body.classList.remove('gd-on'); const c = $('gdCard'); if (c) c.classList.remove('show'); const s = $('gdSpot'); if (s) s.classList.remove('show');
+  GD.on = false; GD.wait = null; holdOff(); document.body.classList.remove('gd-on', 'gd-noinfo'); const c = $('gdCard'); if (c) c.classList.remove('show'); const s = $('gdSpot'); if (s) s.classList.remove('show');
   try { const p = store.get('settings') || {}; p.guided = true; store.set('settings', p); } catch (e) {}
 }
 function gdNext() {

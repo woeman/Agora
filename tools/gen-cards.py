@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Shop-card art: a wider, half-length crop of each champion's splash painting (art/s), so the crowd shows
-# the figure and not only the face. Output: art/c/<id>.webp, 4:3, 360x270. The face (ART_META fx, fy)
-# sits about a quarter of the way down the crop.
+# the figure and not only the face. Output: art/c/<id>.webp, square, 320x320 (zoomed out, 29 Nov 2026). The face (ART_META fx, fy)
+# sits about a fifth of the way down the crop.
 #   python3 -I tools/gen-cards.py            # all 60
 #   python3 -I tools/gen-cards.py plato kant # some
 import json, os, re, sys
@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 meta = json.loads(re.search(r'ART_META=(\{.*?\});', open(os.path.join(ROOT, 'js/meta.js')).read()).group(1))
-W, H, SHOW, FACE = 360, 270, 0.64, 0.26   # output size; share of the painting's height shown; face height in the crop
+W, H, SHOW, FACE = 320, 320, 0.9, 0.2   # output size; share of the painting's height shown; face height in the crop
 os.makedirs(os.path.join(ROOT, 'art/c'), exist_ok=True)
 for id in (sys.argv[1:] or sorted(meta)):
     m = meta[id]; im = Image.open(os.path.join(ROOT, 'art/s', id + '.webp')).convert('RGB'); iw, ih = im.size

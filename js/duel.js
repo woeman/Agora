@@ -43,16 +43,17 @@ const edgeOver = (u, v) => ROLE_EDGE[u.d.r] === v.d.r;
 // drift far from their cost tier (tools/balance.js --duel). Each entry scales argument strength and
 // resolve for the duel form only; classic combat never reads this table.
 const DUEL_TUNE = {
-  wittgenstein: {atk: .92, hp: .94}, marx: {atk: .92, hp: .92}, aquinas: {atk: .93, hp: .93}, locke: {atk: .95, hp: .95}, rousseau: {atk: .92, hp: .93},
-  russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.14, hp: 1.1}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.16, hp: 1.12}, mill: {atk: 1.16, hp: 1.13},
-  adorno: {atk: .94, hp: .95}, plato: {atk: .95, hp: .96}, kant: {atk: .94, hp: .95}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
+  wittgenstein: {atk: .92, hp: .94}, marx: {atk: .88, hp: .9}, aquinas: {atk: .93, hp: .93}, locke: {atk: .95, hp: .95}, rousseau: {atk: .88, hp: .9},
+  russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.2, hp: 1.14}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.16, hp: 1.12}, mill: {atk: 1.16, hp: 1.13},
+  adorno: {atk: .94, hp: .95}, plato: {atk: .9, hp: .92}, kant: {atk: .94, hp: .95}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
+  gramsci: {atk: .93, hp: .94}, socrates: {atk: .95, hp: .96}, keynes: {atk: .95, hp: .96}, hayek: {atk: 1.1, hp: 1.08}, berkeley: {atk: 1.07, hp: 1.06}, machiavelli: {atk: 1.08, hp: 1.06},
 };
 // Classic balance pass (2026-11-29), after champions moved to 1 to 3 traits. Same idea as DUEL_TUNE, for the
 // classic form only; duels never read this table.
 const CLASSIC_TUNE = {
   marx: {atk: .95, hp: .95}, locke: {atk: .94, hp: .94}, kant: {atk: .72, hp: .76}, wittgenstein: {atk: .87, hp: .87}, plato: {atk: .84, hp: .85}, adorno: {atk: .88, hp: .88}, epictetus: {atk: .93, hp: .93},
   aquinas: {atk: .94, hp: .94}, laozi: {atk: 1.06, hp: 1.06}, spinoza: {atk: 1.06, hp: 1.06}, buddha: {atk: 1.2, hp: 1.2}, smith: {atk: 1.14, hp: 1.14}, hayek: {atk: 1.1, hp: 1.1},
-  mill: {atk: 1.2, hp: 1.2}, berkeley: {atk: 1.16, hp: 1.16}, heidegger: {atk: 1.24, hp: 1.2},
+  mill: {atk: 1.2, hp: 1.2}, berkeley: {atk: 1.16, hp: 1.16}, heidegger: {atk: 1.3, hp: 1.24}, russell: {atk: 1.06, hp: 1.06},
 };
 
 // ---------------------------------------------------------------- matchmaking
@@ -196,7 +197,11 @@ if (typeof document !== 'undefined') {
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); };
   globalThis.duelOpenFx = (a, b) => { if (B.t < .05) return; dfx({k: 'duelOpen', a, b, life: 1.1}); };
   globalThis.duelFallFx = u => { fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .8, col: '#d8ccb4', life: 1.2, w: .025}); }; // a persuaded thinker yields quietly
-  globalThis.arguePulse = (u, t, second) => { dfx({k: 'argue', a: u, b: t, col: sideCol(u), second, life: DUEL.DELAY + .08, glyph: RHET[Math.floor(rnd() * RHET.length)]}); };
+  globalThis.arguePulse = (u, t, second) => { dfx({k: 'argue', a: u, b: t, col: sideCol(u), second, life: DUEL.DELAY + .08, glyph: RHET[Math.floor(rnd() * RHET.length)]});
+    // close-range thinkers make their point physically: a strike lands on the rival as the argument does (presentation only)
+    if (u.rng <= 1) fxAdd({k: 'wait', life: DUEL.DELAY + .02, tick: f => { if (f.done || f.t < DUEL.DELAY) return; f.done = 1; if (t.dead) return;
+      const p = wpos(t, .75), dx = t.x - u.x, dz = t.z - u.z, l = Math.hypot(dx, dz) || 1, col = sideCol(u);
+      fxAdd({k: 'slash', p, col, life: .28, r: .55, rot: rr(-.5, .5), a0: rr(-3, -1.8)}); if (typeof dirSparks === 'function') dirSparks(p[0], p[1], p[2], dx / l, dz / l, col, 7, 4); }}); };
   globalThis.argueLine = (a, b, col, dur) => { dfx({k: 'argueLine', a, b, col, life: dur + .15, dur}); };
 
   function drawTies(g) {

@@ -1,0 +1,63 @@
+'use strict';
+// =====================================================================
+// TALLY — a small live scoreboard for your thinkers during a debate: damage dealt (⚔), taken (🩸) and
+// blocked by armour and shields (🛡). It sits above the Waffle log on wide screens and just above it on an
+// upright phone. Read-only: it reads B.stats and B.rep (filled by combat.damage), never writes them.
+// =====================================================================
+const TL = {mode: 'dealt', el: null, last: 0, sig: ''};
+const TL_MODES = [['dealt', '⚔', 'Dealt'], ['taken', '🩸', 'Taken'], ['blk', '🛡', 'Blocked']];
+const tlOn = () => typeof CFG === 'undefined' || CFG.tally !== false;
+function tlVal(u, k) { return k === 'dealt' ? (B.stats && B.stats[u.uid]) || 0 : (B.rep && B.rep[k] && B.rep[k][u.uid]) || 0; }
+const tlFmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n));
+function tlRender() {
+  const el = TL.el; if (!el) return;
+  const us = B.units.filter(u => u.team === 0 && !u.bench), k = TL.mode;
+  const rows = us.map(u => ({u, v: tlVal(u, k)})).sort((a, b) => b.v - a.v), top = Math.max(1, ...rows.map(r => r.v));
+  const sig = k + rows.map(r => r.u.uid + ':' + Math.round(r.v) + (r.u.dead ? 'x' : '')).join(',');
+  if (sig === TL.sig) return; TL.sig = sig;
+  const col = k === 'dealt' ? '#f0a040' : k === 'taken' ? '#e0505a' : '#7fb8e8';
+  el.querySelector('.tl-rows').innerHTML = rows.map(({u, v}) => `<div class="tl-r${u.dead ? ' out' : ''}" title="${esc(u.d.short)}: ${Math.round(v)}"><img src="${portraitURL(u.id)}" alt=""><span class="tl-n">${esc(u.d.short)}</span><i style="width:${(v / top * 100).toFixed(1)}%;background:${col}"></i><b>${tlFmt(v)}</b></div>`).join('');
+  el.querySelectorAll('.tl-tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+}
+// keep it clear of the Waffle log: above it on wide screens, just above it on an upright phone
+function tlPlace() {
+  const el = TL.el, dl = document.getElementById('dlog'); if (!el) return;
+  const port = document.body.classList.contains('mob') && document.body.classList.contains('port');
+  const dlVis = dl && getComputedStyle(dl).display !== 'none';
+  if (port) { el.style.top = ''; el.style.bottom = dlVis ? (innerHeight - dl.getBoundingClientRect().top + 6) + 'px' : ''; if (dl) dl.style.top = dl.style.maxHeight = ''; return; }
+  el.style.bottom = ''; if (!dl) return; const t = el.getBoundingClientRect().bottom + 8;
+  dl.style.top = dlVis ? t + 'px' : ''; dl.style.maxHeight = dlVis && !document.body.classList.contains('mob') ? Math.max(160, innerHeight - t - 118) + 'px' : '';
+}
+function tlPump(now) {
+  requestAnimationFrame(tlPump);
+  if (typeof S === 'undefined' || typeof B === 'undefined' || !TL.el) return;
+  const show = tlOn() && (S.mode === 'battle' || S.mode === 'result') && B.units && B.units.length > 0 && !(document.body.classList.contains('mob') && document.body.classList.contains('port') && S.mode === 'result');
+  const was = document.body.classList.contains('tl-show');
+  if (show !== was) { document.body.classList.toggle('tl-show', show); TL.sig = ''; if (!show) { const dl = document.getElementById('dlog'); if (dl) dl.style.top = dl.style.maxHeight = ''; } }
+  if (!show || now - TL.last < 250) return; TL.last = now; tlRender(); tlPlace();
+}
+if (typeof document !== 'undefined') {
+  const css = `
+#tally{position:fixed;z-index:7;display:none;right:14px;top:112px;width:min(310px,28vw);background:linear-gradient(180deg,rgba(14,10,16,.86),rgba(10,8,12,.78));border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:4px 8px 6px;font-family:'Cormorant Garamond',Georgia,serif}
+body.tl-show #tally{display:block}
+#tally .tl-tabs{display:flex;gap:4px;margin-bottom:3px}
+#tally .tl-tab{flex:1;background:none;border:1px solid transparent;border-radius:3px;color:var(--dim);font:700 11px 'Cinzel',serif;letter-spacing:.06em;padding:3px 2px;cursor:pointer;white-space:nowrap}
+#tally .tl-tab.on{color:var(--gold);border-color:var(--line);background:rgba(255,255,255,.04)}
+#tally .tl-r{display:grid;grid-template-columns:20px 74px 1fr 38px;align-items:center;gap:6px;height:22px;position:relative}
+#tally .tl-r img{width:20px;height:20px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.25)}
+#tally .tl-n{font:600 13px 'Cormorant Garamond',Georgia,serif;color:#e8dcc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tally .tl-r i{display:block;height:7px;border-radius:4px;min-width:2px;transition:width .3s}
+#tally .tl-r b{font:700 12px 'Cinzel',serif;color:#f1e6d0;text-align:right}
+#tally .tl-r.out{opacity:.45}#tally .tl-r.out img{filter:grayscale(1)}
+body.mob #tally .tl-r{height:18px;grid-template-columns:16px 1fr 34px}body.mob #tally .tl-n{display:none}body.mob #tally .tl-r img{width:16px;height:16px}
+body.mob.port #tally{left:auto;right:calc(8px + var(--sar,0px));top:auto;bottom:calc(10px + var(--sab,0px));width:150px;padding:3px 6px 4px}
+body.mob.port #tally .tl-tab{font-size:12px;padding:1px}body.mob.port #tally .tl-tab span{display:none}
+body.mob.land #tally{top:calc(84px + var(--sat,0px));right:calc(6px + var(--sar,0px));width:220px}
+body.gd-on #tally{pointer-events:none}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const d = document.createElement('div'); d.id = 'tally'; d.setAttribute('aria-label', 'Damage tally');
+  d.innerHTML = `<div class="tl-tabs">${TL_MODES.map(([k, ic, nm]) => `<button class="tl-tab" data-k="${k}" title="${nm}">${ic}<span> ${nm}</span></button>`).join('')}</div><div class="tl-rows"></div>`;
+  document.body.appendChild(d); TL.el = d;
+  d.querySelectorAll('.tl-tab').forEach(b => { b.onclick = e => { e.stopPropagation(); TL.mode = b.dataset.k; TL.sig = ''; tlRender(); }; });
+  requestAnimationFrame(tlPump);
+}
