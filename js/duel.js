@@ -43,17 +43,25 @@ const edgeOver = (u, v) => ROLE_EDGE[u.d.r] === v.d.r;
 // drift far from their cost tier (tools/balance.js --duel). Each entry scales argument strength and
 // resolve for the duel form only; classic combat never reads this table.
 const DUEL_TUNE = {
-  wittgenstein: {atk: .92, hp: .94}, marx: {atk: .88, hp: .9}, aquinas: {atk: .93, hp: .93}, locke: {atk: .95, hp: .95}, rousseau: {atk: .88, hp: .9},
-  russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.2, hp: 1.14}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.16, hp: 1.12}, mill: {atk: 1.16, hp: 1.13},
-  adorno: {atk: .94, hp: .95}, plato: {atk: .9, hp: .92}, kant: {atk: .94, hp: .95}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
-  gramsci: {atk: .93, hp: .94}, socrates: {atk: .95, hp: .96}, keynes: {atk: .95, hp: .96}, hayek: {atk: 1.1, hp: 1.08}, berkeley: {atk: 1.07, hp: 1.06}, machiavelli: {atk: 1.08, hp: 1.06},
+  wittgenstein: {atk: .92, hp: .94}, marx: {atk: .88, hp: .9}, aquinas: {atk: .89, hp: .9}, locke: {atk: .95, hp: .95}, rousseau: {atk: .88, hp: .9},
+  russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.32, hp: 1.22}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.22, hp: 1.16}, mill: {atk: 1.22, hp: 1.16},
+  adorno: {atk: .85, hp: .88}, plato: {atk: .87, hp: .9}, kant: {atk: .88, hp: .9}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
+  gramsci: {atk: .93, hp: .94}, socrates: {atk: .95, hp: .96}, keynes: {atk: .95, hp: .96}, hayek: {atk: 1.15, hp: 1.12}, berkeley: {atk: 1.07, hp: 1.06}, machiavelli: {atk: 1.08, hp: 1.06},
+  epictetus: {atk: .95, hp: .95},
+  laozi: {atk: 1.2, hp: 1.15},
+
+
+
 };
 // Classic balance pass (2026-11-29), after champions moved to 1 to 3 traits. Same idea as DUEL_TUNE, for the
 // classic form only; duels never read this table.
 const CLASSIC_TUNE = {
-  marx: {atk: .95, hp: .95}, locke: {atk: .94, hp: .94}, kant: {atk: .72, hp: .76}, wittgenstein: {atk: .87, hp: .87}, plato: {atk: .84, hp: .85}, adorno: {atk: .88, hp: .88}, epictetus: {atk: .93, hp: .93},
-  aquinas: {atk: .94, hp: .94}, laozi: {atk: 1.06, hp: 1.06}, spinoza: {atk: 1.06, hp: 1.06}, buddha: {atk: 1.2, hp: 1.2}, smith: {atk: 1.14, hp: 1.14}, hayek: {atk: 1.1, hp: 1.1},
-  mill: {atk: 1.2, hp: 1.2}, berkeley: {atk: 1.16, hp: 1.16}, heidegger: {atk: 1.3, hp: 1.24}, russell: {atk: 1.06, hp: 1.06},
+  marx: {atk: .95, hp: .95}, locke: {atk: .9, hp: .9}, kant: {atk: .72, hp: .76}, wittgenstein: {atk: .87, hp: .87}, plato: {atk: .84, hp: .85}, adorno: {atk: .8, hp: .82}, epictetus: {atk: .93, hp: .93},
+  aquinas: {atk: .94, hp: .94}, laozi: {atk: 1.06, hp: 1.06}, spinoza: {atk: 1.06, hp: 1.06}, buddha: {atk: 1.2, hp: 1.2}, smith: {atk: 1.14, hp: 1.14}, hayek: {atk: 1.16, hp: 1.14},
+  mill: {atk: 1.2, hp: 1.2}, berkeley: {atk: 1.22, hp: 1.2}, heidegger: {atk: 1.36, hp: 1.28}, russell: {atk: 1.14, hp: 1.12},
+  augustine: {atk: 1.06, hp: 1.06},
+  machiavelli: {atk: 1.06, hp: 1.06},
+
 };
 
 // ---------------------------------------------------------------- matchmaking
@@ -105,7 +113,7 @@ function argue(u, t) {
   const first = !u.firstHit; u.firstHit = true;
   const p = mutual(u, t) ? pairOf(u, t) : null;
   let mul = 1;
-  if (!p) mul *= DUEL.SECOND;
+  if (!p) { if (u.duelT === t) mul *= DUEL.SECOND; } // an interjection; a scuffle with whoever is in the way lands in full
   else { const mine = p.a === u ? p.sway : -p.sway; if (mine > 0) mul *= 1 + DUEL.SWAY * mine; }
   if (u.side && t.side && u.side !== t.side) mul *= 1 + DUEL.CLASH;
   if (u.conv && t.side && !t.conv) mul *= 1 + DUEL.HYPOCRISY;
@@ -136,11 +144,16 @@ battleStep = function (dt) {
     if (D.dirty || B.t >= D.next) duelMatch(); }
   CLASSIC.battleStep(dt);
 };
+// the pairing says who a champion means to argue with; whoever stands in the way gets dealt with first (TFT's
+// nearest-target rule), so a frontline really does screen its backline. Divers reach the back through their moves.
 findTarget = function (u) {
   if (!B.duelMode) return CLASSIC.findTarget(u);
   if (u.taunt && u.taunt.t > 0 && !u.taunt.by.dead) return u.taunt.by;
-  if (duelValid(u, u.duelT)) return u.duelT;
-  return CLASSIC.findTarget(u);
+  const d = duelValid(u, u.duelT) ? u.duelT : null;
+  if (d && cheb(u, d) <= u.rng) return d;
+  const pool = enemiesOf(u); if (!pool.length) return d;
+  const n = nearestTo(u, pool); if (!d) return n;
+  return cheb(u, n) < cheb(u, d) ? n : d;
 };
 attack = function (u, t) { if (!B.duelMode) return CLASSIC.attack(u, t); argue(u, t); };
 ko = function (u, src) { const was = u.dead; CLASSIC.ko(u, src); if (B.duelMode && !was && u.dead) { B.duel.dirty = true; if (typeof duelFallFx === 'function') duelFallFx(u); } };
@@ -163,7 +176,7 @@ if (typeof document !== 'undefined') {
   wrap('part', o => function (p) { if (dampOn() && !KEEP_PART.has(p.k) && (pn++ % 4)) return p; return o.apply(this, arguments); });
   // the marks of a brawl (slashes, scorch, cracks, hammers, boulders, bolts) have no place in a disputation; symbolic scenes stay
   const BRAWL = new Set(['slash', 'scorch', 'crack', 'hammer', 'boulder', 'bolt', 'axes', 'static']);
-  wrap('fxAdd', o => function (e) { if (dampOn() && e && BRAWL.has(e.k)) return; return o.apply(this, arguments); });
+  wrap('fxAdd', o => function (e) { if (dampOn() && e && BRAWL.has(e.k) && !e.strike) return; return o.apply(this, arguments); });
   wrap('gfx', o => function (g) { if (dampOn() && !KEEP_GFX.has(g.k)) return; return o.apply(this, arguments); });
   wrap('num', o => function (x, y, z, txt, col, opt) { if (dampOn() && opt && opt.size === .8 && !opt.crit) return; if (dampOn() && typeof txt === 'string') { txt = txt.replace(/!+$/, ''); return o.call(this, x, y, z, txt, col, opt); } return o.apply(this, arguments); }); // no exclamation marks in a disputation // ordinary exchanges show on the bars and the bead, not as numbers
   wrap('shake', o => function (a) { return o.call(this, dampOn() ? a * .08 : a); });
@@ -201,7 +214,7 @@ if (typeof document !== 'undefined') {
     // close-range thinkers make their point physically: a strike lands on the rival as the argument does (presentation only)
     if (u.rng <= 1) fxAdd({k: 'wait', life: DUEL.DELAY + .02, tick: f => { if (f.done || f.t < DUEL.DELAY) return; f.done = 1; if (t.dead) return;
       const p = wpos(t, .75), dx = t.x - u.x, dz = t.z - u.z, l = Math.hypot(dx, dz) || 1, col = sideCol(u);
-      fxAdd({k: 'slash', p, col, life: .28, r: .55, rot: rr(-.5, .5), a0: rr(-3, -1.8)}); if (typeof dirSparks === 'function') dirSparks(p[0], p[1], p[2], dx / l, dz / l, col, 7, 4); }}); };
+      fxAdd({k: 'slash', strike: true, p, col, life: .3, r: .6, rot: rr(-.5, .5), a0: rr(-3, -1.8)}); if (typeof dirSparks === 'function') dirSparks(p[0], p[1], p[2], dx / l, dz / l, col, 7, 4); }}); };
   globalThis.argueLine = (a, b, col, dur) => { dfx({k: 'argueLine', a, b, col, life: dur + .15, dur}); };
 
   function drawTies(g) {

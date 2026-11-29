@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js'];
+const FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/footnotes.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js'];
 
 // everything the combat code calls for sound, light, particles and text
 const NOOP_FNS = ['fxAdd', 'part', 'burst', 'sparks', 'dirSparks', 'smoke', 'glyphs', 'shatter', 'num', 'shake', 'flash', 'punch',

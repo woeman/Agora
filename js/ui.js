@@ -48,6 +48,7 @@ function renderTraits() {
   for (const r of $('traits').querySelectorAll('.tr[data-k]')) { const k = r.dataset.k; r.onmouseenter = e => { if (!PF.touch) showRoster(k, r); }; r.onmouseleave = () => { if (!PF.touch) hideRoster(); };
     r.onclick = e => { if (PF.touch) { e.stopPropagation(); ROS.k === k ? hideRoster() : showRoster(k, r); } }; }
   if (al.length) $('traits').insertAdjacentHTML('beforeend', `<h3 class="eh3">Entanglements</h3>` + al.map(({a}) => `<div class="tr act ent"><span class="eg">∞</span><div><div class="tn">${esc(a.name)} <span class="rel ${a.rel}">${esc(ENT_KINDS[a.rel].name)}</span></div><div class="tt">${esc(a.txt)}</div></div></div>`).join(''));
+  if (typeof fnDoctrinesHTML === 'function') $('traits').insertAdjacentHTML('beforeend', fnDoctrinesHTML(cnt, tiers));
   $('traits').insertAdjacentHTML('beforeend', tenetsHTML());
 }
 // every champion in a school (faction or role): yours highlighted, floor marked, with cost. Hover on desktop, tap on touch.
@@ -104,6 +105,7 @@ function showInfo(u, soft) {
   el.innerHTML = `<div class="ih${G.ok ? ' fv3' : ''}" style="--fc:${F.col}">${G.ok ? `<div class="fvh" style="background-image:url(${portraitURL(d.id)})"></div>` : `<img src="${portraitURL(d.id)}" alt="">`}<div><div class="nm">${esc(d.name)} <span class="st">${'★'.repeat(star)}</span></div><div class="isub stage">${esc(stageOf(star).n)}${epithet(d.id, star) ? ' · ' + esc(epithet(d.id, star)) : ''}</div><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div><div class="isub trts">${traitTags(d, 15)} <span class="trt">cost ${d.c}</span></div></div></div>
     <div class="stats"><span><b>${hp}</b> Conviction</span><span><b>${atk}</b> attack</span><span><b>${Math.round(u.arm ?? rb.arm)}</b> armour</span><span><b>${d.rng || rb.rng}</b> range</span></div>
     <div class="ab"><b>${esc(d.ab)}</b> · ${fmtAb(d, star)}</div>
+    ${typeof fnInfoHTML === 'function' ? fnInfoHTML(u, d) : ''}
     ${st ? `<div class="pos ${st[0] === 'A' ? 'aye' : 'no'}"><span>${sideName(st[0])}</span> ${esc(st[1])}</div>` : `<div class="pos none">No recorded position on this motion.</div>`}
     <div class="idea">${esc(d.idea)}</div><div class="work">${esc(d.work)}</div>
     <div class="fhint"><button type="button" id="bFolio">Folio <kbd>I</kbd></button></div>
@@ -287,7 +289,7 @@ function initUI() {
   { const row = $('bHow') && $('bHow').parentElement; if (row && !$('bWipe')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'bWipe'; b.className = 'quiet'; b.textContent = 'Wipe progress'; row.appendChild(b); }
     $('bWipe').onclick = () => { $('wipe').classList.add('show'); $('wpNo').focus(); };
     $('wpNo').onclick = () => $('wipe').classList.remove('show'); $('wipe').onclick = e => { if (e.target.id === 'wipe') $('wipe').classList.remove('show'); };
-    $('wpYes').onclick = () => { clearRun(); store.del('profile'); Object.assign(PROFILE, migrateProfile(null)); try { const st = store.get('settings') || {}; delete st.guided; delete st.lastForm; delete st.lastTenets; store.set('settings', st); } catch (e) {}
+    $('wpYes').onclick = () => { clearRun(); store.del('profile'); Object.assign(PROFILE, migrateProfile(null)); try { const st = store.get('settings') || {}; delete st.guided; delete st.lastForm; delete st.lastTenets; delete st.lastHard; store.set('settings', st); } catch (e) {}
       $('wipe').classList.remove('show'); $('bCont').hidden = true; toast('Wiped. Tabula rasa.'); }; }
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');

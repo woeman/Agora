@@ -94,7 +94,7 @@ function mobUnitBar(u) {
   el.innerHTML = `<img src="${portraitURL(d.id)}" alt=""><div class="ui"><div class="un">${esc(d.short)} <span class="st">${'★'.repeat(star)}</span></div>
     <div class="us">${esc(stageOf(star).n)}${ep ? ' · ' + esc(ep) : ''}</div>
     <div class="us">${traitTags(d, 13, true)}${st ? ` · <b class="${st[0] === 'A' ? 'aye' : 'no'}">${sideName(st[0])}</b>` : ''}</div>
-    <div class="us ab"><b>${esc(d.ab)}</b></div></div>
+    <div class="us ab"><b>${esc(d.ab)}</b>${typeof fnPips === 'function' ? fnPips(u.items || (u.ref && u.ref.items)) : ''}</div></div>
     <div class="ua"><button type="button" class="uIns">Inspect</button>
     ${own ? `<button type="button" class="uMv">${u.ref.loc === 'board' ? 'To bench' : 'To floor'}</button><button type="button" class="uSell"><span class="fill"></span><span class="lbl">Hold to sell · ${val}</span></button>` : ''}
     <button type="button" class="uX" aria-label="Deselect">✕</button></div>`;

@@ -73,6 +73,10 @@ function startBattle(units, motion, side, seed = 1) {
     if (B.rule === 'self') u.mana = u.maxMana - srr(0, 18);
     u.mana = Math.min(u.mana, u.maxMana); u.hpLag = u.hp; u.cd = .25 + srnd() * .55;
   }
+  // footnotes, then doctrines (js/footnotes.js), before the alliances
+  B.doc = [[], []]; B.docObols = 0;
+  if (typeof applyItems === 'function') for (const u of alive()) applyItems(u);
+  if (typeof applyDoctrines === 'function') for (const team of [0, 1]) { const r = applyDoctrines(team, alive(team), TT[team].tiers); B.doc[team] = r.on; if (team === 0) B.docObols = r.obol; }
   applyEntanglements();
   for (const team of [0, 1]) { // crowns
     const list = alive(team); if (!list.length) continue; const top = [...list].sort((a, b) => b.d.c * 3 ** (b.star - 1) - a.d.c * 3 ** (a.star - 1) || b.maxHp - a.maxHp)[0];
@@ -105,7 +109,7 @@ function later(t, fn) { B.ev.push({t: B.t + t, fn}); }
 function dmgMul(src, kind) {
   let m = 1 + buffV(src, 'dmg') - buffV(src, 'weak'); const T = TT[src.team].tiers;
   if (src.conv) m += .2;
-  if (src.entDmg) m += src.entDmg;
+  if (src.entDmg) m += src.entDmg; if (src.itDmg) m += src.itDmg;
   if (src.crownF) m += src.crownF >= 2 ? .6 : .3; if (src.crownM) m += .3;
   if ((T.hellenic || 0) >= 2) m += .15;
   const ab = fac(src, 'abyss'); if (ab) m += (ab >= 2 ? 1 : .5) * (1 - src.hp / src.maxHp);
@@ -121,6 +125,7 @@ function takenMul(v) {
   let m = 1 - buffV(v, 'dr') + buffV(v, 'vuln');
   const ea = fac(v, 'eastern'); if (ea) m *= ea >= 2 ? .65 : .8;
   if (tier(v.team, 'eastern') >= 2 && !ea && alive(v.team).some(x => x !== v && x.d.f === 'eastern' && cheb(x, v) <= 1)) m *= .9;
+  if (v.itDR) m *= 1 - v.itDR;
   if (has(v, 'epoche')) m = 0; return Math.max(0, m);
 }
 function damage(src, tgt, amt, kind = 'ab', o = {}) {
@@ -130,7 +135,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (src && src.rivals && kind !== 'reflect' && src.rivals.includes(tgt)) amt *= 1 + RIVAL_DMG;
   if (src && kind === 'atk') { let miss = 0; if (src.blind > 0 || src.dream > 0) miss = .5; if (B.rule === 'certainty') miss = 1 - (1 - miss) * .8;
     if (srnd() < miss) { num(tx, ty, tz, src.dream > 0 ? 'dreaming' : B.rule === 'certainty' && !src.blind ? 'doubt' : 'miss', '#b8b0c8', {size: .75}); glyphs(tx, ty, tz, ['?'], '#c8c0ff', 1); return 0; } }
-  let crit = false; if (src && kind === 'atk') { const cc = .15 + (fac(src, 'logical') >= 2 ? .2 : 0); if (srnd() < cc) { amt *= 1.5; crit = true; } }
+  let crit = false; if (src && kind === 'atk') { const cc = .15 + (fac(src, 'logical') >= 2 ? .2 : 0) + (src.itCrit || 0); if (srnd() < cc) { amt *= 1.5; crit = true; } }
   let arm = effArm(tgt); if (src && kind === 'ab' && fac(src, 'deconstructors') >= 2) arm = 0;
   let d = (kind === 'true' || kind === 'reflect') ? amt : amt * 100 / (100 + arm);
   d *= takenMul(tgt); if (d <= 0) { if (has(tgt, 'epoche')) num(tx, ty, tz, 'suspended', '#c8b6ff', {size: .7}); return 0; }
@@ -154,6 +159,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (src) { B.stats[src.uid] = (B.stats[src.uid] || 0) + total;
     const ls = src.lifesteal + (B.rule === 'pleasure' ? .15 : 0); if (ls > 0 && !src.dead && kind !== 'reflect') heal(src, total * ls, true);
     if (B.rule === 'morality' && kind !== 'reflect' && kind !== 'true' && !src.dead) damage(null, src, total * .2, 'reflect', {quiet: true}); }
+  if (src && tgt.itThorns && kind === 'atk' && !src.dead) damage(null, src, total * tgt.itThorns, 'reflect', {quiet: true});
   if (src && kind === 'atk') { const dc = fac(src, 'deconstructors'); if (dc) tgt.shred = Math.min(60, tgt.shred + (dc >= 2 ? 12 : 6)); }
   if (tgt.hp <= 0.5 && !(tgt.undying > 0)) ko(tgt, src);
   return total;
@@ -212,6 +218,7 @@ function battleStep(dt) {
     if (u.undying > 0) { u.undying -= dt; if (u.undying <= 0 && u.hp <= 1.01) ko(u, null); }
     if (u.shieldT < 90 && u.shield > 0) { u.shieldT -= dt; if (u.shieldT <= 0) u.shield = 0; }
     if (u.castT > 0) u.castT -= dt;
+    if (u.itRegen && u.hp < u.maxHp) heal(u, u.maxHp * u.itRegen * dt, true);
     if (u.mv) { u.mv.t += dt / u.mv.dur; if (u.mv.t >= 1) { u.c = u.mv.c1; u.r = u.mv.r1; u.mv = null; u.x = cellX(u.c); u.z = cellZ(u.r); } else { const k = ease(clamp(u.mv.t, 0, 1)); u.x = lerp(cellX(u.mv.c0), cellX(u.mv.c1), k); u.z = lerp(cellZ(u.mv.r0), cellZ(u.mv.r1), k); } continue; }
     if (u.stun > 0) continue;
     const t = findTarget(u); u.target = t; if (!t) continue;
@@ -233,8 +240,8 @@ function battleDigest(units) { const per = units.map(u => [u.id, u.team, u.star,
   let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
 // build the two sides exactly as the simulator does: team 1 is given in its own frame (rows 3–5) and mirrored
 function simUnits(a, b) { const units = [];
-  for (const x of a) { const u = makeUnit(x.id, x.star || 1, 0, x.c, x.r); u.bench = false; units.push(u); }
-  for (const x of b) { const r = x.r >= 3 ? 5 - x.r : x.r; const u = makeUnit(x.id, x.star || 1, 1, 6 - x.c, r); u.bench = false; units.push(u); }
+  for (const x of a) { const u = makeUnit(x.id, x.star || 1, 0, x.c, x.r); u.bench = false; if (x.items) u.items = x.items.slice(); units.push(u); }
+  for (const x of b) { const r = x.r >= 3 ? 5 - x.r : x.r; const u = makeUnit(x.id, x.star || 1, 1, 6 - x.c, r); u.bench = false; if (x.items) u.items = x.items.slice(); units.push(u); }
   return units; }
 // a projectile whose hit is resolved on simulation time; the visual (shoot) is cosmetic and optional
 function launch(o) { const a = o.from, b = o.to; const dist = Math.hypot(b[0] - a[0], b[2] - a[2]) || .1; const dur = o.dur || dist / (o.sp || 9); const hit = o.hit;
@@ -260,7 +267,7 @@ function fatePulse() { sfx('gong'); flash('#c8d0ff', .18, .6); fxAdd({k: 'circle
   const us = sshuffle(alive()); us.forEach((u, i) => later(.05 + i * .06, () => { if (!u.dead && !(u.banish > 0)) doCast(u, true, true); })); }
 
 // ---------------------------------------------------------------- casting
-function abPower(u) { let s = ABMUL[u.star - 1]; const v = rol(u, 'visionary'); if (v) s *= 1 + [0, .25, .55, .9][v]; const a = fac(u, 'architects'); if (a) s *= a >= 2 ? 1.6 : 1.3; if (u.entAb) s *= 1 + u.entAb; return s; }
+function abPower(u) { let s = ABMUL[u.star - 1]; const v = rol(u, 'visionary'); if (v) s *= 1 + [0, .25, .55, .9][v]; const a = fac(u, 'architects'); if (a) s *= a >= 2 ? 1.6 : 1.3; if (u.entAb) s *= 1 + u.entAb; if (u.itAb) s *= 1 + u.itAb; return s; }
 function doCast(u, forced, quick) {
   if (!ABIL[u.id]) return; const t = (u.target && !u.target.dead && teamOf(u.target) !== teamOf(u)) ? u.target : nearestTo(u, enemiesOf(u));
   if (!forced) u.mana = 0; u.castT = .5; u.casts++;
