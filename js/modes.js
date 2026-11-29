@@ -232,6 +232,8 @@ function aiTurn(L, p, round, m, used) {
   let rolls = 0;
   while (rolls < 18 && (free || p.gold - 2 >= floor)) { if (free) free = false; else p.gold -= 2; rolls++; shop = rollCrowd(p, m, used, r); aiShop(p, shop, round, used, r, Math.min(floor, econ)); }
   aiPlace(p);
+  // footnotes: the same drops as you; on Rigorous, half again plus one, and every school picks the right recipe
+  if (typeof aiDress === 'function') { const n = itemsByRound(L.form, round); if (n) aiDress(p.army.filter(a => a.loc === 'board'), L.hard ? Math.round(n * 1.5) + 1 : n, srng(L.seed * 53 + round * 11 + p.i), L.hard ? 1 : p.skill); }
 }
 function aiPickTenet(p, off, r) { if (!off.length) return null; const score = id => { const T = TENETS[id]; let s = 1 + r() * .8; if (T.fac) { const {f} = aiCounts(p); s += (f[T.fac] || 0) * .7 + (p.persona === 'school' ? .8 : 0); }
   if (id === 'smallschools' && p.persona === 'reroll') s += 1.2; if (id === 'greatminds' && p.persona === 'fast') s += 1.2; if (T.kind === 'eco' && p.persona === 'fast') s += .4; if (id === 'openfloor') s += .6; return s; };
@@ -251,9 +253,9 @@ function aiPlace(p) {
 }
 // a school's side on a motion: where its floor leans (ties: Aye)
 function leanOf(army, m) { let a = 0, n = 0; for (const x of army) { if (x.loc !== 'board') continue; const st = m.st[x.id]; if (!st) continue; if (st[0] === 'A') a++; else n++; } return n > a ? 'N' : 'A'; }
-const boardOf = p => p.army.filter(a => a.loc === 'board').map(a => ({id: a.id, star: a.star, c: a.c, r: a.r}));
+const boardOf = p => p.army.filter(a => a.loc === 'board').map(a => ({id: a.id, star: a.star, c: a.c, r: a.r, items: a.items && a.items.length ? a.items.slice() : undefined}));
 // income at the end of a round (AI schools; your own is in endBattle)
-function aiIncome(p, won, F) { const interest = Math.min(interestCap(p), Math.floor(p.gold / 10)); p.gold += 5 + interest + (won ? 1 : 0) + (F.players > 1 ? streakGold(p.streak) : 0) + (!won && hasTenet(p, 'dialectic') ? 2 : 0); if (!won && hasTenet(p, 'dialectic')) addXp(p, 4); }
+function aiIncome(p, won, F) { const interest = Math.min(interestCap(p), Math.floor(p.gold / 10)); p.gold += 5 + (p.hardBonus || 0) + interest + (won ? 1 : 0) + (F.players > 1 ? streakGold(p.streak) : 0) + (!won && hasTenet(p, 'dialectic') ? 2 : 0); if (!won && hasTenet(p, 'dialectic')) addXp(p, 4); }
 // a cheap estimate of a debate, for when the worker cannot run one
 function quickVerdict(a, b, r) { const pw = t => t.reduce((s, x) => s + CHM[x.id].c * 3 ** (x.star - 1), 0) || .1; const pa = pw(a) ** 2, pb = pw(b) ** 2, win = r() < pa / (pa + pb);
   const w = win ? a : b, k = Math.abs(pa - pb) / (pa + pb); const left = w.slice().sort((x, y) => unitVal(y) - unitVal(x)).slice(0, Math.max(1, Math.round(w.length * (.25 + k * .6))));
@@ -284,13 +286,13 @@ function allUsed() { if (!S.lobby) return poolUsed([S.army]); meSync(); return p
 function oppOf() { const L = S.lobby; if (!L) return null; const pr = L.pairs.find(x => x[0] === 0 || (x[1] === 0 && !x[2])); if (!pr) return null; return {p: L.players[pr[0] === 0 ? pr[1] : pr[0]], ghost: pr[2] && pr[0] === 0, home: pr[0] === 0, pr}; }
 
 // your rival floor in a lobby: the paired school's floor, mirrored onto the far half
-function lobbyRivalTeam() { const o = oppOf(); if (!o) return {list: [], mul: 1}; return {list: boardOf(o.p).map(x => ({id: x.id, star: x.star, cc: 6 - x.c, rr: 5 - x.r})), mul: 1}; }
+function lobbyRivalTeam() { const o = oppOf(); if (!o) return {list: [], mul: 1}; return {list: boardOf(o.p).map(x => ({id: x.id, star: x.star, cc: 6 - x.c, rr: 5 - x.r, items: x.items})), mul: 1}; }
 // a fresh session of the chosen form
-function modeNewState(form, seed, tenetsOn) {
+function modeNewState(form, seed, tenetsOn, hard) {
   const F = FORMS[form] || FORMS.motions, r = srng(seed);
   const n = F.rounds || 60, order = []; let last = null; while (order.length < n) { const sh = shuffle(MOTIONS.map(m => m.id), r); if (sh[0] === last) sh.push(sh.shift()); order.push(...sh); last = order[order.length - 1]; }
   const st = {form: F.id, rep: F.hp, lvl: START_LVL, xp: 0, tenets: [], tenetsOn: tenetsOn !== false, offer: null, motions: order.slice(0, n), lobby: null, freeRoll: false};
-  if (F.players > 1) { st.lobby = lobbyNew(F.id, seed, false); st.lobby.tenets = st.tenetsOn; }
+  if (F.players > 1) { st.lobby = lobbyNew(F.id, seed, false); st.lobby.tenets = st.tenetsOn; if (hard) { st.lobby.hard = true; for (const p of st.lobby.players) if (p.ai) { p.skill = 1; p.hardBonus = 1; } } }
   return st;
 }
 // at the top of each round: free study, tenet offers, and (in a lobby) the AI schools' turns and the pairing
@@ -301,6 +303,7 @@ function modeRoundStart() {
   if (up) setTimeout(() => toast(`Your school rises to level ${S.lvl}: ${floorLimit()} may take the floor.`), 900);
   S.freeRoll = hasTenet(S, 'disputation');
   if (S.tenetsOn && F.tenetAt.includes(S.round) && !S.offer) S.offer = tenetOffer(S, srng(S.seed * 17 + S.round * 101));
+  if (typeof itemAt === 'function' && itemAt(S.form, S.round) && !S.iOffer && (S.itemRound || -1) < S.round) { S.iOffer = itemOffer(srng(S.seed * 31 + S.round * 7)); S.itemRound = S.round; }
   const L = S.lobby; if (!L || L.round === S.round) return;
   meSync(); const m = motion(); const used = allUsed();
   for (const p of L.players) if (p.alive && p.ai) { if (S.round > 0) addXp(p, F.xpRound); aiTurn(L, p, S.round, m, used); }
@@ -324,7 +327,7 @@ function maybeOfferTenet() { if (!S.offer || !S.offer.length || (S.mode !== 'sho
 // ---------------------------------------------------------------- the debates of other schools: a worker
 // The worker runs the same combat files as the page, with presentation stubbed, as tools/simcore.js does.
 const AIW = {w: null, failed: false, n: 0, wait: {}};
-const AIW_FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js', 'js/modes.js'];
+const AIW_FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/footnotes.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js', 'js/modes.js'];
 async function aiwSource() {
   const inl = [...document.scripts].filter(s => !s.src).map(s => s.textContent); const parts = [];
   for (const f of AIW_FILES) { const tag = `/* ${f} */`; const hit = inl.find(t => t.startsWith(tag) || t.startsWith('\n' + tag) || t.slice(0, 80).includes(tag));
@@ -436,18 +439,19 @@ function modesInit() {
     if ($('tenetPick').classList.contains('show') && k >= '1' && k <= '3') { const b = $('tenetPick').querySelectorAll('.tpc')[+k - 1]; if (b) b.click(); }
     if (k === 'escape') $('formPick').classList.remove('show'); });
 }
-let FP = {form: 'assembly', tenets: true};
+let FP = {form: 'assembly', tenets: true, hard: false};
 function showFormPick() {
-  try { const s = store.get('settings'); if (s && s.lastForm && FORMS[s.lastForm]) FP.form = s.lastForm; if (s && 'lastTenets' in s) FP.tenets = !!s.lastTenets; } catch (e) {}
+  try { const s = store.get('settings'); if (s && s.lastForm && FORMS[s.lastForm]) FP.form = s.lastForm; if (s && 'lastTenets' in s) FP.tenets = !!s.lastTenets; if (s && 'lastHard' in s) FP.hard = !!s.lastHard; } catch (e) {}
   const box = $('formPick').querySelector('.fpbox'); const seats = n => `<div class="seats">${HOUSES.slice(0, n).map((h, i) => `<i style="--c:${i ? h.col : '#7fe0ff'}"></i>`).join('')}</div>`;
   const card = f => `<button type="button" class="fpc ${FP.form === f.id ? 'on' : ''}" data-f="${f.id}"><div class="fn">${esc(f.name)}${f.id !== 'motions' ? ' <span class="new">NEW</span>' : ''}</div>${seats(f.players)}<p>${esc(f.blurb)}</p></button>`;
   box.innerHTML = `<h2>Choose the form of the session</h2><p class="fpsub">Every form now has shop levels: study to widen your floor and to draw costlier thinkers.</p>
     <div class="fpgrid">${['assembly', 'council', 'motions'].map(k => card(FORMS[k])).join('')}</div>
     <div class="fprow"><label><input type="checkbox" id="fpTen" ${FP.tenets ? 'checked' : ''}> Tenets</label><span class="tl">Three times a session, choose one of three tenets: a school to devote yourself to, small or great minds, a bigger floor, a richer treasury. They reward a different build each time.</span>
-    <button type="button" class="pri go" id="fpGo">Begin</button></div>`;
+    <button type="button" class="pri go" id="fpGo">Begin</button></div>
+    <div class="fprow"><label><input type="checkbox" id="fpHard" ${FP.hard ? 'checked' : ''}> Rigorous</label><span class="tl">Hard. Rivals bring bigger floors, more footnotes and the right recipes. Bring a plan.</span></div>`;
   for (const b of box.querySelectorAll('.fpc')) { b.onclick = () => { FP.form = b.dataset.f; for (const x of box.querySelectorAll('.fpc')) x.classList.toggle('on', x === b); }; b.ondblclick = () => $('fpGo').click(); }
-  $('fpTen').onchange = e => { FP.tenets = e.target.checked; };
-  $('fpGo').onclick = () => { unlock(); $('formPick').classList.remove('show'); try { const s = store.get('settings') || {}; s.lastForm = FP.form; s.lastTenets = FP.tenets; store.set('settings', s); } catch (e) {} newRun({form: FP.form, tenets: FP.tenets}); };
+  $('fpTen').onchange = e => { FP.tenets = e.target.checked; }; $('fpHard').onchange = e => { FP.hard = e.target.checked; };
+  $('fpGo').onclick = () => { unlock(); $('formPick').classList.remove('show'); try { const s = store.get('settings') || {}; s.lastForm = FP.form; s.lastTenets = FP.tenets; s.lastHard = FP.hard; store.set('settings', s); } catch (e) {} newRun({form: FP.form, tenets: FP.tenets, hard: FP.hard}); };
   $('formPick').classList.add('show'); setTimeout(() => { const on = box.querySelector('.fpc.on'); if (on) on.focus(); }, 30);
 }
 function showTenetPick() {
