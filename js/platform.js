@@ -180,7 +180,10 @@ function pfOfferUpdate() {
   document.getElementById('bUpd').onclick = () => { if (S.mode === 'shop' || S.mode === 'intro') saveRun(); UPD.asked = true; const w = UPD.reg && UPD.reg.waiting; if (w) w.postMessage('skip-waiting'); else location.reload(); };
   document.getElementById('bUpdLater').onclick = () => t.classList.remove('show');
 }
+// the build's version, small on the title screen, so it is easy to see whether an update has arrived
+function pfVersion() { const el = document.getElementById('tver'); if (!el || !/^https?:$/.test(location.protocol)) return;
+  fetch('version.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(v => { if (v && v.version) el.textContent = 'build ' + v.version.slice(0, 6) + (v.built ? ' · ' + v.built.slice(5, 10) : ''); }).catch(() => {}); }
 function pfInit() {
   pfForm(); addEventListener('resize', pfForm); addEventListener('orientationchange', () => setTimeout(() => { pfForm(); resize(); }, 120));
-  pfLifecycle(); pfNativeChrome(); pfUpdates(); pfInstall();
+  pfLifecycle(); pfNativeChrome(); pfUpdates(); pfInstall(); pfVersion();
 }

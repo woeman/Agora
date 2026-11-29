@@ -6,6 +6,7 @@
 // a puff of filtered breath on each note, a little scoop into the pitch, a late vibrato and a soft echo.
 // =====================================================================
 const PF_BEAT = 60 / 150;
+const PF_LIVE = false; // the descant is now baked into audio/music/title.mp3 (rendered from this file); true plays it live as well
 const PF_VOL = .3; // loud enough to sit clearly on top of the mastered waltz, even on a phone speaker
 const PF_PROG = ['G2M', 'D3M', 'E3m', 'C3M', 'G2M', 'A2m', 'D3M', 'D3d7', 'G2M', 'B2d7', 'E3m', 'C3M', 'A2m', 'D3M', 'G2M', 'G2M',
   'C3M', 'D3M', 'B2m', 'E3m', 'A2m', 'D3M', 'G2M', 'E3d7', 'A2m', 'D3M', 'B2m', 'E3m', 'C3M', 'D3M', 'G2M', 'D3d7'];
@@ -45,6 +46,7 @@ function pfNote(a, t, dur, midi, vel) {
   for (const s of [o, o2]) { s.start(t); s.stop(end + .5); } n.start(t, Math.random() * .5); n.stop(end + .5);
 }
 function pfTick() {
+  if (!PF_LIVE) return;
   let c = typeof REC !== 'undefined' && REC.cur; const a = typeof AU !== 'undefined' && AU.ctx;
   const title = a && a.state === 'running' && typeof S !== 'undefined' && S.mode === 'title' && S.sound !== false;
   // in time with the recorded waltz when it is playing; otherwise (still loading, or the live fallback score) on a clock of its own

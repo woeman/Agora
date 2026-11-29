@@ -31,6 +31,11 @@ Will found the music and effects "a bit lame". Suno's downloads are capped on hi
 - **QA**: drafts were uploaded to Will's Suno library, and Suno's listening agent critiqued them. That caught the "Expr." presets being silent without CC2, and drove the mix fixes (percussion back, low mids cut, a shared hall).
 - **Re-render**: `apt install fluidsynth musescore-general-soundfont-lossless; pip install mido numpy`, then `python3 tools/audio/score.py <out>` and `python3 tools/audio/sfx.py <out>`. Copy `<out>/*.mp3` to `audio/music/` and `<out>/sfx/*.mp3` to `audio/sfx/`.
 
+## 2026-11-29 (night) — The flute is baked into the title waltz
+- Will heard no live flute on his Pixel, so the descant is now **mixed into audio/music/title.mp3**. It was rendered from js/panflute.js with an OfflineAudioContext in headless Chromium, then mixed at -5 dB with ffmpeg (amix plus a limiter) and re-encoded at 112 kbps. The 900 Hz band is +3.6 dB louder. `PF_LIVE = false` stops the live copy so it is not doubled.
+- To re-bake: render `PF_SCORE` through `pfNote` offline (LS = 0 in the decoded wav), then mix with the decoded original title.
+- Any first tap now starts sound, so the title music plays on the title screen. The title shows the build id from version.json (bottom left), so it is easy to see whether an update has arrived.
+
 ## 2026-11-29 (evening) — Pan flute, the Most Unbearable Take, breakdancing winners
 - **Pan flute (js/panflute.js):** a breathy descant synthesised live over the recorded title waltz. It is scheduled against the recorded loop's clock (`REC.cur.t0/ls/L`, set in score.js), follows the waltz's chords (`PF_PROG`), and rests in bars 24 to 29 while the recorded flute climbs.
 - **Most Unbearable Take (js/take.js):** a box under the Waffle log. Each spoken line is credited with the damage its speaker deals in the next 4.5 s, up to their next line. The box changes at most 3 times a fight (4 s apart, 15% better each time) with a flash. The winner is shown as "Line of the debate" on the result screen, and the session's best line is `S.bestLine`, shown as "Line of the session" in the final recap.
