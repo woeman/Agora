@@ -102,8 +102,8 @@ function mobUnitBar(u) {
   el.querySelector('.uIns').onclick = () => openFolio(d.id, star);
   el.querySelector('.uX').onclick = () => { S.sel = null; mobUnitBar(null); };
   const mv = el.querySelector('.uMv'); if (mv) mv.onclick = () => { const a = u.ref;
-    if (a.loc === 'board') { const c = freeBench(); if (c < 0) { toast('The bench is full.'); hapt('wrong'); return; } moveArmy(a, 'bench', c, 0); }
-    else { const spot = freeCell(); if (!spot) { toast(`Only ${floorLimit()} may take the floor in this debate.`); hapt('wrong'); return; } moveArmy(a, 'board', spot.c, spot.r); }
+    if (a.loc === 'board') { const c = freeBench(); if (c < 0) { toast('Bench full. Even the waiting room has a waiting list.'); hapt('wrong'); return; } moveArmy(a, 'bench', c, 0); }
+    else { const spot = freeCell(); if (!spot) { toast(`Only ${floorLimit()} may take the floor. Fire regulations.`); hapt('wrong'); return; } moveArmy(a, 'board', spot.c, spot.r); }
     autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === a) || null; ui(); saveRun(); mobUnitBar(S.sel); };
   const sb = el.querySelector('.uSell'); if (sb) holdButton(sb, 700, () => { const a = u.ref; S.sel = null; mobUnitBar(null); sellArmy(a); }, () => toast('Hold the button to sell.'));
 }

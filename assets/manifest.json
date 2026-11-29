@@ -4926,6 +4926,15 @@
   },
   {
    "status": "present",
+   "id": "anim.emotes",
+   "category": "champion",
+   "path": "art/m/_emotes.agm",
+   "format": "agm1",
+   "use": "Shared clip pack (dances, the flop) played on every rigged model by js/skin3d.js",
+   "priority": "P2"
+  },
+  {
+   "status": "present",
    "id": "floor.bench_jade",
    "category": "board",
    "path": "art/f/bench_jade.webp",

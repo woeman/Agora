@@ -87,6 +87,14 @@ const clipsOf = (AN, names) => (AN.animations || []).map((an, ci) => {
 const clips = clipsOf(A, clipNames);
 // more clips made later on the same rig (tools/meshy.js strike): --extra strike.glb:strike[,name2]
 for (let i = 0; i < args.length; i++) if (args[i] === '--extra') { const [f, nm] = args[i + 1].split(':'); clips.push(...clipsOf(readGLB(f), (nm || '').split(','))); }
+// --clips-only: a shared clip pack (art/m/<id>.agm with no mesh), holding just the --extra clips. Every Meshy rig in the game has the
+// same 24 joints in the same order, so skin3d.js plays these on any model (the emotes: dances and the flop)
+if (args.includes('--clips-only')) { const extra = clips.slice(clipNames.length), bl = [], hd = {v: 1, id, fps: FPS, kind: 'clips', joints: joints.map(n => RG.nodes[n].name), hipY: (RG.nodes[joints[roots[0]]].translation || [0, 0, 0])[1], blobs: {}, clips: []}; let o = 0;
+  const put2 = (name, ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength); hd.blobs[name] = [o, b.length]; bl.push(b); o += b.length; const pad = (4 - o % 4) % 4; if (pad) { bl.push(Buffer.alloc(pad)); o += pad; } };
+  for (const c of extra) { put2('rot.' + c.name, c.rot); put2('tra.' + c.name, c.tra); hd.clips.push({name: c.name, src: c.src, frames: c.frames, dur: +c.dur.toFixed(4)}); }
+  const hj = Buffer.from(JSON.stringify(hd)), hp = Buffer.alloc((4 - (8 + hj.length) % 4) % 4, 32), head = Buffer.alloc(8); head.write('AGM1', 0, 'ascii'); head.writeUInt32LE(hj.length + hp.length, 4);
+  const ob = path.join(ROOT, 'art/m', id + '.agm'); fs.writeFileSync(ob, require('zlib').gzipSync(Buffer.concat([head, hj, hp, ...bl]), {level: 9}));
+  console.log(`${id}: clip pack ${extra.map(c => `${c.name}(${c.dur.toFixed(2)}s)`).join(' ')}, ${(fs.statSync(ob).size / 1024).toFixed(0)} KB`); process.exit(0); }
 // ---- write
 const blobs = [], hdr = {v: 1, id, fps: FPS, nv, ni: IX.length, joints: joints.map((n, i) => ({name: RG.nodes[n].name, parent: JP[i], t: RG.nodes[n].translation || [0, 0, 0], r: RG.nodes[n].rotation || [0, 0, 0, 1], s: RG.nodes[n].scale || [1, 1, 1]})),
   root: roots[0], pre: Array.from(pre[0]), lo, hi, blobs: {}, clips: []};

@@ -310,10 +310,10 @@ function modeRoundStart() {
   L.round = S.round; L.results = []; lobbyPair(L, S.round);
 }
 function buyXp() {
-  if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.lvl >= MAXLVL) { toast('Your school is at the highest level.'); sfx('wrong'); return; }
-  const c = xpCost(S); if (S.gold < c) { toast(`Study costs ${c} obols.`); sfx('wrong'); return; }
+  if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.lvl >= MAXLVL) { toast('Top level. Nowhere left to climb but the ivory tower’s roof.'); sfx('wrong'); return; }
+  const c = xpCost(S); if (S.gold < c) { toast(`Study costs ${c} obols. Tuition, sadly, is real.`); sfx('wrong'); return; }
   S.gold -= c; const up = addXp(S, XP_GAIN); sfx(up ? 'levelup' : 'coin'); hapt(up ? 'upgrade' : 'tick');
-  if (up) toast(`Level ${S.lvl}: ${floorLimit()} may take the floor, and the crowd draws costlier thinkers.`);
+  if (up) toast(`Level ${S.lvl}: ${floorLimit()} may take the floor. The tenure committee is mildly impressed.`);
   ui(); saveRun();
 }
 function takeTenet(id) {

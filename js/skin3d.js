@@ -32,11 +32,25 @@ async function skFile(id, a) { // parsed once, uploaded per GL context
     const im = await loadImg(a.texture);
     const F = {H, im, pos: blob('pos', Int16Array), nor: blob('nor', Int8Array), uv: blob('uv', Uint16Array), jnt: blob('jnt', Uint8Array), wgt: blob('wgt', Uint8Array), idx: blob('idx', Uint16Array), ibm: blob('ibm', Float32Array), clips: {}};
     for (const c of H.clips) F.clips[c.name] = {dur: c.dur, n: c.frames, rot: blob('rot.' + c.name, Int16Array), tra: blob('tra.' + c.name, Float32Array)};
+    // the shared emotes (dances, the flop): every rig has the same joints, so the rotations carry over and the hips' height is rescaled
+    const E = await skEmotes().catch(() => null);
+    if (E && E.H.joints.join() === H.joints.map(j => j.name).join()) { const k = (H.joints[H.root].t[1] || E.H.hipY) / (E.H.hipY || 1);
+      for (const c in E.clips) if (!F.clips[c]) { const e = E.clips[c]; F.clips[c] = {...e, tra: e.tra.map(v => v * k)}; } }
     const q = H.q; F.deq = new Float32Array([q[3], 0, 0, 0, 0, q[3], 0, 0, 0, 0, q[3], 0, q[0], q[1], q[2], 1]); // int16 positions back to metres
     // normalise: feet on the ground, centred, SK_H tall
     const lo = H.lo, hi = H.hi; F.k = SK_H / (hi[1] - lo[1]); F.off = [-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2];
     return (SK.files[id] = F); })();
   return SK.pend[id]; }
+// the shared clip pack (art/m/_emotes.agm, tools/glb-pack.js --clips-only), fetched once
+let SK_EMO = null;
+function skEmotes() { const a = typeof ASSETS !== 'undefined' && ASSETS.byId['anim.emotes']; if (!a || a.status === 'missing') return Promise.resolve(null);
+  return SK_EMO || (SK_EMO = (async () => { const r = await fetch(assetURL(a.path)); if (!r.ok) throw new Error('emotes ' + r.status); let buf = await r.arrayBuffer();
+    if (new Uint8Array(buf)[0] === 0x1f) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const dv = new DataView(buf), hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), o = 8 + hl;
+    const blob = (k, T) => { const [off, len] = H.blobs[k]; return new T(buf, o + off, len / T.BYTES_PER_ELEMENT); }, clips = {};
+    for (const c of H.clips) clips[c.name] = {dur: c.dur, n: c.frames, rot: blob('rot.' + c.name, Int16Array), tra: blob('tra.' + c.name, Float32Array)};
+    return {H, clips}; })()); }
+const SK_DANCE = ['dance1', 'dance2', 'dance3', 'dance4'];
 async function skLoad(id, a, C) {
   try {
     const F = await skFile(id, a); if (F.H.joints.length > SK_MAXJ) throw new Error(`${F.H.joints.length} bones, the shader takes ${SK_MAXJ}`);
@@ -61,7 +75,7 @@ function skSample(F, c, t, loop, q, tr) {
   for (let c3 = 0; c3 < 3; c3++) tr[c3] = C.tra[i * 3 + c3] * (1 - k) + C.tra[i2 * 3 + c3] * k;
   // root motion: champions stay on their plinths. Steps and drift are taken out; a reel or a fall keeps a little of its travel
   const rk = SK_ROOT[c] || 0, lim = SK_ROOTLIM * rk; for (const a of [0, 2]) { const d = (tr[a] - C.tra[a]) * rk; tr[a] = C.tra[a] + Math.max(-lim, Math.min(lim, d)); } }
-const SK_ROOT = {hit: .5, fall: .6, cheer: .3, cast: .3}, SK_ROOTLIM = .3; // share of the clip's own travel kept, and its cap in metres
+const SK_ROOT = {hit: .5, fall: .6, flop: .5, cheer: .3, cast: .3}, SK_ROOTLIM = .3; // share of the clip's own travel kept, and its cap in metres
 function skBlend(q, tr, q2, tr2, w, nj) { // nlerp q towards q2 by w
   for (let j = 0; j < nj; j++) { let d = 0; for (let c = 0; c < 4; c++) d += q[j * 4 + c] * q2[j * 4 + c]; const s = d < 0 ? -1 : 1; let l = 0;
     for (let c = 0; c < 4; c++) { const v = q[j * 4 + c] * (1 - w) + q2[j * 4 + c] * w * s; q[j * 4 + c] = v; l += v * v; } l = 1 / Math.sqrt(l || 1); for (let c = 0; c < 4; c++) q[j * 4 + c] *= l; }
@@ -93,8 +107,14 @@ function skDrive(u, F, now) {
   const edge = (k, v) => { const was = s['_' + k] || 0; s['_' + k] = v; return v > was + .05; };
   const argued = (u.exp || 0) !== (s._exp ?? (u.exp || 0)); s._exp = u.exp || 0; // a duellist making a point (argue() counts them)
   const lunge = edge('lunge', u.lunge || 0) || argued, rec = edge('rec', u.rec || 0), cast = edge('cast', u.castT || 0), lev = edge('lev', u.lev || 0);
-  if (u.dead) { if (s.clip !== 'fall') skPlay(s, 'fall', false, now); return s; }
-  if (!battle) { s.bowed = false; if (s.clip !== 'idle' && (!s.loop || s.clip === 'cheer')) skPlay(s, 'idle', true, now); return s; }
+  if (u.dead) { if (s.clip !== 'fall' && s.clip !== 'flop') skPlay(s, F.clips.flop && (u.uid || 0) % 3 === 1 ? 'flop' : 'fall', false, now); return s; } // one in three goes down like a landed salmon
+  if (!battle) { s.bowed = false;
+    // the winners dance on the result screen; between debates a thinker now and then vibes for a few seconds
+    if (S.mode === 'result' && typeof B !== 'undefined' && B.winTeam === u.team && !u.bench && F.clips.dance1) { const d = SK_DANCE[(u.uid || 0) % SK_DANCE.length]; if (s.clip !== d) skPlay(s, d, true, now); return s; }
+    if (s.vibe) { if (now < s.vibe && S.mode === 'shop') return s; s.vibe = 0; skPlay(s, 'idle', true, now); return s; }
+    if (S.mode === 'shop' && F.clips.dance1 && u.id) { if (!s.nextVibe) s.nextVibe = now + 8 + Math.random() * 30;
+      else if (now > s.nextVibe) { s.nextVibe = now + 30 + Math.random() * 60; const d = SK_DANCE[Math.floor(Math.random() * SK_DANCE.length)]; skPlay(s, d, false, now); s.vibe = now + Math.min(4.2, dur(d)); return s; } }
+    if (s.clip !== 'idle' && (!s.loop || s.clip === 'cheer' || SK_DANCE.includes(s.clip))) skPlay(s, 'idle', true, now); return s; }
   if (!s.bowed && !u.bench) { s.bowed = true; skPlay(s, 'bow', false, now); s.keep = now + (dur('bow') - SK_CUT.bow[0]) / SK_RATE.bow - SK_FADE; return s; }   // a duel opens with a quick bow to the opponent
   if (s.clip === 'bow' && u.mv) { s.keep = 0; skPlay(s, 'idle', true, now); return s; } // nobody walks while bowing: the step cuts it short
   if (lev) { skPlay(s, 'cheer', false, now); s.keep = now + dur('cheer'); return s; }

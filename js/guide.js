@@ -245,7 +245,7 @@ if (typeof document !== 'undefined') {
 #gdCard.jump,body.rm #gdCard{transition:none}
 #gdCard.show{display:flex}
 #gdCard .gd-p{flex:none;width:54px;height:68px;border-radius:5px;object-fit:cover;object-position:50% 18%;border:1px solid var(--gold)}
-#gdCard .gd-fig{display:none;position:absolute;left:0;bottom:calc(100% - 100px);width:116px;height:210px;pointer-events:none}
+#gdCard .gd-fig{display:none;position:absolute;left:0;bottom:2px;width:116px;height:210px;pointer-events:none}
 #gdCard.fig3d .gd-fig{display:block}#gdCard.fig3d .gd-p{visibility:hidden;width:96px;height:1px}
 #gdCard .gd-fig canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55));pointer-events:auto;cursor:pointer;touch-action:manipulation}
 #gdCard .gd-bub{position:absolute;left:62%;top:4px;white-space:nowrap;font:italic 600 13px 'Cormorant Garamond',Georgia,serif;color:#1a1208;background:#f3e4c2;border-radius:10px;padding:3px 8px;opacity:0;transform:translateY(4px);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -267,7 +267,7 @@ body.rm #gdCard .gd-rep,body.rm #gdCard .gd-aside{animation:none;opacity:1}
 #gdSpot.show{display:block}
 body.rm #gdSpot{transition:none}
 body.mob #gdCard .gd-x{font-size:15px;max-height:30vh}body.mob #gdCard .gd-p{width:44px;height:56px}
-body.mob #gdCard .gd-fig{width:88px;height:160px;bottom:calc(100% - 76px)}body.mob #gdCard.fig3d .gd-p{width:70px}
+body.mob #gdCard .gd-fig{width:88px;height:160px;bottom:2px}body.mob #gdCard.fig3d .gd-p{width:70px}
 body.mob.land #gdCard{width:min(420px,52vw)}body.mob.land #gdCard .gd-x{max-height:40vh}
 `;
   const stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);

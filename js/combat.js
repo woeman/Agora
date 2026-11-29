@@ -168,10 +168,10 @@ function heal(u, amt, quiet) { if (u.dead || amt <= 0) return; if (B.rule === 'g
   if (!quiet || got > 30) { const [x, y, z] = wpos(u, .5); for (let i = 0; i < 5; i++) part({x: x + srr(-.25, .25), y: y + srr(-.3, .3), z, vy: srr(.8, 1.5), life: srr(.6, 1), col: '#a8ffb0', k: 'glow', s: srr(.05, .09)}); if (got >= 40 && !quiet) num(x, y + .2, z, '+' + Math.round(got), '#9cf5a4', {size: .72}); } }
 function shieldU(u, amt, t = 99) { if (u.dead) return; if (B.rule === 'god') amt *= 1.5; u.shield += amt; u.shieldT = Math.max(u.shieldT, t); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .7, col: '#cfe6ff', life: .45}); if (G.ok) light(u.x, 1, u.z + .3, '#bcd8ff', .8, 1.6, .5, {follow: u}); }
 function ko(u, src) {
-  if (u.dead) return; u.dead = true; u.hp = 0; if (src && B.rep) B.rep.kos[src.uid] = (B.rep.kos[src.uid] || 0) + 1; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
+  if (u.dead) return; u.dead = true; u.hp = 0; if (src && B.rep) B.rep.kos[src.uid] = (B.rep.kos[src.uid] || 0) + 1; if (B.rep) (B.rep.died || (B.rep.died = {}))[u.uid] = B.t; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
   if (figReady(u.id)) { u.dieT = 0; const col = FACTIONS[u.d.f].col; gfx({k: 'soul', x: u.x, y: (u.fy || 0) + .2, z: u.z, col: lighten(col, .3), r: .26, h: 1.5, life: 1.3, spin: 5}); gfx({k: 'wave', x: u.x, y: u.fy || 0, z: u.z, col, r: 1.5, life: .7}); const [x0, y0, z0] = wpos(u, .7); debris(x0, y0, z0, col, 10, 2.6, {glow: .8}); burst(x0, y0, z0, col, 22, 3); sparks(x0, y0, z0, '#ffffff', 10, 5); light(x0, y0, z0, col, 2.4, 3.2, .6); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 1.4, col, life: .6, w: .08}); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .9, w: .35}); }
   else shatter(u);
-  const [x, y, z] = wpos(u, 1.1); fxAdd({k: 'text', x, y, z, txt: 'persuaded', col: '#e8dcc8', life: 1.1, small: true});
+  const [x, y, z] = wpos(u, 1.1); fxAdd({k: 'text', x, y, z, txt: typeof koQuip === 'function' ? koQuip() : 'persuaded', col: '#e8dcc8', life: 1.3, small: true});
   if (B.crown && B.crown[u.team] === u) { B.sideMul[u.team] *= .85; fxAdd({k: 'text', x, y: y + .35, z, txt: 'the crown falls', col: '#ffd870', life: 1.6}); flash('#ffd870', .2); }
   const killer = 1 - u.team;
   if (killer === 0) { const iv = tier(0, 'invisible'); if (iv && B.obols < (iv >= 2 ? 5 : 2)) { B.obols++; coinFountain(x, y, z); }

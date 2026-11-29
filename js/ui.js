@@ -207,14 +207,15 @@ function reportHTML() {
   const th = (l, sh, t) => `<th title="${t}"><span class="l">${l}</span><span class="s">${sh}</span></th>`;
   const head = '<thead><tr><th>Champion</th>' + th('Persuasion', 'Argued', 'Damage dealt') + th('Won over', 'Won', 'Opponents persuaded') + th('Withstood', 'Held', 'Damage received') + th('Restored', 'Healed', 'Health restored') + th('Moves', 'Moves', 'Abilities used') + '</tr></thead>';
   const conv = mine.some(u => u.conv) ? `Convinced champions carried <b>${tot ? Math.round(cv / tot * 100) : 0}%</b> of your persuasion.` : 'None of your champions held a documented view on this motion, so no one argued with Conviction.';
-  return `<details class="report" open><summary class="lbl">The report of the debate</summary><p class="rnote">${conv}</p><div class="rtab"><table><caption>Your floor</caption>${head}<tbody>${mine.map(row).join('')}</tbody></table><table><caption>Your rivals</caption>${head}<tbody>${theirs.map(row).join('')}</tbody></table></div></details>`;
+  return `<details class="report"><summary class="lbl">The full report (for pedants)</summary><p class="rnote">${conv}</p><div class="rtab"><table><caption>Your floor</caption>${head}<tbody>${mine.map(row).join('')}</tbody></table><table><caption>Your rivals</caption>${head}<tbody>${theirs.map(row).join('')}</tbody></table></div></details>`;
 }
 function showResult(r) {
   const el = $('result'), m = r.m; const carriedTxt = r.carried === 'A' ? 'The Ayes have it' : 'The Nays have it';
   const mine = r.said.filter(x => x.team === 0), theirs = r.said.filter(x => x.team === 1);
   const line = x => `<div class="mn ${x.side === 'A' ? 'aye' : 'no'}"><img src="${portraitURL(x.id)}" alt=""><div><b>${esc(CHM[x.id].short)}</b> <span>${sideName(x.side)}</span><p>${esc(x.line)}</p></div></div>`;
-  el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">${S.lobby ? 'Round' : 'Debate'} ${rn(S.round)} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>
+  el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">${S.lobby ? 'Round' : 'Debate'} ${rn(S.round)} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>${typeof verdictQuip === 'function' ? `<div class="quip">${esc(verdictQuip(r.win))}</div>` : ''}
     <div class="nums"><span><b>${r.win ? 0 : '−' + r.loss}</b> reputation</span><span><b>+${r.inc}</b> obols${r.interest ? ` (${r.interest} interest)` : ''}${r.obols ? ` · ${r.obols} from the market` : ''}</span>${r.best ? `<span>Best speaker <b>${esc(r.best.d.short)}</b> · ${Math.round(r.bv)} damage</span>` : ''}</div>
+    ${typeof whyHTML === 'function' ? whyHTML(r.win) : ''}${typeof takeawayHTML === 'function' ? takeawayHTML(m) : ''}
     ${S.lobby ? lobbyResultHTML() : ''}
     ${reportHTML()}
     <div class="minutes"><div class="lbl">The minutes</div>${(mine.length || theirs.length) ? `<div class="mcols"><div><h4>Your floor</h4>${mine.map(line).join('') || '<p class="empty">No one on your floor had a recorded view.</p>'}</div><div><h4>Your rivals</h4>${theirs.map(line).join('')}</div></div>` : ''}</div>
@@ -231,7 +232,7 @@ function finalScreen() {
     ${typeof recapHTML === 'function' ? recapHTML() : ''}<table class="rec"><tbody>${rows}</tbody></table><div class="row"><button id="bCopy" type="button">Copy the record</button><button id="bAgain" type="button">A new session</button><button id="bHome" type="button">Title</button></div></div>`;
   el.classList.add('show'); $('bAgain').onclick = () => { el.classList.remove('show'); newRun(); }; $('bHome').onclick = () => { el.classList.remove('show'); showTitle(); };
   $('bCopy').onclick = async () => { const txt = S.record.map((x, i) => { const m = MOTM[x.m]; return `${rn(i)}. ${m.q} — argued ${sideName(x.side)}, ${x.win ? 'carried' : 'defeated'}\n` + x.said.map(s => `   ${sideName(s[1])}: ${CHM[s[0]].short} — ${m.st[s[0]][1]}`).join('\n'); }).join('\n\n');
-    try { await navigator.clipboard.writeText('AGORA · the record\n\n' + txt); toast('Copied the record.'); } catch (e) { toast('Copying was refused here.'); } };
+    try { await navigator.clipboard.writeText('AGORA · the record\n\n' + txt); toast('Copied. Cite responsibly.'); } catch (e) { toast('Copying was refused here.'); } };
   music('result', LF ? LF.ok : ok);
 }
 

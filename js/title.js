@@ -7,7 +7,7 @@
 // The stage (painting, figures, effects) sits in one wrapper so the slow camera drift moves them together.
 // =====================================================================
 // where the platform's top surface is in each painting, as fractions of the image: centre x, y, half-width
-const TITLE_STAGE = {far: {x: .5, y: .865, rx: .235}, farp: {x: .5, y: .775, rx: .36}};
+const TITLE_STAGE = {far: {x: .505, y: .862, rx: .28}, farp: {x: .5, y: .78, rx: .37}};
 // each motion's rivals on the platform: [motion, Aye champion, Nay champion]
 const TITLE_PAIRS = [['state', 'hobbes', 'proudhon'], ['god', 'aquinas', 'russell'], ['markets', 'smith', 'marx'], ['certainty', 'descartes', 'hume'],
   ['freewill', 'sartre', 'spinoza'], ['history', 'hegel', 'popper'], ['desire', 'schopenhauer', 'nietzsche'], ['pleasure', 'epicurus', 'marcus'],
