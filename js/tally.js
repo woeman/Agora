@@ -36,6 +36,27 @@ function tlPump(now) {
   if (show !== was) { document.body.classList.toggle('tl-show', show); TL.sig = ''; if (!show) { const dl = document.getElementById('dlog'); if (dl) dl.style.top = dl.style.maxHeight = ''; } }
   if (!show || now - TL.last < 250) return; TL.last = now; tlRender(); tlPlace();
 }
+
+// ---------------------------------------------------------------- the closing recap: MVP and awards for the whole session
+const RECAP_JOKE = {
+  role: {scholar: 'mostly footnotes', questioner: 'mostly rhetorical questions', agitator: 'mostly shouting', bulwark: 'mostly refusing to move', visionary: 'mostly grand theories', reformer: 'mostly policy proposals'},
+  fac: {abyss: 'mostly despair', eastern: 'mostly meaningful silence', logical: 'mostly pedantry', deconstructors: 'mostly scare quotes', invisible: 'mostly invoicing', covenant: 'mostly divine authority', vanguard: 'mostly pamphlets', citadel: 'mostly not minding'},
+  id: {hume: 'mostly sarcasm', socrates: 'mostly asking what you mean by that', diogenes: 'mostly rudeness', nietzsche: 'mostly moustache', kant: 'mostly on schedule', wittgenstein: 'mostly whereof one cannot speak', descartes: 'mostly doubt', sartre: 'mostly bad faith (yours)', camus: 'mostly boulder', marx: 'mostly the means of production', bentham: 'mostly arithmetic', zeno: 'mostly halfway there'},
+};
+const recapJoke = d => RECAP_JOKE.id[d.id] || RECAP_JOKE.fac[d.f] || RECAP_JOKE.role[d.r] || 'mostly vibes';
+function recapHTML() {
+  const T = S.tally || {}, ids = Object.keys(T).filter(id => CHM[id]); if (!ids.length) return '';
+  const by = k => ids.slice().sort((a, b) => T[b][k] - T[a][k]);
+  const mvp = by('dmg')[0], wall = ids.slice().sort((a, b) => (T[b].taken + T[b].blk) - (T[a].taken + T[a].blk))[0], killer = by('ko')[0];
+  const regulars = ids.filter(id => T[id].n >= 2), dud = regulars.length > 2 ? regulars.slice().sort((a, b) => T[a].dmg / T[a].n - T[b].dmg / T[b].n)[0] : null;
+  const tot = k => ids.reduce((s, id) => s + T[id][k], 0), f = n => Math.round(n).toLocaleString('en-GB'), d = id => CHM[id];
+  const award = (ic, title, id, line) => id ? `<div class="rcp-aw"><img src="${portraitURL(id)}" alt=""><div><small>${ic} ${title}</small><b>${esc(d(id).short)}</b><span>${line}</span></div></div>` : '';
+  return `<div class="rcp"><div class="rcp-mvp"><img src="${portraitURL(mvp)}" alt=""><div><small>MVP</small><b>${esc(d(mvp).short)}</b><span>${f(T[mvp].dmg)} damage, ${esc(recapJoke(d(mvp)))}.</span></div></div>
+    <div class="rcp-aws">${wall !== mvp ? award('🛡', 'Human shield', wall, `${f(T[wall].taken + T[wall].blk)} absorbed. Didn’t flinch. Didn’t think, either.`) : ''}
+    ${T[killer].ko && killer !== mvp ? award('⚰', 'Most persuasive', killer, `${T[killer].ko} rivals persuaded. Some may never recover.`) : ''}
+    ${dud && dud !== mvp ? award('📎', 'Footnote of the session', dud, `${f(T[dud].dmg / T[dud].n)} a debate. Present, technically.`) : ''}</div>
+    <div class="rcp-st"><span>⚔ <b>${f(tot('dmg'))}</b> dealt</span><span>🩸 <b>${f(tot('taken'))}</b> taken</span><span>🛡 <b>${f(tot('blk'))}</b> blocked</span><span>⚰ <b>${f(tot('ko'))}</b> persuaded</span></div></div>`;
+}
 if (typeof document !== 'undefined') {
   const css = `
 #tally{position:fixed;z-index:7;display:none;right:14px;top:112px;width:min(310px,28vw);background:linear-gradient(180deg,rgba(14,10,16,.86),rgba(10,8,12,.78));border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.45);padding:4px 8px 6px;font-family:'Cormorant Garamond',Georgia,serif}
@@ -53,7 +74,14 @@ body.mob #tally .tl-r{height:18px;grid-template-columns:16px 1fr 34px}body.mob #
 body.mob.port #tally{left:auto;right:calc(8px + var(--sar,0px));top:auto;bottom:calc(10px + var(--sab,0px));width:150px;padding:3px 6px 4px}
 body.mob.port #tally .tl-tab{font-size:12px;padding:1px}body.mob.port #tally .tl-tab span{display:none}
 body.mob.land #tally{top:calc(84px + var(--sat,0px));right:calc(6px + var(--sar,0px));width:220px}
-body.gd-on #tally{pointer-events:none}`;
+body.gd-on #tally{pointer-events:none}
+.rcp{margin:10px 0 12px;display:grid;gap:8px}
+.rcp-mvp{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--gold2);border-radius:6px;background:linear-gradient(90deg,rgba(240,200,110,.16),rgba(240,200,110,.03))}
+.rcp-mvp img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--gold2)}
+.rcp small{display:block;font:700 11px 'Cinzel',serif;letter-spacing:.14em;color:var(--gold)}.rcp b{display:block;font:700 20px 'Cinzel',serif;color:#f6ead0}.rcp span{font:italic 500 16px/1.25 'Cormorant Garamond',Georgia,serif;color:#e8dcc8}
+.rcp-aws{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.rcp-aw{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.03)}.rcp-aw img{width:38px;height:38px;border-radius:50%;object-fit:cover}.rcp-aw b{font-size:15px}.rcp-aw span{font-size:14px}
+.rcp-st{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center}.rcp-st span{font:500 15px 'Cormorant Garamond',Georgia,serif;font-style:normal;color:var(--dim)}.rcp-st b{display:inline;font-size:16px}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const d = document.createElement('div'); d.id = 'tally'; d.setAttribute('aria-label', 'Damage tally');
   d.innerHTML = `<div class="tl-tabs">${TL_MODES.map(([k, ic, nm]) => `<button class="tl-tab" data-k="${k}" title="${nm}">${ic}<span> ${nm}</span></button>`).join('')}</div><div class="tl-rows"></div>`;

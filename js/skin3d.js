@@ -82,7 +82,11 @@ function qtrs(t, q, s) { const [x, y, z, w] = q, m = new Float32Array(16);
 // lunge (making a point), rec (struck by an argument), castT (a move), lev (the winners' celebration), dead.
 // the part of a long clip worth playing in a duel: [start, end] in seconds
 const SK_CUT = {strike: [0, 1.5], bow: [1.3, 3.9], argue: [0, 5.2], deny: [0, 4.2], fall: [1.2, 4.4]};
-function skPlay(s, clip, loop, now) { if (s.clip === clip && loop) return; s.pclip = s.clip; s.pt = now - s.t0; s.ploop = s.loop; s.fade = now; s.clip = clip; s.loop = loop; s.t0 = now - (SK_CUT[clip] ? SK_CUT[clip][0] : 0); }
+// some clips play faster than authored: the opening bow is a quick nod, not a curtain call
+const SK_RATE = {bow: 2};
+const skTime = (s, now) => s.rate ? s.c0 + (now - s.ts) * s.rate : now - s.t0;
+function skPlay(s, clip, loop, now) { if (s.clip === clip && loop) return; s.pclip = s.clip; s.pt = skTime(s, now); s.prate = s.rate || 1; s.ploop = s.loop; s.fade = now; s.clip = clip; s.loop = loop;
+  const c0 = SK_CUT[clip] ? SK_CUT[clip][0] : 0; s.t0 = now - c0; s.rate = SK_RATE[clip] || 0; s.c0 = c0; s.ts = now; }
 function skDrive(u, F, now) {
   const s = u.sk || (u.sk = {clip: 'idle', loop: true, t0: now - (u.ph || 0) * 3, fade: -9, lastHit: -9, talkN: Math.floor((u.ph || 0) * 7)});
   const battle = S.mode === 'battle', dur = c => SK_CUT[c] ? Math.min(SK_CUT[c][1], (F.clips[c] || F.clips.idle).dur) : (F.clips[c] || F.clips.idle).dur, el = now - s.t0;
@@ -91,7 +95,8 @@ function skDrive(u, F, now) {
   const lunge = edge('lunge', u.lunge || 0) || argued, rec = edge('rec', u.rec || 0), cast = edge('cast', u.castT || 0), lev = edge('lev', u.lev || 0);
   if (u.dead) { if (s.clip !== 'fall') skPlay(s, 'fall', false, now); return s; }
   if (!battle) { s.bowed = false; if (s.clip !== 'idle' && (!s.loop || s.clip === 'cheer')) skPlay(s, 'idle', true, now); return s; }
-  if (!s.bowed && !u.bench) { s.bowed = true; skPlay(s, 'bow', false, now); s.keep = now + dur('bow') - SK_CUT.bow[0] - SK_FADE; return s; }   // a duel opens with a bow to the opponent
+  if (!s.bowed && !u.bench) { s.bowed = true; skPlay(s, 'bow', false, now); s.keep = now + (dur('bow') - SK_CUT.bow[0]) / SK_RATE.bow - SK_FADE; return s; }   // a duel opens with a quick bow to the opponent
+  if (s.clip === 'bow' && u.mv) { s.keep = 0; skPlay(s, 'idle', true, now); return s; } // nobody walks while bowing: the step cuts it short
   if (lev) { skPlay(s, 'cheer', false, now); s.keep = now + dur('cheer'); return s; }
   if (s.keep > now) return s;
   if (cast) { skPlay(s, 'cast', false, now); s.keep = now + Math.min(dur('cast'), 2.2); return s; }
@@ -108,8 +113,8 @@ const SKQ = {}; // scratch pose buffers by joint count
 function skPose(m, u, now) {
   const F = m.F, nj = m.nj, b = SKQ[nj] || (SKQ[nj] = {q: new Float32Array(nj * 4), t: new Float32Array(3), q2: new Float32Array(nj * 4), t2: new Float32Array(3)});
   const s = u ? skDrive(u, F, now) : {clip: 'idle', loop: true, t0: 0, fade: -9};
-  skSample(F, s.clip, now - s.t0, s.loop, b.q, b.t);
-  const fk = (now - s.fade) / SK_FADE; if (fk < 1 && s.pclip) { skSample(F, s.pclip, s.pt + (now - s.fade), s.ploop, b.q2, b.t2); skBlend(b.q, b.t, b.q2, b.t2, 1 - fk * fk * (3 - 2 * fk), nj); }
+  skSample(F, s.clip, skTime(s, now), s.loop, b.q, b.t);
+  const fk = (now - s.fade) / SK_FADE; if (fk < 1 && s.pclip) { skSample(F, s.pclip, s.pt + (now - s.fade) * (s.prate || 1), s.ploop, b.q2, b.t2); skBlend(b.q, b.t, b.q2, b.t2, 1 - fk * fk * (3 - 2 * fk), nj); }
   skBones(m, b.q, b.t); }
 
 // ---------------------------------------------------------------- draw
