@@ -11,7 +11,7 @@
 // =====================================================================
 const FO = {id: null, star: 1};
 function statsAt(d, star) { const rb = ROLEBASE[d.r], sm = STARMUL[star - 1];
-  return {hp: Math.round(rb.hp * (1 + .15 * (d.c - 1)) * sm), atk: Math.round(rb.atk * (1 + .12 * (d.c - 1)) * sm), arm: rb.arm, rng: rb.rng, as: rb.as, mana: rb.mana}; }
+  return {hp: Math.round(rb.hp * (1 + .15 * (d.c - 1)) * sm), atk: Math.round(rb.atk * (1 + .12 * (d.c - 1)) * sm), arm: rb.arm, rng: d.rng || rb.rng, as: rb.as, mana: rb.mana}; }
 function openFolio(id, star) {
   if (!CHM[id]) return; FO.id = id; FO.star = clamp(star || FO.star || 1, 1, 3);
   const el = $('folio'); el.classList.add('show'); renderFolio();

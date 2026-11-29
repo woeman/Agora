@@ -2,7 +2,7 @@
 // =====================================================================
 // COMBAT — real-time auto-battle on a 7×6 grid
 // =====================================================================
-const B = {on: false, t: 0, units: [], ev: [], rule: null, side: 'A', esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set()};
+const B = {on: false, t: 0, units: [], ev: [], rule: null, side: 'A', esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}, blk: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set()};
 let UID = 1;
 const alive = t => B.units.filter(u => !u.dead && !u.bench && (t === undefined || teamOf(u) === t));
 const teamOf = u => u.charm > 0 ? 1 - u.team : u.team;
@@ -26,7 +26,7 @@ function freeNear(c, r, ex, maxd = 3) { let best = null, bd = 1e9; for (let dc =
 function makeUnit(id, star, team, c, r) {
   const d = CHM[id], rb = ROLEBASE[d.r], sm = STARMUL[star - 1];
   const hp = Math.round(rb.hp * (1 + .15 * (d.c - 1)) * sm), atk = rb.atk * (1 + .12 * (d.c - 1)) * sm;
-  return {uid: UID++, id, d, star, team, c, r, x: cellX(c), z: cellZ(r), fy: 0, hp, maxHp: hp, hpLag: hp, atk, as: rb.as, rng: rb.rng, arm: rb.arm, baseArm: rb.arm,
+  return {uid: UID++, id, d, star, team, c, r, x: cellX(c), z: cellZ(r), fy: 0, hp, maxHp: hp, hpLag: hp, atk, as: rb.as, rng: d.rng || rb.rng, arm: rb.arm, baseArm: rb.arm,
     mana: 0, maxMana: rb.mana, shield: 0, shieldT: 0, buffs: [], stun: 0, blind: 0, slow: 0, silence: 0, banish: 0, charm: 0, root: 0, dream: 0, taunt: null, shred: 0, empty: 0, mananull: 0,
     cd: .3 + srnd() * .5, mv: null, lunge: 0, lx: 0, lz: 0, flash: 0, rec: 0, rx: 0, rz: 0, castT: 0, dead: false, casts: 0, ph: srnd() * 6, ccImm: 0, conv: false, side: null, hop: 0, alpha: 1, lifesteal: 0};
 }
@@ -59,7 +59,7 @@ const tier = (team, k) => TT[team].tiers[k] || 0;
 const SIM_DT = 0.02;
 function startBattle(units, motion, side, seed = 1) {
   SIMRNG.seed(seed); for (const u of units) { if (!u.bench) { u.x = cellX(u.c); u.z = cellZ(u.r); u.mv = null; } }
-  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
+  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}, blk: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
   for (const team of [0, 1]) TT[team] = teamTiers(alive(team));
   for (const u of alive()) {
     const st = motion.st[u.id]; const mySide = u.team === 0 ? side : (side === 'A' ? 'N' : 'A');
@@ -136,7 +136,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   d *= takenMul(tgt); if (d <= 0) { if (has(tgt, 'epoche')) num(tx, ty, tz, 'suspended', '#c8b6ff', {size: .7}); return 0; }
   // spontaneous order: the network shares the blow
   const net = tgt.buffs.find(b => b.k === 'net'); if (net && !o.shared) { const mem = alive(tgt.team).filter(x => x.buffs.some(b => b.k === 'net' && b.g === net.g)); if (mem.length > 1) { for (const x of mem) if (x !== tgt) damage(src, x, d / mem.length, 'true', {shared: true, quiet: true}); d = d / mem.length; } }
-  let toHp = d; if (tgt.shield > 0) { const a = Math.min(tgt.shield, toHp); tgt.shield -= a; toHp -= a; }
+  let toHp = d, absorbed = 0; if (tgt.shield > 0) { const a = Math.min(tgt.shield, toHp); tgt.shield -= a; toHp -= a; absorbed = a; }
   // abyss: refuse the first fall
   if (toHp >= tgt.hp && fac(tgt, 'abyss') >= 2 && !tgt.refused) { tgt.refused = true; tgt.undying = 1.5; fxAdd({k: 'ring', x: tgt.x, z: tgt.z, r0: .2, r1: 1, col: '#b06cff', life: .6}); num(tx, ty + .3, tz, 'refuses', '#d0a0ff', {size: .8}); }
   if (tgt.undying > 0) toHp = Math.min(toHp, Math.max(0, tgt.hp - 1));
@@ -150,6 +150,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
     if (total >= 1) num(tx, ty, tz, Math.round(total) + (crit ? '!' : ''), col, {size: crit ? 1.3 : kind === 'atk' ? .8 : kind === 'dot' ? .72 : 1.05, crit, tgt: tgt.uid});
     if (crit) { stopT(.05); shake(2.5); sparks(tx, ty, tz, '#ffd23a', 10, 5); } }
   if (B.rep) B.rep.taken[tgt.uid] = (B.rep.taken[tgt.uid] || 0) + total; // post-battle report only; never read by the simulation
+  if (B.rep && B.rep.blk) B.rep.blk[tgt.uid] = (B.rep.blk[tgt.uid] || 0) + Math.max(0, amt - d) + absorbed; // armour and shields: the live tally only
   if (src) { B.stats[src.uid] = (B.stats[src.uid] || 0) + total;
     const ls = src.lifesteal + (B.rule === 'pleasure' ? .15 : 0); if (ls > 0 && !src.dead && kind !== 'reflect') heal(src, total * ls, true);
     if (B.rule === 'morality' && kind !== 'reflect' && kind !== 'true' && !src.dead) damage(null, src, total * .2, 'reflect', {quiet: true}); }

@@ -11,6 +11,8 @@ const ROOT = path.join(__dirname, '..');
 const API = 'https://api.meshy.ai/openapi/v1';
 // clip name -> library action_id. Order matters: the merged GLB holds one clip per action in this order.
 const CLIPS = [['idle', 0], ['talk', 313], ['argue', 308], ['point', 314], ['deny', 409], ['bow', 41], ['hit', 178], ['cheer', 306], ['fall', 185], ['cast', 129]];
+// a strike for the close-range roles, made later as a separate task on the same rig (node tools/meshy.js strike <ids|melee>)
+const STRIKE = {questioner: 192, agitator: 198, bulwark: 214}; // right jab from guard · punch combo · two-fisted shove
 const CONCEPT = {
   socrates: 'Socrates, the elderly Athenian philosopher from this painting: bald crown with wild curly grey-white hair, full curly grey beard, broad snub nose, heavy brows. Wears a cream wool chiton with a terracotta-red himation draped over the left shoulder, bare feet in simple leather sandals.',
   marcus: 'Marcus Aurelius, the Roman emperor-philosopher from this painting: dark curly hair and a full curly dark beard, laurel wreath. Wears an ornate dark bronze muscle cuirass with gilt laurel reliefs, gilt pauldrons and bracers, short pteruges, a deep crimson velvet cloak pinned at the right shoulder falling behind him, a red tunic to the knee, leather sandal boots. Holds nothing in his hands.',
@@ -70,9 +72,17 @@ async function champion(id, out) {
   S.clips = CLIPS; save();
   console.log(`${id}: done, ${['concept', 'model', 'rig', 'anim'].reduce((a, k) => a + (S[k]?.credits || 0), 0)} credits`);
 }
+async function strike(id, out, action) {
+  const dir = path.join(out, id), sf = path.join(dir, 'state.json'), S = JSON.parse(fs.readFileSync(sf, 'utf8')), save = () => fs.writeFileSync(sf, JSON.stringify(S, null, 1));
+  if (!S.strike) { S.strike = {id: (await api('POST', '/animations', {rig_task_id: S.rig.id, action_ids: [action]})).result, action}; save(); console.log(`${id}: strike started`); }
+  if (!S.strike.done) { const t = await wait('animations', S.strike.id, `${id} strike`); S.strike.done = true; S.strike.credits = t.consumed_credits; S.strike.result = t; save(); }
+  if (!fs.existsSync(path.join(dir, 'strike.glb'))) await download(S.strike.result.result.animation_glb_url, path.join(dir, 'strike.glb'));
+}
 (async () => {
   const [mode = 'run', ids = 'socrates', out = '/mnt/project-files/agora/meshy'] = process.argv.slice(2);
   if (mode === 'status') { for (const id of ids.split(',')) console.log(id, fs.readFileSync(path.join(out, id, 'state.json'), 'utf8')); return; }
+  if (mode === 'strike') { const A = require('./simcore').api(), list = ids === 'melee' ? A.CH.filter(c => STRIKE[c.r] != null).map(c => c.id) : ids.split(',');
+    let next = 0; await Promise.all(Array.from({length: +(process.env.PAR || 6)}, async () => { while (next < list.length) { const id = list[next++]; try { await strike(id, out, STRIKE[A.CHM[id].r]); } catch (e) { console.log('FAILED', id, e.message); } } })); return; }
   if (mode === 'balance') { console.log(await api('GET', '/balance'.replace('/v1', ''))); return; }
   // a few at a time, so a burst never trips the API's rate limit
   const list = ids === 'all' ? require('./simcore').api().CH.map(c => c.id) : ids.split(','), N = +(process.env.PAR || 6), fails = [];

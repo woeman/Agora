@@ -81,7 +81,7 @@ function qtrs(t, q, s) { const [x, y, z, w] = q, m = new Float32Array(16);
 // The state lives on the unit (u.sk) and is driven by the presentation signals the duel already sets:
 // lunge (making a point), rec (struck by an argument), castT (a move), lev (the winners' celebration), dead.
 // the part of a long clip worth playing in a duel: [start, end] in seconds
-const SK_CUT = {bow: [1.3, 3.9], argue: [0, 5.2], deny: [0, 4.2], fall: [1.2, 4.4]};
+const SK_CUT = {strike: [0, 1.5], bow: [1.3, 3.9], argue: [0, 5.2], deny: [0, 4.2], fall: [1.2, 4.4]};
 function skPlay(s, clip, loop, now) { if (s.clip === clip && loop) return; s.pclip = s.clip; s.pt = now - s.t0; s.ploop = s.loop; s.fade = now; s.clip = clip; s.loop = loop; s.t0 = now - (SK_CUT[clip] ? SK_CUT[clip][0] : 0); }
 function skDrive(u, F, now) {
   const s = u.sk || (u.sk = {clip: 'idle', loop: true, t0: now - (u.ph || 0) * 3, fade: -9, lastHit: -9, talkN: Math.floor((u.ph || 0) * 7)});
@@ -96,6 +96,8 @@ function skDrive(u, F, now) {
   if (s.keep > now) return s;
   if (cast) { skPlay(s, 'cast', false, now); s.keep = now + Math.min(dur('cast'), 2.2); return s; }
   if (rec && now - s.lastHit > 1.4 && (u.rec || 0) > .5) { s.lastHit = now; skPlay(s, 'hit', false, now); s.keep = now + Math.min(dur('hit'), 1.1); return s; }
+  // close-range thinkers throw a punch (a Meshy strike clip, where the model has one); the rest keep gesturing
+  if (lunge && u.rng <= 1 && F.clips.strike && now - (s.lastStrike || -9) > .9) { s.lastStrike = s.engaged = now; skPlay(s, 'strike', false, now); s.keep = now + Math.min(dur('strike'), 1.25) - SK_FADE; return s; }
   if (lunge) s.engaged = now;
   const talking = s.engaged && now - s.engaged < 3;
   if (SK_TALK.includes(s.clip)) { if (el >= dur(s.clip) - SK_FADE || !talking && el > 1.2) { if (talking) skPlay(s, SK_TALK[++s.talkN % SK_TALK.length], false, now); else skPlay(s, 'idle', true, now); } return s; }

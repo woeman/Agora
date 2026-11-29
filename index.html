@@ -79,7 +79,7 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 .card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.6),0 0 0 1px var(--cc),0 0 18px color-mix(in srgb,var(--fc) 35%,transparent)}
 .card.poor{filter:saturate(.45) brightness(.7)}.card.gone{display:grid;place-items:center;color:var(--dim);font:600 13px 'Cinzel',serif;border-style:dashed;opacity:.5;min-height:150px}
 .card .art{position:relative;height:112px;overflow:hidden;border-bottom:2px solid var(--fc)}
-.card .art img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.card .art img{position:relative;width:100%;height:100%;object-fit:contain;object-position:50% 50%}.card .art img.abg{position:absolute;inset:0;object-fit:cover;filter:blur(9px) brightness(.45) saturate(1.1);transform:scale(1.15)}
 #bHome{font-size:18px;line-height:1}
 #leave{position:fixed;inset:0;z-index:85;display:none;place-items:center;background:rgba(3,2,5,.72);backdrop-filter:blur(3px)}#leave.show{display:grid}
 #leave .lv{width:min(380px,calc(100vw - 32px));box-sizing:border-box;padding:20px 20px 18px;text-align:center}#leave h2{margin:0 0 6px;font:700 22px var(--f-display);letter-spacing:.06em;color:var(--gold2)}#leave p{margin:0 0 16px;color:var(--dim);font-style:italic}
@@ -388,6 +388,7 @@ body.tab #ubar{left:50%;right:auto;transform:translateX(-50%);width:min(560px,90
 body.tab .tb button{min-height:44px}body.tab .card{min-height:120px}
 body.tab #top{padding-top:var(--sat);height:calc(58px + var(--sat))}
 body.rm #arenacard{transition:opacity .2s}
+body.gd-noinfo #info{display:none!important}
 </style>
 </head>
 <body class="m-title">
@@ -465,6 +466,7 @@ body.rm #arenacard{transition:opacity .2s}
 <script src="js/mobile.js"></script>
 <script src="js/title.js"></script>
 <script src="js/debate.js"></script>
+<script src="js/tally.js"></script>
 <script src="js/guide.js"></script>
 <script>
 {

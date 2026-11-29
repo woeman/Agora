@@ -258,6 +258,9 @@ const CHM = {}; CH.forEach(c => { c.short = c.short || c.name; CHM[c.id] = c; })
 const ROLE2 = {socrates: 'agitator', plato: 'scholar', hegel: 'visionary', kant: 'scholar', rousseau: 'agitator', hume: 'questioner', marx: 'scholar',
   nietzsche: 'visionary', beauvoir: 'scholar', foucault: 'questioner', wittgenstein: 'visionary', confucius: 'reformer', buddha: 'reformer'};
 const LONERS = ['diogenes', 'pyrrho', 'heraclitus', 'berkeley', 'ockham', 'malthus', 'kuhn', 'nagarjuna'];
+// long-range snipers: they argue from the back row without taking a step (Chebyshev range 6 covers the board)
+const RANGE = {russell: 6, descartes: 6, machiavelli: 6, hume: 5, popper: 5, laozi: 5, keynes: 5, smith: 5};
+for (const id in RANGE) CHM[id].rng = RANGE[id];
 for (const id in ROLE2) CHM[id].r2 = ROLE2[id]; for (const id of LONERS) CHM[id].solo = true;
 // the synergy keys a champion counts toward: school first, then roles
 const traitsOf = d => [d.f, ...(d.solo ? [] : [d.r]), ...(d.r2 ? [d.r2] : [])];

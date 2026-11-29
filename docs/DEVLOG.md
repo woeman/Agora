@@ -21,6 +21,16 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-30 — Punches, long shots, the tally, wider shop art
+
+Will asked for these changes: the guide's highlight of the schools panel should not be hidden under the champion panel, the shop art should be zoomed further out, some backliners should argue from range without moving, close-range thinkers should strike while ranged ones keep their projectiles, and there should be a compact damage and defence tracker.
+- *Strikes.* The 30 close-range thinkers (Questioners, Bulwarks, Agitators) have a Meshy `strike` clip, added on the existing rig as a separate task: `node tools/meshy.js strike melee` (3 credits each, 90 in all). The clips are a right jab for Questioners, a punch combo for Agitators and a two-fisted shove for Bulwarks. `glb-pack.js --extra strike.glb:strike` appends it to the model. `skDrive` plays it when a melee thinker makes a point, with a gesture in between. In duels, `arguePulse` also lands a slash and sparks on the rival. That is presentation only, drawn with `rnd`.
+- *Long shots.* `RANGE` (data.js) gives Russell, Descartes and Machiavelli range 6, which covers the board, and Hume, Popper, Laozi, Keynes and Smith range 5. Their shop card shows a "🎯 Long shot" tag. `makeUnit` uses `d.rng || role range`.
+- *Tally* (`js/tally.js`). It shows your thinkers' damage dealt, taken and blocked (armour plus shields) as bars, with three icon tabs. It sits above the Waffle log, which moves down to make room, and on an upright phone it sits just above the log. `combat.damage` now records `B.rep.blk`, which only this panel reads. It can be turned off under Settings → Cinematics.
+- *Shop art.* The cards are square 320 px crops covering 90% of the painting's height (`gen-cards.py`), shown whole (`contain`) over a blurred copy of the same art.
+- *Guide.* The schools step hides the champion panel (`body.gd-noinfo`), so a hovered card can no longer cover the highlight.
+- *Balance.* After the range changes there were small DUEL_TUNE and CLASSIC_TUNE nudges, for Plato, Marx, Rousseau, Gramsci, Hayek, Heidegger, Russell and a few others. Each mode now has 1 to 5 outliers per run, depending on the sample. Main had up to 8 on duel seed 11.
+
 ## 2026-11-29 (late night) — Classic balance after the trait change
 
 Moving champions to 1 to 3 traits left 12 Classic outliers. `CLASSIC_TUNE` (duel.js) scales argument strength and resolve in the classic form only, as `DUEL_TUNE` does for duels, so Duel results are unchanged. Nerfs: Kant (strongest), Plato, Wittgenstein, Adorno, Epictetus, Marx, Locke, Aquinas. Buffs: Heidegger, Mill, the Buddha, Berkeley, Smith, Hayek, Laozi, Spinoza. Kant needed a big cut (atk ×.72) because his ability carries him. Outliers (|Δ| > 8) are now 0 to 3, depending on the sample (seeds 7 and 11, 3000 and 8000 battles).
