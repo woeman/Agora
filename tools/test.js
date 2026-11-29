@@ -20,6 +20,12 @@ t('The Spectacle builds Hype from every cast and goes viral once; Rand refuses a
   const b = ['socrates', 'plato', 'kant', 'hume', 'marx', 'nietzsche'].map((id, i) => ({id, star: 2, c: i, r: i < 3 ? 1 : 2}));
   runBattle({a, b, motion: 'god', seed: 3}); ok(A.B.hype[0] >= 6 && A.B.hype[0] <= 15, 'hype ' + A.B.hype[0]); eq(A.B.hype[1], 0); ok(A.B.viral[0]);
   const r = A.B.units.find(u => u.id === 'rand'); ok(r.noAid); });
+t('the Daily Dialectic: stable number, seed and twist per day, and the twist reaches the battle', () => { const {runBattle} = require('./simcore'), D = A.daily; ok(D);
+  eq(D.dailyNum('2026-11-30'), 1); eq(D.dailyNum('2026-12-01'), 2); eq(D.dailySeed('2026-12-01'), D.dailySeed('2026-12-01')); ok(D.dailySeed('2026-12-01') !== D.dailySeed('2026-12-02'));
+  const day = Array.from({length: 40}, (_, k) => '2027-01-' + String(k % 28 + 1).padStart(2, '0')).find(k => D.dailyTwist(k).id === 'tenure'); ok(day, 'some day has Tenure Track');
+  const S = require('./simcore').ctx().S; S.form = 'daily'; S.dailyDay = day;
+  const a = [{id: 'kant', c: 3, r: 1}], b = [{id: 'hume', c: 3, r: 1}]; runBattle({a, b, seed: 2, maxT: .1}); eq(A.B.twist, 'tenure');
+  S.form = undefined; S.dailyDay = undefined; runBattle({a, b, seed: 2, maxT: .1}); eq(A.B.twist, null); });
 t('14 motions; every stance references a real champion', () => { eq(A.MOTIONS.length, 14); for (const m of A.MOTIONS) for (const id of Object.keys(m.st)) ok(A.CHM[id], m.id + ' → ' + id); });
 t('every champion holds a position on at least one motion', () => { const none = A.CH.filter(c => !A.MOTIONS.some(m => m.st[c.id])).map(c => c.id); eq(none.join(','), ''); });
 
