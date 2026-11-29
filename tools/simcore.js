@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/footnotes.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js'];
+const FILES = ['js/util.js', 'js/grid.js', 'js/data.js', 'js/content/entanglements.js', 'js/footnotes.js', 'js/combat.js', 'js/abilities.js', 'js/duel.js', 'js/daily.js'];
 
 // everything the combat code calls for sound, light, particles and text
 const NOOP_FNS = ['fxAdd', 'part', 'burst', 'sparks', 'dirSparks', 'smoke', 'glyphs', 'shatter', 'num', 'shake', 'flash', 'punch',
@@ -39,7 +39,8 @@ function makeContext() {
   // lexical (const/let) globals are not properties of the context: export what the harness needs
   vm.runInContext(`globalThis.__api = {B, CH, CHM, FACTIONS, ROLES, MOTIONS, MOTM, ABIL, STARMUL, POOL, SIMRNG, SIM_DT,
     makeUnit, simUnits, battleDigest, startBattle, battleStep, alive, teamTiers, TT: () => TT, setTT: v => { TT = v; },
-    setEnt: v => { ENT_ENABLED = v; }, setDuel: v => { DUEL.on = !!v; }, DUEL, ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null};`, ctx);
+    setEnt: v => { ENT_ENABLED = v; }, setDuel: v => { DUEL.on = !!v; }, DUEL, ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null,
+    daily: typeof dailyTwist === 'function' ? {dailyTwist, dailyNum, dailySeed, DAILY_TWISTS} : null};`, ctx);
   return ctx;
 }
 
@@ -60,4 +61,4 @@ function runBattle({a, b, motion = 'god', side = 'A', seed = 1, maxT = 70, gold 
   return {win: res.win, t: +B.t.toFixed(2), timeout: !!B.timeout, units: per, rngCalls: A.SIMRNG.calls, hash};
 }
 
-module.exports = {api, runBattle, makeContext, ROOT};
+module.exports = {api, runBattle, makeContext, ROOT, ctx: () => { api(); return CTX; }};

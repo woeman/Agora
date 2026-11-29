@@ -119,7 +119,7 @@ function showBanner(m) {
   const el = $('banner'); const ex = Object.entries(m.st); const ayes = ex.filter(e => e[1][0] === 'A').map(e => CHM[e[0]].short), noes = ex.filter(e => e[1][0] === 'N').map(e => CHM[e[0]].short);
   el.innerHTML = `<div class="bi"><div class="lbl">${roundName()}${S.lobby && oppOf() ? ` · you face ${esc(oppOf().p.name)}` : ''}</div><div class="tm">${typeof arenaOf === 'function' ? 'The motion before ' + esc(arenaOf(m).name.replace(/^The /, 'the ')) : 'The motion before the floor'}</div><h1>${esc(m.q)}</h1>
     <div class="cols"><div class="aye"><b>${esc(m.aye)}</b><span>${ayes.map(esc).join(' · ')}</span></div><div class="no"><b>${esc(m.no)}</b><span>${noes.map(esc).join(' · ')}</span></div></div>
-    <p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p><p class="go">Click to take your places</p></div>`;
+    <p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}${S.form === 'daily' && S.dailyDay && typeof dailyTwist === 'function' ? `<span class="dd-tw">☀ Today’s twist · ${esc(dailyTwist(S.dailyDay).n)}: ${esc(dailyTwist(S.dailyDay).txt)}</span>` : ''}</p>${typeof tipHTML === 'function' ? tipHTML() : ''}<p class="go">Click to take your places</p></div>`;
   el.classList.add('show'); el.onclick = () => { unlock(); hideBanner(); };
   clearTimeout(showBanner.h); showBanner.h = setTimeout(hideBanner, 9000);
 }
@@ -215,7 +215,7 @@ function showResult(r) {
   const line = x => `<div class="mn ${x.side === 'A' ? 'aye' : 'no'}"><img src="${portraitURL(x.id)}" alt=""><div><b>${esc(CHM[x.id].short)}</b> <span>${sideName(x.side)}</span><p>${esc(x.line)}</p></div></div>`;
   el.innerHTML = `<div class="rc ${r.win ? 'win' : 'loss'}"><div class="lbl">${S.lobby ? 'Round' : 'Debate'} ${rn(S.round)} · ${esc(m.q)}</div><h2>${r.win ? 'Carried' : 'Defeated'}</h2><div class="ver">${carriedTxt}${r.timeout ? ' — the chair called time' : ''}</div>${typeof verdictQuip === 'function' ? `<div class="quip">${esc(verdictQuip(r.win))}</div>` : ''}
     <div class="nums"><span><b>${r.win ? 0 : '−' + r.loss}</b> reputation</span><span><b>+${r.inc}</b> obols${r.interest ? ` (${r.interest} interest)` : ''}${r.obols ? ` · ${r.obols} from the market` : ''}</span>${r.best ? `<span>Best speaker <b>${esc(r.best.d.short)}</b> · ${Math.round(r.bv)} damage</span>` : ''}</div>
-    ${typeof whyHTML === 'function' ? whyHTML(r.win) : ''}${typeof tkLineHTML === 'function' ? tkLineHTML() : ''}${typeof takeawayHTML === 'function' ? takeawayHTML(m) : ''}
+    ${typeof degDebateHTML === 'function' ? degDebateHTML(r.win) : ''}${typeof whyHTML === 'function' ? whyHTML(r.win) : ''}${typeof tkLineHTML === 'function' ? tkLineHTML() : ''}${typeof takeawayHTML === 'function' ? takeawayHTML(m) : ''}
     ${S.lobby ? lobbyResultHTML() : ''}
     ${reportHTML()}
     <div class="minutes"><div class="lbl">The minutes</div>${(mine.length || theirs.length) ? `<div class="mcols"><div><h4>Your floor</h4>${mine.map(line).join('') || '<p class="empty">No one on your floor had a recorded view.</p>'}</div><div><h4>Your rivals</h4>${theirs.map(line).join('')}</div></div>` : ''}</div>
@@ -229,17 +229,18 @@ function finalScreen() {
     return `<tr class="${x.win ? 'won' : 'lost'}"><td>${rn(i)}</td><td><b>${esc(m.q)}</b><small>You argued ${sideName(x.side)} · ${x.win ? 'carried' : 'defeated'}</small></td><td><small>Aye: ${esc(ay.join(', ') || '—')}<br>No: ${esc(no.join(', ') || '—')}</small></td></tr>`; }).join('');
   const LF = S.lobby ? lobbyFinalHTML() : null;
   el.innerHTML = `<div class="rc final ${(LF ? LF.ok : ok) ? 'win' : 'loss'}">${LF ? LF.head : `<div class="lbl">The session closes</div><h2>${ok ? 'Your school endures' : 'Your school is out-argued'}</h2><div class="ver">${S.wins} of ${S.record.length} motions carried · ${Math.max(0, S.rep)} reputation left</div>`}
-    ${typeof recapHTML === 'function' ? recapHTML() : ''}${typeof tkRecapHTML === 'function' ? tkRecapHTML() : ''}<table class="rec"><tbody>${rows}</tbody></table><div class="row"><button id="bCopy" type="button">Copy the record</button><button id="bAgain" type="button">A new session</button><button id="bHome" type="button">Title</button></div></div>`;
+    ${typeof dailyFinalHTML === 'function' ? dailyFinalHTML() : ''}${typeof degFinalHTML === 'function' ? degFinalHTML(LF ? LF.ok : ok, S.lobby ? (S.lobby.players[0].alive ? 1 : S.lobby.players[0].place) : 0) : ''}${typeof recapHTML === 'function' ? recapHTML() : ''}${typeof tkRecapHTML === 'function' ? tkRecapHTML() : ''}<table class="rec"><tbody>${rows}</tbody></table><div class="row"><button id="bCopy" type="button">Copy the record</button><button id="bAgain" type="button">A new session</button><button id="bHome" type="button">Title</button></div></div>`;
   el.classList.add('show'); $('bAgain').onclick = () => { el.classList.remove('show'); newRun(); }; $('bHome').onclick = () => { el.classList.remove('show'); showTitle(); };
   $('bCopy').onclick = async () => { const txt = S.record.map((x, i) => { const m = MOTM[x.m]; return `${rn(i)}. ${m.q} — argued ${sideName(x.side)}, ${x.win ? 'carried' : 'defeated'}\n` + x.said.map(s => `   ${sideName(s[1])}: ${CHM[s[0]].short} — ${m.st[s[0]][1]}`).join('\n'); }).join('\n\n');
     try { await navigator.clipboard.writeText('AGORA · the record\n\n' + txt); toast('Copied. Cite responsibly.'); } catch (e) { toast('Copying was refused here.'); } };
+  if (typeof dailyWireShare === 'function') dailyWireShare();
   music('result', LF ? LF.ok : ok);
 }
 
 // ---------------------------------------------------------------- title
 function showTitle() {
   S.mode = 'title'; setMode(); resetFx(); B.units = []; const el = $('title'); el.classList.add('show');
-  titleShow();
+  titleShow(); if (typeof dailyTitle === 'function') dailyTitle(); if (typeof degTitle === 'function') degTitle();
   const sv = loadRun(); $('bCont').hidden = !sv; if (sv) $('bCont').textContent = sv.lobby ? `Continue · ${FORMS[sv.form] ? FORMS[sv.form].short : 'Assembly'}, round ${rn(sv.round)}` : `Continue · debate ${rn(sv.round)}`;
   music('title');
 }
@@ -290,9 +291,9 @@ function initUI() {
   { const row = $('bHow') && $('bHow').parentElement; if (row && !$('bWipe')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'bWipe'; b.className = 'quiet'; b.textContent = 'Wipe progress'; row.appendChild(b); }
     $('bWipe').onclick = () => { $('wipe').classList.add('show'); $('wpNo').focus(); };
     $('wpNo').onclick = () => $('wipe').classList.remove('show'); $('wipe').onclick = e => { if (e.target.id === 'wipe') $('wipe').classList.remove('show'); };
-    $('wpYes').onclick = () => { clearRun(); store.del('profile'); Object.assign(PROFILE, migrateProfile(null)); try { const st = store.get('settings') || {}; delete st.guided; delete st.lastForm; delete st.lastTenets; delete st.lastHard; store.set('settings', st); } catch (e) {}
+    $('wpYes').onclick = () => { clearRun(); store.del('profile'); store.del('degrees'); store.del('daily'); if (typeof degTitle === 'function') degTitle(); if (typeof dailyTitle === 'function') dailyTitle(); Object.assign(PROFILE, migrateProfile(null)); try { const st = store.get('settings') || {}; delete st.guided; delete st.lastForm; delete st.lastTenets; delete st.lastHard; store.set('settings', st); } catch (e) {}
       $('wipe').classList.remove('show'); $('bCont').hidden = true; toast('Wiped. Tabula rasa.'); }; }
-  $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
+  $('bNew').onclick = () => { unlock(); newRun(); }; if ($('bDaily')) $('bDaily').onclick = () => { unlock(); dailyStart(); }; if ($('bDeg')) $('bDeg').onclick = () => { unlock(); degShow(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');
   $('mSettings').onclick = () => openSettings(); initSettings(); initFolio();
   $('mTitle').onclick = () => { $('menu').classList.remove('show'); leaveRun(false); };

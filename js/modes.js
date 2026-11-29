@@ -24,6 +24,8 @@ const FORMS = {
     blurb: 'The classic session. Ten motions, each against the champions who held the other side. Lose all your reputation and your school is out-argued.'},
   assembly: {id: 'assembly', name: 'The Assembly of Eight', short: 'Assembly', players: 8, hp: 100, rounds: 0, xpRound: 2, tenetAt: [2, 8, 14],
     blurb: 'Eight schools draw from one pool of thinkers. Each round you face another school’s floor. Defeats cost reputation; the last school standing carries the Assembly.'},
+  daily: {id: 'daily', name: 'The Daily Dialectic', short: 'Daily', players: 1, hp: 12, rounds: 5, xpRound: 3, tenetAt: [1, 3],
+    blurb: 'Five motions and one twist, the same for everyone today. Share the result. Gloat responsibly.'},
   council: {id: 'council', name: 'The Small Council', short: 'Council', players: 4, hp: 60, rounds: 0, xpRound: 3, tenetAt: [1, 5, 10],
     blurb: 'Four schools and a shorter fuse: the Assembly for a short sitting.'},
 };
@@ -279,7 +281,7 @@ const isLobby = () => formOf().players > 1;
 const floorLimit = () => floorCap(S);
 const rn = i => { const R = ['M', 1000, 'CM', 900, 'D', 500, 'CD', 400, 'C', 100, 'XC', 90, 'L', 50, 'XL', 40, 'X', 10, 'IX', 9, 'V', 5, 'IV', 4, 'I', 1]; let n = i + 1, s = ''; for (let k = 0; k < R.length; k += 2) while (n >= R[k + 1]) { s += R[k]; n -= R[k + 1]; } return s; };
 const lastRound = () => !isLobby() && S.round >= formOf().rounds - 1;
-const roundName = () => isLobby() ? `Round ${rn(S.round)}` : `Debate ${rn(S.round)} of X`;
+const roundName = () => isLobby() ? `Round ${rn(S.round)}` : `Debate ${rn(S.round)} of ${rn(formOf().rounds - 1)}`;
 const meP = () => S.lobby && S.lobby.players[0];
 function meSync() { const L = S.lobby; if (!L) return; const p = L.players[0]; Object.assign(p, {hp: S.rep, lvl: S.lvl, xp: S.xp, gold: S.gold, army: S.army, streak: S.streak, tenets: S.tenets}); }
 function allUsed() { if (!S.lobby) return poolUsed([S.army]); meSync(); return poolUsed(S.lobby.players.filter(p => p.alive).map(p => p.army)); }

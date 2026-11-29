@@ -21,6 +21,12 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 (night) — Daily Dialectic, Honorary Degrees, barks
+
+- **Daily Dialectic** (`js/daily.js`, form `daily` in `FORMS`): five motions, 12 reputation, the same for everyone on a given local date. The seed is `hashStr('agora-daily:' + YYYY-MM-DD)`, which fixes the motion order and the rivals. The crowd draws from `dailyRng()` (seeded by round and roll count) rather than `rnd`. One twist a day from `DAILY_TWISTS`, applied in `startBattle` via `dailyApply` (`B.twist`), except Grant Season, which adds +2 obols in `startRound`. The final screen shows a Wordle-style share block (🟩🟥 grid, verdict, twist, MVP), and the best result per day is kept in `store('daily')`. The title button reads "☀ Daily Dialectic #n". #1 is 30 Nov 2026. `daily.js` is now in the headless `FILES`.
+- **Honorary Degrees** (`js/degrees.js`): 21 achievements checked after each debate (`degDebateHTML` on the result screen) and at the close (`degFinalHTML` on the recap), kept in `store('degrees')`. The title has a 🎓 button with the full transcript (`degShow`).
+- **Satire layer** (`js/barks.js`): while you shop, a stage-direction line about one of your thinkers appears every 14–26 s. These are narrator jokes, not quotes. There are also tips on the motion banner and a quip on every third new crowd.
+
 ## 2026-11-29 — Expansion school XIII: The Spectacle
 
 Seven deceased critics, prophets and products of mass media, per the design doc "The Spectacle" (Will ticked the first option for all four questions, and approved 63 Meshy credits for paintings).

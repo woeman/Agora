@@ -112,7 +112,7 @@ function applyDoctrines(team, list, tiers) {
 // ---------------------------------------------------------------- when footnotes arrive, and how the AI dresses
 // Ten Motions: after debates 1, 2, 4, 5, 7 and 8 (six components, three full footnotes). Lobbies: every third round from 2.
 const ITEM_AT_MOTIONS = [1, 2, 4, 5, 7, 8];
-const itemAt = (form, round) => form === 'motions' ? ITEM_AT_MOTIONS.includes(round) : round >= 2 && round % 3 === 2 && round <= 26;
+const itemAt = (form, round) => form === 'motions' || form === 'daily' ? ITEM_AT_MOTIONS.includes(round) : round >= 2 && round % 3 === 2 && round <= 26;
 const itemsByRound = (form, round) => { let n = 0; for (let r = 1; r <= round; r++) if (itemAt(form, r)) n++; return n; };
 function itemOffer(r) { const ids = COMP_IDS.slice(); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids.slice(0, 3); }
 // dress a floor with n components: full footnotes on the strongest thinkers, chosen for their role.

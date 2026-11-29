@@ -163,6 +163,7 @@ function figPrebuild(ids) { FG.low.push(...ids.filter(id => !FG.low.includes(id)
 async function buildFig(id, f, C) {
   // two levels of detail: the board's figures are a few hundred pixels tall, the close-up viewer's fill a card
   const det = C.det || (C === G.main ? FIG_DET.board : FIG_DET.view), key = id + '@' + det;
+  if (FG.heads && !FG.heads[id]) { f.fail = true; return; } // no sculpted head yet (The Spectacle): a painted token instead
   const im = await loadImg(`art/h/${id}.webp`); let F = FG.built[key];
   if (!F) await figSlot();
   if (!F && im) { try { const [pc, pg] = mkc(im.naturalWidth || im.width, im.naturalHeight || im.height); pg.drawImage(im, 0, 0); FG.det = det; F = FG.built[key] = figBuild(id, pg.getImageData(0, 0, pc.width, pc.height)); } catch (e) { console.warn('figurine failed', id, e); } finally { FG.det = 1; } }

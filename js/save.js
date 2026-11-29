@@ -7,7 +7,7 @@
 //   agora60-profile   knowledge that persists between sessions (v1): discovered entanglements, etc.
 // Pure functions where possible, so tools/test.js can exercise migration in Node.
 // =====================================================================
-const SAVE_KEYS = {run: 'agora60-run', settings: 'agora60-settings', profile: 'agora60-profile'};
+const SAVE_KEYS = {run: 'agora60-run', settings: 'agora60-settings', profile: 'agora60-profile', degrees: 'agora60-degrees', daily: 'agora60-daily'};
 const RUN_VERSION = 2, SETTINGS_VERSION = 2, PROFILE_VERSION = 1;
 
 // v1 runs (the original game) carry no attempt counter and no version-2 fields
