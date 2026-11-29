@@ -21,6 +21,10 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 (late night) — Classic balance after the trait change
+
+Moving champions to 1 to 3 traits left 12 Classic outliers. `CLASSIC_TUNE` (duel.js) scales argument strength and resolve in the classic form only, as `DUEL_TUNE` does for duels, so Duel results are unchanged. Nerfs: Kant (strongest), Plato, Wittgenstein, Adorno, Epictetus, Marx, Locke, Aquinas. Buffs: Heidegger, Mill, the Buddha, Berkeley, Smith, Hayek, Laozi, Spinoza. Kant needed a big cut (atk ×.72) because his ability carries him. Outliers (|Δ| > 8) are now 0 to 3, depending on the sample (seeds 7 and 11, 3000 and 8000 battles).
+
 ## 2026-11-29 (night) — Fewer words, the Waffle log, 1 to 3 traits, a sillier Socrates, wipe progress
 
 Will wanted the game simple, gamified and gently satirical about philosophy's pretension: short, punchy text everywhere, with the long words moved into a side log.

@@ -47,6 +47,13 @@ const DUEL_TUNE = {
   russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.14, hp: 1.1}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.16, hp: 1.12}, mill: {atk: 1.16, hp: 1.13},
   adorno: {atk: .94, hp: .95}, plato: {atk: .95, hp: .96}, kant: {atk: .94, hp: .95}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
 };
+// Classic balance pass (2026-11-29), after champions moved to 1 to 3 traits. Same idea as DUEL_TUNE, for the
+// classic form only; duels never read this table.
+const CLASSIC_TUNE = {
+  marx: {atk: .95, hp: .95}, locke: {atk: .94, hp: .94}, kant: {atk: .72, hp: .76}, wittgenstein: {atk: .87, hp: .87}, plato: {atk: .84, hp: .85}, adorno: {atk: .88, hp: .88}, epictetus: {atk: .93, hp: .93},
+  aquinas: {atk: .94, hp: .94}, laozi: {atk: 1.06, hp: 1.06}, spinoza: {atk: 1.06, hp: 1.06}, buddha: {atk: 1.2, hp: 1.2}, smith: {atk: 1.14, hp: 1.14}, hayek: {atk: 1.1, hp: 1.1},
+  mill: {atk: 1.2, hp: 1.2}, berkeley: {atk: 1.16, hp: 1.16}, heidegger: {atk: 1.24, hp: 1.2},
+};
 
 // ---------------------------------------------------------------- matchmaking
 const duelValid = (u, v) => v && !v.dead && !v.bench && !(v.banish > 0) && teamOf(v) !== teamOf(u);
@@ -119,7 +126,7 @@ startBattle = function (units, motion, side, seed) {
   CLASSIC.startBattle(units, motion, side, seed);
   B.duelMode = DUEL.on; B.duel = {pairs: [], dirty: true, next: 0, opened: 0};
   for (const u of units) { u.duelT = null; u.duelSince = 0; }
-  if (DUEL.on) for (const u of units) { const k = DUEL_TUNE[u.id]; if (!k || u.bench) continue; u.atk *= k.atk; u.maxHp *= k.hp; u.hp *= k.hp; u.hpLag = u.hp; }
+  for (const u of units) { const k = (DUEL.on ? DUEL_TUNE : CLASSIC_TUNE)[u.id]; if (!k || u.bench) continue; u.atk *= k.atk; u.maxHp *= k.hp; u.hp *= k.hp; u.hpLag = u.hp; }
   if (DUEL.on) { duelMatch(); if (typeof duelTiesFx === 'function') duelTiesFx(); }
 };
 battleStep = function (dt) {
