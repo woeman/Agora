@@ -21,6 +21,22 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 — Guided debate, the record, and the judges
+
+Will asked for a guided mode that explains what is happening, a side log that tells the battle as an argument in the thinkers' own words (with the battle's winner also winning the argument), and possibly judges on the sidelines.
+
+**The record** (`js/debate.js`, lines in `js/content/sayings.js`). A panel on the right on desktop, under the bench on an upright phone (last few lines, tap to open), and a short column on a sideways phone. Each side opens with its most senior thinker who really held that side. After that, a line is added for each move (`castFx`), for any dispute that swings decisively (duel `sway` of at least 0.45), and as a reply from the thinker being pressed (65% of the time). Each fall gets a concession, and the end brings a closing statement from the winning side and the judges' verdict. Because the record is written from the battle as it happens, its winner is the battle's winner. Lines are paced on real time, at most one every 1.15 s, and minor ones are dropped when they back up. The floating subtitles stand down while the record shows.
+- *Words.* A thinker speaks their position on the motion first (a paraphrase, marked ≈), then their `SAYINGS` (`'q'`: their own words in translation, shown in quotation marks with the source; `'p'`: a paraphrase), then their `idea`. No line is used twice in a debate. The narrator writes the framing ("answers", "presses", "yields"). Misattributed lines were left out, so keep rule 3 when adding to `SAYINGS`.
+- *Hooks* wrap `ko`, `castFx`, `celebrate` and `speak`. Each runs the real function first and only reads afterwards. The log draws only from `rnd`, and `tools/simcore.js` never loads the file. It ignores the in-page parity check (`B.onEnd` set).
+
+**Judges.** Three thinkers with no recorded view on the motion, from different schools, are shown as small portraits next to the HUD (centred under it on phones). Each one's ring follows the momentum (the share of each side's resolve still standing, plus a small personal bias). At the end they vote for the winner, with one dissent when the debate was close ("two to one"). Both the record and the judges can be turned off in Settings → Cinematics (`CFG.debateLog`, `CFG.judges`).
+
+**Guided debate** (`js/guide.js`, button on the title). This is a Ten Motions session with the first motion fixed to *Is pleasure the highest good?*, a fixed first crowd (`GD_SHOP`: Epictetus and Seneca of the Citadel, both Nay; Diogenes with no view; Bentham and Epicurus, both Aye) and no tenets. Socrates walks through 17 steps: the point of the game, the motion and its rule, obols and reputation, choosing a side, the crowd, Conviction, synergies, roles and the duel pairings, stars, rerolls and locking, the floor limit, levels and tenets, then the debate itself. During the debate the floor is paused (`B.hold`) to explain the cords and the judges, the record, the first move and the first fall, and finally the verdict. Some steps wait for the player (choosing a side, hiring Epictetus and then Seneca, beginning the debate). If the player begins the debate early, the remaining planning steps are skipped. The card names his lines as the game's words, not his own. The one real quotation comes from `SAYINGS`.
+
+**Also fixed:** on a sideways phone, the Schools sheet stayed open as a large panel over the board during a debate (an existing bug on main). It is now the compact strip, as on an upright phone.
+
+**Known:** `tools/browser-parity.js` reports 0/12 on main before this change too (the in-page digests are the same with and without it), so the parity drift predates this work and is worth a separate look.
+
 ## 2026-11-28 (late) — Animated 3D champions (Meshy)
 
 Will wanted real movement in duels (gestures, bows, reeling back, cheering) instead of figurines nodding forward. Each champion is now a rigged, animated 3D model made with Meshy from their splash painting. The sculpted figurine stays as the fallback for any champion without a model, and while a model loads.

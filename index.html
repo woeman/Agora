@@ -376,6 +376,7 @@ body.mob.land #banner{padding:calc(8px + var(--sat)) 14px calc(8px + var(--sab))
 body.mob.land #mstrip{right:calc(72px + var(--sar))}
 body.mob.land #dock{left:auto;top:calc(46px + var(--sat));width:calc(72px + var(--sar));height:auto;flex-direction:column;border-top:0;border-left:1px solid var(--line);padding:6px calc(6px + var(--sar)) calc(6px + var(--sab)) 6px}
 body.mob.land #shop,body.mob.land #traits,body.mob.land #side{left:auto;right:calc(72px + var(--sar));top:calc(80px + var(--sat));bottom:0;width:min(330px,44vw);border-radius:var(--r2) 0 0 0;max-height:none;overflow:auto}
+body.mob.land.m-battle #traits{left:calc(6px + var(--sal));right:auto;top:calc(46px + var(--sat));bottom:auto;width:auto;border-radius:var(--r1);overflow:visible} /* sideways in a debate: the compact strip, not the sheet */
 body.mob.land #cards{display:grid;grid-template-columns:1fr 1fr;overflow:visible}body.mob.land .card{flex:none}body.mob.land .grab{display:none}
 body.mob.land #ubar{left:calc(6px + var(--sal));right:auto;top:calc(50px + var(--sat));bottom:auto;width:min(236px,27vw);grid-template-columns:40px 1fr;padding:6px 8px;gap:6px 8px}body.mob.land #ubar img{width:40px;height:52px}body.mob.land #ubar .un{font-size:15px}body.mob.land #ubar .us{font-size:12px}body.mob.land #ubar .ab{display:none}body.mob.land #ubar .ua{flex-wrap:wrap}body.mob.land #ubar .ua button{flex:1 1 40%;min-height:38px;font-size:12px;padding:5px 4px}body.mob.land #ubar .uX{flex:0 0 38px!important} /* sideways, the unit bar sits in the empty left margin: at the bottom right it covered your own tiles and swallowed tap-to-place */body.mob.land.sh-any #ubar{display:none}
 /* ---------- tablets: the desktop composition with touch controls ---------- */
@@ -437,6 +438,7 @@ body.rm #arenacard{transition:opacity .2s}
 <script src="js/content/entanglements.js"></script>
 <script src="js/content/stages.js"></script>
 <script src="js/content/arenaglow.js"></script>
+<script src="js/content/sayings.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/render.js"></script>
 <script src="js/arenas.js"></script>
@@ -458,6 +460,8 @@ body.rm #arenacard{transition:opacity .2s}
 <script src="js/ui.js"></script>
 <script src="js/mobile.js"></script>
 <script src="js/title.js"></script>
+<script src="js/debate.js"></script>
+<script src="js/guide.js"></script>
 <script>
 {
   pfInit(); settingsLoad();
