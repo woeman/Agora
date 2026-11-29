@@ -12,6 +12,10 @@ Cinzel and Cormorant Garamond are bundled in `fonts/` (latin and latin-ext subse
 
 `audio/*.json` holds base64 instrument samples in General MIDI soundfont format, carried over from the original game. **Their source is not recorded in the original project. The owner should confirm it before any public release.**
 
+### Recorded score and effects (`audio/music`, `audio/sfx`)
+
+These were composed for the game and rendered offline by `tools/audio/` (MIDI written in Python, rendered with FluidSynth). The instrument samples come from the **MuseScore General SoundFont** (MIT, with parts CC0 and public domain: VSCO 2.1.1 strings, VCSL cymbals and the MuseScore Drumline, all CC0; Fluid R3 Mono, MIT). The impacts, whooshes, clicks and coins are synthesised in `tools/audio/sfx.py`. No samples are distributed with the game beyond these rendered mp3 files, and the MIT terms ask only that the copyright notice travel with the soundfont itself, which the game does not ship. Credit line, if wanted: "Orchestral samples: MuseScore General SoundFont (S. Christian Collins), VSCO Community Edition (Versilian Studios)".
+
 The file format and instrument names match the widely used `midi-js-soundfonts` builds, for example FluidR3_GM. FluidR3_GM is under the MIT licence, and the MusyngKite builds are under CC BY-SA 3.0. If one of these is the source, record which one here and add its attribution. The procedural score and the effects are synthesised in code.
 
 ## Art
