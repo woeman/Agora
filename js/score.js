@@ -77,7 +77,7 @@ function recMusic(state, win) {
     g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(tr.gain, t, tr.L ? .4 : .015);
     src.connect(g); g.connect(AU.music); src.start(t);
     if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, tr.L ? .45 : .12); try { old.src.stop(t + 2.5); } catch (e) {} }
-    REC.cur = {key, f: tr.f, src, g};
+    REC.cur = {key, f: tr.f, src, g, t0: t, ls: src.loopStart || 0, L: tr.L || 0}; // t0 and ls let a live layer (js/panflute.js) play in time
     src.onended = () => { if (REC.cur && REC.cur.src === src) REC.cur = null; };
   }).catch(() => { REC.fail = true; if (AU.musicRev) AU.musicRev.gain.value = .6; AU.state = ''; music(state, win); });
   return true;

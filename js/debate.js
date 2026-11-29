@@ -64,7 +64,7 @@ function dlEmit(e) {
   list.appendChild(row); while (list.children.length > DL_MAX) list.removeChild(list.firstChild);
   requestAnimationFrame(() => { row.classList.add('in'); list.scrollTop = list.scrollHeight; });
   if (e.u) { DL.last = e.u; DL.lastSide = dlTeamOf(e.u); }
-  DL.lines.push(e);
+  DL.lines.push(e); if (typeof tkHear === 'function') tkHear(e);
 }
 
 // a champion speaks: the narrator frames it as an answer, a press or a rally, depending on who spoke last and who is ahead

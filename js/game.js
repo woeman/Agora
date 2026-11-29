@@ -12,7 +12,7 @@ function newRun(opts) {
   if (!opts) { if (typeof showFormPick === 'function') { showFormPick(); return; } opts = {form: 'motions'}; }
   clearRun(); const seed = (Date.now() % 1e9) | 0; const ms = modeNewState(opts.form, seed, opts.tenets, opts.hard);
   Object.assign(S, {round: 0, gold: START_GOLD, rep: ms.rep, wins: 0, army: [], shop: [], sel: null, motions: ms.motions, side: 'A', record: [], seed, streak: 0, sideSet: false, attempt: 0, locked: false,
-    form: ms.form, lvl: ms.lvl, xp: 0, tenets: [], tenetsOn: ms.tenetsOn, offer: null, lobby: ms.lobby, freeRoll: false, items: [], iOffer: null, itemRound: -1, hard: !!opts.hard, tally: {}});
+    form: ms.form, lvl: ms.lvl, xp: 0, tenets: [], tenetsOn: ms.tenetsOn, offer: null, lobby: ms.lobby, freeRoll: false, items: [], iOffer: null, itemRound: -1, hard: !!opts.hard, tally: {}, bestLine: null});
   hideTitle(); startRound();
 }
 async function startRound() {
@@ -153,11 +153,11 @@ function simBattleSync({a, b, motion = 'god', side = 'A', seed = 1, maxT = 70, g
 }
 
 // ---------------------------------------------------------------- saves & settings
-function saveRun() { store.set('run', {v: RUN_VERSION, round: S.round, gold: S.gold, rep: S.rep, wins: S.wins, army: S.army, shop: S.shop, motions: S.motions, side: S.side, record: S.record, seed: S.seed, streak: S.streak, attempt: S.attempt || 0, lvl: S.lvl, xp: S.xp, locked: S.locked, form: S.form, tenets: S.tenets, tenetsOn: S.tenetsOn, offer: S.offer, lobby: S.lobby, freeRoll: S.freeRoll, items: S.items || [], iOffer: S.iOffer || null, itemRound: S.itemRound ?? -1, hard: !!S.hard, tally: S.tally || {}}); }
+function saveRun() { store.set('run', {v: RUN_VERSION, round: S.round, gold: S.gold, rep: S.rep, wins: S.wins, army: S.army, shop: S.shop, motions: S.motions, side: S.side, record: S.record, seed: S.seed, streak: S.streak, attempt: S.attempt || 0, lvl: S.lvl, xp: S.xp, locked: S.locked, form: S.form, tenets: S.tenets, tenetsOn: S.tenetsOn, offer: S.offer, lobby: S.lobby, freeRoll: S.freeRoll, items: S.items || [], iOffer: S.iOffer || null, itemRound: S.itemRound ?? -1, hard: !!S.hard, tally: S.tally || {}, bestLine: S.bestLine || null}); }
 function clearRun() { store.del('run'); }
 function loadRun() { const r = migrateRun(store.get('run')); return validRun(r, CHM, MOTM) ? r : null; }
 async function continueRun() { const r = loadRun(); if (!r) { newRun(); return; } Object.assign(S, {round: r.round, gold: r.gold, rep: r.rep, wins: r.wins, army: r.army, motions: r.motions, side: r.side, record: r.record || [], seed: r.seed, streak: r.streak || 0, attempt: r.attempt || 0, locked: !!r.locked, sel: null,
-    form: FORMS[r.form] ? r.form : 'motions', lvl: r.lvl || LIMIT[r.round] || START_LVL, xp: r.xp || 0, tenets: r.tenets || [], tenetsOn: !!r.tenetsOn, offer: r.offer || null, lobby: r.lobby || null, freeRoll: !!r.freeRoll, items: r.items || [], iOffer: r.iOffer || null, itemRound: r.itemRound ?? -1, hard: !!r.hard, tally: r.tally || {}, _lobbyDone: null, _aiDone: null});
+    form: FORMS[r.form] ? r.form : 'motions', lvl: r.lvl || LIMIT[r.round] || START_LVL, xp: r.xp || 0, tenets: r.tenets || [], tenetsOn: !!r.tenetsOn, offer: r.offer || null, lobby: r.lobby || null, freeRoll: !!r.freeRoll, items: r.items || [], iOffer: r.iOffer || null, itemRound: r.itemRound ?? -1, hard: !!r.hard, tally: r.tally || {}, bestLine: r.bestLine || null, _lobbyDone: null, _aiDone: null});
   // a lobby saved after its debate was heard resumes at the next round
   if (S.lobby && S.lobby.results.some(x => x.round === S.round)) { hideTitle(); meSync(); lobbyEliminate(S.lobby, S.round); S.rep = meP().hp; if (!meP().alive || aliveP(S.lobby).length <= 1) { finalScreen(); return; } S.round++; startRound(); return; }
   hideTitle(); const m = motion(); S.mode = 'intro'; await prepArena(m); buildArena(m); preloadSplash(m); S.shop = r.shop && r.shop.length ? r.shop : rollShop(); syncUnits(); layoutView(true); ui(); showBanner(m); music('shop'); }
