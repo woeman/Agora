@@ -85,7 +85,7 @@ function renderShop(m) {
     const d = CHM[id], F = FACTIONS[d.f], st = m.st[id]; const own = S.army.filter(a => a.id === id && a.star === 1).length, mineAll = S.army.filter(a => a.id === id), onFl = mineAll.filter(a => a.loc === 'board').length, onBn = mineAll.length - onFl;
     if (mineAll.length) b.classList.add('owned');
     b.style.setProperty('--fc', F.col); b.style.setProperty('--cc', COSTC[d.c]); if (S.gold < d.c) b.classList.add('poor');
-    b.innerHTML = `<div class="art"><img src="${portraitURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${mineAll.length ? `<span class="yours">Yours · ${onFl ? 'on the floor' + (onFl > 1 ? ' ×' + onFl : '') : ''}${onFl && onBn ? ', ' : ''}${onBn ? 'bench' + (onBn > 1 ? ' ×' + onBn : '') : ''}${mineAll.some(a => a.star > 1) ? ' ' + '★'.repeat(Math.max(...mineAll.map(a => a.star))) : ''}</span>` : ''}${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : 'against'}">${st[0] === S.side ? '✓ ' : ''}${sideName(st[0])}<small>${st[0] === S.side ? 'with you' : '✗ against you'}</small></span>` : `<span class="stance none">No stance</span>`}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
+    b.innerHTML = `<div class="art"><img src="${cardURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${mineAll.length ? `<span class="yours">Yours · ${onFl ? 'on the floor' + (onFl > 1 ? ' ×' + onFl : '') : ''}${onFl && onBn ? ', ' : ''}${onBn ? 'bench' + (onBn > 1 ? ' ×' + onBn : '') : ''}${mineAll.some(a => a.star > 1) ? ' ' + '★'.repeat(Math.max(...mineAll.map(a => a.star))) : ''}</span>` : ''}${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : 'against'}">${st[0] === S.side ? '✓ ' : ''}${sideName(st[0])}<small>${st[0] === S.side ? 'with you' : '✗ against you'}</small></span>` : `<span class="stance none">No stance</span>`}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
       <div class="nm">${esc(d.short)}</div><div class="tags">${emb(d.f, 16)}<span>${esc(F.name.replace('The ', ''))}</span></div><div class="tags">${roleChip(d.r)}<span>${ROLES[d.r].name}</span></div>`;
     b.onclick = () => { unlock(); buy(i); }; b.onmouseenter = () => { IN.shopHover = id; showInfo({id, star: 1, d, team: 0, shopCard: true}, true); }; b.onmouseleave = () => { IN.shopHover = null; showInfo(S.sel, true); };
     el.appendChild(b); });
@@ -234,6 +234,14 @@ function showTitle() {
   const sv = loadRun(); $('bCont').hidden = !sv; if (sv) $('bCont').textContent = sv.lobby ? `Continue · ${FORMS[sv.form] ? FORMS[sv.form].short : 'Assembly'}, round ${rn(sv.round)}` : `Continue · debate ${rn(sv.round)}`;
   music('title');
 }
+// the home button: leave the game for the title, keeping the session for later or abandoning it
+function askLeave() { if (S.mode === 'title') return; $('leave').classList.add('show'); $('lvStay').focus(); }
+function closeLeave() { $('leave').classList.remove('show'); }
+function leaveRun(abandon) {
+  closeLeave(); B.on = false; B.cut = null; PF.paused = false;
+  for (const id of ['pausev', 'result', 'banner', 'tenetPick', 'formPick', 'info', 'vs', 'cutin', 'ascend']) { const el = $(id); if (el) el.classList.remove('show', 'on'); }
+  $('subs').innerHTML = ''; if (abandon) clearRun(); showTitle();
+}
 function hideTitle() { $('title').classList.remove('show'); $('thow').hidden = true; titleHide(); }
 
 // ---------------------------------------------------------------- codex
@@ -272,7 +280,10 @@ function initUI() {
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');
   $('mSettings').onclick = () => openSettings(); initSettings(); initFolio();
-  $('mTitle').onclick = () => { $('menu').classList.remove('show'); showTitle(); };
-  $('mAbandon').onclick = () => { $('menu').classList.remove('show'); clearRun(); showTitle(); };
+  $('mTitle').onclick = () => { $('menu').classList.remove('show'); leaveRun(false); };
+  $('mAbandon').onclick = () => { $('menu').classList.remove('show'); askLeave(); };
+  $('bHome').onclick = () => { $('menu').classList.remove('show'); askLeave(); };
+  $('lvStay').onclick = closeLeave; $('lvKeep').onclick = () => leaveRun(false); $('lvQuit').onclick = () => leaveRun(true);
+  $('leave').onclick = e => { if (e.target.id === 'leave') closeLeave(); };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && e.target.id !== 'bMenu') $('menu').classList.remove('show'); });
 }

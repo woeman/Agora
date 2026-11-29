@@ -41,4 +41,5 @@ const IMG = {};
 function img(key, src) { if (IMG[key]) return IMG[key]; const p = loadImg(src).then(im => (IMG[key] = im || null, im)); IMG[key] = null; IMG['p:' + key] = p; return null; }
 async function imgAsync(key, src) { if (IMG[key]) return IMG[key]; if (IMG['p:' + key]) return IMG['p:' + key]; const p = loadImg(src); IMG['p:' + key] = p; const im = await p; IMG[key] = im; return im; }
 const portraitURL = id => assetURL(`art/p/${id}.webp`);
+const cardURL = id => assetURL(`art/c/${id}.webp`); // shop cards: a half-length crop of the splash (tools/gen-cards.py)
 const splashURL = id => assetURL(`art/s/${id}.webp`);

@@ -1,7 +1,7 @@
 {
  "format": "agora-asset-manifest",
  "version": 1,
- "generated": "2026-11-28",
+ "generated": "2026-11-29",
  "note": "status \"present\" = file exists and is used; \"planned\" = specified in docs/ART_ASSET_BRIEF.md, not yet made. The game never requests planned files unless ASSET_PROBE is on.",
  "assets": [
   {
@@ -21,6 +21,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.socrates.card",
+   "category": "champion",
+   "path": "art/c/socrates.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -78,6 +97,25 @@
   },
   {
    "status": "present",
+   "id": "champ.plato.card",
+   "category": "champion",
+   "path": "art/c/plato.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.plato.splash",
    "category": "champion",
    "path": "art/s/plato.webp",
@@ -127,6 +165,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.aristotle.card",
+   "category": "champion",
+   "path": "art/c/aristotle.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -184,6 +241,25 @@
   },
   {
    "status": "present",
+   "id": "champ.heraclitus.card",
+   "category": "champion",
+   "path": "art/c/heraclitus.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.heraclitus.splash",
    "category": "champion",
    "path": "art/s/heraclitus.webp",
@@ -233,6 +309,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.diogenes.card",
+   "category": "champion",
+   "path": "art/c/diogenes.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -290,6 +385,25 @@
   },
   {
    "status": "present",
+   "id": "champ.marcus.card",
+   "category": "champion",
+   "path": "art/c/marcus.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.marcus.splash",
    "category": "champion",
    "path": "art/s/marcus.webp",
@@ -339,6 +453,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.seneca.card",
+   "category": "champion",
+   "path": "art/c/seneca.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -396,6 +529,25 @@
   },
   {
    "status": "present",
+   "id": "champ.epictetus.card",
+   "category": "champion",
+   "path": "art/c/epictetus.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.epictetus.splash",
    "category": "champion",
    "path": "art/s/epictetus.webp",
@@ -445,6 +597,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.epicurus.card",
+   "category": "champion",
+   "path": "art/c/epicurus.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -502,6 +673,25 @@
   },
   {
    "status": "present",
+   "id": "champ.pyrrho.card",
+   "category": "champion",
+   "path": "art/c/pyrrho.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.pyrrho.splash",
    "category": "champion",
    "path": "art/s/pyrrho.webp",
@@ -551,6 +741,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.augustine.card",
+   "category": "champion",
+   "path": "art/c/augustine.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -608,6 +817,25 @@
   },
   {
    "status": "present",
+   "id": "champ.aquinas.card",
+   "category": "champion",
+   "path": "art/c/aquinas.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.aquinas.splash",
    "category": "champion",
    "path": "art/s/aquinas.webp",
@@ -657,6 +885,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.avicenna.card",
+   "category": "champion",
+   "path": "art/c/avicenna.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -714,6 +961,25 @@
   },
   {
    "status": "present",
+   "id": "champ.averroes.card",
+   "category": "champion",
+   "path": "art/c/averroes.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.averroes.splash",
    "category": "champion",
    "path": "art/s/averroes.webp",
@@ -763,6 +1029,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.ockham.card",
+   "category": "champion",
+   "path": "art/c/ockham.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -820,6 +1105,25 @@
   },
   {
    "status": "present",
+   "id": "champ.leibniz.card",
+   "category": "champion",
+   "path": "art/c/leibniz.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.leibniz.splash",
    "category": "champion",
    "path": "art/s/leibniz.webp",
@@ -869,6 +1173,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.spinoza.card",
+   "category": "champion",
+   "path": "art/c/spinoza.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -926,6 +1249,25 @@
   },
   {
    "status": "present",
+   "id": "champ.descartes.card",
+   "category": "champion",
+   "path": "art/c/descartes.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.descartes.splash",
    "category": "champion",
    "path": "art/s/descartes.webp",
@@ -975,6 +1317,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.hegel.card",
+   "category": "champion",
+   "path": "art/c/hegel.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1032,6 +1393,25 @@
   },
   {
    "status": "present",
+   "id": "champ.kant.card",
+   "category": "champion",
+   "path": "art/c/kant.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.kant.splash",
    "category": "champion",
    "path": "art/s/kant.webp",
@@ -1081,6 +1461,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.montesquieu.card",
+   "category": "champion",
+   "path": "art/c/montesquieu.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1138,6 +1537,25 @@
   },
   {
    "status": "present",
+   "id": "champ.rousseau.card",
+   "category": "champion",
+   "path": "art/c/rousseau.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.rousseau.splash",
    "category": "champion",
    "path": "art/s/rousseau.webp",
@@ -1187,6 +1605,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.locke.card",
+   "category": "champion",
+   "path": "art/c/locke.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1244,6 +1681,25 @@
   },
   {
    "status": "present",
+   "id": "champ.machiavelli.card",
+   "category": "champion",
+   "path": "art/c/machiavelli.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.machiavelli.splash",
    "category": "champion",
    "path": "art/s/machiavelli.webp",
@@ -1293,6 +1749,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.hobbes.card",
+   "category": "champion",
+   "path": "art/c/hobbes.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1350,6 +1825,25 @@
   },
   {
    "status": "present",
+   "id": "champ.berkeley.card",
+   "category": "champion",
+   "path": "art/c/berkeley.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.berkeley.splash",
    "category": "champion",
    "path": "art/s/berkeley.webp",
@@ -1399,6 +1893,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.bacon.card",
+   "category": "champion",
+   "path": "art/c/bacon.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1456,6 +1969,25 @@
   },
   {
    "status": "present",
+   "id": "champ.bentham.card",
+   "category": "champion",
+   "path": "art/c/bentham.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.bentham.splash",
    "category": "champion",
    "path": "art/s/bentham.webp",
@@ -1505,6 +2037,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.mill.card",
+   "category": "champion",
+   "path": "art/c/mill.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1562,6 +2113,25 @@
   },
   {
    "status": "present",
+   "id": "champ.hume.card",
+   "category": "champion",
+   "path": "art/c/hume.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.hume.splash",
    "category": "champion",
    "path": "art/s/hume.webp",
@@ -1611,6 +2181,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.malthus.card",
+   "category": "champion",
+   "path": "art/c/malthus.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1668,6 +2257,25 @@
   },
   {
    "status": "present",
+   "id": "champ.ricardo.card",
+   "category": "champion",
+   "path": "art/c/ricardo.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.ricardo.splash",
    "category": "champion",
    "path": "art/s/ricardo.webp",
@@ -1717,6 +2325,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.hayek.card",
+   "category": "champion",
+   "path": "art/c/hayek.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1774,6 +2401,25 @@
   },
   {
    "status": "present",
+   "id": "champ.keynes.card",
+   "category": "champion",
+   "path": "art/c/keynes.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.keynes.splash",
    "category": "champion",
    "path": "art/s/keynes.webp",
@@ -1823,6 +2469,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.smith.card",
+   "category": "champion",
+   "path": "art/c/smith.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1880,6 +2545,25 @@
   },
   {
    "status": "present",
+   "id": "champ.proudhon.card",
+   "category": "champion",
+   "path": "art/c/proudhon.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.proudhon.splash",
    "category": "champion",
    "path": "art/s/proudhon.webp",
@@ -1929,6 +2613,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.engels.card",
+   "category": "champion",
+   "path": "art/c/engels.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -1986,6 +2689,25 @@
   },
   {
    "status": "present",
+   "id": "champ.gramsci.card",
+   "category": "champion",
+   "path": "art/c/gramsci.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.gramsci.splash",
    "category": "champion",
    "path": "art/s/gramsci.webp",
@@ -2035,6 +2757,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.luxemburg.card",
+   "category": "champion",
+   "path": "art/c/luxemburg.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2092,6 +2833,25 @@
   },
   {
    "status": "present",
+   "id": "champ.marx.card",
+   "category": "champion",
+   "path": "art/c/marx.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.marx.splash",
    "category": "champion",
    "path": "art/s/marx.webp",
@@ -2141,6 +2901,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.kierkegaard.card",
+   "category": "champion",
+   "path": "art/c/kierkegaard.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2198,6 +2977,25 @@
   },
   {
    "status": "present",
+   "id": "champ.schopenhauer.card",
+   "category": "champion",
+   "path": "art/c/schopenhauer.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.schopenhauer.splash",
    "category": "champion",
    "path": "art/s/schopenhauer.webp",
@@ -2247,6 +3045,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.camus.card",
+   "category": "champion",
+   "path": "art/c/camus.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2304,6 +3121,25 @@
   },
   {
    "status": "present",
+   "id": "champ.sartre.card",
+   "category": "champion",
+   "path": "art/c/sartre.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.sartre.splash",
    "category": "champion",
    "path": "art/s/sartre.webp",
@@ -2353,6 +3189,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.nietzsche.card",
+   "category": "champion",
+   "path": "art/c/nietzsche.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2410,6 +3265,25 @@
   },
   {
    "status": "present",
+   "id": "champ.adorno.card",
+   "category": "champion",
+   "path": "art/c/adorno.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.adorno.splash",
    "category": "champion",
    "path": "art/s/adorno.webp",
@@ -2459,6 +3333,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.derrida.card",
+   "category": "champion",
+   "path": "art/c/derrida.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2516,6 +3409,25 @@
   },
   {
    "status": "present",
+   "id": "champ.beauvoir.card",
+   "category": "champion",
+   "path": "art/c/beauvoir.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.beauvoir.splash",
    "category": "champion",
    "path": "art/s/beauvoir.webp",
@@ -2565,6 +3477,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.foucault.card",
+   "category": "champion",
+   "path": "art/c/foucault.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2622,6 +3553,25 @@
   },
   {
    "status": "present",
+   "id": "champ.heidegger.card",
+   "category": "champion",
+   "path": "art/c/heidegger.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.heidegger.splash",
    "category": "champion",
    "path": "art/s/heidegger.webp",
@@ -2671,6 +3621,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.kuhn.card",
+   "category": "champion",
+   "path": "art/c/kuhn.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2728,6 +3697,25 @@
   },
   {
    "status": "present",
+   "id": "champ.popper.card",
+   "category": "champion",
+   "path": "art/c/popper.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.popper.splash",
    "category": "champion",
    "path": "art/s/popper.webp",
@@ -2777,6 +3765,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.rawls.card",
+   "category": "champion",
+   "path": "art/c/rawls.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2834,6 +3841,25 @@
   },
   {
    "status": "present",
+   "id": "champ.wittgenstein.card",
+   "category": "champion",
+   "path": "art/c/wittgenstein.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.wittgenstein.splash",
    "category": "champion",
    "path": "art/s/wittgenstein.webp",
@@ -2883,6 +3909,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.russell.card",
+   "category": "champion",
+   "path": "art/c/russell.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -2940,6 +3985,25 @@
   },
   {
    "status": "present",
+   "id": "champ.nagarjuna.card",
+   "category": "champion",
+   "path": "art/c/nagarjuna.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.nagarjuna.splash",
    "category": "champion",
    "path": "art/s/nagarjuna.webp",
@@ -2989,6 +4053,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.zhuangzi.card",
+   "category": "champion",
+   "path": "art/c/zhuangzi.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
@@ -3046,6 +4129,25 @@
   },
   {
    "status": "present",
+   "id": "champ.confucius.card",
+   "category": "champion",
+   "path": "art/c/confucius.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.confucius.splash",
    "category": "champion",
    "path": "art/s/confucius.webp",
@@ -3099,6 +4201,25 @@
   },
   {
    "status": "present",
+   "id": "champ.laozi.card",
+   "category": "champion",
+   "path": "art/c/laozi.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
+   ]
+  },
+  {
+   "status": "present",
    "id": "champ.laozi.splash",
    "category": "champion",
    "path": "art/s/laozi.webp",
@@ -3148,6 +4269,25 @@
    "actual": [
     264,
     352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.buddha.card",
+   "category": "champion",
+   "path": "art/c/buddha.webp",
+   "size": [
+    360,
+    270
+   ],
+   "aspect": "4:3",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    360,
+    270
    ]
   },
   {
