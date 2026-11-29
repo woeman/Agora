@@ -21,6 +21,11 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 — Socrates teaches Footnotes, the closing recap, quicker bows
+- **Guide:** two new steps before the roles step. One shows a doctrine (school + role) on the traits sheet; the other hands over two Ink and waits until a full Footnote is on a thinker (`guide.js`).
+- **Recap:** `endBattle` adds each debate to `S.tally` (dealt, taken, blocked, KOs, debates), saved with the run. `recapHTML()` in `tally.js` puts an MVP card ("4,210 damage, mostly sarcasm."; jokes from `RECAP_JOKE`, by thinker, then school, then role) and three awards on the final screen.
+- **Bows:** `SK_RATE.bow = 2` plays the opening bow at double speed (about 1.1 s, inside `B.hold`), and a bow is cut to idle the moment the unit steps (`u.mv`). Title duelists start already bowed, so the close framing no longer clips a bow.
+
 ## 2026-11-30 (later) — Footnotes (items), doctrines, range that matters, Rigorous
 
 Will reported that in duels a melee thinker walked past the frontline straight to its paired target, so his range-3 backliner got dived. He also asked for items, deeper synergies, suggested builds, and rivals strong enough late on that items and synergies have to be right.

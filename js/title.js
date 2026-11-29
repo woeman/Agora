@@ -99,6 +99,7 @@ function titleGL(fade) {
     const yaw = (u.side ? -1 : 1) * (TS.tall ? .9 : 1.05) + Math.sin(R.t * .5 + u.ph) * .03;
     gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .76, .7], null, 2), M4.trs(0, 0, 0, yaw, 0, 0, 1.3, .15 / .122, 1.3), {spec: .5, dis: fade});
     const fo = {spec: .24, dis: fade, glow: u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0, glowCol: [1, .82, .45], edge: hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255)};
+    if (sk && !u.sk) u.sk = {clip: 'idle', loop: true, t0: R.t - (u.ph || 0) * 3, fade: -9, lastHit: -9, talkN: Math.floor((u.ph || 0) * 7), bowed: true}; // no bow here: the close framing clipped it
     if (sk) { const mode = S.mode; S.mode = 'battle'; skPose(sk, u, R.t); S.mode = mode; skDraw(sk, skMatrix(sk, 0, .15, 0, yaw, 0, 0, 1), fo); } // an animated champion: bow, gestures, reeling back
     else {
     gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
