@@ -73,7 +73,7 @@ const TENETS = {
   companions:   {name: 'Fellowship', kind: 'combat', txt: 'Every ★★ or ★★★ champion on your floor gains 12% Conviction and attack.', k: u => u.star >= 2 ? 1.12 : 1},
   scholarch:    {name: 'The Scholarch', kind: 'combat', txt: 'Your most valuable champion on the floor gains 45% Conviction and attack.'},
 };
-// devotion to one of the twelve schools: a reason to build one you would not otherwise build
+// devotion to one of the thirteen schools: a reason to build one you would not otherwise build
 for (const f of Object.keys(FACTIONS)) TENETS['dev_' + f] = {name: 'Devotees of ' + FACTIONS[f].name.replace(/^The /, 'the '), kind: 'devotion', fac: f,
   txt: `${FACTIONS[f].name} champions gain 20% Conviction and attack and turn up twice as often in your crowd. One joins you now.`, k: u => u.d.f === f ? 1.2 : 1};
 const devotionOf = p => { const t = (p.tenets || []).find(x => x.startsWith('dev_')); return t ? TENETS[t].fac : null; };

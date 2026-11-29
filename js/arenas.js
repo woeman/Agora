@@ -28,6 +28,7 @@ const ARENAS = {
   history: {id: 'forge', name: 'The Forge of Ages', sub: 'History · Progress · Recurrence', pal: {accent: '#ff9a50', fog: '#140806'}},
   morality: {id: 'tribunal', name: 'The Tribunal of Conscience', sub: 'Duty · Value · Judgement', pal: {accent: '#fff0c8', fog: '#100e0a'}},
   self: {id: 'mirrors', name: 'The Hall of Mirrors', sub: 'Self · Soul · Illusion', pal: {accent: '#ffd890', fog: '#0c0a06'}},
+  image: {id: 'mirrors', name: 'The Hall of Simulacra', sub: 'Image · Reality · Copy', pal: {accent: '#ffb8f0', fog: '#0c0a10'}},
   desire: {id: 'wheel', name: 'The Burning Wheel', sub: 'Desire · Suffering · Will', pal: {accent: '#d0a0ff', fog: '#0c0612'}},
 };
 const arenaOf = m => ARENAS[m.id] || {id: m.id, name: m.q, sub: '', pal: {accent: m.light, fog: '#0a0810'}};

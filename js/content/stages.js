@@ -74,6 +74,13 @@ const EPITHETS = {
   confucius: ['The Master Kong', 'The Rectified Name'],
   laozi: ['The Old Master', 'The Way That Cannot Be Named'],
   buddha: ['The Awakened One', 'The Extinguished Flame'],
+  postman: ['The Unplugged Professor', 'The Last Typewriter'],
+  watts: ['The Zen Entertainer', 'The Universe, Experiencing Itself'],
+  barthes: ['The Mythologist', 'The Author, Deceased'],
+  mcluhan: ['The Oracle of the Airwaves', 'Elder of the Global Village'],
+  debord: ['The Situationist', 'The Spectacle Itself'],
+  rand: ['The Objectivist', 'A Is A'],
+  baudrillard: ['The Simulator', 'The Desert of the Real'],
 };
 const stageOf = star => STAGES[clamp((star || 1) - 1, 0, 2)];
 const epithet = (id, star) => star >= 2 && EPITHETS[id] ? EPITHETS[id][star - 2] : '';

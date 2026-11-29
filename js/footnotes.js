@@ -93,6 +93,9 @@ const DOCTRINES = [
   {id: 'encyclo',    a: 'enlightened',   b: 'scholar',    n: 'The Encyclopédie',       fx: {as: .08, dmg: .06}, txt: '+8% speed, +6% damage. Volume 1 of 28.'},
   {id: 'revelation', a: 'covenant',      b: 'visionary',  n: 'Divine Revelation',      fx: {ab: .2},            txt: 'Moves +20%. Source: trust me.'},
   {id: 'pure',       a: 'architects',    b: 'logical',    n: 'Pure Reason',            fx: {mana: 20, ab: .1},  txt: '+20 mana, moves +10%. Critiqued thrice.'},
+  {id: 'clickbait',  a: 'spectacle',     b: 'agitator',   n: 'Clickbait',              fx: {as: .15},           txt: '+15% attack speed. You won’t believe hit seven.'},
+  {id: 'thought',    a: 'spectacle',     b: 'visionary',  n: 'Thought Leadership',     fx: {ab: .2},            txt: 'Moves +20%. Now available as a podcast.'},
+  {id: 'hottake',    a: 'spectacle',     b: 'questioner', n: 'Hot Take',               fx: {hot: .2},           txt: '+20% damage for the first 5s. Then the replies come in.'},
 ];
 function doctrinesOf(tiers) { return DOCTRINES.filter(x => (tiers[x.a] || 0) >= 1 && (tiers[x.b] || 0) >= 1); }
 // doctrines one trait short: a school or role you have awake, the other present but asleep
@@ -102,7 +105,7 @@ function applyDoctrines(team, list, tiers) {
   for (const dc of on) { const f = dc.fx; if (f.obol) obol += f.obol;
     for (const u of list) { if (!hasTrait(u.d, dc.a) && !hasTrait(u.d, dc.b)) continue;
       if (f.dmg) u.entDmg = (u.entDmg || 0) + f.dmg; if (f.as) u.entAs = (u.entAs || 0) + f.as; if (f.ab) u.entAb = (u.entAb || 0) + f.ab;
-      if (f.arm) u.arm += f.arm; if (f.mana) u.mana = Math.min(u.maxMana, u.mana + f.mana); if (f.shield) { u.shield += u.maxHp * f.shield; u.shieldT = 99; } } }
+      if (f.hot) u.hotT = (u.hotT || 0) + f.hot; if (f.arm) u.arm += f.arm; if (f.mana) u.mana = Math.min(u.maxMana, u.mana + f.mana); if (f.shield) { u.shield += u.maxHp * f.shield; u.shieldT = 99; } } }
   return {on: on.map(x => x.id), obol};
 }
 

@@ -68,5 +68,12 @@ const SAYINGS = {
  confucius: [['Do not impose on others what you do not wish for yourself.', 'q', 'Analects 15.24'], ['To know what you know and to know what you do not know: that is knowledge.', 'q', 'Analects 2.17'], ['Govern by virtue, and the people gather round like stars round the pole star.', 'p']],
  laozi: [['The Tao that can be told is not the eternal Tao.', 'q', 'Tao Te Ching 1'], ['A journey of a thousand miles begins beneath one’s feet.', 'q', 'Tao Te Ching 64'], ['The soft and weak overcome the hard and strong.', 'p']],
  buddha: [['Hatred is never appeased by hatred; by non-hatred alone is hatred appeased.', 'q', 'Dhammapada 5'], ['All conditioned things are impermanent.', 'q', 'Dhammapada 277'], ['Craving is the root of suffering.', 'p']],
+ postman: [['Americans no longer talk to each other, they entertain each other.', 'q', 'Amusing Ourselves to Death'], ['Television makes every subject, even the news, into entertainment.', 'p']],
+ watts: [['The more we chase security, the more anxious we become.', 'p'], ['You are the universe experiencing itself.', 'p']],
+ barthes: [['The birth of the reader must be at the cost of the death of the Author.', 'q', 'The Death of the Author'], ['Myth transforms history into nature.', 'q', 'Mythologies']],
+ mcluhan: [['The medium is the message.', 'q', 'Understanding Media'], ['Electric media are shrinking the world into a global village.', 'p']],
+ debord: [['All that once was directly lived has become mere representation.', 'q', 'The Society of the Spectacle, 1'], ['The spectacle is not a collection of images, but a social relation among people, mediated by images.', 'q', 'The Society of the Spectacle, 4']],
+ rand: [['A is A.', 'q', 'Atlas Shrugged'], ['Rational self-interest is a virtue, and sacrifice is not.', 'p']],
+ baudrillard: [['The territory no longer precedes the map, nor survives it.', 'q', 'Simulacra and Simulation'], ['The copies have replaced the real, and nobody asked for a refund.', 'p']],
 };
 if (typeof module !== 'undefined') module.exports = {SAYINGS};

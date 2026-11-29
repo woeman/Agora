@@ -43,6 +43,8 @@ const edgeOver = (u, v) => ROLE_EDGE[u.d.r] === v.d.r;
 // drift far from their cost tier (tools/balance.js --duel). Each entry scales argument strength and
 // resolve for the duel form only; classic combat never reads this table.
 const DUEL_TUNE = {
+  // The Spectacle (expansion, 29 Nov 2026), from 3000-battle duel runs
+  baudrillard: {atk: 1.18, hp: 1.2}, rand: {atk: 1.06, hp: 1.06}, barthes: {atk: .9, hp: .92}, watts: {atk: .92, hp: .93}, postman: {atk: 1.04, hp: 1.04},
   wittgenstein: {atk: .92, hp: .94}, marx: {atk: .88, hp: .9}, aquinas: {atk: .89, hp: .9}, locke: {atk: .95, hp: .95}, rousseau: {atk: .88, hp: .9},
   russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.32, hp: 1.22}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.22, hp: 1.16}, mill: {atk: 1.22, hp: 1.16},
   adorno: {atk: .85, hp: .88}, plato: {atk: .87, hp: .9}, kant: {atk: .88, hp: .9}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
@@ -109,7 +111,7 @@ function duelOpen(a, b) { if (typeof duelOpenFx === 'function') duelOpenFx(a, b)
 
 // ---------------------------------------------------------------- the exchange
 function argue(u, t) {
-  u.mana = Math.min(u.maxMana, u.mana + (u.mananull > 0 ? 0 : 10 * (B.rule === 'desire' ? 2 : 1))); u.exp = (u.exp || 0) + 1;
+  u.mana = Math.min(u.maxMana, u.mana + (u.mananull > 0 ? 0 : 10 * (B.rule === 'desire' ? 2 : 1) * (u.mslow > 0 ? .6 : 1))); u.exp = (u.exp || 0) + 1;
   const first = !u.firstHit; u.firstHit = true;
   const p = mutual(u, t) ? pairOf(u, t) : null;
   let mul = 1;

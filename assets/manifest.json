@@ -4326,6 +4326,482 @@
   },
   {
    "status": "present",
+   "id": "champ.postman.portrait",
+   "category": "champion",
+   "path": "art/p/postman.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.postman.card",
+   "category": "champion",
+   "path": "art/c/postman.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.postman.splash",
+   "category": "champion",
+   "path": "art/s/postman.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.postman.head",
+   "category": "champion",
+   "path": "art/h/postman.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
+   "id": "champ.watts.portrait",
+   "category": "champion",
+   "path": "art/p/watts.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.watts.card",
+   "category": "champion",
+   "path": "art/c/watts.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.watts.splash",
+   "category": "champion",
+   "path": "art/s/watts.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.watts.head",
+   "category": "champion",
+   "path": "art/h/watts.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
+   "id": "champ.barthes.portrait",
+   "category": "champion",
+   "path": "art/p/barthes.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.barthes.card",
+   "category": "champion",
+   "path": "art/c/barthes.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.barthes.splash",
+   "category": "champion",
+   "path": "art/s/barthes.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.barthes.head",
+   "category": "champion",
+   "path": "art/h/barthes.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
+   "id": "champ.mcluhan.portrait",
+   "category": "champion",
+   "path": "art/p/mcluhan.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.mcluhan.card",
+   "category": "champion",
+   "path": "art/c/mcluhan.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.mcluhan.splash",
+   "category": "champion",
+   "path": "art/s/mcluhan.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.mcluhan.head",
+   "category": "champion",
+   "path": "art/h/mcluhan.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
+   "id": "champ.debord.portrait",
+   "category": "champion",
+   "path": "art/p/debord.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.debord.card",
+   "category": "champion",
+   "path": "art/c/debord.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.debord.splash",
+   "category": "champion",
+   "path": "art/s/debord.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.debord.head",
+   "category": "champion",
+   "path": "art/h/debord.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
+   "id": "champ.rand.portrait",
+   "category": "champion",
+   "path": "art/p/rand.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.rand.card",
+   "category": "champion",
+   "path": "art/c/rand.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.rand.splash",
+   "category": "champion",
+   "path": "art/s/rand.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.rand.head",
+   "category": "champion",
+   "path": "art/h/rand.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
+   "id": "champ.baudrillard.portrait",
+   "category": "champion",
+   "path": "art/p/baudrillard.webp",
+   "size": [
+    264,
+    352
+   ],
+   "aspect": "3:4",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards, unit card, subtitles, codex grid",
+   "priority": "existing",
+   "actual": [
+    264,
+    352
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.baudrillard.card",
+   "category": "champion",
+   "path": "art/c/baudrillard.webp",
+   "size": [
+    320,
+    320
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": false,
+   "use": "Shop cards (half-length crop of the splash, tools/gen-cards.py)",
+   "priority": "existing",
+   "actual": [
+    320,
+    320
+   ]
+  },
+  {
+   "status": "present",
+   "id": "champ.baudrillard.splash",
+   "category": "champion",
+   "path": "art/s/baudrillard.webp",
+   "size": "varies (about 1000-1440 px wide)",
+   "format": "webp",
+   "alpha": false,
+   "use": "Cut-ins, Codex, Folio; focal point in ART_META",
+   "priority": "existing",
+   "actual": [
+    1440,
+    1080
+   ]
+  },
+  {
+   "status": "planned",
+   "id": "champ.baudrillard.head",
+   "category": "champion",
+   "path": "art/h/baudrillard.webp",
+   "size": [
+    384,
+    384
+   ],
+   "aspect": "1:1",
+   "format": "webp",
+   "alpha": true,
+   "use": "Texture for the WebGL figurine head (heads.json holds the UV fit)",
+   "priority": "existing"
+  },
+  {
+   "status": "present",
    "id": "champ.socrates.model",
    "category": "champion",
    "path": "art/m/socrates.agm",
@@ -8801,6 +9277,251 @@
   },
   {
    "status": "planned",
+   "id": "champ.postman.full",
+   "category": "champion",
+   "path": "assets/champions/postman/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.postman.ascended",
+   "category": "champion",
+   "path": "assets/champions/postman/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.watts.full",
+   "category": "champion",
+   "path": "assets/champions/watts/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.watts.ascended",
+   "category": "champion",
+   "path": "assets/champions/watts/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.barthes.full",
+   "category": "champion",
+   "path": "assets/champions/barthes/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.barthes.ascended",
+   "category": "champion",
+   "path": "assets/champions/barthes/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.mcluhan.full",
+   "category": "champion",
+   "path": "assets/champions/mcluhan/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.mcluhan.ascended",
+   "category": "champion",
+   "path": "assets/champions/mcluhan/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.debord.full",
+   "category": "champion",
+   "path": "assets/champions/debord/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.debord.ascended",
+   "category": "champion",
+   "path": "assets/champions/debord/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.rand.full",
+   "category": "champion",
+   "path": "assets/champions/rand/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.rand.ascended",
+   "category": "champion",
+   "path": "assets/champions/rand/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.baudrillard.full",
+   "category": "champion",
+   "path": "assets/champions/baudrillard/full.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "Full figure, standing, three-quarter view, feet at 94% height, head top at 6%",
+   "camera": "Eye level, 35mm equivalent",
+   "use": "Folio left panel (Mortal/Enlightened stage)",
+   "fallback": "Splash art",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "champ.baudrillard.ascended",
+   "category": "champion",
+   "path": "assets/champions/baudrillard/ascended.webp",
+   "size": [
+    1024,
+    1536
+   ],
+   "aspect": "2:3",
+   "format": "webp",
+   "alpha": true,
+   "composition": "The idea mythologised: same silhouette as full.webp, transfigured (see brief). Halo centre at 18% height.",
+   "use": "Folio at Ascendant stage, 3-star ascension card",
+   "fallback": "Splash art with gold grade",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
    "id": "faction.hellenic.crest",
    "category": "faction",
    "path": "assets/factions/hellenic/crest.svg",
@@ -9172,6 +9893,38 @@
    "id": "faction.eastern.banner",
    "category": "faction",
    "path": "assets/factions/eastern/banner.webp",
+   "size": [
+    512,
+    1280
+   ],
+   "aspect": "2:5",
+   "format": "webp",
+   "alpha": true,
+   "use": "Hanging banners in arenas",
+   "fallback": "Procedural banner (bannerTex)",
+   "priority": "P3"
+  },
+  {
+   "status": "planned",
+   "id": "faction.spectacle.crest",
+   "category": "faction",
+   "path": "assets/factions/spectacle/crest.svg",
+   "size": [
+    256,
+    256
+   ],
+   "aspect": "1:1",
+   "format": "svg",
+   "alpha": true,
+   "use": "Traits panel, Folio, faction screens",
+   "fallback": "Procedural emblem (emb())",
+   "priority": "P2"
+  },
+  {
+   "status": "planned",
+   "id": "faction.spectacle.banner",
+   "category": "faction",
+   "path": "assets/factions/spectacle/banner.webp",
    "size": [
     512,
     1280

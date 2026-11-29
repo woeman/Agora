@@ -47,6 +47,9 @@ const TAKEAWAY = {
   desire: [['Schopenhauer', 'Nietzsche', 'The will is a hunger that never ends, and the overman sets a banquet anyway, for the pleasure of the hunger.'],
     ['Buddha', 'Epicurus', 'Want less, and the world becomes enough; want nothing, and you may finally enjoy a fig.'],
     ['Spinoza', 'Laozi', 'Desire is the essence of a man, and the Way is the space inside the cup that makes the desire worth pouring.']],
+  image: [['Plato', 'Baudrillard', 'We fled the cave to find the sun, and found it was a lamp, and stayed for the lamp, because the lamp had better lighting.'],
+    ['McLuhan', 'Laozi', 'The vessel shapes the water, and the screen shapes the watcher; empty the cup, and the message has nowhere left to sit.'],
+    ['Debord', 'Rand', 'What was lived became a picture, and the picture asked to be paid; someone always owns the frame.']]
 };
 function takeaway(m, seed) {
   const L = TAKEAWAY[m.id]; if (!L) return null;

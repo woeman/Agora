@@ -61,7 +61,9 @@ function startBattle(units, motion, side, seed = 1) {
   SIMRNG.seed(seed); for (const u of units) { if (!u.bench) { u.x = cellX(u.c); u.z = cellZ(u.r); u.mv = null; } }
   Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}, blk: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
   for (const team of [0, 1]) TT[team] = teamTiers(alive(team));
+  B.hype = [0, 0]; B.viral = [false, false]; B.lastCast = [null, null];
   for (const u of alive()) {
+    if (u.id === 'rand') u.noAid = true; // refuses all help, on principle
     const st = motion.st[u.id]; const mySide = u.team === 0 ? side : (side === 'A' ? 'N' : 'A');
     u.side = st ? st[0] : null; u.conv = !!(st && st[0] === mySide);
     if (u.conv) { u.maxHp *= 1.2; u.hp = u.maxHp; u.mana += 20; }
@@ -71,6 +73,7 @@ function startBattle(units, motion, side, seed = 1) {
     const lo = fac(u, 'logical'); if (lo) u.mana += lo >= 2 ? u.maxMana : 40;
     const ar = fac(u, 'architects'); if (ar >= 2) u.maxMana = Math.max(30, u.maxMana - 20);
     if (B.rule === 'self') u.mana = u.maxMana - srr(0, 18);
+    if (B.rule === 'image') { u.shield += u.maxHp * .15; u.shieldT = 99; }
     u.mana = Math.min(u.mana, u.maxMana); u.hpLag = u.hp; u.cd = .25 + srnd() * .55;
   }
   // footnotes, then doctrines (js/footnotes.js), before the alliances
@@ -112,6 +115,8 @@ function dmgMul(src, kind) {
   if (src.entDmg) m += src.entDmg; if (src.itDmg) m += src.itDmg;
   if (src.crownF) m += src.crownF >= 2 ? .6 : .3; if (src.crownM) m += .3;
   if ((T.hellenic || 0) >= 2) m += .15;
+  const sp = fac(src, 'spectacle'); if (sp && B.hype) m += .03 * B.hype[src.team];
+  if (src.hotT && B.t < 5) m += src.hotT;
   const ab = fac(src, 'abyss'); if (ab) m += (ab >= 2 ? 1 : .5) * (1 - src.hp / src.maxHp);
   if (fac(src, 'invisible') >= 2) m += Math.min(.4, (S.gold || 0) * .01);
   if (kind === 'atk') { const sc = rol(src, 'scholar'); if (sc) m += [0, .15, .3, .5][sc]; }
@@ -126,6 +131,7 @@ function takenMul(v) {
   const ea = fac(v, 'eastern'); if (ea) m *= ea >= 2 ? .65 : .8;
   if (tier(v.team, 'eastern') >= 2 && !ea && alive(v.team).some(x => x !== v && x.d.f === 'eastern' && cheb(x, v) <= 1)) m *= .9;
   if (v.itDR) m *= 1 - v.itDR;
+  if (fac(v, 'spectacle') >= 3 && B.hype) m *= 1 - .02 * B.hype[v.team];
   if (has(v, 'epoche')) m = 0; return Math.max(0, m);
 }
 function damage(src, tgt, amt, kind = 'ab', o = {}) {
@@ -136,7 +142,7 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (src && kind === 'atk') { let miss = 0; if (src.blind > 0 || src.dream > 0) miss = .5; if (B.rule === 'certainty') miss = 1 - (1 - miss) * .8;
     if (srnd() < miss) { num(tx, ty, tz, src.dream > 0 ? 'dreaming' : B.rule === 'certainty' && !src.blind ? 'doubt' : 'miss', '#b8b0c8', {size: .75}); glyphs(tx, ty, tz, ['?'], '#c8c0ff', 1); return 0; } }
   let crit = false; if (src && kind === 'atk') { const cc = .15 + (fac(src, 'logical') >= 2 ? .2 : 0) + (src.itCrit || 0); if (srnd() < cc) { amt *= 1.5; crit = true; } }
-  let arm = effArm(tgt); if (src && kind === 'ab' && fac(src, 'deconstructors') >= 2) arm = 0;
+  let arm = effArm(tgt); if (src && kind === 'ab' && fac(src, 'deconstructors') >= 2) arm = 0; if (o.pierce) arm = 0;
   let d = (kind === 'true' || kind === 'reflect') ? amt : amt * 100 / (100 + arm);
   d *= takenMul(tgt); if (d <= 0) { if (has(tgt, 'epoche')) num(tx, ty, tz, 'suspended', '#c8b6ff', {size: .7}); return 0; }
   // spontaneous order: the network shares the blow
@@ -147,7 +153,8 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (tgt.undying > 0) toHp = Math.min(toHp, Math.max(0, tgt.hp - 1));
   tgt.hp -= toHp; const total = d;
   // mana from being struck
-  if (!(tgt.mananull > 0)) tgt.mana = Math.min(tgt.maxMana, tgt.mana + total / tgt.maxHp * 42 * (B.rule === 'desire' ? 2 : 1));
+  if (!(tgt.mananull > 0)) tgt.mana = Math.min(tgt.maxMana, tgt.mana + total / tgt.maxHp * 42 * (B.rule === 'desire' ? 2 : 1) * (tgt.mslow > 0 ? .6 : 1));
+  if (tgt.scene > 0 && total > 0) hypeAdd(tgt.team, 1);
   if (B.rule === 'reason') tgt.trial = Math.min(15, (tgt.trial || 0) + 1);
   // reactions
   if (!o.quiet) { tgt.flash = Math.max(tgt.flash, kind === 'atk' ? .7 : 1); if (d > tgt.maxHp * .1) tgt.sq = Math.min(1, (tgt.sq || 0) + d / tgt.maxHp * 2.2); if (src) { const dx = tgt.x - src.x, dz = tgt.z - src.z, l = Math.hypot(dx, dz) || 1; tgt.rec = 1; tgt.rx = dx / l; tgt.rz = dz / l; }
@@ -164,9 +171,9 @@ function damage(src, tgt, amt, kind = 'ab', o = {}) {
   if (tgt.hp <= 0.5 && !(tgt.undying > 0)) ko(tgt, src);
   return total;
 }
-function heal(u, amt, quiet) { if (u.dead || amt <= 0) return; if (B.rule === 'god') amt *= 1.5; const before = u.hp; u.hp = Math.min(u.maxHp, u.hp + amt); const got = u.hp - before; if (B.rep) B.rep.healed[u.uid] = (B.rep.healed[u.uid] || 0) + got; if (G.ok && got > u.maxHp * .08) light(u.x, 1, u.z + .3, '#8affa0', .9, 1.6, .5, {follow: u});
+function heal(u, amt, quiet) { if (u.dead || amt <= 0 || u.noAid) return; if (B.rule === 'god') amt *= 1.5; const before = u.hp; u.hp = Math.min(u.maxHp, u.hp + amt); const got = u.hp - before; if (B.rep) B.rep.healed[u.uid] = (B.rep.healed[u.uid] || 0) + got; if (G.ok && got > u.maxHp * .08) light(u.x, 1, u.z + .3, '#8affa0', .9, 1.6, .5, {follow: u});
   if (!quiet || got > 30) { const [x, y, z] = wpos(u, .5); for (let i = 0; i < 5; i++) part({x: x + srr(-.25, .25), y: y + srr(-.3, .3), z, vy: srr(.8, 1.5), life: srr(.6, 1), col: '#a8ffb0', k: 'glow', s: srr(.05, .09)}); if (got >= 40 && !quiet) num(x, y + .2, z, '+' + Math.round(got), '#9cf5a4', {size: .72}); } }
-function shieldU(u, amt, t = 99) { if (u.dead) return; if (B.rule === 'god') amt *= 1.5; u.shield += amt; u.shieldT = Math.max(u.shieldT, t); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .7, col: '#cfe6ff', life: .45}); if (G.ok) light(u.x, 1, u.z + .3, '#bcd8ff', .8, 1.6, .5, {follow: u}); }
+function shieldU(u, amt, t = 99) { if (u.dead || u.noAid) return; if (B.rule === 'god') amt *= 1.5; u.shield += amt; u.shieldT = Math.max(u.shieldT, t); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .7, col: '#cfe6ff', life: .45}); if (G.ok) light(u.x, 1, u.z + .3, '#bcd8ff', .8, 1.6, .5, {follow: u}); }
 function ko(u, src) {
   if (u.dead) return; u.dead = true; u.hp = 0; if (src && B.rep) B.rep.kos[src.uid] = (B.rep.kos[src.uid] || 0) + 1; if (B.rep) (B.rep.died || (B.rep.died = {}))[u.uid] = B.t; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
   if (figReady(u.id)) { u.dieT = 0; const col = FACTIONS[u.d.f].col; gfx({k: 'soul', x: u.x, y: (u.fy || 0) + .2, z: u.z, col: lighten(col, .3), r: .26, h: 1.5, life: 1.3, spin: 5}); gfx({k: 'wave', x: u.x, y: u.fy || 0, z: u.z, col, r: 1.5, life: .7}); const [x0, y0, z0] = wpos(u, .7); debris(x0, y0, z0, col, 10, 2.6, {glow: .8}); burst(x0, y0, z0, col, 22, 3); sparks(x0, y0, z0, '#ffffff', 10, 5); light(x0, y0, z0, col, 2.4, 3.2, .6); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 1.4, col, life: .6, w: .08}); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .9, w: .35}); }
@@ -211,7 +218,7 @@ function battleStep(dt) {
   for (const u of B.units) {
     if (u.dead || u.bench) continue;
     stepBuffs(u, dt);
-    for (const k of ['stun', 'blind', 'slow', 'silence', 'root', 'dream', 'empty', 'mananull', 'ccImm']) if (u[k] > 0) u[k] -= dt;
+    for (const k of ['stun', 'blind', 'slow', 'silence', 'root', 'dream', 'empty', 'mananull', 'ccImm', 'mslow', 'scene']) if (u[k] > 0) u[k] -= dt;
     if (u.charm > 0) { u.charm -= dt; if (u.charm <= 0) u.target = null; }
     if (u.banish > 0) { u.banish -= dt; if (u.banish <= 0 && u.onReturn) { const f = u.onReturn; u.onReturn = null; f(); } continue; }
     if (u.taunt) { u.taunt.t -= dt; if (u.taunt.t <= 0) u.taunt = null; }
@@ -252,7 +259,7 @@ function celebrate(team) { later(.25, () => { for (const u of alive(team)) { u.l
 function stopT(t) { B.hitstop = Math.max(B.hitstop || 0, t); }
 function attack(u, t) {
   const melee = u.rng <= 1; u.lunge = 1; const dx = t.x - u.x, dz = t.z - u.z, l = Math.hypot(dx, dz) || 1; u.lx = dx / l; u.lz = dz / l;
-  u.mana = Math.min(u.maxMana, u.mana + (u.mananull > 0 ? 0 : 10 * (B.rule === 'desire' ? 2 : 1))); u.exp = (u.exp || 0) + 1;
+  u.mana = Math.min(u.maxMana, u.mana + (u.mananull > 0 ? 0 : 10 * (B.rule === 'desire' ? 2 : 1) * (u.mslow > 0 ? .6 : 1))); u.exp = (u.exp || 0) + 1;
   const dmg = u.atk; const col = FACTIONS[u.d.f].col;
   const first = !u.firstHit; u.firstHit = true;
   const onHit = () => { if (t.dead) return; const dealt = damage(u, t, dmg, 'atk');
@@ -271,6 +278,9 @@ function abPower(u) { let s = ABMUL[u.star - 1]; const v = rol(u, 'visionary'); 
 function doCast(u, forced, quick) {
   if (!ABIL[u.id]) return; const t = (u.target && !u.target.dead && teamOf(u.target) !== teamOf(u)) ? u.target : nearestTo(u, enemiesOf(u));
   if (!forced) u.mana = 0; u.castT = .5; u.casts++;
+  if (B.hype) { B.lastCast[u.team] = u.id; hypeAdd(0, 1); hypeAdd(1, 1); }
+  // the death of the author: a muted move is spent and means nothing
+  if (u.muted) { u.muted = false; const [mx, my, mz] = wpos(u, 1.75); fxAdd({k: 'text', x: mx, y: my, z: mz, txt: 'means nothing', col: '#b8b0c8', life: 1.2, small: true}); return; }
   if (B.rule === 'desire' && !u.dead) damage(null, u, u.maxHp * .08, 'true', {quiet: true});
   if (fac(u, 'hellenic')) for (const v of alliesOf(u)) if (v !== u && v.d.f === 'hellenic') v.mana = Math.min(v.maxMana, v.mana + 25);
   if (u.entAl) for (const v of alliesOf(u)) { if (v === u) continue; const a = sharedAlliance(u, v, 'teach'); if (a) v.mana = Math.min(v.maxMana, v.mana + a.fx.teach); }
@@ -280,6 +290,15 @@ function doCast(u, forced, quick) {
   const [x, y, z] = wpos(u, 1.75); if (!forced) fxAdd({k: 'text', x, y, z, txt: u.d.ab, col: lighten(FACTIONS[u.d.f].col, .3), life: 1.1, small: true});
   if (!quick && typeof wantCut === 'function' && wantCut(u)) { B.cut = {t: 1.05, fn: fire}; cutin(u); } else fire();
 }
+// THE SPECTACLE: Hype is shared by the school, built by every move anyone casts (and every hit on Debord mid-scene)
+function hypeAdd(team, n) { const sp = tier(team, 'spectacle'); if (!sp || !B.hype) return; const cap = sp >= 2 ? 15 : 10;
+  const was = B.hype[team]; B.hype[team] = Math.min(cap, was + n); if (B.hype[team] === was) return;
+  if (sp >= 2 && !B.viral[team] && B.hype[team] >= (sp >= 3 ? 6 : 10)) { B.viral[team] = true; later(.2, () => goViral(team)); } }
+function goViral(team) { const rid = B.lastCast[1 - team]; if (!rid || !ABIL[rid] || B.over) return;
+  const c = alive(team).filter(u => u.d.f === 'spectacle').sort((a, b) => b.d.c * 3 ** (b.star - 1) - a.d.c * 3 ** (a.star - 1) || a.uid - b.uid)[0]; if (!c) return;
+  const t = nearestTo(c, enemiesOf(c)); if (!t) return; const [x, y, z] = wpos(c, 1.9);
+  fxAdd({k: 'text', x, y, z, txt: 'goes viral: ' + CHM[rid].ab, col: '#b4ff4a', life: 1.6}); ringAt(c, '#b4ff4a', 1.4, .7); castFx(c);
+  try { ABIL[rid](c, t, abPower(c)); } catch (e) { console.error('viral', rid, e); } }
 function castFx(u) { const col = FACTIONS[u.d.f].col; fxAdd({k: 'circle', x: u.x, z: u.z, h: u.fy || 0, r: .62, col, life: .8, n: 5, step: 2, spin: 2}); const [x, y, z] = wpos(u, .6);
   for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; part({x: x + Math.cos(a) * .4, y: y - .5, z: z + Math.sin(a) * .4, vy: srr(1.5, 2.8), life: srr(.4, .7), col, k: 'spark', s: .025, drag: 1}); }
   part({x, y: y + .2, z, life: .35, col, k: 'flare', s: .9}); sfx('cast', u.d.f); arenaEvent('cast', {u});
