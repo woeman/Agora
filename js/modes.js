@@ -312,7 +312,7 @@ function modeRoundStart() {
 function buyXp() {
   if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.lvl >= MAXLVL) { toast('Your school is at the highest level.'); sfx('wrong'); return; }
   const c = xpCost(S); if (S.gold < c) { toast(`Study costs ${c} obols.`); sfx('wrong'); return; }
-  S.gold -= c; const up = addXp(S, XP_GAIN); sfx(up ? 'combine' : 'coin'); hapt(up ? 'upgrade' : 'tick');
+  S.gold -= c; const up = addXp(S, XP_GAIN); sfx(up ? 'levelup' : 'coin'); hapt(up ? 'upgrade' : 'tick');
   if (up) toast(`Level ${S.lvl}: ${floorLimit()} may take the floor, and the crowd draws costlier thinkers.`);
   ui(); saveRun();
 }

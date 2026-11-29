@@ -8,7 +8,7 @@ function unlock(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();retur
  AU.rev=a.createConvolver();AU.rev.buffer=impulse(3.6,2.6);AU.revOut=a.createGain();AU.revOut.gain.value=.55;AU.rev.connect(AU.revOut);AU.revOut.connect(AU.master);
  AU.music=a.createGain();AU.music.gain.value=CFG.music;AU.music.connect(AU.master);AU.musicRev=a.createGain();AU.musicRev.gain.value=.6;AU.music.connect(AU.musicRev);AU.musicRev.connect(AU.rev);
  AU.fx=a.createGain();AU.fx.gain.value=CFG.sfx;AU.fx.connect(AU.master);AU.fxRev=a.createGain();AU.fxRev.gain.value=.3;AU.fx.connect(AU.fxRev);AU.fxRev.connect(AU.rev);
- loadSamples();ambience();if(AU.pending){music(...AU.pending);AU.pending=null;}}
+ loadSamples();if(typeof recInit==='function')recInit();ambience();if(AU.pending){music(...AU.pending);AU.pending=null;}}
 function impulse(sec,decay){const a=AU.ctx,len=Math.floor(a.sampleRate*sec),b=a.createBuffer(2,len,a.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++){const t=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-t,decay)*(t<.01?t/.01:1);}}return b;}
 async function loadSamples(){if(AU.loading)return;AU.loading=true;
  const order=['taiko_drum','timpani','choir_aahs','string_ensemble_1','orchestral_harp','koto','french_horn','tubular_bells','contrabass','cello','shakuhachi'];
@@ -36,7 +36,7 @@ function tone(freq,when,dur,vol,type='sine',slide=0,bus){const a=AU.ctx;if(!a)re
  g.gain.setValueAtTime(vol,when);g.gain.exponentialRampToValueAtTime(.0008,when+dur);o.connect(g);g.connect(bus||AU.fx);o.start(when);o.stop(when+dur+.02);}
 // ---------------------------------------------------------------- sfx
 let lastSfx={};
-function sfx(n,trad){if(!S.sound||!AU.ctx)return;const a=AU.ctx,t=a.currentTime;if(lastSfx[n]&&t-lastSfx[n]<.04)return;lastSfx[n]=t;const F={bus:AU.fx};
+function sfx(n,trad){if(!S.sound||!AU.ctx)return;const a=AU.ctx,t=a.currentTime;if(lastSfx[n]&&t-lastSfx[n]<.04)return;lastSfx[n]=t;if(typeof recSfx==='function'&&recSfx(n))return;const F={bus:AU.fx};
  const pent=[0,2,4,7,9],dor=[0,2,3,5,7,9,10];
  switch(n){
   case 'hit':noiseHit(t,.09,.35,1800,'bandpass',.8);tone(140,t,.08,.25,'sine',.5);break;
@@ -94,6 +94,7 @@ function sfx(n,trad){if(!S.sound||!AU.ctx)return;const a=AU.ctx,t=a.currentTime;
   case 'coin':tone(1600,t,.08,.1,'square');tone(2400,t+.06,.12,.08,'square');break;
   case 'buy':note(trad==='chinese'?'koto':'orchestral_harp',67,t,.3,.3,F);noiseHit(t,.06,.1,3000,'highpass');break;
   case 'combine':note('tubular_bells',74,t,.8,.4,F);note('choir_aahs',62,t,.9,.35,Object.assign({att:.05,rel:.8},F));break;
+  case 'levelup':note('tubular_bells',74,t,.8,.4,F);note('choir_aahs',62,t,.9,.35,Object.assign({att:.05,rel:.8},F));break;
   case 'place':noiseHit(t,.05,.2,500,'bandpass',2);break;
   case 'shuffle':for(let i=0;i<3;i++)noiseHit(t+i*.05,.05,.12,3000,'highpass');break;
   case 'right':note('orchestral_harp',72,t,.3,.3,F);note('orchestral_harp',79,t+.08,.5,.3,F);break;
@@ -103,6 +104,7 @@ function sfx(n,trad){if(!S.sound||!AU.ctx)return;const a=AU.ctx,t=a.currentTime;
 const MODES={greek:[0,2,3,5,7,9,10],chinese:[0,2,4,7,9]};
 const PROG={greek:[[0,3,7],[-4,0,3],[-7,-4,0],[-2,2,5]],chinese:[[0,4,7],[-3,0,4],[-5,-1,2],[2,5,9]]};
 function music(state,win){if(!AU.ctx){AU.pending=[state,win];return;}if(state===AU.state&&state!=='result')return;AU.state=state;AU.win=win;
+ if(typeof recMusic==='function'&&recMusic(state,win))return;
  if(!AU.mus){AU.mus={next:AU.ctx.currentTime+.1,step:0,bar:0};setInterval(schedule,50);}
  const m=AU.mus;m.step=0;m.bar=0;m.next=AU.ctx.currentTime+.08;m.startBar=true;
  if(state==='result'){const t=AU.ctx.currentTime+.05,F={bus:AU.music};const root=50;
@@ -136,7 +138,7 @@ function schedule(){const a=AU.ctx,m=AU.mus;if(!a||!m||!S.sound)return;const st=
   }
   m.step++;m.next+=spb;}}
 function setLayers(){const T=TT[0].tiers||{},L={};for(const k in T){if(!T[k])continue;if(FACTIONS[k]){if(k==='eastern')L.chinese=1;else L.greek=1;if(k==='citadel')L.stoic=1;}if(k==='visionary')L.mystic=1;if(k==='logical'||k==='scholar')L.physicist=1;}AU.layers=L;}
-function duck(t){if(!AU.ctx)return;const g=AU.music.gain,n=AU.ctx.currentTime;g.cancelScheduledValues(n);g.setTargetAtTime(.12,n,.05);g.setTargetAtTime(.55,n+t,.4);}
+function duck(t){if(!AU.ctx)return;const g=AU.music.gain,n=AU.ctx.currentTime;g.cancelScheduledValues(n);g.setTargetAtTime(CFG.music*.25,n,.05);g.setTargetAtTime(CFG.music,n+t,.4);}
 
 // ambience: a crowd murmur bed and, after dark, brazier crackle
 function ambience(){const a=AU.ctx;if(!a||AU.amb)return;const len=a.sampleRate*4,b=a.createBuffer(2,len,a.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let v=0;for(let i=0;i<len;i++){v=v*.985+(Math.random()*2-1)*.04;d[i]=v;}}

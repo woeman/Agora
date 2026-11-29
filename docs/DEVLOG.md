@@ -21,6 +21,16 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 — A new score and new sound effects
+
+Will found the music and effects "a bit lame". Suno's downloads are capped on his plan this month, so the score is composed in code and rendered offline instead (`tools/audio/`, see its header). The live synthesised score in `js/audio.js` stays as the fallback.
+
+- **Cues** (`audio/music`): *Overture of Self-Importance* (title, a pompous D-major march; the oboe trills smugly and the bassoon scurries back to its seat), *The Footnote Bazaar* (shop, sneaky baroque: harpsichord, pizzicato, bassoon and clarinet), *Clash of Minds* (debate, D minor, 3+3+2 ostinato, a quiet tremolo break, and a bassoon and piccolo arguing at each phrase end), *The Final Motion* (the last round: faster, in E minor, with organ and full choir), and victory and defeat stings (the triangle, and the bassoon, get the last word).
+- **Effects** (`audio/sfx`): three punch variants (thump, skin slap, crack), three projectile whooshes, which now play when a ranged thinker argues, and three landing thuds, a KO body-drop, a Footnote and three-star combine fanfare, a level-up flourish for Study, a wooden click, coins, a bassoon "no", and brass for the debate start and the side rally. Each plays with a little pitch and level variation.
+- **Player** (`js/score.js`): loops are seamless (each file is the loop plus 0.5 s of its own start, looped from the end), the cues crossfade, and only the playing cue and the next one stay decoded (about 30 MB at most on a phone). The other cues are fetched in the background. If any file fails, everything falls back to the live score.
+- **QA**: drafts were uploaded to Will's Suno library, and Suno's listening agent critiqued them. That caught the "Expr." presets being silent without CC2, and drove the mix fixes (percussion back, low mids cut, a shared hall).
+- **Re-render**: `apt install fluidsynth musescore-general-soundfont-lossless; pip install mido numpy`, then `python3 tools/audio/score.py <out>` and `python3 tools/audio/sfx.py <out>`. Copy `<out>/*.mp3` to `audio/music/` and `<out>/sfx/*.mp3` to `audio/sfx/`.
+
 ## 2026-11-29 — Socrates teaches Footnotes, the closing recap, quicker bows
 - **Guide:** two new steps before the roles step. One shows a doctrine (school + role) on the traits sheet; the other hands over two Ink and waits until a full Footnote is on a thinker (`guide.js`).
 - **Recap:** `endBattle` adds each debate to `S.tally` (dealt, taken, blocked, KOs, debates), saved with the run. `recapHTML()` in `tally.js` puts an MVP card ("4,210 damage, mostly sarcasm."; jokes from `RECAP_JOKE`, by thinker, then school, then role) and three awards on the final screen.

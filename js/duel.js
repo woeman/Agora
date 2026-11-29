@@ -121,6 +121,7 @@ function argue(u, t) {
   if (p) { let ch = 0; for (const v of alliesOf(u)) if (v !== u && cheb(u, v) <= 1 && ++ch >= 2) break; mul *= 1 + DUEL.CHORUS * ch; }
   const dmg = u.atk * mul;
   if (typeof arguePulse === 'function') arguePulse(u, t, !p);
+  if (u.rng > 1) sfx('shoot');
   later(DUEL.DELAY, () => { if (u.dead || t.dead) return; const dealt = damage(u, t, dmg, 'atk');
     const qs = rol(u, 'questioner'); if (first && qs && dealt > 0) { stun(t, [0, 1, 1.6, 2.2][qs]); const [x, y, z] = wpos(t, 1.5); glyphs(x, y, z, ['?'], '#d8c0ff', 1, {s: .4, vy: .6, life: 1}); sfx('question'); }
     const sc = rol(u, 'scholar'); if (sc >= 2 && dealt > 0) for (const v of nbrs(t, enemiesOf(u))) damage(u, v, dmg * (sc >= 3 ? .5 : .3), 'atk', {quiet: false});
