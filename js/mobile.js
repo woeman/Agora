@@ -93,7 +93,7 @@ function mobUnitBar(u) {
   el.style.setProperty('--fc', F.col);
   el.innerHTML = `<img src="${portraitURL(d.id)}" alt=""><div class="ui"><div class="un">${esc(d.short)} <span class="st">${'★'.repeat(star)}</span></div>
     <div class="us">${esc(stageOf(star).n)}${ep ? ' · ' + esc(ep) : ''}</div>
-    <div class="us">${emb(d.f, 13)} ${esc(F.name.replace('The ', ''))} · ${roleChip(d.r)} ${ROLES[d.r].name}${st ? ` · <b class="${st[0] === 'A' ? 'aye' : 'no'}">${sideName(st[0])}</b>` : ''}</div>
+    <div class="us">${traitTags(d, 13, true)}${st ? ` · <b class="${st[0] === 'A' ? 'aye' : 'no'}">${sideName(st[0])}</b>` : ''}</div>
     <div class="us ab"><b>${esc(d.ab)}</b></div></div>
     <div class="ua"><button type="button" class="uIns">Inspect</button>
     ${own ? `<button type="button" class="uMv">${u.ref.loc === 'board' ? 'To bench' : 'To floor'}</button><button type="button" class="uSell"><span class="fill"></span><span class="lbl">Hold to sell · ${val}</span></button>` : ''}

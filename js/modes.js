@@ -241,7 +241,7 @@ function aiPlace(p) {
   const cap = floorCap(p); for (const a of p.army) a.loc = 'bench';
   const chosen = [], pool = p.army.slice();
   const score = (a, set) => { let s = unitVal(a) + (a.star - 1) * 1.5; const d = CHM[a.id]; if (set.some(x => x.id === a.id)) return -1;
-    const fc = set.filter(x => CHM[x.id].f === d.f).length, rc = set.filter(x => CHM[x.id].r === d.r).length;
+    const fc = set.filter(x => CHM[x.id].f === d.f).length, rc = set.filter(x => traitsOf(CHM[x.id]).some(k => k !== d.f && hasTrait(d, k))).length;
     if (fc === 1 || fc === 3) s += 1.6; if (rc === 1 || rc === 3 || rc === 5) s += 1; const dev = devotionOf(p); if (dev && d.f === dev) s += 1; return s; };
   while (chosen.length < cap && pool.length) { let best = null, bs = -1; for (const a of pool) { const s = score(a, chosen); if (s > bs) { bs = s; best = a; } } if (!best || bs < 0) break; chosen.push(best); pool.splice(pool.indexOf(best), 1); }
   const used = new Set(), cols = [3, 2, 4, 1, 5, 0, 6];

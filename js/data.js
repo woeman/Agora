@@ -252,6 +252,16 @@ const CH = [
   ab:'The middle way', abd:'A great lotus opens: allies heal {h:250} and are immune to effects for 3s; rivals within 2 tiles are stilled for 1.5s.', atk:'gold'},
 ];
 const CHM = {}; CH.forEach(c => { c.short = c.short || c.name; CHM[c.id] = c; });
+// Traits: most champions have two (their school and their role). Some of the great names wear a second role
+// (three traits), and a few loners answer only to their school (one trait). A loner still argues in the manner
+// of their role (its stats and its place in the duel cycle) but does not count toward that role's synergy.
+const ROLE2 = {socrates: 'agitator', plato: 'scholar', hegel: 'visionary', kant: 'scholar', rousseau: 'agitator', hume: 'questioner', marx: 'scholar',
+  nietzsche: 'visionary', beauvoir: 'scholar', foucault: 'questioner', wittgenstein: 'visionary', confucius: 'reformer', buddha: 'reformer'};
+const LONERS = ['diogenes', 'pyrrho', 'heraclitus', 'berkeley', 'ockham', 'malthus', 'kuhn', 'nagarjuna'];
+for (const id in ROLE2) CHM[id].r2 = ROLE2[id]; for (const id of LONERS) CHM[id].solo = true;
+// the synergy keys a champion counts toward: school first, then roles
+const traitsOf = d => [d.f, ...(d.solo ? [] : [d.r]), ...(d.r2 ? [d.r2] : [])];
+const hasTrait = (d, k) => d.f === k || (!d.solo && d.r === k) || d.r2 === k;
 
 // =====================================================================
 // MOTIONS — each debate argues one. A = Aye, N = No.

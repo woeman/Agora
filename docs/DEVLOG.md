@@ -21,6 +21,16 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 (night) — Fewer words, the Waffle log, 1 to 3 traits, a sillier Socrates, wipe progress
+
+Will wanted the game simple, gamified and gently satirical about philosophy's pretension: short, punchy text everywhere, with the long words moved into a side log.
+- *Guide.* Every step is now a line or two ("Hello. I'm Socrates. Philosophers argue here. It's mostly waffle."). The tour banter is one-liners too. The tutorial's first crowd uses only 1- and 2-costs (`GD_SHOP`: Kierkegaard and Schopenhauer as the Abyss pair, Epictetus, Diogenes, Pyrrho), as a level-3 shop would. The fixed first motion now holds even when *pleasure* was not among the session's ten motions; before this, the tutorial sometimes opened on another motion.
+- *Slapstick.* `gdGag` combines clips with whole-body tricks in `gdFx`: hops, a spin, a jittery tirade, leaning in, a faint that ends in a recovery bow, a victory spin, and a tantrum that ends with him falling over. Tapping him plays a random gag with a one-liner (`GD_POKE`). Reduced motion turns pokes off.
+- *Waffle log.* "The record" is renamed. Settings, the motion panel, the floor count and How it works are trimmed.
+- *Traits.* `ROLE2` gives 13 big names a second role, so they have three traits. `LONERS` (8 one- and two-costs) count only for their school. A loner still argues with their role's stats and keeps their place in the duel cycle. `traitsOf` / `hasTrait` (data.js) drive `teamCounts` and `rol` (combat.js), the AI's build weighting and the roster. `traitTags` (ui.js) renders the chips, which no longer wrap (`.trt`). Duel balance (`tools/balance.js --battles 3000 --duel`) has 4 outliers, with Plato at +11 before `DUEL_TUNE.plato`. Classic has 12, against 10 on main.
+- *Absurd complexity, kept to two places.* The verdict in the Waffle log has an expandable "Clerk’s full reasoning (unabridged)" (`dlClerk`, made-up procedural jargon from a fictional clerk). How it works on the title has "The full explanation (unabridged)". Both are the game's words, not anyone's quotes.
+- *Wipe progress* (title, with a confirm dialog `#wipe`): removes the saved session and the profile, and keeps the settings.
+
 ## 2026-11-29 (later) — Socrates in 3D, his opening, and a tour of your floor
 
 Will asked for a 3D Socrates in the guided debate, a short introduction from him, a card that moves to whatever is being highlighted, and a tour of the board with some banter with the player's champions.
