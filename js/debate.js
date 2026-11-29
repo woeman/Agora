@@ -194,7 +194,7 @@ body.dl-show #dlog{display:flex}
 .dl-row.motion .dl-n{color:var(--gold2);font-style:normal}.dl-row.motion .dl-n i{font-style:italic}
 .dl-row.fall .dl-h{font-style:italic}
 .dl-row.verdict .dl-n{font:600 15px/1.25 'Cormorant Garamond',Georgia,serif;color:var(--gold2);font-style:normal;border-top:1px solid var(--line);padding-top:6px}
-#judges{position:fixed;z-index:6;top:104px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:3px 8px 3px 10px;background:rgba(10,8,12,.6);border:1px solid var(--line);border-radius:20px}
+#judges{position:fixed;z-index:6;top:58px;left:calc(50% + 165px);display:none;align-items:center;gap:6px;padding:3px 8px 3px 10px;background:rgba(10,8,12,.6);border:1px solid var(--line);border-radius:20px}
 body.jd-show #judges{display:flex}
 #judges .jl{font:700 10px 'Cinzel',serif;letter-spacing:.14em;color:var(--gold);opacity:.85;margin-right:2px}
 #judges .jd{position:relative;width:28px;height:28px;border-radius:50%;overflow:visible}
@@ -207,11 +207,12 @@ body.mob.port #dlog{left:calc(8px + var(--sal,0px));right:calc(8px + var(--sar,0
 body.mob.port #dlog.open{max-height:62vh}
 body.mob.port.m-result #dlog{display:none}
 body.mob #dlog .dl-b{font-size:14px}body.mob #dlog .dl-h{font-size:12.5px}
-body.mob #judges{top:calc(102px + var(--sat,0px))}
+body.mob #judges{top:calc(102px + var(--sat,0px));left:50%;transform:translateX(-50%)}
 /* phones held sideways: a narrow column on the right, collapsed to its last lines */
 body.mob.land #dlog{top:calc(84px + var(--sat,0px));right:calc(6px + var(--sar,0px));width:220px;max-height:calc(100vh - 150px)}
 body.mob.land:not(.dl-open) #dlog:not(.open){max-height:128px}
-body.mob.land #judges{top:calc(50px + var(--sat,0px));left:calc(8px + var(--sal,0px));transform:none}
+body.mob.land #dlog .dl-hd small{display:none}
+body.mob.land #judges{top:calc(84px + var(--sat,0px));left:calc(8px + var(--sal,0px));transform:none}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const mk = () => {
