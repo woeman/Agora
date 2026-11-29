@@ -79,7 +79,11 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 .card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.6),0 0 0 1px var(--cc),0 0 18px color-mix(in srgb,var(--fc) 35%,transparent)}
 .card.poor{filter:saturate(.45) brightness(.7)}.card.gone{display:grid;place-items:center;color:var(--dim);font:600 13px 'Cinzel',serif;border-style:dashed;opacity:.5;min-height:150px}
 .card .art{position:relative;height:112px;overflow:hidden;border-bottom:2px solid var(--fc)}
-.card .art img{width:100%;height:100%;object-fit:cover;object-position:50% 34%}
+.card .art img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+#bHome{font-size:18px;line-height:1}
+#leave{position:fixed;inset:0;z-index:85;display:none;place-items:center;background:rgba(3,2,5,.72);backdrop-filter:blur(3px)}#leave.show{display:grid}
+#leave .lv{width:min(380px,calc(100vw - 32px));box-sizing:border-box;padding:20px 20px 18px;text-align:center}#leave h2{margin:0 0 6px;font:700 22px var(--f-display);letter-spacing:.06em;color:var(--gold2)}#leave p{margin:0 0 16px;color:var(--dim);font-style:italic}
+#leave .lvb{display:flex;flex-direction:column;gap:8px}#leave button{min-height:46px;font:600 15px var(--f-display);border-radius:var(--r1);border:1px solid var(--line);background:rgba(255,255,255,.05)}#leave button.pri{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1208;border:0}#leave button.dng{border-color:#a8473a;color:#ff9c88;background:rgba(120,30,20,.25)}
 .cost{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--cc);color:#0c0a0e;font:900 14px 'Cinzel',serif;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .key{position:absolute;left:4px;top:4px;font:700 11px 'Cinzel',serif;background:rgba(0,0,0,.55);padding:0 5px;border-radius:2px;color:var(--dim)}
 .stance{position:absolute;left:4px;bottom:4px;font:900 12px 'Cinzel',serif;padding:2px 7px;border-radius:2px;background:rgba(10,8,12,.86);border:1px solid;line-height:1.1}.stance small{display:block;font:600 9px var(--f-display);letter-spacing:.08em;text-transform:uppercase;opacity:.9}.stance.against{opacity:.92}.stance.against small{color:#ff8a94}.stance.none{color:#8e889a;border-color:rgba(142,136,154,.5);font-size:10px}
@@ -389,7 +393,7 @@ body.rm #arenacard{transition:opacity .2s}
   <div class="brand">AGORA</div><div id="pips"></div>
   <div id="mh"><span id="mhNo"></span><span id="mhQ"></span></div>
   <div class="stats"><span id="gold"></span><span id="rep"></span></div>
-  <div class="tb"><button id="bCodex" type="button">Codex</button><button id="bSpeed" type="button">1×</button><button id="bSound" type="button" aria-pressed="true">Sound on</button><button id="bMenu" type="button" aria-label="Menu">☰</button></div>
+  <div class="tb"><button id="bCodex" type="button">Codex</button><button id="bSpeed" type="button">1×</button><button id="bSound" type="button" aria-pressed="true">Sound on</button><button id="bMenu" type="button" aria-label="Menu">☰</button><button id="bHome" type="button" aria-label="Leave for the title" title="Leave for the title">⌂</button></div>
 </header>
 <div id="menu" class="pan"><button id="mSettings" type="button">Settings</button><button id="mTitle" type="button">Back to the title</button><button id="mAbandon" type="button">Abandon this session</button></div>
 <aside id="traits" class="pan"></aside>
@@ -425,7 +429,7 @@ body.rm #arenacard{transition:opacity .2s}
 </div></div>
 <div id="codex"><div class="cxp pan"><div class="cxh"><h2>Codex</h2><div class="tabs"><button type="button" data-tab="champions">Champions</button><button type="button" data-tab="motions">Motions</button><button type="button" data-tab="synergies">Factions &amp; roles</button></div><button id="cxClose" type="button">Close</button></div><div id="cxBody"></div></div></div>
 <div id="settings" class="modal" role="dialog" aria-label="Settings"><div class="sbox pan orn"><div class="shd"><h2>Settings</h2><button type="button" class="sclose">Close</button></div><nav class="stabs"></nav><div class="sbody"></div></div></div>
-<div id="toast" role="status"></div><div id="folio" class="modal" role="dialog" aria-label="Champion folio"><div class="fbox pan orn"><button type="button" class="fclose">Close <kbd>Esc</kbd></button><div class="fbody"></div></div></div><div id="ascend" aria-live="polite"></div><div id="pausev" role="dialog" aria-label="Paused"><div class="pv"><div class="pt">Paused</div><p>The debate waits for you.</p><button type="button" id="bResume" class="pri">Continue the debate</button></div></div><div id="arenacard" aria-live="polite"><div class="an"></div><div class="as"></div></div>
+<div id="toast" role="status"></div><div id="folio" class="modal" role="dialog" aria-label="Champion folio"><div class="fbox pan orn"><button type="button" class="fclose">Close <kbd>Esc</kbd></button><div class="fbody"></div></div></div><div id="ascend" aria-live="polite"></div><div id="pausev" role="dialog" aria-label="Paused"><div class="pv"><div class="pt">Paused</div><p>The debate waits for you.</p><button type="button" id="bResume" class="pri">Continue the debate</button></div></div><div id="leave" class="modal" role="dialog" aria-label="Leave this session"><div class="lv pan orn"><h2>Leave the debate?</h2><p>Keep the session to continue it later from the title, or abandon it for good.</p><div class="lvb"><button type="button" id="lvStay" class="pri">Keep playing</button><button type="button" id="lvKeep">Keep it for later</button><button type="button" id="lvQuit" class="dng">Abandon the session</button></div></div></div><div id="arenacard" aria-live="polite"><div class="an"></div><div class="as"></div></div>
 <script src="js/util.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/meta.js"></script>
