@@ -1,12 +1,14 @@
 'use strict';
-// RECORDED SCORE AND EFFECTS. The music is five Suno tracks (made on Will's Pro plan, 29 Nov 2026; see
-// docs/LICENSING.md), cut by tools/audio/loop.py. The effects and the defeat sting were rendered offline in tools/audio/.
+// RECORDED SCORE AND EFFECTS. Shop, debate, final round and victory are Suno tracks (made on Will's Pro plan, 29 Nov 2026; see
+// LICENSING.md), cut by tools/audio/loop.py. The title ambience (tools/audio/ambience.py), the effects and the defeat sting are made in code.
 // Each music file is [intro][loop][0.5 s copy of the loop's start]. The player loops the last L seconds before that
 // 0.5 s overlap, so the intro plays once and any encoder padding at either end is skipped.
 // Only the playing cue (and the one being switched to) is kept decoded, to keep phone memory low.
 // If a file can't be fetched or decoded, music() and sfx() fall back to the live synthesised versions in audio.js.
+// Will asked for the music quieter (29 Nov 2026): REC_MUSIC_VOL scales every cue under the settings slider.
+const REC_MUSIC_VOL = .55;
 const REC_TRACKS = {
-  title: {f: 'title', L: 108.88, gain: 1.35},       // flute waltz, harp intro 14.2 s
+  title: {f: 'title', L: 64, gain: 2},             // birdsong, breeze, crowd and a soft lyre, made by tools/audio/ambience.py
   shop: {f: 'shop', L: 95.045333, gain: 1},         // intro 23.5 s
   battle: {f: 'battle', L: 104.191937, gain: 1.1},  // fanfare intro 18.5 s
   final: {f: 'final', L: 102.915167, gain: 1.15},   // intro 27.7 s
@@ -75,7 +77,7 @@ function recMusic(state, win) {
     if (AU.musicRev) AU.musicRev.gain.setTargetAtTime(0, t, .1); // the files carry their own hall
     const src = a.createBufferSource(), g = a.createGain(); src.buffer = b;
     if (tr.L) { src.loop = true; const end = Math.max(.1, b.duration - .5); src.loopEnd = end; src.loopStart = Math.max(0, end - tr.L); }
-    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(tr.gain, t, tr.fade || (tr.L ? .4 : .015));
+    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(tr.gain * REC_MUSIC_VOL, t, tr.fade || (tr.L ? .4 : .015));
     src.connect(g); g.connect(AU.music); src.start(t);
     if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, tr.L ? .45 : .12); try { old.src.stop(t + 2.5); } catch (e) {} }
     REC.cur = {key, f: tr.f, src, g, t0: t, ls: src.loopStart || 0, L: tr.L || 0};
