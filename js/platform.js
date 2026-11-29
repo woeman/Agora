@@ -96,8 +96,12 @@ function pfLifecycle() {
   }
   // iOS can interrupt audio for calls/Siri: the context goes to "interrupted"; resume on the next touch
   addEventListener('pointerdown', () => { if (!PF.paused) pfAudioResume(); }, {passive: true});
-  // browsers only allow sound after a tap: the first tap anywhere (the title screen included) starts it, so the title music plays there
-  const firstTap = () => { if (typeof AU !== 'undefined' && !AU.ctx && typeof unlock === 'function') unlock(); }; addEventListener('pointerdown', firstTap, {passive: true}); addEventListener('keydown', firstTap);
+  // Browsers only allow sound after a tap, and on a phone a touch's pointerdown does NOT count: Chrome grants the
+  // "user activation" on touchend/pointerup/click (and keydown). A context made on pointerdown stays "suspended", which
+  // is why the title music was silent on Android. So every one of these events creates the context if needed and
+  // resumes it if it is suspended (unlock() does both); after the first success the listeners cost nothing.
+  const tapUnlock = () => { if (typeof AU === 'undefined' || typeof unlock !== 'function' || PF.paused) return; if (!AU.ctx || AU.ctx.state !== 'running') unlock(); };
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, tapUnlock, {passive: true, capture: true});
 }
 // --------------------------------------------------------------- haptics
 const HAPT = {recruit: ['impact', 'LIGHT', 12], place: ['impact', 'LIGHT', 8], upgrade: ['impact', 'MEDIUM', 25], ascend: ['notify', 'SUCCESS', [30, 60, 40]],

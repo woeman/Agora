@@ -1,16 +1,17 @@
 'use strict';
-// RECORDED SCORE AND EFFECTS — rendered offline from tools/audio/ (orchestral samples, a shared hall, mixed and mastered).
-// audio/music/*.mp3 loop seamlessly: each file is the loop plus 0.5 s of its own start, and the player loops the
-// last REC_L seconds before that overlap, so any encoder padding at either end is skipped.
+// RECORDED SCORE AND EFFECTS. The music is five Suno tracks (made on Will's Pro plan, 29 Nov 2026; see
+// docs/LICENSING.md), cut by tools/audio/loop.py. The effects and the defeat sting were rendered offline in tools/audio/.
+// Each music file is [intro][loop][0.5 s copy of the loop's start]. The player loops the last L seconds before that
+// 0.5 s overlap, so the intro plays once and any encoder padding at either end is skipped.
 // Only the playing cue (and the one being switched to) is kept decoded, to keep phone memory low.
 // If a file can't be fetched or decoded, music() and sfx() fall back to the live synthesised versions in audio.js.
 const REC_TRACKS = {
-  title: {f: 'title', L: 32 * 3 * 60 / 150, gain: 1},
-  shop: {f: 'shop', L: 128 * 60 / 98, gain: .8},
-  battle: {f: 'battle', L: 128 * 60 / 136, gain: .85},
-  final: {f: 'final', L: 128 * 60 / 146, gain: .9},
-  win: {f: 'victory', gain: 1},
-  lose: {f: 'defeat', gain: 1},
+  title: {f: 'title', L: 108.88, gain: 1.35},       // flute waltz, harp intro 14.2 s
+  shop: {f: 'shop', L: 95.045333, gain: 1},         // intro 23.5 s
+  battle: {f: 'battle', L: 104.191937, gain: 1.1},  // fanfare intro 18.5 s
+  final: {f: 'final', L: 102.915167, gain: 1.15},   // intro 27.7 s
+  win: {f: 'victory', L: 85.208, gain: 1.3, fade: .03}, // fanfare, then the recap theme loops
+  lose: {f: 'defeat', gain: 1},                     // one-shot sting
 };
 // sound name -> [variants, gain, pitch spread]
 const REC_FX = {
@@ -74,10 +75,10 @@ function recMusic(state, win) {
     if (AU.musicRev) AU.musicRev.gain.setTargetAtTime(0, t, .1); // the files carry their own hall
     const src = a.createBufferSource(), g = a.createGain(); src.buffer = b;
     if (tr.L) { src.loop = true; const end = Math.max(.1, b.duration - .5); src.loopEnd = end; src.loopStart = Math.max(0, end - tr.L); }
-    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(tr.gain, t, tr.L ? .4 : .015);
+    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(tr.gain, t, tr.fade || (tr.L ? .4 : .015));
     src.connect(g); g.connect(AU.music); src.start(t);
     if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, tr.L ? .45 : .12); try { old.src.stop(t + 2.5); } catch (e) {} }
-    REC.cur = {key, f: tr.f, src, g, t0: t, ls: src.loopStart || 0, L: tr.L || 0}; // t0 and ls let a live layer (js/panflute.js) play in time
+    REC.cur = {key, f: tr.f, src, g, t0: t, ls: src.loopStart || 0, L: tr.L || 0};
     src.onended = () => { if (REC.cur && REC.cur.src === src) REC.cur = null; };
   }).catch(() => { REC.fail = true; if (AU.musicRev) AU.musicRev.gain.value = .6; AU.state = ''; music(state, win); });
   return true;
