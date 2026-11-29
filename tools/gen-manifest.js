@@ -27,6 +27,7 @@ for (const d of CH) {
 }
 // rigged, animated 3D models (tools/meshy.js, tools/glb-pack.js); only listed once made, the figurine is the fallback
 for (const d of CH) if (exists(`art/m/${d.id}.agm`)) add({id: `champ.${d.id}.model`, category: 'champion', path: `art/m/${d.id}.agm`, texture: `art/m/${d.id}.webp`, format: 'agm1', use: 'Rigged 3D model with duel clips (js/skin3d.js); replaces the figurine', priority: 'P1'});
+if (exists('art/m/_emotes.agm')) add({id: 'anim.emotes', category: 'champion', path: 'art/m/_emotes.agm', format: 'agm1', use: 'Shared clip pack (dances, the flop) played on every rigged model by js/skin3d.js', priority: 'P2'});
 for (const f of fs.readdirSync(path.join(ROOT, 'art/f'))) add({id: `floor.${f.replace(/\.webp$/, '')}`, category: 'board', path: `art/f/${f}`, format: 'webp', alpha: false, use: 'Floor and bench textures', priority: 'existing'});
 // ---- planned: arenas (three parallax layers each)
 const LAYER = {

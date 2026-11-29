@@ -31,6 +31,14 @@ Will found the music and effects "a bit lame". Suno's downloads are capped on hi
 - **QA**: drafts were uploaded to Will's Suno library, and Suno's listening agent critiqued them. That caught the "Expr." presets being silent without CC2, and drove the mix fixes (percussion back, low mids cut, a shared hall).
 - **Re-render**: `apt install fluidsynth musescore-general-soundfont-lossless; pip install mido numpy`, then `python3 tools/audio/score.py <out>` and `python3 tools/audio/sfx.py <out>`. Copy `<out>/*.mp3` to `audio/music/` and `<out>/sfx/*.mp3` to `audio/sfx/`.
 
+## 2026-11-29 (later) — Why you lost, takeaways, dances, a greener title
+- **Debrief (js/verdict.js):** the result screen now leads with "Why you lost" (or won): up to three reasons read from the battle (thinker power, headcount, Conviction, schools awake, footnotes, an early-dying carry, healing, time-out), each with a tip. Next to it is a You vs Rivals head-to-head. Below that is **The takeaway**: a poetic line fusing two thinkers (`TAKEAWAY`, 3 per motion, labelled as the game's words). The old tables are now folded into "The full report (for pedants)".
+- **Live tally** shows the rivals under your thinkers (top 3 on an upright phone).
+- **Emotes:** `art/m/_emotes.agm` is a shared clip pack (Meshy library: Funny Dancing 1 and 3, Arm Circle Shuffle, OMG Groove, Electrocuted Fall), made on Hume's rig. Built with `tools/glb-pack.js <anim.glb> _emotes --rig rigged.glb --extra emotes.glb:dance1,dance2,dance3,dance4,flop --clips-only`. All 60 rigs share the same 24 joints, so skin3d.js copies the clips onto every model and rescales the hip height. The winners dance on the result screen, thinkers vibe now and then in the shop, and one KO in three is the flop. It cost 15 credits.
+- **KO quips** rotate (`KO_QUIPS`: ratioed, touched grass, back to the cave...), and the result headline carries a quip. More satirical toasts.
+- **Title:** both paintings were repainted with Meshy image-to-image (cypresses, olive trees, bougainvillea, statues, fountains, friezes) for 18 credits. The desktop result came back inside a painted gold frame, so it was cropped out. `TITLE_STAGE` was re-measured.
+- **Guide:** Socrates now stands inside the card instead of poking out above it.
+
 ## 2026-11-29 — Socrates teaches Footnotes, the closing recap, quicker bows
 - **Guide:** two new steps before the roles step. One shows a doctrine (school + role) on the traits sheet; the other hands over two Ink and waits until a full Footnote is on a thinker (`guide.js`).
 - **Recap:** `endBattle` adds each debate to `S.tally` (dealt, taken, blocked, KOs, debates), saved with the run. `recapHTML()` in `tally.js` puts an MVP card ("4,210 damage, mostly sarcasm."; jokes from `RECAP_JOKE`, by thinker, then school, then role) and three awards on the final screen.

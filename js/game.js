@@ -40,9 +40,9 @@ const onBoard = () => S.army.filter(a => a.loc === 'board');
 function freeBench() { for (let i = 0; i < BENCHN; i++) if (!S.army.some(a => a.loc === 'bench' && a.c === i)) return i; return -1; }
 function buy(i) {
   if (S.mode !== 'shop' && S.mode !== 'intro') return; const id = S.shop[i]; if (!id) return; const d = CHM[id];
-  if (S.gold < d.c) { toast(`${d.short} costs ${d.c} obol${d.c > 1 ? 's' : ''}.`); sfx('wrong'); return; }
+  if (S.gold < d.c) { toast(`${d.short} costs ${d.c} obol${d.c > 1 ? 's' : ''}. Thinking is free; thinkers are not.`); sfx('wrong'); return; }
   const three = S.army.filter(a => a.id === id && a.star === 1).length >= 2; const c = freeBench();
-  if (c < 0 && !three) { toast('Your bench is full. Sell someone, or place them on the floor.'); sfx('wrong'); return; }
+  if (c < 0 && !three) { toast('Bench full. Even the waiting room has a waiting list.'); sfx('wrong'); return; }
   S.gold -= d.c; S.shop[i] = null; sfx('buy'); hapt('recruit');
   if (c >= 0) S.army.push({id, star: 1, loc: 'bench', c, r: 0}); else S.army.push({id, star: 1, loc: 'bench', c: -1, r: 0});
   combine(); autoSide(); syncUnits(); ui(); saveRun();
@@ -57,12 +57,12 @@ function combine() {
     if (!did) break; }
   S.army = S.army.filter(a => a.c >= 0 || a.loc === 'board');
 }
-function sellArmy(a) { if (S.mode !== 'shop' && S.mode !== 'intro') return; const v = CHM[a.id].c * 3 ** (a.star - 1); S.gold += v; if (a.items && a.items.length) (S.items = S.items || []).push(...a.items); S.army.splice(S.army.indexOf(a), 1); S.sel = null; sfx('coin'); hapt('sell'); toast(`Sold ${CHM[a.id].short} for ${v}.`); autoSide(); syncUnits(); ui(); saveRun(); }
-function refresh() { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.freeRoll) S.freeRoll = false; else { if (S.gold < 2) { toast('A fresh crowd costs 2 obols.'); sfx('wrong'); return; } S.gold -= 2; } S.locked = false; S.shop = rollShop(); sfx('shuffle'); ui(); saveRun(); }
+function sellArmy(a) { if (S.mode !== 'shop' && S.mode !== 'intro') return; const v = CHM[a.id].c * 3 ** (a.star - 1); S.gold += v; if (a.items && a.items.length) (S.items = S.items || []).push(...a.items); S.army.splice(S.army.indexOf(a), 1); S.sel = null; sfx('coin'); hapt('sell'); toast(`Sold ${CHM[a.id].short} for ${v}. They’re calling it a sabbatical.`); autoSide(); syncUnits(); ui(); saveRun(); }
+function refresh() { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.freeRoll) S.freeRoll = false; else { if (S.gold < 2) { toast('A fresh crowd costs 2 obols. Philosophers don’t loiter for free.'); sfx('wrong'); return; } S.gold -= 2; } S.locked = false; S.shop = rollShop(); sfx('shuffle'); ui(); saveRun(); }
 function toggleLock() { if (S.mode !== 'shop' && S.mode !== 'intro') return; S.locked = !S.locked; sfx(S.locked ? 'place' : 'shuffle'); hapt('tick'); toast(S.locked ? 'Crowd locked: these thinkers will wait for you next round.' : 'Crowd unlocked.'); ui(); saveRun(); }
 function moveArmy(a, loc, c, r) {
   const lim = floorLimit(); const other = S.army.find(x => x !== a && x.loc === loc && x.c === c && (loc === 'bench' || x.r === r));
-  if (loc === 'board' && a.loc !== 'board' && !other && onBoard().length >= lim) { toast(`Only ${lim} may take the floor in this debate.`); sfx('wrong'); return false; }
+  if (loc === 'board' && a.loc !== 'board' && !other && onBoard().length >= lim) { toast(`Only ${lim} may take the floor. Fire regulations.`); sfx('wrong'); return false; }
   if (other) { other.loc = a.loc; other.c = a.c; other.r = a.r; }
   a.loc = loc; a.c = c; a.r = r; sfx('place'); hapt('place'); return true;
 }
@@ -119,7 +119,7 @@ function fight() {
 // each debate has its own seed, derived from the run seed, the round and how many times it has been fought
 function battleSeed() { return hashStr(S.seed + ':' + S.round + ':' + (S.attempt || 0)) % 2147483646; }
 function endBattle(win) {
-  if (S.mode !== 'battle') return; S.mode = 'result'; B.on = false; const m = motion(); hapt(win ? 'win' : 'loss');
+  if (S.mode !== 'battle') return; S.mode = 'result'; B.on = false; B.winTeam = win ? 0 : 1; B.endT = R.t; const m = motion(); hapt(win ? 'win' : 'loss');
   const left = B.units.filter(u => u.team === 1 && !u.dead).length; let loss = win ? 0 : 1 + Math.ceil(left / 2) + Math.floor(S.round / 4);
   if (S.lobby) { // a lobby: reputation lost = the round's base + the champions left standing (lobbyFinish in modes.js)
     const standing = t => B.units.filter(u => u.team === t && !u.dead && !u.bench).map(u => ({id: u.id, star: u.star})); const before = S.rep; lobbyFinish(win, standing(0), standing(1)); loss = before - S.rep; if (win) S.wins++; }
@@ -204,7 +204,7 @@ function initInput() {
     // tap-to-place: a champion is selected and the tap lands on a legal spot
     if (S.sel && S.sel.team === 0 && S.sel.ref && planning()) { const sp = spotAt(e.clientX, e.clientY);
       if (sp && (sp.loc === 'bench' || sp.r >= 3)) { if (moveArmy(S.sel.ref, sp.loc, sp.c, sp.r)) { autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === S.sel.ref) || null; ui(); saveRun(); showInfo(S.sel); } return; }
-      if (sp && sp.r < 3) { toast('That half of the floor belongs to your rivals.'); hapt('wrong'); return; } }
+      if (sp && sp.r < 3) { toast('That half belongs to your rivals. Respect the dialectic.'); hapt('wrong'); return; } }
     S.sel = null; showInfo(null); });
   cv.addEventListener('pointermove', e => { if (IN.pid != null && e.pointerId !== IN.pid) return; IN.px = e.clientX; IN.py = e.clientY; const d = IN.drag;
     if (IN.lp && Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 10) clearLP();
@@ -215,7 +215,7 @@ function initInput() {
   const up = e => { if (IN.pid != null && e.pointerId !== IN.pid) return; IN.pid = null; clearLP(); const d = IN.drag; if (!d) return; IN.drag = null; const tile = IN.hoverTile; IN.hoverTile = null; $('shop').classList.remove('sellzone');
     if (!d.moved) { S.sel = d.u; showInfo(d.u); hapt('tick'); return; }
     if (!IN.touch && overShop(e.clientX, e.clientY)) { sellArmy(d.u.ref); return; }
-    const sp = IN.touch ? tile : spotAt(e.clientX, e.clientY); if (sp && (sp.loc === 'bench' || sp.r >= 3)) moveArmy(d.u.ref, sp.loc, sp.c, sp.r); else if (sp && sp.r < 3) { toast('That half of the floor belongs to your rivals.'); hapt('wrong'); }
+    const sp = IN.touch ? tile : spotAt(e.clientX, e.clientY); if (sp && (sp.loc === 'bench' || sp.r >= 3)) moveArmy(d.u.ref, sp.loc, sp.c, sp.r); else if (sp && sp.r < 3) { toast('That half belongs to your rivals. Respect the dialectic.'); hapt('wrong'); }
     autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === d.u.ref) || null; ui(); saveRun(); showInfo(S.sel); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => cancelDrag());
   cv.addEventListener('contextmenu', e => { if (IN.touch) e.preventDefault(); });

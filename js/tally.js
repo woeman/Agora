@@ -11,12 +11,14 @@ function tlVal(u, k) { return k === 'dealt' ? (B.stats && B.stats[u.uid]) || 0 :
 const tlFmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n));
 function tlRender() {
   const el = TL.el; if (!el) return;
-  const us = B.units.filter(u => u.team === 0 && !u.bench), k = TL.mode;
-  const rows = us.map(u => ({u, v: tlVal(u, k)})).sort((a, b) => b.v - a.v), top = Math.max(1, ...rows.map(r => r.v));
-  const sig = k + rows.map(r => r.u.uid + ':' + Math.round(r.v) + (r.u.dead ? 'x' : '')).join(',');
+  const k = TL.mode, few = document.body.classList.contains('mob') && document.body.classList.contains('port') ? 3 : 9;
+  const side = t => B.units.filter(u => u.team === t && !u.bench).map(u => ({u, v: tlVal(u, k)})).sort((a, b) => b.v - a.v);
+  const rows = side(0), them = side(1).slice(0, few), top = Math.max(1, ...rows.map(r => r.v), ...them.map(r => r.v));
+  const sig = k + [...rows, ...them].map(r => r.u.uid + ':' + Math.round(r.v) + (r.u.dead ? 'x' : '')).join(',');
   if (sig === TL.sig) return; TL.sig = sig;
   const col = k === 'dealt' ? '#f0a040' : k === 'taken' ? '#e0505a' : '#7fb8e8';
-  el.querySelector('.tl-rows').innerHTML = rows.map(({u, v}) => `<div class="tl-r${u.dead ? ' out' : ''}" title="${esc(u.d.short)}: ${Math.round(v)}"><img src="${portraitURL(u.id)}" alt=""><span class="tl-n">${esc(u.d.short)}</span><i style="width:${(v / top * 100).toFixed(1)}%;background:${col}"></i><b>${tlFmt(v)}</b></div>`).join('');
+  const line = (col2) => ({u, v}) => `<div class="tl-r${u.dead ? ' out' : ''}" title="${esc(u.d.short)}: ${Math.round(v)}"><img src="${portraitURL(u.id)}" alt=""><span class="tl-n">${esc(u.d.short)}</span><i style="width:${(v / top * 100).toFixed(1)}%;background:${col2}"></i><b>${tlFmt(v)}</b></div>`;
+  el.querySelector('.tl-rows').innerHTML = rows.map(line(col)).join('') + (them.length ? `<div class="tl-sep">Rivals</div>` + them.map(line('#9a5a66')).join('') : '');
   el.querySelectorAll('.tl-tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
 }
 // keep it clear of the Waffle log: above it on wide screens, just above it on an upright phone
@@ -75,6 +77,7 @@ body.mob.port #tally{left:auto;right:calc(8px + var(--sar,0px));top:auto;bottom:
 body.mob.port #tally .tl-tab{font-size:12px;padding:1px}body.mob.port #tally .tl-tab span{display:none}
 body.mob.land #tally{top:calc(84px + var(--sat,0px));right:calc(6px + var(--sar,0px));width:220px}
 body.gd-on #tally{pointer-events:none}
+#tally .tl-sep{font:700 10px 'Cinzel',serif;letter-spacing:.14em;color:#e8707a;margin:4px 0 1px;border-top:1px solid var(--line);padding-top:3px}
 .rcp{margin:10px 0 12px;display:grid;gap:8px}
 .rcp-mvp{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--gold2);border-radius:6px;background:linear-gradient(90deg,rgba(240,200,110,.16),rgba(240,200,110,.03))}
 .rcp-mvp img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--gold2)}
