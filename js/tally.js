@@ -14,8 +14,12 @@ function tlRender() {
   const k = TL.mode, few = document.body.classList.contains('mob') && document.body.classList.contains('port') ? 3 : 9;
   const side = t => B.units.filter(u => u.team === t && !u.bench).map(u => ({u, v: tlVal(u, k)})).sort((a, b) => b.v - a.v);
   const rows = side(0), them = side(1).slice(0, few), top = Math.max(1, ...rows.map(r => r.v), ...them.map(r => r.v));
-  const sig = k + [...rows, ...them].map(r => r.u.uid + ':' + Math.round(r.v) + (r.u.dead ? 'x' : '')).join(',');
+  const all = [...rows, ...them], sig = k + all.map(r => r.u.uid + ':' + Math.round(r.v) + (r.u.dead ? 'x' : '')).join(',');
   if (sig === TL.sig) return; TL.sig = sig;
+  // the same thinkers in the same order: update the bars and numbers in place rather than rebuilding the rows (cheaper on phones)
+  const order = k + all.map(r => r.u.uid + (r.u.dead ? 'x' : '')).join(','), box = el.querySelector('.tl-rows');
+  if (order === TL.order && box.children.length) { const rs = box.querySelectorAll('.tl-r'); all.forEach(({u, v}, i) => { const r = rs[i]; if (!r) return; r.querySelector('i').style.width = (v / top * 100).toFixed(1) + '%'; r.querySelector('b').textContent = tlFmt(v); r.title = `${u.d.short}: ${Math.round(v)}`; }); return; }
+  TL.order = order;
   const col = k === 'dealt' ? '#f0a040' : k === 'taken' ? '#e0505a' : '#7fb8e8';
   const line = (col2) => ({u, v}) => `<div class="tl-r${u.dead ? ' out' : ''}" title="${esc(u.d.short)}: ${Math.round(v)}"><img src="${portraitURL(u.id)}" alt=""><span class="tl-n">${esc(u.d.short)}</span><i style="width:${(v / top * 100).toFixed(1)}%;background:${col2}"></i><b>${tlFmt(v)}</b></div>`;
   el.querySelector('.tl-rows').innerHTML = rows.map(line(col)).join('') + (them.length ? `<div class="tl-sep">Rivals</div>` + them.map(line('#9a5a66')).join('') : '');

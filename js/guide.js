@@ -186,7 +186,7 @@ function gdPlay(clip, loop) { const now = R.t; GDV.pclip = GDV.clip; GDV.pt = no
 function gdFigure(dt) {
   const cv = GDV.cv, c = $('gdCard'); if (!cv || !c.classList.contains('show') || !G.ok || typeof skModel !== 'function') return;
   if (!GDV.C) { try { GDV.C = ctxMake(cv); } catch (e) { GDV.C = null; } if (!GDV.C) { GDV.cv = null; return; } }
-  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
+  const r = cv.getBoundingClientRect(), dpr = Math.min(document.body.classList.contains('mob') ? 1.5 : 2, devicePixelRatio || 1), w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   useCtx(GDV.C); const m = skModel('socrates');
   if (!m) { useCtx(G.main); if (SK.fail.socrates) c.classList.remove('fig3d'); return; }
