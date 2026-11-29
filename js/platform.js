@@ -96,6 +96,8 @@ function pfLifecycle() {
   }
   // iOS can interrupt audio for calls/Siri: the context goes to "interrupted"; resume on the next touch
   addEventListener('pointerdown', () => { if (!PF.paused) pfAudioResume(); }, {passive: true});
+  // browsers only allow sound after a tap: the first tap anywhere (the title screen included) starts it, so the title music plays there
+  const firstTap = () => { if (typeof AU !== 'undefined' && !AU.ctx && typeof unlock === 'function') unlock(); }; addEventListener('pointerdown', firstTap, {passive: true}); addEventListener('keydown', firstTap);
 }
 // --------------------------------------------------------------- haptics
 const HAPT = {recruit: ['impact', 'LIGHT', 12], place: ['impact', 'LIGHT', 8], upgrade: ['impact', 'MEDIUM', 25], ascend: ['notify', 'SUCCESS', [30, 60, 40]],
