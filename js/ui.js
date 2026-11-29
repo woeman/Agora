@@ -8,6 +8,11 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 function setMode() { const b = document.body; for (const c of [...b.classList]) if (c.startsWith('m-')) b.classList.remove(c); b.classList.add('m-' + S.mode); if (typeof hideRoster === 'function') hideRoster(); if (typeof mobMode === 'function') mobMode(); }
 function emb(f, size = 22) { return `<img class="emb" alt="" src="${emblemURL(FACTIONS[f].emb, FACTIONS[f].col, 48)}" width="${size}" height="${size}">`; }
 const ROLEICON = {questioner: '?', bulwark: '⛨', visionary: '◉', scholar: '✒', reformer: '⚖', agitator: '✦'};
+// a champion's traits as unbreakable chips: school, then role(s); loners show their school only
+function traitTags(d, sz = 15, short) { const F = FACTIONS[d.f]; const t = [`<span class="trt">${emb(d.f, sz)} ${esc(short ? F.name.replace('The ', '') : F.name)}</span>`];
+  for (const r of [d.solo ? null : d.r, d.r2]) if (r) t.push(`<span class="trt">${roleChip(r)} ${ROLES[r].name}</span>`);
+  if (d.solo) t.push(`<span class="trt lone" title="Argues like a ${ROLES[d.r].name} but joins no role's synergy">Loner</span>`);
+  return t.join(' '); }
 function roleChip(r) { return `<span class="ri" style="--rc:${ROLES[r].col}">${ROLEICON[r]}</span>`; }
 function fmtAb(d, star) { const s = ABMUL[star - 1]; return esc(d.abd).replace(/\{([dhs]):(\d+)\}/g, (m, k, v) => `<b class="n ${k}">${Math.round(+v * s)}</b>`); }
 
@@ -20,7 +25,7 @@ function ui() {
   $('bSpeed').textContent = S.speed + '×'; syncToggles();
   if (!m) return;
   renderTraits(); renderSide(m); renderShop(m);
-  $('count').innerHTML = `<b>${onBoard().length}</b> / ${lim} on the floor<small class="odds" title="Thinkers with a recorded view on this motion, Aye or Nay, are weighted 1.5× in each draw.">Thinkers with a view on this motion appear 1.5× as often</small>`;
+  $('count').innerHTML = `<b>${onBoard().length}</b> / ${lim} on the floor<small class="odds" title="Thinkers with a recorded view on this motion, Aye or Nay, are weighted 1.5× in each draw.">Thinkers with a view on this show up more</small>`;
   for (const b of document.querySelectorAll('.mside button')) b.classList.toggle('on', b.dataset.side === S.side);
   $('bFight').disabled = !(S.mode === 'shop' || S.mode === 'intro');
   const lk = $('bLock'); if (lk) { lk.setAttribute('aria-pressed', !!S.locked); lk.querySelector('.lk').textContent = S.locked ? '🔒' : '🔓'; lk.querySelector('.lt').textContent = S.locked ? 'Locked' : 'Lock'; } $('shop').classList.toggle('locked', !!S.locked);
@@ -48,7 +53,7 @@ function renderTraits() {
 const ROS = {el: null, k: null};
 function showRoster(k, anchor) {
   if (!ROS.el) { ROS.el = document.createElement('div'); ROS.el.className = 'roster pan'; document.body.appendChild(ROS.el); document.addEventListener('pointerdown', e => { if (ROS.k && !e.target.closest('.roster,#traits')) hideRoster(); }); }
-  const F = FACTIONS[k], Ro = ROLES[k], T = F || Ro, list = CH.filter(c => F ? c.f === k : c.r === k).sort((a, b) => a.c - b.c || a.short.localeCompare(b.short));
+  const F = FACTIONS[k], Ro = ROLES[k], T = F || Ro, list = CH.filter(c => hasTrait(c, k)).sort((a, b) => a.c - b.c || a.short.localeCompare(b.short));
   const own = id => S.army.filter(a => a.id === id), fl = id => S.army.some(a => a.id === id && a.loc === 'board'), m = motion();
   ROS.el.style.setProperty('--tc', T.col); ROS.k = k;
   ROS.el.innerHTML = `<h5>${esc(F ? F.name : Ro.name)} · ${list.filter(c => own(c.id).length).length} of ${list.length} yours</h5><div class="rl">${list.map(c => { const o = own(c.id), st = m && m.st[c.id];
@@ -69,8 +74,8 @@ function renderSide(m) {
   $('side').innerHTML = `<div class="mot"><div class="lbl">${roundName()} · the motion</div><h2>${esc(m.q)}</h2><p class="rule"><b>${esc(m.rule.name).toUpperCase()}</b> ${esc(m.rule.txt)}</p></div>
    <div class="lbl">Choose your side</div>
    <div class="choose">${['A', 'N'].map(sd => `<button class="sideb ${sd === 'A' ? 'aye' : 'no'} ${S.side === sd ? 'on' : ''}" data-side="${sd}"><span class="sn">${sideName(sd)}</span><small>${esc((sd === 'A' ? m.aye : m.no).replace(/^(Aye|Nay|No) — /, ''))}</small><span class="mine">${mine(sd) || '<em>none of yours</em>'}</span></button>`).join('')}</div>
-   ${none.length ? `<p class="nostance">No recorded view, argue without Conviction: ${none.map(nm).join(', ')}</p>` : ''}
-   <p class="hint">Your champions who share your side argue with <b>Conviction</b>: +20% Conviction and damage, and a head start on mana.</p>
+   ${none.length ? `<p class="nostance">No view on this: ${none.map(nm).join(', ')}</p>` : ''}
+   <p class="hint">On their real side: <b>Conviction</b>, +20% and a head start.</p>
    ${S.lobby ? lobbySideHTML(rs) : `<div class="lbl">Your rivals argue ${sideName(rs)}</div>`}
    <div class="rv">${rv.map(u => `<div class="rvc ${u.conv ? 'cv' : ''}" data-uid="${u.uid}"><img src="${portraitURL(u.id)}" alt=""><span>${esc(u.d.short)}${u.star > 1 ? ' ' + '★'.repeat(u.star) : ''}</span></div>`).join('')}</div>
    ${S.lobby ? lobbyStandHTML() : ''}
@@ -86,7 +91,7 @@ function renderShop(m) {
     if (mineAll.length) b.classList.add('owned');
     b.style.setProperty('--fc', F.col); b.style.setProperty('--cc', COSTC[d.c]); if (S.gold < d.c) b.classList.add('poor');
     b.innerHTML = `<div class="art"><img src="${cardURL(id)}" alt="" loading="lazy"><span class="cost">${d.c}</span>${mineAll.length ? `<span class="yours">Yours · ${onFl ? 'on the floor' + (onFl > 1 ? ' ×' + onFl : '') : ''}${onFl && onBn ? ', ' : ''}${onBn ? 'bench' + (onBn > 1 ? ' ×' + onBn : '') : ''}${mineAll.some(a => a.star > 1) ? ' ' + '★'.repeat(Math.max(...mineAll.map(a => a.star))) : ''}</span>` : ''}${st ? `<span class="stance ${st[0] === 'A' ? 'aye' : 'no'} ${st[0] === S.side ? 'mine' : 'against'}">${st[0] === S.side ? '✓ ' : ''}${sideName(st[0])}<small>${st[0] === S.side ? 'with you' : '✗ against you'}</small></span>` : `<span class="stance none">No stance</span>`}${own >= 2 ? '<span class="pair">★★ on buying</span>' : own === 1 ? '<span class="pair one">1 of 3</span>' : ''}<span class="key">${i + 1}</span></div>
-      <div class="nm">${esc(d.short)}</div><div class="tags">${emb(d.f, 16)}<span>${esc(F.name.replace('The ', ''))}</span></div><div class="tags">${roleChip(d.r)}<span>${ROLES[d.r].name}</span></div>`;
+      <div class="nm">${esc(d.short)}</div><div class="tags">${emb(d.f, 16)}<span>${esc(F.name.replace('The ', ''))}</span></div>${[d.solo ? null : d.r, d.r2].filter(Boolean).map(r => `<div class="tags">${roleChip(r)}<span>${ROLES[r].name}</span></div>`).join('')}${d.solo ? '<div class="tags lone"><span>Loner</span></div>' : ''}`;
     b.onclick = () => { unlock(); buy(i); }; b.onmouseenter = () => { IN.shopHover = id; showInfo({id, star: 1, d, team: 0, shopCard: true}, true); }; b.onmouseleave = () => { IN.shopHover = null; showInfo(S.sel, true); };
     el.appendChild(b); });
 }
@@ -95,7 +100,7 @@ function showInfo(u, soft) {
   const d = u.d || CHM[u.id], F = FACTIONS[d.f], Ro = ROLES[d.r], m = motion(), st = m && m.st[d.id], star = u.star || 1;
   const rb = ROLEBASE[d.r], hp = u.maxHp ? Math.round(u.maxHp) : Math.round(rb.hp * (1 + .15 * (d.c - 1)) * STARMUL[star - 1]), atk = u.atk ? Math.round(u.atk) : Math.round(rb.atk * (1 + .12 * (d.c - 1)) * STARMUL[star - 1]);
   const own = u.team === 0 && u.ref && (S.mode === 'shop' || S.mode === 'intro');
-  el.innerHTML = `<div class="ih${G.ok ? ' fv3' : ''}" style="--fc:${F.col}">${G.ok ? `<div class="fvh" style="background-image:url(${portraitURL(d.id)})"></div>` : `<img src="${portraitURL(d.id)}" alt="">`}<div><div class="nm">${esc(d.name)} <span class="st">${'★'.repeat(star)}</span></div><div class="isub stage">${esc(stageOf(star).n)}${epithet(d.id, star) ? ' · ' + esc(epithet(d.id, star)) : ''}</div><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div><div class="isub">${emb(d.f, 15)} ${esc(F.name)} · ${roleChip(d.r)} ${Ro.name} · cost ${d.c}</div></div></div>
+  el.innerHTML = `<div class="ih${G.ok ? ' fv3' : ''}" style="--fc:${F.col}">${G.ok ? `<div class="fvh" style="background-image:url(${portraitURL(d.id)})"></div>` : `<img src="${portraitURL(d.id)}" alt="">`}<div><div class="nm">${esc(d.name)} <span class="st">${'★'.repeat(star)}</span></div><div class="isub stage">${esc(stageOf(star).n)}${epithet(d.id, star) ? ' · ' + esc(epithet(d.id, star)) : ''}</div><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div><div class="isub trts">${traitTags(d, 15)} <span class="trt">cost ${d.c}</span></div></div></div>
     <div class="stats"><span><b>${hp}</b> Conviction</span><span><b>${atk}</b> attack</span><span><b>${Math.round(u.arm ?? rb.arm)}</b> armour</span><span><b>${rb.rng}</b> range</span></div>
     <div class="ab"><b>${esc(d.ab)}</b> · ${fmtAb(d, star)}</div>
     ${st ? `<div class="pos ${st[0] === 'A' ? 'aye' : 'no'}"><span>${sideName(st[0])}</span> ${esc(st[1])}</div>` : `<div class="pos none">No recorded position on this motion.</div>`}
@@ -277,6 +282,12 @@ function initUI() {
   $('bCodex').onclick = () => openCodex(); $('bTCodex').onclick = () => openCodex(); $('bHow').onclick = () => { const h = $('thow'); h.hidden = !h.hidden; $('bHow').setAttribute('aria-expanded', String(!h.hidden)); };
   $('cxClose').onclick = closeCodex; $('codex').onclick = e => { if (e.target.id === 'codex') closeCodex(); };
   for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
+  // wipe: the saved session and the profile (discoveries, records) go; settings stay
+  { const row = $('bHow') && $('bHow').parentElement; if (row && !$('bWipe')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'bWipe'; b.className = 'quiet'; b.textContent = 'Wipe progress'; row.appendChild(b); }
+    $('bWipe').onclick = () => { $('wipe').classList.add('show'); $('wpNo').focus(); };
+    $('wpNo').onclick = () => $('wipe').classList.remove('show'); $('wipe').onclick = e => { if (e.target.id === 'wipe') $('wipe').classList.remove('show'); };
+    $('wpYes').onclick = () => { clearRun(); store.del('profile'); Object.assign(PROFILE, migrateProfile(null)); try { const st = store.get('settings') || {}; delete st.guided; delete st.lastForm; delete st.lastTenets; store.set('settings', st); } catch (e) {}
+      $('wipe').classList.remove('show'); $('bCont').hidden = true; toast('Wiped. Tabula rasa.'); }; }
   $('bNew').onclick = () => { unlock(); newRun(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');
   $('mSettings').onclick = () => openSettings(); initSettings(); initFolio();

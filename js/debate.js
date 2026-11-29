@@ -59,7 +59,8 @@ function dlPush(e) { // queue a line; important ones jump the queue, and a backl
 function dlEmit(e) {
   const el = $('dlog'); if (!el) return; const list = el.querySelector('.dl-list');
   const row = document.createElement('div'); row.className = 'dl-row ' + (e.cls || '') + (e.u ? (dlTeamOf(e.u) === 0 ? ' you' : ' them') : ' narr');
-  row.innerHTML = e.u ? `<img src="${portraitURL(e.u.id)}" alt=""><div class="dl-t"><div class="dl-h">${e.head}</div>${e.body ? `<div class="dl-b">${e.body}</div>` : ''}</div>` : `<div class="dl-t"><div class="dl-n">${e.head}</div></div>`;
+  const more = e.more ? `<details class="dl-more"><summary>The Clerk’s full reasoning (unabridged)</summary><p>${e.more}</p></details>` : '';
+  row.innerHTML = e.u ? `<img src="${portraitURL(e.u.id)}" alt=""><div class="dl-t"><div class="dl-h">${e.head}</div>${e.body ? `<div class="dl-b">${e.body}</div>` : ''}</div>` : `<div class="dl-t"><div class="dl-n">${e.head}</div>${more}</div>`;
   list.appendChild(row); while (list.children.length > DL_MAX) list.removeChild(list.firstChild);
   requestAnimationFrame(() => { row.classList.add('in'); list.scrollTop = list.scrollHeight; });
   if (e.u) { DL.last = e.u; DL.lastSide = dlTeamOf(e.u); }
@@ -141,7 +142,20 @@ function dlEnd(team) {
   const votes = DL.judges.map((j, i) => (i === dissent ? -1 : 1) * (win === 0 ? 1 : -1));
   const tally = n ? (dissent >= 0 ? ', two to one' : ', unanimously') : '';
   const res = (sd === 'A' ? m.aye : m.no).replace(/^(Aye|Nay)\s*[—–-]\s*/, ''); const resU = res.charAt(0).toUpperCase() + res.slice(1);
-  dlPush({head: `${n ? 'The judges find' : 'The floor finds'} for <b class="${win === 0 ? 'you' : 'them'}">${esc(sideName(sd))}</b>${tally}: ${esc(resU)}.`, cls: 'verdict', hi: true, after: () => judgesRender(votes)});
+  const clerk = dlClerk(win, sd, m, dissent >= 0);
+  dlPush({head: `${n ? 'The judges find' : 'The floor finds'} for <b class="${win === 0 ? 'you' : 'them'}">${esc(sideName(sd))}</b>${tally}: ${esc(resU)}.`, cls: 'verdict', hi: true, more: clerk, after: () => judgesRender(votes)});
+}
+// absurd complexity, on request: the Clerk of the Floor (a fictional functionary, not a real thinker) explains the verdict at length
+function dlClerk(win, sd, m, split) {
+  const mine = B.units.filter(u => u.team === win && !u.bench), them = B.units.filter(u => u.team !== win && !u.bench);
+  const resid = mine.filter(u => !u.dead).reduce((a, u) => a + u.hp / u.maxHp, 0), fell = them.filter(u => u.dead).length, t = B.t.toFixed(2);
+  const coef = (resid * 1.618 / Math.max(1, mine.length)).toFixed(3), conv = mine.filter(u => u.conv).length;
+  const P = [
+    `Having regard to the motion (<i>${esc(m.q)}</i>), and to the ${fell} interlocutor${fell === 1 ? '' : 's'} rendered aporetic over ${t} seconds of dialectical time, the Clerk notes a residual Conviction quotient of ${coef} (normalised per capita, golden-ratio adjusted, pending peer review).`,
+    `Of the prevailing party, ${conv} spoke from genuine belief, which the Clerk weights at 1.2 in the hermeneutic ledger, while noting that belief is itself contested, as is the ledger, as is the Clerk.`,
+    `The ${esc(sideName(sd))} position is therefore held to be <i>provisionally true in this room</i>, without prejudice to any other room, possible world or phenomenological horizon${split ? ', one judge having dissented on grounds the Clerk was not able to follow' : ''}.`,
+    `Costs are awarded in obols. Appeals may be lodged with the Owl of Minerva, who sits only at dusk.`];
+  return P.join(' ');
 }
 function dlStep() {
   if (!dlLive() || !B.on && !DL.ended && S.mode === 'battle') return;
@@ -194,6 +208,7 @@ body.dl-show #dlog{display:flex}
 .dl-row.motion .dl-n{color:var(--gold2);font-style:normal}.dl-row.motion .dl-n i{font-style:italic}
 .dl-row.fall .dl-h{font-style:italic}
 .dl-row.verdict .dl-n{font:600 15px/1.25 'Cormorant Garamond',Georgia,serif;color:var(--gold2);font-style:normal;border-top:1px solid var(--line);padding-top:6px}
+.dl-more{margin-top:4px;font:500 12px/1.3 'Cormorant Garamond',Georgia,serif;color:var(--dim)}.dl-more summary{cursor:pointer;font-style:italic;color:var(--gold);opacity:.8}.dl-more p{margin:4px 0 0;font-size:11.5px;text-align:justify;hyphens:auto}
 #judges{position:fixed;z-index:6;top:58px;left:calc(50% + 165px);display:none;align-items:center;gap:6px;padding:3px 8px 3px 10px;background:rgba(10,8,12,.6);border:1px solid var(--line);border-radius:20px}
 body.jd-show #judges{display:flex}
 #judges .jl{font:700 10px 'Cinzel',serif;letter-spacing:.14em;color:var(--gold);opacity:.85;margin-right:2px}
@@ -216,8 +231,8 @@ body.mob.land #judges{top:calc(84px + var(--sat,0px));left:calc(8px + var(--sal,
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const mk = () => {
-    const d = document.createElement('aside'); d.id = 'dlog'; d.setAttribute('aria-label', 'The debate as an argument'); d.setAttribute('aria-live', 'polite');
-    d.innerHTML = `<div class="dl-hd" role="button" tabindex="0"><span>⚖ The record</span><small>“ ” their words · ≈ paraphrase</small></div><div class="dl-list"></div>`;
+    const d = document.createElement('aside'); d.id = 'dlog'; d.setAttribute('aria-label', 'The Waffle log: the debate as an argument'); d.setAttribute('aria-live', 'polite');
+    d.innerHTML = `<div class="dl-hd" role="button" tabindex="0"><span>⚖ The Waffle log</span><small>“ ” real words · ≈ paraphrase</small></div><div class="dl-list"></div>`;
     document.body.appendChild(d); d.querySelector('.dl-hd').onclick = () => { d.classList.toggle('open'); const l = d.querySelector('.dl-list'); setTimeout(() => { l.scrollTop = l.scrollHeight; }, 320); };
     const j = document.createElement('div'); j.id = 'judges'; j.setAttribute('aria-label', 'The judges'); document.body.appendChild(j);
     requestAnimationFrame(dlPump);

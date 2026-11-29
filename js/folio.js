@@ -35,7 +35,7 @@ function renderFolio() {
     <div class="ftext" style="--fc:${F.col}">
       <div class="fstage">${esc(sg.n)}${epithet(d.id, star) ? ` · <i>${esc(epithet(d.id, star))}</i>` : ''}</div>
       <h2>${esc(d.name)}</h2><div class="isub">${esc(d.dates)} · ${esc(d.from)}</div>
-      <div class="isub">${emb(d.f, 16)} ${esc(F.name)} · ${roleChip(d.r)} ${Ro.name} · cost ${d.c}</div>
+      <div class="isub trts">${traitTags(d, 16)} <span class="trt">cost ${d.c}</span></div>
       <p class="fblurb">${esc(sg.blurb)}</p>
       ${table}
       <h4>Signature</h4><p class="ab"><b>${esc(d.ab)}</b> · ${fmtAb(d, star)}</p>

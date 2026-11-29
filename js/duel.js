@@ -45,7 +45,7 @@ const edgeOver = (u, v) => ROLE_EDGE[u.d.r] === v.d.r;
 const DUEL_TUNE = {
   wittgenstein: {atk: .92, hp: .94}, marx: {atk: .92, hp: .92}, aquinas: {atk: .93, hp: .93}, locke: {atk: .95, hp: .95}, rousseau: {atk: .92, hp: .93},
   russell: {atk: 1.07, hp: 1.06}, heidegger: {atk: 1.14, hp: 1.1}, luxemburg: {atk: 1.12, hp: 1.1}, smith: {atk: 1.16, hp: 1.12}, mill: {atk: 1.16, hp: 1.13},
-  adorno: {atk: .94, hp: .95}, kant: {atk: .94, hp: .95}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
+  adorno: {atk: .94, hp: .95}, plato: {atk: .95, hp: .96}, kant: {atk: .94, hp: .95}, epicurus: {atk: .95, hp: .95}, spinoza: {atk: 1.07, hp: 1.06},
 };
 
 // ---------------------------------------------------------------- matchmaking

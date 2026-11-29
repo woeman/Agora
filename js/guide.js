@@ -3,7 +3,7 @@
 // GUIDED DEBATE: a first session walked through step by step, with Socrates as the guide.
 //
 // It is an ordinary Ten Motions session with three things fixed so the lessons land: the first motion is
-// "Is pleasure the highest good?", the first crowd holds two Citadel thinkers who argued Nay, and no
+// "Is pleasure the highest good?", the first crowd is 1- and 2-costs with two Abyss thinkers who argued Nay, and no
 // tenets are offered. A card speaks each step and a soft spotlight shows what it is about; some steps wait
 // for the player to do the thing, and in the debate the guide pauses the floor (B.hold) to explain.
 // After the first verdict the guide bows out and the session simply carries on.
@@ -17,7 +17,7 @@
 // Lines in quotation marks are the thinkers' own, from SAYINGS.
 // =====================================================================
 const GD = {on: false, i: -1, steps: [], wait: null, paused: false, done: {}};
-const GD_SHOP = ['epictetus', 'seneca', 'diogenes', 'bentham', 'epicurus'];
+const GD_SHOP = ['kierkegaard', 'schopenhauer', 'epictetus', 'diogenes', 'pyrrho']; // 1- and 2-costs only, as a level-3 shop would be
 const gdMob = () => typeof mobOn === 'function' && mobOn();
 const gdEl = sel => { const e = typeof sel === 'function' ? sel() : document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 ? e : null; };
 const owns = id => S.army.some(a => a.id === id);
@@ -33,66 +33,69 @@ function gdLine(id, k) { const sy = (SAYINGS[id] || []); const st = MOTM.pleasur
   if (k === 'motion' && st) return {t: st[1], k: 'p'}; const x = sy[k] || sy[0]; if (x) return {t: x[0], k: x[1], src: x[2]}; return st ? {t: st[1], k: 'p'} : {t: CHM[id].idea, k: 'p'}; }
 // Socrates's questions (the game's words) for the first crowd and a few others; anyone else gets one fitted to their stance
 const GD_BANTER = {
-  epictetus: {q: 'Epictetus. You were born a slave and ended up teaching Romans what freedom is. So tell me: in the debate to come, what can your rivals actually take from you?', r: 1, a: 'Then keep the part that is in your power near the front, and let the rest go hang.'},
-  seneca: {q: 'Seneca! You wrote at length that life is short, and then became one of the richest men in Rome. Does that not strike you as a little inconsistent?', r: 2, a: 'Spoken like a man who has never sat through one of my conversations.'},
-  diogenes: {q: 'Diogenes. They say you walk the streets in daylight with a lamp, looking for an honest man. Any luck?', r: 1, a: 'He said that to Alexander the Great, you know. I am flattered to be in such company.'},
-  bentham: {q: 'Bentham, you would weigh every pleasure and pain on a scale. How many units of pleasure would you say this conversation is worth?', r: 0, a: 'Not many, then. Noted.'},
-  epicurus: {q: 'Epicurus! The philosopher of pleasure, on a floor asking whether pleasure is the highest good. Rather convenient for you, is it not?', r: 'motion', a: 'He means a modest garden: bread, water and friends. Do not let the word "pleasure" fool you.'},
-  marcus: {q: 'Marcus Aurelius, an emperor who wrote a whole book telling himself to be humble. Did it work?', r: 1, a: 'An emperor taking advice from himself. At least he listened.'},
-  plato: {q: 'Plato! My student. You wrote down everything I ever said, and a great deal I am fairly sure I never did.', r: 0, a: 'You see what I mean.'},
-  aristotle: {q: 'Aristotle, my student’s student. I hear you disagreed with Plato about almost everything. Good. Which of you was right?', r: 2, a: 'The middle way. How very like him.'},
-  mill: {q: 'Mill, you were taught Greek at three. By the time you came to me, were there any questions left?', r: 0, a: 'He has been waiting his whole life to say that to my face.'},
+  kierkegaard: {q: 'Kierkegaard. Cheer up?', r: 1, a: 'That’s a no.'},
+  schopenhauer: {q: 'Schopenhauer. Any good news?', r: 0, a: 'Lovely. You two will get on.'},
+  epictetus: {q: 'Epictetus. Rivals incoming. Worried?', r: 1, a: 'That’s a no, but calmer.'},
+  diogenes: {q: 'Diogenes. Found an honest man yet?', r: 1, a: 'He said that to Alexander the Great.'},
+  pyrrho: {q: 'Pyrrho. Who wins today?', r: 2, a: 'Helpful.'},
+  seneca: {q: 'Seneca. “Life is short,” says the millionaire.', r: 2, a: 'Fair.'},
+  bentham: {q: 'Bentham. Rate this chat out of ten.', r: 0, a: 'So, low.'},
+  epicurus: {q: 'Epicurus. A pleasure fan, on a pleasure motion. Convenient.', r: 'motion', a: 'He means bread and friends. Calm down.'},
+  marcus: {q: 'Marcus. An emperor who wrote himself a self-help book.', r: 1, a: 'Did it work? Unclear.'},
+  plato: {q: 'Plato! You wrote down everything I said. Plus extras.', r: 0, a: 'See?'},
+  aristotle: {q: 'Aristotle. Disagreed with Plato about everything.', r: 2, a: 'The middle way. Classic.'},
+  mill: {q: 'Mill. Learned Greek at three. Show-off.', r: 0, a: 'He’s been waiting to say that.'},
 };
 function gdBanter(id) {
   const d = CHM[id], st = MOTM.pleasure.st[id], b = GD_BANTER[id], mine = S.side, nm = esc(d.short);
   if (b) return {q: b.q, line: gdLine(id, b.r), a: b.a};
-  if (!st) return {q: `${nm}, you left no recorded view on this question at all. Either you are very wise or very quiet. Which is it?`, line: gdLine(id, 0), a: 'Wise, then. Or quiet. I still cannot tell.'};
-  if (st[0] === mine) return {q: `${nm}, you argued ${esc(sideName(st[0]))} on this long before today. Are you here to win the argument, or only to be right?`, line: gdLine(id, 'motion'), a: 'Both, I see. Ambitious.'};
-  return {q: `${nm}, you once argued ${esc(sideName(st[0]))}, and today you will argue ${esc(sideName(mine))}. I admire a thinker who can change their mind. Or is it only their employer?`, line: gdLine(id, 'motion'), a: 'We shall see how long that lasts.'};
+  if (!st) return {q: `${nm}. No view on this at all?`, line: gdLine(id, 0), a: 'Bold.'};
+  if (st[0] === mine) return {q: `${nm}. You actually believe this?`, line: gdLine(id, 'motion'), a: 'Good. Hold onto that.'};
+  return {q: `${nm}. Arguing the opposite of what you wrote?`, line: gdLine(id, 'motion'), a: 'Philosophers. Honestly.'};
 }
 function gdTourSteps() {
   if (typeof autoFill === 'function' && onBoard().length < floorLimit()) { autoFill(); if (typeof syncUnits === 'function') syncUnits(); if (typeof ui === 'function') ui(); }
   const ids = [...new Set(onBoard().map(a => a.id))].slice(0, 3); if (!ids.length) return [];
   const out = [{at: () => gdMob() ? null : $('cv') && {left: innerWidth * .3, top: innerHeight * .18, width: innerWidth * .4, height: innerHeight * .5}, anim: 'point', enter: () => sheet(null), mid: true,
-    html: `Before we begin, let me meet your champions. I find people are much more interesting once you have asked them a few awkward questions.`}];
+    html: `Quick chat with your team first.`, gag: 'hop'}];
   for (const id of ids) { const b = gdBanter(id), l = b.line, d = CHM[id];
     out.push({at: () => unitRect(id), anim: 'point', face: true, enter: () => sheet(null), mid: true, html: `${b.q}<div class="gd-rep"><img src="${portraitURL(id)}" alt=""><div><b>${esc(d.short)}</b>${l.k === 'q' ? `<q>${esc(l.t)}</q>${l.src ? `<cite>${esc(l.src)}</cite>` : ''}` : `<span class="para">≈ ${esc(l.t)}</span>`}</div></div><p class="gd-aside">${esc(b.a)}</p>`}); }
   return out;
 }
 
 // each step: html (the guide's words), at (what to light up), until (wait for the player), enter/leave, pause (hold the debate)
+const gdWon = () => !!(S.record && S.record.length && S.record[S.record.length - 1].win);
 function gdSteps() {
   const m = MOTM.pleasure; const own = SAYINGS.socrates[1];
   const steps = [
-    {anim: 'bow', html: `Ah, a newcomer. Come in, come in. I am Socrates of Athens. I asked so many questions that in the end the city asked me to drink hemlock, so I take it as a compliment that you have come to me for answers.<br><br>I have none, I am afraid. But I have a great many questions, and by the end of this debate you will be asking them too.`},
-    {html: `<b>AGORA is a war of ideas.</b> Each debate puts a motion to the floor. Your school of thinkers argues it against a rival school, and a debate is won by persuading every rival on the floor.<br><br>Win enough debates and your school carries the day. Let us see how it is done.`},
-    {at: '#banner h1', html: `Here is the motion: <i>${esc(m.q)}</i> Under it you can see who really argued each side. Your rivals will come from the side you do not take.<br><br>Every motion also bends the rules of the floor. This one is <b>${esc(m.rule.name)}</b>: ${esc(m.rule.txt)}`,
+    {anim: 'bow', gag: 'hop', html: `Hello. I’m Socrates.<br>Philosophers argue here. It’s mostly waffle.<br>Let’s skip to the good bit.`},
+    {at: '#banner h1', gag: 'shrug', html: `Here’s the question.<br><b>Pick a side. Your thinkers fight the other side. Last one talking wins.</b><br>That’s it. That’s philosophy.`,
       leave: () => { if (S.mode === 'intro') hideBanner(); }},
-    {at: '#top .stats', html: `<b>Obols</b> are your coin: you hire thinkers with them, earn more after every debate, and get one extra for every ten you save.<br><br><b>Reputation</b> is your standing: lose a debate and some of it goes. If it runs out, the session is over. In Ten Motions you are trying to reach the tenth motion with reputation left.`},
+    {at: '#top .stats', html: `<b>Obols</b> buy thinkers.<br><b>Reputation</b> is your life. Lose a debate, lose some. Hit zero, you’re out.`},
     {at: () => gdMob() ? $('side') : document.querySelector('#shop .mside'), enter: () => sheet('side'), until: () => S.sideSet,
-      html: `Now, which side will you argue? Choose <b>Aye</b> or <b>Nay</b>. I argued Nay on this one myself: <q>${esc(own[0])}</q> <cite>${esc(own[2])}</cite>`},
-    {at: '#cards', enter: () => sheet('shop'), until: () => owns('epictetus'),
-      html: `This is <b>the crowd</b>: thinkers for hire. The number on each card is what they cost in obols, and the badge shows which side they really held on this motion.<br><br>Hire <b>Epictetus</b> by tapping his card.`},
-    {html: `Epictetus held Nay. Each thinker has <b>Conviction</b>, the bar over their head: when it runs out, they are persuaded and leave the floor.<br><br>A thinker who argues the side they really held argues <b>with Conviction</b>, which gives +20% Conviction and a head start on their move. Diogenes has no recorded view here, so he would argue without it. Bentham and Epicurus held Aye, so they only argue with Conviction if you argue Aye.`},
-    {at: '#cards', enter: () => sheet('shop'), until: () => owns('seneca'), html: `Now hire <b>Seneca</b> as well.`},
-    {at: () => gdMob() ? $('traits') : $('traits'), enter: () => { S.sel = null; if (typeof ui === 'function') ui(); sheet('traits'); }, leave: () => sheet('shop'),
-      html: `Seneca and Epictetus both belong to <b>the Inner Citadel</b>. That is a <b>synergy</b>: two champions from the same school wake its first bonus (here, both begin the debate shielded), and four wake a stronger one. Roles work the same way.<br><br>This panel lists your schools and roles, and how many more you need for the next bonus.`},
-    {html: `Each thinker also has a <b>role</b>: Questioner, Visionary, Bulwark, Agitator, Scholar or Reformer. In a debate, champions pair off into one-to-one disputes, and each role has the measure of the next: Questioners unpick Visionaries, Visionaries outflank Bulwarks, Bulwarks outlast Agitators, Agitators drown out Scholars, Scholars out-cite Reformers, and Reformers answer Questioners.<br><br>The dotted cords on the floor show who will face whom, and an arrow marks whoever has the edge. Drag your champions to change the pairings.`},
+      html: `Pick a side: <b>Aye</b> or <b>Nay</b>.<br>(I’d say Nay. But I would.)`},
+    {at: '#cards', enter: () => sheet('shop'), until: () => owns('kierkegaard'), gag: 'point',
+      html: `The shop. Tap <b>Kierkegaard</b>.<br>He’s cheap. He’s sad. He’s perfect.`},
+    {gag: 'cheer', html: `A <b>✓</b> on a card means they really believe your side. Bonus: <b>Conviction</b>.<br>The bar over a thinker’s head is how much fight they have left.`},
+    {at: '#cards', enter: () => sheet('shop'), until: () => owns('schopenhauer'), html: `Now hire <b>Schopenhauer</b>. Even gloomier. Great.`},
+    {at: () => $('traits'), enter: () => { S.sel = null; if (typeof ui === 'function') ui(); sheet('traits'); }, leave: () => sheet('shop'), gag: 'spin',
+      html: `Two from the same school (the Abyss) = a <b>synergy</b>. Free bonus.<br>Match more for bigger bonuses. Some thinkers count for three things; loners count for one.`},
+    {gag: 'rps', html: `Every thinker has a <b>role</b>. Roles beat each other in a loop: rock, paper, scissors, but with beards.<br>Dotted lines show who argues with whom. Drag to rearrange.`},
     {at: () => gdMob() ? $('cards') : document.querySelector('#shop .rr'), enter: () => sheet('shop'),
-      html: `Three copies of the same thinker combine into a <b>★★</b> version, twice as strong, and three of those make <b>★★★</b>.<br><br><b>New crowd</b> rerolls the crowd for 2 obols. <b>Lock</b> keeps the current crowd for the next round.`},
-    {at: '#count', html: `Only so many thinkers may take the floor at once: three for now, and more as the session goes on. Anyone you hire beyond that waits on the bench.<br><br>Later on, you will also be offered <b>tenets</b>, lasting rules your school lives by. You can also <b>study</b>, 4 obols for 4 experience, to raise your <b>level</b>: a higher level lets more thinkers onto the floor and brings costlier, rarer ones into the crowd.`},
+      html: `Three of the same thinker merge into a <b>★★</b>. Twice the waffle.<br><b>New crowd</b> rerolls the shop. <b>Lock</b> keeps it.`},
+    {at: '#count', html: `Only 3 seats on the floor for now.<br><b>Study</b> to level up: more seats, pricier thinkers.`},
     {tour: true},
-    {at: () => gdMob() ? $('dGo') : $('bFight'), until: () => S.mode === 'battle', enter: () => sheet('shop'),
-      html: `That is enough talk; the rest is learned by arguing. When you are ready, <b>begin the debate</b>. Any empty places on the floor are filled from your bench.`},
-    {when: () => S.mode === 'battle' && B.t > .6, pause: true, at: '#judges',
-      html: `Watch the cords between the thinkers: each one is a dispute. The diamond bead slides toward whoever is losing it.<br><br>Up here are <b>the judges</b>: three thinkers with no recorded view on this motion. Each one's ring turns blue or red as the floor leans one way or the other, and they give the verdict at the end.`},
-    {pause: true, at: '#dlog', html: `And this is <b>the record</b>. Every move is answered in the thinker's own words, in quotation marks with the source, or in a paraphrase of their view, marked ≈. The words in between, such as "answers", "presses" and "yields", are the narrator's.<br><br>Whoever wins on the floor wins the argument. Tap the record to open it out.`},
-    {when: () => S.mode === 'battle' && B.units.some(u => u.team === 0 && u.casts > 0), pause: true, at: '#dlog',
-      html: `A move! Under each Conviction bar is a thinner bar that fills as a thinker argues. When it is full, they make their <b>move</b>, which is named in the record. Every one of the sixty has their own.`},
-    {when: () => S.mode !== 'battle' || B.units.some(u => u.dead && !u.bench), pause: true,
-      html: `When a thinker is persuaded, they yield and leave the floor. A side wins when the other side has no one left. If neither side has given way after 48 seconds, the judges weigh what is left standing.`},
-    {when: () => S.mode === 'result' && $('result').classList.contains('show'), at: '#result', anim: () => S.record && S.record.length && S.record[S.record.length - 1].win ? 'cheer' : 'deny',
-      html: `<b>The verdict.</b> A win earns you an extra obol. A loss costs some reputation, and the more rivals are left standing, the more it costs. After each debate you collect your income and go back to the crowd for the next motion.<br><br>That is all of it. I leave you to the Assembly, which is as it should be: no one can do your examining for you. Good luck.`,
+    {at: () => gdMob() ? $('dGo') : $('bFight'), until: () => S.mode === 'battle', enter: () => sheet('shop'), gag: 'point',
+      html: `Enough chat. <b>Begin the debate.</b>`},
+    {when: () => S.mode === 'battle' && B.t > .6, pause: true, at: '#judges', gag: 'peer',
+      html: `Lines between thinkers are arguments. The bead slides toward whoever’s losing.<br>Up top: <b>the judges</b>. They watch, they lean, they judge. Easy job.`},
+    {pause: true, at: '#dlog', gag: 'shrug', html: `The <b>Waffle log</b>. All the long words go here, so you don’t have to read them.<br>Real quotes in “ ”. Paraphrases marked ≈.`},
+    {when: () => S.mode === 'battle' && B.units.some(u => u.team === 0 && u.casts > 0), pause: true, at: '#dlog', gag: 'cast',
+      html: `A move! When the thin bar fills, they use their special. Everyone has one.`},
+    {when: () => S.mode !== 'battle' || B.units.some(u => u.dead && !u.bench), pause: true, gag: 'faint',
+      html: `Persuaded! They’re out.<br>Knock out the whole other side to win.`},
+    {when: () => S.mode === 'result' && $('result').classList.contains('show'), at: '#result', anim: () => gdWon() ? 'cheer' : 'deny', gag: () => gdWon() ? 'victory' : 'tantrum',
+      html: `Win: coins. Lose: reputation. Then shop, fight, repeat.<br>You now know everything. I knew nothing, and look how I did.`,
       last: true},
   ];
   for (const st of steps) { if (st.when) break; st.pre = true; } // the planning steps, before the debate opens
@@ -103,7 +106,7 @@ function gdSteps() {
 function guideStart() {
   if (typeof unlock === 'function') unlock();
   GD.on = true; GD.i = -1; GD.steps = gdSteps(); GD.shopOnce = true;
-  const orig = modeNewState; modeNewState = function () { const st = orig.apply(this, arguments); const i = st.motions.indexOf('pleasure'); if (i > 0) { st.motions.splice(i, 1); st.motions.unshift('pleasure'); } return st; };
+  const orig = modeNewState; modeNewState = function () { const st = orig.apply(this, arguments); const i = st.motions.indexOf('pleasure'); if (i !== 0) { if (i > 0) st.motions.splice(i, 1); else st.motions.pop(); st.motions.unshift('pleasure'); } return st; };
   try { newRun({form: 'motions', tenets: false}); } finally { modeNewState = orig; }
   gdNext();
 }
@@ -130,6 +133,7 @@ function gdShow(st) {
   c.querySelector('.gd-n').textContent = `${GD.i + 1} / ${GD.steps.length}`;
   c.classList.add('show'); GD.shown = st; GD.placed = false; gdPlace();
   const a = typeof st.anim === 'function' ? st.anim() : st.anim; gdAnim(a || 'talk', st.html.length);
+  const g = typeof st.gag === 'function' ? st.gag() : st.gag; if (g) gdGag(g);
   const ga = c.querySelector('.gd-x'); ga.scrollTop = 0;
 }
 function gdHide() { const c = $('gdCard'); if (c) c.classList.remove('show'); const s = $('gdSpot'); if (s) s.classList.remove('show'); GD.shown = null; }
@@ -185,8 +189,8 @@ function gdFigure(dt) {
   const gl = G.gl, U = G.u, now = R.t, F = m.F; gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   // the clip: a talking gesture after another while he explains, then he idles; one-off clips return to idle
   const dur = k => { const cl = F.clips[k] || F.clips.idle, cut = SK_CUT[k]; return cut ? Math.min(cut[1], cl.dur) : cl.dur; }, el = now - GDV.t0;
-  if (!GDV.loop && el >= dur(GDV.clip) - SK_FADE) { if (now < GDV.talkTill) gdPlay(SK_TALK[Math.floor(now * 7) % SK_TALK.length], false); else gdPlay('idle', true); }
-  else if (GDV.loop && now < GDV.talkTill) gdPlay('talk', false);
+  if (!GDV.loop && el >= dur(GDV.clip) - SK_FADE) { if (GDV.after) { const nx = GDV.after; GDV.after = null; gdPlay(nx, false); } else if (now < GDV.talkTill) gdPlay(SK_TALK[Math.floor(now * 7) % SK_TALK.length], false); else gdPlay('idle', true); }
+  else if (GDV.loop && now < GDV.talkTill && !GDV.down) gdPlay('talk', false);
   const nj = m.nj, b = SKQ[nj] || (SKQ[nj] = {q: new Float32Array(nj * 4), t: new Float32Array(3), q2: new Float32Array(nj * 4), t2: new Float32Array(3)});
   skSample(F, GDV.clip, now - GDV.t0, GDV.loop, b.q, b.t);
   const fk = (now - GDV.fade) / SK_FADE; if (fk < 1 && GDV.pclip) { skSample(F, GDV.pclip, GDV.pt + (now - GDV.fade), GDV.ploop, b.q2, b.t2); skBlend(b.q, b.t, b.q2, b.t2, 1 - fk * fk * (3 - 2 * fk), nj); }
@@ -200,9 +204,34 @@ function gdFigure(dt) {
   gl.uniform3fv(U.uAmb, [.36, .33, .32]); gl.uniform3fv(U.uKeyDir, vnorm([-.55, -.62, -.56])); gl.uniform3fv(U.uKeyCol, [.98, .86, .7]); gl.uniform3fv(U.uRimCol, [.5, .46, .36]);
   const LP = new Float32Array(48), LC = new Float32Array(48); LP.set([-2.5, 2.4, 2.2, 7], 0); LC.set([1, .66, .38, .45], 0); LP.set([2.4, 1.6, -1.6, 6], 4); LC.set([.6, .55, .4, .5], 4); gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, 2);
   gl.uniform1f(U.uImpact, 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uBack, 0, 0, 0, 0); gl.uniform1f(U.uDetK, 0);
-  skDraw(m, skMatrix(m, 0, 0, 0, GDV.yaw, 0, 0, 1), {spec: .22, glow: .04, glowCol: [1, .9, .6]});
+  const fx = gdFx(now); skDraw(m, skMatrix(m, 0, fx.y, 0, GDV.yaw + fx.yaw, fx.pitch, fx.roll, 1), {spec: .22, glow: .04, glowCol: [1, .9, .6]});
   useCtx(G.main);
 }
+// slapstick: clips plus a few whole-body tricks (hops, spins, a jittery tirade, a dramatic faint and recovery)
+const GD_POKE = ['Excuse me.', 'I’m working.', 'Is that a question?', 'Ow. Define “ow”.', 'Hemlock was gentler.', 'Careful, I bruise like a Platonic Form.', 'Again? Fascinating.'];
+function gdGag(g) { const now = R.t; const F = GDV; const set = (k, d) => { F.fx[k] = {t0: now, d}; };
+  if (!F.fx) F.fx = {};
+  if (g === 'hop') set('hop', .9);
+  else if (g === 'shrug') { gdPlay('deny', false); set('hop', .5); }
+  else if (g === 'point') gdPlay('point', false);
+  else if (g === 'cheer') { gdPlay('cheer', false); set('hop', 1.2); }
+  else if (g === 'spin') { gdPlay('cheer', false); set('spin', .9); }
+  else if (g === 'rps') { gdPlay('argue', false); set('jit', 1.4); }
+  else if (g === 'peer') { gdPlay('point', false); set('lean', 1.6); }
+  else if (g === 'cast') { gdPlay('cast', false); set('hop', .6); }
+  else if (g === 'faint') { F.talkTill = 0; gdPlay('fall', false); F.after = 'bow'; set('wob', 2.8); }
+  else if (g === 'victory') { gdPlay('cheer', false); set('spin', 1.1); set('hop', 1.6); }
+  else if (g === 'tantrum') { F.talkTill = 0; gdPlay('deny', false); set('jit', 1.6); set('hop', 1.6); F.after = 'fall'; }
+}
+function gdFx(now) { const o = {y: 0, yaw: 0, pitch: 0, roll: 0}, f = GDV.fx || {}; const k = n => { const e = f[n]; if (!e) return -1; const t = (now - e.t0) / e.d; return t >= 1 ? -1 : t; };
+  let t; if ((t = k('hop')) >= 0) o.y = Math.abs(Math.sin(t * Math.PI * 3)) * .16 * (1 - t);
+  if ((t = k('spin')) >= 0) o.yaw += t * t * (3 - 2 * t) * Math.PI * 2;
+  if ((t = k('jit')) >= 0) { o.yaw += Math.sin(now * 38) * .22 * (1 - t); o.roll = Math.sin(now * 29) * .06 * (1 - t); }
+  if ((t = k('lean')) >= 0) o.pitch = Math.sin(t * Math.PI) * .22;
+  if ((t = k('wob')) >= 0 && t > .7) o.roll = Math.sin((t - .7) * 40) * .05 * (1 - t);
+  return o; }
+function gdPoke() { if (RM) return; const pool = ['hop', 'spin', 'faint', 'rps', 'shrug']; gdGag(pool[Math.floor(rnd() * pool.length)]); const b = $('gdBub'); if (!b) return;
+  b.textContent = GD_POKE[Math.floor(rnd() * GD_POKE.length)]; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); if (typeof hapt === 'function') hapt('tick'); }
 (function gdFigLoop(ts) { requestAnimationFrame(gdFigLoop); const now = ts / 1000, dt = Math.min(.05, now - (GDV.last || now)); GDV.last = now; if (GD.on) try { gdFigure(dt); } catch (e) { console.warn('guide figure', e); GDV.cv = null; } })(0);
 
 if (typeof document !== 'undefined') {
@@ -213,7 +242,9 @@ if (typeof document !== 'undefined') {
 #gdCard .gd-p{flex:none;width:54px;height:68px;border-radius:5px;object-fit:cover;object-position:50% 18%;border:1px solid var(--gold)}
 #gdCard .gd-fig{display:none;position:absolute;left:0;bottom:calc(100% - 100px);width:116px;height:210px;pointer-events:none}
 #gdCard.fig3d .gd-fig{display:block}#gdCard.fig3d .gd-p{visibility:hidden;width:96px;height:1px}
-#gdCard .gd-fig canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+#gdCard .gd-fig canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55));pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#gdCard .gd-bub{position:absolute;left:62%;top:4px;white-space:nowrap;font:italic 600 13px 'Cormorant Garamond',Georgia,serif;color:#1a1208;background:#f3e4c2;border-radius:10px;padding:3px 8px;opacity:0;transform:translateY(4px);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#gdCard .gd-bub.on{animation:gdBub 1.8s forwards}@keyframes gdBub{12%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0}}
 #gdCard .gd-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 #gdCard .gd-who{font:700 13px 'Cinzel',serif;letter-spacing:.08em;color:var(--gold2)}#gdCard .gd-who small{display:block;font:italic 500 11px 'Cormorant Garamond',Georgia,serif;letter-spacing:0;color:var(--dim)}
 #gdCard .gd-x{font:500 16px/1.3 'Cormorant Garamond',Georgia,serif;color:var(--ink);max-height:42vh;overflow-y:auto}
@@ -237,13 +268,13 @@ body.mob.land #gdCard{width:min(420px,52vw)}body.mob.land #gdCard .gd-x{max-heig
   const stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
   const mk = () => {
     const c = document.createElement('div'); c.id = 'gdCard'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Guide'); c.setAttribute('aria-live', 'polite');
-    c.innerHTML = `<div class="gd-fig"><canvas aria-hidden="true"></canvas></div><img class="gd-p" src="${portraitURL('socrates')}" alt=""><div class="gd-m"><div class="gd-who">Socrates, your guide<small>A guide in his manner: these words are the game’s, not his</small></div><div class="gd-x"></div><div class="gd-row"><span class="gd-n"></span><button type="button" class="gd-skip">Skip guide</button><button type="button" class="gd-next">Next</button></div></div>`;
-    document.body.appendChild(c); GDV.cv = c.querySelector('.gd-fig canvas'); const sp = document.createElement('div'); sp.id = 'gdSpot'; document.body.appendChild(sp);
+    c.innerHTML = `<div class="gd-fig"><canvas aria-hidden="true" title="Poke Socrates"></canvas><span id="gdBub" class="gd-bub"></span></div><img class="gd-p" src="${portraitURL('socrates')}" alt=""><div class="gd-m"><div class="gd-who">Socrates, your guide<small>A guide in his manner: these words are the game’s, not his</small></div><div class="gd-x"></div><div class="gd-row"><span class="gd-n"></span><button type="button" class="gd-skip">Skip guide</button><button type="button" class="gd-next">Next</button></div></div>`;
+    document.body.appendChild(c); GDV.cv = c.querySelector('.gd-fig canvas'); GDV.cv.addEventListener('pointerdown', e => { e.stopPropagation(); gdPoke(); }); const sp = document.createElement('div'); sp.id = 'gdSpot'; document.body.appendChild(sp);
     c.querySelector('.gd-next').onclick = () => { if (!GD.shown) return; if (typeof hapt === 'function') hapt('tick'); gdNext(); };
     c.querySelector('.gd-skip').onclick = () => guideStop();
     // a button on the title screen
     const row = $('bTCodex') && $('bTCodex').parentElement; if (row && !$('bGuide')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'bGuide'; b.textContent = 'Guided debate'; b.title = 'Learn the game in one debate, with Socrates as your guide'; b.onclick = guideStart; row.insertBefore(b, row.firstChild); }
-    // the guided session's first crowd is fixed (two Citadel thinkers who argued Nay, a cynic with no view, two who argued Aye)
+    // the guided session's first crowd is fixed: two Abyss thinkers who argued Nay, Epictetus (Nay), and two loners with no view
     if (typeof rollShop === 'function') { const o = rollShop; rollShop = function () { if (GD.on && GD.shopOnce) { GD.shopOnce = false; return GD_SHOP.slice(); } return o.apply(this, arguments); }; }
     addEventListener('resize', () => { if (GD.on) gdPlace(); });
     requestAnimationFrame(gdPump);

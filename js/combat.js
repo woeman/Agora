@@ -46,11 +46,11 @@ function rootU(u, t) { if (!u.dead && ccOk(u)) u.root = Math.max(u.root, t); }
 
 // ---------------------------------------------------------------- traits
 let TT = [{cnt: {}, tiers: {}}, {cnt: {}, tiers: {}}];
-function teamCounts(list) { const seen = new Set(), cnt = {}; for (const u of list) { if (seen.has(u.id)) continue; seen.add(u.id); cnt[u.d.f] = (cnt[u.d.f] || 0) + 1; cnt[u.d.r] = (cnt[u.d.r] || 0) + 1; } return cnt; }
+function teamCounts(list) { const seen = new Set(), cnt = {}; for (const u of list) { if (seen.has(u.id)) continue; seen.add(u.id); for (const k of traitsOf(u.d)) cnt[k] = (cnt[k] || 0) + 1; } return cnt; }
 function tierOf(key, n) { const T = FACTIONS[key] || ROLES[key]; let t = 0; T.th.forEach((th, i) => { if (n >= th) t = i + 1; }); return t; }
 function teamTiers(list) { const cnt = teamCounts(list), tiers = {}; for (const k in cnt) tiers[k] = tierOf(k, cnt[k]); return {cnt, tiers}; }
 const fac = (u, k) => u.d.f === k ? (TT[u.team].tiers[k] || 0) : 0;
-const rol = (u, k) => u.d.r === k ? (TT[u.team].tiers[k] || 0) : 0;
+const rol = (u, k) => (u.d.r === k && !u.d.solo) || u.d.r2 === k ? (TT[u.team].tiers[k] || 0) : 0;
 const tier = (team, k) => TT[team].tiers[k] || 0;
 
 // ---------------------------------------------------------------- battle setup
