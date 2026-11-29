@@ -51,6 +51,7 @@ function skEmotes() { const a = typeof ASSETS !== 'undefined' && ASSETS.byId['an
     for (const c of H.clips) clips[c.name] = {dur: c.dur, n: c.frames, rot: blob('rot.' + c.name, Int16Array), tra: blob('tra.' + c.name, Float32Array)};
     return {H, clips}; })()); }
 const SK_DANCE = ['dance1', 'dance2', 'dance3', 'dance4'];
+const SK_WIN = ['breakdance', 'breakdance', 'dance1', 'breakdance', 'dance3', 'breakdance', 'dance4']; // what winners do on the result screen: mostly breakdancing
 async function skLoad(id, a, C) {
   try {
     const F = await skFile(id, a); if (F.H.joints.length > SK_MAXJ) throw new Error(`${F.H.joints.length} bones, the shader takes ${SK_MAXJ}`);
@@ -110,7 +111,7 @@ function skDrive(u, F, now) {
   if (u.dead) { if (s.clip !== 'fall' && s.clip !== 'flop') skPlay(s, F.clips.flop && (u.uid || 0) % 3 === 1 ? 'flop' : 'fall', false, now); return s; } // one in three goes down like a landed salmon
   if (!battle) { s.bowed = false;
     // the winners dance on the result screen; between debates a thinker now and then vibes for a few seconds
-    if (S.mode === 'result' && typeof B !== 'undefined' && B.winTeam === u.team && !u.bench && F.clips.dance1) { const d = SK_DANCE[(u.uid || 0) % SK_DANCE.length]; if (s.clip !== d) skPlay(s, d, true, now); return s; }
+    if (S.mode === 'result' && typeof B !== 'undefined' && B.winTeam === u.team && !u.bench && F.clips.dance1) { const w = SK_WIN[(u.uid || 0) % SK_WIN.length], d = F.clips[w] ? w : SK_DANCE[(u.uid || 0) % SK_DANCE.length]; if (s.clip !== d) skPlay(s, d, true, now); return s; }
     if (s.vibe) { if (now < s.vibe && S.mode === 'shop') return s; s.vibe = 0; skPlay(s, 'idle', true, now); return s; }
     if (S.mode === 'shop' && F.clips.dance1 && u.id) { if (!s.nextVibe) s.nextVibe = now + 8 + Math.random() * 30;
       else if (now > s.nextVibe) { s.nextVibe = now + 30 + Math.random() * 60; const d = SK_DANCE[Math.floor(Math.random() * SK_DANCE.length)]; skPlay(s, d, false, now); s.vibe = now + Math.min(4.2, dur(d)); return s; } }

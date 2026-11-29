@@ -31,6 +31,11 @@ Will found the music and effects "a bit lame". Suno's downloads are capped on hi
 - **QA**: drafts were uploaded to Will's Suno library, and Suno's listening agent critiqued them. That caught the "Expr." presets being silent without CC2, and drove the mix fixes (percussion back, low mids cut, a shared hall).
 - **Re-render**: `apt install fluidsynth musescore-general-soundfont-lossless; pip install mido numpy`, then `python3 tools/audio/score.py <out>` and `python3 tools/audio/sfx.py <out>`. Copy `<out>/*.mp3` to `audio/music/` and `<out>/sfx/*.mp3` to `audio/sfx/`.
 
+## 2026-11-29 (evening) — Pan flute, the Most Unbearable Take, breakdancing winners
+- **Pan flute (js/panflute.js):** a breathy descant synthesised live over the recorded title waltz. It is scheduled against the recorded loop's clock (`REC.cur.t0/ls/L`, set in score.js), follows the waltz's chords (`PF_PROG`), and rests in bars 24 to 29 while the recorded flute climbs.
+- **Most Unbearable Take (js/take.js):** a box under the Waffle log. Each spoken line is credited with the damage its speaker deals in the next 4.5 s, up to their next line. The box changes at most 3 times a fight (4 s apart, 15% better each time) with a flash. The winner is shown as "Line of the debate" on the result screen, and the session's best line is `S.bestLine`, shown as "Line of the session" in the final recap.
+- **Breakdance:** Meshy library clip 395 (Breakdance 1990, a 0.53 s loop, 3 credits) was added to the shared `_emotes.agm` pack. Winners pick from `SK_WIN` in skin3d.js, which is mostly breakdance.
+
 ## 2026-11-29 (later) — Why you lost, takeaways, dances, a greener title
 - **Debrief (js/verdict.js):** the result screen now leads with "Why you lost" (or won): up to three reasons read from the battle (thinker power, headcount, Conviction, schools awake, footnotes, an early-dying carry, healing, time-out), each with a tip. Next to it is a You vs Rivals head-to-head. Below that is **The takeaway**: a poetic line fusing two thinkers (`TAKEAWAY`, 3 per motion, labelled as the game's words). The old tables are now folded into "The full report (for pedants)".
 - **Live tally** shows the rivals under your thinkers (top 3 on an upright phone).

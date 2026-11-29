@@ -32,7 +32,7 @@ function tlPlace() {
   const dlVis = dl && getComputedStyle(dl).display !== 'none';
   if (port) { el.style.top = ''; el.style.bottom = dlVis ? (innerHeight - dl.getBoundingClientRect().top + 6) + 'px' : ''; if (dl) dl.style.top = dl.style.maxHeight = ''; return; }
   el.style.bottom = ''; if (!dl) return; const t = el.getBoundingClientRect().bottom + 8;
-  dl.style.top = dlVis ? t + 'px' : ''; dl.style.maxHeight = dlVis && !document.body.classList.contains('mob') ? Math.max(160, innerHeight - t - 118) + 'px' : '';
+  dl.style.top = dlVis ? t + 'px' : ''; dl.style.maxHeight = dlVis && !document.body.classList.contains('mob') ? Math.max(160, innerHeight - t - 210) + 'px' : '';
 }
 function tlPump(now) {
   requestAnimationFrame(tlPump);
