@@ -21,6 +21,14 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 (later) — Socrates in 3D, his opening, and a tour of your floor
+
+Will asked for a 3D Socrates in the guided debate, a short introduction from him, a card that moves to whatever is being highlighted, and a tour of the board with some banter with the player's champions.
+- *Socrates in 3D.* His Meshy model stands on the top-left corner of the card, drawn in a GL context of his own (`GDV.C`, separate from the close-up viewer `FV` that the unit card uses). Clips are sampled directly: a bow for the introduction, a run of talking gestures (`SK_TALK`) sized to the length of the text, then idle. He cheers at the verdict if you won and protests (`deny`) if you lost. He turns toward whatever is lit up (`GD.face`). If he has no model or WebGL is unavailable, the card falls back to his portrait.
+- *The card glides.* `gdPlace` puts it just below or above the target and centres it on the target, or beside a tall target on wide screens. It leaves room for his figure above the card and stays inside the screen, and the CSS transition moves it there.
+- *Introduction.* A new first step, with a bow: hemlock, and having no answers, only questions.
+- *Tour of the floor.* A `{tour: true}` step just before "begin the debate" expands at run time into one step per champion on your floor (up to three, after `autoFill`). Each step lights up that champion (`unitRect`, from `unitScreen` and `toScreen`) and shows Socrates's question (the game's words). The champion's reply fades in, taken from `SAYINGS` or their position on the motion, so it is real or marked ≈, and then his aside follows. `GD_BANTER` has bespoke questions for the first crowd (Epictetus, Seneca, Diogenes, Bentham, Epicurus) and for Marcus, Plato, Aristotle and Mill. Anyone else gets a question based on whether they argue their own side, the other side or neither.
+
 ## 2026-11-29 — Guided debate, the record, and the judges
 
 Will asked for a guided mode that explains what is happening, a side log that tells the battle as an argument in the thinkers' own words (with the battle's winner also winning the argument), and possibly judges on the sidelines.
