@@ -1,7 +1,7 @@
 'use strict';
 // AUDIO — sampled orchestra (soundfont notes) and a live, layered score. Carried over from the first Agora.
 const AU={ctx:null,buf:{},loading:false,ready:false,mus:null,state:'',duck:1};
-function unlock(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return;}
+function unlock(){if(AU.ctx){if(AU.ctx.state!=='running'&&AU.ctx.state!=='closed')AU.ctx.resume().catch(()=>{});return;}
  try{const C=window.AudioContext||window.webkitAudioContext;const lite=typeof PF!=='undefined'&&PF.form!=='desktop';try{AU.ctx=lite?new C({sampleRate:32000,latencyHint:'playback'}):new C({latencyHint:'interactive'});}catch(e){AU.ctx=new C();}}catch(e){return;}
  const a=AU.ctx;AU.master=a.createGain();AU.master.gain.value=S.sound?CFG.master:0;
  const comp=a.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3.5;comp.attack.value=.005;comp.release.value=.25;AU.master.connect(comp);comp.connect(a.destination);

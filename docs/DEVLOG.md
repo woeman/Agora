@@ -21,6 +21,12 @@ Read this first when you resume. The newest entry is at the top.
 4. **No filename is assumed to exist.** Art goes through `assets/manifest.json` and `assetImg()`, which returns `null` when a file is missing.
 5. **Stages are presentation only.** Power comes from `STARMUL` and `ABMUL` in `data.js`.
 
+## 2026-11-29 (late) — The Suno score, and the title music on Android
+- **Title music, the real cause:** on Android Chrome a touch's `pointerdown` is *not* a user activation (activation comes on `pointerup`/`touchend`/`click`). The audio context was created and resumed on `pointerdown`, so it stayed suspended and the title never played. `js/platform.js` now tries to unlock on pointerdown, pointerup, touchend, click and keydown until the context is running, and `unlock()` resumes any non-running state. Playwright's emulated touch grants activation on pointerdown, so it can't reproduce the bug; check on a real phone.
+- **Music** is now five Suno tracks (Will's Pro plan, 5 download credits): title (flute waltz with a harp intro), shop, debate, final round and victory (fanfare, then the recap theme loops). Defeat stays the code-rendered sting. Takes were critiqued by Suno's listener before downloading. Cut with `tools/audio/loop.py` (see its header for the exact points): intro, loop, then 0.5 s of the loop's start, all at -14 LUFS. Each seam was rated 9-10/10 by Suno's listener on 22 s excerpts. The source mp3s are in `/mnt/project-files/agora/music/suno/`.
+- `js/panflute.js` is gone: the new title has a real flute.
+- Licensing: see LICENSING.md (paid-plan Suno songs are owned and commercially usable).
+
 ## 2026-11-29 — A new score and new sound effects
 
 Will found the music and effects "a bit lame". Suno's downloads are capped on his plan this month, so the score is composed in code and rendered offline instead (`tools/audio/`, see its header). The live synthesised score in `js/audio.js` stays as the fallback.
