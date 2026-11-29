@@ -5,7 +5,7 @@
 // Only the playing cue (and the one being switched to) is kept decoded, to keep phone memory low.
 // If a file can't be fetched or decoded, music() and sfx() fall back to the live synthesised versions in audio.js.
 const REC_TRACKS = {
-  title: {f: 'title', L: 64 * 60 / 104, gain: .9},
+  title: {f: 'title', L: 32 * 3 * 60 / 150, gain: 1},
   shop: {f: 'shop', L: 128 * 60 / 98, gain: .8},
   battle: {f: 'battle', L: 128 * 60 / 136, gain: .85},
   final: {f: 'final', L: 128 * 60 / 146, gain: .9},

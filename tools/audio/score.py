@@ -44,8 +44,8 @@ def timp_note(root):
     return p
 
 
-# ================================================================ TITLE: Overture of Self-Importance (D major march)
-def title():
+# ================================================================ (retired title) Overture of Self-Importance (D major march)
+def march():
     s = Song(104, seed=11)
     s.inst('hn', 'horn', 0, vol=118, pan=50, stem='brass', swell=.45)
     s.inst('tpt', 'trumpet', 1, vol=96, pan=74, stem='brass', swell=.3)
@@ -104,7 +104,75 @@ def title():
     b = 15 * 4
     for i, p in enumerate(['A2', 'B2', 'C#3', 'D3', 'E3', 'F#3', 'G3', 'G#3', 'A3']): s.n('bsn', b + .25 + i * .33, .24, p, 96 + i * 2)
     roll(s, 'sn', b + 2, 2, MS['buzz'], 30, 96); roll(s, 'timp', b + 2, 2, P('A2'), 30, 104)
-    return make_loop(s, 'title', OUT, 16, TMP, kbps=112, stems=STEMS, rms=.15, rt=2.6)
+    return make_loop(s, 'march', OUT, 16, TMP, kbps=112, stems=STEMS, rms=.15, rt=2.6)
+
+
+# ================================================================ TITLE: Thoughts Taking Wing (G major, light 3/4, airy)
+def title():
+    s = Song(150, bpb=3, seed=31)
+    s.inst('fl', 'flute', 0, vol=112, pan=44, stem='air', swell=.5)
+    s.inst('cl', 'clarinet', 1, vol=100, pan=84, stem='air', swell=.4)
+    s.inst('picc', 'piccolo', 2, vol=70, pan=96, stem='air')
+    s.inst('ob', 'oboe', 3, vol=96, pan=24, stem='air', swell=.4)
+    s.inst('harp', 'harp', 4, vol=100, pan=100, stem='keys2', jit=.006)
+    s.inst('cel', 'celesta', 5, vol=90, pan=30, stem='keys2', jit=.004)
+    s.inst('glock', 'glock', 6, vol=70, pan=90, stem='keys2', jit=.003)
+    s.inst('vln', 'vlnslow', 7, vol=92, pan=36, stem='str', swell=.6)
+    s.inst('vla', 'vlaslow', 8, vol=84, pan=60, stem='str', swell=.6)
+    s.inst('vpz', 'vlnpizz', 10, vol=96, pan=70, stem='str')
+    s.inst('cbz', 'cbpizz', 11, vol=104, pan=64, stem='lo')
+    s.inst('hn', 'horn', 12, vol=96, pan=50, stem='brass', swell=.6)
+    s.inst('bsn', 'bassoon', 13, vol=118, pan=40, stem='air')
+    s.inst('kit', 'orch', 9, drum=True, vol=80, stem='cym', jit=.003)
+    A = [('G2', 'M'), ('D3', 'M'), ('E3', 'm'), ('C3', 'M'), ('G2', 'M'), ('A2', 'm'), ('D3', 'M'), ('D3', 'd7'),
+         ('G2', 'M'), ('B2', 'd7'), ('E3', 'm'), ('C3', 'M'), ('A2', 'm'), ('D3', 'M'), ('G2', 'M'), ('G2', 'M')]
+    B = [('C3', 'M'), ('D3', 'M'), ('B2', 'm'), ('E3', 'm'), ('A2', 'm'), ('D3', 'M'), ('G2', 'M'), ('E3', 'd7'),
+         ('A2', 'm'), ('D3', 'M'), ('B2', 'm'), ('E3', 'm'), ('C3', 'M'), ('D3', 'M'), ('G2', 'M'), ('D3', 'd7')]
+    prog = A + B
+    # a soaring waltz tune: two-bar cells that climb, float on a long note, and drift down
+    cells = [[(0, 2), (2, 1)], [(4, 3)], [(5, 1), (4, 1), (2, 1)], [(4, 2), (None, 1)],
+             [(7, 1.5), (6, .5), (4, 1)], [(2, 3)], [(1, 1), (2, 1), (4, 1)], [(5, 3)]]
+    sc = [P('G4') + i for i in (0, 2, 4, 5, 7, 9, 11)]
+    deg = lambda d, base: base[d % 7] + 12 * (d // 7)
+    for bar, (r, k) in enumerate(prog):
+        b = bar * 3; ch = chord(r, k); root = ch[0]; second = bar >= 16
+        # harp: rippling arpeggio in eighths across the bar
+        arp = voice(ch, 'D4', 'D6')
+        for i in range(6): s.n('harp', b + i * .5, .9, arp[[0, 2, 4, 3, 1, 2][i] % len(arp)] + (12 if i == 2 else 0), 54 + (10 if i == 0 else 0))
+        # light pizzicato oom-pa-pa
+        s.n('cbz', b, .4, root, 72)
+        for t in (1, 2): s.n('vpz', b + t, .25, voice(ch, 'D4', 'D5')[:2], 44)
+        # airy high strings holding the harmony
+        if bar % 2 == 0: s.n('vln', b, 5.9, voice(ch, 'D5', 'D6')[:2], 40 + (6 if second else 0))
+        if second and bar % 4 == 0: s.n('hn', b, 5.8, voice(ch, 'B3', 'D4')[:1], 44)
+        # sparkles
+        for k2, tt in enumerate((0, 1.5) if bar % 2 else (2,)):
+            s.n('cel', b + tt, .8, voice(ch, 'G5', 'G6')[(bar + k2) % 3], 56)
+        if bar % 4 == 3: s.n('glock', b + 2.5, .6, voice(ch, 'D6', 'D7')[0], 60)
+        if bar % 8 == 0: s.n('kit', b, 1.5, DR['tri'], 38)
+    # melody: flute first time, oboe + flute an octave apart the second time, clarinet answers in the gaps
+    for ph in range(4):
+        base = [p + (12 if ph == 3 else 0) for p in sc]
+        shift = [0, 0, 2, 0][ph]
+        for ci, cell in enumerate(cells):
+            b = (ph * 8 + ci) * 3; beat = b
+            for d, ln in cell:
+                if d is not None:
+                    p = deg(d + shift, base)
+                    s.n('fl', beat, ln * .95, p, 96 + (6 if ln >= 2 else 0))
+                    if ph >= 2: s.n('ob', beat, ln * .95, p - 12, 70)
+                beat += ln
+            if ci in (3, 7):  # clarinet answer in the held bar
+                for j, dd in enumerate([4, 5, 7] if ci == 3 else [7, 5, 4]):
+                    s.n('cl', b + 1 + j * .5, .45, deg(dd, sc) - 12, 72)
+    # the joke: a tiny bassoon hiccup before the loop starts again, and a piccolo who cannot resist a trill
+    s.n('bsn', 31 * 3 + 2, .25, 'D3', 92); s.n('bsn', 31 * 3 + 2.5, .25, 'D2', 96)
+    for i in range(10): s.n('picc', 15 * 3 + 1 + i * .1, .09, 'D7' if i % 2 == 0 else 'E7', 52 + i * 2)
+    for i, p in enumerate(voice(chord('D3', 'd7'), 'D4', 'D7')): s.n('harp', 31 * 3 + i * .06, .5, p, 70)
+    stems = dict(STEMS, str=dict(db=-7, send=.5, eq=[('hp', 250, 0), ('peak', 3600, -3, 1.4)]), lo=dict(db=-2, send=.3, eq=[('hp', 60, 0), ('peak', 250, -4, 1)]), brass=dict(db=-6, send=.5, eq=[('hp', 120, 0)]), air=dict(db=0, send=.62, eq=[('hp', 150, 0), ('peak', 3400, -3, 1.5), ('highshelf', 9000, -1)]),
+                 keys2=dict(db=-2, send=.5, eq=[('hp', 120, 0), ('peak', 3000, -2.5, 1.5), ('highshelf', 6000, -4)]))
+    return make_loop(s, 'title', OUT, 32, TMP, kbps=112, stems=stems, rms=.11, rt=2.8)
+
 
 
 # ================================================================ SHOP: The Footnote Bazaar (G minor, baroque-sneaky)
@@ -320,8 +388,8 @@ def defeat():
     return make_sting(s, 'defeat', OUT, 5.4, TMP, fade=.5, stems=STEMS, rms=.12, tail_s=.9)
 
 
-CUES = dict(title=title, shop=shop, battle=battle, final=final, victory=victory, defeat=defeat)
+CUES = dict(title=title, march=march, shop=shop, battle=battle, final=final, victory=victory, defeat=defeat)
 if __name__ == '__main__':
     for k, f in CUES.items():
-        if ONLY and k not in ONLY: continue
+        if (ONLY and k not in ONLY) or (not ONLY and k == 'march'): continue
         d = f(); print(f'{k}: {d:.1f}s  {os.path.getsize(f"{OUT}/{k}.mp3") // 1024} KB', flush=True)
