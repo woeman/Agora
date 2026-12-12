@@ -8,9 +8,9 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'www'));
-const INCLUDE = ['index.html', 'manifest.webmanifest', 'LICENSING.md', 'js', 'art', 'assets', 'audio', 'fonts', 'icons'];
+const INCLUDE = ['index.html', 'manifest.webmanifest', 'LICENSING.md', 'js', 'art', 'assets', 'audio', 'fonts', 'icons', 'bestiary'];
 const walk = p => { const a = path.join(ROOT, p); return fs.statSync(a).isDirectory() ? fs.readdirSync(a).sort().flatMap(f => walk(p + '/' + f)) : [p]; };
-const files = INCLUDE.filter(p => fs.existsSync(path.join(ROOT, p))).flatMap(walk).filter(p => !/(^|\/)\.|\.DS_Store$/.test(p));
+const files = INCLUDE.filter(p => fs.existsSync(path.join(ROOT, p))).flatMap(walk).filter(p => !/(^|\/)\.|\.DS_Store$/.test(p) && !/^bestiary\/(docs\/|.*\.md$|package\.json$)/.test(p));
 fs.rmSync(OUT, {recursive: true, force: true});
 const list = {}, all = crypto.createHash('sha256');
 let bytes = 0;
