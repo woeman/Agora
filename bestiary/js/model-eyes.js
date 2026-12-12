@@ -42,6 +42,8 @@ export const MODEL_EYES = {
   sphinx: [[-.330, .984, .360, .008], [-.250, .983, .361, .008]],
   apep: [[-.470, .941, .502, .009], [-.470, .941, .502, .009]], // head in profile: one eye shows, the far one is hidden
   jormungandr: [[.002, .970, .648, .010], [.126, .950, .597, .010]],
-  fafnir: [[-.079, .639, .683, .008], [.013, .627, .623, .008]],
+  fafnir: [[-.276, .864, .172, .009], [-.199, .863, .201, .009]], // the wingless Gilded Thornwyrm on its gold (Will, Dec 13); the app icon keeps the winged one
   garuda: [[.053, .894, .038, .007], [-.014, .882, -.005, .007]], // eagle head turned to its right
+  kraken: [[-.008, .659, .121, .03], [-.008, .659, .121, .03]], // one great eye, listed twice so it is not mirrored
+  banshee: [[-.114, 1.082, 0, .007], [-.072, 1.095, -.003, .007]], // head thrown back mid-wail
 };
