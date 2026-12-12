@@ -170,3 +170,143 @@ Creatures marked **intricate** have many heads, coils or legs. They are the ones
 - File name: `buffalo.glb`
 - Prompt: A massive wild African buffalo with sweeping horns hung with charms and cowrie shells, fierce eyes. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
 
+## The Middle East
+
+### Scorpion Man (cost 1)
+- File name: `girtablilu.glb`
+- Prompt: A warrior with a bearded human upper body and a giant scorpion lower body, raised stinger tail, bronze helmet. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Peri (cost 1)
+- File name: `peri.glb`
+- Prompt: A graceful winged fairy woman with butterfly-like jewelled wings, flowing silk robes, gentle glow. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Ghoul (cost 1)
+- File name: `ghoul.glb`
+- Prompt: A gaunt grey desert ghoul with hollow glowing eyes, long claws, tattered robe, crouched. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Nasnas (cost 1)
+- File name: `nasnas.glb`
+- Prompt: A strange creature split down the middle, one arm, one leg, half a face, hopping, desert clothes. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Anzu (cost 2)
+- File name: `anzu.glb`
+- Prompt: A huge eagle with the head of a roaring lion, outspread wings, storm dust swirling. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Mušḫuššu (cost 2)
+- File name: `mushussu.glb`
+- Prompt: A slender scaled dragon with a horned serpent head, lion forelegs, eagle talons on its hind legs, blue and gold glaze. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Shahmaran (cost 2)
+- File name: `shahmaran.glb`
+- Prompt: A crowned woman with a long serpent tail instead of legs, snakes around her shoulders, gold jewellery. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Humbaba (cost 3)
+- File name: `humbaba.glb`
+- Prompt: A hulking forest giant with a wrinkled coiled face, lion claws, cedar branches and seven glowing halos. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Manticore (cost 3)
+- File name: `manticore.glb`
+- Prompt: A red-maned lion with a grinning human face, rows of sharp teeth, scorpion tail bristling with spines. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Djinn (cost 3)
+- File name: `djinn.glb`
+- Prompt: A towering spirit of blue smoke and flame rising from a brass lamp, muscular upper body, glowing eyes. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Lamassu (cost 4)
+- File name: `lamassu.glb`
+- Prompt: A colossal winged bull with a crowned bearded human head, curled beard, feathered wings, carved stone texture. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Simurgh (cost 4)
+- File name: `simurgh.glb`
+- Prompt: A huge majestic bird with a dog-like head, peacock tail of teal and gold, wide wings over a mountain nest. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Bahamut (cost 4) · intricate
+- File name: `bahamut.glb`
+- Prompt: A colossal ancient fish swimming in a dark sea, a bull standing on its back, glowing ruby, cosmic scale. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Tiamat (cost 5) · intricate
+- File name: `tiamat.glb`
+- Prompt: A vast sea dragon goddess rising from churning salt water, many horns, serpent coils, glowing teal eyes. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Zahhak (cost 5) · intricate
+- File name: `zahhak.glb`
+- Prompt: A cruel crowned king in dark robes with two black serpents growing from his shoulders, fangs bared. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Roc (cost 5)
+- File name: `roc.glb`
+- Prompt: A gigantic bird of prey with brown and gold feathers, carrying an elephant in its talons, cloud-sized wings. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+
+## Asia
+
+### Vetala (cost 1)
+- File name: `vetala.glb`
+- Prompt: A pale bat-like spirit hanging upside down from a tree, hollow eyes, thin limbs, eerie glow. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Jiangshi (cost 1)
+- File name: `jiangshi.glb`
+- Prompt: A stiff hopping corpse in Qing dynasty official robes and hat, arms outstretched, paper talisman on its forehead. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Haetae (cost 1)
+- File name: `haetae.glb`
+- Prompt: A stout scaled lion-dog with a single horn, curly mane, bell collar, carved stone guardian style. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Kappa (cost 1)
+- File name: `kappa.glb`
+- Prompt: A small green turtle-shelled river imp with a water dish on its head, beak, webbed hands. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Baku (cost 1)
+- File name: `baku.glb`
+- Prompt: A gentle chimera with an elephant trunk and tusks, tiger paws, ox tail, swirling dream mist. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Naga (cost 2)
+- File name: `naga.glb`
+- Prompt: A regal serpent being with a human torso and a many-headed cobra hood spread over its crowned head, jewelled. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Makara (cost 2)
+- File name: `makara.glb`
+- Prompt: A crocodile-like sea beast with an elephant trunk and a curling fish tail, ornate temple carving style. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Gumiho (cost 2)
+- File name: `gumiho.glb`
+- Prompt: A white fox with nine flowing tails, glowing bead in its mouth, hanbok ribbon, elegant pose. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Tengu (cost 2)
+- File name: `tengu.glb`
+- Prompt: A red-faced long-nosed mountain spirit in monk robes, black crow wings, feather fan, wooden sandals. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Rakshasa (cost 3) · intricate
+- File name: `rakshasa.glb`
+- Prompt: A fearsome demon with fangs and tusks, many arms holding weapons, dark red skin, gold armour. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Nine-Headed Bird (cost 3) · intricate
+- File name: `jiutou.glb`
+- Prompt: A dark bird with nine long necks and heads, ragged feathers, one stump bleeding, ominous. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Qilin (cost 3)
+- File name: `qilin.glb`
+- Prompt: A deer-like creature with dragon scales, a single horn, flowing mane of flame, hooves on clouds. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Oni (cost 3)
+- File name: `oni.glb`
+- Prompt: A muscular red ogre with two horns, wild hair, tiger-skin loincloth, spiked iron club. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Kitsune (cost 3) · intricate
+- File name: `kitsune.glb`
+- Prompt: An elegant orange fox with many flowing tails, blue foxfire flames floating around it, shrine rope. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Garuda (cost 4)
+- File name: `garuda.glb`
+- Prompt: A mighty bird-man with an eagle beak, golden feathers, red wings, crown and jewellery, mid-dive. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Fenghuang (cost 4)
+- File name: `fenghuang.glb`
+- Prompt: An elegant bird with long streaming tail feathers in red, gold, green, blue and white, crest, graceful wings. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Airavata (cost 5) · intricate
+- File name: `airavata.glb`
+- Prompt: A towering white elephant with several pairs of tusks and many trunks, gold headdress and caparison. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
+
+### Long (cost 5) · intricate
+- File name: `long.glb`
+- Prompt: A long wingless Chinese dragon with whiskers, antlers, golden scales, clutching a pearl among clouds. Stylised caricature, chunky readable silhouette, slightly oversized head and hands, hand-painted textures, muted earthy colours with one bright accent, standing on its own with no base or ground, facing forward, game-ready low poly.
