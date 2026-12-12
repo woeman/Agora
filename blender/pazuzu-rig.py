@@ -81,7 +81,7 @@ def beat(u):   # one wingbeat over u in 0..1: a hard, fast down-stroke (0..0.42)
     k = ease((u - .42) / .58); return -.8 + 1.75 * k, -1                              # back up
 HOVER = .17   # he flies a little higher (Will, Dec 13)
 def dangle(q, u, g=1., base=0.):   # limbs hang loose and swing after each flap: they trail the body's rise, the lower parts trailing further (Will, Dec 13)
-    w = 2 * math.pi * u
+    w = 2 * math.pi * u; g *= .3   # only a small droop on each flap, not a big swing (Will, Dec 13)
     for s, k in (('R', 1), ('L', -1)):
         q[f'leg_{s}_01'] = comb(wq(f'leg_{s}_01', F, -.25 + base + g * .32 * math.sin(w - 2.6)), wq(f'leg_{s}_01', Y, k * g * .08 * math.sin(w - 2.9)))
         q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, .35 + g * .42 * math.sin(w - 3.3))
