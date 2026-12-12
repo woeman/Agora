@@ -20,8 +20,8 @@ const MELEE = new Set(['bulwark', 'questioner', 'agitator']);
 
 function place(ids, stars) { // the game's own auto-fill rule: melee to the front rows, ranged behind
   const used = new Set(), out = [];
-  ids.forEach((id, i) => { const melee = MELEE.has(A.CHM[id].r); const rows = melee ? [3, 4, 5] : [5, 4, 3];
-    for (const r of rows) { const c = [3, 2, 4, 1, 5, 0, 6].find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); out.push({id, star: stars[i], c, r}); return; } } });
+  ids.forEach((id, i) => { const melee = MELEE.has(A.CHM[id].r); const rows = melee ? A.OWN_ROWS : A.OWN_ROWS.slice().reverse();
+    for (const r of rows) { const c = A.COL_ORDER.find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); out.push({id, star: stars[i], c, r}); return; } } });
   return out;
 }
 // a random team whose summed cost lands near a budget, so cheap and dear champions meet fairly often

@@ -1,5 +1,5 @@
 // =====================================================================
-// AGORA · BESTIARY — the 3D floor (three.js). Draws the 7×6 floor, the bench, the creatures and the fight.
+// AGORA · BESTIARY — the 3D floor (three.js). Draws the 7×8 floor (four rows a side), the bench, the creatures and the fight.
 // Models: each creature loads models/<id>.glb if it exists (drop a Meshy export there, nothing else to do);
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
@@ -7,11 +7,11 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure} from './figures.js';
 import {byId, KINDS} from './data.js';
-import {COLS, ROWS} from './sim.js';
+import {COLS, ROWS, HALF} from './sim.js';
 
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= 3 ? 1 : -1));
+const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
 
 export class Board {
@@ -31,10 +31,10 @@ export class Board {
   light() {
     this.S.add(new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9));
     const k = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
-    k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -7, right: 7, top: 7, bottom: -7}); k.shadow.bias = -.0008; this.S.add(k);
+    k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.bias = -.0008; this.S.add(k);
     const rim = new THREE.DirectionalLight(0x8fb4ff, .7); rim.position.set(5, 4, -8); this.S.add(rim);
     // braziers at the corners
-    for (const [x, z] of [[-4.6, -3.4], [4.6, -3.4], [-4.6, 3.6], [4.6, 3.6]]) { const p = new THREE.PointLight(0xff9a4a, 6, 7, 1.6); p.position.set(x, 1.4, z); this.S.add(p);
+    const bz = ROWS / 2 + .4; for (const [x, z] of [[-4.6, -bz], [4.6, -bz], [-4.6, bz + .2], [4.6, bz + .2]]) { const p = new THREE.PointLight(0xff9a4a, 6, 7, 1.6); p.position.set(x, 1.4, z); this.S.add(p);
       const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 1.1, 8), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); b.position.set(x, .55, z); this.S.add(b);
       const f = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 7), new THREE.MeshBasicMaterial({color: 0xffb35a})); f.position.set(x, 1.3, z); f.userData.flame = true; this.S.add(f); }
   }
@@ -44,7 +44,7 @@ export class Board {
     const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.38; ground.receiveShadow = true; this.S.add(ground);
     const tg = new THREE.BoxGeometry(.94, .08, .94);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      const mine = r >= 3, light = (r + c) % 2 === 0;
+      const mine = r >= HALF, light = (r + c) % 2 === 0;
       const m = new THREE.MeshStandardMaterial({color: mine ? (light ? 0xd8cdb8 : 0xbcae96) : (light ? 0xa89a92 : 0x8f8079), roughness: .55, metalness: .05});
       const t = new THREE.Mesh(tg, m); t.position.copy(cellPos(c, r)); t.position.y = 0; t.receiveShadow = true; t.userData = {zone: 'board', c, r, base: m.color.clone()}; this.S.add(t); this.tiles.push(t);
     }
@@ -57,7 +57,7 @@ export class Board {
     // fit the floor and bench: wider screens look from further back and lower, phones from above
     const need = 9.2, tall = h > w;
     const vfov = THREE.MathUtils.degToRad(this.C.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.C.aspect);
-    const dist = Math.max(need / 2 / Math.tan(hfov / 2), (tall ? 11.5 : 10) / 2 / Math.tan(vfov / 2)) * 1.02;
+    const dist = Math.max(need / 2 / Math.tan(hfov / 2), ((tall ? 11.5 : 10) / 2 + (ROWS - 6) / 2 * (tall ? 1 : .5)) / Math.tan(vfov / 2)) * 1.02;
     const ang = tall ? .98 : .86;
     this.C.position.set(0, Math.sin(ang) * dist, Math.cos(ang) * dist + 1.2); this.C.lookAt(0, 0, 1.1); this.C.updateProjectionMatrix();
   }

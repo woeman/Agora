@@ -61,7 +61,7 @@ const [mode = 'view', a1, a2, a3] = process.argv.slice(2);
       const res = await page.evaluate(async () => {
         const t = {a: ['socrates', 'marcus', 'nietzsche', 'confucius', 'kant', 'diogenes'], b: ['plato', 'aristotle', 'hume', 'descartes', 'marx', 'laozi']};
         const ids = new Set(CH.map(c => c.id)); const MEL = new Set(['bulwark', 'questioner', 'agitator']);
-        const place = l => { const used = new Set(); return l.filter(id => ids.has(id)).map((id, k) => { const rows = MEL.has(CHM[id].r) ? [3, 4, 5] : [5, 4, 3]; for (const r of rows) { const c = [3, 2, 4, 1, 5, 0, 6].find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); return {id, star: 1 + (k % 3 === 0 ? 1 : 0), c, r}; } } }); };
+        const place = l => { const used = new Set(); return l.filter(id => ids.has(id)).map((id, k) => { const rows = MEL.has(CHM[id].r) ? OWN_ROWS : OWN_ROWS.slice().reverse(); for (const r of rows) { const c = COL_ORDER.find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); return {id, star: 1 + (k % 3 === 0 ? 1 : 0), c, r}; } } }); };
         CFG.combat = 'duel'; resetFx(); const units = simUnits(place(t.a), place(t.b)); B.units = units; preloadFigs(units.map(u => u.id));
         const t0 = performance.now(); await new Promise(r => { const k = () => (units.every(u => figReady(u.id)) || performance.now() - t0 > 60000) ? r() : setTimeout(k, 200); k(); });
         S.mode = 'battle'; S.speed = 1; layoutView(); startBattle(units, MOTIONS[0], 'A', 4242); B.hold = 0;

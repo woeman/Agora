@@ -248,9 +248,9 @@ function aiPlace(p) {
     const fc = set.filter(x => CHM[x.id].f === d.f).length, rc = set.filter(x => traitsOf(CHM[x.id]).some(k => k !== d.f && hasTrait(d, k))).length;
     if (fc === 1 || fc === 3) s += 1.6; if (rc === 1 || rc === 3 || rc === 5) s += 1; const dev = devotionOf(p); if (dev && d.f === dev) s += 1; return s; };
   while (chosen.length < cap && pool.length) { let best = null, bs = -1; for (const a of pool) { const s = score(a, chosen); if (s > bs) { bs = s; best = a; } } if (!best || bs < 0) break; chosen.push(best); pool.splice(pool.indexOf(best), 1); }
-  const used = new Set(), cols = [3, 2, 4, 1, 5, 0, 6];
+  const used = new Set(), cols = COL_ORDER;
   const put = (a, rows) => { for (const row of rows) for (const c of cols) if (!used.has(c + ',' + row)) { used.add(c + ',' + row); a.loc = 'board'; a.c = c; a.r = row; return; } };
-  for (const a of chosen.filter(a => MELEE[CHM[a.id].r])) put(a, [3, 4, 5]); for (const a of chosen.filter(a => !MELEE[CHM[a.id].r])) put(a, [5, 4, 3]);
+  for (const a of chosen.filter(a => MELEE[CHM[a.id].r])) put(a, OWN_ROWS); for (const a of chosen.filter(a => !MELEE[CHM[a.id].r])) put(a, OWN_ROWS.slice().reverse());
   let i = 0; for (const a of p.army) if (a.loc !== 'board') a.c = i++;
 }
 // a school's side on a motion: where its floor leans (ties: Aye)
@@ -288,7 +288,7 @@ function allUsed() { if (!S.lobby) return poolUsed([S.army]); meSync(); return p
 function oppOf() { const L = S.lobby; if (!L) return null; const pr = L.pairs.find(x => x[0] === 0 || (x[1] === 0 && !x[2])); if (!pr) return null; return {p: L.players[pr[0] === 0 ? pr[1] : pr[0]], ghost: pr[2] && pr[0] === 0, home: pr[0] === 0, pr}; }
 
 // your rival floor in a lobby: the paired school's floor, mirrored onto the far half
-function lobbyRivalTeam() { const o = oppOf(); if (!o) return {list: [], mul: 1}; return {list: boardOf(o.p).map(x => ({id: x.id, star: x.star, cc: 6 - x.c, rr: 5 - x.r, items: x.items})), mul: 1}; }
+function lobbyRivalTeam() { const o = oppOf(); if (!o) return {list: [], mul: 1}; return {list: boardOf(o.p).map(x => ({id: x.id, star: x.star, cc: COLS - 1 - x.c, rr: ROWS - 1 - x.r, items: x.items})), mul: 1}; }
 // a fresh session of the chosen form
 function modeNewState(form, seed, tenetsOn, hard) {
   const F = FORMS[form] || FORMS.motions, r = srng(seed);

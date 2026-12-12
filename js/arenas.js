@@ -9,7 +9,7 @@
 // abilities (arenaEvent). Each layer first asks the asset registry for a
 // painted file (assets/manifest.json: arena.<id>.<layer>) and paints a
 // procedural version when there is none. Tactical clarity rule: nothing
-// animated is drawn over the 7×6 floor except light that keeps its contrast.
+// animated is drawn over the 7×8 floor except light that keeps its contrast.
 // =====================================================================
 
 const ARENAS = {
@@ -125,18 +125,19 @@ function paintedGrade(g, W, H, m) {
   let gr = g.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .3, W / 2, H * .5, Math.max(W, H) * .8); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgba(m.light, .18); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
   const c = proj(0, 0, .6); gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], c[2] * 6.5); gr.addColorStop(0, 'rgba(4,3,6,.55)'); gr.addColorStop(.7, 'rgba(4,3,6,.25)'); gr.addColorStop(1, 'rgba(4,3,6,0)');
-  g.save(); g.translate(c[0], c[1]); g.scale(1, .75); g.translate(-c[0], -c[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H / .75); g.restore();
+  const sy = .75 * FLOORZ / 3.5; g.save(); g.translate(c[0], c[1]); g.scale(1, sy); g.translate(-c[0], -c[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H / sy); g.restore();
 }
 
 // ---------------------------------------------------------------- the arguing floor of a painted arena
-// The painted material (arena.<id>.floor) is cut into the 7×6 slabs at the game's exact grid, each slab from its own
-// part of the stone and bevelled, with a border in the arena's motif, a metal midline and a medallion. 160 px per world
-// unit, the same layout as art/f/floor_*.webp, so mode7 maps it unchanged. Built once per arena and kept.
+// The painted material (arena.<id>.floor) is cut into the COLS × ROWS slabs at the game's exact grid, each slab from its
+// own part of the stone and bevelled, with a border in the arena's motif, a metal midline and a medallion. 160 px per world
+// unit, the layout render.js expects (FLOOR_TH; the six-row art/f/floor_*.webp are lengthened to it by fitFloorTex), so
+// mode7 maps it unchanged. Built once per arena and kept.
 const FLOOR_CACHE = {};
 function arenaFloorTex(id) {
   if (FLOOR_CACHE[id]) return FLOOR_CACHE[id];
   const mat = assetImg(AID.arenaLayer(id, 'floor')), L = ARENA_LOOK[id]; if (!mat || !L) return null;
-  const U = 160, TW = 1312, TH = 1120, X0 = 96, Y0 = 80, r = srng(id.length * 131 + id.charCodeAt(0));
+  const U = FLOOR_U, X0 = 96, Y0 = FLOOR_Y0, TW = COLS * U + 2 * X0, TH = ROWS * U + 2 * Y0, r = srng(id.length * 131 + id.charCodeAt(0));
   // the material's own colour, for the dais faces
   const [ac, ag] = mkc(8, 8); ag.drawImage(mat, 0, 0, 8, 8); const px = ag.getImageData(0, 0, 8, 8).data; let cr = 0, cg = 0, cb = 0; for (let i = 0; i < 256; i += 4) { cr += px[i]; cg += px[i + 1]; cb += px[i + 2]; }
   const avg = rgb2hex(cr / 64, cg / 64, cb / 64), lum = (cr * .3 + cg * .59 + cb * .11) / 64 / 255;
@@ -145,7 +146,7 @@ function arenaFloorTex(id) {
   g.drawImage(mat, 0, 0, TW, TH); g.globalCompositeOperation = 'multiply'; g.fillStyle = mixc(inlay, '#000000', .2); g.globalAlpha = .82; g.fillRect(0, 0, TW, TH); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   floorMotif(g, L.motif, trim, TW, TH, X0, Y0);
   // slabs
-  for (let rw = 0; rw < 6; rw++) for (let cl = 0; cl < 7; cl++) {
+  for (let rw = 0; rw < ROWS; rw++) for (let cl = 0; cl < COLS; cl++) {
     const x = X0 + cl * U, y = Y0 + rw * U, sz = mat.width * (.28 + r() * .1), sx = r() * (mat.width - sz), sy = r() * (mat.height - sz), rot = Math.floor(r() * 4);
     g.save(); g.beginPath(); g.rect(x, y, U, U); g.clip(); g.translate(x + U / 2, y + U / 2); g.rotate(rot * Math.PI / 2); g.drawImage(mat, sx, sy, sz, sz, -U / 2, -U / 2, U, U); g.restore();
     const v = (r() - .5) * .14; g.fillStyle = v > 0 ? `rgba(255,248,235,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(x, y, U, U);
@@ -156,20 +157,20 @@ function arenaFloorTex(id) {
     gr = g.createLinearGradient(x + U - 7, y, x + U, y); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(x + U - 7, y, 7, U);
   }
   // very pale stone is toned down a little, so pale robes still stand out against it
-  if (lum > .68) { g.globalCompositeOperation = 'multiply'; g.fillStyle = mixc('#ffffff', '#8a8070', (lum - .68) * 1.6); g.fillRect(X0, Y0, 7 * U, 6 * U); g.globalCompositeOperation = 'source-over'; }
+  if (lum > .68) { g.globalCompositeOperation = 'multiply'; g.fillStyle = mixc('#ffffff', '#8a8070', (lum - .68) * 1.6); g.fillRect(X0, Y0, COLS * U, ROWS * U); g.globalCompositeOperation = 'source-over'; }
   // joints between the slabs, with a hairline of metal in each
-  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 7; i++) { g.moveTo(X0 + i * U, Y0); g.lineTo(X0 + i * U, Y0 + 6 * U); } for (let i = 0; i <= 6; i++) { g.moveTo(X0, Y0 + i * U); g.lineTo(X0 + 7 * U, Y0 + i * U); } g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= COLS; i++) { g.moveTo(X0 + i * U, Y0); g.lineTo(X0 + i * U, Y0 + ROWS * U); } for (let i = 0; i <= ROWS; i++) { g.moveTo(X0, Y0 + i * U); g.lineTo(X0 + COLS * U, Y0 + i * U); } g.stroke();
   g.strokeStyle = rgba(trim, lum > .55 ? .55 : .32); g.lineWidth = 1; g.stroke();
   // the midline between the two halves, and the medallion at its centre
-  const my = Y0 + 3 * U; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(X0, my - 4, 7 * U, 9); metalLine(g, X0, my, X0 + 7 * U, my, trim, 4);
-  const mx = X0 + 3.5 * U, mr = 46; g.beginPath(); g.arc(mx, my, mr + 6, 0, TAU); g.fillStyle = 'rgba(0,0,0,.6)'; g.fill(); g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fillStyle = inlay; g.fill();
+  const my = Y0 + HALF * U; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(X0, my - 4, COLS * U, 9); metalLine(g, X0, my, X0 + COLS * U, my, trim, 4);
+  const mx = X0 + COLS / 2 * U, mr = 46; g.beginPath(); g.arc(mx, my, mr + 6, 0, TAU); g.fillStyle = 'rgba(0,0,0,.6)'; g.fill(); g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fillStyle = inlay; g.fill();
   metalRing(g, mx, my, mr, trim, 4); metalRing(g, mx, my, mr - 9, trim, 1.5); drawEmblem(g, L.emb, mx, my, mr * .5, trim);
   // the field fades a little toward its edges, as if the light falls off
   const gr = g.createRadialGradient(TW / 2, TH / 2, TH * .25, TW / 2, TH / 2, TW * .62); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
   // the bench: the same stone, darker, with eight recessed places
   const BW = 1568, BH = 208, [bc, bg] = mkc(BW, BH); bg.drawImage(mat, 0, mat.height * .3, mat.width, mat.height * .25, 0, 0, BW, BH); bg.globalCompositeOperation = 'multiply'; bg.fillStyle = mixc(inlay, '#505050', .5); bg.fillRect(0, 0, BW, BH); bg.globalCompositeOperation = 'source-over';
   metalLine(bg, 0, 5, BW, 5, trim, 2);
-  for (let i = 0; i < BENCHN; i++) { const cx = (benchX(i) + 4.9) * U, cy = (BENCHZ - 3.5) * U, w = .88 * U, h = .82 * U; roundRect(bg, cx - w / 2, cy - h / 2, w, h, 12); bg.fillStyle = 'rgba(0,0,0,.4)'; bg.fill();
+  for (let i = 0; i < BENCHN; i++) { const cx = (benchX(i) + 4.9) * U, cy = (BENCHZ - FLOORZ) * U, w = .88 * U, h = .82 * U; roundRect(bg, cx - w / 2, cy - h / 2, w, h, 12); bg.fillStyle = 'rgba(0,0,0,.4)'; bg.fill();
     const ig = bg.createLinearGradient(0, cy - h / 2, 0, cy + h / 2); ig.addColorStop(0, 'rgba(0,0,0,.45)'); ig.addColorStop(.25, 'rgba(0,0,0,0)'); ig.addColorStop(1, 'rgba(255,240,220,.06)'); bg.fillStyle = ig; bg.fill(); bg.strokeStyle = rgba(trim, .55); bg.lineWidth = 2; bg.stroke(); }
   const face = mixc(avg, inlay, .35);
   return FLOOR_CACHE[id] = {floor: c, bench: bc, FL: {face: mixc(face, '#000000', .2), faceD: mixc(face, '#000000', .78), col: avg, fog: mixc(inlay, '#000000', .55)}};
@@ -293,20 +294,20 @@ function paintColossus(W, H, P) {
   return c;
 }
 function paintCitadelMid(g, P, A) {
-  const k0 = proj(0, 0, -3.6)[2];
+  const k0 = proj(0, 0, -.1 - FLOORZ)[2];
   // a low battlement closes the back of the floor (kept low so the rival back row stays readable)
-  const wz = -4.3; const L = proj(-5.4, -1.2, wz), Rr = proj(9, -1.2, wz), Lt = proj(-5.4, .3, wz), Rt = proj(9, .3, wz);
+  const wz = -.8 - FLOORZ; const L = proj(-5.4, -1.2, wz), Rr = proj(9, -1.2, wz), Lt = proj(-5.4, .3, wz), Rt = proj(9, .3, wz);
   poly(g, [Lt, Rt, Rr, L]); stoneFill(g, '#5a5e68', 7, .5, Math.max(6, k0 * .16), [L[0], Lt[1], Rr[0] - L[0], L[1] - Lt[1]]);
   poly(g, [Lt, Rt, Rr, L]); g.fillStyle = vgrad(g, Lt[1], L[1], [[0, 'rgba(160,180,220,.22)'], [.15, 'rgba(0,0,0,.1)'], [.6, 'rgba(0,0,0,.55)'], [1, 'rgba(4,5,8,.95)']]); g.fill();
   g.fillStyle = '#2a2c33'; const step = (Rt[0] - Lt[0]) / 40; for (let i = 0; i < 40; i += 2) g.fillRect(Lt[0] + i * step, Lt[1] - step * .7, step, step * .7 + 1);
   // left: a high tower whose summit holds the throne, overlooking the floor; the colossus looms behind it
   // right: the gatehouse with its iron portcullis, banners either side
-  paintTowerTop(g, P, 6.8, -2.4, 1.55, k0, 'gate');
-  A.bannerSpots = [{x: 5.0, y: 2.7, z: -2.3}];
+  paintTowerTop(g, P, 6.8, 1.1 - FLOORZ, 1.55, k0, 'gate');
+  A.bannerSpots = [{x: 5.0, y: 2.7, z: 1.2 - FLOORZ}];
   A.bannerTex = bannerTex(P.accent, P.gold);
   // near bastions at the front corners, dark, framing the bench
   for (const s of [-1, 1]) paintBastion(g, P, s, k0);
-  const pl = proj(-12, -2.6, wz), pt = proj(0, -2.6, 5);
+  const pl = proj(-12, -2.6, wz), pt = proj(0, -2.6, FLOORZ + 1.5);
   g.fillStyle = vgrad(g, pl[1] - k0 * 1.2, pt[1], [[0, 'rgba(8,10,16,0)'], [.5, 'rgba(8,10,16,.6)'], [1, 'rgba(4,5,8,1)']]); g.fillRect(A.archM.x, pl[1] - k0 * 1.2, A.archM.w, A.archM.y + A.archM.h - pl[1] + k0 * 1.2);
 }
 // a square tower beside the floor; its top carries the throne or the gate
@@ -355,7 +356,7 @@ function paintThroneFar(g, cx, base, h, P, A) {
   g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(150,175,230,.35)'; g.lineWidth = Math.max(1, u * .08); g.beginPath(); g.moveTo(back[0][0], back[0][1]); g.lineTo(back[1][0], back[1][1]); g.lineTo(back[2][0], back[2][1]); g.lineTo(back[3][0], back[3][1]); g.stroke(); g.globalCompositeOperation = 'source-over';
 }
 function paintBastion(g, P, s, k0) {
-  const x = s * 5.9, z = 2.6, r = 1.0;
+  const x = s * 5.9, z = FLOORZ - .9, r = 1.0;
   const b = proj(x, -3, z), t = proj(x, 1.6, z); const rb = r * b[2], rt = r * t[2];
   const path = () => { g.beginPath(); g.moveTo(b[0] - rb, b[1]); g.lineTo(t[0] - rt, t[1]); g.ellipse(t[0], t[1], rt, rt * .3, 0, Math.PI, 0, false); g.lineTo(b[0] + rb, b[1]); g.closePath(); };
   path(); const box = [Math.min(b[0] - rb, t[0] - rt), t[1] - rt, rb * 2 + Math.abs(t[0] - b[0]) + rt, b[1] - t[1] + rt];
@@ -410,9 +411,9 @@ function roseTex() {
   return c;
 }
 function paintCathedralMid(g, P, A) {
-  const k0 = proj(0, 0, -3.6)[2];
+  const k0 = proj(0, 0, -.1 - FLOORZ)[2];
   // clustered pillars stepping back on each side of the floor
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * (5.4 + i * .3), z = 1.6 - i * 2.7, r = .5 - i * .05;
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * (5.4 + i * .3), z = FLOORZ - 1.9 - i * 2.7 * FLOORZ / 3.5, r = .5 - i * .05;
     const b = proj(x, -3, z), t = proj(x, 12, z), rb = r * b[2], rt = r * t[2];
     const path = () => { g.beginPath(); g.moveTo(b[0] - rb, b[1]); g.lineTo(t[0] - rt, t[1]); g.lineTo(t[0] + rt, t[1]); g.lineTo(b[0] + rb, b[1]); g.closePath(); };
     path(); stoneFill(g, mixc(P.stone, '#000000', .25 + i * .12), 40 + i + s, .35, 0, [Math.min(b[0] - rb, t[0] - rt), t[1], rb * 2 + Math.abs(t[0] - b[0]) + rt, b[1] - t[1]]);
@@ -424,10 +425,10 @@ function paintCathedralMid(g, P, A) {
       const fl = g.createRadialGradient(cx, cpt[1] - h - 3, 0, cx, cpt[1] - h - 3, cpt[2] * .25); fl.addColorStop(0, 'rgba(255,220,150,.9)'); fl.addColorStop(.3, 'rgba(255,170,80,.3)'); fl.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = fl; g.fillRect(cx - cpt[2] * .25, cpt[1] - h - 3 - cpt[2] * .25, cpt[2] * .5, cpt[2] * .5); } }
     const fz = proj(x, .2, z); g.fillStyle = vgrad(g, fz[1], b[1], [[0, 'rgba(8,6,12,0)'], [1, 'rgba(6,5,8,1)']]); g.fillRect(b[0] - rb - 4, fz[1], rb * 2 + 8, b[1] - fz[1]); }
   // the altar rail behind the floor
-  const a = proj(-4.4, 0, -4.1), b = proj(4.4, 0, -4.1), c = proj(4.4, .55, -4.1), d = proj(-4.4, .55, -4.1); poly(g, [d, c, b, a]); g.fillStyle = '#1a1420'; g.fill();
+  const rz = -.6 - FLOORZ, a = proj(-4.4, 0, rz), b = proj(4.4, 0, rz), c = proj(4.4, .55, rz), d = proj(-4.4, .55, rz); poly(g, [d, c, b, a]); g.fillStyle = '#1a1420'; g.fill();
   g.strokeStyle = 'rgba(255,216,144,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(d[0], d[1]); g.lineTo(c[0], c[1]); g.stroke();
-  for (let i = 0; i <= 22; i++) { const x = lerp(-4.3, 4.3, i / 22), p0 = proj(x, 0, -4.1), p1 = proj(x, .5, -4.1); g.strokeStyle = 'rgba(200,170,120,.4)'; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
-  const pl = proj(0, -2.6, -6), pt = proj(0, -2.6, 5); g.fillStyle = vgrad(g, pl[1], pt[1], [[0, 'rgba(8,6,12,.2)'], [1, 'rgba(4,3,6,1)']]); g.fillRect(A.archM.x, pl[1], A.archM.w, A.archM.y + A.archM.h - pl[1]);
+  for (let i = 0; i <= 22; i++) { const x = lerp(-4.3, 4.3, i / 22), p0 = proj(x, 0, rz), p1 = proj(x, .5, rz); g.strokeStyle = 'rgba(200,170,120,.4)'; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
+  const pl = proj(0, -2.6, -2.5 - FLOORZ), pt = proj(0, -2.6, FLOORZ + 1.5); g.fillStyle = vgrad(g, pl[1], pt[1], [[0, 'rgba(8,6,12,.2)'], [1, 'rgba(4,3,6,1)']]); g.fillRect(A.archM.x, pl[1], A.archM.w, A.archM.y + A.archM.h - pl[1]);
 }
 
 // ---------------------------------------------------------------- per-frame animation

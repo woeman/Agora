@@ -22,7 +22,7 @@ The look sits between three things:
 | Rule | Why |
 |---|---|
 | One dominant warm light per image, plus a cool rim | Matches the in-game lighting model (warm key, cool rim), so 2D and 3D sit together |
-| Dark, low-detail centre in arena layers | The 7×6 floor must stay readable; arenas frame the fight and never compete with it |
+| Dark, low-detail centre in arena layers | The 7×8 floor must stay readable; arenas frame the fight and never compete with it |
 | Faction colour appears as light, not as flat fill | Faction colours (`FACTIONS[f].col`) drive glows, sigils and plinth inlays in-engine |
 | No text in images | All text is localisable HTML |
 | No real logos, insignia or copyrighted iconography | Licensing; see LICENSING.md |
@@ -58,7 +58,7 @@ Tall objects at the sides lean outward in projection. Anything far behind the da
  │  TOP BAND  (sky, set-pieces, rose windows)   │ ← far layer shows here
  │ ┌─────┐ ┌──────────────────────────┐ ┌─────┐ │
  │ │WEDGE│ │                          │ │WEDGE│ │ ← mid layer (architecture)
- │ │     │ │   7×6 FLOOR — keep dark, │ │     │ │
+ │ │     │ │   7×8 FLOOR — keep dark, │ │     │ │
  │ │     │ │   low-contrast, no       │ │     │ │
  │ │     │ │   figures or text        │ │     │ │
  │ │     │ └──────────────────────────┘ │     │ │

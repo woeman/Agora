@@ -5,7 +5,7 @@
 The original is about 2,900 lines of vanilla JavaScript in 13 files, loaded as global `<script>`s in order, with no build step. Its parts:
 
 - **`data.js`**: 60 champions, 12 factions, 5 roles, 13 motions, and the economy tables (`POOL`, `ODDS`, `STARMUL`, `ABMUL`).
-- **`render.js`**: Canvas2D with a fixed perspective camera (`CAM`: pitch 58°, distance 13). It includes the `proj`/`unproj` projection functions, a mode-7 floor, and `buildArena`, which pre-renders the floor, the bench and a splash-art backdrop.
+- **`render.js`**: Canvas2D with a fixed perspective camera (`CAM`: pitch 58°, distance 15). It includes the `proj`/`unproj` projection functions, a mode-7 floor, and `buildArena`, which pre-renders the floor, the bench and a splash-art backdrop.
 - **`gl3d.js`, `figurine.js` and `figspecs.js`**: a second canvas that draws the WebGL figurines.
   - The figurines are procedural lathe and extrusion meshes with a painted head texture (`art/h` and `heads.json`).
   - The pedestals are coloured by star level.

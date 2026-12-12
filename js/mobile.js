@@ -12,8 +12,8 @@
 // Active when body.mob (phone) or body.tab (tablet); desktop is untouched.
 // =====================================================================
 const MOB = {sheet: 'shop', on: false, lpFired: false};
-const PHONE_SHOP = [[-3.55, 0, -3.15], [3.55, 0, -3.15], [-3.95, -.6, 4.55], [3.95, -.6, 4.55], [-3, 1.25, -3], [3, 1.25, -3]];
-const PHONE_BATTLE = [[-3.55, 0, -3.2], [3.55, 0, -3.2], [-3.65, 0, 3.05], [3.65, 0, 3.05], [-3, 1.45, -3], [3, 1.45, -3]];
+const PHONE_SHOP = [[-3.55, 0, .35 - FLOORZ], [3.55, 0, .35 - FLOORZ], [-3.95, -.6, FLOORZ + 1.05], [3.95, -.6, FLOORZ + 1.05], [-3, 1.25, -HALF], [3, 1.25, -HALF]];
+const PHONE_BATTLE = [[-3.55, 0, .3 - FLOORZ], [3.55, 0, .3 - FLOORZ], [-3.65, 0, FLOORZ - .45], [3.65, 0, FLOORZ - .45], [-3, 1.45, -HALF], [3, 1.45, -HALF]];
 const mobOn = () => PF.form !== 'desktop';
 const phone = () => PF.form === 'phone';
 function mobInit() {
@@ -108,7 +108,7 @@ function mobUnitBar(u) {
   const sb = el.querySelector('.uSell'); if (sb) holdButton(sb, 700, () => { const a = u.ref; S.sel = null; mobUnitBar(null); sellArmy(a); }, () => toast('Hold the button to sell.'));
 }
 function freeCell() { if (onBoard().length >= floorLimit()) return null; const used = new Set(S.army.filter(a => a.loc === 'board').map(a => a.c + ',' + a.r));
-  for (const r of [4, 3, 5]) for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!used.has(c + ',' + r)) return {c, r}; return null; }
+  for (const r of [OWN_ROWS[1], OWN_ROWS[0], ...OWN_ROWS.slice(2)]) for (const c of COL_ORDER) if (!used.has(c + ',' + r)) return {c, r}; return null; }
 // press and hold to confirm; releasing early cancels
 function holdButton(b, ms, done, early) {
   let t0 = 0, raf = 0; const fill = b.querySelector('.fill');

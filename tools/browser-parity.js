@@ -10,7 +10,7 @@ const URL = process.env.AGORA_URL || 'http://localhost:8123/index.html';
   const A = api(); const ids = A.CH.map(c => c.id);
   const specs = []; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < 12; i++) { const n = 3 + (i % 4); const pickT = () => { const t = []; while (t.length < n) { const id = ids[Math.floor(r() * ids.length)]; if (!t.includes(id)) t.push(id); } return t; };
-    const place = t => t.map((id, k) => ({id, star: k % 3 === 0 ? 2 : 1, c: [3, 2, 4, 1, 5, 0, 6][k % 7], r: 3 + Math.floor(k / 7) + (['bulwark', 'questioner', 'agitator'].includes(A.CHM[id].r) ? 0 : 2)}));
+    const place = t => t.map((id, k) => ({id, star: k % 3 === 0 ? 2 : 1, c: A.COL_ORDER[k % A.COLS], r: ['bulwark', 'questioner', 'agitator'].includes(A.CHM[id].r) ? A.HALF + Math.floor(k / A.COLS) : A.ROWS - 1 - Math.floor(k / A.COLS)}));
     specs.push({a: place(pickT()), b: place(pickT()), motion: A.MOTIONS[i % A.MOTIONS.length].id, side: i % 2 ? 'A' : 'N', seed: 1000 + i * 7}); }
   const browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader']});
   const page = await browser.newPage({viewport: {width: 1280, height: 800}}); const errs = [];

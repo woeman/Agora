@@ -17,10 +17,10 @@ const mk = seed => { let s = seed; return () => (s = s * 16807 % 2147483647) / 2
 let rng = mk(11); const pickR = a => a[Math.floor(rng() * a.length)];
 const MELEE = new Set(['bulwark', 'questioner', 'agitator']);
 function place(ids, stars) { const used = new Set(), out = [];
-  ids.forEach((id, i) => { const melee = MELEE.has(A.CHM[id].r); const rows = melee ? [3, 4, 5] : [5, 4, 3];
+  ids.forEach((id, i) => { const melee = MELEE.has(A.CHM[id].r); const rows = melee ? A.OWN_ROWS : A.OWN_ROWS.slice().reverse();
     for (const r of rows) { const c = [3, 2, 4, 1, 5, 0, 6].find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); out.push({id, star: stars[i], c, r}); return; } } });
   return out; }
-function randomPlace(ids, stars, r2) { const cells = []; for (let r = 3; r < 6; r++) for (let c = 0; c < 7; c++) cells.push([c, r]);
+function randomPlace(ids, stars, r2) { const cells = []; for (const r of A.OWN_ROWS) for (let c = 0; c < A.COLS; c++) cells.push([c, r]);
   for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(r2() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
   return ids.map((id, i) => ({id, star: stars[i], c: cells[i][0], r: cells[i][1]})); }
 function team(n, budget, excl) { for (let tries = 0; tries < 60; tries++) { const pool = A.CH.filter(c => !excl.has(c.id)); const ids = [];
