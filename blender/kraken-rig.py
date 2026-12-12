@@ -1,0 +1,152 @@
+# Rig the Meshy Kraken: a spine plus eight tentacle chains, automatic weights, four baked clips.
+import bpy, sys, math, mathutils
+from mathutils import Vector, Quaternion, Matrix
+A = sys.argv[sys.argv.index('--')+1:]; SRC, OUT_GLB, OUT_BLEND = A[0], A[1], A[2]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+ob = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]; ob.name = 'Kraken'; ob.data.name = 'Kraken'
+vw = [ob.matrix_world @ v.co for v in ob.data.vertices]
+P = lambda px, py: ((px - 400) * .00275, (400 - py) * .00275)          # front-view pixel -> world x, z
+def depth(x, z, r=.06):
+    ys = [v.y for v in vw if abs(v.x - x) < r and abs(v.z - z) < r]
+    return sum(ys) / len(ys) if ys else 0
+CHAINS = {
+ 'armUL': [(330,380),(265,350),(215,290),(225,225),(265,240)], 'armUR': [(470,380),(535,350),(590,290),(575,215),(530,235)],
+ 'armML': [(340,440),(260,445),(195,475),(195,515),(215,525)], 'armMR': [(460,440),(545,445),(610,470),(620,515),(585,535)],
+ 'hangL': [(345,480),(275,560),(215,640),(250,700)], 'hangR': [(455,480),(525,560),(560,640),(575,710)],
+ 'hangCL': [(385,470),(340,560),(305,650),(320,730)], 'hangCR': [(415,470),(450,560),(470,650),(450,730)],
+}
+arm = bpy.data.armatures.new('KrakenRig'); ao = bpy.data.objects.new('KrakenRig', arm); bpy.context.scene.collection.objects.link(ao)
+bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
+def bone(name, h, t, parent=None):
+    b = arm.edit_bones.new(name); b.head = h; b.tail = t; b.roll = 0
+    if parent: b.parent = parent; b.use_connect = (parent.tail - b.head).length < 1e-4
+    return b
+x0, z0 = P(400, 745); x1, z1 = P(400, 560); x2, z2 = P(400, 400); x3, z3 = P(400, 80)
+root = bone('root', Vector((x0, 0, z0)), Vector((x1, 0, z1)))
+body = bone('body', Vector((x1, 0, z1)), Vector((x2, 0, z2)), root)
+head = bone('head', Vector((x2, 0, z2)), Vector((x3, 0, z3)), body)
+for n, pts in CHAINS.items():
+    w = [Vector((P(*p)[0], depth(*P(*p)), P(*p)[1])) for p in pts]; par = body
+    for i in range(len(w) - 1): par = bone(f'{n}{i}', w[i], w[i+1], par)
+bpy.ops.object.mode_set(mode='OBJECT')
+ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+# smooth distance weights from every vertex to its nearest bones (bone heat gives up on Meshy's fused shells)
+bones = {b.name: (ao.matrix_world @ b.head_local, ao.matrix_world @ b.tail_local) for b in arm.bones}
+def segd(p, a, b):
+    ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared)); return (p - (a + ab * t)).length
+heat = sum(1 for v in ob.data.vertices if sum(g.weight for g in v.groups) > 1e-3)
+for g in list(ob.vertex_groups): ob.vertex_groups.remove(g)
+groups = {n: ob.vertex_groups.new(name=n) for n in bones}; empty = heat
+for v in ob.data.vertices:
+    p = ob.matrix_world @ v.co
+    if p.z < -.9: groups['root'].add([v.index], 1, 'REPLACE'); continue   # the splash at the base stays put
+    ds = sorted((segd(p, *bones[k]), k) for k in bones)[:3]
+    ws = [1 / (d + .03) ** 4 for d, _ in ds]; s_ = sum(ws)
+    for (d, k), w in zip(ds, ws): groups[k].add([v.index], w / s_, 'REPLACE')
+bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=4)
+bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+# the mantle and eye belong to the spine alone, so a lashing arm never drags the head out of shape
+SPINE = {'root', 'body', 'head'}; gname = {g.index: g.name for g in ob.vertex_groups}
+for v in ob.data.vertices:
+    p = ob.matrix_world @ v.co
+    if (p.z > .12 and abs(p.x) < .16 + (p.z - .12) * .45) or (p.z > -.15 and abs(p.x) < .15):
+        keep = [(gname[g.group], g.weight) for g in v.groups if gname[g.group] in SPINE and g.weight > 0]
+        for g in list(v.groups):
+            if gname[g.group] not in SPINE: groups[gname[g.group]].remove([v.index])
+        if not keep: groups['head' if p.z > .25 else 'body'].add([v.index], 1, 'REPLACE')
+        else:
+            t = sum(w for _, w in keep)
+            for n, w in keep: groups[n].add([v.index], w / t, 'REPLACE')
+print('BONE_HEAT_WEIGHTED', heat, 'of', len(ob.data.vertices))
+# ---------------------------------------------------------------- clips, baked frame by frame from world-axis bends
+FPS = 30; bpy.context.scene.render.fps = FPS
+pb = ao.pose.bones
+for b in pb: b.rotation_mode = 'QUATERNION'
+rest = {b.name: b.bone.matrix_local.to_3x3() for b in pb}
+def chain(n): return [b for b in pb if b.name.startswith(n) and b.name[len(n):].isdigit()]
+def wq(b, axis, ang):  # a turn about a world axis, written in the bone's own frame (parents in a chain turn about the same axis)
+    m = rest[b.name]; return (m.inverted() @ Quaternion(axis, ang).to_matrix() @ m).to_quaternion()
+def lash_axis(n):  # turns the chain's tip toward the viewer (the creature's front, -Y)
+    c = chain(n); d = (c[-1].bone.tail_local - c[0].bone.head_local); ax = d.cross(Vector((0, 1, 0))).normalized()
+    return ax if (Quaternion(ax, .3).to_matrix() @ d).y < d.y else -ax  # pick the sign that moves the tip to -Y
+side = lambda n: 1 if n.endswith(('L', 'CL')) else -1   # curling inward is the opposite turn on each side
+RAMP = [.15, .45, .8, 1, 1]
+FREE = ['armUL', 'armUR', 'armML', 'armMR']; HANG = ['hangL', 'hangR', 'hangCL', 'hangCR']
+def ease(t): t = max(0, min(1, t)); return t * t * (3 - 2 * t)
+def pose(frame_fn, name, frames, loop):
+    act = bpy.data.actions.new(name); act.use_fake_user = True
+    ao.animation_data_create(); ao.animation_data.action = act
+    for f in range(frames + 1):
+        t = f / frames; q = frame_fn(t)
+        for b in pb:
+            b.rotation_quaternion = q.get(b.name, Quaternion())
+            b.keyframe_insert('rotation_quaternion', frame=f)
+            if b.name == 'root':
+                b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
+    ao.animation_data.action = None
+    return act
+def comb(*qs):
+    r = Quaternion()
+    for q in qs: r = r @ q
+    return r
+Y = Vector((0, 1, 0)); X = Vector((1, 0, 0)); Z = Vector((0, 0, 1))
+def idle(t):
+    w = 2 * math.pi * t; q = {}
+    q['body'] = comb(wq(pb['body'], Y, .025 * math.sin(w)), wq(pb['body'], X, .015 * math.sin(2 * w)))
+    q['head'] = wq(pb['head'], Y, -.02 * math.sin(w + .8))
+    for k, n in enumerate(FREE):
+        for i, b in enumerate(chain(n)):
+            a = .14 * RAMP[i] * math.sin(w + k * 1.7 - i * .7); l = .08 * RAMP[i] * math.sin(2 * w + k)
+            q[b.name] = comb(wq(b, Y, side(n) * a), wq(b, lash_axis(n), l))
+    for k, n in enumerate(HANG):
+        for i, b in enumerate(chain(n)):
+            if i < 2: q[b.name] = wq(b, Y, side(n) * .025 * math.sin(w + k * 2.1 - i * .6))
+    return q
+def attack(t):  # coil back, then the upper arms whip forward and recover
+    k = -.35 * ease(t / .3) if t < .3 else (-.35 + 1.35 * ease((t - .3) / .2) if t < .5 else 1 - ease((t - .5) / .5)); q = {}
+    q['body'] = wq(pb['body'], X, .1 * k)
+    for n in FREE:
+        g = 1 if n in ('armUL', 'armUR') else .55
+        for i, b in enumerate(chain(n)): q[b.name] = comb(wq(b, lash_axis(n), g * k * .55 * RAMP[i]), wq(b, Y, side(n) * -.15 * k * RAMP[i]))
+    return q
+def hit(t):
+    k = ease(t / .25) if t < .25 else 1 - ease((t - .25) / .75); q = {}
+    q['body'] = wq(pb['body'], X, -.12 * k)
+    for n in FREE:
+        for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .3 * k * RAMP[i])
+    return q
+def death(t):  # the arms curl in and droop, the body slumps
+    k = ease(t); q = {'body': wq(pb['body'], X, .25 * k), 'head': wq(pb['head'], X, .2 * k), '_lift': Vector((0, -.08 * k, 0))}
+    for n in FREE:
+        for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .45 * k * RAMP[i])
+    for n in HANG:
+        for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .12 * k)
+    return q
+def walk(t):  # an octopus crawl: each tentacle in turn reaches forward, plants and pushes back, the wave rolling round the body
+    w = 2 * math.pi * t; q = {'body': comb(wq(pb['body'], X, .06 + .03 * math.sin(2 * w)), wq(pb['body'], Y, .03 * math.sin(w))),
+                              'head': wq(pb['head'], X, -.03 * math.sin(2 * w + .5)), '_lift': Vector((0, .025 * (1 - math.cos(2 * w)), 0))}
+    for k, n in enumerate(FREE + HANG):
+        ph = w + k * 2 * math.pi / 8 * 3   # neighbours a third of a stride apart, so the wave travels
+        reach = math.sin(ph); grip = max(0, math.sin(ph + 1.2))
+        g = .3 if n in FREE else .26
+        for i, b in enumerate(chain(n)):
+            r = RAMP[i] if n in FREE else (.5, .8, 1, 1)[i]
+            q[b.name] = comb(wq(b, lash_axis(n), g * r * reach - .1 * r * grip), wq(b, Y, side(n) * (.08 + .16 * grip) * r * (1 if i else .4)))
+    return q
+for fn, name, n, loop in [(walk, 'walk', 30, True), (idle, 'idle', 90, True), (attack, 'attack', 21, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
+    pose(fn, name, n, loop)
+for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
+# clear names for tweaking in Blender: tentacle_1_01 is the first bone of tentacle 1, counting out from the body
+NAMES = {'armUL': 1, 'armUR': 2, 'armML': 3, 'armMR': 4, 'hangL': 5, 'hangR': 6, 'hangCL': 7, 'hangCR': 8}
+for b in list(arm.bones):
+    for n, k in NAMES.items():
+        if b.name.startswith(n) and b.name[len(n):].isdigit(): b.name = f'tentacle_{k}_{int(b.name[len(n):]) + 1:02d}'
+bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
+    export_force_sampling=True, export_image_format='AUTO', export_skins=True, export_apply=False)
+print('EXPORTED')

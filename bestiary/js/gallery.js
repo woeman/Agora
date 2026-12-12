@@ -76,7 +76,7 @@ function loadModel(id) {
 function put(obj, clips) {
   if (shown) { turn.remove(shown); if (shown.userData.fig) shown.traverse(o => o.geometry?.dispose()); } // a model is kept for next time; a figure is rebuilt
   mixer = null; shown = obj; obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); turn.add(obj);
-  if (clips && clips.length) { mixer = new THREE.AnimationMixer(obj); mixer.clipAction(clips[0]).play(); }
+  if (clips && clips.length) { mixer = new THREE.AnimationMixer(obj); mixer.clipAction(clips.find(c => c.name === 'idle') || clips[0]).play(); } // a rigged model idles
 }
 function figureOf(d) { const g = buildFigure(d) || placeholder(d); const s = new THREE.Group(); s.add(g); s.scale.setScalar(1.05); s.userData.fig = true; return s; }
 
