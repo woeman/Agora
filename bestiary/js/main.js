@@ -184,9 +184,12 @@ function endFight() {
     + (fell ? ' ' + (fell > 1 ? fell + ' keepers fall. ' : gone[0].name + ' falls. ') + pick(ANNOUNCER.out) : alive(L).length === 1 ? ' ' + pick(ANNOUNCER.final) : foe.rival ? '' : ' ' + pick(ANNOUNCER.close));
   S.gold += income; gainXP(2); rivalsEndRound(L, S.pool, R.stage, results);
   const hatch = questsAfter(S.eggs, {rival: !!foe.rival, won, lost: B.winner === 'B', counts, hp: S.hp, flawless, gold: S.gold, units: all(), floor: S.board.map(b => b.u)});
-  const born = hatch.length ? ' ' + hatch.map(id => byId[id].name).join(' and ') + (hatch.length > 1 ? ' hatch' : ' hatches') + '! ' + (S.lvl >= DRAGON_LVL ? 'Watch your shop for ' + (hatch.length > 1 ? 'them.' : 'it.') : 'From level ' + DRAGON_LVL + ' ' + (hatch.length > 1 ? 'they' : 'it') + ' can show in your shop.') : '';
+  const born = hatch.length ? ' ' + hatch.map(id => named(byId[id]) + (byId[id].epithet ? ',' : '')).join(' and ') + (hatch.length > 1 ? ' hatch' : ' hatches') + '! ' + (S.lvl >= DRAGON_LVL ? 'Watch your shop for ' + (hatch.length > 1 ? 'them.' : 'it.') : 'From level ' + DRAGON_LVL + ' ' + (hatch.length > 1 ? 'they' : 'it') + ' can show in your shop.') : '';
   next(head, line + born);
+  if (hatch.length) setTimeout(() => dragonSays(hatch[0]), 1200); // after any keeper's line
 }
+// a hatched dragon speaks its line (Grok's), in the same bubble the keepers use
+function dragonSays(id) { const d = byId[id], q = d.quest; if (q.unlock) say({name: named(d), lines: {hatch: [q.unlock]}}, 'hatch'); }
 // on to the next round; a carousel round stops for your pick, then goes straight on
 function next(head, line) {
   S.ri++; S.phase = 'plan';
@@ -298,8 +301,20 @@ function draw() {
 function eggRow() {
   const el = $('#eggs'); if (!el || !S.eggs) return;
   el.innerHTML = '<span class="eh">Dragons</span>' + dragonsOf(S.mode).map(d => { const e = S.eggs[d.id], g = goalOf(d.quest);
-    return `<button type="button" class="egg ${e.done ? 'done' : ''}" data-c="${d.id}" style="--c:${REALMS[d.realm].col}" title="${esc(d.quest.txt)}">${esc(d.name)} <b>${e.done ? 'hatched' : g > 1 ? e.n + '/' + g : ''}</b></button>`; }).join('');
-  el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const d = byId[b.dataset.c]; toast(d.name + ' · ' + REALMS[d.realm].name + ' · ' + d.cost + ' gold. ' + (S.eggs[d.id].done ? 'Hatched: from level ' + DRAGON_LVL + ' it can show in your shop.' : 'To hatch it: ' + d.quest.txt + '.'), 5000); });
+    return `<button type="button" class="egg ${e.done ? 'done' : ''}" data-c="${d.id}" style="--c:${REALMS[d.realm].col}" title="${esc(questLine(d))}">${esc(d.name)} <b>${e.done ? 'hatched' : g > 1 ? e.n + '/' + g : ''}</b></button>`; }).join('');
+  el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const d = byId[b.dataset.c]; toast(d.name + ' · ' + REALMS[d.realm].name + ' · ' + d.cost + ' gold. ' + (S.eggs[d.id].done ? 'Hatched: from level ' + DRAGON_LVL + ' it can show in your shop.' : 'To hatch it: ' + questLine(d) + '.'), 5000); });
+}
+// a dragon by name and the announcer's epithet for it: "Ladon, the Sleepless Coil"
+const named = d => d.name + (d.epithet ? ', ' + d.epithet.replace(/^The /, 'the ') : '');
+// a dragon's quest as one line: Grok's name for it, then what to do
+const questLine = d => (d.quest.name ? d.quest.name + ': ' : '') + d.quest.txt;
+function dragonLore(d) {
+  const q = d.quest, L = d.lore, done = S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done;
+  return `${d.epithet ? `<p class="stats">${esc(d.epithet)}</p>` : ''}
+    <p class="stats">Dragon: takes two places on the floor, counts as 3 toward ${esc(REALMS[d.realm].name)}, and only one can take the floor.</p>
+    <h3>${done ? 'Hatched' : 'Quest'}${q.name ? ': ' + esc(q.name) : ''}</h3>
+    ${q.flavour ? `<p class="myth">${esc(q.flavour)}</p>` : ''}<p>To hatch it: ${esc(q.txt)}.</p>${q.unlock ? `<p>On hatching: “${esc(q.unlock)}”</p>` : ''}
+    ${L ? `<h3>${esc(L.title || 'Lore')}</h3><p>${esc(L.txt)}</p>${L.fact ? `<p><b>Real fact:</b> ${esc(L.fact)}</p>` : ''}` : `<p class="myth">${esc(d.myth)}</p>`}`;
 }
 
 // ------------------------------------------------------------------ folio, codex, traits
@@ -308,8 +323,7 @@ function folio(cid) {
   $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" onerror="this.remove()"></div>
     <div class="ftxt"><h2>${esc(d.name)}</h2>
     <p class="tr">${chips(d)} <span class="cost c${Math.min(5, d.cost)}">${d.cost}</span></p>
-    ${d.dragon ? `<p class="stats">Dragon: takes two places on the floor, counts as 3 toward ${esc(REALMS[d.realm].name)}, and only one can take the floor. ${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? 'Hatched.' : 'To hatch it: ' + esc(d.quest.txt) + '.'}</p>` : ''}
-    <p class="myth">${esc(d.myth)}</p>
+    ${d.dragon ? dragonLore(d) : `<p class="myth">${esc(d.myth)}</p>`}
     <h3>${esc(d.ab.name)}</h3><p>${esc(d.ab.txt.replace('{p}', d.ab.p).replace('{n}', d.ab.n || ''))}</p>
     ${S && S.pool ? `<p class="stats">Copies left in the pool: ${left(S.pool, cid)} of ${COPIES[d.cost]}</p>` : ''}
     <p class="stats">Health ${st.hp} · Attack ${st.atk} · Range ${st.range}${st.arm ? ' · Armour ' + st.arm : ''}</p>
@@ -324,7 +338,7 @@ function codex() {
     <h3>Roles</h3>${Object.keys(ROLES).map(k => `<p class="cxr" style="--c:${ROLES[k].col}"><b>${esc(ROLES[k].name)}</b> (${ROLES[k].th.join(', ')}): ${esc(ROLES[k].txt.join('; '))}</p>`).join('')}
     <p class="cxr" style="--c:${DRAGONKIN.col}"><b>Dragonkin</b> (${DRAGONKIN.th.join(', ')}): ${esc(DRAGONKIN.txt.join('; '))}</p>
     <h3>Dragons</h3><p>Dragons cost 6 to 10, take two places on the floor, count as 3 toward their homeland, and only one can take the floor at a time. Finish a dragon's quest to hatch it; from level ${DRAGON_LVL} it can then show in your shop.</p>
-    ${dragonsOf(mode).map(d => `<p class="cxr" style="--c:${REALMS[d.realm].col}"><b>${esc(d.name)}</b> (${esc(REALMS[d.realm].name)}, ${d.cost} gold): ${esc(d.quest.txt)}${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? ' · hatched' : ''}</p>`).join('')}
+    ${dragonsOf(mode).map(d => `<p class="cxr" style="--c:${REALMS[d.realm].col}"><b>${esc(named(d))}</b> (${esc(REALMS[d.realm].name)}, ${d.cost} gold): ${esc(questLine(d))}${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? ' · hatched' : ''}</p>`).join('')}
     <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc ${cardCls(d)}" data-c="${d.id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
   $('#cxBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => folio(b.dataset.c));
   $('#codex').classList.add('show');
