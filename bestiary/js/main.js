@@ -47,13 +47,13 @@ function picker() {
     <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
   $('#pTip').textContent = tipLine();
-  $('#picker').classList.add('show'); playFor(null);
+  $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
 }
 
 function start(mode) {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
-  S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); playFor(mode);
+  S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); playFor(mode); board.setArena(mode);
   const ones = shopPoolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
   // seven AI rivals share the pool with you; each favours one realm and one kind
   S.lobby = makeLobby(mode, S.pool, seed);

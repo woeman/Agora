@@ -8,6 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure} from './figures.js';
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
+import {buildArena, arenaTexture} from './arena.js';
 
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
@@ -25,23 +26,20 @@ export class Board {
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); this.clock = new THREE.Clock();
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
-    this.light(); this.floor();
+    this.light(); this.floor(); this.setArena('hall');
     const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
   }
   light() {
-    this.S.add(new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9));
-    const k = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
+    this.hemi = new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9); this.S.add(this.hemi);
+    const k = this.sun = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
     k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.bias = -.0008; this.S.add(k);
     const rim = new THREE.DirectionalLight(0x8fb4ff, .7); rim.position.set(5, 4, -8); this.S.add(rim);
-    // braziers at the corners
-    const bz = ROWS / 2 + .4; for (const [x, z] of [[-4.6, -bz], [4.6, -bz], [-4.6, bz + .2], [4.6, bz + .2]]) { const p = new THREE.PointLight(0xff9a4a, 6, 7, 1.6); p.position.set(x, 1.4, z); this.S.add(p);
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 1.1, 8), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); b.position.set(x, .55, z); this.S.add(b);
-      const f = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 7), new THREE.MeshBasicMaterial({color: 0xffb35a})); f.position.set(x, 1.3, z); f.userData.flame = true; this.S.add(f); }
+    // the corner lights and everything round the floor come with the setting (arena.js)
   }
   floor() {
     const dais = new THREE.Mesh(new THREE.BoxGeometry(COLS + 1, .35, ROWS + 1.3), new THREE.MeshStandardMaterial({color: 0x2a2228, roughness: .9}));
-    dais.position.y = -.2; dais.receiveShadow = true; this.S.add(dais);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.38; ground.receiveShadow = true; this.S.add(ground);
+    dais.position.y = -.2; dais.receiveShadow = true; this.S.add(dais); this.dais = dais;
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.38; ground.receiveShadow = true; this.S.add(ground); this.disc = ground;
     const tg = new THREE.BoxGeometry(.94, .08, .94);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const mine = r >= HALF, light = (r + c) % 2 === 0;
@@ -52,6 +50,24 @@ export class Board {
     const bench = new THREE.Mesh(new THREE.BoxGeometry(BENCH + .4, .2, 1.1), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); bench.position.set(0, -.1, ROWS / 2 + 1.35); bench.receiveShadow = true; this.S.add(bench);
     for (let i = 0; i < BENCH; i++) { const m = new THREE.MeshStandardMaterial({color: 0x5a4636, roughness: .7}); const t = new THREE.Mesh(new THREE.CylinderGeometry(.4, .42, .06, 20), m); t.position.copy(benchPos(i)); t.position.y = .03; t.userData = {zone: 'bench', i, base: m.color.clone()}; this.S.add(t); this.benchTiles.push(t); }
   }
+  // ------------------------------------------------------------------ the setting round the floor
+  // Each region has its own ground, sky, light, trees and ruins; the hall is the dark room the picker sits over.
+  // When a region starts the camera sweeps in low over the scenery, then settles on the floor.
+  setArena(mode) {
+    if (this.arenaMode === mode) return; this.arenaMode = mode;
+    if (this.arena) { this.S.remove(this.arena.root); this.arena.root.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); }
+    const a = this.arena = buildArena(mode, (url, root) => this.loader.load(url, g => { if (this.arena?.root !== root) return;
+      g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); root.add(g.scene); }, undefined, () => {}));
+    const A = a.A; this.S.add(a.root);
+    this.S.background = new THREE.Color(A.fog[0]); this.S.fog = new THREE.Fog(A.fog[0], A.fog[1], A.fog[2]);
+    this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2];
+    this.sun.color.set(A.sun[0]); this.sun.intensity = A.sun[1]; this.sun.position.set(A.sun[2], A.sun[3], A.sun[4]);
+    this.R.toneMappingExposure = A.exposure;
+    const dm = this.dais.material; dm.map = null; dm.color.set(A.dais); dm.needsUpdate = true;
+    if (A.ground) arenaTexture(mode + '-stone.jpg', t => { if (this.arenaMode !== mode) return; t.repeat.set(3, 3); dm.map = t; dm.color.set(0xffffff); dm.needsUpdate = true; });
+    this.disc.visible = !A.ground;
+    this.intro = A.ground && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : null;
+  }
   resize(w, h) {
     this.R.setSize(w, h, false); this.C.aspect = w / h;
     // fit the floor and bench: wider screens look from further back and lower, phones from above
@@ -59,7 +75,8 @@ export class Board {
     const vfov = THREE.MathUtils.degToRad(this.C.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.C.aspect);
     const dist = Math.max(need / 2 / Math.tan(hfov / 2), ((tall ? 11.5 : 10) / 2 + (ROWS - 6) / 2 * (tall ? 1 : .5)) / Math.tan(vfov / 2)) * 1.02;
     const ang = tall ? .98 : .86;
-    this.C.position.set(0, Math.sin(ang) * dist, Math.cos(ang) * dist + 1.2); this.C.lookAt(0, 0, 1.1); this.C.updateProjectionMatrix();
+    this.home = new THREE.Vector3(0, Math.sin(ang) * dist, Math.cos(ang) * dist + 1.2); this.look = new THREE.Vector3(0, 0, 1.1);
+    if (this.intro == null) { this.C.position.copy(this.home); this.C.lookAt(this.look); } this.C.updateProjectionMatrix();
   }
   pick(x, y) {
     const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, -(y - rect.top) / rect.height * 2 + 1);
@@ -188,7 +205,13 @@ export class Board {
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
     }
-    for (const o of this.S.children) if (o.userData.flame) o.scale.y = 1 + Math.sin(T * 9 + o.position.x) * .15;
+    if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
+    if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
+      this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
+      const from = new THREE.Vector3(Math.sin(ang) * this.home.z * 1.15, 2.4, Math.cos(ang) * this.home.z * 1.15);
+      this.C.position.lerpVectors(from, this.home, e); this.C.lookAt(v.set(0, 2.2, -8).lerp(this.look, e));
+      if (k >= 1) { this.intro = null; this.C.position.copy(this.home); this.C.lookAt(this.look); }
+    }
     this.R.render(this.S, this.C);
   }
 }
