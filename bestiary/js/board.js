@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
-import {krakenPool, krakenPoolTick} from './kraken-pool.js';
+import {krakenPool, krakenPoolTick, krakenDrips} from './kraken-pool.js';
 import {looks, lookTick} from './beast-looks.js';
 import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast, tideShot, tiamatCast, karkadannCast, apepCast, krakenSplash, krakenCast} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
@@ -284,7 +284,7 @@ export class Board {
       for (const m of [base, top, ring]) { m.castShadow = m.receiveShadow = true; p.add(m); }
       if (id === 'kraken') p.add(krakenPool()); // water welling out from under him and spilling off the podium (Will, Dec 13)
       const lamp = new THREE.SpotLight(0xffe2b0, 18, 9, .5, .6, 1.4); lamp.position.set(0, 5.5, 1.6); lamp.target = p; p.add(lamp);
-      const spin = new THREE.Group(); spin.position.y = .95; spin.scale.setScalar(s); spin.rotation.y = i * .7; p.add(spin); this.podTurn.push(spin);
+      const spin = new THREE.Group(); spin.position.y = .95; spin.scale.setScalar(s); spin.rotation.y = i * .7; p.add(spin); this.podTurn.push(spin); if (id === 'kraken') spin.add(krakenDrips()); // and running down his arms into it
       this.loadModel(id, m => { const c = skinClone(m.scene); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); spin.add(c); if (m.clips?.length) { const f = {}; clipSet(f, c, m.clips); this.podMix.push(f.mixer); } });
     });
   }
@@ -331,7 +331,7 @@ export class Board {
     for (const [k, f] of this.figs) if (!keep.has(k)) { this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); if (!byId[u.cid].philo) this.model(u.cid, f); }
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); } // philosophers too: Agora's own rigged 3D characters, ph-<id>.glb (Will, Dec 13)
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
       f.g.rotation.y = f.yaw = u.side === 'A' ? Math.PI : 0; f.el.classList.toggle('bench', u.zone === 'bench');
@@ -382,7 +382,7 @@ export class Board {
       m = this.models[id] = {state: 'loading', wait: []};
       this.loader.load('models/' + id + '.glb', gl => {
         const sc = gl.scene; sc.rotation.y = MODEL_YAW[id] || 0; sc.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-        const k = 1.15 * (MODEL_SCALE[id] || 1) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+        const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
     }

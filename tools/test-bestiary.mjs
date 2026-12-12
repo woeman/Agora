@@ -142,8 +142,8 @@ ok(Object.keys(ITEMS).length === 36, '36 full items (' + Object.keys(ITEMS).leng
   const x = runBattle([{cid: 'medusa', star: 2, c: 2, r: 5, items: ['rod+rod', 'glove']}, {cid: 'minotaur', star: 1, c: 3, r: 4, items: ['cloak+mail']}], [{cid: 'cerberus', star: 2, c: 3, r: 1, items: ['bow+sword']}], 9);
   const y = runBattle([{cid: 'medusa', star: 2, c: 2, r: 5, items: ['rod+rod', 'glove']}, {cid: 'minotaur', star: 1, c: 3, r: 4, items: ['cloak+mail']}], [{cid: 'cerberus', star: 2, c: 3, r: 1, items: ['bow+sword']}], 9);
   ok(x.over && x.winner === y.winner && x.t === y.t, 'fights with items end and repeat exactly'); n += 2; }
-// the Meshy-only list matches the model files, so a new model is never left out of play by mistake
-{ const fs = await import('fs'), files = fs.readdirSync(new URL('../bestiary/models/', import.meta.url)).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4));
+// the Meshy-only list matches the model files, so a new model is never left out of play by mistake (ph-<id>.glb are the philosophers, not creatures)
+{ const fs = await import('fs'), files = fs.readdirSync(new URL('../bestiary/models/', import.meta.url)).filter(f => f.endsWith('.glb') && !f.startsWith('ph-')).map(f => f.slice(0, -4));
   ok(files.every(id => MODELLED.has(id)) && [...MODELLED].every(id => files.includes(id) && byId[id]), 'MODELLED lists exactly the creatures with a models/<id>.glb'); }
 console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights, ' + lobbies + ' full lobbies)');
 process.exit(fail ? 1 : 0);

@@ -21,7 +21,7 @@ for (const p of files) {
 }
 const version = all.digest('hex').slice(0, 10); // content only: rebuilding unchanged files never prompts an update
 // the title's left half rotates through every Bestiary creature that has a rig: a model whose glTF holds an idle clip
-const MD = path.join(ROOT, 'bestiary/models'), rigged = fs.existsSync(MD) ? fs.readdirSync(MD).filter(f => f.endsWith('.glb')).sort().filter(f => {
+const MD = path.join(ROOT, 'bestiary/models'), rigged = fs.existsSync(MD) ? fs.readdirSync(MD).filter(f => f.endsWith('.glb') && !f.startsWith('ph-')).sort().filter(f => {
   const b = fs.readFileSync(path.join(MD, f)), n = b.readUInt32LE(12); try { return (JSON.parse(b.subarray(20, 20 + n).toString()).animations || []).some(a => a.name === 'idle'); } catch (e) { return false; }
 }).map(f => f.slice(0, -4)) : [];
 fs.mkdirSync(path.join(OUT, 'bestiary/models'), {recursive: true}); fs.writeFileSync(path.join(OUT, 'bestiary/models/rigged.json'), JSON.stringify(rigged) + '\n');
