@@ -257,6 +257,16 @@ body.mob #title .tc{padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc
 @media (orientation:landscape) and (max-height:560px){.tc .lbl{display:none}.tc h1{font-size:min(12vw,21vh)}.tc .tsub{font-size:17px}
   .tmenu{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));margin:0;align-items:stretch;width:auto}.tmenu .row{flex-direction:column;gap:6px}.tfork{flex-direction:column;gap:8px;width:min(300px,42vw)}.tc button.path{min-height:0;width:100%;padding:8px 12px}.tc button.path b{font-size:17px}.tc button.path .pline{font-size:14px}.tc button.path .pgo{margin-top:4px;min-height:30px;padding:3px 10px;font-size:12px}.tc button.path .pq{display:none}.tc button.path .part{background-position:var(--pos)}.tc button.path::before{background:linear-gradient(90deg,rgba(7,5,9,.94) 0%,rgba(7,5,9,.78) 50%,rgba(7,5,9,.2) 85%)}.tphil{align-items:stretch}.tc button{min-height:40px;padding:6px 16px;font-size:14px}.tc button.pri{min-width:0;font-size:15px}
   #thow{bottom:auto;top:50%;transform:translate(-50%,-50%);max-height:80vh;overflow:auto}}
+/* wide screens split the title (Will, Dec 13): the Bestiary's rigged creatures on the left (js/title-beasts.js), the philosophers' debate on the right */
+#tbeast{display:none;position:absolute;left:0;top:0;bottom:0;width:50%;z-index:0;background:linear-gradient(90deg,rgba(6,10,12,.35),rgba(6,10,12,.1) 70%,rgba(10,6,8,.95)),url(art/title/title-bestiary.jpg) 60% 60%/cover no-repeat #0a1012}
+#tbeast canvas{position:absolute;left:calc(min(320px,42vw) + 2vw);right:0;top:20%;bottom:6%;width:calc(100% - min(320px,42vw) - 2vw);height:74%;cursor:pointer;opacity:0;transition:opacity .6s}
+#tbeast.in canvas{opacity:1}#tbeast.fade canvas{opacity:0}
+#tbeast .bn{position:absolute;left:calc(min(320px,42vw) + 2vw);right:0;bottom:4%;text-align:center;font:700 15px 'Cinzel',serif;letter-spacing:.16em;text-transform:uppercase;color:#a6f0d6;text-shadow:0 2px 10px rgba(0,0,0,.95);pointer-events:none}
+@media (min-width:1000px) and (orientation:landscape){
+  #tbeast{display:block}#tstage{left:50%}#tcap{left:50%}
+  .tfork{justify-content:space-between;max-width:none;padding:0 clamp(0px,2vw,40px)}
+  #title.phil .tmenu{padding-left:50%;box-sizing:border-box}
+}
 @media (prefers-reduced-motion:reduce){#tstage,#title.lit h1::after,.tc button.pri::after{animation:none}.tc button.path .part,.tc button.path .pgo i{transition:none}.tc button.path:hover .part{transform:none}}
 /* codex */
 #codex{position:fixed;inset:0;z-index:60;display:none;background:rgba(3,2,5,.7);padding:16px}#codex.show{display:block}
@@ -426,6 +436,7 @@ body.tab #top{padding-top:var(--sat);height:calc(58px + var(--sat))}
 body.rm #arenacard{transition:opacity .2s}
 body.gd-noinfo #info{display:none!important}
 </style>
+<script type="importmap">{"imports": {"three": "./bestiary/js/vendor/three.module.min.js", "three/addons/": "./bestiary/js/vendor/addons/"}}</script>
 </head>
 <body class="m-title">
 <canvas id="cv" aria-label="The debating floor"></canvas>
@@ -456,7 +467,7 @@ body.gd-noinfo #info{display:none!important}
 <div id="cutin"><div class="lb t"></div><div class="lb b"></div><div class="band"><div class="artbg"></div><div class="art"></div></div><div class="txt"><div class="fac"></div><div class="who"></div><div class="abn"></div><div class="ln"></div></div></div>
 <div id="banner"></div>
 <div id="result"></div>
-<div id="title"><div id="tstage"><div id="tbg"></div><canvas id="tgl"></canvas><canvas id="tfx"></canvas></div><div class="tshade"></div><div class="tc">
+<div id="title"><div id="tbeast" aria-hidden="true"><canvas></canvas><div class="bn"></div></div><div id="tstage"><div id="tbg"></div><canvas id="tgl"></canvas><canvas id="tfx"></canvas></div><div class="tshade"></div><div class="tc">
   <div class="tlogo">
   <h1 aria-label="Agora"><span>A</span><span>G</span><span>O</span><span>R</span><span>A</span></h1>
   <div class="tsub">Choose your arena</div></div>
@@ -483,6 +494,7 @@ body.gd-noinfo #info{display:none!important}
 <div id="codex"><div class="cxp pan"><div class="cxh"><h2>Codex</h2><div class="tabs"><button type="button" data-tab="champions">Champions</button><button type="button" data-tab="motions">Motions</button><button type="button" data-tab="synergies">Factions &amp; roles</button></div><button id="cxClose" type="button">Close</button></div><div id="cxBody"></div></div></div>
 <div id="settings" class="modal" role="dialog" aria-label="Settings"><div class="sbox pan orn"><div class="shd"><h2>Settings</h2><button type="button" class="sclose">Close</button></div><nav class="stabs"></nav><div class="sbody"></div></div></div>
 <div id="toast" role="status"></div><div id="folio" class="modal" role="dialog" aria-label="Champion folio"><div class="fbox pan orn"><button type="button" class="fclose">Close <kbd>Esc</kbd></button><div class="fbody"></div></div></div><div id="ascend" aria-live="polite"></div><div id="pausev" role="dialog" aria-label="Paused"><div class="pv"><div class="pt">Paused</div><p>The debate waits for you.</p><button type="button" id="bResume" class="pri">Continue the debate</button></div></div><div id="leave" class="modal" role="dialog" aria-label="Leave this session"><div class="lv pan orn"><h2>Leave the debate?</h2><p>Keep the session to continue it later from the title, or abandon it for good.</p><div class="lvb"><button type="button" id="lvStay" class="pri">Keep playing</button><button type="button" id="lvKeep">Keep it for later</button><button type="button" id="lvQuit" class="dng">Abandon the session</button></div></div></div><div id="wipe" class="modal" role="dialog" aria-label="Wipe all progress"><div class="lv pan orn"><h2>Wipe everything?</h2><p>Your saved game and your discoveries go. Settings stay. No undo.</p><div class="lvb"><button type="button" id="wpNo" class="pri">Keep it</button><button type="button" id="wpYes" class="dng">Wipe it all</button></div></div></div><div id="arenacard" aria-live="polite"><div class="an"></div><div class="as"></div></div>
+<script type="module" src="js/title-beasts.js"></script>
 <script src="js/util.js"></script>
 <script src="js/grid.js"></script>
 <script src="js/meta.js"></script>

@@ -31,7 +31,8 @@ function titleShow() {
 function titleHide() { TS.on = false; }
 // fit the painting (cover, centred) and find the platform on screen
 function titleLayout() {
-  const W = innerWidth, H = innerHeight, tall = H > W * 1.1, key = tall ? 'farp' : 'far', im = assetImg('ui.title.' + key) || assetImg('ui.title.far');
+  // on a wide screen the debate has the right half; the Bestiary's creatures have the left (js/title-beasts.js)
+  const W = matchMedia('(min-width:1000px) and (orientation:landscape)').matches ? innerWidth / 2 : innerWidth, H = innerHeight, tall = H > W * 1.1, key = tall ? 'farp' : 'far', im = assetImg('ui.title.' + key) || assetImg('ui.title.far');
   const bg = $('tbg'); if (im && TS.img !== im) { TS.img = im; bg.style.backgroundImage = `url(${im.src})`; }
   const iw = im ? im.naturalWidth || im.width : 16, ih = im ? im.naturalHeight || im.height : 9, s = Math.max(W / iw, H / ih), fw = iw * s, fh = ih * s, ox = (W - fw) / 2, oy = (H - fh) / 2;
   const P = TITLE_STAGE[im === assetImg('ui.title.farp') ? 'farp' : 'far'];
