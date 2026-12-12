@@ -283,7 +283,7 @@ export class Board {
 
 // ---------------------------------------------------------------------- placeholders
 // A small sculpture per kind, in the creature's own two colours, facing +z. Swapped out when a model exists.
-function placeholder(d) {
+export function placeholder(d) {
   const [c1, c2] = d.look.map(c => new THREE.Color(c));
   const M = c => new THREE.MeshStandardMaterial({color: c, roughness: .6, metalness: .08, flatShading: true});
   const body = M(c1), acc = M(c2), eye = eyeMat(d);

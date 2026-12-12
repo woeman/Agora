@@ -177,3 +177,14 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 body.fighting #items{opacity:.35;pointer-events:none}
 @media (min-width:900px){.card .art{height:86px}.cs .wx{display:block}.cs{font-size:12px}.ii{width:30px;height:30px}}
 @media (max-width:560px){#fBody{grid-template-columns:110px 1fr}.fst span{font-size:13px}}
+
+/* the Gallery link sits with the header buttons; the header buttons scroll sideways on a narrow phone */
+.tb{overflow-x:auto;scrollbar-width:none}.tb::-webkit-scrollbar{display:none}.tb>*{flex:none}
+.tb a{display:inline-flex;align-items:center;text-decoration:none;color:inherit;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:4px;padding:6px 9px;font:600 12px 'Cinzel',serif;min-height:36px}
+.tb a:hover{background:rgba(226,183,102,.14)}
+a.proto{text-align:center;text-decoration:none}
+/* homeland vs homeland: two realm pickers and a Fight button */
+.vsPick{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.vsPick b{font:900 16px 'Cinzel',serif;color:var(--gold)}
+.vsPick select{flex:1;min-width:130px;max-width:220px;background:#120e16;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px;font:600 13px 'Cinzel',serif;min-height:40px}
+@media (max-width:420px){.tb a{padding:5px 7px}}

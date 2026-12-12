@@ -23,7 +23,7 @@
     <span title="Gold">◉ <b id="gd">0</b></span>
     <span title="Level and floor">Lv <b id="lv">3</b> <small id="xp"></small></span>
   </div>
-  <div class="tb"><button type="button" id="bProto" title="Prototype: the Mesopotamia eight against their mirror">Prototype</button><button type="button" id="bPhilo" title="Prototype: the Mesopotamia eight against a board full of philosophers">vs Philosophers</button><button type="button" id="bCodex">Codex</button><button type="button" id="bMusic" title="Music">♪</button><button type="button" id="bSpeed" title="Fight speed">1×</button></div>
+  <div class="tb"><button type="button" id="bProto" title="Prototype: the Mesopotamia eight against their mirror">Prototype</button><button type="button" id="bPhilo" title="Prototype: the Mesopotamia eight against a board full of philosophers">vs Philosophers</button><button type="button" id="bVersus" title="Prototype: one homeland against another">Versus</button><button type="button" id="bCodex">Codex</button><a id="bGallery" href="gallery.html" title="Every creature, large and turning">Gallery</a><button type="button" id="bMusic" title="Music">♪</button><button type="button" id="bSpeed" title="Fight speed">1×</button></div>
 </header>
 <nav id="ladder" aria-label="The eight keepers"></nav>
 <div id="say" aria-live="polite"></div>
@@ -51,7 +51,9 @@
   <p class="lede">An Agora of monsters. Recruit creatures from one region’s myths, set them on the floor, and watch them fight. Two of the same kind or realm wake a synergy; three alike become one stronger creature.</p>
   <div id="modes"></div>
   <button type="button" id="pProto" class="proto">Prototype · Mesopotamia eight vs their mirror</button>
-    <button type="button" id="pPhilo" class="proto">Prototype · Monsters vs a board of philosophers</button>
+  <button type="button" id="pPhilo" class="proto">Prototype · Monsters vs a board of philosophers</button>
+  <button type="button" id="pVersus" class="proto">Prototype · Homeland vs homeland</button>
+  <a class="proto" href="gallery.html">Gallery · every creature, large and turning</a>
   <p id="pTip" class="tip"></p>
   <p class="fine"><a href="../">‹ Back to Agora</a></p>
 </div></div>
@@ -60,6 +62,11 @@
 <div id="codex" class="modal"><div class="box pan wide"><button type="button" class="x" data-close>Close</button><h2>Codex</h2><div id="cxBody"></div></div></div>
 <div id="carousel" class="modal"><div class="box pan wide"><h2 id="cTitle">Carousel</h2><p id="cLede"></p><p id="cTaken" class="taken"></p><div id="cCards" class="ccards"></div></div></div>
 <div id="over" class="modal"><div class="box pan"><h2 id="overT"></h2><p id="overP"></p><p id="overTip" class="tip"></p><div class="row"><button type="button" id="bAgain" class="pri">Play again</button><button type="button" id="bOtherMode">Another region</button></div></div></div>
+<div id="versus" class="modal"><div class="box pan"><button type="button" class="x" data-close>Close</button><h2>Homeland vs homeland</h2>
+  <p class="lede">Pick two homelands. Each sends its creatures, fighters in front and ranged behind, and the fight replays until you pick a region.</p>
+  <div class="vsPick"><select id="vsA" aria-label="Your homeland"></select><b>vs</b><select id="vsB" aria-label="Their homeland"></select></div>
+  <div class="row"><button type="button" id="vsGo" class="pri">Fight</button></div>
+</div></div>
 <div id="banner"><div id="banT"></div><div id="banP"></div></div>
 <div id="toast" role="status"></div>
 <script src="../dropins/dropins.js"></script>
