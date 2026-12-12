@@ -193,3 +193,148 @@ export function venomSpit(B, a, b) {
     later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x7aff3a, .55); sparks(B, to, 0x5ad02a, B.still ? 0 : 14, 1.6, .5); });
   });
 }
+
+// Bahamut's special (Will, Dec 13): the bull springs off the fish's back, the jewel fires a laser down at each target in turn,
+// then the bull lands with a golden shockwave round them both
+function beam(B, from, to, col, life = .38) {
+  const d = to.clone().sub(from), L = d.length(), g = new THREE.Group(); g.position.copy(from).addScaledVector(d, .5);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 8, 1, true), glow(0xffffff)), halo = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, 1, 10, 1, true), glow(col, .6));
+  g.add(core, halo); g.scale.set(1, L, 1);
+  put(B, g, life, (x, k) => { const q = Math.max(0, k), w = q < .15 ? q / .15 : 1 - Math.max(0, q - .6) / .4; core.scale.set(w, 1, w); halo.scale.set(w * (1 + .25 * Math.sin(q * 60)), 1, w * (1 + .25 * Math.sin(q * 60))); halo.material.opacity = .6 * w; });
+}
+export function bahamutCast(B, f, tg) {
+  const T = B.still ? [0, 0, 0] : [.62, .14, 1.25], col = 0xff3d8a;
+  if (f.jewel) f.jewel.up = 2;
+  const hits = tg.filter(Boolean).slice(0, 4);
+  hits.forEach((v, i) => later(B, T[0] + i * T[1], () => {
+    if (!alive(B, f) || !B.figs.has(v.key)) return;
+    const from = new THREE.Vector3(); if (f.jewelB) f.jewelB.getWorldPosition(from); else from.copy(at(f, 1.6));
+    const to = at(v, .45); beam(B, from, to, col); burst(B, to, col, .9); sparks(B, to, 0xffd0e6, B.still ? 0 : 16, 2.2, .45); shake(B, .18);
+  }));
+  later(B, T[2], () => { if (!alive(B, f)) return;
+    const o = f.g.position.clone().setY(.04), ring = new THREE.Mesh(new THREE.RingGeometry(.6, .8, 40, 1), glow(0xffd36b, .9)); ring.rotation.x = -Math.PI / 2; ring.position.copy(o);
+    put(B, ring, .7, (x, k) => { const q = Math.max(0, k); ring.scale.setScalar(.4 + 2.4 * q); ring.material.opacity = .9 * (1 - q); });
+    burst(B, o.clone().setY(.3), 0xffd36b, 1.2); sparks(B, o.clone().setY(.2), 0xffe7a8, B.still ? 0 : 20, 3, .5); shake(B, .45); });
+  return B.still ? 0 : T[0] + .1;
+}
+
+// Tiamat's breath (Will, Dec 13): a light blue bolt of sea water out of her mouth, with a long glowing trail and spray
+const mouthAt = (a, fwd, b) => { const p = new THREE.Vector3(), mb = a.mouthB || a.headB;
+  if (mb) { mb.getWorldPosition(p); if (b) p.addScaledVector(b.g.position.clone().sub(a.g.position).setY(0).normalize(), fwd * (a.size || 1)); } else p.copy(at(a, 1.1)); return p; };
+function bolt(B, from, to, life, cols, r = 1) {
+  const g = new THREE.Group();
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.12 * r, 1.1 * r, 10, 1, true), glow(cols[1], .5)); tail.rotation.x = -Math.PI / 2; tail.position.z = -.55 * r;
+  const tail2 = new THREE.Mesh(new THREE.ConeGeometry(.06 * r, .7 * r, 8, 1, true), glow(cols[0], .75)); tail2.rotation.x = -Math.PI / 2; tail2.position.z = -.35 * r;
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(.08 * r, 10, 8), glow(cols[0])), new THREE.Mesh(new THREE.SphereGeometry(.16 * r, 10, 8), glow(cols[1], .8)), new THREE.Mesh(new THREE.SphereGeometry(.26 * r, 10, 8), glow(cols[2], .3)), tail, tail2);
+  put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q); g.lookAt(to); tail.scale.y = .3 + .7 * Math.min(1, q * 4); tail2.scale.y = tail.scale.y; g.children[1].scale.setScalar(1 + .15 * Math.sin(q * 50)); });
+  return g;
+}
+function spray(B, p, n, col, delay = 0) {   // droplets thrown up and falling back
+  for (let i = 0; i < (B.still ? 0 : n); i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.03 + Math.random() * .03, 6, 4), glow(col, .9)), v = new THREE.Vector3((Math.random() - .5) * 2.4, 1.4 + Math.random() * 1.6, (Math.random() - .5) * 2.4);
+    put(B, d, .6, (x, k) => { d.visible = k > 0; if (k <= 0) return; const tm = k * .6; d.position.set(p.x + v.x * tm, p.y + v.y * tm - 4.5 * tm * tm, p.z + v.z * tm); d.material.opacity = .9 * (1 - k); }, delay); }
+}
+export function tideShot(B, a, b) {
+  const lag = B.still ? 0 : .5;   // let the head rear and come forward first
+  later(B, lag, () => {
+    if (!B.figs.has(a.key) || !B.figs.has(b.key)) return;
+    const from = mouthAt(a, .12, b), to = at(b, .55), life = Math.min(.42, .2 + from.distanceTo(to) * .06);
+    burst(B, from, 0x9fe6ff, .45); bolt(B, from, to, life, [0xf2fdff, 0x7fdcff, 0x2a9de8]);
+    later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x9fe6ff, .75); spray(B, to, 10, 0xbdf0ff); shake(B, .1); });
+  });
+}
+// her special, Primeval Sea: she rises and rears, the light blue torrent pours from her mouth onto the target, and the sea
+// bursts up round it in a flooding ring with a column of water and spray (Will, Dec 13)
+export function tiamatCast(B, f, main, tg) {
+  const T = B.still ? 0 : .78, life = B.still ? .01 : .5;
+  if (!B.still) { const c = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 8), glow(0xbdf0ff, .8)); let p0 = null;
+    put(B, c, T, (x, k) => { if (k <= 0) return; c.position.copy(mouthAt(f, .08, main)); c.scale.setScalar(.4 + 1.6 * k * k); c.material.opacity = .8 * (k < .9 ? 1 : (1 - k) * 10); }); }
+  later(B, T, () => {
+    if (!alive(B, f) || !B.figs.has(main.key)) return;
+    const from = mouthAt(f, .15, main), to = at(main, .4);
+    for (let i = 0; i < 3; i++) bolt(B, from, to, life, [0xf2fdff, 0x7fdcff, 0x2a9de8], 1.6 - i * .3).position.copy(from);
+    later(B, life, () => {
+      const o = main.g.position.clone().setY(.04);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 1, 14, 1, true), glow(0x7fdcff, .55)); col.position.copy(o);
+      put(B, col, .8, (x, k) => { const q = Math.max(0, k), h = 2.2 * Math.sin(Math.min(1, q * 1.6) * Math.PI * .5) * (1 - Math.max(0, q - .6) / .4); col.scale.set(1 + q * .6, Math.max(.01, h), 1 + q * .6); col.position.y = h / 2; col.material.opacity = .55 * (1 - q * .7); });
+      for (let r = 0; r < 2; r++) { const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .95, 40, 1), glow(r ? 0xd8f8ff : 0x2a9de8, .85)); ring.rotation.x = -Math.PI / 2; ring.position.copy(o);
+        put(B, ring, .8, (x, k) => { const q = Math.max(0, k); ring.scale.setScalar(.3 + 2.1 * q); ring.material.opacity = .85 * (1 - q); }, r * .12); }
+      burst(B, o.clone().setY(.4), 0x9fe6ff, 1.3); spray(B, o.clone().setY(.3), 24, 0xbdf0ff); shake(B, .4);
+      tg.filter(v => v && v !== main && B.figs.has(v.key)).forEach(v => { burst(B, at(v, .3), 0x7fdcff, .7, .1); spray(B, at(v, .2), 8, 0xbdf0ff, .1); });
+    });
+  });
+  return B.still ? 0 : T + life;
+}
+
+// Karkadann's special (Will, Dec 13): he backs off, charges and drives his head down in a huge bash; the horn flashes as it
+// lands, the ground cracks open in a ring of dust and stone round the target
+export function karkadannCast(B, f, main, tg) {
+  const T = B.still ? 0 : 1.08;
+  later(B, T * .55, () => { if (alive(B, f)) charge(B, f, 0xfff2d0, T * .45, 1.0, .22); });
+  later(B, T, () => {
+    if (!alive(B, f) || !B.figs.has(main.key)) return;
+    const o = main.g.position.clone().setY(.04);
+    for (let r = 0; r < 2; r++) { const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .8, 36, 1), glow(r ? 0xffe2a0 : 0x9a7a52, r ? .8 : .7)); ring.rotation.x = -Math.PI / 2; ring.position.copy(o);
+      put(B, ring, .65, (x, k) => { const q = Math.max(0, k); ring.scale.setScalar(.3 + 2 * q); ring.material.opacity = (r ? .8 : .7) * (1 - q); }, r * .08); }
+    if (!B.still) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, rock = new THREE.Mesh(new THREE.ConeGeometry(.07, .3, 4), new THREE.MeshStandardMaterial({color: 0x6b6258, flatShading: true}));
+      const v = new THREE.Vector3(Math.cos(a) * 1.6, 2.2 + Math.random(), Math.sin(a) * 1.6);
+      put(B, rock, .6, (x, k) => { const tm = Math.max(0, k) * .6; rock.position.set(o.x + v.x * tm, Math.max(.05, .1 + v.y * tm - 6 * tm * tm), o.z + v.z * tm); rock.rotation.set(tm * 9, tm * 5, 0); }); }
+    burst(B, at(main, .5), 0xfff0c8, 1.1); sparks(B, at(main, .5), 0xffe2a0, B.still ? 0 : 18, 2.6, .5); shake(B, .55);
+    tg.filter(v => v && v !== main && B.figs.has(v.key)).forEach(v => burst(B, at(v, .3), 0xc9b79a, .6, .1));
+  });
+  return B.still ? 0 : T + .05;
+}
+
+// Apep's special (Will, Dec 13): no clean ring. A pool of poison spreads out on the ground as a lumpy, uneven blob,
+// a new shape every time: a dark toxic core, a sickly bright rim, bubbles that swell and pop, and a green haze rising.
+function blobGeo(r, seed) {
+  const h = [2, 3, 4, 5, 7].map(k => [(.22 + Math.random() * .18) / Math.sqrt(k - 1), Math.random() * 6.28, k]), s = new THREE.Shape(), N = 40;
+  for (let i = 0; i <= N; i++) { const t = i / N * 6.2832; let q = 1; for (const [a, p, k] of h) q += a * Math.sin(k * t + p + seed); q += (Math.random() - .5) * .08;
+    const x = Math.cos(t) * r * Math.max(.45, q), y = Math.sin(t) * r * Math.max(.45, q); i ? s.lineTo(x, y) : s.moveTo(x, y); }
+  return new THREE.ShapeGeometry(s);
+}
+const VENOM = {rim: 0x6aff2a, core: 0x1d5a08, sheen: 0x2fd010, bub: [0x8dff4a, 0x39e014, 0xc8ff8a], haze: 0x2ad010};
+const SEA = {rim: 0xb8f0ff, core: 0x0d4a66, sheen: 0x4fc8e8, bub: [0xe8fbff, 0x9fe6ff, 0x5fd0f0], haze: 0xbfeaff};
+export function poisonPool(B, p, r = 1, delay = 0, life = 1.7, K = VENOM) {
+  const seed = Math.random() * 6.28, g = new THREE.Group(); g.position.copy(p).setY(.035); g.rotation.y = Math.random() * 6.28;
+  const rim = new THREE.Mesh(blobGeo(r, seed), glow(K.rim, .55)), core = new THREE.Mesh(blobGeo(r * .8, seed + .7), new THREE.MeshBasicMaterial({color: K.core, transparent: true, opacity: .85, depthWrite: false})),
+    sheen = new THREE.Mesh(blobGeo(r * .45, seed + 2.1), glow(K.sheen, .5));
+  [rim, core, sheen].forEach((m, i) => { m.rotation.x = -Math.PI / 2; m.position.y = i * .006; g.add(m); });
+  put(B, g, life, (x, k) => { g.visible = k > 0; if (k <= 0) return; const tm = k * life, grow = 1 - Math.pow(1 - Math.min(1, tm / .45), 3), fade = 1 - sm((k - .65) / .35);
+    g.scale.set(grow * (1 + .06 * Math.sin(tm * 7 + seed)), 1, grow * (1 + .06 * Math.cos(tm * 6 + seed)));   // it keeps oozing, never quite round
+    sheen.rotation.z = tm * .4; rim.material.opacity = .55 * fade; core.material.opacity = .85 * fade; sheen.material.opacity = .5 * fade * (.7 + .3 * Math.sin(tm * 9)); }, delay);
+  if (B.still) return;
+  for (let i = 0; i < Math.round(7 * r + 3); i++) {   // bubbles that swell and pop on the pool
+    const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * .7, b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), glow(K.bub[i % 3], .9)), st = .2 + Math.random() * (life - .7), sz = .03 + Math.random() * .05 * r;
+    b.position.set(p.x + Math.cos(a) * d, .05, p.z + Math.sin(a) * d);
+    put(B, b, .45, (x, k) => { b.visible = k > 0 && k < 1; const q = Math.max(0, k); b.scale.setScalar(sz * (q < .8 ? sm(q / .8) : 1 + 2 * (q - .8))); b.material.opacity = q < .8 ? .9 : .9 * (1 - (q - .8) * 5); }, delay + st);
+  }
+  for (let i = 0; i < 4; i++) {   // a low green haze lifting off it
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.22 * r, 8, 6), glow(K.haze, .22)); m.position.set(p.x + (Math.random() - .5) * r, .15, p.z + (Math.random() - .5) * r);
+    put(B, m, 1.1, (x, k) => { m.visible = k > 0; const q = Math.max(0, k); m.scale.set(1 + q, .6 + q * .8, 1 + q); m.position.y = .15 + .5 * q; m.material.opacity = .22 * (1 - q); }, delay + .2 + i * .12);
+  }
+}
+export function apepCast(B, f, tg) {
+  const w = B.still ? 0 : .4;
+  if (f.froth) f.froth.up = 1.2;
+  if (!B.still) { const c = new THREE.Color(0x39e014); charge(B, f, c, .35); sparks(B, mouthAt(f, .1), 0x9dff4a, 12, 1.6, .5, .25); }
+  later(B, w, () => { if (!alive(B, f)) return; poisonPool(B, f.g.position, 1.25 * (f.size || 1), 0, 1.9); shake(B, .2); });
+  tg.filter(Boolean).slice(0, 6).forEach((v, i) => later(B, w + .15 + i * .05, () => { if (!B.figs.has(v.key)) return; poisonPool(B, v.g.position, .55 + Math.random() * .2, 0, 1.6); spray(B, at(v, .3), 6, 0x6aff2a); }));
+  return w + .2;
+}
+
+// The Kraken (Will, Dec 13): sea water splashes off every blow, and his special throws a storm of it.
+export function krakenSplash(B, v, big = 1, delay = 0) {
+  if (B.still) return; const p = at(v, .25);
+  spray(B, p, Math.round(14 * big), 0x9fe6ff, delay); spray(B, p, Math.round(6 * big), 0xffffff, delay + .03);
+  poisonPool(B, v.g.position, .45 * big, delay, 1.1, SEA);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(.12 * big, .3 * big, 1, 10, 1, true), glow(0xbfeaff, .5)); col.material.side = THREE.DoubleSide;
+  put(B, col, .5, (x, k) => { col.visible = k > 0; const q = Math.max(0, k); col.position.copy(v.g.position).setY(.45 * big * sm(q / .3)); col.scale.set(1 + q, .9 * big * sm(q / .3) * (1 - .6 * q) + .01, 1 + q); col.material.opacity = .5 * (1 - q); }, delay);
+}
+export function krakenCast(B, f, tg) {
+  const w = B.still ? 0 : .95;   // his arms thrash in front of his face first, then hurl forward as the wave breaks
+  if (!B.still) { poisonPool(B, f.g.position, 1.1 * (f.size || 1), .1, 1.6, SEA); for (let i = 0; i < 5; i++) spray(B, at(f, .2 + Math.random() * .3), 6, 0x9fe6ff, .15 + i * .15); }
+  later(B, w, () => { if (!alive(B, f)) return; poisonPool(B, f.g.position, 1.6 * (f.size || 1), 0, 1.4, SEA); spray(B, at(f, .3), 26, 0xbfeaff); shake(B, .35); });
+  tg.filter(Boolean).slice(0, 6).forEach((v, i) => later(B, w + .12 + i * .06, () => { if (B.figs.has(v.key)) { krakenSplash(B, v, 1.5); shake(B, .2); } }));
+  return w + .15;
+}
