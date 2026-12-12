@@ -15,7 +15,7 @@ const CACHE = 'agora-' + VERSION;
 const BASE = new URL('./', self.location).href;
 const key = p => BASE + p + '?v=' + FILES[p];
 // the 3D champions (about 35 MB) are not downloaded at install: each is cached the first time it is drawn, and kept across updates
-const LAZY = /^(art\/m\/|bestiary\/(models|art)\/)/; // the Bestiary's models and card art too
+const LAZY = /^(art\/m\/|art\/bestiary\/|bestiary\/(models|art)\/)/; // the Bestiary's models and card art too
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

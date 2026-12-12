@@ -32,7 +32,7 @@ function boot() {
 
 function picker() {
   const best = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
-  $('#modes').innerHTML = MODES.map(m => `<button type="button" class="mode ${m.ready ? '' : 'soon'}" data-mode="${m.id}" style="--mc:${m.col}" ${m.ready ? '' : 'disabled'}>
+  $('#modes').innerHTML = MODES.map(m => `<button type="button" class="mode ${m.ready ? '' : 'soon'} ${m.art ? 'pic' : ''}" data-mode="${m.id}" style="--mc:${m.col}${m.art ? `;--mart:url('${new URL(m.art, location.href).href}')` : ''}" ${m.ready ? '' : 'disabled'}>
     <span class="mn">${esc(m.name)}</span><span class="ms">${esc(m.sub)}</span>
     <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + (best[m.id] > ROUNDS ? 'won' : 'round ' + best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
