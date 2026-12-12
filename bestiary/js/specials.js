@@ -1,0 +1,170 @@
+// Special-attack effects (Will, Dec 13): every champion's special gets a charge glow, a burst in its own colour and a jolt of the view,
+// and a few get effects of their own: White Div's rock spikes, Ifrit's great fireball, Pazuzu's wind gusts.
+// Every effect here is a short-lived 'gen' entry in the board's fx list; the board calls upd(x, k, dt) each frame, with k going
+// from below 0 (still waiting) to 1, and then removes and disposes its mesh. Counts are kept small so phones keep up.
+import * as THREE from 'three';
+
+const AB = THREE.AdditiveBlending;
+const glow = (col, op = 1) => new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: op, blending: AB, depthWrite: false, toneMapped: false});
+const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const put = (B, m, life, upd, delay = 0) => { B.S.add(m); B.fx.push({m, t: -delay, life, kind: 'gen', upd}); return m; };
+const shake = (B, s) => { B.shake = Math.max(B.shake || 0, s); };
+const at = (f, h) => f.g.position.clone().setY(h * (f.size || 1));
+const later = (B, s, fn) => setTimeout(fn, s * 1000);
+const alive = (B, f) => f && B.figs.has(f.key) && !f.dead;
+
+// a ball of light that swells at the caster's chest, then pops
+function charge(B, f, col, dur = .45, h = .7, r = .28) {
+  const g = new THREE.Group(), core = new THREE.Mesh(new THREE.SphereGeometry(r * .5, 12, 8), glow(0xffffff)), halo = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), glow(col, .5));
+  g.add(core, halo); g.position.copy(at(f, h));
+  put(B, g, dur, (x, k) => { const q = Math.max(0, k); g.position.copy(at(f, h)); const s = .2 + 1.2 * sm(q / .85) * (q > .85 ? 1 + (q - .85) * 6 : 1); g.scale.setScalar(s); halo.material.opacity = .5 * (q > .85 ? 1 - (q - .85) / .15 : 1); core.material.opacity = q > .85 ? 1 - (q - .85) / .15 : 1; });
+}
+// sparks thrown out from a point
+function sparks(B, p, col, n = 22, spd = 2.4, life = .6, delay = 0) {
+  const pos = new Float32Array(n * 3), vel = [];
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 - .2; vel.push(new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e) + .4, Math.sin(a) * Math.cos(e)).multiplyScalar(spd * (.5 + Math.random() * .7))); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.Points(geo, new THREE.PointsMaterial({color: col, size: .09, transparent: true, blending: AB, depthWrite: false})); m.position.copy(p);
+  put(B, m, life, (x, k, dt) => { m.visible = k > 0; if (k <= 0) return; const P = geo.attributes.position; for (let i = 0; i < n; i++) { const v = vel[i]; v.y -= 4 * dt; P.setXYZ(i, P.getX(i) + v.x * dt, Math.max(.02, P.getY(i) + v.y * dt), P.getZ(i) + v.z * dt); } P.needsUpdate = true; m.material.opacity = 1 - k * k; }, delay);
+}
+// a burst of light on a spot: a bright ball and a flat shock ring
+function burst(B, p, col, s = 1, delay = 0) {
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.3 * s, 14, 10), glow(col, .9)); ball.position.copy(p);
+  put(B, ball, .35, (x, k) => { ball.visible = k > 0; const q = Math.max(0, k); ball.scale.setScalar(.5 + 1.6 * q); ball.material.opacity = .9 * (1 - q); }, delay);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.25, .36, 40), glow(col)); ring.rotation.x = -Math.PI / 2; ring.position.copy(p).setY(.1);
+  ring.material.side = THREE.DoubleSide;
+  put(B, ring, .55, (x, k) => { ring.visible = k > 0; const q = Math.max(0, k); ring.scale.setScalar(1 + 3.2 * s * sm(q)); ring.material.opacity = 1 - q; }, delay);
+}
+// a column of light rising round the caster
+function pillar(B, f, col) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 1, 24, 1, true), glow(col, .55)); m.material.side = THREE.DoubleSide;
+  put(B, m, .7, (x, k) => { const q = Math.max(0, k); m.position.copy(f.g.position).setY(.8 * q * (f.size || 1)); m.scale.set(1 - .3 * q, 1.8 * sm(q / .4) * (f.size || 1), 1 - .3 * q); m.material.opacity = .55 * (1 - q); });
+}
+
+// every champion's special: charge, pillar, sparks, a burst in its own colour, a small jolt, and a burst on each target as the blow lands
+export function genericCast(B, f, col, tg) {
+  const c = new THREE.Color(col);
+  if (!B.still) { charge(B, f, c, .35); pillar(B, f, c); sparks(B, at(f, .7), c, 18, 2.2, .7, .3); }
+  burst(B, at(f, .5), c, 1.1, B.still ? 0 : .3); later(B, B.still ? 0 : .3, () => shake(B, .14));
+  tg.slice(0, 6).forEach((v, i) => burst(B, at(v, .55), c, .7, (B.still ? 0 : .38) + i * .03));
+}
+
+// White Div (Will, Dec 13): rock spikes burst out of the ground one after another, running from him to each foe, with dust and a jolt,
+// then sink back. Returns how long until the spikes reach the foes, so the board can hold the hit flashes till then.
+export function rockCast(B, f, tg) {
+  const lines = tg.filter(Boolean).sort((a, b) => a.g.position.distanceTo(f.g.position) - b.g.position.distanceTo(f.g.position)).slice(0, 5);
+  const o = f.g.position.clone().setY(0), stoneCol = [0x6b6258, 0x5a5149, 0x7a6e62];
+  let reach = .35;
+  lines.forEach((v, li) => {
+    const d = v.g.position.clone().setY(0).sub(o), L = d.length(); if (L < .1) return; d.normalize();
+    const side = new THREE.Vector3(-d.z, 0, d.x), n = Math.min(8, Math.max(3, Math.round(L / .42)));
+    for (let i = 0; i < n; i++) {
+      const s = (i + 1) / n, delay = .3 + i * .055 + li * .02, h = .35 + .45 * s + Math.random() * .2, r = .11 + .07 * s;
+      const p = o.clone().addScaledVector(d, .35 + (L - .35) * s).addScaledVector(side, (Math.random() - .5) * .22 + (i % 2 ? .1 : -.1));
+      const g = new THREE.Group(); g.position.copy(p);
+      const rock = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), new THREE.MeshStandardMaterial({color: stoneCol[i % 3], roughness: .95, flatShading: true}));
+      rock.castShadow = !B.still; rock.rotation.set((Math.random() - .5) * .35 + d.z * .25, Math.random() * Math.PI, (Math.random() - .5) * .35 - d.x * .25);
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(r * .55, h * .6, 4), rock.material.clone()); shard.position.set(r * .9, -h * .2, 0); shard.rotation.z = -.5; rock.add(shard);
+      g.add(rock);
+      const life = 1.25 - i * .05;
+      put(B, g, life, (x, k) => { g.visible = k > 0; if (k <= 0) return; const tm = k * life;
+        const up = tm < .12 ? sm(tm / .12) * 1.12 : tm < .2 ? 1.12 - .12 * sm((tm - .12) / .08) : 1, down = sm((k - .72) / .28); // shoots up past its height, settles, later sinks
+        rock.position.y = h * (up - .5) - h * 1.05 * down; }, delay);
+      if (i % 2 === 0 || i === n - 1) { // dust kicked up round the rocks
+        const dust = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({color: 0x9a8b78, transparent: true, opacity: .45, depthWrite: false})); dust.position.copy(p).setY(.12);
+        put(B, dust, .7, (x, k) => { dust.visible = k > 0; const q = Math.max(0, k); dust.scale.set(1 + 2.4 * q, .6 + 1.2 * q, 1 + 2.4 * q); dust.position.y = .12 + .25 * q; dust.material.opacity = .45 * (1 - q); }, delay);
+      }
+      if (i === n - 1) { reach = Math.max(reach, delay + .1); later(B, delay + .08, () => { shake(B, .3); if (alive(B, v)) burst(B, at(v, .3), 0xc9b79a, .8); }); }
+    }
+  });
+  if (!B.still) charge(B, f, new THREE.Color(0xd9c6a0), .3, .9, .22);
+  return reach;
+}
+
+// a ball of fire: a white-hot core, an orange body and a red halo, flickering
+function fireball(r) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(r * .55, 14, 10), glow(0xfff2c0)), new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), glow(0xff8a1a, .8)), new THREE.Mesh(new THREE.SphereGeometry(r * 1.6, 14, 10), glow(0xd02a00, .35)));
+  return g;
+}
+const flick = (g, T, s) => { g.children[1].scale.setScalar(1 + .12 * Math.sin(T * 37)); g.children[2].scale.setScalar(1 + .18 * Math.sin(T * 23 + 1)); g.scale.setScalar(s); };
+// embers that fall from a moving fire
+function trail(B, g, n, life) {
+  for (let i = 0; i < n; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(.05 + Math.random() * .05, 6, 4), glow(new THREE.Color().setHSL(.04 + Math.random() * .06, 1, .55)));
+    let p0 = null; put(B, e, .45, (x, k) => { e.visible = k > 0; if (k <= 0) return; if (!p0) { p0 = g.position.clone().add(new THREE.Vector3((Math.random() - .5) * .2, (Math.random() - .5) * .2, (Math.random() - .5) * .2)); } e.position.copy(p0).setY(p0.y - .3 * k * k); e.scale.setScalar(1 - k); e.material.opacity = 1 - k; }, life * i / n); }
+}
+// fire flaring out on the floor round a spot
+function fireRing(B, p, rad, n = 18, delay = 0) {
+  const c = p.clone().setY(.25);
+  for (let i = 0; i < n; i++) {
+    const ang = i / n * Math.PI * 2 + Math.random() * .3, m = new THREE.Mesh(new THREE.SphereGeometry(.15 + Math.random() * .12, 8, 6), glow(new THREE.Color().setHSL(.03 + Math.random() * .07, 1, .5 + Math.random() * .15)));
+    const to = c.clone().add(new THREE.Vector3(Math.cos(ang) * rad, .1 + Math.random() * .5, Math.sin(ang) * rad));
+    put(B, m, .6, (x, k) => { m.visible = k > 0; const q = Math.max(0, k); m.position.lerpVectors(c, to, sm(q * 1.4)); m.scale.setScalar(.6 + 1.5 * q); m.material.opacity = 1 - q * q; }, delay + Math.random() * .06);
+  }
+}
+// flames that cling to a burning champion for a while, licking up round it
+function burning(B, v, life) {
+  if (B.still || !alive(B, v)) return;
+  const g = new THREE.Group(), fl = [];
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(.08, .34, 6), glow(new THREE.Color().setHSL(.04 + i * .015, 1, .55), .85)); const a = i / 5 * Math.PI * 2; m.position.set(Math.cos(a) * .22, .2, Math.sin(a) * .22); m.userData.ph = Math.random() * 6; g.add(m); fl.push(m); }
+  put(B, g, life, (x, k) => { const on = alive(B, v); g.position.copy(v.g.position); g.scale.setScalar(v.size || 1); const fade = Math.min(1, (1 - k) * 4) * (on ? 1 : 0), T = performance.now() / 1000;
+    for (const m of fl) { const s = .7 + .45 * Math.abs(Math.sin(T * 9 + m.userData.ph)); m.scale.set(1, s, 1); m.position.y = .1 + .17 * s; m.material.opacity = .85 * fade; } g.rotation.y += .02; });
+}
+// Ifrit's ordinary attack (Will, Dec 13: much more forceful): a big fireball hurled at the foe with embers falling behind, bursting on it
+export function fireShot(B, a, b) {
+  const from = at(a, .95), to = at(b, .55), life = Math.min(.42, .2 + from.distanceTo(to) * .06), g = fireball(.16);
+  put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q).setY(from.y + (to.y - from.y) * q + Math.sin(q * Math.PI) * .35); flick(g, x.t, 1); });
+  if (!B.still) trail(B, g, 5, life);
+  later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0xff8a2a, .6); fireRing(B, b.g.position, .55, B.still ? 6 : 10); shake(B, .08); });
+}
+// Ifrit's Smokeless Fire (Will, Dec 13): arms up, a great fireball swells over his head with embers swirling into it, he hurls it,
+// it bursts over the foe and its neighbours, the view flashes and shakes, and flames cling to everyone it hit. Returns when it lands.
+export function ifritCast(B, a, tg) {
+  const main = tg[0]; if (!main) return 0;
+  const chg = B.still ? 0 : .6, fly = B.still ? 0 : .3, land = chg + fly;
+  const top = () => at(a, 1.75), g = fireball(.3), dst = at(main, .6);
+  if (!B.still) {
+    put(B, g, chg + fly, (x, k) => { const tm = Math.max(0, k) * (chg + fly);
+      if (tm < chg) { g.position.copy(top()); flick(g, x.t, .25 + .95 * sm(tm / chg)); }
+      else { const q = (tm - chg) / fly, s = top(); g.position.lerpVectors(s, dst, q * q).setY(s.y + (dst.y - s.y) * q * q + Math.sin(q * Math.PI) * .25); flick(g, x.t, 1.2); } });
+    for (let i = 0; i < 14; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 4), glow(0xffb040)); const a0 = Math.random() * Math.PI * 2, r0 = .7 + Math.random() * .4, y0 = Math.random() * .6 - .2;
+      put(B, e, chg, (x, k) => { const q = Math.max(0, k); const r = r0 * (1 - q), an = a0 + q * 6; e.position.copy(top()).add(new THREE.Vector3(Math.cos(an) * r, y0 * (1 - q), Math.sin(an) * r)); e.material.opacity = q < .9 ? 1 : (1 - q) * 10; }); }
+    trail(B, g, 6, fly);
+    later(B, chg, () => shake(B, .06));
+  }
+  later(B, land, () => {
+    if (!B.figs.has(main.key) && !main.g) return; const c = main.g.position.clone();
+    burst(B, c.clone().setY(.6), 0xffc060, 1.6); burst(B, c.clone().setY(.4), 0xff4a10, 1.2, .05);
+    fireRing(B, c, 1.25, B.still ? 8 : 24); sparks(B, c.clone().setY(.5), 0xffa040, B.still ? 0 : 24, 3, .7);
+    tg.forEach(v => { if (v !== main && alive(B, v)) fireRing(B, v.g.position, .5, 8, .08); burning(B, v, 3); });
+    shake(B, .4); if (B.flash) B.flash(0xff8a3a, .35);
+  });
+  return land;
+}
+
+// Pazuzu's wind (Will, Dec 13): rings of wind and streaks rushing from him to the foe, a swirl where it lands.
+// The ordinary attack is a pale gust; West Wind, his special, a big sickly green one.
+export function gust(B, a, b, big) {
+  const col = new THREE.Color(big ? 0x9fdc5a : 0xe4ecf4), from = at(a, .9), to = at(b, .55), dir = to.clone().sub(from), L = dir.length(); dir.normalize();
+  const life = big ? .5 : .32, q0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir), side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const nr = B.still ? 1 : big ? 4 : 2;
+  for (let i = 0; i < nr; i++) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(big ? .26 : .18, big ? .045 : .03, 6, 28), glow(col, .9)); m.quaternion.copy(q0);
+    put(B, m, life, (x, k) => { m.visible = k > 0; const q = Math.max(0, k); m.position.copy(from).addScaledVector(dir, L * q); m.scale.setScalar(.6 + (big ? 1.4 : .8) * q); m.rotateZ(.3); m.material.opacity = .9 * (1 - q * q); }, i * (big ? .07 : .06));
+  }
+  const ns = B.still ? 0 : big ? 10 : 5;
+  for (let i = 0; i < ns; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.025, .025, .5), glow(col, .7)); m.quaternion.copy(q0); const off = side.clone().multiplyScalar((Math.random() - .5) * (big ? .7 : .4)).setY((Math.random() - .5) * .4);
+    put(B, m, life * .9, (x, k) => { m.visible = k > 0; const q = Math.max(0, k); m.position.copy(from).add(off).addScaledVector(dir, L * sm(q)); m.scale.z = .5 + 2 * Math.sin(q * Math.PI); m.material.opacity = .7 * (1 - q); }, Math.random() * .12);
+  }
+  later(B, life * .8, () => { if (!B.figs.has(b.key)) return;
+    if (big && !B.still) { // a green swirl hanging round the foe
+      const pts = 40, pos = new Float32Array(pts * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const sw = new THREE.Points(geo, new THREE.PointsMaterial({color: col, size: .08, transparent: true, blending: AB, depthWrite: false}));
+      put(B, sw, 1, (x, k) => { sw.position.copy(b.g.position); const P = geo.attributes.position; for (let i = 0; i < pts; i++) { const u = i / pts, an = u * 14 + x.t * 7, r = .25 + .45 * u * (1 - k * .5); P.setXYZ(i, Math.cos(an) * r, .1 + u * 1.1, Math.sin(an) * r); } P.needsUpdate = true; sw.material.opacity = 1 - k; });
+      shake(B, .16);
+    }
+    burst(B, to, col, big ? .9 : .45);
+  });
+  return life * .8;
+}

@@ -100,6 +100,13 @@ def death(t):
     q['spine_02'] = wq('spine_02', F, -.5 * k); q['head'] = wq('head', F, -.4 * k); tail(q, 0, 0, .4 * k)
     for s in 'RL': q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, .4 * k)
     return q
+def taunt(t):   # blocked from his foe (Will, Dec 13): arms flung wide, chest thrown out, his fire flaring up tall
+    e = ease(t / .2) if t < .2 else 1 if t < .75 else 1 - ease((t - .75) / .25)
+    q = {'_lift': Vector((0, .1 * e, 0))}
+    for s, sd in (('R', 1), ('L', -1)): q[f'arm_{s}_01'] = comb(wq(f'arm_{s}_01', F, .9 * e), wq(f'arm_{s}_01', Y, sd * -.8 * e)); q[f'arm_{s}_02'] = wq(f'arm_{s}_02', F, .3 * e)
+    q['spine_02'] = wq('spine_02', F, .25 * e); q['spine_01'] = wq('spine_01', F, .1 * e); q['head'] = comb(wq('head', F, .2 * e), wq('head', Z, .12 * math.sin(2 * math.pi * 3 * t) * e))
+    tail(q, 14 * t, .2 + .25 * e, -.25 * e)
+    return q
 def pose(fn, name, frames):
     act = bpy.data.actions.new(name); act.use_fake_user = True
     ao.animation_data_create(); ao.animation_data.action = act
@@ -109,7 +116,7 @@ def pose(fn, name, frames):
             b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
             if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
     ao.animation_data.action = None
-for fn, name, n in [(idle, 'idle', 120), (walk, 'walk', 40), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40)]:
+for fn, name, n in [(idle, 'idle', 120), (walk, 'walk', 40), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40), (taunt, 'taunt', 36)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
