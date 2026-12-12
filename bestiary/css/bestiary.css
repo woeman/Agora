@@ -106,3 +106,17 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 @media (max-width:420px){.stats{gap:7px}.stats span:first-child{display:none}.back{font-size:11px}.tb button{padding:5px 7px}#acts button{padding:6px 6px;font-size:11px}kbd{display:none}}
 
 .card.gone{background:url(../../art/bestiary/card-back.jpg) center/cover #2a0f10;color:transparent;border-color:#6b4a22;opacity:.85}
+
+/* the eight keepers: standings strip under the header */
+#ladder{position:fixed;left:0;right:0;top:calc(52px + env(safe-area-inset-top));z-index:9;display:flex;gap:4px;padding:4px 8px;overflow-x:auto;scrollbar-width:none;background:rgba(7,6,10,.7);border-bottom:1px solid var(--line)}
+#ladder::-webkit-scrollbar{display:none}
+.kp{flex:1 0 74px;min-width:74px;display:grid;grid-template-columns:1fr auto;gap:1px 4px;align-items:center;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(20,16,26,.85);color:var(--dim);font:600 10px 'Cinzel',serif;text-align:left;cursor:pointer}
+.kp .kn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kp b{color:var(--gold2);font-size:11px}
+.kp .kh{grid-column:1/-1;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}.kp .kh i{display:block;height:100%;background:#c9483b}
+.kp.me{border-color:var(--gold);color:var(--gold2);cursor:default}.kp.me .kh i{background:var(--gold)}
+.kp.foe{border-color:#c9483b;box-shadow:0 0 8px rgba(201,72,59,.6)}
+.kp.out{opacity:.4}.kp.out .kh i{width:0!important}
+#rk{color:var(--dim)}
+.ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.taken{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--dim)}.taken span{padding:2px 6px;border:1px solid var(--line);border-radius:5px}
+#ladder:empty{display:none}
