@@ -40,5 +40,13 @@ ok(byCost.join() === '22,22,22,20,14', 'cost spread ' + byCost.join('/'));
   for (let i = 0; i < 300; i++) { const id = drawCard(P, all, 5, R); ok(id && byId[id].cost >= 4, 'draws the rolled cost or the nearest'); }
   ok(Object.values(P).every(v => v >= 0), 'no negative copies');
 }
+// region bonuses grow with region size, and a full region can reach its top level and still fight to an end
+for (const [k, R] of Object.entries(REALMS)) {
+  const members = CREATURES.filter(c => c.realm === k);
+  ok(R.th.length === R.txt.length, k + ' levels match their text');
+  ok(members.length >= R.th[R.th.length - 1], k + ' can reach its top level (' + members.length + ')');
+  const team = side => members.slice(0, 9).map((c, i) => ({cid: c.id, star: 2, c: i % 7, r: side === 'A' ? 4 + Math.floor(i / 7) : 1 - Math.floor(i / 7)}));
+  const B = runBattle(team('A'), team('B'), 5); ok(B.over, k + ' full-region fight ends'); n++;
+}
 console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights)');
 process.exit(fail ? 1 : 0);
