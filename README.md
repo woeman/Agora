@@ -58,6 +58,8 @@ NODE_PATH=$(npm root -g) node tools/browser-parity.js
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Audit of the original and the architecture now |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases I–VI and the recommended next milestone |
 | [docs/ART_ASSET_BRIEF.md](docs/ART_ASSET_BRIEF.md) | Specification for every planned piece of art |
+| [AI-GUIDE.md](AI-GUIDE.md) | How ChatGPT, Gemini and Grok add pictures, models, music and words without code changes (drop-in folders, checked by the Drop-ins workflow) |
+| [dropins/WANTED.md](dropins/WANTED.md) | What is still missing, by exact file name, rebuilt after every merge |
 | [assets/manifest.json](assets/manifest.json) | Machine-readable asset list (present and planned) |
 | [docs/DEVLOG.md](docs/DEVLOG.md) | Development log, for resuming work |
 | [docs/balance/](docs/balance/) | Balance baseline and latest reports |

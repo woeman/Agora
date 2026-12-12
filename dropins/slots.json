@@ -1,0 +1,221 @@
+{
+  "app": "Agora",
+  "repo": "woeman/Agora",
+  "aiBranches": [
+    "chatgpt/",
+    "grok/",
+    "gemini/"
+  ],
+  "afterConvert": [
+    [
+      "node",
+      "tools/gen-manifest.js"
+    ]
+  ],
+  "slots": [
+    {
+      "id": "creature-art",
+      "title": "Bestiary creature pictures",
+      "kind": "image",
+      "from": "incoming/creature-art",
+      "to": "bestiary/art",
+      "format": "webp",
+      "size": [
+        384,
+        384
+      ],
+      "fit": "contain",
+      "alpha": true,
+      "quality": 84,
+      "ids": {
+        "script": {
+          "file": [
+            "bestiary/js/dragon-words.js",
+            "bestiary/js/data.js"
+          ],
+          "expr": "CREATURES.map(c=>c.id)"
+        }
+      },
+      "what": "Square, PNG with a transparent background: the creature alone, whole, standing or rearing, cut out cleanly. Shown on its shop card and in the Codex."
+    },
+    {
+      "id": "creature-model",
+      "title": "Bestiary 3D creatures (Meshy)",
+      "kind": "model",
+      "dir": "bestiary/models",
+      "ext": [
+        "glb"
+      ],
+      "maxKB": 6000,
+      "ids": {
+        "script": {
+          "file": [
+            "bestiary/js/dragon-words.js",
+            "bestiary/js/data.js"
+          ],
+          "expr": "CREATURES.map(c=>c.id)"
+        }
+      },
+      "what": "Binary .glb from Meshy, under 6 MB, named after the creature. The board loads it in place of the placeholder figure."
+    },
+    {
+      "id": "arena-model",
+      "title": "Bestiary arena scenes (Meshy)",
+      "kind": "model",
+      "dir": "bestiary/models/arena",
+      "ext": [
+        "glb"
+      ],
+      "maxKB": 10000,
+      "ids": {
+        "list": [
+          "europe",
+          "africa",
+          "mideast",
+          "asia",
+          "americas",
+          "fusion"
+        ]
+      },
+      "what": "Binary .glb, under 10 MB, named after the region. It is placed round the floor of that region's games."
+    },
+    {
+      "id": "bestiary-music",
+      "title": "Bestiary music by region",
+      "kind": "audio",
+      "dir": "bestiary/music/dropins",
+      "ext": [
+        "mp3"
+      ],
+      "groups": [
+        "europe",
+        "africa",
+        "mideast",
+        "asia",
+        "americas",
+        "fusion"
+      ],
+      "maxKB": 6000,
+      "list": true,
+      "what": "Instrumental MP3, 2 to 4 minutes, under 6 MB, in the sub-folder for its region. It joins that region's playlist."
+    },
+    {
+      "id": "bestiary-tips",
+      "title": "Bestiary tips, lore and jokes",
+      "kind": "json",
+      "dir": "bestiary/text/tips",
+      "ext": [
+        "json"
+      ],
+      "maxKB": 60,
+      "list": true,
+      "inline": true,
+      "shape": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 60,
+        "items": {
+          "type": "object",
+          "required": [
+            "kind",
+            "text"
+          ],
+          "extra": false,
+          "props": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "strategy",
+                "myth",
+                "joke"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "min": 20,
+              "max": 140
+            }
+          }
+        }
+      },
+      "what": "Lines shown while a game loads and between rounds: a strategy tip, a real fact from the myth, or a scholar's joke. Grok writes these."
+    },
+    {
+      "id": "bestiary-announcer",
+      "title": "Bestiary announcer lines",
+      "kind": "json",
+      "dir": "bestiary/text/announcer",
+      "ext": [
+        "json"
+      ],
+      "maxKB": 60,
+      "list": true,
+      "inline": true,
+      "shape": {
+        "type": "object",
+        "keys": "^(start|carousel|stage|close|out|final)$",
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "min": 15,
+            "max": 90
+          }
+        }
+      },
+      "what": "The announcer's one-liners for moments of a game. Grok writes these."
+    },
+    {
+      "id": "arena-layer",
+      "title": "Agora arena layers (main game)",
+      "kind": "image",
+      "from": "incoming/arena-layer",
+      "to": "assets/arenas",
+      "format": "webp",
+      "size": [
+        2560,
+        1440
+      ],
+      "fit": "cover",
+      "alpha": true,
+      "quality": 82,
+      "outName": {
+        "match": "^([a-z]+)-(mid|near)$",
+        "path": "assets/arenas/$1/$2"
+      },
+      "ids": {
+        "list": [
+          "citadel-mid",
+          "citadel-near",
+          "cathedral-mid",
+          "cathedral-near",
+          "exchange-mid",
+          "exchange-near",
+          "labyrinth-mid",
+          "labyrinth-near",
+          "academy-mid",
+          "academy-near",
+          "garden-mid",
+          "garden-near",
+          "oblivion-mid",
+          "oblivion-near",
+          "orrery-mid",
+          "orrery-near",
+          "wilds-mid",
+          "wilds-near",
+          "forge-mid",
+          "forge-near",
+          "tribunal-mid",
+          "tribunal-near",
+          "mirrors-mid",
+          "mirrors-near",
+          "wheel-mid",
+          "wheel-near"
+        ]
+      },
+      "what": "Landscape 16:9, PNG with a transparent background. Named <arena>-mid or <arena>-near. Rules in AI-GUIDE.md: the middle of the picture must stay empty."
+    }
+  ]
+}

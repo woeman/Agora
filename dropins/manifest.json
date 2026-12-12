@@ -1,0 +1,8 @@
+{
+ "about": "Made by tools/dropins.mjs build. Do not edit by hand; it is rebuilt after every merge.",
+ "slots": {
+  "bestiary-music": [],
+  "bestiary-tips": [],
+  "bestiary-announcer": []
+ }
+}
