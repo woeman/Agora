@@ -10,6 +10,7 @@ import {CREATURES, REALMS, KINDS, ROLES, MODES, MODELLED, byId, vellumLink} from
 import {buildFigure, eyeColour} from './figures.js';
 import {placeholder} from './board.js';
 import {deepEyes} from './deep-eyes.js';
+import {flameIt, flameTick} from './flames.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const REGION = Object.fromEntries(MODES.map(m => [m.id, m]));
@@ -53,6 +54,7 @@ const clock = new THREE.Clock();
   if (spinWait > 0) spinWait -= dt; else if (!still) yaw += dt * .35;
   turn.rotation.y = yaw;
   if (mixer) mixer.update(dt);
+  if (!still) flameTick(dt, R.domElement.height);
   const y = .52; C.position.set(0, y + Math.sin(tilt) * dist, Math.cos(tilt) * dist); C.lookAt(0, y, 0);
   R.render(S, C);
 })();
@@ -71,7 +73,7 @@ function loadModel(id) {
   return models[id] || (models[id] = new Promise(ok => loader.load('models/' + id + '.glb', gl => {
     const sc = gl.scene, box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-    const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); ok({scene: wrap, clips: gl.animations});
+    const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); ok({scene: wrap, clips: gl.animations});
   }, undefined, () => ok(null))));
 }
 function put(obj, clips) {

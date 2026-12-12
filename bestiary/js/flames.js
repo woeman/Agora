@@ -6,6 +6,7 @@ const FLAME = {ifrit: {tail: [-.42, -.18], hair: [.62, .76], cx: .03, hx: [.12, 
 const uFT = {value: 0}, uVH = {value: 800};
 export function flameTick(dt, vh) { uFT.value += dt; if (vh) uVH.value = vh; }
 export function flameIt(id, root) {
+  if (id === 'tiamat') { try { blueFlames(root); } catch (e) { console.warn('blue flames', e); } return; }
   const c = FLAME[id]; if (!c) return;
   root.traverse(o => {
     if (!o.isMesh) return; const m = o.material = o.material.clone();
@@ -53,9 +54,14 @@ const FIRE_F = `uniform float uFT; varying float vT, vK, vS;
   void main(){ vec2 q = gl_PointCoord - .5; q.y *= 1.25; float d = length(q) * 2.; if (d > 1.) discard;
     float a = pow(1. - d, 1.7);
     vec3 c = vT < .25 ? mix(vec3(1., .92, .62), vec3(1., .55, .12), vT / .25) : mix(vec3(1., .55, .12), vec3(.55, .07, .01), (vT - .25) / .75);
-    if (vK > .5) { c = vec3(1., .72, .3); a *= .6 + .4 * sin(uFT * 31. + vS * 90.); }
-    a *= pow(1. - vT, 1.3) * smoothstep(0., .08, vT) * (vK > .5 ? 1. : .75);
+    if (vK > .5) { c = mix(vec3(1., .5, .16), vec3(.7, .12, .03), vT); a *= (.45 + .55 * sin(uFT * 31. + vS * 90.)) * (.55 + .45 * sin(uFT * 4.3 + vS * 17.)); }   // embers cool from orange to deep red and flicker unevenly
+    a *= pow(1. - vT, 1.3) * smoothstep(0., .08, vT) * (vK > .5 ? .75 : .75);
     gl_FragColor = vec4(c * a, a); }`;
+// a dim red haze, glowing coals seen through smoke, that softens the flames and hides their edges (Will, Dec 13: less cartoony)
+const SHROUD_F = `varying float vT, vK, vS;
+  void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard;
+    float a = pow(1. - d, 2.2) * sin(3.1416 * vT) * .16;
+    gl_FragColor = vec4(mix(vec3(.55, .08, .02), vec3(.3, .03, .01), vT) * a, a); }`;
 const SMOKE_F = `varying float vT, vK, vS;
   void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard;
     float a = pow(1. - d, 1.4) * sin(3.1416 * vT) * .32;
@@ -102,4 +108,63 @@ function flameParticles(c, root) {
   };
   build(smokeParts, SMOKE_F, THREE.NormalBlending);
   build(parts, FIRE_F, THREE.AdditiveBlending);
+  const shroud = fire.length ? pick(fire, 22).map(s => [s, .35 + Math.random() * .2, .2 + Math.random() * .14, 2]) : [];
+  build(shroud, SHROUD_F, THREE.AdditiveBlending);
+}
+
+// Tiamat's cold blue fire (Will, Dec 13): slim wisps of blue-white flame curl off her fins, frills and tail tip, cooling to deep
+// blue as they rise, with a few pale embers drifting higher. Each wisp rides the fin or tail bone it grew from, so it follows her
+// flutter. Points only, one shader per bone, nothing to update but the shared clock: cheap on phones.
+const BLUE_F = `uniform float uFT; varying float vT, vK, vS;
+  void main(){ vec2 q = gl_PointCoord - .5; q.x += .18 * sin(vT * 8. + vS * 20. + uFT * 3.) * (q.y + .5); q.y *= 1.4;
+    float d = length(q) * 2.; if (d > 1.) discard;
+    float a = pow(1. - d, 1.8);
+    vec3 c = vT < .2 ? mix(vec3(.85, .96, 1.), vec3(.3, .62, 1.), vT / .2) : mix(vec3(.3, .62, 1.), vec3(.05, .12, .6), (vT - .2) / .8);
+    if (vK > .5) { c = vec3(.6, .85, 1.); a *= .6 + .4 * sin(uFT * 31. + vS * 90.); }
+    a *= pow(1. - vT, 1.4) * smoothstep(0., .1, vT) * (vK > .5 ? 1. : .55);
+    gl_FragColor = vec4(c * a, a); }`;
+function blueFlames(root) {
+  root.updateMatrixWorld(true); const v = new THREE.Vector3(), pool = [];
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight, bs = o.skeleton.bones;
+    for (let i = 0; i < P.count; i++) {
+      let bi = SI.getX(i), w = SW.getX(i);
+      for (let j = 1; j < 4; j++) if (SW.getComponent(i, j) > w) { w = SW.getComponent(i, j); bi = SI.getComponent(i, j); }
+      const b = bs[bi]; if (!b || w < .55 || !/^(fin_|tail_0[78])/.test(b.name)) continue;
+      pool.push({b, p: v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone()});
+    }
+  });
+  tiamatEyes(root);
+  if (!pool.length) return;
+  const by = new Map(), add = (n, sp, sz, k) => { for (let i = 0; i < n; i++) { const s = pool[Math.floor(Math.random() * pool.length)]; if (!by.has(s.b)) by.set(s.b, []); by.get(s.b).push([s.p, sp(), sz(), k]); } };
+  add(52, () => .7 + Math.random() * .5, () => .05 + Math.random() * .05, 0);   // the flames
+  add(10, () => .25 + Math.random() * .2, () => .012, 1);                        // embers drifting higher
+  for (const [b, xs] of by) {
+    const base = new Float32Array(xs.length * 3), seed = new Float32Array(xs.length * 4);
+    xs.forEach(([p, sp, sz, k], i) => { const l = b.worldToLocal(p.clone()); base.set([l.x, l.y, l.z], i * 3); seed.set([Math.random(), sp, sz, k], i * 4); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3)); g.setAttribute('aBase', new THREE.BufferAttribute(base, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({uniforms: {uFT, uVH}, vertexShader: PV, fragmentShader: BLUE_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+    pts.frustumCulled = false; pts.renderOrder = 3; b.add(pts);
+  }
+}
+
+// Tiamat's eyes (Will, Dec 13): a faint light-blue glow sitting just on each eye, found on the model in Blender
+// (glTF space, surface point and its outward normal), riding the head bone. Small and soft so it reads as a gleam, not a lamp.
+const T_EYES = [[[-.5145, .3748, .5398], [.582, -.573, .577]], [[-.69, .3982, .408], [-.971, -.041, .237]]];
+let EYEDOT;
+function eyeTex() {
+  if (EYEDOT || typeof document === 'undefined') return EYEDOT; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.6)'); g.addColorStop(.6, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return EYEDOT = new THREE.CanvasTexture(c);
+}
+function tiamatEyes(root) {
+  let head = null; root.traverse(o => { if (o.isBone && o.name === 'head') head = o; }); const sc0 = root.children[0]; if (!head || !sc0) return;
+  const ws = o => o.getWorldScale(new THREE.Vector3()).x, k = ws(sc0) / Math.max(1e-6, ws(head));
+  for (const [p, n] of T_EYES) {
+    const at = new THREE.Vector3(...p).addScaledVector(new THREE.Vector3(...n), .006), w = sc0.localToWorld(at);
+    for (const [col, size, op] of [[0x7fd4ff, .05, .45], [0xe8f8ff, .016, .9]]) {   // a soft halo and a bright core
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({map: eyeTex(), color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
+      s.position.copy(head.worldToLocal(w.clone())); s.scale.setScalar(size * k); s.renderOrder = 4; head.add(s);
+    }
+  }
 }

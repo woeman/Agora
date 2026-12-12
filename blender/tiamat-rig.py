@@ -119,7 +119,8 @@ def pose(fn, name, frames):
     ao.animation_data.action = None
 def flutter(q, w, amp):   # every fin and frill beats in a wave running down her, as if streaming in a current
     for k, n in FINS.items():
-        ax = SEGAX[k]; q[n] = wq(n, ax, amp * math.sin(w * 2.2 - k * .35))
+        ax = SEGAX[k]; damp = min(1, .24 / arm.bones[n].length)   # the long fins swing far less, so the big side fin calms down (Will, Dec 13)
+        q[n] = wq(n, ax, amp * damp * math.sin(w * 2.2 - k * .35))
 def slither(q, w, amp, neck=.4):
     for i, n in enumerate(TAIL): q[n] = comb(q.get(n, Quaternion()), wq(n, Z, amp * (.6 + .12 * i) * math.sin(w - i * .8)))
     for i, n in enumerate(NECK): q[n] = comb(q.get(n, Quaternion()), wq(n, Z, amp * neck * math.sin(w + i * .8 + 1)))
