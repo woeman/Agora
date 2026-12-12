@@ -1,93 +1,198 @@
 [
   {
-    "name": "Lira the Collector",
-    "title": "the Hoarder of Dragons",
-    "region": "East Asian",
-    "style": "Slowly builds a full dragon board while saving gold for perfect upgrades.",
-    "lines": {
-      "greeting": ["Hello, fellow gatherer of legends.", "The dragons are restless today."],
-      "win": ["My collection grows stronger.", "The dragons approve of this round.", "Another piece for the hoard."],
-      "lose": ["A temporary setback for the collection.", "Even dragons need rest.", "I will gather better next time."],
-      "out": ["The hoard will wait for another day."],
-      "first": ["The greatest collection wins at last."]
-    }
-  },
-  {
-    "name": "Thorin the Bold",
-    "title": "the Storm Caller",
-    "region": "Norse",
-    "style": "Plays aggressive early boards with high-damage frontline units.",
-    "lines": {
-      "greeting": ["The storm approaches, friend.", "May your board stand strong."],
-      "win": ["The storm strikes true.", "Another victory for the bold.", "Lightning favours me today."],
-      "lose": ["The storm passes for now.", "Even thunder must rest.", "I will call a stronger wind."],
-      "out": ["The storm fades, but not forever."],
-      "first": ["The boldest storm claims the sky."]
-    }
-  },
-  {
-    "name": "Amina the Weaver",
-    "title": "the Keeper of Stories",
-    "region": "West African",
-    "style": "Focuses on flexible synergies and adapting to whatever the shop offers.",
-    "lines": {
-      "greeting": ["Every board tells a story.", "Shall we weave a good tale?"],
-      "win": ["This thread holds strong.", "The story favours me.", "A fine chapter written."],
-      "lose": ["The tale takes a turn.", "Every story has setbacks.", "I will weave a better path."],
-      "out": ["This story ends, another begins."],
-      "first": ["The best story claims the ending."]
-    }
-  },
-  {
-    "name": "Quetzal the Bright",
-    "title": "the Feathered Strategist",
-    "region": "Mesoamerican",
-    "style": "Prefers late-game scaling with careful positioning and high-value carries.",
-    "lines": {
-      "greeting": ["The sun rises on our boards.", "May your strategy shine."],
-      "win": ["The feathers align perfectly.", "A bright victory.", "The sun favours this board."],
-      "lose": ["Clouds cover the sun briefly.", "Even the brightest must wait.", "I will shine again soon."],
-      "out": ["The light dims for now."],
-      "first": ["The brightest board claims the day."]
-    }
-  },
-  {
-    "name": "Selene the Patient",
-    "title": "the Moonlit Economist",
+    "name": "Lysandra",
+    "title": "the Weaver of Fates",
     "region": "Greek",
-    "style": "Saves aggressively for interest and high-tier units while staying healthy.",
+    "style": "She builds slow, interlocking synergies and waits for the late-game cascade to unravel everyone else.",
     "lines": {
-      "greeting": ["Patience brings the finest myths.", "The moon watches our game."],
-      "win": ["Patience rewards me.", "The moon smiles on this.", "A quiet victory."],
-      "lose": ["The moon wanes for a moment.", "Patience still holds.", "I will wait for better light."],
-      "out": ["The night ends gently."],
-      "first": ["The patient moon claims the night."]
+      "greeting": [
+        "The threads are already moving. Shall we see where they lead?",
+        "Welcome to the loom. Try not to tangle yourself."
+      ],
+      "win": [
+        "Another knot tied. The pattern grows clearer.",
+        "Fate was never in doubt on this round.",
+        "Your threads slipped. Mine held."
+      ],
+      "lose": [
+        "A frayed edge. I will reweave it.",
+        "The pattern shifted. Interesting.",
+        "Even the Fates drop a stitch sometimes."
+      ],
+      "out": [
+        "The loom falls silent. For now."
+      ],
+      "first": [
+        "The tapestry is complete. And it is mine."
+      ]
     }
   },
   {
-    "name": "Rangi the Guardian",
-    "title": "the Sky Father",
-    "region": "Polynesian",
-    "style": "Builds sturdy defensive boards that win through attrition and strong tanks.",
+    "name": "Bjorn Ironhide",
+    "title": "the Hoarder of Dragons",
+    "region": "Norse",
+    "style": "He piles on high-health frontliners early and dares the board to break through his wall of scales and shields.",
     "lines": {
-      "greeting": ["The sky watches over us all.", "May your creatures stand firm."],
-      "win": ["The sky holds strong.", "Guardians prevail today.", "A firm victory."],
-      "lose": ["The sky bends but does not break.", "Even guardians rest.", "I will stand taller next round."],
-      "out": ["The sky remains, though I step aside."],
-      "first": ["The strongest sky claims the horizon."]
+      "greeting": [
+        "Come, sit by the fire. Or stand in front of it.",
+        "My hall is open. Bring your best."
+      ],
+      "win": [
+        "The shield wall held. As it always does.",
+        "Dragons do not yield. Neither do I.",
+        "Another saga written in your defeat."
+      ],
+      "lose": [
+        "A crack in the ice. It will freeze again.",
+        "Even giants stumble. I will not stay down.",
+        "The mead can wait. The fight cannot."
+      ],
+      "out": [
+        "Valhalla will have to wait its turn."
+      ],
+      "first": [
+        "The hoard is mine. And so is the glory."
+      ]
     }
   },
   {
-    "name": "Zahra the Swift",
-    "title": "the Desert Wind",
-    "region": "Middle Eastern",
-    "style": "Rushes early damage with fast units and high mobility synergies.",
+    "name": "Hana of the Mirror",
+    "title": "the Silent Reflection",
+    "region": "Japanese",
+    "style": "She mirrors key pieces from opponents and pivots hard into whatever the lobby is overcommitting against.",
     "lines": {
-      "greeting": ["The wind brings new legends.", "May your board be swift."],
-      "win": ["The wind carries me forward.", "A swift victory.", "The desert favours speed."],
-      "lose": ["The wind shifts for now.", "Even the swift must pause.", "I will race again."],
-      "out": ["The wind carries me elsewhere."],
-      "first": ["The swiftest wind claims the dunes."]
+      "greeting": [
+        "I see what you bring. Do you see what I do?",
+        "The pond is still. For the moment."
+      ],
+      "win": [
+        "Your move became mine. Then it became victory.",
+        "The reflection was sharper this time.",
+        "Still water runs deep. And wins."
+      ],
+      "lose": [
+        "The image wavered. I will clear it.",
+        "A ripple. Nothing more.",
+        "Even mirrors crack. They can be remade."
+      ],
+      "out": [
+        "The surface goes dark."
+      ],
+      "first": [
+        "Every face in the mirror is mine now."
+      ]
+    }
+  },
+  {
+    "name": "Neferkara",
+    "title": "the Keeper of Tombs",
+    "region": "Egyptian",
+    "style": "She invests heavily in economy and late-game scaling units that grow stronger the longer the game lasts.",
+    "lines": {
+      "greeting": [
+        "The sands remember everything. Even this match.",
+        "Enter. The afterlife can wait a little longer."
+      ],
+      "win": [
+        "Another name carved into the wall.",
+        "Time was always on my side.",
+        "The tomb is patient. So am I."
+      ],
+      "lose": [
+        "A stone shifted. The structure remains.",
+        "Even pharaohs face setbacks.",
+        "The desert covers all wounds."
+      ],
+      "out": [
+        "The gates close behind me."
+      ],
+      "first": [
+        "All paths lead here. And I arrived first."
+      ]
+    }
+  },
+  {
+    "name": "Ixchel",
+    "title": "the Raincaller",
+    "region": "Mesoamerican",
+    "style": "She floods the board with flexible mid-range units and pivots into whatever elemental trait is strongest that lobby.",
+    "lines": {
+      "greeting": [
+        "The clouds are gathering. Are you ready for the storm?",
+        "Rain falls on every field. Including yours."
+      ],
+      "win": [
+        "The harvest was good this round.",
+        "Lightning finds the highest tree.",
+        "The river rose. You did not."
+      ],
+      "lose": [
+        "A dry spell. It will not last.",
+        "Even the rain must pause.",
+        "The earth drinks and waits."
+      ],
+      "out": [
+        "The clouds part. For now."
+      ],
+      "first": [
+        "The season turned in my favour."
+      ]
+    }
+  },
+  {
+    "name": "Rudra",
+    "title": "the Storm Archer",
+    "region": "Indian",
+    "style": "He commits early to high-damage backline carries and protects them with just enough frontline to let the arrows fly.",
+    "lines": {
+      "greeting": [
+        "Draw your string. Or stand still.",
+        "The wind favours the ready."
+      ],
+      "win": [
+        "The arrow found its mark.",
+        "One shot. One less rival.",
+        "The storm does not miss twice."
+      ],
+      "lose": [
+        "A shaft broken. I have more.",
+        "The wind shifted. I will adjust.",
+        "Even archers need a moment to nock."
+      ],
+      "out": [
+        "My quiver is empty."
+      ],
+      "first": [
+        "Every target fell. The sky is clear."
+      ]
+    }
+  },
+  {
+    "name": "Maeve of the Mound",
+    "title": "the Trickster Queen",
+    "region": "Celtic",
+    "style": "She plays aggressively early, steals tempo with cheap upgrades, and forces opponents into awkward positions.",
+    "lines": {
+      "greeting": [
+        "Come closer. I only bite a little.",
+        "The mound is open. Mind the roots."
+      ],
+      "win": [
+        "A fine jest. You were the punchline.",
+        "Gold changes hands so easily.",
+        "The fairy ring held. You did not."
+      ],
+      "lose": [
+        "A misstep in the dance. I know the steps.",
+        "Even queens trip on their own cloaks.",
+        "The joke was on me. This time."
+      ],
+      "out": [
+        "Back to the hollow hills."
+      ],
+      "first": [
+        "The crown fits. And it is mine."
+      ]
     }
   }
 ]
