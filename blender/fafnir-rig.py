@@ -1,0 +1,151 @@
+# Rig the Meshy Fafnir (a wingless, four-legged dragon): spine, neck, head, tail and four leg chains,
+# smooth distance weights (bone heat gives up on Meshy's fused single shell), six baked clips.
+# Run: python -I blender/fafnir-rig.py -- <meshy fafnir.glb> bestiary/models/fafnir.glb blender/fafnir.blend
+import bpy, sys, math
+from mathutils import Vector, Quaternion, Matrix
+A = sys.argv[sys.argv.index('--')+1:]; SRC, OUT_GLB, OUT_BLEND = A[0], A[1], A[2]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+ob = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]; ob.name = 'Fafnir'; ob.data.name = 'Fafnir'
+vw = [ob.matrix_world @ v.co for v in ob.data.vertices]
+# the body lies at an angle in the file: U points along it toward the head, V to the dragon's left, Z up
+U = Vector((-.7283, -.6853, 0)); V = Vector((.6853, -.7283, 0)); Z = Vector((0, 0, 1)); C = Vector((-.0258, .1369, 0))
+W = lambda u, v, z: C + U * u + V * v + Z * z
+uvz = lambda p: ((p - C).dot(U), (p - C).dot(V), p.z)
+S = lambda px, py: (-(px - 400) * .003, (400 - py) * .003)          # side-view pixel -> (u, z)
+def mid_v(u, z, r=.07):
+    vs = [uvz(p)[1] for p in vw if abs(uvz(p)[0] - u) < r and abs(p.z - z) < r]
+    return (min(vs) + max(vs)) / 2 if vs else 0
+def at(px, py): u, z = S(px, py); return W(u, mid_v(u, z), z)
+zmin = min(p.z for p in vw)
+# the four feet: lowest vertices grouped round a guess for each foot (in u, v)
+GUESS = {'front_leg_L': (.7, .3), 'front_leg_R': (.55, -.15), 'hind_leg_L': (-.35, .27), 'hind_leg_R': (-.27, -.27)}
+low = [uvz(p) for p in vw if p.z < zmin + .06]
+feet = {k: Vector(g) for k, g in GUESS.items()}
+for _ in range(25):
+    grp = {k: [] for k in feet}
+    for u, v, z in low: grp[min(feet, key=lambda k: (Vector((u, v)) - feet[k]).length)].append(Vector((u, v)))
+    feet = {k: (sum(g, Vector((0, 0))) / len(g) if g else feet[k]) for k, g in grp.items()}
+print('FEET', {k: (round(f.x, 2), round(f.y, 2)) for k, f in feet.items()})
+arm = bpy.data.armatures.new('FafnirRig'); ao = bpy.data.objects.new('FafnirRig', arm); bpy.context.scene.collection.objects.link(ao)
+bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
+def bone(name, h, t, parent=None):
+    b = arm.edit_bones.new(name); b.head = h; b.tail = t; b.roll = 0
+    if parent: b.parent = parent; b.use_connect = (parent.tail - b.head).length < 1e-4
+    return b
+pelvis = at(480, 500); midb = at(370, 470); chest = at(270, 440)
+root = bone('root', pelvis, pelvis + Z * .15)
+sp1 = bone('spine_01', pelvis, midb, root); sp2 = bone('spine_02', midb, chest, sp1)
+par = sp2
+for i, (a, b) in enumerate(zip([chest, at(250, 400), at(265, 340), at(255, 290)], [at(250, 400), at(265, 340), at(255, 290), at(250, 255)])):
+    par = bone(f'neck_{i + 1:02d}', a, b, par)
+bone('head', at(250, 255), at(185, 280), par)
+tp = [at(520, 470), at(590, 440), at(650, 390), at(690, 320), at(690, 250), at(650, 210), at(570, 200)]
+par = root
+for i in range(len(tp) - 1): par = bone(f'tail_{i + 1:02d}', tp[i], tp[i + 1], par if i else sp1)
+arm.edit_bones['tail_01'].parent = root
+for k, f in feet.items():
+    front = k.startswith('front'); side = 1 if k.endswith('L') else -1
+    top_u, top_z = (S(260, 500) if front else S(480, 520))
+    top = W(top_u, side * .17, top_z); foot = W(f.x, f.y, zmin + .03); ankle = W(f.x + (.0 if front else .04), f.y, zmin + .14)
+    knee = (top + ankle) / 2 + U * (-.07 if front else .09)
+    p = bone(f'{k}_01', top, knee, sp2 if front else root); p = bone(f'{k}_02', knee, ankle, p); bone(f'{k}_03', ankle, foot + U * .1, p)
+bpy.ops.object.mode_set(mode='OBJECT')
+ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
+bpy.ops.object.parent_set(type='ARMATURE_NAME')
+bones = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm.bones}
+def segd(p, a, b):
+    ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared)); return (p - (a + ab * t)).length
+LEGS = [n for n in bones if 'leg' in n]; BODY = [n for n in bones if n not in LEGS and n != 'root']
+groups = {n: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n) for n in bones}
+for v in ob.data.vertices:
+    p = ob.matrix_world @ v.co
+    near_leg = min(segd(p, *bones[k]) for k in LEGS)
+    pool = LEGS if p.z < -.55 and near_leg < .16 else list(bones)  # below the belly it is legs, but the belly itself stays free
+    ds = sorted((segd(p, *bones[k]), k) for k in pool if k != 'root')[:3]
+    ws = [1 / (d + .03) ** 4 for d, _ in ds]; s_ = sum(ws)
+    for (d, k), w in zip(ds, ws): groups[k].add([v.index], w / s_, 'REPLACE')
+bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=6)
+bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+# ---------------------------------------------------------------- clips, baked frame by frame from world-axis turns
+FPS = 30; bpy.context.scene.render.fps = FPS
+pb = ao.pose.bones
+for b in pb: b.rotation_mode = 'QUATERNION'
+rest = {b.name: b.bone.matrix_local.to_3x3() for b in pb}
+def wq(n, axis, ang): m = rest[n]; return (m.inverted() @ Quaternion(axis, ang).to_matrix() @ m).to_quaternion()
+def comb(*qs):
+    r = Quaternion()
+    for q in qs: r = r @ q
+    return r
+def ease(t): t = max(0, min(1, t)); return t * t * (3 - 2 * t)
+P = -V   # pitch: a positive turn about P dips the neck, head and chest forward and down (checked in renders)
+NECK = ['neck_01', 'neck_02', 'neck_03']; TAIL = [f'tail_{i:02d}' for i in range(1, 7)]
+def legs(q, k, swing, lift, bend=0):   # swing > 0 reaches forward; lift folds the knee and the foot
+    front = k.startswith('front')
+    q[k + '_01'] = wq(k + '_01', V, -swing)
+    q[k + '_02'] = wq(k + '_02', V, (1 if front else -1) * (lift * .7 + bend))
+    q[k + '_03'] = wq(k + '_03', V, -lift * .5)
+def pose(fn, name, frames):
+    act = bpy.data.actions.new(name); act.use_fake_user = True
+    ao.animation_data_create(); ao.animation_data.action = act
+    for f in range(frames + 1):
+        q = fn(f / frames)
+        for b in pb:
+            b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
+            if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
+    ao.animation_data.action = None
+def tail_wave(q, w, amp, up=0):
+    for i, n in enumerate(TAIL): q[n] = comb(wq(n, Z, amp * (.4 + .12 * i) * math.sin(w - i * .7)), wq(n, V, up * (i + 1) / 6))
+def idle(t):   # slow breathing, the neck weaving, the tail swaying
+    w = 2 * math.pi * t; q = {'_lift': Vector((0, .006 * math.sin(w), 0))}
+    q['spine_02'] = wq('spine_02', P, -.045 * math.sin(w))
+    for i, n in enumerate(NECK): q[n] = comb(wq(n, Z, .1 * math.sin(w + i * .5)), wq(n, P, .06 * math.sin(w + .8)))
+    q['head'] = wq('head', Z, -.1 * math.sin(w + 1.2)); tail_wave(q, w, .22)  # big enough to read at phone size
+    return q
+def walk(t):   # a four-beat walk: diagonal legs together, the body rolling and the tail swinging against it
+    w = 2 * math.pi * t; q = {'_lift': Vector((0, .02 * (1 - math.cos(2 * w)) / 2, 0))}
+    for k, ph in [('front_leg_L', 0), ('hind_leg_R', 0), ('front_leg_R', math.pi), ('hind_leg_L', math.pi)]:
+        s = math.sin(w + ph); legs(q, k, .32 * s, .45 * max(0, math.cos(w + ph)))
+    q['spine_01'] = wq('spine_01', Z, .05 * math.sin(w)); q['spine_02'] = wq('spine_02', Z, -.06 * math.sin(w))
+    for i, n in enumerate(NECK): q[n] = wq(n, Z, .04 * math.sin(w + i * .4 + 1))
+    tail_wave(q, w + math.pi, .18)
+    return q
+def attack(t):   # draw the head back, then a snapping bite down and forward with a front-claw swipe
+    k = -ease(t / .35) if t < .35 else (-1 + 2 * ease((t - .35) / .2) if t < .55 else 1 - ease((t - .55) / .45)); q = {}
+    for i, n in enumerate(NECK): q[n] = wq(n, P, .16 * k)
+    q['head'] = wq('head', P, .2 * k); q['spine_02'] = wq('spine_02', P, .06 * k)
+    legs(q, 'front_leg_L', .35 * max(0, k), .5 * max(0, k)); tail_wave(q, 3 * t, .1, -.1 * k)
+    return q
+def breath(t):   # rear back and draw breath, then the neck thrusts forward and holds low while the fire pours out
+    if t < .3: k = -ease(t / .3)
+    elif t < .42: k = -1 + 1.8 * ease((t - .3) / .12)
+    elif t < .8: k = .8
+    else: k = .8 * (1 - ease((t - .8) / .2))
+    q = {'_lift': Vector((0, .05 * max(0, -k), 0))}
+    q['spine_01'] = wq('spine_01', P, .12 * k); q['spine_02'] = wq('spine_02', P, .1 * k)
+    for i, n in enumerate(NECK): q[n] = wq(n, P, .2 * k)
+    q['head'] = wq('head', P, .1 * k + .03 * math.sin(40 * t) * (k > .5))
+    for k2 in ('front_leg_L', 'front_leg_R'): legs(q, k2, -.15 * k, .25 * max(0, -k))
+    tail_wave(q, 2 * math.pi * t, .15, -.15 * k)
+    return q
+def hit(t):
+    k = ease(t / .25) if t < .25 else 1 - ease((t - .25) / .75); q = {}
+    for n in NECK: q[n] = comb(wq(n, P, -.12 * k), wq(n, Z, .08 * k))
+    q['spine_02'] = wq('spine_02', P, -.05 * k); tail_wave(q, 0, 0, .15 * k)
+    return q
+def death(t):   # the legs buckle, the body sinks, the neck and tail fall to the ground
+    k = ease(t); q = {'_lift': Vector((0, -.22 * k, 0))}
+    for leg in feet: legs(q, leg, 0, .0, 1.0 * k * (1 if leg.startswith('front') else .8))
+    for i, n in enumerate(NECK): q[n] = comb(wq(n, P, .3 * k), wq(n, Z, .15 * k))
+    q['head'] = wq('head', P, .25 * k); tail_wave(q, 0, 0, .12 * k)
+    return q
+for fn, name, n in [(idle, 'idle', 90), (walk, 'walk', 30), (attack, 'attack', 21), (breath, 'breath', 39), (hit, 'hit', 12), (death, 'death', 40)]:
+    pose(fn, name, n)
+for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
+bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
+    export_force_sampling=True, export_image_format='AUTO', export_skins=True, export_apply=False)
+print('EXPORTED')

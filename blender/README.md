@@ -14,3 +14,14 @@ and the tentacle bone names: the game plays clips by name and stretches `tentacl
 
 Rebuild from scratch (needs `pip install bpy`):
 `python -I blender/kraken-rig.py -- <meshy kraken.glb> bestiary/models/kraken.glb blender/kraken.blend`
+
+## Fafnir (`fafnir.blend`, `fafnir-rig.py`)
+
+The in-game Fafnir is the wingless Meshy dragon, so the rig has no wings.
+
+- Bones: `root`, `spine_01`–`spine_02`, `neck_01`–`neck_03`, `head`, `tail_01`–`tail_06`,
+  and `front_leg_L/R_01`–`_03`, `hind_leg_L/R_01`–`_03` (upper leg, lower leg, foot).
+- Clips: `idle`, `walk`, `attack` (bite and claw), `breath` (rears, then drives the neck forward
+  while the fire pours out), `hit`, `death`.
+- Rebuild from the original Meshy file:
+  `python -I blender/fafnir-rig.py -- <meshy fafnir.glb> bestiary/models/fafnir.glb blender/fafnir.blend`
