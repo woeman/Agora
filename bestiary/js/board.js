@@ -124,23 +124,26 @@ function startReach(f, tgt, grab) {
   const order = [f.tents[2], f.tents[3], f.tents[0], f.tents[1]].filter(c => c && c.length >= 3);  // the middle arms reach best
   const c = order.find(c => (Math.sign(f.g.worldToLocal(c[1].getWorldPosition(_p)).x) || 1) === sx) || order[0];
   if (!c) return false;
-  f.reach = {c, tgt, grab, t: 0, dur: grab ? 1.25 : .6}; return true;
+  f.reach = {c, tgt, grab, t: 0, dur: grab ? .9 : .42}; return true; // fast and violent (Will: more aggressive)
 }
 function stepReach(f, dt) {
   const R = f.reach; R.t += dt; const p = R.t / R.dur, c = R.c;
   if (p >= 1) { c[0].scale.set(1, 1, 1); f.reach = null; return; }
-  // out, hold (following the catch as it is dragged in), back
-  const k = R.grab ? (p < .25 ? sm(p / .25) : p < .78 ? 1 : 1 - sm((p - .78) / .22)) : (p < .35 ? sm(p / .35) : p < .5 ? 1 : 1 - sm((p - .5) / .5));
-  const curl = R.grab ? (p < .2 ? 0 : p < .3 ? sm((p - .2) / .1) : p < .78 ? 1 : 1 - sm((p - .78) / .12)) : 0;
+  // whip out past the target (overshoot), slam, spring back; a grab holds on and yanks the catch in
+  const k = R.grab ? (p < .18 ? 1.18 * sm(p / .18) : p < .28 ? 1.18 - .18 * sm((p - .18) / .1) : p < .8 ? 1 : 1 - sm((p - .8) / .2))
+                   : (p < .28 ? 1.2 * sm(p / .28) : p < .4 ? 1.2 - .2 * sm((p - .28) / .12) : p < .5 ? 1 : 1 - sm((p - .5) / .5));
+  const curl = R.grab ? (p < .15 ? 0 : p < .24 ? sm((p - .15) / .09) : p < .8 ? 1 : 1 - sm((p - .8) / .12)) : 0;
+  let hit = false; if (!R.hit && p >= (R.grab ? .18 : .28)) { R.hit = hit = true; }
   f.g.updateMatrixWorld(true);
   const b0 = c[0], par = b0.parent, base = b0.getWorldPosition(_p), T = _t.copy(R.tgt.g.position); T.y += .45 * (R.tgt.size || 1);
   const dir = T.sub(base), dist = dir.length(); dir.normalize();
   _qa.setFromUnitVectors(_Y, dir); par.getWorldQuaternion(_qb).invert(); _qc.copy(_qb).multiply(_qa);  // the aim, in the parent's frame
-  b0.quaternion.slerp(_qc, k);
-  for (let i = 1; i < c.length; i++) { c[i].quaternion.slerp(_I, k); if (curl && i >= c.length - 2) c[i].quaternion.multiply(_qa.setFromAxisAngle(_w.set(1, 0, 0), .95 * curl)); }
+  b0.quaternion.slerp(_qc, Math.min(1, k));
+  for (let i = 1; i < c.length; i++) { c[i].quaternion.slerp(_I, Math.min(1, k)); if (curl && i >= c.length - 2) c[i].quaternion.multiply(_qa.setFromAxisAngle(_w.set(1, 0, 0), .95 * curl)); }
   let len = 0; for (let i = 1; i < c.length; i++) len += c[i].position.length(); len += c[c.length - 1].position.length() * .8;
   par.getWorldScale(_w); const sy = Math.max(1, dist * .97 / (len * _w.y)), s = 1 + (sy - 1) * k, th = 1 / Math.pow(s, .3);
   b0.scale.set(th, s, th);
+  return hit;
 } // smoothstep: every move starts and stops gently
 function aim(f, T, dt, still) {
   const U = f.an, x = f.g.position.x, z = f.g.position.z;
@@ -431,7 +434,7 @@ export class Board {
       if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
-      if (f.mixer && !this.still) { if (f.to) walkClip(f); f.mixer.update(dt); if (f.reach) stepReach(f, dt); }
+      if (f.mixer && !this.still) { if (f.to) walkClip(f); f.mixer.update(dt); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
       if (f.dead) { // topples to one side, lies a moment, then sinks away
         f.deadT = (f.deadT || 0) + dt; const t = sm(Math.min(1, f.deadT / .6)); f.body.rotation.z = (f.fall || 1) * 1.4 * t; f.body.rotation.x = 0;
         if (f.deadT > 1) f.fade = Math.max(0, f.fade - dt * 1.6); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
@@ -465,6 +468,11 @@ export class Board {
       const from = new THREE.Vector3(Math.sin(ang) * this.home.z * 1.15, 2.4, Math.cos(ang) * this.home.z * 1.15);
       this.C.position.lerpVectors(from, this.home, e); this.C.lookAt(v.set(0, 2.2, -8).lerp(this.look, e));
       if (k >= 1) { this.intro = null; this.C.position.copy(this.home); this.C.lookAt(this.look); }
+    }
+    if (this.shake > 0 && this.intro == null && this.home) { // the Kraken's slam jolts the view for a moment
+      this.shake -= dt; const a = this.still ? 0 : .07 * Math.max(0, this.shake) / .28;
+      this.C.position.copy(this.home).add(v.set((Math.random() - .5) * a, (Math.random() - .5) * a, 0)); this.C.lookAt(this.look);
+      if (this.shake <= 0) { this.C.position.copy(this.home); this.C.lookAt(this.look); }
     }
     this.R.render(this.S, this.C);
   }
