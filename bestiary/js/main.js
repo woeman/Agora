@@ -5,7 +5,7 @@
 import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
-import {createBattle, traitCounts, tierOf, statsOf, rng, COLS} from './sim.js';
+import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {playFor, toggleMusic, musicOn} from './music.js';
 import {ANNOUNCER, TIPS} from './lines.js';
@@ -107,7 +107,7 @@ function sellSel() {
 function tap(p) {
   if (!S || S.phase !== 'plan' || !p) return;
   const here = p.zone === 'bench' ? S.bench[p.i] : (S.board.find(b => b.c === p.c && b.r === p.r) || {}).u;
-  if (p.zone === 'board' && p.r < 3) { S.sel = null; draw(); return; }
+  if (p.zone === 'board' && p.r < HALF) { S.sel = null; draw(); return; }
   if (!S.sel) { if (here) S.sel = {u: here}; draw(); return; }
   const u = S.sel.u; if (here === u) { S.sel = null; draw(); return; }
   const fromBench = S.bench.indexOf(u), fromBoard = S.board.find(b => b.u === u);
@@ -293,7 +293,7 @@ function draw() {
     board.sync([...S.bench.map((u, i) => u && {key: u.key, cid: u.cid, star: u.star, side: 'A', zone: 'bench', i}).filter(Boolean),
       ...S.board.map(b => ({key: b.u.key, cid: b.u.cid, star: b.u.star, side: 'A', zone: 'board', c: b.c, r: b.r}))]);
     const selAt = sel && (S.board.find(b => b.u === sel) || {i: S.bench.indexOf(sel)});
-    board.highlight(t => { if (selAt && ((t.zone === 'bench' && selAt.i === t.i) || (t.zone === 'board' && selAt.c === t.c && selAt.r === t.r))) return 'sel'; if (sel && t.zone === 'board' && t.r >= 3) return 'ok'; return ''; });
+    board.highlight(t => { if (selAt && ((t.zone === 'bench' && selAt.i === t.i) || (t.zone === 'board' && selAt.c === t.c && selAt.r === t.r))) return 'sel'; if (sel && t.zone === 'board' && t.r >= HALF) return 'ok'; return ''; });
   } else board.highlight(() => '');
 }
 

@@ -6,7 +6,7 @@
 import {KINDS, byId, shopPoolOf, dragonsOf, realmsOf, MAXLVL, XPNEED, LVL_ODDS} from './data.js';
 import {dragonSlot} from './dragons.js';
 import {COPIES, STAR_COPIES, left, take, give, draw as drawCard} from './pool.js';
-import {runBattle, rng, COLS} from './sim.js';
+import {runBattle, rng, COLS, ROWS, HALF} from './sim.js';
 
 export const START_HP = 100, PLAYERS = 8, BOARD_CAP = 9;
 
@@ -85,15 +85,29 @@ export function rivalShop(L, r, pool, stage) {
 }
 
 // ------------------------------------------------------------------ placing an army
-// melee in front, reach in the middle, ranged at the back, spread across the columns; rows 0-2 are the far side
+// melee in front, reach behind them, ranged on the back row; the row between reach and ranged takes the overflow.
+// Rows 0 to HALF-1 are the far side, row 0 the back.
 export function placeArmy(list) {
-  const rows = {0: [], 1: [], 2: []}; for (const a of list) { const rg = byId[a.cid].range; rows[rg >= 3 ? 0 : rg === 2 ? 1 : 2].push(a); }
-  const out = [], seen = new Set();
-  for (const r of [2, 1, 0]) { const l = rows[r], st = Math.floor((COLS - Math.min(COLS, l.length)) / 2); l.forEach((a, i) => out.push({...a, c: (st + i) % COLS, r: i < COLS ? r : (r === 0 ? 1 : r - 1)})); }
-  return out.filter(a => { let k = a.c + ',' + a.r; if (seen.has(k)) { for (let rr = 2; rr >= 0; rr--) for (let c = 0; c < COLS; c++) if (!seen.has(c + ',' + rr)) { a.c = c; a.r = rr; seen.add(c + ',' + rr); return true; } return false; } seen.add(k); return true; });
+  const FRONT = HALF - 1, REACH = HALF - 2, BACK = 0;
+  const want = a => { const rg = byId[a.cid].range; return rg >= 3 ? BACK : rg === 2 ? REACH : FRONT; };
+  // each row's own order, front to back, for when a row is full
+  const order = r => r === FRONT ? [FRONT, REACH, 1, BACK] : r === REACH ? [REACH, 1, FRONT, BACK] : [BACK, 1, REACH, FRONT];
+  const seen = new Set(), out = [], byRow = {};
+  for (const a of list) (byRow[want(a)] = byRow[want(a)] || []).push(a);
+  for (const r of [FRONT, REACH, BACK]) {
+    const l = byRow[r] || [], st = Math.floor((COLS - Math.min(COLS, l.length)) / 2);
+    l.forEach((a, i) => {
+      for (const rr of [...new Set(order(r))]) {
+        const cols = Array.from({length: COLS}, (_, k) => (st + i + k) % COLS);
+        const c = cols.find(cc => !seen.has(cc + ',' + rr));
+        if (c !== undefined) { seen.add(c + ',' + rr); out.push({...a, c, r: rr}); return; }
+      }
+    });
+  }
+  return out;
 }
-// the same army seen from your side of the floor (rows 3-5), for rival-against-rival fights
-export const flip = army => army.map(a => ({...a, r: 5 - a.r}));
+// the same army seen from your side of the floor (rows HALF to ROWS-1), for rival-against-rival fights
+export const flip = army => army.map(a => ({...a, r: ROWS - 1 - a.r}));
 
 // ------------------------------------------------------------------ wild creatures (the PvE rounds)
 export function wildArmy(L, i) {

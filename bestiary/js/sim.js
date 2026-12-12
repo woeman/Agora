@@ -1,12 +1,12 @@
 // =====================================================================
 // AGORA · BESTIARY — the fight. Pure rules: no DOM, no three.js, so tools/test-bestiary.mjs can run it in Node.
-// A battle is a 7×6 floor; side A (you) holds rows 3 to 5, side B (the rival) rows 0 to 2.
+// A battle is a 7×8 floor, four rows a side as in TFT; side A (you) holds rows 4 to 7, side B (the rival) rows 0 to 3.
 // Call battle.step(dt) as often as you like; read battle.units for positions and battle.events for what happened.
 // All chance draws come from the battle's own seeded stream, so the same seed gives the same fight.
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, traitsOf} from './data.js';
 
-export const COLS = 7, ROWS = 6, MAX_T = 45;
+export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

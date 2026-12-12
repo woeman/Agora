@@ -1,9 +1,9 @@
 // node tools/test-bestiary.mjs — checks the Bestiary's data and that fights run, finish and repeat exactly.
 import {CREATURES, KINDS, REALMS, ROLES, TRAITS, MODES, poolOf, shopPoolOf, dragonsOf, byId, realmsOf, placesOf} from '../bestiary/js/data.js';
 import {makeEggs, questsAfter, dragonSlot} from '../bestiary/js/dragons.js';
-import {runBattle, statsOf, traitCounts, tierOf} from '../bestiary/js/sim.js';
+import {runBattle, statsOf, traitCounts, tierOf, COLS, ROWS, HALF} from '../bestiary/js/sim.js';
 import {makePool, left, take, give, draw as drawCard, STAR_COPIES} from '../bestiary/js/pool.js';
-import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, START_HP} from '../bestiary/js/lobby.js';
+import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, placeArmy, flip, START_HP} from '../bestiary/js/lobby.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
 const ids = new Set();
 for (const c of CREATURES) {
@@ -19,7 +19,7 @@ let n = 0;
 for (const m of MODES.filter(m => m.ready)) {
   const pool = poolOf(m.id), R = rnd(7);
   for (let i = 0; i < 60; i++) {
-    const army = side => Array.from({length: 5 + (i % 4)}, (_, k) => ({cid: pool[Math.floor(R() * pool.length)].id, star: 1 + (k % 3 === 0 && i % 2 ? 1 : 0), c: k % 7, r: side === 'A' ? 3 + Math.floor(k / 7) + (k % 2) : 2 - (k % 2)}));
+    const army = side => Array.from({length: 5 + (i % 4)}, (_, k) => ({cid: pool[Math.floor(R() * pool.length)].id, star: 1 + (k % 3 === 0 && i % 2 ? 1 : 0), c: k % 7, r: side === 'A' ? 4 + Math.floor(k / 7) + (k % 2) : 3 - (k % 2)}));
     const a = army('A'), b = army('B');
     const x = runBattle(a, b, i + 1), y = runBattle(a, b, i + 1);
     ok(x.over && ['A', 'B', 'draw'].includes(x.winner), 'fight ends');
@@ -114,6 +114,15 @@ for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
   dragonsSeen += L.rivals.filter(r => r.roster.some(u => byId[u.cid].dragon)).length;
   lobbies++;
 }
+// four rows a side: a rival's army fills only its own half, one creature to a place, melee in front
+ok(ROWS === 8 && HALF === 4, 'four rows a side');
+for (let k = 1; k <= COLS * HALF; k++) {
+  const list = Array.from({length: k}, (_, i) => ({cid: CREATURES[(i * 7) % CREATURES.length].id, star: 1}));
+  const P = placeArmy(list), keys = new Set(P.map(a => a.c + ',' + a.r));
+  ok(P.length === k && keys.size === k && P.every(a => a.r >= 0 && a.r < HALF && a.c >= 0 && a.c < COLS), 'placeArmy ' + k);
+  ok(flip(P).every(a => a.r >= HALF && a.r < ROWS), 'flip ' + k);
+}
+const fr = placeArmy([{cid: 'minotaur', star: 1}]); ok(byId.minotaur.range <= 1 ? fr[0].r === HALF - 1 : true, 'melee starts on the front row');
 ok(dragonsSeen > 0, 'rivals hatch and buy dragons (' + dragonsSeen + ')');
 console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights, ' + lobbies + ' full lobbies)');
 process.exit(fail ? 1 : 0);
