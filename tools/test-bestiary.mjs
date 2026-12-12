@@ -36,6 +36,7 @@ ok(byCost.join() === '22,22,22,15,11', 'cost spread ' + byCost.join('/'));
 // 30 synergies: 13 homelands, 6 kinds, 10 roles and Dragonkin, and one dragon for every homeland
 ok(Object.keys(TRAITS).length === 30 && Object.keys(REALMS).length === 13 && Object.keys(ROLES).length === 10, '30 synergies (' + Object.keys(TRAITS).length + ')');
 for (const k of Object.keys(REALMS)) ok(CREATURES.filter(c => c.dragon && c.realm === k).length === 1, k + ' has one dragon');
+for (const d of CREATURES.filter(c => c.dragon)) ok(d.quest.name && d.quest.flavour && d.quest.unlock && d.lore && d.lore.txt && d.lore.fact && d.epithet, d.id + ' has Grok\'s quest words, lore and epithet');
 for (const [k, T] of Object.entries(TRAITS)) ok(T.th.length === T.txt.length && T.name && T.col, k + ' trait text');
 {
   const all = shopPoolOf('europe').concat(shopPoolOf('africa'), shopPoolOf('mideast'), shopPoolOf('asia')), P = makePool(CREATURES), R = rnd(11);

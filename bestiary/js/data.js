@@ -10,6 +10,8 @@
 // draws a placeholder figure in the creature's colours. Each creature links to its Vellum myth page.
 // =====================================================================
 
+import {DRAGON_WORDS} from './dragon-words.js';
+
 export const VELLUM = 'https://woeman.github.io/vellum/';
 // Vellum hash routes: #/myths/<region> lists a region's myths; #/read/<story> opens a finished comic.
 export const vellumLink = c => VELLUM + (c.story ? '#/read/' + c.story : '#/myths/' + c.vellum);
@@ -587,6 +589,8 @@ for (const c of CREATURES) {
   if (m) { c.wasCost = c.cost; Object.assign(c, m, {dragon: true}); c.ab = {...c.ab, p: c.ab.p > 50 ? Math.round(c.ab.p * 1.4 / 10) * 10 : c.ab.p}; }
 }
 for (const d of NEW_DRAGONS) CREATURES.push({...d, dragon: true, dragonkin: true});
+// Grok's words for each dragon: the quest's name, flavour and hatching line, its lore, a real fact and the announcer's epithet
+for (const c of CREATURES) { const w = c.dragon && DRAGON_WORDS[c.id]; if (w) { c.quest = {...c.quest, ...w.quest}; c.lore = w.lore; c.epithet = w.epithet; } }
 // with eight five- and four-gold creatures moved up to dragons, these step up to five gold so every region's top shop row stays full
 for (const id of ['grootslang', 'simurgh', 'lamassu', 'garuda']) { const c = CREATURES.find(x => x.id === id); c.wasCost = c.cost; c.cost = 5; }
 
