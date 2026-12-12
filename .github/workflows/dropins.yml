@@ -1,0 +1,93 @@
+# Drop-ins (AI-GUIDE.md, dropins/slots.json, tools/dropins.mjs).
+# 1. Every pull request, and every push to a chatgpt/, grok/ or gemini/ branch, checks the new drop-in files:
+#    right folder, name, type, size and shape, valid JSON. A failure says exactly what to fix, with a message
+#    to paste back to the AI, on the pull request and in the run's summary.
+# 2. After a merge to main, pictures waiting in incoming/ are converted to the app's own size and format,
+#    dropins/manifest.json (what the app loads by itself) and dropins/WANTED.md (what is missing) are rebuilt,
+#    and the result is committed to main.
+name: Drop-ins
+on:
+  pull_request:
+  push:
+    branches: [main, "chatgpt/**", "grok/**", "gemini/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: dropins-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the drop-in files
+        id: check
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          git fetch --depth=200 origin main
+          set +e
+          node tools/dropins.mjs check --base origin/main --branch "$BRANCH" --report /tmp/dropins-report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - name: Put the result on the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if grep -q "nothing to check" /tmp/dropins-report.md; then exit 0; fi
+          { echo "<!-- dropins-check -->"; cat /tmp/dropins-report.md; } > /tmp/body.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- dropins-check -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@/tmp/body.md > /dev/null
+          else gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@/tmp/body.md > /dev/null; fi
+      - name: Pass or fail
+        run: |
+          if [ "${{ steps.check.outputs.status }}" != "0" ]; then echo "::error::Some drop-in files need fixing. See the summary or the comment on the pull request."; exit 1; fi
+
+  build:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dropins-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Picture tools
+        run: |
+          if find incoming -type f ! -name README.md 2>/dev/null | grep -q .; then
+            npm install --prefix /tmp/sharp --no-save --no-package-lock sharp@0.33 > /dev/null
+          fi
+      - name: Convert pictures, rebuild the manifest and the wanted list
+        env:
+          SHARP_DIR: /tmp/sharp
+        run: node tools/dropins.mjs build
+      - name: Commit to main
+        id: commit
+        run: |
+          git add -A -- . ':!node_modules'
+          if git diff --cached --quiet; then echo "Nothing changed."; echo "changed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898599+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Drop-ins: convert new files and update the manifest"
+          for i in 1 2 3 4; do git pull --rebase && git push && echo "changed=yes" >> "$GITHUB_OUTPUT" && exit 0; sleep 7; done
+          exit 1
+      - name: Publish
+        if: steps.commit.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

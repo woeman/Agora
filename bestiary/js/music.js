@@ -24,7 +24,13 @@ const KEY = 'agora-bestiary-music-v1', VOL = .45;
 const el = new Audio(); el.preload = 'none'; el.volume = VOL;
 let list = ['title'], at = 0, home = null, once = false, on = localStorage.getItem(KEY) !== 'off', unlocked = false;
 
-const src = name => 'music/' + SONGS[name] + '.mp3';
+const DROP = {};   // AI drop-ins (AI-GUIDE.md): songs merged into music/dropins/<region>/ join that region's playlist
+const src = name => DROP[name] || 'music/' + SONGS[name] + '.mp3';
+if (typeof window !== 'undefined' && window.DROPINS) window.DROPINS.ready.then(() => window.DROPINS.list('bestiary-music').forEach(it => {
+  const name = 'drop-' + it.group + '-' + it.name;
+  if (SONGS[name] || !BY_MODE[it.group]) return;
+  SONGS[name] = name; DROP[name] = window.DROPINS.url(it); BY_MODE[it.group].push(name);
+}));
 function load() { el.src = src(list[at % list.length]); el.loop = list.length === 1; if (on && unlocked) el.play().catch(() => {}); }
 el.addEventListener('ended', () => { if (once) return resume(); at = (at + 1) % list.length; load(); });
 

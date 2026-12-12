@@ -472,3 +472,14 @@ export const TIPS = [
   "kind": "joke"
  }
 ];
+
+// AI drop-ins (AI-GUIDE.md): Grok's extra tips and announcer lines in bestiary/text/ join these lists once merged.
+if (typeof window !== 'undefined' && window.DROPINS) {
+  window.DROPINS.json('bestiary-tips').then(a => a.forEach(t => {
+    if (t && ['strategy', 'myth', 'joke'].includes(t.kind) && typeof t.text === 'string' && !TIPS.some(x => x.text === t.text)) TIPS.push({text: t.text, kind: t.kind});
+  }));
+  window.DROPINS.json('bestiary-announcer').then(a => a.forEach(o => Object.entries(o || {}).forEach(([k, v]) => {
+    if (!ANNOUNCER[k] || !Array.isArray(v)) return;
+    v.forEach(line => { if (typeof line === 'string' && !ANNOUNCER[k].includes(line)) ANNOUNCER[k].push(line); });
+  })));
+}
