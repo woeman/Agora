@@ -179,9 +179,9 @@ export function venomSpit(B, a, b) {
     const mb = a.mouthB || a.headB; if (mb) { mb.getWorldPosition(from); const d = b.g.position.clone().sub(a.g.position).setY(0).normalize(); from.addScaledVector(d, .16 * (a.size || 1)); } else from.copy(at(a, .8));
     const to = at(b, .55), life = Math.min(.4, .18 + from.distanceTo(to) * .06), g = new THREE.Group();
     // a bright green glob with a long glowing streak behind it (Will, Dec 13)
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(.1, .9, 10, 1, true), glow(0x5aff2a, .55)); tail.rotation.x = -Math.PI / 2; tail.position.z = -.45;
-    const tail2 = new THREE.Mesh(new THREE.ConeGeometry(.05, .55, 8, 1, true), glow(0xd8ffb0, .7)); tail2.rotation.x = -Math.PI / 2; tail2.position.z = -.28;
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), glow(0xeaffd0)), new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), glow(0x6aff2a, .85)), new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), glow(0x2ad010, .3)), tail, tail2);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(.06, .7, 10, 1, true), glow(0x5aff2a, .55)); tail.rotation.x = -Math.PI / 2; tail.position.z = -.35;
+    const tail2 = new THREE.Mesh(new THREE.ConeGeometry(.03, .45, 8, 1, true), glow(0xd8ffb0, .7)); tail2.rotation.x = -Math.PI / 2; tail2.position.z = -.22;
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), glow(0xeaffd0)), new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), glow(0x6aff2a, .85)), new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), glow(0x2ad010, .3)), tail, tail2);   // smaller (Will, Dec 13: the green blob was too big)
     // straight on at the target (Will, Dec 13), no lob
     put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q); g.lookAt(to); tail.scale.y = .3 + .7 * Math.min(1, q * 4); tail2.scale.y = tail.scale.y; });
     // venom drips off it as it flies, falls to the ground and leaves small green splats that fade
@@ -190,7 +190,7 @@ export function venomSpit(B, a, b) {
       put(B, dr, fall, (x, k) => { dr.visible = k > 0; if (k <= 0) return; s.p ||= g.position.clone(); dr.position.copy(s.p).setY(s.p.y + (.03 - s.p.y) * k * k); dr.scale.set(1, 1 + k, 1); }, dl);
       const sp = new THREE.Mesh(new THREE.CircleGeometry(.08, 12), glow(0x39e014, .85)); sp.rotation.x = -Math.PI / 2; sp.visible = false;
       put(B, sp, 1.3, (x, k) => { sp.visible = k > 0 && !!s.p; if (!sp.visible) return; sp.position.set(s.p.x, .025, s.p.z); sp.scale.setScalar(.4 + .8 * Math.min(1, k * 8)); sp.material.opacity = .85 * (1 - k); }, dl + fall); }
-    later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x7aff3a, .55); sparks(B, to, 0x5ad02a, B.still ? 0 : 14, 1.6, .5); });
+    later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x7aff3a, .38); sparks(B, to, 0x5ad02a, B.still ? 0 : 14, 1.6, .5); });
   });
 }
 
@@ -318,8 +318,8 @@ export function apepCast(B, f, tg) {
   const w = B.still ? 0 : .4;
   if (f.froth) f.froth.up = 1.2;
   if (!B.still) { const c = new THREE.Color(0x39e014); charge(B, f, c, .35); sparks(B, mouthAt(f, .1), 0x9dff4a, 12, 1.6, .5, .25); }
-  later(B, w, () => { if (!alive(B, f)) return; poisonPool(B, f.g.position, 1.25 * (f.size || 1), 0, 1.9); shake(B, .2); });
-  tg.filter(Boolean).slice(0, 6).forEach((v, i) => later(B, w + .15 + i * .05, () => { if (!B.figs.has(v.key)) return; poisonPool(B, v.g.position, .55 + Math.random() * .2, 0, 1.6); spray(B, at(v, .3), 6, 0x6aff2a); }));
+  later(B, w, () => { if (!alive(B, f)) return; poisonPool(B, f.g.position, .85 * (f.size || 1), 0, 1.9); shake(B, .2); });
+  tg.filter(Boolean).slice(0, 6).forEach((v, i) => later(B, w + .15 + i * .05, () => { if (!B.figs.has(v.key)) return; poisonPool(B, v.g.position, .38 + Math.random() * .12, 0, 1.6); spray(B, at(v, .3), 6, 0x6aff2a); }));
   return w + .2;
 }
 
