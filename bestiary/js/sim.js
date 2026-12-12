@@ -177,7 +177,7 @@ function cast(B, u, t) {
     case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid, a: u.uid}); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
     case 'haste': A.forEach(v => v.buffs.push({as: a.p, t: a.dur})); break;
     case 'frenzy': u.buffs.push({as: a.p, t: a.dur}); break;
-    case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
+    case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r, all: near(u, a.r).map(v => v.uid)}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
     case 'stomp': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); if (a.taunt) { v.taunt = u; v.tauntT = a.taunt; } });
       if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star]; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'taunt': u.shield += P * SH; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;
