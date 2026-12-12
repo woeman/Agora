@@ -103,7 +103,7 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
   .card .art{height:70px}.cn{font-size:12px}
   #top{padding-left:16px;padding-right:16px}.stats{gap:18px;font-size:13px}.stats b{font-size:17px}
 }
-@media (max-width:420px){.stats{gap:7px}.stats span:first-child{display:none}.back{font-size:11px}.tb button{padding:5px 7px}#acts button{padding:6px 6px;font-size:11px}kbd{display:none}}
+@media (max-width:420px){.stats{gap:7px}#rk,#xp{display:none}.back{font-size:11px}.tb button{padding:5px 7px}#acts button{padding:6px 6px;font-size:11px}kbd{display:none}}
 
 .card.gone{background:url(../../art/bestiary/card-back.jpg) center/cover #2a0f10;color:transparent;border-color:#6b4a22;opacity:.85}
 
@@ -120,3 +120,4 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 .ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
 .taken{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--dim)}.taken span{padding:2px 6px;border:1px solid var(--line);border-radius:5px}
 #ladder:empty{display:none}
+#bMusic.off{opacity:.4;text-decoration:line-through}

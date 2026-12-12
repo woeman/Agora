@@ -6,6 +6,7 @@ import {MODES, KINDS, REALMS, CREATURES, byId, poolOf, realmsOf, vellumLink, MAX
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS} from './sim.js';
 import {Board, BENCH} from './board.js';
+import {playFor, toggleMusic, musicOn} from './music.js';
 import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -22,6 +23,8 @@ function boot() {
   $('#gl').addEventListener('pointerup', e => tap(board.pick(e.clientX, e.clientY)));
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = fight; $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
   $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid);
+  const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
+  $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
   $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
   document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('.modal').classList.remove('show'); });
   addEventListener('keydown', e => {
@@ -38,13 +41,13 @@ function picker() {
     <span class="mn">${esc(m.name)}</span><span class="ms">${esc(m.sub)}</span>
     <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
-  $('#picker').classList.add('show');
+  $('#picker').classList.add('show'); playFor(null);
 }
 
 function start(mode) {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
-  S.pool = makePool(poolOf(mode));
+  S.pool = makePool(poolOf(mode)); playFor(mode);
   const ones = poolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
   // seven AI rivals share the pool with you; each favours one realm and one kind
   S.lobby = makeLobby(mode, S.pool, seed);
