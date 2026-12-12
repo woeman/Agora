@@ -274,10 +274,21 @@ Object.assign(BUILD, {
 });
 
 export function hasFigure(id) { return !!BUILD[id]; }
+// a philosopher: a robed, bearded figure with a scroll. Built once per philosopher, then cloned, so a full board shares its geometry.
+const PHILO_FIG = {};
+function philosopher(g, K, c, d) {
+  biped(g, K, {...c, skin: 0xd8b48c, beard: d.beard || undefined, cape: c.c2, staff: d.id === 'ph-diogenes'});
+  K.add(new THREE.CylinderGeometry(.035, .035, .2, 8), mat(0xf0e6cc), .2, .5, .12, 0, 0, Math.PI / 2); // the scroll
+  return g;
+}
 export function buildFigure(d) {
+  if (d.philo) { if (!PHILO_FIG[d.id]) { const g = new THREE.Group(); tierEye = eyeMat(d); try { philosopher(g, kit(g), {c1: d.look[0], c2: d.look[1]}, d); } finally { tierEye = null; } PHILO_FIG[d.id] = fit(g); } return PHILO_FIG[d.id].clone(); }
   const f = BUILD[d.id]; if (!f) return null;
   const g = new THREE.Group(), K = kit(g); tierEye = eyeMat(d); try { f(g, K, {c1: d.look[0], c2: d.look[1]}); } finally { tierEye = null; }
   // settle it on the floor and fit it to about one unit tall
+  return fit(g);
+}
+function fit(g) {
   g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g), sz = box.getSize(new THREE.Vector3());
   const k = Math.min(1.1 / Math.max(sz.y, .4), 1.25 / Math.max(sz.x, sz.z, .4));
   const wrap = new THREE.Group(); g.position.y = -box.min.y; wrap.add(g); wrap.scale.setScalar(k); return wrap;

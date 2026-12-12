@@ -143,6 +143,6 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 @keyframes tierShine{from{background-position:0 0,120% 0}to{background-position:0 0,-130% 0}}
 @keyframes tierEmber{50%{box-shadow:0 0 18px rgba(255,110,30,.7)}}
 @media (prefers-reduced-motion:reduce){.card.c4,.card.c5,.card.dragon,.cxc.c4,.cxc.c5,.cxc.dragon{animation:none}}
-#bProto{color:var(--gold2);border-color:rgba(226,183,102,.6)}
+#bProto, #bPhilo{color:var(--gold2);border-color:rgba(226,183,102,.6)}
 .proto{display:block;width:100%;margin:10px 0 0;padding:10px;border:1px solid var(--gold);border-radius:6px;background:rgba(226,183,102,.12);color:var(--gold2);font:700 14px 'Cinzel',serif}
 .proto:hover{background:rgba(226,183,102,.22)}

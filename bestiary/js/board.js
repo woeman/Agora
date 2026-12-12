@@ -120,7 +120,7 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, shake: 0, fade: 1};
-    this.model(d.id, f);
+    if (!d.philo) this.model(d.id, f);
     return f;
   }
   // load models/<id>.glb once; every figure of that creature swaps its placeholder for the model when it arrives

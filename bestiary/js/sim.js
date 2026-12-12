@@ -14,7 +14,7 @@ export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79
 // A dragon counts as 3 toward its homeland.
 export function traitCounts(list) {
   const seen = new Set(), n = {};
-  for (const u of list) { if (seen.has(u.cid)) continue; seen.add(u.cid); const d = byId[u.cid]; for (const k of traitsOf(d)) n[k] = (n[k] || 0) + (d.dragon && k === d.realm ? 3 : 1); }
+  for (const u of list) { if (seen.has(u.cid)) continue; seen.add(u.cid); const d = byId[u.cid]; for (const k of traitsOf(d)) if (TRAITS[k]) n[k] = (n[k] || 0) + (d.dragon && k === d.realm ? 3 : 1); }
   return n;
 }
 export function tierOf(key, count) { const th = TRAITS[key].th; let t = 0; th.forEach((v, i) => { if (count >= v) t = i + 1; }); return t; }
@@ -22,7 +22,7 @@ export function tierOf(key, count) { const th = TRAITS[key].th; let t = 0; th.fo
 // stats of a creature at a star level, before synergies
 export function statsOf(cid, star) {
   const d = byId[cid], m = KIND_MOD[d.kinds[0]];
-  return {hp: Math.round(BASE.hp[d.cost] * m.hp * STAR.hp[star]), atk: Math.round(BASE.atk[d.cost] * m.atk * STAR.atk[star]),
+  return {hp: Math.round(BASE.hp[d.cost] * m.hp * STAR.hp[star] * (d.hpMul || 1)), atk: Math.round(BASE.atk[d.cost] * m.atk * STAR.atk[star] * (d.atkMul || 1)),
     as: m.as, arm: m.arm || 0, range: d.range || 1, mana: d.mana || 80};
 }
 
