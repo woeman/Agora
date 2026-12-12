@@ -7,5 +7,9 @@
 // A model with no entry here keeps its own eyes, except any part named "eye", which is made to glow.
 // =====================================================================
 export const MODEL_EYES = {
-  // filled in as each model lands in models/ (see models/README.md)
+  // measured Dec 12 from renders of the shrunk models; models still to come: anzu, humbaba, lamassu, pazuzu
+  girtablilu: [[.254, 1.006, .405, .011], [.292, 1.008, .407, .011]], // red Scorpion Man: the face is turned a little to his left
+  kusarikku: [[-.077, 1.022, .048, .016], [0, 1.022, .049, .016]],
+  mushussu: [[.04, .688, .647, .015]], // mirrored
+  tiamat: [[-.285, .789, .311, .017], [-.342, .789, .254, .017]], // head turned toward -x, +z; the far eye is placed across the snout
 };
