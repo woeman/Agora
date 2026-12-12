@@ -159,7 +159,7 @@ export const CREATURES = [
     look: ['#4f6b3a', '#b89a6a'], meshy: 'a tall forest spirit made of bark and moss, antler-like branches, beard of lichen, glowing eyes'},
   {id: 'kraken', name: 'Kraken', cost: 5, realm: 'north', kinds: ['serpent', 'beast'], range: 2, grab: .8, vellum: 'norse',
     myth: 'A sea monster off Norway so large sailors mistook it for islands; it drags ships down with its arms.',
-    ab: {name: 'Tidal Wave', type: 'wave', p: 220, w: 1, stun: .6, txt: 'Raises a great wave that rolls down the floor through the three columns round its target: {p} damage to every rival in it and they are knocked down for 0.6 seconds. At the start of every fight it drags the farthest rival into reach and holds it for 0.8 seconds.'},
+    ab: {name: 'Deep Grasp', type: 'pull', p: 240, stun: .8, txt: 'A tentacle seizes the farthest rival and drags it into reach: {p} damage and it is held for 0.8 seconds. It also does this once at the start of every fight.'},
     look: ['#7a3a4a', '#e0a08a'], meshy: 'a giant octopus-squid sea monster rearing up, many thick tentacles, barnacles, huge eye'},
 
   // ------------------------------------------------------------- Africa · The Nile

@@ -287,7 +287,7 @@ export class Board {
         const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean); hit.forEach((v, i) => this.fireFx(a, v, 9, i * .04));
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3; }
-      else if (e.t === 'wave' && a) { a.lunge = a.lungeT = .7; a.lungeK = .35; this.waveFx(a, e.c, e.w); }
+      else if (e.t === 'pulled' && f) { if (a) { this.armFx(a, f); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
       else if (e.t === 'grab' && a && b) { this.armFx(a, b); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
@@ -314,15 +314,6 @@ export class Board {
       const jit = new THREE.Vector3((Math.random() - .5) * .5, Math.random() * .25, (Math.random() - .5) * .5);
       this.S.add(m); this.fx.push({m, t: -i * .03 - delay, life: .38, from, to: to.clone().add(jit), kind: 'fire'});
     }
-  }
-  // the Kraken's wave: a wall of water that rises by the Kraken and rolls the length of the floor through three columns, spray on its crest
-  waveFx(a, c, w) {
-    const x = c - (COLS - 1) / 2, wid = (w * 2 + 1) * .98, dir = a.side === 'A' ? -1 : 1, z0 = a.g.position.z, z1 = dir * (ROWS / 2 + .6);
-    const g = new THREE.Group(); g.position.set(x, 0, z0);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, wid, 20, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({color: 0x2f7fc4, transparent: true, opacity: .75, roughness: .15, metalness: .1, emissive: 0x0a2c4a, side: THREE.DoubleSide}));
-    body.rotation.z = Math.PI / 2; body.rotation.y = dir > 0 ? 0 : Math.PI; g.add(body);
-    for (let i = 0; i < 14; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(.07 + Math.random() * .07, 6, 5), new THREE.MeshBasicMaterial({color: 0xe8f6ff, transparent: true, opacity: .9})); f.position.set((Math.random() - .5) * wid, .55 + Math.random() * .2, (Math.random() - .5) * .3); g.add(f); }
-    this.S.add(g); this.fx.push({m: g, t: 0, life: 1.1, z0, z1, kind: 'wave'});
   }
   // a wall of flame rolling outward on the floor round Fafnir
   flameBurst(a, rad) {
@@ -379,8 +370,6 @@ export class Board {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const x = this.fx[i]; x.t += dt; const k = x.t / x.life;
       if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
-      else if (x.kind === 'wave') { const q = Math.min(1, k), rise = Math.min(1, q / .2); x.m.position.z = x.z0 + (x.z1 - x.z0) * Math.max(0, (q - .15) / .85); x.m.scale.set(1, rise * (1 - Math.max(0, q - .85) / .15 * .8), 1);
-        x.m.children.forEach((o, j) => { if (j) o.position.y = .55 * rise + Math.sin(T * 12 + j) * .06; }); x.m.children[0].material.opacity = .75 * (q > .85 ? 1 - (q - .85) / .15 : 1); }
       else if (x.kind === 'fire') { x.m.visible = k > 0; const q = Math.max(0, k); x.m.position.lerpVectors(x.from, x.to, Math.min(1, q * 1.3)); x.m.scale.setScalar(.6 + q * 1.6); x.m.material.opacity = 1 - q * q; }
       else if (x.kind === 'arm') { // reach out to where the catch stood, then shrink back to the Kraken as the catch slides in
         const s = x.a.g.position.clone().setY(.35), e = (k < .35 ? x.from : x.from.clone().lerp(s, (k - .35) / .65)).clone().setY(.4), d = e.clone().sub(s), L = d.length() * (k < .35 ? k / .35 : 1);
