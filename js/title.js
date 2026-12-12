@@ -49,6 +49,7 @@ function titleLayout() {
 function titlePair(p) {
   const [mid, a, b] = p; TS.pair = {m: MOTM[mid], u: [titleUnit(a, 0), titleUnit(b, 1)]};
   if (TS.C) { const c = G.cur; useCtx(TS.C); const pre = id => typeof skAsset === 'function' && skAsset(id) ? skModel(id) : fig(id); pre(a); pre(b); const n = TS.list[(TS.i + 1) % TS.list.length]; pre(n[1]); pre(n[2]); useCtx(c); } // the next pair builds while this one argues
+  const tq = $('tq'); if (tq) tq.textContent = MOTM[mid].q; // the small line inside The Philosophers' panel on the opening choice
   const cap = $('tcap'); if (cap) { cap.querySelector('.q').textContent = MOTM[mid].q; const nm = cap.querySelectorAll('.nm');
     nm[0].innerHTML = `<b style="--fc:${FACTIONS[CHM[a].f].col}">${CHM[a].short}</b><i>Aye</i>`; nm[1].innerHTML = `<i>Nay</i><b style="--fc:${FACTIONS[CHM[b].f].col}">${CHM[b].short}</b>`;
   }
@@ -73,7 +74,7 @@ function titleRender() {
   if (!still && ct > 1.4 && ct < TS_CYCLE - 1.6) { const beat = Math.floor((ct - 1.4) / 1.6); if (beat !== TS.beat) { TS.beat = beat; const sp = TS.pair.u[beat % 2], other = TS.pair.u[1 - beat % 2];
       if (beat === 4) sp.castT = .5; else sp.lunge = 1; TS.motes.push({from: sp.side, t: 0, big: beat === 4, hit: other}); } } else if (ct < 1.4) TS.beat = -1;
   for (let i = TS.motes.length - 1; i >= 0; i--) { const m = TS.motes[i]; m.t += dt / .7; if (m.t >= 1 && !m.done) { m.done = true; m.hit.rec = m.big ? 1 : .6; } if (m.t > 1.5) TS.motes.splice(i, 1); }
-  const cap = $('tcap'), co = (1 - fade) ** 1.5; if (Math.abs((TS.capO ?? -1) - co) > .02) { TS.capO = co; cap.style.opacity = co.toFixed(2); }
+  const cap = $('tcap'), co = (1 - fade) ** 1.5; if (Math.abs((TS.capO ?? -1) - co) > .02) { TS.capO = co; cap.style.opacity = co.toFixed(2); const tq = $('tq'); if (tq) tq.parentElement.style.opacity = (.3 + .7 * co).toFixed(2); }
   const heads = titleGL(fade);
   titleFX(dt, fade, heads);
   return true;
