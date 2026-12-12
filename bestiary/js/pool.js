@@ -3,7 +3,7 @@
 // Cards showing in your shop and creatures held by you or your rival are out of the pool, so the more copies others hold,
 // the harder that creature is to find. Selling puts copies back (a ★★ is three copies, a ★★★ nine).
 // =====================================================================
-export const COPIES = [0, 30, 25, 18, 10, 9];
+export const COPIES = [0, 30, 25, 18, 10, 9, 3, 3, 3, 3, 3]; // dragons (6 to 10): three of each
 export const STAR_COPIES = [0, 1, 3, 9];
 
 export function makePool(creatures) { const p = {}; for (const c of creatures) p[c.id] = COPIES[c.cost]; return p; }

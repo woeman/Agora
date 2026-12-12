@@ -2,7 +2,8 @@
 // AGORA · BESTIARY — the session: mode picker, shop, bench, floor, rounds and the rival's armies.
 // Rules of the fight live in sim.js; drawing lives in board.js.
 // =====================================================================
-import {MODES, KINDS, REALMS, CREATURES, byId, poolOf, realmsOf, vellumLink, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
+import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
+import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS} from './sim.js';
 import {Board, BENCH} from './board.js';
@@ -12,6 +13,9 @@ import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boar
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const CARD_ART = id => 'art/' + id + '.png';
+// a creature's trait chips: homeland, kind, role, and Dragonkin where it has it
+const chips = d => traitsOf(d).map(k => `<i style="--c:${TRAITS[k].col}">${esc(TRAITS[k].name)}</i>`).join('');
+const cardCls = d => 'c' + Math.min(5, d.cost) + (d.dragon ? ' dragon' : '');
 const BEST_KEY = 'agora-bestiary-lobby-v1', PLACE = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 let S = null, board = null, KEY = 1, battle = null, speed = 1;
 
@@ -49,8 +53,8 @@ function picker() {
 function start(mode) {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
-  S.pool = makePool(poolOf(mode)); playFor(mode);
-  const ones = poolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
+  S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); playFor(mode);
+  const ones = shopPoolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
   // seven AI rivals share the pool with you; each favours one realm and one kind
   S.lobby = makeLobby(mode, S.pool, seed);
   rollShop(); draw(); banner('Stage 1 · Wild creatures', pick(ANNOUNCER.start) + ' Buy creatures, tap one and tap a square to place it. Three alike become stronger.');
@@ -60,16 +64,17 @@ const unit = (cid, star) => ({key: KEY++, cid, star});
 
 // ------------------------------------------------------------------ the shop
 function rollShop() {
-  const pool = poolOf(S.mode), odds = LVL_ODDS[S.lvl];
+  const pool = shopPoolOf(S.mode), odds = LVL_ODDS[S.lvl], eggs = hatched(S.eggs);
   for (const cid of S.shop) if (cid) give(S.pool, cid, 1, byId[cid].cost); // unbought cards go back into the pool
   S.shop = Array.from({length: 5}, () => {
+    const dr = dragonSlot(S.pool, eggs, S.lvl, S.R); if (dr) return dr; // a hatched dragon, from level 7
     let x = S.R() * 100, cost = 1; for (let i = 0; i < 5; i++) { if (x < odds[i]) { cost = i + 1; break; } x -= odds[i]; }
     return drawCard(S.pool, pool, cost, S.R);
   });
 }
 function roll() { if (S.phase !== 'plan' || S.gold < 2) return nope('#bRoll'); S.gold -= 2; rollShop(); draw(); }
 function buyXP() { if (S.phase !== 'plan' || S.gold < 4 || S.lvl >= MAXLVL) return nope('#bXP'); S.gold -= 4; gainXP(4); draw(); }
-function gainXP(n) { S.xp += n; while (S.lvl < MAXLVL && S.xp >= XPNEED[S.lvl]) { S.xp -= XPNEED[S.lvl]; S.lvl++; toast('Level ' + S.lvl + ': ' + S.lvl + ' creatures on the floor'); } if (S.lvl >= MAXLVL) S.xp = 0; }
+function gainXP(n) { S.xp += n; while (S.lvl < MAXLVL && S.xp >= XPNEED[S.lvl]) { S.xp -= XPNEED[S.lvl]; S.lvl++; toast('Level ' + S.lvl + ': ' + S.lvl + ' places on the floor' + (S.lvl === DRAGON_LVL && hatched(S.eggs).length ? '. Your hatched dragons can now show in the shop.' : '')); } if (S.lvl >= MAXLVL) S.xp = 0; }
 function buy(i) {
   const cid = S.shop[i]; if (!cid || S.phase !== 'plan') return;
   const d = byId[cid]; if (S.gold < d.cost) return nope('#cards [data-i="' + i + '"]');
@@ -113,7 +118,9 @@ function tap(p) {
     const occ = S.board.find(b => b.c === p.c && b.r === p.r);
     if (fromBoard) { if (occ) { occ.c = fromBoard.c; occ.r = fromBoard.r; } fromBoard.c = p.c; fromBoard.r = p.r; }
     else {
-      if (!occ && S.board.length >= S.lvl) { toast('Your floor holds ' + S.lvl + ' at level ' + S.lvl + '. Level up to place more.'); return; }
+      const d = byId[u.cid], rest = S.board.filter(b => b !== occ);
+      if (d.dragon && rest.some(b => byId[b.u.cid].dragon)) { toast('Only one dragon can take the floor at a time.'); return; }
+      if (placesOf([...rest.map(b => b.u), u]) > S.lvl) { toast('Your floor holds ' + S.lvl + ' places at level ' + S.lvl + (d.dragon ? ', and a dragon takes two' : '') + '. Level up to place more.'); return; }
       S.bench[fromBench] = occ ? occ.u : null; if (occ) S.board = S.board.filter(b => b !== occ); S.board.push({u, c: p.c, r: p.r});
     }
   }
@@ -135,7 +142,7 @@ function fight() {
   if (S.phase !== 'plan') return;
   if (!S.board.length) return toast('Place at least one creature on your half of the floor first.');
   // anything left over the floor limit goes back to the bench
-  while (S.board.length > S.lvl) { const b = S.board.pop(); const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = b.u; }
+  while (placesOf(S.board.map(b => b.u)) > S.lvl) { const b = S.board.pop(); const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = b.u; else { S.gold += sellValue(b.u); give(S.pool, b.u.cid, STAR_COPIES[b.u.star], byId[b.u.cid].cost); } }
   S.phase = 'fight'; S.sel = null;
   const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r}));
   S.foe = opponent(); toast('You face ' + S.foe.name, 1800);
@@ -153,6 +160,7 @@ function tick(dt) {
 function endFight() {
   const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;
   const surv = side => B.units.filter(u => u.alive && u.side === side);
+  const flawless = B.units.filter(u => u.side === 'A' && !u.clone).every(u => u.alive), counts = traitCounts(S.board.map(b => b.u));
   let hurt = 0, dealt = 0, loot = 0;
   if (won) { if (foe.rival) { dealt = damageFor(R.stage, surv('A')); foe.rival.hp -= dealt; foe.rival.streak = Math.min(-1, foe.rival.streak - 1); } else loot = wildLoot(S.ri); }
   else if (B.winner === 'draw') { hurt = damageFor(R.stage, []); if (foe.rival) foe.rival.hp -= hurt; }
@@ -175,7 +183,9 @@ function endFight() {
   const line = (won ? (foe.rival ? foe.name + ' loses ' + dealt + ' health.' : 'The wild creatures scatter.') : 'You lose ' + hurt + ' health.') + ' +' + income + ' gold.'
     + (fell ? ' ' + (fell > 1 ? fell + ' keepers fall. ' : gone[0].name + ' falls. ') + pick(ANNOUNCER.out) : alive(L).length === 1 ? ' ' + pick(ANNOUNCER.final) : foe.rival ? '' : ' ' + pick(ANNOUNCER.close));
   S.gold += income; gainXP(2); rivalsEndRound(L, S.pool, R.stage, results);
-  next(head, line);
+  const hatch = questsAfter(S.eggs, {rival: !!foe.rival, won, lost: B.winner === 'B', counts, hp: S.hp, flawless, gold: S.gold, units: all(), floor: S.board.map(b => b.u)});
+  const born = hatch.length ? ' ' + hatch.map(id => byId[id].name).join(' and ') + (hatch.length > 1 ? ' hatch' : ' hatches') + '! ' + (S.lvl >= DRAGON_LVL ? 'Watch your shop for ' + (hatch.length > 1 ? 'them.' : 'it.') : 'From level ' + DRAGON_LVL + ' ' + (hatch.length > 1 ? 'they' : 'it') + ' can show in your shop.') : '';
+  next(head, line + born);
 }
 // on to the next round; a carousel round stops for your pick, then goes straight on
 function next(head, line) {
@@ -195,10 +205,10 @@ function carousel(head, line) {
   $('#cTitle').textContent = 'Carousel · ' + R.label;
   $('#cLede').textContent = head + '. ' + line + ' ' + pick(ANNOUNCER.carousel) + ' The lowest health picks first' + (me ? '; ' + me + (me > 1 ? ' keepers have' : ' keeper has') + ' already chosen.' : ', and that is you.') + ' Choose one creature to keep, free.';
   $('#cTaken').innerHTML = took.length ? took.map(t => `<span>${esc(byId[t.cid].name)} <small>to ${esc(t.by)}</small></span>`).join('') : '';
-  $('#cCards').innerHTML = offer.map((cid, i) => { const d = byId[cid]; return `<button type="button" class="card c${d.cost}" data-c="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
+  $('#cCards').innerHTML = offer.map((cid, i) => { const d = byId[cid]; return `<button type="button" class="card ${cardCls(d)}" data-c="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
-      <span class="ct">${[d.realm, ...d.kinds].map(k => `<i style="--c:${(KINDS[k] || REALMS[k]).col}">${esc((KINDS[k] || REALMS[k]).name)}</i>`).join('')}</span></button>`; }).join('');
+      <span class="ct">${chips(d)}</span></button>`; }).join('');
   $('#cCards').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
     const cid = offer.splice(+b.dataset.c, 1)[0]; $('#carousel').classList.remove('show');
     const slot = S.bench.indexOf(null), copies = all().filter(u => u.cid === cid && u.star === 1).length;
@@ -237,7 +247,7 @@ function scout(id) {
   const r = rivalBy(id), list = boardOf(r), n = traitCounts(list), keys = Object.keys(n).filter(k => tierOf(k, n[k]));
   $('#fBody').innerHTML = `<h2>${esc(r.name)}</h2><p class="myth">${esc(r.title)}. ${esc(r.style)}</p><p class="stats">Health ${Math.max(0, r.hp)} · Level ${r.lvl} · favours ${esc(REALMS[r.realm].name)} and ${esc(KINDS[r.kind].name)}</p>
     ${r.out ? `<p>Out in ${PLACE(r.out)} place.</p>` : `<p>${list.length ? list.map(u => esc(byId[u.cid].name) + ' ' + '★'.repeat(u.star)).join(' · ') : 'Nothing on the floor yet.'}</p>
-    ${keys.length ? `<p class="stats">Active: ${keys.map(k => esc((KINDS[k] || REALMS[k]).name) + ' ' + n[k]).join(' · ')}</p>` : ''}`}`;
+    ${keys.length ? `<p class="stats">Active: ${keys.map(k => esc(TRAITS[k].name) + ' ' + n[k]).join(' · ')}</p>` : ''}`}`;
   $('#folio').classList.add('show');
 }
 
@@ -249,7 +259,8 @@ function draw() {
   const RD = roundOf(S.ri); $('#rd').textContent = RD.label; $('#rk').textContent = RD.kind === 'pve' ? 'Wild' : RD.kind === 'carousel' ? 'Carousel' : S.phase === 'fight' && S.foe ? 'vs ' + S.foe.name.replace(/^The /, '') : 'Rival';
   ladder(); $('#hp').textContent = Math.max(0, S.hp); $('#gd').textContent = S.gold;
   $('#lv').textContent = S.lvl; $('#xp').textContent = S.lvl >= MAXLVL ? 'max' : S.xp + '/' + XPNEED[S.lvl];
-  $('#cnt').textContent = S.board.length + '/' + S.lvl;
+  $('#cnt').textContent = placesOf(S.board.map(b => b.u)) + '/' + S.lvl;
+  eggRow();
   const plan = S.phase === 'plan';
   document.body.classList.toggle('fighting', !plan);
   $('#bRoll').disabled = !plan || S.gold < 2; $('#bXP').disabled = !plan || S.gold < 4 || S.lvl >= MAXLVL; $('#bFight').disabled = !plan;
@@ -258,17 +269,17 @@ function draw() {
   $('#cards').innerHTML = S.shop.map((cid, i) => {
     if (!cid) return `<div class="card gone">Bought</div>`;
     const d = byId[cid], have = all().filter(u => u.cid === cid).length;
-    return `<button type="button" class="card c${d.cost} ${S.gold < d.cost ? 'poor' : ''}" data-i="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
+    return `<button type="button" class="card ${cardCls(d)} ${S.gold < d.cost ? 'poor' : ''}" data-i="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
-      <span class="ct">${[d.realm, ...d.kinds].map(k => `<i style="--c:${(KINDS[k] || REALMS[k]).col}">${esc((KINDS[k] || REALMS[k]).name)}</i>`).join('')}</span>
+      <span class="ct">${chips(d)}</span>
       ${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
   }).join('');
   $('#cards').querySelectorAll('.card[data-i]').forEach(b => { b.onclick = () => buy(+b.dataset.i); b.oncontextmenu = e => { e.preventDefault(); folio(S.shop[+b.dataset.i]); }; });
   // synergies
   const n = traitCounts(S.board.map(b => b.u));
   const keys = Object.keys(n).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]);
-  $('#syn').innerHTML = keys.length ? keys.map(k => { const T = KINDS[k] || REALMS[k], t = tierOf(k, n[k]); return `<button type="button" class="sy ${t ? 'on' : ''}" data-k="${k}" style="--c:${T.col}" title="${esc(T.txt.join(' · '))}"><b>${n[k]}</b>${esc(T.name)}<small>${T.th.join(' · ')}</small></button>`; }).join('') : '<span class="empty">Synergies show here as you place creatures.</span>';
+  $('#syn').innerHTML = keys.length ? keys.map(k => { const T = TRAITS[k], t = tierOf(k, n[k]); return `<button type="button" class="sy ${t ? 'on' : ''}" data-k="${k}" style="--c:${T.col}" title="${esc(T.txt.join(' · '))}"><b>${n[k]}</b>${esc(T.name)}<small>${T.th.join(' · ')}</small></button>`; }).join('') : '<span class="empty">Synergies show here as you place creatures.</span>';
   $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
   // selection
   const sel = S.sel && S.sel.u;
@@ -283,12 +294,21 @@ function draw() {
   } else board.highlight(() => '');
 }
 
+// ------------------------------------------------------------------ dragon eggs: each dragon's quest and how far along it is
+function eggRow() {
+  const el = $('#eggs'); if (!el || !S.eggs) return;
+  el.innerHTML = '<span class="eh">Dragons</span>' + dragonsOf(S.mode).map(d => { const e = S.eggs[d.id], g = goalOf(d.quest);
+    return `<button type="button" class="egg ${e.done ? 'done' : ''}" data-c="${d.id}" style="--c:${REALMS[d.realm].col}" title="${esc(d.quest.txt)}">${esc(d.name)} <b>${e.done ? 'hatched' : g > 1 ? e.n + '/' + g : ''}</b></button>`; }).join('');
+  el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const d = byId[b.dataset.c]; toast(d.name + ' · ' + REALMS[d.realm].name + ' · ' + d.cost + ' gold. ' + (S.eggs[d.id].done ? 'Hatched: from level ' + DRAGON_LVL + ' it can show in your shop.' : 'To hatch it: ' + d.quest.txt + '.'), 5000); });
+}
+
 // ------------------------------------------------------------------ folio, codex, traits
 function folio(cid) {
   const d = byId[cid], st = statsOf(cid, 1), mstate = board.hasModel(cid);
   $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" onerror="this.remove()"></div>
     <div class="ftxt"><h2>${esc(d.name)}</h2>
-    <p class="tr">${[d.realm, ...d.kinds].map(k => `<i style="--c:${(KINDS[k] || REALMS[k]).col}">${esc((KINDS[k] || REALMS[k]).name)}</i>`).join('')} <span class="cost c${d.cost}">${d.cost}</span></p>
+    <p class="tr">${chips(d)} <span class="cost c${Math.min(5, d.cost)}">${d.cost}</span></p>
+    ${d.dragon ? `<p class="stats">Dragon: takes two places on the floor, counts as 3 toward ${esc(REALMS[d.realm].name)}, and only one can take the floor. ${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? 'Hatched.' : 'To hatch it: ' + esc(d.quest.txt) + '.'}</p>` : ''}
     <p class="myth">${esc(d.myth)}</p>
     <h3>${esc(d.ab.name)}</h3><p>${esc(d.ab.txt.replace('{p}', d.ab.p).replace('{n}', d.ab.n || ''))}</p>
     ${S && S.pool ? `<p class="stats">Copies left in the pool: ${left(S.pool, cid)} of ${COPIES[d.cost]}</p>` : ''}
@@ -301,13 +321,17 @@ function codex() {
   const mode = S ? S.mode : 'europe', pool = poolOf(mode).slice().sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
   $('#cxBody').innerHTML = `<h3>Realms</h3>${realmsOf(mode).map(k => `<p class="cxr" style="--c:${REALMS[k].col}"><b>${esc(REALMS[k].name)}</b> (${REALMS[k].th.join(', ')}): ${esc(REALMS[k].txt.join('; '))}</p>`).join('')}
     <h3>Kinds</h3>${Object.keys(KINDS).map(k => `<p class="cxr" style="--c:${KINDS[k].col}"><b>${esc(KINDS[k].name)}</b> (${KINDS[k].th.join(', ')}): ${esc(KINDS[k].txt.join('; '))}</p>`).join('')}
-    <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc c${d.cost}" data-c="${d.id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
+    <h3>Roles</h3>${Object.keys(ROLES).map(k => `<p class="cxr" style="--c:${ROLES[k].col}"><b>${esc(ROLES[k].name)}</b> (${ROLES[k].th.join(', ')}): ${esc(ROLES[k].txt.join('; '))}</p>`).join('')}
+    <p class="cxr" style="--c:${DRAGONKIN.col}"><b>Dragonkin</b> (${DRAGONKIN.th.join(', ')}): ${esc(DRAGONKIN.txt.join('; '))}</p>
+    <h3>Dragons</h3><p>Dragons cost 6 to 10, take two places on the floor, count as 3 toward their homeland, and only one can take the floor at a time. Finish a dragon's quest to hatch it; from level ${DRAGON_LVL} it can then show in your shop.</p>
+    ${dragonsOf(mode).map(d => `<p class="cxr" style="--c:${REALMS[d.realm].col}"><b>${esc(d.name)}</b> (${esc(REALMS[d.realm].name)}, ${d.cost} gold): ${esc(d.quest.txt)}${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? ' · hatched' : ''}</p>`).join('')}
+    <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc ${cardCls(d)}" data-c="${d.id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
   $('#cxBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => folio(b.dataset.c));
   $('#codex').classList.add('show');
 }
 function trait(k) {
-  const T = KINDS[k] || REALMS[k], n = traitCounts(S.board.map(b => b.u))[k] || 0, t = tierOf(k, n);
-  const who = (KINDS[k] ? poolOf(S.mode).filter(c => c.kinds.includes(k)) : poolOf(S.mode).filter(c => c.realm === k)).map(c => c.name).join(', ');
+  const T = TRAITS[k], n = traitCounts(S.board.map(b => b.u))[k] || 0, t = tierOf(k, n);
+  const who = poolOf(S.mode).filter(c => hasTrait(c, k)).map(c => c.name).join(', ');
   toast(`${T.name} ${n}: ${T.txt.map((x, i) => (i + 1 === t ? '▶ ' : '') + T.th[i] + ': ' + x).join(' · ')}. In this region: ${who}.`, 6000);
 }
 

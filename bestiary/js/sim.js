@@ -4,19 +4,20 @@
 // Call battle.step(dt) as often as you like; read battle.units for positions and battle.events for what happened.
 // All chance draws come from the battle's own seeded stream, so the same seed gives the same fight.
 // =====================================================================
-import {byId, KINDS, REALMS, BASE, STAR, KIND_MOD} from './data.js';
+import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, traitsOf} from './data.js';
 
 export const COLS = 7, ROWS = 6, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// how many distinct creatures of each trait a side has on the floor, and the tier reached (0 = none)
+// how many distinct creatures of each trait a side has on the floor, and the tier reached (0 = none).
+// A dragon counts as 3 toward its homeland.
 export function traitCounts(list) {
   const seen = new Set(), n = {};
-  for (const u of list) { if (seen.has(u.cid)) continue; seen.add(u.cid); const d = byId[u.cid]; for (const k of [d.realm, ...d.kinds]) n[k] = (n[k] || 0) + 1; }
+  for (const u of list) { if (seen.has(u.cid)) continue; seen.add(u.cid); const d = byId[u.cid]; for (const k of traitsOf(d)) n[k] = (n[k] || 0) + (d.dragon && k === d.realm ? 3 : 1); }
   return n;
 }
-export function tierOf(key, count) { const th = (KINDS[key] || REALMS[key]).th; let t = 0; th.forEach((v, i) => { if (count >= v) t = i + 1; }); return t; }
+export function tierOf(key, count) { const th = TRAITS[key].th; let t = 0; th.forEach((v, i) => { if (count >= v) t = i + 1; }); return t; }
 
 // stats of a creature at a star level, before synergies
 export function statsOf(cid, star) {
@@ -32,7 +33,8 @@ function makeUnit(spec, side) {
     hp: s.hp, maxhp: s.hp, atk: s.atk, as: s.as, arm: s.arm, range: s.range, maxMana: s.mana, mana: 0,
     cd: .3 + (spec.c % 3) * .08, moveCd: 0, stun: 0, shield: 0, dodge: 0, steal: 0, venom: 0, revive: d.revive || 0, revived: false,
     atkMul: 1, asMul: 1, dmgMul: 1, buffs: [], poison: [], taunt: null, tauntT: 0, miss: 0, missT: 0, weak: 0, weakT: 0,
-    heads: d.ab.n || 0, raged: false, alive: true, target: null};
+    heads: d.ab.n || 0, raged: false, alive: true, target: null,
+    crit: 0, leech: 0, splash: 0, abMul: 1, abTaken: 1, manaMul: 1, stunMul: 1, trap: 0, regen: 0};
 }
 
 export function createBattle(aSpecs, bSpecs, seed = 1) {
@@ -57,7 +59,7 @@ function applySynergies(B, side) {
   S.counts = n;
   for (const k of Object.keys(n)) {
     const t = tierOf(k, n[k]); if (!t) continue;
-    const members = mine.filter(u => u.d.kinds.includes(k) || u.d.realm === k);
+    const members = mine.filter(u => hasTrait(u.d, k));
     switch (k) {
       case 'beast': members.forEach(u => u.steal = [0, .15, .25, .4][t]); break;
       case 'serpent': members.forEach(u => u.venom = [0, 20, 35, 60][t]); break;
@@ -66,7 +68,20 @@ function applySynergies(B, side) {
       case 'trickster': members.forEach(u => u.mana = Math.round(u.maxMana * [0, .35, .65, 1][t])); break;
       case 'deathless': members.forEach(u => u.revive = Math.max(u.revive, [0, .25, .4, .6][t])); break;
       case 'olympus': mine.forEach(u => u.dmgMul *= [1, 1.1, 1.2, 1.35, 1.55][t]); break;
-      case 'north': other.forEach(u => u.asMul *= [1, .9, .8, .7, .55][t]); break;
+      case 'norse': other.forEach(u => u.asMul *= [1, .9, .8, .65][t]); break;
+      case 'wild': members.forEach(u => { u.arm += [0, 25, 50][t]; u.regen = [0, .02, .04][t]; }); break;
+      // roles
+      case 'bulwark': members.forEach(u => { u.maxhp = Math.round(u.maxhp * [1, 1.2, 1.4, 1.7][t]); u.hp = u.maxhp; }); break;
+      case 'juggernaut': members.forEach(u => { u.arm += [0, 15, 30, 50][t]; u.stunMul = [1, 1.3, 1.6, 2][t]; }); break;
+      case 'brawler': members.forEach(u => u.atkMul *= [1, 1.15, 1.3, 1.5][t]); break;
+      case 'assassin': members.forEach(u => u.crit = [0, .15, .3, .45][t]); break;
+      case 'devourer': members.forEach(u => u.leech = [0, .1, .2, .35][t]); break;
+      case 'hunter': members.forEach(u => u.splash = [0, .35, .7][t]); break;
+      case 'sorcerer': members.forEach(u => u.abMul *= [1, 1.2, 1.45, 1.8][t]); break;
+      case 'hexer': other.forEach(u => u.manaMul *= [1, .85, .7, .55][t]); break;
+      case 'trapper': members.forEach(u => u.trap = [0, .6, 1.2][t]); break;
+      case 'mystic': S.healMul = [1, 1.25, 1.5, 1.9][t]; break;
+      case 'dragonkin': members.forEach(u => u.abTaken = [1, .85, .7][t]); break;
       case 'nile': S.weigh = t; break;
       case 'west': S.story = [0, 10, 20, 30, 45][t]; break;
       case 'central': members.forEach(u => { const m = [1, 1.2, 1.45, 1.8][t]; u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; }); break;
@@ -116,27 +131,32 @@ function damage(B, src, tgt, amt, how) {
     if (src.missT > 0 && B.R() < src.miss) { emit(B, {t: 'miss', u: src.uid}); return 0; }
   }
   let n = amt * (src ? src.dmgMul * (src.weakT > 0 ? 1 - src.weak : 1) : 1);
+  if (src && src.crit && (how === 'atk' || how === 'ab') && B.R() < src.crit) { n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
+  if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
   n = Math.max(1, Math.round(n));
   if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
   tgt.hp -= n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
-  if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4);
+  if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * tgt.manaMul);
   if (tgt.hp <= 0) kill(B, tgt);
+  if (src && src.leech && src.alive && src !== tgt) heal(B, src, n * src.leech);
+  if (src && src.trap && how === 'ab' && tgt.alive) stun(B, tgt, src.trap);
   return n;
 }
-function heal(B, u, n) { if (!u.alive) return; const h = Math.min(u.maxhp - u.hp, Math.round(n)); if (h > 0) { u.hp += h; emit(B, {t: 'heal', u: u.uid, n: h}); } }
+function heal(B, u, n) { if (!u.alive) return; const h = Math.min(u.maxhp - u.hp, Math.round(n * (B.side[u.side].healMul || 1))); if (h > 0) { u.hp += h; emit(B, {t: 'heal', u: u.uid, n: h}); } }
 function kill(B, u) {
   const S = B.side[u.side];
   if (u.revive && !u.revived) { u.revived = true; u.hp = Math.round(u.maxhp * u.revive); u.poison = []; emit(B, {t: 'rise', u: u.uid}); return; }
   if (S.weigh && (S.weighed || 0) < S.weigh) { S.weighed = (S.weighed || 0) + 1; u.hp = Math.round(u.maxhp * .4); u.poison = []; emit(B, {t: 'rise', u: u.uid, weigh: true}); return; }
   u.alive = false; u.hp = 0; emit(B, {t: 'die', u: u.uid});
 }
-const stun = (B, u, s) => { if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
+const stun = (B, u, s) => { s *= B.stunMul || 1; if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
 const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); };
 
 function cast(B, u, t) {
   const a = u.d.ab, P = (a.p || 0) * STAR.ab[u.star], E = foes(B, u), A = friends(B, u);
   emit(B, {t: 'cast', u: u.uid, name: a.name});
+  B.stunMul = u.stunMul; const SH = B.side[u.side].healMul || 1; // Juggernauts' stuns and Mystics' shields
   const near = (x, r) => E.filter(v => cheb(v, x) <= r);
   switch (u.clone ? 'strike' : a.type) {
     case 'strike': damage(B, u, t, P || 160 * STAR.ab[u.star], 'ab'); stun(B, t, a.stun); break;
@@ -148,7 +168,7 @@ function cast(B, u, t) {
     }
     case 'gaze': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
     case 'cleave': near(t, 1).forEach(v => { damage(B, u, v, P, 'ab'); if (a.poison) poison(v, a.poison * STAR.ab[u.star], 3, u); }); break;
-    case 'shield': A.filter(v => cheb(v, u) <= a.r).forEach(v => { v.shield += P; emit(B, {t: 'shield', u: v.uid}); }); break;
+    case 'shield': A.filter(v => cheb(v, u) <= a.r).forEach(v => { v.shield += P * SH; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'drain': heal(B, u, damage(B, u, t, P, 'ab')); break;
     case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid}); u.target = f; damage(B, u, f, P, 'ab'); break; }
     case 'haste': A.forEach(v => v.buffs.push({as: a.p, t: a.dur})); break;
@@ -156,7 +176,7 @@ function cast(B, u, t) {
     case 'scream': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
     case 'stomp': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); if (a.taunt) { v.taunt = u; v.tauntT = a.taunt; } });
       if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star]; emit(B, {t: 'shield', u: v.uid}); }); break;
-    case 'taunt': u.shield += P; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;
+    case 'taunt': u.shield += P * SH; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;
     case 'heal': A.slice().sort((x, y) => x.hp / x.maxhp - y.hp / y.maxhp).slice(0, a.n).forEach(v => heal(B, v, P)); break;
     case 'silence': damage(B, u, t, P, 'ab'); stun(B, t, a.stun); t.mana = 0; break;
     case 'rage': if (!u.raged) { u.raged = true; u.atkMul *= 1 + a.p; u.asMul *= 1 + a.p / 2; } heal(B, u, u.maxhp * a.heal); break;
@@ -177,8 +197,9 @@ function cast(B, u, t) {
       break;
     }
   }
+  B.stunMul = 1;
   const S = B.side[u.side];
-  if (S.story) A.filter(v => v !== u && v.d.realm === 'west').forEach(v => v.mana = Math.min(v.maxMana, v.mana + S.story));
+  if (S.story) A.filter(v => v !== u && v.d.realm === 'west').forEach(v => v.mana = Math.min(v.maxMana, v.mana + S.story * v.manaMul));
 }
 
 function step(B, dt) {
@@ -195,6 +216,7 @@ function step(B, dt) {
     u.buffs = u.buffs.filter(b => (b.t -= dt) > 0);
     if (u.tauntT > 0) u.tauntT -= dt; if (u.missT > 0) u.missT -= dt; if (u.weakT > 0) u.weakT -= dt;
     if (u.poison.length) { let n = 0; u.poison = u.poison.filter(p => { n += p.dps * dt; return (p.t -= dt) > 0; }); u.pAcc = (u.pAcc || 0) + n; if (u.pAcc >= 20 || !u.poison.length) { const k = Math.round(u.pAcc); u.pAcc = 0; if (k) damage(B, null, u, k, 'poison'); if (!u.alive) continue; } }
+    if (u.regen && u.hp < u.maxhp) { u.rAcc = (u.rAcc || 0) + u.maxhp * u.regen * dt; if (u.rAcc >= 25) { heal(B, u, u.rAcc); u.rAcc = 0; } }
     if (u.stun > 0) { u.stun -= dt; continue; }
     const t = pickTarget(B, u); if (!t) continue;
     if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; continue; }
@@ -205,8 +227,9 @@ function step(B, dt) {
       u.cd += 1;
       emit(B, {t: 'atk', a: u.uid, b: t.uid, ranged: u.range > 1});
       const n = damage(B, u, t, u.atk * u.atkMul, 'atk');
-      u.mana = Math.min(u.maxMana, u.mana + 10);
+      u.mana = Math.min(u.maxMana, u.mana + 10 * u.manaMul);
       if (n && u.steal) heal(B, u, n * u.steal);
+      if (n && u.splash) { const s = foes(B, u).find(v => v !== t && cheb(v, t) === 1); if (s) damage(B, u, s, u.atk * u.atkMul * u.splash, 'splash'); }
       if (n && u.venom) poison(t, u.venom, 3, u);
     }
   }

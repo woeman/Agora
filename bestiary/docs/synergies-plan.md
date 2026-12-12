@@ -1,281 +1,268 @@
-# Bestiary: 30 synergies and the dragon layer (plan for Will to check)
+# Bestiary: 30 synergies and the dragon layer
 
-Status: plan only, nothing built. Written 12 Dec 2026.
+Status: built on this branch (12 Dec 2026), after Will said yes to the plan. Will asked for a dragon in every homeland, so there are 13.
 
 ## The short version
 
 - **30 synergies:** 13 homelands, 6 kinds, 10 roles and Dragonkin.
-- **Every creature carries three traits:** its homeland, one kind and one role. Twelve dragon-like creatures also carry Dragonkin.
-- **Dragons:** a new layer above 5 gold. Twelve dragons cost 6 to 10 gold, take two board spots, count as 3 toward their homeland, and you can field only one. Each dragon is locked until you finish its quest.
+- **Every creature carries three traits:** its homeland, one kind and one role. The dragon-like ones also carry Dragonkin.
+- **Dragons:** one for each homeland, 13 in all, costing 6 to 10 gold. A dragon takes two places on the floor, counts as 3 toward its homeland, and only one can take the floor. Each starts as an egg and hatches when you finish its quest. From level 7 a hatched dragon can show in your shop (5% of slots at level 7, 8% at 8, 12% at 9). The pool holds three of each.
+- **Rivals:** from stage 4 each rival may hatch one dragon of the mode out of sight, and then buys it when it shows.
 
 ## Why three traits each
 
-Today 50 of the 100 creatures carry two kinds plus a region. Adding a role on top would give half of them four traits, which is more than TFT ever gives a champion and makes boards hard to read. So each creature keeps one kind (the one that fits it best) and gains one role. Three traits each is 300 trait slots for 30 synergies, about 10 creatures per synergy across the whole Bestiary, and 3 to 5 per synergy inside one game mode.
+Before, 50 of the 100 creatures carried two kinds plus a region. Adding a role on top would give half of them four traits, which is more than TFT gives a champion. So each creature keeps the one kind that fits it best and gains a role from its power.
 
 ## The 30 synergies
 
 ### Homelands (13)
 
-The 12 regions stay, but the North splits in two, because Norse and Slavic myth feel very different and the North was the biggest region (11).
+The North splits into Norse and Wildwood (Slavic and Celtic forest). The other twelve keep their bonuses and tiers.
 
-| Homeland | Creatures | Tiers |
-|---|---|---|
-| Olympus | 10 | 3 / 6 / 9 |
-| Norse | 6 | 2 / 4 / 6 |
-| Wildwood (Slavic and Celtic forest) | 5 | 2 / 4 |
-| The Nile | 8 | 2 / 4 / 6 / 8 |
-| West Africa | 8 | 2 / 4 / 6 / 8 |
-| Central and East Africa | 6 | 2 / 4 / 6 |
-| Southern Africa | 7 | 2 / 4 / 6 |
-| Mesopotamia | 8 | 2 / 4 / 6 / 8 |
-| Persia | 8 | 2 / 4 / 6 / 8 |
-| Arabia | 8 | 2 / 4 / 6 / 8 |
-| India | 8 | 2 / 4 / 6 / 8 |
-| China and Korea | 9 | 3 / 6 / 9 |
-| Japan | 9 | 3 / 6 / 9 |
+| Homeland | Creatures (with its dragon) | Tiers | Bonus |
+|---|---|---|---|
+| Olympus | 11 | 3 / 5 / 7 / 9 | your side deals more damage |
+| Norse | 7 | 2 / 4 / 6 | rivals attack slower (Fimbulwinter) |
+| Wildwood | 6 | 2 / 4 | Wildwood creatures gain armour and heal over time (new) |
+| The Nile | 8 | 2 / 4 / 6 / 8 | fallen allies return |
+| West Africa | 9 | 2 / 4 / 6 / 8 | powers fill West Africans' power |
+| Central and East | 6 | 2 / 4 / 6 | extra health |
+| Southern Africa | 7 | 2 / 4 / 6 | lightning strikes rivals |
+| Mesopotamia | 8 | 2 / 4 / 6 / 8 | rivals deal less damage |
+| Persia | 8 | 2 / 4 / 6 / 8 | your side attacks faster |
+| Arabia | 8 | 2 / 4 / 6 / 8 | Arabians dodge |
+| India | 9 | 2 / 4 / 6 / 8 | every ally starts with a shield |
+| China and Korea | 9 | 2 / 4 / 6 / 8 | they hit harder |
+| Japan | 9 | 2 / 4 / 6 / 8 | rivals miss attacks |
 
-Norse: Draugr, Sleipnir, Banshee, Fenrir, Jörmungandr, Kraken. Wildwood: Kelpie, Baba Yaga's Hut, Firebird, Leshy, Koschei.
+Norse: Draugr, Sleipnir, Banshee, Fenrir, Jörmungandr, Kraken and the dragon Fafnir. Wildwood: Kelpie, Baba Yaga's Hut, Firebird, Leshy, Koschei and the dragon Zmey Gorynych.
 
 ### Kinds (6)
 
-The same six kinds as now, one per creature. Deathless gains the creatures whose second kind was Deathless and whose story is about death (Cerberus, Ammit, Bennu, Koschei, Sasabonsam, Zahhak, Whitediv, Ghoul, Rakshasa, Fenghuang, Falak), so all six land at 15 to 18.
+The same six kinds, one per creature. Creatures whose story is about death moved to Deathless (Cerberus, Ammit, Bennu, Koschei, Sasabonsam, Zahhak, Whitediv, Ghoul, Rakshasa, Fenghuang, Falak).
 
-| Kind | Creatures | Tiers | Idea |
+| Kind | Creatures | Tiers |
+|---|---|---|
+| Beast | 18 | 2 / 4 / 6 |
+| Serpent | 21 | 2 / 4 / 6 |
+| Winged | 17 | 2 / 4 / 6 |
+| Guardian | 17 | 2 / 4 / 6 |
+| Trickster | 15 | 2 / 4 / 6 |
+| Deathless | 17 | 2 / 4 / 6 |
+
+### Roles (10, new)
+
+| Role | Creatures | Tiers | Bonus |
 |---|---|---|---|
-| Beast | 17 | 2 / 4 / 6 | attack speed |
-| Serpent | 18 | 2 / 4 / 6 | poison on hit |
-| Winged | 16 | 2 / 4 / 6 | dodge |
-| Guardian | 17 | 2 / 4 / 6 | armour for the team |
-| Trickster | 15 | 2 / 4 / 6 | start with mana |
-| Deathless | 17 | 2 / 4 / 6 | first death revives once |
-
-### Roles (10)
-
-New. Each role comes from the creature's ability, with a few moved by hand to even them out.
-
-| Role | Creatures | Tiers | Idea |
-|---|---|---|---|
-| Bulwark | 10 | 2 / 4 / 6 | taunt and shields, extra health |
-| Juggernaut | 10 | 2 / 4 / 6 | stomp and stampede, stun length |
-| Brawler | 11 | 2 / 4 / 6 | melee damage, health |
-| Assassin | 11 | 2 / 4 / 6 | leap to the back line, crits |
-| Devourer | 12 | 2 / 4 / 6 | heal from damage dealt |
-| Hunter | 8 | 2 / 4 | hits several targets |
-| Sorcerer | 14 | 2 / 4 / 6 | ability power |
-| Hexer | 9 | 2 / 4 / 6 | silence and blind last longer |
-| Trapper | 6 | 2 / 4 | pulls, webs and roots |
-| Mystic | 9 | 2 / 4 / 6 | heals and haste, magic resist |
+| Bulwark | 11 | 2 / 4 / 6 | 20 / 40 / 70% more health |
+| Juggernaut | 10 | 2 / 4 / 6 | armour, and their stuns last longer |
+| Brawler | 11 | 2 / 4 / 6 | hit 15 / 30 / 50% harder |
+| Assassin | 11 | 2 / 4 / 6 | 15 / 30 / 45% chance of double damage |
+| Devourer | 13 | 2 / 4 / 6 | heal for part of all damage dealt |
+| Hunter | 9 | 2 / 4 | attacks splash a rival beside the target |
+| Sorcerer | 15 | 2 / 4 / 6 | powers deal 20 / 45 / 80% more |
+| Hexer | 9 | 2 / 4 / 6 | rivals build power slower |
+| Trapper | 6 | 2 / 4 | rivals hit by their powers are held |
+| Mystic | 10 | 2 / 4 / 6 | healing and shields on your side are stronger |
 
 ### Dragonkin (1)
 
-The 30th synergy, for the twelve dragon-like creatures already in the Bestiary: Long, Yamata no Orochi, Tiamat, Ninki Nanka, Mushussu, Jörmungandr, Hydra, Falak, Inkanyamba, Zahhak, Apep and Makara. Tiers 2 / 3: Dragonkin take less damage from abilities, and at 3 your dragon's quest moves faster. A dragon counts as 1 Dragonkin.
+The 18 dragons and dragon-like serpents. At 2 / 3 they take 15 / 30% less damage from powers. A dragon counts as 1 Dragonkin.
 
 ### One thing to watch
 
-A game mode only shows 21 to 29 creatures, so a few roles appear once in a mode (Europe has one Bulwark and one Sorcerer, Africa one Trapper, Asia one Juggernaut). The game would hide a synergy that can't reach its first tier in that mode, or new creatures can fill the gap when Americas and Fusion arrive.
+A game mode shows 21 to 30 creatures, so a few roles appear only once in a mode. A synergy that can't reach its first tier in a mode never lights up there, until new creatures fill the gap.
 
-## The dragon layer
+## The dragons
 
-### Rules
-
-- **Cost:** 6 to 10 gold, above the 5-gold cap.
-- **Spots:** a dragon takes two board spots.
-- **Synergy:** it counts as 3 toward its homeland, and 1 each toward its kind and role.
-- **One per board:** you can field one dragon at a time. A second one can wait on the bench.
-- **Locked:** each dragon starts locked. Finish its quest and its egg hatches, and from then on it can show in your shop from level 7. Rivals unlock theirs on a simulated quest.
-- **Quests are checked against the mode:** each quest uses only creatures that stay in that mode's shop after the dragons move up, so every one can be finished.
-- **Stars:** dragons can still be upgraded with three copies, but the pool holds only 3 of each.
-
-### The twelve dragons
-
-Six existing creatures move up to dragon tier, and six are new (they would need Meshy models). The six that move leave four gaps at 5 gold and one at 4 gold, which new creatures can fill later.
+Eight creatures from the set moved up to dragons and five are new. The new ones have no 3D models yet, so they show as placeholder figures for now. Jörmungandr stays an ordinary five-gold Norse creature. To keep every region's five-gold row full, Grootslang, Simurgh, Lamassu and Garuda moved up from four gold to five. The Rainbow Serpent waits for the Fusion mode.
 
 | Dragon | Homeland | Cost | New or moved | Quest to hatch it |
 |---|---|---|---|---|
-| Ladon | Olympus | 6 | new | Win 3 fights with Olympus at 6 |
-| Zmey Gorynych | Wildwood | 7 | new | Field 3 Wildwood creatures at 2 stars |
-| Fafnir | Norse | 8 | new | Hold 50 gold at the end of a round |
-| Jörmungandr | Norse | 10 | moved from 5 | Win 5 fights with Norse at 4 |
-| Aido-Hwedo | West Africa | 7 | new | Win 3 fights in a row with West Africa at 4 |
-| Apep | The Nile | 9 | moved from 4 | Win a fight while under 20 health |
-| Zahhak (Aži Dahāka) | Persia | 8 | moved from 5 | Lose 3 fights in a row with Deathless at 2 |
-| Tiamat | Mesopotamia | 10 | moved from 5 | Win a fight with Mesopotamia at 6 |
-| Vritra | India | 7 | new | Win a fight without losing a creature |
-| Long (the Azure Dragon) | China and Korea | 9 | moved from 5 | Field Serpent 2 and Winged 2 and win 3 fights |
-| Yamata no Orochi | Japan | 10 | moved from 5 | Get any creature to 3 stars |
-| Rainbow Serpent | Fusion | 10 | new | Have 3 homelands active at once |
+| Ladon | Olympus | 6 | new | Win 3 rival fights with Olympus at 5 |
+| Zmey Gorynych | Wildwood | 7 | new | Field 3 Wildwood creatures at ★★ |
+| Fafnir | Norse | 8 | new | End a round holding 50 gold |
+| Apep | The Nile | 9 | moved from 4 | Win a rival fight with 30 health or less |
+| Mokele-mbembe | Central and East | 8 | moved from 5 | Win 2 rival fights with Central and East at 4 |
+| Inkanyamba | Southern Africa | 8 | moved from 5 | Win 3 rival fights with Southern Africa at 4 |
+| Aido-Hwedo | West Africa | 7 | new | Win 3 rival fights in a row with West Africa at 4 |
+| Tiamat | Mesopotamia | 10 | moved from 5 | Win a rival fight with Mesopotamia at 6 |
+| Zahhak | Persia | 8 | moved from 5 | Lose 3 rival fights in a row with Deathless at 2 |
+| Falak | Arabia | 9 | moved from 5 | Win 2 rival fights with Arabia at 4 |
+| Long | China and Korea | 9 | moved from 5 | Win 3 rival fights with Serpent 2 and Winged 2 |
+| Yamata no Orochi | Japan | 10 | moved from 5 | Raise any creature to ★★★ |
+| Vritra | India | 7 | new | Win a rival fight without losing a creature |
 
-Each mode gets two to four dragons: Europe 4, Africa 2, Middle East 2, Asia 3, and the Rainbow Serpent for Fusion. Ninki Nanka, Mushussu, Makara, Falak, Inkanyamba and Hydra stay as ordinary creatures and carry Dragonkin.
-
-### On screen
-
-A small egg row by the shop shows each dragon your mode can hatch, with its quest and progress. When an egg hatches, the announcer calls it and the dragon's card gets a gold frame in the shop.
+Dragons use the stats of a cost above five (about one and a half to two five-cost creatures, since each takes two places). Moved dragons' powers are 40% stronger than before.
 
 ## Every creature's traits
 
-Kind is the kind each creature keeps. "Was also" is the second kind it gives up.
+### Olympus (11)
 
-### Olympus (10)
-
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Cyclops | 1 | Guardian | Juggernaut |  |
-| Harpy | 1 | Winged | Assassin | was also Trickster |
+| Harpy | 1 | Winged | Assassin |  |
 | Pegasus | 1 | Winged | Assassin |  |
 | Centaur | 2 | Beast | Hunter |  |
 | Minotaur | 2 | Beast | Juggernaut |  |
-| Cerberus | 3 | Deathless | Hunter | was also Beast |
-| Griffin | 3 | Winged | Bulwark | was also Guardian |
+| Cerberus | 3 | Deathless | Hunter |  |
+| Griffin | 3 | Winged | Bulwark |  |
 | Medusa | 3 | Serpent | Hexer |  |
-| Chimera | 4 | Beast | Brawler | was also Serpent |
+| Chimera | 4 | Beast | Brawler |  |
 | Hydra | 5 | Serpent | Hunter | Dragonkin |
+| Ladon | 6 | Serpent | Hunter | **Dragon**, Dragonkin |
 
-### Norse (6)
+### Norse (7)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Draugr | 1 | Deathless | Devourer |  |
 | Banshee | 2 | Deathless | Hexer |  |
 | Sleipnir | 2 | Beast | Mystic |  |
 | Fenrir | 4 | Beast | Brawler |  |
 | Jörmungandr | 5 | Serpent | Sorcerer | Dragonkin |
-| Kraken | 5 | Serpent | Hunter | was also Beast |
+| Kraken | 5 | Serpent | Hunter |  |
+| Fafnir | 8 | Beast | Devourer | **Dragon**, Dragonkin |
 
-### Wildwood (5)
+### Wildwood (6)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Kelpie | 1 | Trickster | Trapper |  |
 | Baba Yaga’s Hut | 3 | Guardian | Juggernaut |  |
 | Firebird | 3 | Winged | Mystic |  |
-| Leshy | 3 | Guardian | Trapper | was also Trickster |
-| Koschei the Deathless | 4 | Deathless | Hexer | was also Trickster |
+| Leshy | 3 | Guardian | Trapper |  |
+| Koschei the Deathless | 4 | Deathless | Hexer |  |
+| Zmey Gorynych | 7 | Winged | Sorcerer | **Dragon**, Dragonkin |
 
 ### The Nile (8)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
-| Mummy | 1 | Deathless | Bulwark | was also Guardian |
-| Ammit | 2 | Deathless | Devourer | was also Beast |
-| Jackal Warden | 2 | Beast | Devourer | was also Deathless |
-| Bennu | 3 | Deathless | Mystic | was also Winged |
+| Mummy | 1 | Deathless | Bulwark |  |
+| Ammit | 2 | Deathless | Devourer |  |
+| Jackal Warden | 2 | Beast | Devourer |  |
+| Bennu | 3 | Deathless | Mystic |  |
 | Sphinx | 3 | Guardian | Hexer |  |
-| Apep | 4 | Serpent | Sorcerer | Dragonkin |
-| Giant Scarab | 4 | Guardian | Juggernaut | was also Beast |
-| Great Crocodile of Sobek | 5 | Beast | Devourer | was also Serpent |
+| Giant Scarab | 4 | Guardian | Juggernaut |  |
+| Great Crocodile of Sobek | 5 | Beast | Devourer |  |
+| Apep | 9 | Serpent | Sorcerer | **Dragon**, Dragonkin, was 4 gold |
 
-### West Africa (8)
+### West Africa (9)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Adze | 1 | Deathless | Devourer |  |
 | Anansi | 1 | Trickster | Trapper |  |
-| Aziza | 1 | Trickster | Mystic | was also Winged |
-| Ìjàpá | 1 | Guardian | Bulwark | was also Trickster |
-| Mami Wata | 3 | Serpent | Sorcerer | was also Trickster |
-| Ninki Nanka | 3 | Serpent | Sorcerer | was also Beast, Dragonkin |
-| Sasabonsam | 4 | Deathless | Assassin | was also Winged |
-| The Buffalo of Do | 5 | Beast | Juggernaut | was also Trickster |
+| Aziza | 1 | Trickster | Mystic |  |
+| Ìjàpá | 1 | Guardian | Bulwark |  |
+| Mami Wata | 3 | Serpent | Sorcerer |  |
+| Ninki Nanka | 3 | Serpent | Sorcerer | Dragonkin |
+| Sasabonsam | 4 | Deathless | Assassin |  |
+| The Buffalo of Do | 5 | Beast | Juggernaut |  |
+| Aido-Hwedo | 7 | Serpent | Mystic | **Dragon**, Dragonkin |
 
 ### Central and East (6)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Abada | 2 | Beast | Brawler |  |
-| Popobawa | 2 | Winged | Hexer | was also Trickster |
-| Kishi | 3 | Trickster | Brawler | was also Beast |
+| Popobawa | 2 | Winged | Hexer |  |
+| Kishi | 3 | Trickster | Brawler |  |
 | Arwe | 4 | Serpent | Devourer |  |
 | Nandi Bear | 4 | Beast | Brawler |  |
-| Mokele-mbembe | 5 | Beast | Juggernaut | was also Guardian |
+| Mokele-mbembe | 8 | Beast | Juggernaut | **Dragon**, Dragonkin, was 5 gold |
 
 ### Southern Africa (7)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Tokoloshe | 1 | Trickster | Assassin |  |
 | Impundulu | 2 | Winged | Sorcerer |  |
 | Kholumolumo | 2 | Guardian | Bulwark |  |
 | Hai-uri | 3 | Trickster | Assassin |  |
-| Grootslang | 4 | Serpent | Devourer | was also Beast |
 | Mamlambo | 4 | Serpent | Devourer |  |
-| Inkanyamba | 5 | Serpent | Sorcerer | was also Winged, Dragonkin |
+| Grootslang | 5 | Serpent | Devourer | was 4 gold |
+| Inkanyamba | 8 | Serpent | Sorcerer | **Dragon**, Dragonkin, was 5 gold |
 
 ### Mesopotamia (8)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Scorpion Man | 1 | Guardian | Bulwark |  |
 | Anzu | 2 | Winged | Hexer |  |
-| Kusarikku | 2 | Guardian | Brawler | was also Beast |
-| Mušḫuššu | 2 | Serpent | Brawler | was also Beast, Dragonkin |
-| Humbaba | 3 | Guardian | Juggernaut | was also Beast |
-| Lamassu | 4 | Guardian | Bulwark | was also Winged |
-| Pazuzu | 4 | Winged | Sorcerer | was also Trickster |
-| Tiamat | 5 | Serpent | Sorcerer | Dragonkin |
+| Kusarikku | 2 | Guardian | Brawler |  |
+| Mušḫuššu | 2 | Serpent | Brawler | Dragonkin |
+| Humbaba | 3 | Guardian | Juggernaut |  |
+| Pazuzu | 4 | Winged | Sorcerer |  |
+| Lamassu | 5 | Guardian | Bulwark | was 4 gold |
+| Tiamat | 10 | Serpent | Sorcerer | **Dragon**, Dragonkin, was 5 gold |
 
 ### Persia (8)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
-| Peri | 1 | Winged | Assassin | was also Trickster |
+| Peri | 1 | Winged | Assassin |  |
 | Huma | 2 | Winged | Mystic |  |
 | Shahmaran | 2 | Serpent | Devourer |  |
 | Manticore | 3 | Beast | Hunter |  |
 | Karkadann | 4 | Beast | Juggernaut |  |
-| Simurgh | 4 | Winged | Mystic |  |
-| White Div | 4 | Deathless | Hexer | was also Trickster |
-| Zahhak | 5 | Deathless | Hunter | was also Serpent, Dragonkin |
+| White Div | 4 | Deathless | Hexer |  |
+| Simurgh | 5 | Winged | Mystic | was 4 gold |
+| Zahhak | 8 | Deathless | Hunter | **Dragon**, Dragonkin, was 5 gold |
 
 ### Arabia (8)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
-| Ghoul | 1 | Deathless | Assassin | was also Trickster |
+| Ghoul | 1 | Deathless | Assassin |  |
 | Nasnas | 1 | Trickster | Assassin |  |
 | Ifrit | 2 | Trickster | Brawler |  |
 | Djinn | 3 | Trickster | Sorcerer |  |
-| Marid | 3 | Trickster | Sorcerer | was also Guardian |
-| Bahamut | 4 | Guardian | Juggernaut | was also Beast |
-| Falak | 5 | Deathless | Sorcerer | was also Serpent, Dragonkin |
-| Roc | 5 | Winged | Devourer | was also Beast |
+| Marid | 3 | Trickster | Sorcerer |  |
+| Bahamut | 4 | Guardian | Juggernaut |  |
+| Roc | 5 | Winged | Devourer |  |
+| Falak | 9 | Deathless | Sorcerer | **Dragon**, Dragonkin, was 5 gold |
 
-### India (8)
+### India (9)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Kinnara | 1 | Winged | Mystic |  |
 | Vetala | 1 | Deathless | Hexer |  |
-| Makara | 2 | Serpent | Trapper | was also Beast, Dragonkin |
-| Naga | 2 | Serpent | Bulwark | was also Guardian |
-| Rakshasa | 3 | Deathless | Brawler | was also Trickster |
-| Garuda | 4 | Winged | Assassin |  |
-| Yali | 4 | Beast | Assassin | was also Guardian |
-| Airavata | 5 | Beast | Juggernaut | was also Guardian |
+| Makara | 2 | Serpent | Trapper | Dragonkin |
+| Naga | 2 | Serpent | Bulwark |  |
+| Rakshasa | 3 | Deathless | Brawler |  |
+| Yali | 4 | Beast | Assassin |  |
+| Airavata | 5 | Beast | Juggernaut |  |
+| Garuda | 5 | Winged | Assassin | was 4 gold |
+| Vritra | 7 | Serpent | Bulwark | **Dragon**, Dragonkin |
 
 ### China and Korea (9)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Haetae | 1 | Guardian | Bulwark |  |
 | Jiangshi | 1 | Deathless | Devourer |  |
-| Gumiho | 2 | Trickster | Devourer | was also Beast |
-| Pixiu | 2 | Guardian | Bulwark | was also Beast |
+| Gumiho | 2 | Trickster | Devourer |  |
+| Pixiu | 2 | Guardian | Bulwark |  |
 | Nine-Headed Bird | 3 | Winged | Hunter |  |
 | Qilin | 3 | Guardian | Mystic |  |
-| Bai Ze | 4 | Guardian | Hexer | was also Trickster |
-| Fenghuang | 4 | Deathless | Mystic | was also Winged |
-| Long | 5 | Serpent | Sorcerer | was also Winged, Dragonkin |
+| Bai Ze | 4 | Guardian | Hexer |  |
+| Fenghuang | 4 | Deathless | Mystic |  |
+| Long | 9 | Serpent | Sorcerer | **Dragon**, Dragonkin, was 5 gold |
 
 ### Japan (9)
 
-| Creature | Cost | Kind | Role | Also |
+| Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
-| Bakeneko | 1 | Trickster | Brawler | was also Beast |
+| Bakeneko | 1 | Trickster | Brawler |  |
 | Baku | 1 | Guardian | Bulwark |  |
 | Kappa | 1 | Trickster | Trapper |  |
 | Jorogumo | 2 | Trickster | Trapper |  |
-| Tengu | 2 | Winged | Assassin | was also Trickster |
+| Tengu | 2 | Winged | Assassin |  |
 | Kitsune | 3 | Trickster | Sorcerer |  |
-| Nue | 3 | Beast | Sorcerer | was also Trickster |
+| Nue | 3 | Beast | Sorcerer |  |
 | Oni | 3 | Beast | Brawler |  |
-| Yamata no Orochi | 5 | Serpent | Hunter | Dragonkin |
+| Yamata no Orochi | 10 | Serpent | Hunter | **Dragon**, Dragonkin, was 5 gold |
