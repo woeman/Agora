@@ -173,11 +173,11 @@ function cast(B, u, t) {
     case 'cleave': near(t, 1).forEach(v => { damage(B, u, v, P, 'ab'); if (a.poison) poison(v, a.poison * STAR.ab[u.star], 3, u); }); break;
     case 'shield': A.filter(v => cheb(v, u) <= a.r).forEach(v => { v.shield += P * SH; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'drain': heal(B, u, damage(B, u, t, P, 'ab')); break;
-    case 'breath': { emit(B, {t: 'breath', a: u.uid, b: t.uid}); let got = 0; near(t, 1).forEach(v => { got += damage(B, u, v, P, 'ab') || 0; }); if (a.heal) heal(B, u, got * a.heal); break; }
-    case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid}); u.target = f; damage(B, u, f, P, 'ab'); break; }
+    case 'breath': { const hit = a.r ? near(u, a.r) : near(t, 1); emit(B, {t: 'breath', a: u.uid, b: t.uid, all: hit.map(v => v.uid), r: a.r}); let got = 0; hit.forEach(v => { got += damage(B, u, v, P, 'ab') || 0; }); if (a.heal) heal(B, u, got * a.heal); break; }
+    case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid, a: u.uid}); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
     case 'haste': A.forEach(v => v.buffs.push({as: a.p, t: a.dur})); break;
     case 'frenzy': u.buffs.push({as: a.p, t: a.dur}); break;
-    case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
+    case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r, all: near(u, a.r).map(v => v.uid)}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
     case 'stomp': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); if (a.taunt) { v.taunt = u; v.tauntT = a.taunt; } });
       if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star]; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'taunt': u.shield += P * SH; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;

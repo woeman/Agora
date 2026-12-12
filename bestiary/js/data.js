@@ -159,7 +159,7 @@ export const CREATURES = [
     look: ['#4f6b3a', '#b89a6a'], meshy: 'a tall forest spirit made of bark and moss, antler-like branches, beard of lichen, glowing eyes'},
   {id: 'kraken', name: 'Kraken', cost: 5, realm: 'north', kinds: ['serpent', 'beast'], range: 2, grab: .8, vellum: 'norse',
     myth: 'A sea monster off Norway so large sailors mistook it for islands; it drags ships down with its arms.',
-    ab: {name: 'Many Arms', type: 'multi', n: 4, p: 190, stun: .5, txt: 'Four arms each grab a rival: {p} damage and a short stun. At the start of every fight it drags the farthest rival into reach and holds it for 0.8 seconds.'},
+    ab: {name: 'Deep Grasp', type: 'pull', p: 240, stun: .8, txt: 'A tentacle seizes the farthest rival and drags it into reach: {p} damage and it is held for 0.8 seconds. It also does this once at the start of every fight.'},
     look: ['#7a3a4a', '#e0a08a'], meshy: 'a giant octopus-squid sea monster rearing up, many thick tentacles, barnacles, huge eye'},
 
   // ------------------------------------------------------------- Africa · The Nile
@@ -563,9 +563,9 @@ const NEW_DRAGONS = [
     ab: {name: 'Three Fires', type: 'storm', p: 340, r: 1, stun: .6, txt: 'Three heads breathe fire on its target: {p} to it and everything beside it, and a short stun.'},
     look: ['#3f6b45', '#f08a3a'], meshy: 'a three-headed green dragon with bat wings and iron claws, fire glowing in its three mouths, Russian folk-tale style',
     quest: {txt: 'Field 3 Wildwood creatures at ★★', stars: {realm: 'wild', n: 3}}},
-  {id: 'fafnir', name: 'Fafnir', cost: 8, realm: 'norse', kinds: ['beast'], role: 'devourer', range: 3, vellum: 'norse',
+  {id: 'fafnir', name: 'Fafnir', cost: 8, realm: 'norse', kinds: ['beast'], role: 'devourer', range: 1, vellum: 'norse',
     myth: 'A dwarf who killed his father for a cursed hoard of gold and turned into a dragon to guard it, until Sigurd struck him from a pit.',
-    ab: {name: 'Hoard Fire', type: 'breath', p: 300, heal: .35, txt: 'Breathes fire over its target and those beside it: {p} damage each, and it heals 35% of the damage done.'},
+    ab: {name: 'Hoard Fire', type: 'breath', p: 260, r: 2, heal: .25, txt: 'Rears up and breathes fire all round: {p} damage to every rival within 2 squares, and it heals 25% of the damage done.'},
     look: ['#5a4a3a', '#e8c060'], meshy: 'a heavy wingless dragon lying on a heap of gold coins and rings, scarred dark scales, venom dripping from its jaws, Norse carving style',
     quest: {txt: 'End a round holding 50 gold', gold: 50}},
   {id: 'aido', name: 'Aido-Hwedo', cost: 7, realm: 'west', kinds: ['serpent'], role: 'mystic', range: 3, vellum: 'ewe',

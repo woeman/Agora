@@ -267,7 +267,7 @@ export class Board {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        if (e.ranged) { a.lunge = a.lungeT = .22; a.lungeK = -.12; if (a.cid === 'fafnir') this.fireFx(a, b, 5); else this.shot(a, b); } else { a.lunge = a.lungeT = .28; a.lungeK = Math.min(.55, Math.max(.25, dist * .45)); }
+        if (e.ranged) { a.lunge = a.lungeT = .22; a.lungeK = -.12; this.shot(a, b); } else { a.lunge = a.lungeT = .28; a.lungeK = Math.min(.55, Math.max(.25, dist * .45)); }
       }
       else if (e.t === 'dmg' && f) { f.hit = .15; f.shake = .22; this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
@@ -282,8 +282,13 @@ export class Board {
       else if (e.t === 'shield' && f) this.ringFx(f, '#d7c27a');
       else if (e.t === 'cloud' && f) this.ringFx(f, '#7fd18a', 1.6);
       else if (e.t === 'spawn') this.pendingSpawn = true;
-      else if (e.t === 'breath' && a && b) { a.lunge = a.lungeT = .5; a.lungeK = -.2; this.fireFx(a, b, 14); }
-      else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3; }
+      else if (e.t === 'breath' && a) { // rears back, then fire rolls out all round to every rival it reaches
+        a.lunge = a.lungeT = .6; a.lungeK = -.25; a.shake = .4;
+        const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean); hit.forEach((v, i) => this.fireFx(a, v, 9, i * .04));
+        for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, i * .1); this.flameBurst(a, (e.r || 1) + .5); }
+      else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3;
+        for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
+      else if (e.t === 'pulled' && f) { if (a) { this.armFx(a, f); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
       else if (e.t === 'grab' && a && b) { this.armFx(a, b); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
@@ -302,13 +307,29 @@ export class Board {
     m.position.copy(f.g.position).setY(.55 * f.size); this.S.add(m); this.fx.push({m, t: 0, life: .16, kind: 'flash'});
   }
   // Fafnir's fire: a stream of embers from the jaws to the target, widening as it goes
-  fireFx(a, b, n) {
+  fireFx(a, b, n, delay = 0) {
     const from = a.g.position.clone().setY(.75 * a.size), to = b.g.position.clone().setY(.45 * b.size);
     for (let i = 0; i < n; i++) {
       const col = new THREE.Color().setHSL(.02 + Math.random() * .08, 1, .5 + Math.random() * .15);
       const m = new THREE.Mesh(new THREE.SphereGeometry(.1 + Math.random() * .08, 8, 6), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
       const jit = new THREE.Vector3((Math.random() - .5) * .5, Math.random() * .25, (Math.random() - .5) * .5);
-      this.S.add(m); this.fx.push({m, t: -i * .03, life: .38, from, to: to.clone().add(jit), kind: 'fire'});
+      this.S.add(m); this.fx.push({m, t: -i * .03 - delay, life: .38, from, to: to.clone().add(jit), kind: 'fire'});
+    }
+  }
+  // the Banshee's mark: a pale, slowly turning ring of mist round a rival's feet while its blows are weakened
+  weakFx(f, life) {
+    if (f.weakM) { f.weakM.userData.t = 0; return; }
+    const m = new THREE.Mesh(new THREE.TorusGeometry(.38, .05, 6, 28), new THREE.MeshBasicMaterial({color: 0xcfe4ff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false}));
+    m.rotation.x = -Math.PI / 2; m.position.y = .15; m.userData = {t: 0, life}; f.g.add(m); f.weakM = m;
+  }
+  // a wall of flame rolling outward on the floor round Fafnir
+  flameBurst(a, rad) {
+    const c = a.g.position.clone().setY(.25);
+    for (let i = 0; i < 26; i++) {
+      const ang = i / 26 * Math.PI * 2 + Math.random() * .2, col = new THREE.Color().setHSL(.03 + Math.random() * .07, 1, .5 + Math.random() * .12);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(.16 + Math.random() * .1, 8, 6), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+      const to = c.clone().add(new THREE.Vector3(Math.cos(ang) * rad, .15 + Math.random() * .35, Math.sin(ang) * rad));
+      this.S.add(m); this.fx.push({m, t: -.08 - Math.random() * .1, life: .55, from: c, to, kind: 'fire'});
     }
   }
   // the Kraken's arm: a thick tentacle reaches out, then hauls back with its catch
@@ -340,6 +361,8 @@ export class Board {
       }
       if (f.shake > 0) { f.shake -= dt; if (!this.still) { const a = f.shake / .22 * .045; f.body.position.x += Math.sin(T * 95) * a; f.body.position.z += Math.cos(T * 77) * a * .6; } }
       if (f.hit > 0) { f.hit -= dt; f.body.scale.setScalar(f.size * (1 - f.hit * .5)); } else f.body.scale.setScalar(f.size);
+      if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
+        if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
       if (f.mixer) f.mixer.update(dt);
       if (f.dead) { f.fade = Math.max(0, f.fade - dt * 2); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
