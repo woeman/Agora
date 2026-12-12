@@ -79,15 +79,23 @@ def wings(q, up, fwd=0, lag=.35, tipk=.6):
 def beat(u):   # one wingbeat over u in 0..1: a hard, fast down-stroke (0..0.42) and a slower recovery up-stroke
     if u < .42: k = ease(u / .42); return .95 - 1.75 * k, 1                          # up high -> well down
     k = ease((u - .42) / .58); return -.8 + 1.75 * k, -1                              # back up
+HOVER = .17   # he flies a little higher (Will, Dec 13)
+def dangle(q, u, g=1., base=0.):   # limbs hang loose and swing after each flap: they trail the body's rise, the lower parts trailing further (Will, Dec 13)
+    w = 2 * math.pi * u
+    for s, k in (('R', 1), ('L', -1)):
+        q[f'leg_{s}_01'] = comb(wq(f'leg_{s}_01', F, -.25 + base + g * .32 * math.sin(w - 2.6)), wq(f'leg_{s}_01', Y, k * g * .08 * math.sin(w - 2.9)))
+        q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, .35 + g * .42 * math.sin(w - 3.3))
+        q[f'foot_{s}'] = wq(f'foot_{s}', F, .2 + g * .45 * math.sin(w - 3.9))
+        q[f'arm_{s}_01'] = comb(wq(f'arm_{s}_01', F, .15 + g * .3 * math.sin(w - 2.5)), wq(f'arm_{s}_01', Y, k * g * .14 * math.sin(w - 2.8)))
+        q[f'arm_{s}_02'] = wq(f'arm_{s}_02', F, .25 + g * .38 * math.sin(w - 3.2))
+        q[f'hand_{s}'] = wq(f'hand_{s}', F, .15 + g * .4 * math.sin(w - 3.8))
 def idle(t):   # two beats a loop, gentler: hovering, the body bobbing up on each down-stroke
     q = {}; u = (2 * t) % 1; a, ph = beat(u); a *= .95
     lag = .5 * math.sin(2 * math.pi * u - 1.1)                                      # the outer wing trails the stroke
     wings(q, a + .1, .32 * math.sin(2 * math.pi * u), lag)
-    q['_lift'] = Vector((0, .05 * math.sin(2 * math.pi * u - 2.2), 0))
+    q['_lift'] = Vector((0, .09 * math.sin(2 * math.pi * u - 2.2), 0))
     q['spine_02'] = wq('spine_02', F, .05 * math.sin(2 * math.pi * u - 1.5)); q['head'] = wq('head', F, -.06 * math.sin(2 * math.pi * u - 1.5))
-    for s in 'RL':
-        q[f'leg_{s}_01'] = wq(f'leg_{s}_01', F, -.25 + .08 * math.sin(2 * math.pi * u - 2)); q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, .3)
-        q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, .15 + .06 * math.sin(2 * math.pi * u - 1.8))
+    dangle(q, u, 1)
     for i, n in enumerate(('tail_01', 'tail_02', 'tail_03')): q[n] = wq(n, Z, .18 * math.sin(2 * math.pi * t * 2 - i * .9))
     return q
 def walk(t):   # moving: one great beat per cycle; the down-stroke drives him forward and up, the up-stroke eases him
@@ -96,9 +104,7 @@ def walk(t):   # moving: one great beat per cycle; the down-stroke drives him fo
     drive = math.sin(math.pi * min(1, t / .5)) if t < .5 else 0                     # the surge, during the down-stroke
     q['_lift'] = Vector((0, .07 * drive - .02, .1 * drive - .03))
     q['spine_01'] = wq('spine_01', F, -.18 - .12 * drive); q['spine_02'] = wq('spine_02', F, -.08 * drive); q['head'] = wq('head', F, .2 + .1 * drive)
-    for s in 'RL':
-        q[f'leg_{s}_01'] = wq(f'leg_{s}_01', F, -.55 - .15 * drive); q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, .55)
-        q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, .3 - .25 * drive)
+    dangle(q, t, 1.25, -.3)
     for i, n in enumerate(('tail_01', 'tail_02', 'tail_03')): q[n] = comb(wq(n, F, -.2 * drive), wq(n, Z, .25 * math.sin(2 * math.pi * t - i * .9)))
     return q
 def attack(t):   # West Wind: wings raised and swept back, then a huge clap forward and down that throws the gust, arms flung out
@@ -141,7 +147,7 @@ def pose(fn, name, frames):
         q = fn(f / frames)
         for b in pb:
             b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
-            if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
+            if b.name == 'root': b.location = q.get('_lift', Vector()) + Vector((0, HOVER * (1 - (ease(f / frames) if name == 'death' else 0)), 0)); b.keyframe_insert('location', frame=f)
     ao.animation_data.action = None
 for fn, name, n in [(idle, 'idle', 60), (walk, 'walk', 24), (attack, 'attack', 36), (hit, 'hit', 12), (death, 'death', 40), (taunt, 'taunt', 36)]:
     pose(fn, name, n)
