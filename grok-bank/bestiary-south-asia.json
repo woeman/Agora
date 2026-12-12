@@ -1,0 +1,266 @@
+[
+  {
+    "id": "garuda",
+    "name": "Garuda",
+    "culture": "Hindu",
+    "region": "south-asia-middle-east",
+    "lore": "In Hindu tradition, Garuda is the mighty king of birds and the vahana of Lord Vishnu. Born to the sage Kashyapa and Vinata, he undertook a heroic quest to free his mother from the Nagas by seizing the amrita, the nectar of immortality, from the gods. Though he did not drink it himself, Vishnu granted him immortality and accepted him as his mount. Garuda is the eternal enemy of serpents and is often depicted with the head and wings of an eagle and a human body, golden-hued and crowned. He symbolizes speed, power, and devotion, and images of him mark the banners and devotees of Vishnu.",
+    "role": "striker",
+    "cost": 4,
+    "stats": {
+      "hp": 120,
+      "attack": 85,
+      "speed": 95
+    },
+    "ability": {
+      "name": "Amrita Flight",
+      "effect": "Deals high damage to serpent-tagged enemies and grants a speed boost to allies."
+    },
+    "synergy_tags": [
+      "divine-mount",
+      "avian"
+    ]
+  },
+  {
+    "id": "naga",
+    "name": "Naga",
+    "culture": "Hindu and Buddhist",
+    "region": "south-asia-middle-east",
+    "lore": "Nagas are semi-divine serpentine beings in Hindu, Buddhist, and Jain traditions, dwelling in the underworld realm of Patala and in bodies of water. Sons of the sage Kashyapa and Kadru, they are half-siblings to Garuda and share an ancient enmity with the birds. Great Nagas such as Shesha serve as the cosmic bed of Vishnu, while Vasuki was used as the churning rope in the Samudra Manthan. In Buddhism, the Naga king Mucalinda sheltered the Buddha from a storm. Nagas can appear as pure serpents, half-human, or fully human with serpent hoods, and they are associated with water, fertility, and the protection of sacred knowledge.",
+    "role": "tank",
+    "cost": 3,
+    "stats": {
+      "hp": 180,
+      "attack": 55,
+      "speed": 60
+    },
+    "ability": {
+      "name": "Hood of Protection",
+      "effect": "Coils to shield an ally, reducing incoming damage and applying a poison effect to attackers."
+    },
+    "synergy_tags": [
+      "serpent",
+      "water"
+    ]
+  },
+  {
+    "id": "makara",
+    "name": "Makara",
+    "culture": "Hindu",
+    "region": "south-asia-middle-east",
+    "lore": "The Makara is a legendary aquatic creature in Hindu mythology, serving as the vahana of the river goddess Ganga and the ocean god Varuna. Often depicted as a composite beast with the head of a crocodile or elephant, a trunk, and the body and tail of a fish or serpent, it embodies the power of water. Makaras are guardians of thresholds and appear frequently in temple architecture as protective motifs at gateways and as water spouts. In astrology, Makara corresponds to the zodiac sign Capricorn. It also serves as the emblem of Kamadeva, the god of love. The creature symbolizes fertility, prosperity, and the untamed force of rivers and seas.",
+    "role": "tank",
+    "cost": 3,
+    "stats": {
+      "hp": 200,
+      "attack": 50,
+      "speed": 45
+    },
+    "ability": {
+      "name": "Threshold Guardian",
+      "effect": "Anchors itself to reduce team damage and slows enemies that approach."
+    },
+    "synergy_tags": [
+      "aquatic",
+      "guardian"
+    ]
+  },
+  {
+    "id": "airavata",
+    "name": "Airavata",
+    "culture": "Hindu",
+    "region": "south-asia-middle-east",
+    "lore": "Airavata is the divine white elephant, king of elephants, and the primary vahana of Indra, lord of the heavens. He emerged during the churning of the Ocean of Milk and is said to possess multiple heads, trunks, and tusks in some accounts. Airavata draws water from the underworld and sprays it into the sky to form the monsoon rains that sustain the earth. He carried Indra into battle against the drought serpent Vritra. As one of the directional guardian elephants, he stands at the eastern quarter. Pure white and immense in stature, Airavata represents royal power, rain, and the life-giving force of the clouds.",
+    "role": "tank",
+    "cost": 5,
+    "stats": {
+      "hp": 250,
+      "attack": 70,
+      "speed": 40
+    },
+    "ability": {
+      "name": "Monsoon Charge",
+      "effect": "Tramples enemies in a line, healing allies with restorative rain."
+    },
+    "synergy_tags": [
+      "divine-mount",
+      "celestial"
+    ]
+  },
+  {
+    "id": "rakshasa",
+    "name": "Rakshasa",
+    "culture": "Hindu",
+    "region": "south-asia-middle-east",
+    "lore": "Rakshasas are a class of powerful beings in Hindu epic and Puranic literature, often translated as demons though their nature is complex. Created by Brahma, they possess the ability to change shape, create illusions, and fly. While many are portrayed as fierce man-eaters who disrupt sacrifices, others appear as skilled warriors, scholars, and even allies, such as Vibhishana. The most famous is Ravana, the ten-headed king of Lanka and antagonist of the Ramayana, a learned devotee of Shiva. Rakshasas inhabit forests and the underworld and figure prominently in both the Ramayana and Mahabharata as formidable opponents and occasional companions.",
+    "role": "trickster",
+    "cost": 3,
+    "stats": {
+      "hp": 140,
+      "attack": 75,
+      "speed": 70
+    },
+    "ability": {
+      "name": "Illusion Veil",
+      "effect": "Creates a decoy and confuses an enemy, reducing their accuracy for one turn."
+    },
+    "synergy_tags": [
+      "shape-shifter",
+      "demonic"
+    ]
+  },
+  {
+    "id": "vetala",
+    "name": "Vetala",
+    "culture": "Hindu",
+    "region": "south-asia-middle-east",
+    "lore": "The Vetala is a spirit in Hindu folklore that inhabits and animates dead bodies, dwelling in cremation grounds. It can enter and leave a corpse at will, preventing decay while occupied. Vetalas possess knowledge of past, present, and future events and of human nature. The most celebrated literary appearance is in the Vetala Panchavimshati, a cycle of twenty-five riddling tales told to King Vikramaditya. The spirit hangs upside-down from trees in charnel grounds and is both feared and sought by those desiring its wisdom. Unlike Western vampires, its defining trait is the possession of corpses rather than the consumption of blood.",
+    "role": "trickster",
+    "cost": 2,
+    "stats": {
+      "hp": 90,
+      "attack": 40,
+      "speed": 80
+    },
+    "ability": {
+      "name": "Riddle of the Corpse",
+      "effect": "Forces an enemy to skip their next action if they fail a knowledge check."
+    },
+    "synergy_tags": [
+      "undead",
+      "knowledge"
+    ]
+  },
+  {
+    "id": "simurgh",
+    "name": "Simurgh",
+    "culture": "Persian",
+    "region": "south-asia-middle-east",
+    "lore": "The Simurgh is a benevolent giant bird of Iranian mythology, rooted in the Avestan Saena bird. In Zoroastrian texts it nests atop the Tree of All Seeds on Mount Alborz, scattering the seeds of all plants. In Ferdowsi’s Shahnameh, the Simurgh raises the abandoned white-haired infant Zal and later heals the hero Rustam and his horse. Ancient beyond measure, it is said to have witnessed the destruction of the world three times and possesses the knowledge of all ages. Depicted as an immense peacock-like bird, sometimes with canine or leonine features in earlier art, the Simurgh symbolizes healing, wisdom, and the union of earth and sky.",
+    "role": "support",
+    "cost": 4,
+    "stats": {
+      "hp": 150,
+      "attack": 50,
+      "speed": 75
+    },
+    "ability": {
+      "name": "Feather of Healing",
+      "effect": "Restores a significant amount of health to the most wounded ally and cleanses a negative effect."
+    },
+    "synergy_tags": [
+      "avian",
+      "healer"
+    ]
+  },
+  {
+    "id": "roc",
+    "name": "Roc",
+    "culture": "Arabian and Persian",
+    "region": "south-asia-middle-east",
+    "lore": "The Roc, or Rukh, is a legendary giant bird of prey from Arabian and Persian folklore, popularized in the tales of Sinbad the Sailor in One Thousand and One Nights. Enormous enough to carry off elephants in its talons and darken the sky with its wings, the Roc nests on remote islands of the Indian Ocean. Sailors’ accounts and medieval travel literature, including those of Marco Polo, describe its immense size and strength. The name derives from Persian rukh. While sometimes identified with or related to the Simurgh, the Roc is primarily known for its predatory power and as a wonder of the edges of the known world.",
+    "role": "striker",
+    "cost": 5,
+    "stats": {
+      "hp": 180,
+      "attack": 100,
+      "speed": 65
+    },
+    "ability": {
+      "name": "Elephant Drop",
+      "effect": "Snatches an enemy and drops them for massive damage, ignoring armor."
+    },
+    "synergy_tags": [
+      "avian",
+      "colossal"
+    ]
+  },
+  {
+    "id": "lamassu",
+    "name": "Lamassu",
+    "culture": "Mesopotamian",
+    "region": "south-asia-middle-east",
+    "lore": "The Lamassu is a protective hybrid spirit of ancient Mesopotamia, famously depicted as a colossal winged bull or lion with a human head and beard, crowned with horns. These monumental sculptures guarded the gates of Assyrian palaces and cities from the 9th to 7th centuries BCE, combining the strength of the bull, the freedom of the eagle’s wings, and the intelligence of the human face. In earlier Sumerian tradition, the related lama was a benevolent female guardian goddess. Lamassu figures often appear in pairs and served both structural and apotropaic purposes, warding off evil and proclaiming royal authority. They remain among the most iconic symbols of Mesopotamian protective art.",
+    "role": "tank",
+    "cost": 4,
+    "stats": {
+      "hp": 220,
+      "attack": 60,
+      "speed": 50
+    },
+    "ability": {
+      "name": "Gateward Stance",
+      "effect": "Becomes immovable, reflecting a portion of damage to attackers and shielding the backline."
+    },
+    "synergy_tags": [
+      "guardian",
+      "hybrid"
+    ]
+  },
+  {
+    "id": "djinn",
+    "name": "Djinn",
+    "culture": "Arabian and Islamic",
+    "region": "south-asia-middle-east",
+    "lore": "Djinn are a class of intelligent, free-willed beings in Islamic tradition and Arabian folklore, created from smokeless fire before humankind. The Qur’an affirms their existence, their capacity for belief or disbelief, and their accountability before God. They are generally invisible, capable of shapeshifting, and inhabit a parallel world. While some are righteous and some malevolent, the tradition emphasizes that they are not inherently evil. King Solomon was granted unique authority over them. Popular tales, such as those of the fisherman and the jar, illustrate both their power and the wisdom required to deal with them. Djinn form a third order of creation alongside humans and angels.",
+    "role": "trickster",
+    "cost": 3,
+    "stats": {
+      "hp": 110,
+      "attack": 65,
+      "speed": 90
+    },
+    "ability": {
+      "name": "Smokeless Form",
+      "effect": "Becomes ethereal, dodging the next attack and then striking from an unexpected angle."
+    },
+    "synergy_tags": [
+      "fire-spirit",
+      "shape-shifter"
+    ]
+  },
+  {
+    "id": "manticore",
+    "name": "Manticore",
+    "culture": "Persian",
+    "region": "south-asia-middle-east",
+    "lore": "The Manticore is a legendary man-eating beast whose name derives from the Old Persian martichora, meaning “man-eater.” Described by the Greek physician Ctesias in the 5th century BCE based on Persian accounts, it has the body of a lion, a human-like face, and a scorpion tail that can shoot venomous spines. It is said to possess three rows of teeth and to leave no remains of its prey. Though the creature was reported as originating in India and presented at the Persian court, its literary transmission is primarily Greek and later medieval European. The Manticore embodies ferocity and the dangers of distant lands in classical natural history.",
+    "role": "striker",
+    "cost": 4,
+    "stats": {
+      "hp": 160,
+      "attack": 90,
+      "speed": 70
+    },
+    "ability": {
+      "name": "Spine Volley",
+      "effect": "Launches poisonous spines that damage and poison multiple enemies in a cone."
+    },
+    "synergy_tags": [
+      "hybrid",
+      "predator"
+    ]
+  },
+  {
+    "id": "shedu",
+    "name": "Shedu",
+    "culture": "Mesopotamian",
+    "region": "south-asia-middle-east",
+    "lore": "The Shedu is a protective spirit in Mesopotamian tradition, often regarded as the male counterpart to the Lamassu. Depicted as a winged bull or lion with a bearded human head and horned crown, the Shedu guarded households, palaces, and thresholds against evil forces, disease, and hostile spirits. In Akkadian sources it appears as a benevolent genie or personal protective deity, sometimes invoked through figurines or inscribed tablets placed beneath doorways. Like the Lamassu, it combines human intelligence, bovine strength, and avian freedom. The cult of Shedu and Lamassu was widespread from Sumerian times through the Neo-Assyrian period, reflecting the importance of apotropaic guardians in daily and royal life.",
+    "role": "tank",
+    "cost": 3,
+    "stats": {
+      "hp": 190,
+      "attack": 55,
+      "speed": 55
+    },
+    "ability": {
+      "name": "Household Ward",
+      "effect": "Places a protective aura that reduces damage taken by the team for two turns."
+    },
+    "synergy_tags": [
+      "guardian",
+      "celestial"
+    ]
+  }
+]
