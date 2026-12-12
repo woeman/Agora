@@ -10,7 +10,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {flameIt, flameTick} from '../bestiary/js/flames.js';
 
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const YAW = {fafnir: .8}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
+const YAW = {fafnir: .8, apep: .34}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
 const NAME = id => id === 'whitediv' ? 'White Div' : id.charAt(0).toUpperCase() + id.slice(1);
 const HT = 1.25, BASE = .15; // the creature's height and the podium's top, in the title's world units (a philosopher is 1.2 tall)
 const cv = document.getElementById('tbst');
@@ -32,7 +32,7 @@ function setup() {
 function load(id) {
   return got[id] ||= new Promise(ok => loader.load('bestiary/models/' + id + '.glb', gl => {
     const wrap = new THREE.Group(), root = gl.scene; wrap.add(root); root.rotation.y = YAW[id] || 0; flameIt(id, root);
-    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT / Math.max(sz.y, sz.x * .55, sz.z * .55);
+    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT * (id === 'apep' ? .8 : 1) / Math.max(sz.y, sz.x * .55, sz.z * .55);
     root.scale.setScalar(s); b.setFromObject(root); const c = b.getCenter(new THREE.Vector3()); root.position.set(-c.x, BASE - b.min.y, -c.z);
     const holder = new THREE.Group(); holder.add(wrap);
     const mixer = new THREE.AnimationMixer(root), by = Object.fromEntries(gl.animations.map(a => [a.name, a]));

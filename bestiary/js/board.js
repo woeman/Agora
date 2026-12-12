@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
-import {genericCast, rockCast, ifritCast, fireShot, gust} from './specials.js';
+import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -18,6 +18,8 @@ import {buildArena, arenaTexture} from './arena.js';
 const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['banshee', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
+const MODEL_SCALE = {apep: .8}; // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_YAW = {apep: .34}; // Apep's head sat turned to one side of the body; this squares her face to the front, so she faces her foe dead on (Will, Dec 13)
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
@@ -96,9 +98,30 @@ function skinClone(src) {
   return c;
 }
 // a rigged model's clips (the Kraken's Blender rig: idle, attack, hit, death): idle loops on its own timing, the rest play once and ease back to idle
+// Apep's venom foam, deep at the back of his jaws behind the fangs (Will, Dec 13): a little cluster of vivid green bubbles
+// that swell and pop on the mouth bone, with a faint glow; it boils up just before he spits. Cheap: a dozen tiny spheres.
+const FROTH_GEO = new THREE.SphereGeometry(1, 8, 6), FROTH_COLS = [0x39ff14, 0x5cff1e, 0x9dff4a, 0x1fd400, 0xc8ff8a];
+function froth(f) {
+  const g = new THREE.Group(), b = [];
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(FROTH_GEO, new THREE.MeshBasicMaterial({color: FROTH_COLS[i % 5], transparent: true, opacity: .95, toneMapped: false}));
+    m.userData = {r: .007 + Math.random() * .011, ph: Math.random(), sp: .7 + Math.random() * .9, p: new THREE.Vector3()};
+    g.add(m); b.push(m);
+  }
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), new THREE.MeshBasicMaterial({color: 0x39ff14, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
+  g.add(halo); f.mouthB.add(g); f.froth = {b, halo, up: 0};
+}
+function frothTick(f, dt) {
+  const F = f.froth, up = F.up > 0 ? Math.sin(Math.min(1, F.up / .5) * Math.PI) : 0; if (F.up > 0) F.up -= dt;
+  for (const m of F.b) { const u = m.userData; u.ph += dt * u.sp * (1 + 2.5 * up);
+    if (u.ph >= 1) { u.ph -= 1; u.p.set((Math.random() - .5) * .05, (Math.random() - .5) * .03, (Math.random() - .5) * .04); }
+    const life = u.ph, s = u.r * (1 + 1.2 * up) * Math.sin(Math.min(1, life / .85) * Math.PI * .5) * (life > .85 ? 1 - (life - .85) / .15 : 1);
+    m.position.copy(u.p).multiplyScalar(1 + up); m.position.y += life * .012; m.scale.setScalar(Math.max(.0001, s)); }
+  F.halo.material.opacity = .22 + .08 * Math.sin(performance.now() * .004) + .35 * up; F.halo.scale.setScalar(1 + .6 * up);
+}
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
-  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null;
+  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; if (f.mouthB) froth(f);
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
@@ -106,14 +129,17 @@ function clipSet(f, root, clips) {
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
   f.mixer.addEventListener('finished', e => { if (f.dead) return; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
 }
+const attacking = f => ['attack', 'attack2', 'attack3', 'attack4'].some(k => f.acts?.[k]?.isRunning());
+// White Div has four club swings (Will, Dec 13); any creature with more than one attack clip picks one at random
+const atkClip = f => { const all = ['attack', 'attack2', 'attack3', 'attack4'].filter(n => f.acts?.[n]); return all.length ? all[Math.floor(Math.random() * all.length)] : 'attack'; };
 function playClip(f, n) {
-  const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || (n === 'hit' && f.acts.attack?.isRunning())) return;
+  const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || (n === 'hit' && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   a.reset().setEffectiveWeight(1).fadeIn(.08).play(); f.walking = false;
 }
 // while a rigged creature travels between cells it crawls (the Kraken's tentacles roll it along), and settles back to idle when it stops
 function walkClip(f) {
-  if (!f.acts?.walk || f.dead || ['attack', 'hit', 'death'].some(k => f.acts[k]?.isRunning())) return;
+  if (!f.acts?.walk || f.dead || attacking(f) || ['hit', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
   const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
   const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
@@ -341,8 +367,8 @@ export class Board {
     if (!m) {
       m = this.models[id] = {state: 'loading', wait: []};
       this.loader.load('models/' + id + '.glb', gl => {
-        const sc = gl.scene; const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-        const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+        const sc = gl.scene; sc.rotation.y = MODEL_YAW[id] || 0; sc.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+        const k = 1.15 * (MODEL_SCALE[id] || 1) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
     }
@@ -373,9 +399,9 @@ export class Board {
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; setTimeout(() => { if (this.figs.has(f.key)) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        playClip(a, 'attack');
+        playClip(a, atkClip(a)); a.faceT = .5; // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
-        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') gust(this, a, b, false); else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
+        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') { a.lunge = a.lungeT = 1.3; a.lungeK = .22; setTimeout(() => { if (this.figs.has(a.key) && this.figs.has(b.key)) gust(this, a, b, false); }, this.still ? 0 : 520); } else if (a.cid === 'apep') { if (a.froth) a.froth.up = .5; venomSpit(this, a, b); } else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
       else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, 'hit'); this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
@@ -384,7 +410,7 @@ export class Board {
         let lag = 0;
         if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
-        else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); lag = gust(this, f, e.main, true); }
+        else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
         else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
@@ -507,7 +533,7 @@ export class Board {
       if (u && this.battle && !f.dead) { const tf = u.target && u.target.alive && this.figs.get('b' + u.target.uid);
         const mv = f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
         const want = mv ? Math.atan2(f.to.x - f.g.position.x, f.to.z - f.g.position.z) : tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
-        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); f.yaw += d * Math.min(1, dt * (this.still ? 30 : 7)); f.g.rotation.y = f.yaw; }
+        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
       f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
@@ -532,6 +558,7 @@ export class Board {
         f.body.rotation.x += -.3 * k; f.body.position.y += .1 * Math.max(0, k); }
       if (f.scream > 0) { // the Banshee tips her head back and lifts as she screams, then settles
         f.scream -= dt; const k = Math.sin(sm(1 - Math.max(0, f.scream) / .7) * Math.PI); f.body.rotation.x -= .2 * k; f.body.position.y += .08 * k; }
+      if (f.froth) frothTick(f, dt);
       // a champion that can't get at a foe (waiting its turn, or blocked in) taunts now and then (Will, Dec 13): the rigged beasts
       // have their own gesture, the rest hop and shake
       if (u && this.battle && !f.dead && !this.still && u.alive) {

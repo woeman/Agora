@@ -150,10 +150,9 @@ function sbDraw() {
   const keys = Object.keys(n).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]);
   $('#syn').innerHTML = keys.length ? keys.map(k => { const T = TRAITS[k], t = tierOf(k, n[k]); return `<button type="button" class="sy ${t ? 'on' : ''}" data-k="${k}" style="--c:${T.col}" title="${esc(T.txt.join(' · '))}"><b>${n[k]}</b>${esc(T.name)}<small>${T.th.join(' · ')}</small></button>`; }).join('') : '<span class="empty">Your side’s synergies show here.</span>';
   $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
-  // in the sandbox the selection's bar floats over the board's foot instead of joining the column, so picking a champion
-  // never pushes the page about (Will, Dec 13)
-  const sb = $('#selbar'); sb.hidden = !sel || !plan; sb.classList.add('float');
-  if (!sb.hidden) requestAnimationFrame(() => { const r = board.cv.getBoundingClientRect(); sb.style.left = (r.left + r.width / 2) + 'px'; sb.style.top = Math.max(r.top + 8, r.bottom - sb.offsetHeight - 14) + 'px'; });
+  // the selection's bar sits in a fixed spot at the board's lower right corner, away from the champion, instead of joining the
+  // column, so picking a champion never pushes the page about (Will, Dec 13)
+  const sb = $('#selbar'); if (sb.parentNode !== document.body) document.body.appendChild(sb); sb.hidden = !sel || !plan; sb.classList.add('float'); // out of the dock: on a wide screen the dock is shifted with a transform, which would carry a fixed bar off-screen
   if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, 1, []), mine = S.sb.A.some(b => b.u === sel);
     $('#selN').innerHTML = `${esc(d.name)} <small>${mine ? 'your side' : 'their side'} · HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>`;
     $('#bSell').textContent = 'Remove'; $('#bInfo').hidden = !!d.philo; }
@@ -522,10 +521,9 @@ function draw() {
   $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
   // selection
   const sel = S.sel && S.sel.u;
-  // in the sandbox the selection's bar floats over the board's foot instead of joining the column, so picking a champion
-  // never pushes the page about (Will, Dec 13)
-  const sb = $('#selbar'); sb.hidden = !sel || !plan; sb.classList.add('float');
-  if (!sb.hidden) requestAnimationFrame(() => { const r = board.cv.getBoundingClientRect(); sb.style.left = (r.left + r.width / 2) + 'px'; sb.style.top = Math.max(r.top + 8, r.bottom - sb.offsetHeight - 14) + 'px'; });
+  // the selection's bar sits in a fixed spot at the board's lower right corner, away from the champion, instead of joining the
+  // column, so picking a champion never pushes the page about (Will, Dec 13)
+  const sb = $('#selbar'); if (sb.parentNode !== document.body) document.body.appendChild(sb); sb.hidden = !sel || !plan; sb.classList.add('float'); // out of the dock: on a wide screen the dock is shifted with a transform, which would carry a fixed bar off-screen
   if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, sel.star, sel.items);
     $('#selN').innerHTML = `${esc(d.name)} ${'★'.repeat(sel.star)} <small>HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>${(sel.items || []).map(id => `<span class="si" title="${esc(itemName(id) + ': ' + itemStats(id))}">${itemIcon(id)}</span>`).join('')}`;
     $('#bSell').textContent = 'Sell · ' + sellValue(sel); $('#bInfo').hidden = false; }

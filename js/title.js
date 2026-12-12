@@ -94,7 +94,7 @@ function titleGL(fade) {
   for (const u of TS.pair.u) {
     const beast = u.side === 0 && globalThis.titleBeast && globalThis.titleBeast.on; // the creature is drawn by js/title-beasts.js; only its podium here
     const sk = beast ? null : typeof skModel === 'function' ? skModel(u.id) : null, f = sk || beast ? null : fig(u.id); if (!f && !sk && !beast) { out.push([TS.feet[u.side][0], TS.feet[u.side][1] - TS.figH * .62]); continue; }
-    const ht = (sk ? SK_H : f.top * f.scale * FIG_SCALE) + .15, D = ht * tf / 2 / (TS.figH / TS.H), el = .1, tgt = [0, ht * .5, 0], eye = [0, tgt[1] + Math.sin(el) * D, Math.cos(el) * D];
+    const ht = beast ? 1.4 : (sk ? SK_H : f.top * f.scale * FIG_SCALE) + .15, D = ht * tf / 2 / (TS.figH / TS.H), el = .1, tgt = [0, ht * .5, 0], eye = [0, tgt[1] + Math.sin(el) * D, Math.cos(el) * D];
     const n = .2, fa = 60, P = new Float32Array([tf / asp, 0, 0, 0, 0, tf, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
     const z = vnorm(vsub(eye, tgt)), x = vnorm(vcross([0, 1, 0], z)), y = vcross(z, x), V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1]);
     // shift the picture in clip space so this figure's feet land on its spot on the platform

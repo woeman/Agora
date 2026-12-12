@@ -53,6 +53,8 @@ for k in range(b0, 0, -1):   # toward the tail tip
 par = root; NECK = []
 for k in range(b0, N):        # toward the head
     n = 'head' if k == N - 1 else f'body_{k - b0 + 1:02d}'; par = bone(n, P[k], P[k + 1], par); seg[k] = n; NECK.append(n)
+# a weightless marker inside the open jaws, behind the fangs: the game hangs the venom froth on it and spits from it (Will, Dec 13)
+_d = (P[N] - P[N - 1]); _d.z = 0; _d.normalize(); _m = P[N] - _d * .09; _m.z -= .05; bone('mouth', _m, _m + _d * .04, arm.edit_bones['head'])  # deep at the back of the jaws, behind the fangs
 bpy.ops.object.mode_set(mode='OBJECT')
 ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
 bpy.ops.object.parent_set(type='ARMATURE_NAME')
