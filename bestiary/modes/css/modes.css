@@ -1,0 +1,55 @@
+/* AGORA · BESTIARY MODES — shared look for the sketch modes: the Bestiary's lamp-black and gold leaf,
+   Cinzel for inscriptions, Cormorant Garamond for prose. */
+:root{color-scheme:dark;--ink:#efe6d6;--dim:#a99f90;--gold:#e2b766;--gold2:#f6dca0;--line:rgba(226,190,120,.3);--you:#4fc3ff;--them:#ff4d5e;
+  --pan:linear-gradient(180deg,rgba(22,17,26,.94),rgba(12,10,16,.9));--c1:#9a9a9a;--c2:#5fbf7a;--c3:#4f9fff;--c4:#c06bff;--c5:#f0c050}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#07060a;color:var(--ink);font:16px/1.4 'Cormorant Garamond',Georgia,serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+a{color:var(--gold2)}kbd{font:600 10px 'Cinzel',serif;opacity:.55;margin-left:4px}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,240,210,.07)}
+.btn{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:4px;padding:7px 11px;font:600 12px 'Cinzel',serif;min-height:36px}
+.btn:hover:not(:disabled){background:rgba(226,183,102,.14)}
+.pri{background:linear-gradient(180deg,#e2b766,#b98a4a)!important;color:#1a120a!important;border-color:#f6dca0!important;font-weight:900!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ov{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));background:linear-gradient(180deg,rgba(7,6,10,.95),rgba(7,6,10,.6));border-bottom:1px solid var(--line)}
+.back{font:600 13px 'Cinzel',serif;text-decoration:none;color:var(--dim);white-space:nowrap}
+.brand{display:flex;flex-direction:column;line-height:1.05}.brand b{font:900 16px 'Cinzel',serif;color:var(--gold2)}.brand small{font:italic 500 13px 'Cormorant Garamond',serif;color:var(--dim)}
+.stats{flex:1;display:flex;justify-content:flex-end;gap:12px;font:600 12px 'Cinzel',serif;color:var(--dim);white-space:nowrap}.stats b{font-size:15px;color:var(--gold2)}
+/* tags over units */
+.tag{position:absolute;left:0;top:0;width:46px;margin-left:-23px;margin-top:-14px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tag .nm{font:700 9px 'Cinzel',serif;color:var(--gold2);text-shadow:0 1px 2px #000;white-space:nowrap}
+.tag .hp,.tag .mp{width:100%;height:5px;background:rgba(0,0,0,.7);border-radius:2px;overflow:hidden}.tag .mp{height:3px}
+.tag .hp i,.tag .mp i{display:block;height:100%;width:100%}
+.tag.you .hp i{background:linear-gradient(90deg,#3fb0f0,#8fe0ff)}.tag.them .hp i{background:linear-gradient(90deg,#e83a4e,#ff8a96)}
+.tag.wild .hp i{background:linear-gradient(90deg,#c8a050,#f0d48a)}.tag.ward .hp i{background:linear-gradient(90deg,#d7c27a,#fff0b8)}
+.tag .mp i{background:#c9a6ff}.tag.nomp .mp{display:none}.tag.small{width:30px;margin-left:-15px}.tag.big{width:70px;margin-left:-35px}
+.num{position:absolute;left:0;top:0;font:700 14px 'Cinzel',serif;color:#ffd0c8;text-shadow:0 1px 3px #000;white-space:nowrap}
+.num.ab{color:#ffb06a;font-size:16px}.num.po{color:#8fe08a;font-size:12px}.num.he{color:#8fffb0}.num.mi{color:#ccc;font-style:italic;font-size:12px}
+.num.cast{font:italic 600 15px 'Cormorant Garamond',serif;color:var(--gold2);margin-left:-40px}.num.gold{color:var(--gold2);font-size:12px}
+/* modals and banners */
+.modal{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:14px;background:rgba(5,4,8,.72);backdrop-filter:blur(4px)}
+.modal.show{display:grid}
+.box{position:relative;width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;padding:18px;-webkit-user-select:text;user-select:text}
+.box.wide{width:min(860px,100%)}
+.box h1{margin:0 0 6px;font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center}
+.box h2{margin:0 0 8px;font:700 21px 'Cinzel',serif;color:var(--gold2)}.box h3{margin:12px 0 4px;font:700 14px 'Cinzel',serif;color:var(--gold)}
+.lede{font-size:17px;text-align:center;color:#d8cdb8;margin:0 0 12px}.fine{text-align:center;font-size:14px;margin:12px 0 0;color:var(--dim)}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none;opacity:0;width:min(520px,92vw)}
+#banner.show{animation:ban 2.8s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-40%)}12%,75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-55%)}}
+#banT{font:900 28px 'Cinzel',serif;color:var(--gold2);text-shadow:0 0 22px rgba(226,183,102,.5),0 2px 6px #000}
+#banP{font:italic 600 17px 'Cormorant Garamond',serif;text-shadow:0 1px 4px #000}
+#toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);z-index:25;max-width:min(560px,92vw);padding:7px 12px;background:rgba(12,10,16,.95);border:1px solid var(--line);border-radius:5px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+/* joystick */
+.js-zone{position:fixed;z-index:9;touch-action:none}
+.js-base{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px solid rgba(246,220,160,.35);background:radial-gradient(circle,rgba(226,183,102,.12),rgba(10,8,14,.35));opacity:.45;left:50%;top:60%;transition:opacity .15s}
+.js-base.on{opacity:1}
+.js-knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f6dca0,#b98a4a);box-shadow:0 2px 8px rgba(0,0,0,.6)}
+/* creature card art (same gradient trick as the Bestiary) */
+.art{display:block;position:relative;background:radial-gradient(circle at 50% 38%,var(--b) 0,var(--a) 45%,#0b090d 100%);overflow:hidden}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+.chip{font:600 9px 'Cinzel',serif;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:2px;padding:0 3px;white-space:nowrap}
