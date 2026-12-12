@@ -104,11 +104,11 @@ def idle(t):
     q['head'] = wq(pb['head'], Y, -.02 * math.sin(w + .8))
     for k, n in enumerate(FREE):
         for i, b in enumerate(chain(n)):
-            a = .14 * RAMP[i] * math.sin(w + k * 1.7 - i * .7); l = .08 * RAMP[i] * math.sin(2 * w + k)
+            a = .28 * RAMP[i] * math.sin(w + k * 1.7 - i * .7); l = .16 * RAMP[i] * math.sin(2 * w + k)  # Will wants plenty of tentacle movement
             q[b.name] = comb(wq(b, Y, side(n) * a), wq(b, lash_axis(n), l))
     for k, n in enumerate(HANG):
         for i, b in enumerate(chain(n)):
-            if i < 2: q[b.name] = wq(b, Y, side(n) * .025 * math.sin(w + k * 2.1 - i * .6))
+            q[b.name] = comb(wq(b, Y, side(n) * .08 * math.sin(w + k * 2.1 - i * .6)), wq(b, lash_axis(n), .06 * math.sin(2 * w + k - i * .5)))
     return q
 def attack(t):  # coil back, then the upper arms whip forward and recover
     k = -.35 * ease(t / .3) if t < .3 else (-.35 + 1.35 * ease((t - .3) / .2) if t < .5 else 1 - ease((t - .5) / .5)); q = {}

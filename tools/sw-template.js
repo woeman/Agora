@@ -13,7 +13,9 @@ const VERSION = '__VERSION__';
 const FILES = __FILES__; // {path: hash}
 const CACHE = 'agora-' + VERSION;
 const BASE = new URL('./', self.location).href;
-const key = p => BASE + p + '?v=' + FILES[p];
+// The lazy files' key carries a round number: round 2 drops any model that an earlier worker stored from a stale browser copy
+// (it took the file through the HTTP cache, so a just-published model could be kept under its new hash with the old contents).
+const key = p => BASE + p + '?v=' + FILES[p] + (LAZY.test(p) ? '&r=2' : '');
 // the 3D champions (about 35 MB) are not downloaded at install: each is cached the first time it is drawn, and kept across updates
 const LAZY = /^(art\/m\/|art\/bestiary\/|bestiary\/(models|art|music)\/)/; // the Bestiary's models, card art and music too
 
@@ -60,7 +62,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const hit = await caches.match(key(p));
     if (hit) return hit;
-    const r = await fetch(req);
+    const r = await fetch(BASE + p, {cache: 'no-cache'}); // ask the server, never a stale browser copy, before keeping it
     if (r.ok) { const c = await caches.open(CACHE); c.put(key(p), r.clone()); }
     return r;
   })());
