@@ -1,1 +1,266 @@
-PLACEHOLDER_TO_BE_REPLACED
+[
+  {
+    "id": "kitsune",
+    "name": "Kitsune",
+    "culture": "Japanese",
+    "region": "east-asia",
+    "lore": "Kitsune are the fox spirits of Japanese folklore, renowned for their intelligence, longevity, and ability to shapeshift into human form, most often beautiful women. As they age over centuries, they grow additional tails up to nine, each marking greater power and wisdom. Benevolent zenko serve as messengers of the Shinto deity Inari, guarding rice fields and bringing prosperity, while wild yako engage in pranks, illusions, or possession. They produce ethereal foxfire and may possess a hoshi no tama jewel containing their soul. Legends such as the fox wife Kuzunoha and the courtly Tamamo-no-Mae highlight their complex roles as both protectors and deceivers in Japanese yokai tradition.",
+    "role": "trickster",
+    "cost": 3,
+    "stats": {
+      "hp": 450,
+      "attack": 55,
+      "speed": 85
+    },
+    "ability": {
+      "name": "Foxfire Illusion",
+      "effect": "Confuses the enemy team, reducing their accuracy for one round."
+    },
+    "synergy_tags": [
+      "shapeshifter",
+      "yokai"
+    ]
+  },
+  {
+    "id": "qilin",
+    "name": "Qilin",
+    "culture": "Chinese",
+    "region": "east-asia",
+    "lore": "The Qilin is a benevolent mythical creature in Chinese folklore, often called the Chinese unicorn, though it typically features one or two horns, a deer-like body, ox tail, and scales. As one of the Four Auspicious Beasts alongside the dragon, phoenix, and tortoise, its rare appearance heralds the birth or death of a sage or the reign of a virtuous ruler. Gentle by nature, it walks without harming grass or insects and punishes only the wicked. Associated with Confucius, a Qilin allegedly appeared before his birth bearing a prophetic jade tablet. Depicted in art since ancient times, the Qilin symbolizes prosperity, peace, and heavenly approval across East Asia, with variants known as Kirin in Japan.",
+    "role": "support",
+    "cost": 4,
+    "stats": {
+      "hp": 600,
+      "attack": 40,
+      "speed": 60
+    },
+    "ability": {
+      "name": "Auspicious Blessing",
+      "effect": "Heals all allies and grants them a temporary attack boost."
+    },
+    "synergy_tags": [
+      "auspicious",
+      "celestial"
+    ]
+  },
+  {
+    "id": "chinese_dragon",
+    "name": "Chinese Dragon",
+    "culture": "Chinese",
+    "region": "east-asia",
+    "lore": "Chinese dragons, or long, are powerful serpentine creatures central to Chinese mythology, symbolizing strength, good fortune, and control over water and weather. Unlike Western dragons, they are benevolent, bringing rain essential for agriculture and associated with emperors as symbols of imperial power. They possess horns, whiskers, scales, and clawed limbs, capable of flight and shape-shifting. Ancient texts describe them as rulers of rivers, seas, and storms, with the Yellow Emperor and other figures linked to dragon lineages. Worshipped in festivals and temples, Chinese dragons represent yang energy, prosperity, and cosmic order, appearing in art, architecture, and the Chinese zodiac as a potent emblem of Chinese culture for millennia.",
+    "role": "tank",
+    "cost": 5,
+    "stats": {
+      "hp": 1200,
+      "attack": 70,
+      "speed": 50
+    },
+    "ability": {
+      "name": "Storm Command",
+      "effect": "Summons rain that damages all enemies and shields allies."
+    },
+    "synergy_tags": [
+      "celestial",
+      "imperial"
+    ]
+  },
+  {
+    "id": "fenghuang",
+    "name": "Fenghuang",
+    "culture": "Chinese",
+    "region": "east-asia",
+    "lore": "The Fenghuang, or Chinese phoenix, is a majestic mythical bird in Chinese mythology, symbolizing virtue, grace, and harmony. Composed of the male feng and female huang, it features colorful plumage incorporating elements of various birds, often with a peacock-like tail. As one of the Four Auspicious Beasts, its appearance signifies the arrival of a sage ruler or a period of peace and prosperity. Unlike the Western phoenix, it does not die and rebirth from ashes but represents the union of yin and yang and imperial empresses. Depicted in ancient texts and imperial art, the Fenghuang embodies moral excellence, cosmic balance, and auspicious omens throughout Chinese history.",
+    "role": "support",
+    "cost": 4,
+    "stats": {
+      "hp": 550,
+      "attack": 45,
+      "speed": 70
+    },
+    "ability": {
+      "name": "Harmony Song",
+      "effect": "Restores health to allies and removes debuffs from the team."
+    },
+    "synergy_tags": [
+      "auspicious",
+      "avian"
+    ]
+  },
+  {
+    "id": "tengu",
+    "name": "Tengu",
+    "culture": "Japanese",
+    "region": "east-asia",
+    "lore": "Tengu are legendary bird-like yokai in Japanese folklore, often depicted with long noses or beaks, red faces, and wings, residing in mountains and forests. Originally malevolent demons associated with war and disruption, they evolved into more complex figures, sometimes as protectors or teachers of martial arts to worthy humans. Known for their pride, shapeshifting, and supernatural powers including flight and wind control, tengu are skilled swordsmen and can create illusions. Famous in legends like those of Minamoto no Yoshitsune, they blend Shinto and Buddhist elements, serving as both tricksters and guardians of the wild in Japanese mythology.",
+    "role": "striker",
+    "cost": 3,
+    "stats": {
+      "hp": 500,
+      "attack": 75,
+      "speed": 80
+    },
+    "ability": {
+      "name": "Mountain Wind",
+      "effect": "Dashes to the weakest enemy and deals high physical damage."
+    },
+    "synergy_tags": [
+      "yokai",
+      "martial"
+    ]
+  },
+  {
+    "id": "oni",
+    "name": "Oni",
+    "culture": "Japanese",
+    "region": "east-asia",
+    "lore": "Oni are fearsome demons in Japanese folklore, typically portrayed as hulking humanoids with horns, wild hair, fangs, and tiger-striped skin, wielding iron clubs. Originating from Chinese influences and Buddhist hells, they represent evil spirits, punishment, and natural disasters. During Setsubun festivals, people throw beans to drive them away, while some legends feature oni as protectors or converted figures. Associated with the underworld and mountain dwelling, oni embody brute strength and chaos, appearing in countless tales, Noh plays, and art as symbols of both terror and cultural exorcism rituals in Japan.",
+    "role": "tank",
+    "cost": 3,
+    "stats": {
+      "hp": 900,
+      "attack": 65,
+      "speed": 40
+    },
+    "ability": {
+      "name": "Iron Club Smash",
+      "effect": "Stuns the target and deals heavy damage based on max HP."
+    },
+    "synergy_tags": [
+      "demon",
+      "yokai"
+    ]
+  },
+  {
+    "id": "kappa",
+    "name": "Kappa",
+    "culture": "Japanese",
+    "region": "east-asia",
+    "lore": "Kappa are amphibious yokai in Japanese folklore, resembling humanoid turtles or frogs with a dish-like depression on their heads filled with water that grants their strength. Living in rivers and ponds, they are known for pranks, pulling people underwater, and a fondness for cucumbers. Polite and honor-bound if their water is spilled, they can be defeated by bowing, causing them to spill their head water. Kappa possess medical knowledge and strength, appearing in legends as both dangerous tricksters and sometimes helpful beings, deeply embedded in Japanese rural traditions and modern popular culture.",
+    "role": "trickster",
+    "cost": 2,
+    "stats": {
+      "hp": 350,
+      "attack": 45,
+      "speed": 70
+    },
+    "ability": {
+      "name": "Cucumber Lure",
+      "effect": "Pulls an enemy forward and reduces their speed."
+    },
+    "synergy_tags": [
+      "yokai",
+      "aquatic"
+    ]
+  },
+  {
+    "id": "baku",
+    "name": "Baku",
+    "culture": "Japanese",
+    "region": "east-asia",
+    "lore": "The Baku is a dream-eating creature in Japanese folklore, originating from Chinese mythology as a tapir-like beast with a trunk, elephant ears, tiger body, and ox tail. Believed to devour nightmares, people invoke the Baku by saying 'Baku-san, come eat my dream' to ward off bad dreams and promote restful sleep. Gentle and protective, it is associated with good fortune and is depicted in art and amulets. In some traditions, it can also consume positive dreams if not careful, but primarily serves as a benevolent guardian against nocturnal terrors in Japanese cultural beliefs.",
+    "role": "support",
+    "cost": 2,
+    "stats": {
+      "hp": 480,
+      "attack": 30,
+      "speed": 55
+    },
+    "ability": {
+      "name": "Dream Devour",
+      "effect": "Removes a negative effect from an ally and heals them."
+    },
+    "synergy_tags": [
+      "dream",
+      "protective"
+    ]
+  },
+  {
+    "id": "jiangshi",
+    "name": "Jiangshi",
+    "culture": "Chinese",
+    "region": "east-asia",
+    "lore": "Jiangshi, or Chinese hopping vampires, are reanimated corpses in Chinese folklore that hop due to rigor mortis, with stiff arms outstretched, wearing Qing dynasty official robes. Created through improper burial, possession, or Taoist magic gone wrong, they drain the life force or qi of the living. Vulnerable to mirrors, sticky rice, and peach wood, they are often controlled by Taoist priests. Popularized in Hong Kong films, jiangshi embody fears of the undead and improper death rites, serving as both horror figures and subjects of exorcism tales in Chinese mythology and popular culture.",
+    "role": "tank",
+    "cost": 2,
+    "stats": {
+      "hp": 700,
+      "attack": 50,
+      "speed": 30
+    },
+    "ability": {
+      "name": "Qi Drain",
+      "effect": "Steals health from the target and reduces their attack."
+    },
+    "synergy_tags": [
+      "undead",
+      "hopping"
+    ]
+  },
+  {
+    "id": "jiutou_niao",
+    "name": "Jiutou Niao",
+    "culture": "Chinese",
+    "region": "east-asia",
+    "lore": "The Jiutou Niao, or nine-headed bird, is a malevolent creature in Chinese folklore, originally a sacred nine-headed phoenix worshipped by the Chu people as recorded in the Shan Hai Jing. Demonized due to political conflicts with the Zhou dynasty, it lost one head to a celestial dog or archer, leaving a bleeding stump that drips blood bringing misfortune. Known as the Ghost Cart for its vehicle-like cries at night, it steals children's souls and marks homes with blood for disaster. Featured in legends and proverbs mocking Hubei people, it represents calamity and is a fearsome omen in Chinese mythology.",
+    "role": "striker",
+    "cost": 3,
+    "stats": {
+      "hp": 420,
+      "attack": 80,
+      "speed": 75
+    },
+    "ability": {
+      "name": "Blood Drip Curse",
+      "effect": "Applies a damage-over-time effect that spreads to nearby enemies."
+    },
+    "synergy_tags": [
+      "avian",
+      "omen"
+    ]
+  },
+  {
+    "id": "haetae",
+    "name": "Haetae",
+    "culture": "Korean",
+    "region": "east-asia",
+    "lore": "The Haetae, or Haechi, is a mythical guardian beast in Korean folklore derived from the Chinese Xiezhi, depicted as a lion-like creature with scales, a single horn, and a bell around its neck. It possesses the ability to distinguish right from wrong, goring or biting the guilty in disputes, symbolizing justice. During the Joseon dynasty, it was associated with the Inspector-General's office and placed as stone statues at Gyeongbokgung Palace to protect against fire, countering the fiery energy of nearby mountains. As Seoul's official symbol, the Haetae represents law, protection, and moral discernment in Korean culture.",
+    "role": "tank",
+    "cost": 3,
+    "stats": {
+      "hp": 850,
+      "attack": 60,
+      "speed": 45
+    },
+    "ability": {
+      "name": "Justice Gore",
+      "effect": "Attacks the enemy with highest attack and reduces their damage output."
+    },
+    "synergy_tags": [
+      "guardian",
+      "justice"
+    ]
+  },
+  {
+    "id": "gumiho",
+    "name": "Gumiho",
+    "culture": "Korean",
+    "region": "east-asia",
+    "lore": "The Gumiho is the Korean nine-tailed fox spirit, a fox that has lived a thousand years, accumulating power to grow nine tails and shapeshift, typically into a beautiful woman. Unlike more dual-natured Chinese huli jing or Japanese kitsune, traditional Korean folklore portrays the Gumiho as predominantly malevolent, seducing men to consume their livers or hearts for sustenance or to become human. Tales like the Fox Sister feature it infiltrating families, and it uses a yeowoo guseul fox bead to absorb vitality. While modern media romanticizes it, classic stories emphasize deception, predation, and the dangers of allure in Korean mythology.",
+    "role": "trickster",
+    "cost": 3,
+    "stats": {
+      "hp": 400,
+      "attack": 60,
+      "speed": 90
+    },
+    "ability": {
+      "name": "Fox Bead Kiss",
+      "effect": "Charms an enemy, forcing it to attack its own allies once."
+    },
+    "synergy_tags": [
+      "shapeshifter",
+      "fox"
+    ]
+  }
+]
