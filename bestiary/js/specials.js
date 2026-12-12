@@ -218,3 +218,50 @@ export function bahamutCast(B, f, tg) {
     burst(B, o.clone().setY(.3), 0xffd36b, 1.2); sparks(B, o.clone().setY(.2), 0xffe7a8, B.still ? 0 : 20, 3, .5); shake(B, .45); });
   return B.still ? 0 : T[0] + .1;
 }
+
+// Tiamat's breath (Will, Dec 13): a light blue bolt of sea water out of her mouth, with a long glowing trail and spray
+const mouthAt = (a, fwd, b) => { const p = new THREE.Vector3(), mb = a.mouthB || a.headB;
+  if (mb) { mb.getWorldPosition(p); if (b) p.addScaledVector(b.g.position.clone().sub(a.g.position).setY(0).normalize(), fwd * (a.size || 1)); } else p.copy(at(a, 1.1)); return p; };
+function bolt(B, from, to, life, cols, r = 1) {
+  const g = new THREE.Group();
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.12 * r, 1.1 * r, 10, 1, true), glow(cols[1], .5)); tail.rotation.x = -Math.PI / 2; tail.position.z = -.55 * r;
+  const tail2 = new THREE.Mesh(new THREE.ConeGeometry(.06 * r, .7 * r, 8, 1, true), glow(cols[0], .75)); tail2.rotation.x = -Math.PI / 2; tail2.position.z = -.35 * r;
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(.08 * r, 10, 8), glow(cols[0])), new THREE.Mesh(new THREE.SphereGeometry(.16 * r, 10, 8), glow(cols[1], .8)), new THREE.Mesh(new THREE.SphereGeometry(.26 * r, 10, 8), glow(cols[2], .3)), tail, tail2);
+  put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q); g.lookAt(to); tail.scale.y = .3 + .7 * Math.min(1, q * 4); tail2.scale.y = tail.scale.y; g.children[1].scale.setScalar(1 + .15 * Math.sin(q * 50)); });
+  return g;
+}
+function spray(B, p, n, col, delay = 0) {   // droplets thrown up and falling back
+  for (let i = 0; i < (B.still ? 0 : n); i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.03 + Math.random() * .03, 6, 4), glow(col, .9)), v = new THREE.Vector3((Math.random() - .5) * 2.4, 1.4 + Math.random() * 1.6, (Math.random() - .5) * 2.4);
+    put(B, d, .6, (x, k) => { d.visible = k > 0; if (k <= 0) return; const tm = k * .6; d.position.set(p.x + v.x * tm, p.y + v.y * tm - 4.5 * tm * tm, p.z + v.z * tm); d.material.opacity = .9 * (1 - k); }, delay); }
+}
+export function tideShot(B, a, b) {
+  const lag = B.still ? 0 : .5;   // let the head rear and come forward first
+  later(B, lag, () => {
+    if (!B.figs.has(a.key) || !B.figs.has(b.key)) return;
+    const from = mouthAt(a, .12, b), to = at(b, .55), life = Math.min(.42, .2 + from.distanceTo(to) * .06);
+    burst(B, from, 0x9fe6ff, .45); bolt(B, from, to, life, [0xf2fdff, 0x7fdcff, 0x2a9de8]);
+    later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x9fe6ff, .75); spray(B, to, 10, 0xbdf0ff); shake(B, .1); });
+  });
+}
+// her special, Primeval Sea: she rises and rears, the light blue torrent pours from her mouth onto the target, and the sea
+// bursts up round it in a flooding ring with a column of water and spray (Will, Dec 13)
+export function tiamatCast(B, f, main, tg) {
+  const T = B.still ? 0 : .78, life = B.still ? .01 : .5;
+  if (!B.still) { const c = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 8), glow(0xbdf0ff, .8)); let p0 = null;
+    put(B, c, T, (x, k) => { if (k <= 0) return; c.position.copy(mouthAt(f, .08, main)); c.scale.setScalar(.4 + 1.6 * k * k); c.material.opacity = .8 * (k < .9 ? 1 : (1 - k) * 10); }); }
+  later(B, T, () => {
+    if (!alive(B, f) || !B.figs.has(main.key)) return;
+    const from = mouthAt(f, .15, main), to = at(main, .4);
+    for (let i = 0; i < 3; i++) bolt(B, from, to, life, [0xf2fdff, 0x7fdcff, 0x2a9de8], 1.6 - i * .3).position.copy(from);
+    later(B, life, () => {
+      const o = main.g.position.clone().setY(.04);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 1, 14, 1, true), glow(0x7fdcff, .55)); col.position.copy(o);
+      put(B, col, .8, (x, k) => { const q = Math.max(0, k), h = 2.2 * Math.sin(Math.min(1, q * 1.6) * Math.PI * .5) * (1 - Math.max(0, q - .6) / .4); col.scale.set(1 + q * .6, Math.max(.01, h), 1 + q * .6); col.position.y = h / 2; col.material.opacity = .55 * (1 - q * .7); });
+      for (let r = 0; r < 2; r++) { const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .95, 40, 1), glow(r ? 0xd8f8ff : 0x2a9de8, .85)); ring.rotation.x = -Math.PI / 2; ring.position.copy(o);
+        put(B, ring, .8, (x, k) => { const q = Math.max(0, k); ring.scale.setScalar(.3 + 2.1 * q); ring.material.opacity = .85 * (1 - q); }, r * .12); }
+      burst(B, o.clone().setY(.4), 0x9fe6ff, 1.3); spray(B, o.clone().setY(.3), 24, 0xbdf0ff); shake(B, .4);
+      tg.filter(v => v && v !== main && B.figs.has(v.key)).forEach(v => { burst(B, at(v, .3), 0x7fdcff, .7, .1); spray(B, at(v, .2), 8, 0xbdf0ff, .1); });
+    });
+  });
+  return B.still ? 0 : T + life;
+}
