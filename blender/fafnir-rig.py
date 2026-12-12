@@ -99,11 +99,14 @@ def pose(fn, name, frames):
     ao.animation_data.action = None
 def tail_wave(q, w, amp, up=0):
     for i, n in enumerate(TAIL): q[n] = comb(wq(n, Z, amp * (.4 + .12 * i) * math.sin(w - i * .7)), wq(n, V, up * (i + 1) / 6))
-def idle(t):   # slow breathing, the neck weaving, the tail swaying
-    w = 2 * math.pi * t; q = {'_lift': Vector((0, .006 * math.sin(w), 0))}
-    q['spine_02'] = wq('spine_02', P, -.045 * math.sin(w))
-    for i, n in enumerate(NECK): q[n] = comb(wq(n, Z, .1 * math.sin(w + i * .5)), wq(n, P, .06 * math.sin(w + .8)))
-    q['head'] = wq('head', Z, -.1 * math.sin(w + 1.2)); tail_wave(q, w, .22)  # big enough to read at phone size
+def idle(t):   # alive on his podium (Will: he barely moved next to the Kraken): deep breaths, the neck weaving and the head looking round, the tail sweeping, weight shifting
+    w = 2 * math.pi * t; br = (1 - math.cos(2 * w)) / 2; q = {'_lift': Vector((0, .02 * br, 0))}
+    q['spine_01'] = wq('spine_01', Z, .07 * math.sin(w)); q['spine_02'] = comb(wq('spine_02', P, -.07 * br), wq('spine_02', Z, -.08 * math.sin(w)))
+    for i, n in enumerate(NECK): q[n] = comb(wq(n, Z, .2 * math.sin(w + i * .5)), wq(n, P, .1 * math.sin(2 * w + .8 + i * .3)))
+    look = math.sin(w + 1.2) + .5 * math.sin(3 * w + .4)                                     # glances round, not a metronome
+    q['head'] = comb(wq('head', Z, -.3 * look), wq('head', P, -.1 * br))
+    legs(q, 'front_leg_L', .1 * math.sin(w), .12 * max(0, math.sin(w))); legs(q, 'front_leg_R', -.1 * math.sin(w), .12 * max(0, -math.sin(w)))
+    tail_wave(q, w, .45, .05 * math.sin(2 * w))  # big enough to read at phone size
     return q
 def walk(t):   # a heavy, obvious stride (Will): diagonal legs together, high knees, the body rolling, head bobbing, tail swinging
     w = 2 * math.pi * t; q = {'_lift': Vector((0, .045 * (1 - math.cos(2 * w)) / 2, 0))}
@@ -156,7 +159,7 @@ def death(t):   # the legs buckle, the body sinks, the neck and tail fall to the
     for i, n in enumerate(NECK): q[n] = comb(wq(n, P, .3 * k), wq(n, Z, .15 * k))
     q['head'] = wq('head', P, .25 * k); tail_wave(q, 0, 0, .12 * k)
     return q
-for fn, name, n in [(idle, 'idle', 90), (walk, 'walk', 30), (attack, 'attack', 24), (breath, 'breath', 39), (hit, 'hit', 12), (death, 'death', 40)]:
+for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 30), (attack, 'attack', 24), (breath, 'breath', 39), (hit, 'hit', 12), (death, 'death', 40)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

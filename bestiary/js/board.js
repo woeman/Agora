@@ -97,7 +97,7 @@ function skinClone(src) {
 // a rigged model's clips (the Kraken's Blender rig: idle, attack, hit, death): idle loops on its own timing, the rest play once and ease back to idle
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
-  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = [];
+  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null;
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
@@ -297,11 +297,30 @@ export class Board {
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
   }
+  // the plinths' carvings (Will, Dec 13: more arcane): a ring of wedge-cut glyphs and circles on the top, a band of them round the side,
+  // inlaid in old gold that glows faintly and slowly pulses like embers. Drawn once on canvases and shared by every plinth.
+  glyphs() {
+    if (this.gly) return this.gly;
+    const rnd = (k => () => (k = (k * 16807) % 2147483647) / 2147483647)(7), gold = 'rgba(255,196,110,';
+    const wedge = (g, x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(-s * .5, -s * .35); g.lineTo(s * .5, 0); g.lineTo(-s * .5, s * .35); g.closePath(); g.fill(); g.restore(); };
+    const top = document.createElement('canvas'); top.width = top.height = 256; let g = top.getContext('2d'); g.translate(128, 128);
+    g.strokeStyle = gold + '.9)'; g.lineWidth = 3; for (const r of [122, 100, 58]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = gold + '.95)';
+    for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, n = 1 + Math.floor(rnd() * 3); for (let j = 0; j < n; j++) wedge(g, Math.cos(a) * (106 + j * 5), Math.sin(a) * (106 + j * 5), a + (rnd() < .5 ? 0 : Math.PI / 2), 9); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.save(); g.rotate(a); g.fillRect(-1.5, -96, 3, 34); wedge(g, 0, -80, Math.PI / 2, 12); g.restore(); }
+    const side = document.createElement('canvas'); side.width = 512; side.height = 32; g = side.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 32); g.fillStyle = gold + '1)';
+    for (let x = 6; x < 506; x += 14) { const n = 1 + Math.floor(rnd() * 3); for (let j = 0; j < n; j++) wedge(g, x, 9 + j * 7, rnd() < .7 ? 0 : Math.PI / 2, 8); if (rnd() < .3) g.fillRect(x + 6, 4, 2, 24); }
+    const tt = new THREE.CanvasTexture(top), st = new THREE.CanvasTexture(side); tt.colorSpace = st.colorSpace = THREE.SRGBColorSpace; st.wrapS = THREE.RepeatWrapping;
+    const topMat = new THREE.MeshStandardMaterial({color: 0x6e5f4b, map: tt, emissive: 0xff8a2a, emissiveMap: tt, emissiveIntensity: .5, roughness: .9, transparent: true, depthWrite: false});
+    const sideMat = c => new THREE.MeshStandardMaterial({color: c, emissive: 0xffa040, emissiveMap: st, emissiveIntensity: .5, roughness: .85, flatShading: true});
+    return this.gly = {top: topMat, A: sideMat(0x2d5ea8), B: sideMat(0xa8322a)};
+  }
   figure(u) {
     const d = byId[u.cid], g = new THREE.Group(), size = .82 + d.cost * .06 + (u.star - 1) * .12;
     // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .41, .075, 10), new THREE.MeshStandardMaterial({color: 0x7a6a55, roughness: .95, flatShading: true})); disc.position.y = .04; g.add(disc);
-    const paint = new THREE.Mesh(new THREE.CylinderGeometry(.392, .405, .032, 10, 1, true), new THREE.MeshStandardMaterial({color: u.side === 'A' ? 0x2d5ea8 : 0xa8322a, roughness: .85, flatShading: true})); paint.position.y = .035; g.add(paint);
+    const gl = this.glyphs(), paint = new THREE.Mesh(new THREE.CylinderGeometry(.392, .405, .032, 10, 1, true), gl[u.side === 'A' ? 'A' : 'B']); paint.position.y = .035; g.add(paint);
+    const carve = new THREE.Mesh(new THREE.CircleGeometry(.34, 30), gl.top); carve.rotation.x = -Math.PI / 2; carve.position.y = .0985; g.add(carve); // the glyph ring on the top
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
     // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
     const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
@@ -365,7 +384,10 @@ export class Board {
       else if (e.t === 'breath' && a) { // rears back, then fire rolls out all round to every rival it reaches
         const rig = !this.still && a.acts?.breath, d0 = rig ? .38 : 0; // a rigged Fafnir plays its own rear-and-thrust clip; the fire comes as the neck drives forward
         if (rig) playClip(a, 'breath'); else a.rear = a.rearT = .8;
-        const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean); hit.forEach((v, i) => this.fireFx(a, v, 9, d0 + i * .04));
+        const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean), lite = hit.length > 3; hit.forEach((v, i) => this.fireFx(a, v, lite ? 12 : 22, d0 + i * .04));
+        // a much bigger breath (Will, Dec 13): a glow builds in his throat as he rears, the fire pours from his jaws, the targets flare and the view jolts
+        if (!this.still && a.headB) this.throatFx(a, d0 + .1);
+        setTimeout(() => { this.shake = Math.max(this.shake || 0, .3); hit.forEach(v => { if (this.figs.has(v.key)) { this.flashFx(v, 'ab'); this.ringFx(v, '#ff9a3a', 1); } }); }, (d0 + .3) * 1000);
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, d0 + i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
@@ -387,15 +409,23 @@ export class Board {
     const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false}));
     m.position.copy(f.g.position).setY(.55 * f.size); this.S.add(m); this.fx.push({m, t: 0, life: .16, kind: 'flash'});
   }
-  // Fafnir's fire: a stream of embers from the jaws to the target, widening as it goes
+  // Fafnir's fire: pours from his jaws (it follows his head as the neck drives forward) to the target, widening as it goes:
+  // a white-hot core, an orange outer flame and a little dark smoke rising off it (Will, Dec 13: much more epic)
   fireFx(a, b, n, delay = 0) {
-    const from = a.g.position.clone().setY(.75 * a.size), to = b.g.position.clone().setY(.45 * b.size);
+    const to = b.g.position.clone().setY(.45 * b.size), base = a.g.position.clone().setY(.75 * a.size), dir = to.clone().sub(base).setY(0).normalize();
     for (let i = 0; i < n; i++) {
-      const col = new THREE.Color().setHSL(.02 + Math.random() * .08, 1, .5 + Math.random() * .15);
-      const m = new THREE.Mesh(new THREE.SphereGeometry(.1 + Math.random() * .08, 8, 6), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
-      const jit = new THREE.Vector3((Math.random() - .5) * .5, Math.random() * .25, (Math.random() - .5) * .5);
-      this.S.add(m); this.fx.push({m, t: -i * .03 - delay, life: .38, from, to: to.clone().add(jit), kind: 'fire'});
+      const smoke = i % 7 === 6, core = !smoke && i % 3 === 0;
+      const col = smoke ? new THREE.Color(0x2a2220) : new THREE.Color().setHSL(core ? .12 : .02 + Math.random() * .06, 1, core ? .78 : .5 + Math.random() * .12);
+      const r = (core ? .07 : .12) + Math.random() * .1;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: smoke ? .5 : 1, blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false}));
+      const jit = new THREE.Vector3((Math.random() - .5) * (core ? .25 : .7), Math.random() * .3 + (smoke ? .7 : 0), (Math.random() - .5) * (core ? .25 : .7));
+      this.S.add(m); this.fx.push({m, t: -i * .018 - delay, life: smoke ? .8 : core ? .3 : .42, from: base.clone(), to: to.clone().add(jit), kind: 'fire', src: a.headB, a, dir});
     }
+  }
+  // the glow building in Fafnir's throat while he rears back, then gone as the fire comes
+  throatFx(a, life) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8), new THREE.MeshBasicMaterial({color: 0xff8a2a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+    this.S.add(m); this.fx.push({m, t: 0, life, kind: 'throat', src: a.headB, a});
   }
   // the Banshee's mark: a pale, slowly turning ring of mist round a rival's feet while its blows are weakened
   weakFx(f, life) {
@@ -441,7 +471,7 @@ export class Board {
 
   frame() {
     const dt = Math.min(.05, this.clock.getDelta()); const T = this.clock.elapsedTime;
-    if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt);
+    if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
     const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
       const u = f.unit;
@@ -507,7 +537,9 @@ export class Board {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const x = this.fx[i]; x.t += dt; const k = x.t / x.life;
       if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
-      else if (x.kind === 'fire') { x.m.visible = k > 0; const q = Math.max(0, k); x.m.position.lerpVectors(x.from, x.to, Math.min(1, q * 1.3)); x.m.scale.setScalar(.6 + q * 1.6); x.m.material.opacity = 1 - q * q; }
+      else if (x.kind === 'throat') { x.src.getWorldPosition(x.m.position); x.m.scale.setScalar(.4 + 1.6 * k * k); x.m.material.opacity = .25 + .75 * k; }
+      else if (x.kind === 'fire') { if (x.src && k <= 0) { x.src.getWorldPosition(x.from); x.from.addScaledVector(x.dir, .22 * (x.a.size || 1)); } // until it leaves, it sits at his jaws
+        x.m.visible = k > 0; const q = Math.max(0, k); x.m.position.lerpVectors(x.from, x.to, Math.min(1, q * 1.3)); x.m.scale.setScalar(.6 + q * 1.6); x.m.material.opacity = 1 - q * q; }
       else if (x.kind === 'arm') { // reach out to where the catch stood, then shrink back to the Kraken as the catch slides in
         const s = x.a.g.position.clone().setY(.35), e = (k < .35 ? x.from : x.from.clone().lerp(s, (k - .35) / .65)).clone().setY(.4), d = e.clone().sub(s), L = d.length() * (k < .35 ? k / .35 : 1);
         x.m.position.copy(s).addScaledVector(d.normalize(), L / 2); x.m.scale.set(1, Math.max(.01, L), 1); x.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }

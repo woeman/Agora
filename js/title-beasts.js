@@ -6,6 +6,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {flameIt, flameTick} from '../bestiary/js/flames.js';
 
 const SPLIT = matchMedia('(min-width:1000px) and (orientation:landscape)'), STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const YAW = {fafnir: .8}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
@@ -33,7 +34,7 @@ function setup() {
 }
 function load(id) {
   return got[id] ||= new Promise(ok => loader.load('bestiary/models/' + id + '.glb', gl => {
-    const wrap = new THREE.Group(), root = gl.scene; wrap.add(root); root.rotation.y = YAW[id] || 0;
+    const wrap = new THREE.Group(), root = gl.scene; wrap.add(root); root.rotation.y = YAW[id] || 0; flameIt(id, root);
     const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = 1.75 / Math.max(sz.y, sz.x * .6, sz.z * .6);
     root.scale.setScalar(s); b.setFromObject(root); const c = b.getCenter(new THREE.Vector3()); root.position.set(-c.x, .05 - b.min.y, -c.z);
     const holder = new THREE.Group(); holder.add(wrap); holder.rotation.y = -.45; // a three-quarter view
@@ -59,7 +60,7 @@ function frame() {
   const dt = Math.min(.05, clock.getDelta()), cv = R.domElement, w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   if (cur && !STILL) {
-    cur.mixer.update(dt); t += dt;
+    cur.mixer.update(dt); flameTick(dt); t += dt;
     if (t > 4 && t - dt <= 4) flourish();
     if (list.length > 1 && t > swapAt) { swapAt = Infinity; box.classList.add('fade'); setTimeout(show, 600); }
   }
