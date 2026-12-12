@@ -193,3 +193,28 @@ export function venomSpit(B, a, b) {
     later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x7aff3a, .55); sparks(B, to, 0x5ad02a, B.still ? 0 : 14, 1.6, .5); });
   });
 }
+
+// Bahamut's special (Will, Dec 13): the bull springs off the fish's back, the jewel fires a laser down at each target in turn,
+// then the bull lands with a golden shockwave round them both
+function beam(B, from, to, col, life = .38) {
+  const d = to.clone().sub(from), L = d.length(), g = new THREE.Group(); g.position.copy(from).addScaledVector(d, .5);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 8, 1, true), glow(0xffffff)), halo = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, 1, 10, 1, true), glow(col, .6));
+  g.add(core, halo); g.scale.set(1, L, 1);
+  put(B, g, life, (x, k) => { const q = Math.max(0, k), w = q < .15 ? q / .15 : 1 - Math.max(0, q - .6) / .4; core.scale.set(w, 1, w); halo.scale.set(w * (1 + .25 * Math.sin(q * 60)), 1, w * (1 + .25 * Math.sin(q * 60))); halo.material.opacity = .6 * w; });
+}
+export function bahamutCast(B, f, tg) {
+  const T = B.still ? [0, 0, 0] : [.62, .14, 1.25], col = 0xff3d8a;
+  if (f.jewel) f.jewel.up = 2;
+  const hits = tg.filter(Boolean).slice(0, 4);
+  hits.forEach((v, i) => later(B, T[0] + i * T[1], () => {
+    if (!alive(B, f) || !B.figs.has(v.key)) return;
+    const from = new THREE.Vector3(); if (f.jewelB) f.jewelB.getWorldPosition(from); else from.copy(at(f, 1.6));
+    const to = at(v, .45); beam(B, from, to, col); burst(B, to, col, .9); sparks(B, to, 0xffd0e6, B.still ? 0 : 16, 2.2, .45); shake(B, .18);
+  }));
+  later(B, T[2], () => { if (!alive(B, f)) return;
+    const o = f.g.position.clone().setY(.04), ring = new THREE.Mesh(new THREE.RingGeometry(.6, .8, 40, 1), glow(0xffd36b, .9)); ring.rotation.x = -Math.PI / 2; ring.position.copy(o);
+    put(B, ring, .7, (x, k) => { const q = Math.max(0, k); ring.scale.setScalar(.4 + 2.4 * q); ring.material.opacity = .9 * (1 - q); });
+    burst(B, o.clone().setY(.3), 0xffd36b, 1.2); sparks(B, o.clone().setY(.2), 0xffe7a8, B.still ? 0 : 20, 3, .5); shake(B, .45); });
+  return B.still ? 0 : T[0] + .1;
+}

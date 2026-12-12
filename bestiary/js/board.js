@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
-import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit} from './specials.js';
+import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -119,9 +119,20 @@ function frothTick(f, dt) {
     m.position.copy(u.p).multiplyScalar(1 + up); m.position.y += life * .012; m.scale.setScalar(Math.max(.0001, s)); }
   F.halo.material.opacity = .22 + .08 * Math.sin(performance.now() * .004) + .35 * up; F.halo.scale.setScalar(1 + .6 * up);
 }
+// the jewel on Bahamut's bull glows and flares now and then, as if it powers the fish (Will, Dec 13); brighter when he strikes
+function jewel(f) {
+  const m = c => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), m(0xffe0ef)), halo = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 10), m(0xff3d8a));
+  f.jewelB.add(core, halo); f.jewel = {core, halo, up: 0, ph: Math.random() * 6};
+}
+function jewelTick(f, dt) {
+  const J = f.jewel; J.ph += dt; if (J.up > 0) J.up = Math.max(0, J.up - dt);
+  const pulse = Math.pow(Math.max(0, Math.sin(J.ph * 1.7)), 10) + .5 * Math.pow(Math.max(0, Math.sin(J.ph * 4.3 + 1)), 16), u = Math.min(1, J.up);
+  J.halo.material.opacity = .18 + .55 * pulse + .7 * u; J.halo.scale.setScalar(1 + .8 * pulse + 2.2 * u); J.core.material.opacity = .45 + .5 * Math.max(pulse, u);
+}
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
-  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; if (f.mouthB) froth(f);
+  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; if (f.mouthB) froth(f); f.jewelB = named.jewel || null; if (f.jewelB) jewel(f);
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
@@ -129,7 +140,7 @@ function clipSet(f, root, clips) {
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
   f.mixer.addEventListener('finished', e => { if (f.dead) return; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
 }
-const attacking = f => ['attack', 'attack2', 'attack3', 'attack4'].some(k => f.acts?.[k]?.isRunning());
+const attacking = f => ['attack', 'attack2', 'attack3', 'attack4', 'cast'].some(k => f.acts?.[k]?.isRunning());
 // White Div has four club swings (Will, Dec 13); any creature with more than one attack clip picks one at random
 const atkClip = f => { const all = ['attack', 'attack2', 'attack3', 'attack4'].filter(n => f.acts?.[n]); return all.length ? all[Math.floor(Math.random() * all.length)] : 'attack'; };
 function playClip(f, n) {
@@ -399,7 +410,7 @@ export class Board {
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; setTimeout(() => { if (this.figs.has(f.key)) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        playClip(a, atkClip(a)); a.faceT = .5; // snaps square on to its foe as it strikes
+        playClip(a, atkClip(a)); a.faceT = .5; if (a.jewel) a.jewel.up = .7; // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
         if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') { a.lunge = a.lungeT = 1.3; a.lungeK = .22; setTimeout(() => { if (this.figs.has(a.key) && this.figs.has(b.key)) gust(this, a, b, false); }, this.still ? 0 : 520); } else if (a.cid === 'apep') { if (a.froth) a.froth.up = .5; venomSpit(this, a, b); } else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
@@ -411,6 +422,7 @@ export class Board {
         if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
         else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
+        else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
@@ -559,6 +571,7 @@ export class Board {
       if (f.scream > 0) { // the Banshee tips her head back and lifts as she screams, then settles
         f.scream -= dt; const k = Math.sin(sm(1 - Math.max(0, f.scream) / .7) * Math.PI); f.body.rotation.x -= .2 * k; f.body.position.y += .08 * k; }
       if (f.froth) frothTick(f, dt);
+      if (f.jewel) jewelTick(f, dt);
       // a champion that can't get at a foe (waiting its turn, or blocked in) taunts now and then (Will, Dec 13): the rigged beasts
       // have their own gesture, the rest hop and shake
       if (u && this.battle && !f.dead && !this.still && u.alive) {
