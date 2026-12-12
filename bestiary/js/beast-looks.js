@@ -20,7 +20,7 @@ export function looks(f, root) {
     const L = f.look = {kind: 'fafnir', B: named, t: 0, nextEmber: 4 + Math.random() * 8, smokeT: 0, eyes: []};
     for (const n of ['eye_L', 'eye_R']) if (named[n]) { const s = spr(0xffb040, .8); s.scale.setScalar(.05); named[n].add(s); L.eyes.push(s); }
     L.jaw = spr(0xff6a1a, .5); L.jaw.scale.setScalar(.12); named.mouth.add(L.jaw);
-    L.spine = named.spine_02; L.neck = named.neck_01;
+    L.spine = named.spine_02; if (L.spine) L.spine0 = L.spine.scale.clone();   // the rest size the breath swells from
   }
   if (f.cid === 'apep') {
     const L = f.look = {kind: 'apep', B: named, t: 0, eyes: []};
@@ -46,8 +46,8 @@ export function lookTick(f, dt, B, T) {
   const idleW = f.acts?.idle ? f.acts.idle.getEffectiveWeight() : 1;
   if (L.kind === 'fafnir') {
     const br = Math.sin(L.t * 1.25);   // slow, deep breaths
-    if (L.spine) L.spine.scale.multiplyScalar(1 + .045 * br);
-    if (L.neck) L.neck.scale.multiplyScalar(1 + .02 * br);
+    // Set from the rest size every frame: multiplying the live scale compounded and grew his head without end.
+    if (L.spine) L.spine.scale.copy(L.spine0).multiplyScalar(1 + .035 * br);
     const glow = .55 + .25 * br + .12 * Math.sin(L.t * 7.3);
     for (const e of L.eyes) e.material.opacity = .55 + .3 * Math.max(0, Math.sin(L.t * 2.1)) * (.6 + .4 * Math.random());
     L.jaw.material.opacity = .25 + .3 * glow; L.jaw.scale.setScalar(.1 + .05 * glow);
