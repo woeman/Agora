@@ -92,10 +92,12 @@ function sandbox(keep) {
   if (!keep) banner('Sandbox', 'Pick champions from the strip below. Switch to Their side to set up the opposition, then press Fight.');
 }
 const sbSave = () => ({side: S.side, A: S.sb.A.map(b => ({cid: b.u.cid, c: b.c, r: b.r})), B: S.sb.B.map(b => ({cid: b.u.cid, c: b.c, r: b.r}))});
+// each champion in the strip shows its numbers too (Will: can't see their stats)
+const sbStats = d => { const s = liveStats(d.id, 1, []); return `<span class="sbs"><span>♥${s.hp}</span><span>⚔${s.atk}</span><span>${s.range > 1 ? '➶' + s.range : 'melee'}</span></span>`; };
 function sbPicker() {
   const tile = d => `<button type="button" class="sbc ${d.philo ? 'ph' : cardCls(d)}" data-cid="${d.id}" title="${esc(d.name)}" style="--rc:${d.philo ? d.look[1] : REALMS[d.realm].col}">
     <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : `<img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()">`}</span>
-    <span class="cn">${esc(d.name)}</span>${d.philo ? '' : `<span class="cost">${d.cost}</span>`}</button>`;
+    <span class="cn">${esc(d.name)}</span>${d.philo ? '' : `<span class="cost">${d.cost}</span>`}${sbStats(d)}</button>`;
   $('#cards').innerHTML = `<div class="sbwrap">${sbRoster().map(([name, l]) => `<h5>${esc(name)}</h5><div class="sbg">${l.map(tile).join('')}</div>`).join('')}</div>`;
   $('#cards').querySelectorAll('.sbc').forEach(b => { b.onclick = () => sbAdd(b.dataset.cid); b.oncontextmenu = e => { e.preventDefault(); if (!byId[b.dataset.cid].philo) folio(b.dataset.cid); }; });
 }
@@ -129,8 +131,7 @@ function sbFight(keep) {
   if (!S.sb.A.length || !S.sb.B.length) return toast(!S.sb.A.length ? 'Put at least one champion on your side first.' : 'Switch to Their side and give them at least one champion.');
   S.save = keep || sbSave(); S.phase = 'fight'; S.sel = null;
   const army = list => list.map(b => ({cid: b.u.cid, star: 1, c: b.c, r: b.r, items: []}));
-  const first = [...S.sb.A, ...S.sb.B].map(b => byId[b.u.cid]).find(d => d.realm && REALMS[d.realm]);
-  if (first) board.setArena(REALMS[first.realm].region);
+  // the fight stays on the floor you set up on (Will, Dec 13)
   battle = createBattle(army(S.sb.A), army(S.sb.B), S.seed);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   S.startIn = 3.4; draw(); panBuild();
@@ -150,6 +151,11 @@ function sbDraw() {
     $('#selN').innerHTML = `${esc(d.name)} <small>${mine ? 'your side' : 'their side'} · HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>`;
     $('#bSell').textContent = 'Remove'; $('#bInfo').hidden = !!d.philo; }
   if (!plan) return board.highlight(() => '');
+  // the champion cards and the battle stats show while you set up too, not only once the fight starts (Will, Dec 13)
+  const army = list => list.map(b => ({cid: b.u.cid, star: 1, c: b.c, r: b.r, items: []})), key = [...S.sb.A, ...S.sb.B].map(b => b.u.key + '@' + b.c + ',' + b.r).join(' ');
+  if (key !== S.previewKey) { S.previewKey = key; S.preview = key ? createBattle(army(S.sb.A), army(S.sb.B), S.seed) : null; panBuild(); }
+  const at = sel && [...S.sb.A, ...S.sb.B].find(b => b.u === sel), pu = at && S.preview && S.preview.units.find(x => x.c === at.c && x.r === at.r);
+  if (pu) panFocus({unit: pu}); else document.querySelectorAll('#pcards .pc.lit').forEach(x => x.classList.remove('lit'));
   const fig = (b, side) => ({key: b.u.key, cid: b.u.cid, star: 1, side, zone: 'board', c: b.c, r: b.r});
   board.sync([...S.sb.A.map(b => fig(b, 'A')), ...S.sb.B.map(b => fig(b, 'B'))]);
   const from = sel && (S.sb.A.find(b => b.u === sel) || S.sb.B.find(b => b.u === sel));
@@ -176,7 +182,7 @@ function inherent(u, d) {
   return out;
 }
 // the cards stack like the floor (Will, Dec 13): their side at the top, the far end, and your side at the bottom, nearest you
-const panUnits = () => battle ? battle.units.filter(u => !u.clone).slice().sort((a, b) => (a.side === b.side ? 0 : a.side === 'B' ? -1 : 1)) : [];
+const panSrc = () => battle || (S && S.preview), panUnits = () => panSrc() ? panSrc().units.filter(u => !u.clone).slice().sort((a, b) => (a.side === b.side ? 0 : a.side === 'B' ? -1 : 1)) : [];
 function panBuild() {
   const kinds = d => (d.kinds || []).map(k => KINDS[k] ? `<i style="--k:${KINDS[k].col}">${esc(KINDS[k].name)}</i>` : '').join('');
   $('#pcards .fbody').innerHTML = panUnits().map(u => { const d = byId[u.cid];
@@ -190,10 +196,10 @@ function panBuild() {
 }
 let panStatsLast = '';
 function panDraw() {
-  const on = !!(S && S.proto && battle); document.querySelectorAll('.fpan').forEach(p => p.classList.toggle('show', on)); if (!on) return;
+  const on = !!(S && S.proto && panSrc()); document.querySelectorAll('.fpan').forEach(p => p.classList.toggle('show', on)); if (!on) return;
   const n = x => Math.round(x || 0);
   for (const el of document.querySelectorAll('#pcards .pc')) {
-    const u = battle.units.find(x => x.uid === +el.dataset.uid); if (!u) continue;
+    const u = panSrc().units.find(x => x.uid === +el.dataset.uid); if (!u) continue;
     const hp = el.querySelector('.hp'), mp = el.querySelector('.mp');
     hp.firstElementChild.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; hp.lastElementChild.textContent = `${Math.max(0, n(u.hp))} / ${n(u.maxhp)}${u.shield > 0 ? ' +' + n(u.shield) : ''}`;
     mp.firstElementChild.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%'; mp.lastElementChild.textContent = `${n(u.mana)} / ${n(u.maxMana)} power`;

@@ -112,8 +112,11 @@ function playClip(f, n) {
 // while a rigged creature travels between cells it crawls (the Kraken's tentacles roll it along), and settles back to idle when it stops
 function walkClip(f) {
   if (!f.acts?.walk || f.dead || ['attack', 'hit', 'death'].some(k => f.acts[k]?.isRunning())) return;
-  const mv = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; if (mv === !!f.walking) return;
-  f.walking = mv; const a = f.acts.walk, b = f.acts.idle; (mv ? b : a).fadeOut(.2); (mv ? a : b).reset().fadeIn(.2).play();
+  // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
+  const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
+  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
+  if (mv === !!f.walking) return;
+  f.walking = mv; const a = f.acts.walk, b = f.acts.idle; (mv ? b : a).fadeOut(.15); (mv ? a : b).reset().fadeIn(.15).play();
 }
 const sm = t => t * t * (3 - 2 * t);
 // The Kraken's real tentacle reaching across the hexes: one arm straightens toward the target and stretches along its bones to touch it,
@@ -442,13 +445,19 @@ export class Board {
     for (const f of this.figs.values()) {
       const u = f.unit;
       if (u && this.battle) { f.to = cellPos(u.c, u.r); }
-      if (f.hold > 0) f.hold -= dt; else f.g.position.lerp(f.to, Math.min(1, dt * (f.pulled ? 4 : 9))); if (f.pulled > 0) f.pulled -= dt; // a grabbed creature waits for the arm, then is hauled in
+      // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
+      // the others still ease in. Its pace speeds up only if it falls behind, and the stride rate follows the pace so the feet don't skate.
+      if (f.hold > 0) f.hold -= dt;
+      else if (f.acts?.walk && this.battle && !f.pulled && !f.dead) { const d = f.to.clone().sub(f.g.position).setY(0), L = d.length(), v = Math.max(2.4, L * 3);
+        f.pace = L > .02 ? v : 0; if (L > .02) f.g.position.addScaledVector(d, Math.min(1, v * dt / L)); else f.g.position.copy(f.to); }
+      else f.g.position.lerp(f.to, Math.min(1, dt * (f.pulled ? 4 : 9))); if (f.pulled > 0) f.pulled -= dt; // a grabbed creature waits for the arm, then is hauled in
       // Calm motion (Will, Dec 13): every creature moves as one solid piece, with no squash or stretch. At rest it barely
       // hovers and sways, each on its own slow timing; attacks step in and back, hits slide it back a touch, and every move eases.
       const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1;
       // in a fight every champion turns to face the one it is fighting (Will, Dec 13), easing round rather than snapping
       if (u && this.battle && !f.dead) { const tf = u.target && u.target.alive && this.figs.get('b' + u.target.uid);
-        const want = tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
+        const mv = f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
+        const want = mv ? Math.atan2(f.to.x - f.g.position.x, f.to.z - f.g.position.z) : tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
         let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); f.yaw += d * Math.min(1, dt * (this.still ? 30 : 7)); f.g.rotation.y = f.yaw; }
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
@@ -458,10 +467,10 @@ export class Board {
         f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .3), k = (p < .4 ? sm(p / .4) : 1 - sm((p - .4) / .6)) * (f.lungeK ?? .2);
         f.body.position.x += lx * k; f.body.position.z += lz * k; f.body.rotation.x += k * .12;
       }
-      if (f.bite > 0) { // Fafnir's bite (Will: more obvious): head pulled back and up, a big snap forward onto the target, a shake of the jaws, then back
+      if (f.bite > 0) { // Fafnir's bite (Will: more obvious): head pulled back and up, the neck snapping forward onto the target, a shake of the jaws, then back
         f.bite -= dt; const p = 1 - Math.max(0, f.bite) / f.biteT;
         const k = p < .35 ? -.4 * sm(p / .35) : p < .47 ? -.4 + 1.4 * sm((p - .35) / .12) : p < .62 ? 1 : 1 - sm((p - .62) / .38);
-        f.body.position.z += k * .55; f.body.position.y += .08 * Math.max(0, -k); f.body.rotation.x += k * .14;
+        f.body.position.z += k * .12; f.body.rotation.x += k * .04; // the body stays planted; the neck does the biting
         if (p >= .47 && p < .62) f.body.rotation.y = Math.sin(p * 90) * .06;
         if (p >= .47 && !f.bitHit) { f.bitHit = true; this.shake = Math.max(this.shake || 0, .14); const tf = f.unit?.target && this.figs.get('b' + f.unit.target.uid); if (tf) this.ringFx(tf, '#ff7a3a', .8); }
       } else f.body.rotation.y = 0;
@@ -479,7 +488,7 @@ export class Board {
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
-      if (f.mixer && !this.still) { if (f.to) walkClip(f); f.mixer.update(dt); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
         const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;

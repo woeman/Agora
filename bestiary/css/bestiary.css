@@ -248,8 +248,8 @@ body.sandbox #sbTabs{display:flex;gap:0}body.sandbox #bClear{display:inline-bloc
 body.sandbox #bRoll,body.sandbox #bXP,body.sandbox #bLock,body.sandbox #eggs,body.sandbox #items,body.sandbox #ladder,body.sandbox .stats{display:none}
 #sbTabs button{border-radius:0}#sbTabs button:first-child{border-radius:4px 0 0 4px}#sbTabs button:last-child{border-radius:0 4px 4px 0;border-left:0}
 #sbTabs button.on{background:rgba(226,183,102,.3);color:var(--gold2);border-color:var(--gold)}
-body.sandbox #cards{display:block;position:relative;height:96px;z-index:30}
-.sbwrap{position:absolute;left:0;right:0;bottom:0;max-height:96px;overflow-y:auto;overscroll-behavior:contain;padding:2px 6px 6px;background:#0c0a10;border:1px solid var(--line);border-radius:6px;transition:max-height .22s ease,box-shadow .22s}
+body.sandbox #cards{display:block;position:relative;height:112px;z-index:30}
+.sbwrap{position:absolute;left:0;right:0;bottom:0;max-height:112px;overflow-y:auto;overscroll-behavior:contain;padding:2px 6px 6px;background:#0c0a10;border:1px solid var(--line);border-radius:6px;transition:max-height .22s ease,box-shadow .22s}
 body.sandbox #cards:hover .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 30px rgba(0,0,0,.6);border-color:var(--gold)}
 .sbwrap h5{position:sticky;top:0;z-index:1;margin:0;padding:5px 2px 3px;background:#0c0a10;font:700 11px 'Cinzel',serif;color:var(--gold2);letter-spacing:.06em}
 .sbg{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:4px}
@@ -261,3 +261,4 @@ body.sandbox #cards:hover .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 
 .sbc .cost{position:absolute;top:2px;right:3px;font:700 10px 'Cinzel',serif;color:var(--gold2);text-shadow:0 1px 2px #000}
 .sbc.c1{border-color:#8a8580}.sbc.c2{border-color:#b9824a}.sbc.c3{border-color:#c9d2e2}.sbc.c4{border-color:#a76ae0}.sbc.c5{border-color:#e6b84a}.sbc.dragon{border-color:#ff6a2a}
 @media (hover:none){body.sandbox #cards:focus-within .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 30px rgba(0,0,0,.6);border-color:var(--gold)}}
+.sbs{display:flex;justify-content:center;gap:5px;font:600 9px/1.2 system-ui,sans-serif;color:var(--dim);padding:1px 2px 0}.sbs span{white-space:nowrap}

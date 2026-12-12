@@ -108,7 +108,8 @@ def idle(t):   # slow breathing, the neck weaving, the tail swaying
 def walk(t):   # a heavy, obvious stride (Will): diagonal legs together, high knees, the body rolling, head bobbing, tail swinging
     w = 2 * math.pi * t; q = {'_lift': Vector((0, .045 * (1 - math.cos(2 * w)) / 2, 0))}
     for k, ph in [('front_leg_L', 0), ('hind_leg_R', 0), ('front_leg_R', math.pi), ('hind_leg_L', math.pi)]:
-        s = math.sin(w + ph); legs(q, k, .52 * s, .8 * max(0, math.cos(w + ph)))
+        hind = k.startswith('hind'); s = math.sin(w + ph)  # every leg swings wide and lifts high (Will: all four limbs, and more); the hind legs get more, their bones are shorter
+        legs(q, k, (.78 if hind else .66) * s, (1.15 if hind else 1.0) * max(0, math.cos(w + ph)), .12 * (1 - abs(s)))
     q['spine_01'] = comb(wq('spine_01', Z, .1 * math.sin(w)), wq('spine_01', V, .05 * math.sin(w)))
     q['spine_02'] = comb(wq('spine_02', Z, -.12 * math.sin(w)), wq('spine_02', P, .04 * math.sin(2 * w)))
     for i, n in enumerate(NECK): q[n] = comb(wq(n, Z, .09 * math.sin(w + i * .4 + 1)), wq(n, P, .07 * math.sin(2 * w + i * .3)))
@@ -122,9 +123,15 @@ def attack(t):   # an obvious bite (Will): the head drawn right back and up, a f
     else: k = 1.3 * (1 - ease((t - .62) / .38))
     q = {'_lift': Vector((0, .04 * max(0, -k), 0))}
     shake = .1 * math.sin(60 * t) * (.47 <= t < .62)
-    for i, n in enumerate(NECK): q[n] = comb(wq(n, P, .3 * k), wq(n, Z, shake))
-    q['head'] = comb(wq('head', P, .36 * k), wq('head', Z, 1.5 * shake)); q['spine_02'] = wq('spine_02', P, .1 * k); q['spine_01'] = wq('spine_01', P, .05 * k)
-    legs(q, 'front_leg_L', .35 * max(0, k), .5 * max(0, k)); tail_wave(q, 3 * t, .1, -.1 * k)
+    # renders showed a turn about +P folds this neck back over the body at this size, so the bite turns the other way (Will: he rammed with his chest)
+    for i, n in enumerate(NECK): q[n] = comb(wq(n, P, -.2 * k), wq(n, Z, shake))
+    q['head'] = comb(wq('head', P, -.26 * k), wq('head', Z, 1.5 * shake)); q['spine_02'] = wq('spine_02', P, -.04 * k)
+    # the whole body joins in (Will: legs and tail were frozen): the front legs brace and plant for the snap, the hind legs
+    # crouch to drive it, a front claw rakes forward, and the tail lashes against the strike, never quite still
+    legs(q, 'front_leg_L', .3 * max(0, k) - .12 * max(0, -k), .55 * max(0, k) * (t < .6))
+    legs(q, 'front_leg_R', -.15 * k, .12 * abs(k), .1 * max(0, k))
+    for leg in ('hind_leg_L', 'hind_leg_R'): legs(q, leg, -.1 * k, 0, .35 * max(0, k) + .15 * max(0, -k))
+    tail_wave(q, 2 * math.pi * t * 1.5 + 1, .14 + .2 * abs(k), .12 * k)
     return q
 def breath(t):   # rear back and draw breath, then the neck thrusts forward and holds low while the fire pours out
     if t < .3: k = -ease(t / .3)
@@ -132,9 +139,9 @@ def breath(t):   # rear back and draw breath, then the neck thrusts forward and 
     elif t < .8: k = .8
     else: k = .8 * (1 - ease((t - .8) / .2))
     q = {'_lift': Vector((0, .05 * max(0, -k), 0))}
-    q['spine_01'] = wq('spine_01', P, .12 * k); q['spine_02'] = wq('spine_02', P, .1 * k)
-    for i, n in enumerate(NECK): q[n] = wq(n, P, .2 * k)
-    q['head'] = wq('head', P, .1 * k + .03 * math.sin(40 * t) * (k > .5))
+    q['spine_01'] = wq('spine_01', P, -.08 * k); q['spine_02'] = wq('spine_02', P, -.08 * k)   # same sign as the bite (renders)
+    for i, n in enumerate(NECK): q[n] = wq(n, P, -.18 * k)
+    q['head'] = wq('head', P, -.1 * k + .03 * math.sin(40 * t) * (k > .5))
     for k2 in ('front_leg_L', 'front_leg_R'): legs(q, k2, -.15 * k, .25 * max(0, -k))
     tail_wave(q, 2 * math.pi * t, .15, -.15 * k)
     return q
