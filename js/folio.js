@@ -10,6 +10,21 @@
 // from the Codex.
 // =====================================================================
 const FO = {id: null, star: 1};
+// Vellum (woeman.github.io/vellum) is the sister almanac of sacred texts, myths and stars.
+// Champions whose world it covers get a link to the matching page there.
+const VELLUM_URL = 'https://woeman.github.io/vellum/';
+const VELLUM = (() => { const m = {}, add = (ids, route, label) => ids.forEach(id => (m[id] = m[id] || []).push({route, label}));
+  add(['socrates', 'plato', 'aristotle', 'heraclitus', 'diogenes', 'epicurus', 'epictetus', 'pyrrho'], 'myths/greek', 'Greek myths');
+  add(['marcus', 'seneca'], 'myths/roman', 'Roman myths');
+  add(['augustine', 'aquinas', 'ockham'], 'texts/bible', 'The Bible');
+  add(['avicenna', 'averroes'], 'texts/quran', 'The Qur’an');
+  add(['spinoza'], 'texts/tanakh', 'The Tanakh');
+  add(['confucius'], 'texts/confucian', 'The Confucian classics');
+  add(['laozi', 'zhuangzi'], 'texts/taoteching', 'The Tao Te Ching');
+  add(['buddha', 'nagarjuna'], 'texts/tipitaka', 'The Tipitaka');
+  return m; })();
+function vellumLinks(id) { const v = VELLUM[id]; if (!v) return '';
+  return `<h4>In Vellum</h4><p class="vel">${v.map(x => `<a href="${VELLUM_URL}#/${x.route}" target="_blank" rel="noopener">${esc(x.label)} ↗</a>`).join(' · ')}</p>`; }
 function statsAt(d, star) { const rb = ROLEBASE[d.r], sm = STARMUL[star - 1];
   return {hp: Math.round(rb.hp * (1 + .15 * (d.c - 1)) * sm), atk: Math.round(rb.atk * (1 + .12 * (d.c - 1)) * sm), arm: rb.arm, rng: d.rng || rb.rng, as: rb.as, mana: rb.mana}; }
 function openFolio(id, star) {
@@ -41,6 +56,7 @@ function renderFolio() {
       <h4>Signature</h4><p class="ab"><b>${esc(d.ab)}</b> · ${fmtAb(d, star)}</p>
       <p class="note">Ability strength ${ABMUL.map((v, i) => `<span class="${i + 1 === star ? 'on' : ''}">${'★'.repeat(i + 1)} ×${v}</span>`).join(' · ')}</p>
       <h4>The idea</h4><p class="idea">${esc(d.idea)}</p><p class="work"><b>Works</b> ${esc(d.work)}</p>
+      ${vellumLinks(d.id)}
       <h4>Entanglements</h4>${ents ? `<ul class="ents">${ents}</ul><p class="note">Historical: they knew one another. Retrospective: joined across time by reading and argument. Legendary: a meeting tradition tells of, and historians doubt.</p>` : '<p class="note">None yet.</p>'}
       <h4>Positions</h4><ul class="pos">${pos || '<li>None recorded.</li>'}</ul>
     </div>`;
@@ -51,4 +67,7 @@ function renderFolio() {
 function initFolio() {
   const el = $('folio'); el.onclick = e => { if (e.target === el) closeFolio(); };
   el.querySelector('.fclose').onclick = closeFolio;
+  // deep link: …/Agora/#folio=laozi opens that champion's folio (Vellum links here)
+  const deep = () => { const m = /^#folio=([a-z]+)$/.exec(location.hash); if (m && CHM[m[1]]) openFolio(m[1], 1); };
+  addEventListener('hashchange', deep); setTimeout(deep, 0);
 }
