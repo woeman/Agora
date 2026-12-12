@@ -6,7 +6,9 @@
 // A Meshy scene can be added later: drop models/arena/<region>.glb in and it is placed round the floor too.
 // =====================================================================
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ROWS} from './sim.js';
+import {mesoKinds, mesoMaterials, mesoScene, mesoSand, mesoPaving, MESO_TALL, MESO_LOW} from './arena-mesopotamia.js';
 
 // ---------------------------------------------------------------------- a seeded random, so each setting looks the same every time
 function rand(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -101,21 +103,15 @@ const AREAS = {
       add('scatter', 'grass', 90, 5.8, 18, .9, 1.7);
       add('scatter', 'flower', 40, 5.8, 14, .8, 1.3);
     }},
-  mideast: { // a riverbank at dusk: date palms and reeds on the water, mudbrick walls, a ziggurat behind
-    sky: [0x3e3768, 0xf2a864], fog: [0xd49a6e, 18, 58], sun: [0xffb070, 2.5, -9, 6, 2], hemi: [0xffd4a4, 0x5a3e24, 1], exposure: 1.08,
-    ground: [0xc4a066, 0xa88450], hills: 1.2, dais: 0xb08a5a, light: 'torch', glow: 0xffa050, motes: [0xffd8a0, 50, 'drift'],
-    water: {kind: 'river', col: 0x3f6f78, axis: 'z', at: -11, w: 3},
-    paint: {bark: 0x6a5038, frond: 0x5a7a3a, leaf: 0x5a7a3a, reed: 0xa8a050, rock: 0xa08868, mud: 0xb08a5c, sand: 0xc8a46a, grass: 0x8a8a44, flower: 0xd8504a},
-    place(add, R) {
-      add('ziggurat', 3, -17, .8, 0);
-      for (const [x, z, ry] of [[-5.6, -6.2, .2], [-2.4, -7, 0], [2.6, -7.1, 0], [5.8, -6.3, -.2], [7, -2, 1.5], [7.2, 1.8, 1.5]]) add('mudwall', x, z, 1, ry);
-      add('forest', 'palm', [-15, -8], [-20, 9], 24, 1, 1.5, 'bank');   // date palms along the river
-      add('forest', 'palm', [7, 18], [-14, 6], 10, .9, 1.4);
-      add('scatter', 'reeds', 60, 0, 0, .9, 1.5, 'bank');
-      add('scatter', 'dune', 22, 9, 26, .7, 1.4, 'right');
-      add('scatter', 'rock', 16, 6.4, 16, .4, 1);
-      add('scatter', 'grass', 50, 6, 16, .7, 1.2);
-    }},
+  mideast: { // Mesopotamia at golden dusk: a plaza before a blue glazed gate, walls, a ziggurat, the river and a canal (arena-mesopotamia.js)
+    sky: [0x34306a, 0xf6b070], fog: [0xe0a678, 22, 64], sun: [0xffb878, 2.6, -9, 6.5, 3], hemi: [0xffd8ae, 0x6a4a2c, 1.05], exposure: 1.08,
+    ground: [0xd2ae74, 0xb89262], hills: 1, dais: 0xc8a272, daisMap: mesoPaving, groundMap: mesoSand, light: 'brazier', glow: 0xffa050, motes: [0xffe0b0, 55, 'drift'],
+    water: [{kind: 'river', col: 0x4c7f7c, axis: 'z', at: -11.2, w: 3}, {kind: 'river', col: 0x56867c, axis: 'x', at: 8.6, w: .9, span: [-12, 30], y: -.6}],
+    paint: {bark: 0x6a5038, bark2: 0x7e6244, frond: 0x6a8c3c, frond2: 0x58783a, leaf: 0x5a7a3a, reed: 0xc4ac6a, reed2: 0xa88e56, rock: 0xc09a6a, rock2: 0xa8845a,
+      mud: 0xc69c6a, mud2: 0xa87e52, plaster: 0xdcc096, sand: 0xd4b078, grass: 0x9a9448, flower: 0xd8504a, date: 0xd06a22, wood: 0x6a4a30,
+      cloth: 0xb8402e, cloth2: 0xeadcb8, clay: 0xb8683c, clay2: 0x9a5434, bitumen: 0x2a2420},
+    materials: mesoMaterials, kinds: mesoKinds, scene: mesoScene,
+    place() {}},
   asia: { // a misty mountain garden at dawn: bamboo, blossom, a pond, a torii gate and a pagoda
     sky: [0x7e93b4, 0xf0dcd2], fog: [0xd4cfd2, 14, 46], sun: [0xffd8c8, 2.1, 6, 10, 4], hemi: [0xf4eaff, 0x3a4636, 1.05], exposure: 1.04,
     ground: [0x4f6a3e, 0x6a7a4a], hills: 1.8, dais: 0x4a3226, light: 'lantern', glow: 0xffc070, motes: [0xffc0d8, 60, 'petal'],
@@ -158,6 +154,7 @@ export function buildArena(mode, onModel) {
   const flames = [], lights = [], updates = [];
   const P = {}; for (const [k, c] of Object.entries(A.paint || {})) P[k] = M(c, k === 'marble' ? {roughness: .55} : k === 'blossom' || k === 'blossom2' ? {roughness: .9} : {});
   P.stone ||= M(0x8a8680);
+  if (A.materials) A.materials(P);
 
   // ------------------------------------------------ sky dome: a gradient from the horizon up, drawn behind everything
   const skyGeo = new THREE.SphereGeometry(70, 24, 12), top = new THREE.Color(A.sky[0]), hor = new THREE.Color(A.sky[1]), col = [];
@@ -167,8 +164,12 @@ export function buildArena(mode, onModel) {
   sky.renderOrder = -1; root.add(sky);
 
   // ------------------------------------------------ the ground: rolling, flat under the floor, cut by a river where there is one
-  const W = A.water, inWater = (x, z) => !W ? 0 : W.kind === 'river' ? Math.max(0, 1 - Math.abs((W.axis === 'x' ? z : x) - W.at) / (W.w / 2 + 1.2)) :
+  // water: one sheet or several (a river and a canal); a river can be limited to a span along its length
+  const WS = [].concat(A.water || []), W = WS.length > 0;
+  const wet = (W, x, z) => W.kind === 'river' ? Math.max(0, 1 - Math.abs((W.axis === 'x' ? z : x) - W.at) / (W.w / 2 + 1.2)) *
+      (W.span ? Math.max(0, Math.min(1, (W.axis === 'x' ? x : z) - W.span[0] + 1, W.span[1] + 1 - (W.axis === 'x' ? x : z))) : 1) :
     W.kind === 'pond' ? Math.max(0, 1 - Math.hypot(x - W.x, z - W.z) / (W.r + 1)) : W.kind === 'sea' ? Math.max(0, Math.min(1, (x - W.x[0] + 2) / 4)) : 0;
+  const inWater = (x, z) => WS.reduce((m, w) => Math.max(m, wet(w, x, z)), 0);
   const height = (x, z) => {
     const d = Math.hypot(x, (z - .5) * 1.1), flat = Math.max(0, Math.min(1, (d - 7.5) / 9));
     let h = (noise(x * .12, z * .12) - .4) * (A.hills || 1) * flat + Math.pow(Math.max(0, -z - 14) / 18, 1.6) * 2.2;
@@ -182,22 +183,24 @@ export function buildArena(mode, onModel) {
       tmp.copy(c0).lerp(c1, Math.min(1, noise(x * .3 + 9, z * .3) * 1.3)).multiplyScalar(.9 + hash(x, z) * .14);
       if (inWater(x, z) > .3) tmp.lerp(new THREE.Color(0x5a4a34), .5); gc.push(...tmp.toArray()); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); g.computeVertexNormals();
-    const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1, flatShading: true})); ground.receiveShadow = true; root.add(ground);
+    const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1, flatShading: true, map: A.groundMap ? A.groundMap() : null})); ground.receiveShadow = true; root.add(ground);
     // ChatGPT's painted ground, if it has landed: tiled over the hills, the vertex colours kept as a light tint
     tex(mode + '-ground.jpg', t => { t.repeat.set(26, 26); const m = ground.material; m.map = t; m.color.set(0xffffff);
       const c = g.attributes.color; for (let i = 0; i < c.count; i++) { const k = .55 + .45 * (c.getX(i) + c.getY(i) + c.getZ(i)) / 3 / Math.max(.2, (c0.r + c0.g + c0.b) / 3); c.setXYZ(i, Math.min(1.1, k), Math.min(1.1, k), Math.min(1.1, k)); } c.needsUpdate = true; m.needsUpdate = true; });
   }
   // water: a still sheet that shimmers
-  if (W) {
+  WS.forEach((W, i) => {
     let geo, wx = 0, wz = 0;
-    if (W.kind === 'river') { geo = W.axis === 'x' ? new THREE.PlaneGeometry(140, W.w + 1.6) : new THREE.PlaneGeometry(W.w + 1.6, 140); if (W.axis === 'x') wz = W.at; else wx = W.at; }
+    if (W.kind === 'river') { const len = W.span ? W.span[1] - W.span[0] + 2 : 140, mid = W.span ? (W.span[0] + W.span[1]) / 2 : 0;
+      geo = W.axis === 'x' ? new THREE.PlaneGeometry(len, W.w + 1.6) : new THREE.PlaneGeometry(W.w + 1.6, len);
+      if (W.axis === 'x') { wz = W.at; wx = mid; } else { wx = W.at; wz = mid; } }
     else if (W.kind === 'pond') { geo = new THREE.CircleGeometry(W.r + .4, 32); wx = W.x; wz = W.z; }
     else { geo = new THREE.PlaneGeometry(W.x[1] - W.x[0], 140); wx = (W.x[0] + W.x[1]) / 2 + 1; }
     geo.rotateX(-Math.PI / 2);
     const wm = new THREE.MeshStandardMaterial({color: W.col, roughness: .15, metalness: .25, transparent: true, opacity: .88});
-    const water = new THREE.Mesh(geo, wm); water.position.set(wx, -.62, wz); root.add(water);
-    const base = new THREE.Color(W.col); updates.push(t => { wm.color.copy(base).offsetHSL(0, 0, Math.sin(t * .8) * .025); water.position.y = -.62 + Math.sin(t * .6) * .015; });
-  }
+    const y0 = W.y ?? -.62, water = new THREE.Mesh(geo, wm); water.position.set(wx, y0, wz); water.renderOrder = i; root.add(water);
+    const base = new THREE.Color(W.col); updates.push(t => { wm.color.copy(base).offsetHSL(0, 0, Math.sin(t * .8 + i) * .025); water.position.y = y0 + Math.sin(t * .6 + i) * .015; });
+  });
   // ChatGPT's painted distance, if it has landed: wrapped round the back on a tall ring, in front of the sky
   const hills = new THREE.Group(); root.add(hills);
   if (A.ground) tex(mode + '-backdrop.jpg', t => { t.repeat.set(4, 1); t.wrapT = THREE.ClampToEdgeWrapping;
@@ -216,12 +219,12 @@ export function buildArena(mode, onModel) {
   }
 
   // ------------------------------------------------ props, instanced by kind
-  const K = kinds(P), batches = {};
+  const K = kinds(P), batches = {}; if (A.kinds) Object.assign(K, A.kinds(P));
   const put = (kind, x, z, s = 1, ry = 0, sink = 0) => {
     if (!K[kind]) return; (batches[kind + (Math.hypot(x, z) < 11 ? '|near' : '|far')] ||= []).push(mx(x, height(x, z) - sink, z, 0, ry, 0, s));
   };
-  const okAt = (x, z, kind) => { const tall = !['grass', 'flower', 'fern', 'rock', 'mossrock', 'reeds'].includes(kind) || kind === 'reeds';
-    if (KEEP(x, z, tall)) return false; if (W && inWater(x, z) > .45 && kind !== 'reeds') return false; return true; };
+  const okAt = (x, z, kind) => { const tall = !['grass', 'flower', 'fern', 'rock', 'mossrock', ...MESO_LOW].includes(kind);
+    if (KEEP(x, z, tall)) return false; if (W && inWater(x, z) > .45 && kind !== 'reeds' && kind !== 'sedge') return false; return true; };
   const bankAt = (x, z) => W && inWater(x, z) > .15 && inWater(x, z) < .6;
   const add = (what, ...a) => {
     if (what === 'forest') { // kind, x range, z range, count, min scale, max scale, 'bank' = only near the water
@@ -242,15 +245,21 @@ export function buildArena(mode, onModel) {
     else if (what === 'baobab') put('baobab', a[0], a[1], a[2], a[3]);
   };
   if (A.place) A.place(add, R);
+  if (A.scene) A.scene({root, P, height, add, updates, flames, lights, R, inWater, onModel: mode !== 'hall' ? onModel : null});
   const sway = [];
+  // each kind's parts are merged into one geometry per material first, so a palm of twenty parts is two or three draw calls
+  const merged = {};
+  const partsOf = kind => merged[kind] ||= (() => { const by = new Map();
+    for (const [geo, mat, off] of K[kind]) { const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(off); (by.get(mat) || by.set(mat, []).get(mat)).push(g); }
+    return [...by].map(([mat, gs]) => [gs.length > 1 ? mergeGeometries(gs) : gs[0], mat]); })();
   for (const [key, list] of Object.entries(batches)) { // only the props near the floor cast shadows: the far ones would cost a phone a second pass for nothing
     const [kind, where] = key.split('|');
-    const tall = where === 'near' && ['pine', 'oak', 'jungle', 'palm', 'baobab', 'bamboo', 'blossom', 'cypress', 'column', 'broken', 'mudwall'].includes(kind);
-    for (const [geo, mat, off] of K[kind]) {
+    const tall = where === 'near' && ['pine', 'oak', 'jungle', 'palm', 'baobab', 'bamboo', 'blossom', 'cypress', 'column', 'broken', 'mudwall', ...MESO_TALL].includes(kind);
+    for (const [geo, mat] of partsOf(kind)) {
       const im = new THREE.InstancedMesh(geo, mat, list.length), tint = new THREE.Color();
-      list.forEach((m, i) => { im.setMatrixAt(i, m.clone().multiply(off)); im.setColorAt(i, tint.setScalar(.86 + hash(i, kind.length) * .24)); });
+      list.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, tint.setScalar(.86 + hash(i, kind.length) * .24)); });
       im.castShadow = tall; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; root.add(im);
-      if (['leaf', 'leaf2', 'frond', 'blossom', 'blossom2', 'needle', 'bamboo'].some(k => mat === P[k])) sway.push(im);
+      if (['leaf', 'leaf2', 'frond', 'frond2', 'blossom', 'blossom2', 'needle', 'bamboo'].some(k => mat === P[k])) sway.push(im);
     }
   }
   // the leaves breathe a little
@@ -265,6 +274,8 @@ export function buildArena(mode, onModel) {
     if (A.light === 'tripod') { for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(G.cyl(.025, .03, 1.25, 4), bronze); const a = i / 3 * Math.PI * 2; l.position.set(Math.cos(a) * .14, .58, Math.sin(a) * .14); l.rotation.set(Math.sin(a) * .22, 0, -Math.cos(a) * .22); g.add(l); }
       const bowl = new THREE.Mesh(G.cyl(.24, .1, .16, 10), bronze); bowl.position.y = 1.18; g.add(bowl); fy = 1.38; }
     else if (A.light === 'firebowl') { const post = new THREE.Mesh(G.cyl(.08, .12, 1, 6), wood); post.position.y = .5; g.add(post); const bowl = new THREE.Mesh(G.cyl(.26, .12, .2, 8), M(0x3a3028)); bowl.position.y = 1.08; g.add(bowl); fy = 1.32; }
+    else if (A.light === 'brazier') { const base = M(0xa87e52); for (const [geo, y] of [[G.box(.5, .5, .5), .25], [G.box(.58, .08, .58), .54]]) { const m = new THREE.Mesh(geo, base); m.position.y = y; m.castShadow = true; g.add(m); }
+      const bowl = new THREE.Mesh(G.cyl(.3, .16, .2, 10), bronze); bowl.position.y = .68; g.add(bowl); fy = .92; }
     else if (A.light === 'torch') { const post = new THREE.Mesh(G.cyl(.05, .07, 1.2, 6), wood); post.position.y = .6; g.add(post); const cup = new THREE.Mesh(G.cyl(.14, .08, .18, 8), clay); cup.position.y = 1.24; g.add(cup); fy = 1.45; }
     else if (A.light === 'lantern') { for (const [geo, y] of [[G.box(.36, .1, .36), .05], [G.cyl(.07, .09, .6, 6), .4], [G.box(.4, .3, .4), .85], [G.cone(.36, .24, 4), 1.12]]) { const m = new THREE.Mesh(geo, P.stone); m.position.y = y; if (y > 1) m.rotation.y = Math.PI / 4; g.add(m); }
       const lamp = new THREE.Mesh(G.box(.26, .2, .42), new THREE.MeshBasicMaterial({color: 0xffd890})); lamp.position.y = .85; g.add(lamp); p.position.y = .9; fy = null; }
@@ -289,7 +300,7 @@ export function buildArena(mode, onModel) {
   // a Meshy scene for this region, if one has been added (models/arena/<region>.glb)
   if (onModel && mode !== 'hall') onModel('models/arena/' + mode + '.glb', root);
 
-  return {root, A, flames, lights, update: t => updates.forEach(f => f(t))};
+  return {root, A, flames, lights, daisMap: A.daisMap ? A.daisMap() : null, update: t => updates.forEach(f => f(t))};
 }
 
 // ---------------------------------------------------------------------- set pieces

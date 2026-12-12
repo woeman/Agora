@@ -91,14 +91,15 @@ export class Board {
   setArena(mode) {
     if (this.arenaMode === mode) return; this.arenaMode = mode;
     if (this.arena) { this.S.remove(this.arena.root); this.arena.root.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); }
-    const a = this.arena = buildArena(mode, (url, root) => this.loader.load(url, g => { if (this.arena?.root !== root) return;
-      g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); root.add(g.scene); }, undefined, () => {}));
+    const a = this.arena = buildArena(mode, (url, root, use) => this.loader.load(url, g => { if (this.arena?.root !== root) return;
+      g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); use ? use(g.scene) : root.add(g.scene); }, undefined, () => {}));
     const A = a.A; this.S.add(a.root);
     this.S.background = new THREE.Color(A.fog[0]); this.S.fog = new THREE.Fog(A.fog[0], A.fog[1], A.fog[2]);
     this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2];
     this.sun.color.set(A.sun[0]); this.sun.intensity = A.sun[1]; this.sun.position.set(A.sun[2], A.sun[3], A.sun[4]);
     this.R.toneMappingExposure = A.exposure;
-    const dm = this.dais.material; dm.map = null; dm.color.set(A.dais); dm.needsUpdate = true;
+    const dm = this.dais.material; if (this.daisMap) { this.daisMap.dispose(); this.daisMap = null; } dm.map = null; dm.color.set(A.dais); dm.needsUpdate = true;
+    if (a.daisMap) { this.daisMap = dm.map = a.daisMap; a.daisMap.repeat.set(2.5, 2.5); }
     if (A.ground) arenaTexture(mode + '-stone.jpg', t => { if (this.arenaMode !== mode) return; t.repeat.set(3, 3); dm.map = t; dm.color.set(0xffffff); dm.needsUpdate = true; });
     this.disc.visible = !A.ground;
     this.intro = A.ground && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : null;
