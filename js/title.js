@@ -14,6 +14,7 @@ const TITLE_PAIRS = [['state', 'hobbes', 'proudhon'], ['god', 'aquinas', 'russel
   ['death', 'camus', 'socrates'], ['self', 'kant', 'buddha'], ['morality', 'confucius', 'zhuangzi'], ['reason', 'leibniz', 'locke'], ['nature', 'rousseau', 'machiavelli']];
 const TS = {on: false, C: null, cv: null, fx: null, i: 0, t: 0, last: 0, pair: null, motes: [], embers: [], beat: 0, img: null};
 const TS_CYCLE = 10, TS_FADE = 1.1;
+globalThis.titleStage = TS; // js/title-beasts.js stands a Bestiary creature on the left podium using this layout (Will, Dec 13)
 
 function titlePairs() { return TITLE_PAIRS.filter(([m, a, b]) => MOTM[m] && CHM[a] && CHM[b] && MOTM[m].st[a] && MOTM[m].st[a][0] === 'A' && MOTM[m].st[b] && MOTM[m].st[b][0] === 'N'); }
 function titleInit() {
@@ -31,8 +32,7 @@ function titleShow() {
 function titleHide() { TS.on = false; }
 // fit the painting (cover, centred) and find the platform on screen
 function titleLayout() {
-  // on a wide screen the debate has the right half; the Bestiary's creatures have the left (js/title-beasts.js)
-  const W = matchMedia('(min-width:1000px) and (orientation:landscape)').matches ? innerWidth / 2 : innerWidth, H = innerHeight, tall = H > W * 1.1, key = tall ? 'farp' : 'far', im = assetImg('ui.title.' + key) || assetImg('ui.title.far');
+  const W = innerWidth, H = innerHeight, tall = H > W * 1.1, key = tall ? 'farp' : 'far', im = assetImg('ui.title.' + key) || assetImg('ui.title.far');
   const bg = $('tbg'); if (im && TS.img !== im) { TS.img = im; bg.style.backgroundImage = `url(${im.src})`; }
   const iw = im ? im.naturalWidth || im.width : 16, ih = im ? im.naturalHeight || im.height : 9, s = Math.max(W / iw, H / ih), fw = iw * s, fh = ih * s, ox = (W - fw) / 2, oy = (H - fh) / 2;
   const P = TITLE_STAGE[im === assetImg('ui.title.farp') ? 'farp' : 'far'];
@@ -50,9 +50,11 @@ function titleLayout() {
 function titlePair(p) {
   const [mid, a, b] = p; TS.pair = {m: MOTM[mid], u: [titleUnit(a, 0), titleUnit(b, 1)]};
   if (TS.C) { const c = G.cur; useCtx(TS.C); const pre = id => typeof skAsset === 'function' && skAsset(id) ? skModel(id) : fig(id); pre(a); pre(b); const n = TS.list[(TS.i + 1) % TS.list.length]; pre(n[1]); pre(n[2]); useCtx(c); } // the next pair builds while this one argues
+  // the left podium belongs to the Bestiary: each new motion brings the next rigged creature (js/title-beasts.js), the right keeps the philosopher
+  const TB = globalThis.titleBeast; if (TB && TS.t > 0) TB.next();
   const tq = $('tq'); if (tq) tq.textContent = MOTM[mid].q; // the small line inside The Philosophers' panel on the opening choice
   const cap = $('tcap'); if (cap) { cap.querySelector('.q').textContent = MOTM[mid].q; const nm = cap.querySelectorAll('.nm');
-    nm[0].innerHTML = `<b style="--fc:${FACTIONS[CHM[a].f].col}">${CHM[a].short}</b><i>Aye</i>`; nm[1].innerHTML = `<i>Nay</i><b style="--fc:${FACTIONS[CHM[b].f].col}">${CHM[b].short}</b>`;
+    nm[0].innerHTML = TB && TB.name ? `<b style="--fc:#4fb89a">${TB.name}</b><i>Bestiary</i>` : `<b style="--fc:${FACTIONS[CHM[a].f].col}">${CHM[a].short}</b><i>Aye</i>`; nm[1].innerHTML = `<i>Nay</i><b style="--fc:${FACTIONS[CHM[b].f].col}">${CHM[b].short}</b>`;
   }
 }
 function titleUnit(id, side) { return {id, d: CHM[id], side, ph: side * 2.1 + Math.random(), dead: false, lunge: 0, rec: 0, castT: 0, stun: 0, lev: 0, x: 0, z: 0, lx: side ? -1 : 1, lz: 0, rx: side ? 1 : -1, rz: 0, rng: 3}; }
@@ -90,7 +92,8 @@ function titleGL(fade) {
   gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, 3); gl.uniform1f(U.uImpact, 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uBack, 0, 0, 0, 0); gl.uniform1f(U.uDetK, 0);
   const asp = w / h, fov = .5, tf = 1 / Math.tan(fov / 2);
   for (const u of TS.pair.u) {
-    const sk = typeof skModel === 'function' ? skModel(u.id) : null, f = sk ? null : fig(u.id); if (!f && !sk) { out.push([TS.feet[u.side][0], TS.feet[u.side][1] - TS.figH * .62]); continue; }
+    const beast = u.side === 0 && globalThis.titleBeast && globalThis.titleBeast.on; // the creature is drawn by js/title-beasts.js; only its podium here
+    const sk = beast ? null : typeof skModel === 'function' ? skModel(u.id) : null, f = sk || beast ? null : fig(u.id); if (!f && !sk && !beast) { out.push([TS.feet[u.side][0], TS.feet[u.side][1] - TS.figH * .62]); continue; }
     const ht = (sk ? SK_H : f.top * f.scale * FIG_SCALE) + .15, D = ht * tf / 2 / (TS.figH / TS.H), el = .1, tgt = [0, ht * .5, 0], eye = [0, tgt[1] + Math.sin(el) * D, Math.cos(el) * D];
     const n = .2, fa = 60, P = new Float32Array([tf / asp, 0, 0, 0, 0, tf, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
     const z = vnorm(vsub(eye, tgt)), x = vnorm(vcross([0, 1, 0], z)), y = vcross(z, x), V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1]);
@@ -99,7 +102,9 @@ function titleGL(fade) {
     P[8] -= dx; P[9] -= dy; // w = −z_eye, so this adds dx·w to x and dy·w to y in clip space: a pure shift on screen
     gl.uniformMatrix4fv(U.uP, false, P); gl.uniformMatrix4fv(U.uV, false, V); gl.uniform3fv(U.uCam, eye);
     const yaw = (u.side ? -1 : 1) * (TS.tall ? .9 : 1.05) + Math.sin(R.t * .5 + u.ph) * .03;
-    gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .76, .7], null, 2), M4.trs(0, 0, 0, yaw, 0, 0, 1.3, .15 / .122, 1.3), {spec: .5, dis: fade});
+    const pr = beast ? 1.8 : 1.3; // a creature needs a broader podium
+    gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .76, .7], null, 2), M4.trs(0, 0, 0, yaw, 0, 0, pr, .15 / .122, pr), {spec: .5, dis: fade});
+    if (beast) { out.push([TS.feet[0][0] + TS.figH * .12, TS.feet[0][1] - TS.figH * .62]); continue; }
     const fo = {spec: .24, dis: fade, glow: u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0, glowCol: [1, .82, .45], edge: hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255)};
     if (sk && !u.sk) u.sk = {clip: 'idle', loop: true, t0: R.t - (u.ph || 0) * 3, fade: -9, lastHit: -9, talkN: Math.floor((u.ph || 0) * 7), bowed: true}; // no bow here: the close framing clipped it
     if (sk) { const mode = S.mode; S.mode = 'battle'; skPose(sk, u, R.t); S.mode = mode; skDraw(sk, skMatrix(sk, 0, .15, 0, yaw, 0, 0, 1), fo); } // an animated champion: bow, gestures, reeling back

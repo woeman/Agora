@@ -1,70 +1,75 @@
 // =====================================================================
-// TITLE BEASTS — the title's left half belongs to the Bestiary and the right half to the Philosophers (Will, Dec 13).
-// On wide screens the left half shows the rigged Bestiary creatures in turn, alive in 3D and playing their own clips.
-// The rotation is every creature whose model has a rig: tools/build-web.js lists them in bestiary/models/rigged.json,
-// so a newly rigged beast joins by itself. Tap a creature to open the Bestiary. Presentation only.
+// TITLE BEASTS — on the title's platform, the left podium holds a Bestiary creature and the right a philosopher (Will, Dec 13).
+// The painting, the two podiums and the cord between them are js/title.js's; this file draws only the creature, in three.js,
+// on a transparent canvas (#tbst) inside the same stage, standing where the left speaker would stand. Each new motion brings
+// the next rigged creature: tools/build-web.js lists every model with a rig in bestiary/models/rigged.json, so a newly rigged
+// beast joins by itself. Presentation only. If nothing loads, the left philosopher simply stays.
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {flameIt, flameTick} from '../bestiary/js/flames.js';
 
-const SPLIT = matchMedia('(min-width:1000px) and (orientation:landscape)'), STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const YAW = {fafnir: .8}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
-const NAME = id => id.charAt(0).toUpperCase() + id.slice(1);
-const box = document.getElementById('tbeast'), title = document.getElementById('title');
-let R, scene, cam, clock, list = ['kraken', 'fafnir'], i = 0, cur = null, t = 0, started = false, swapAt = 0;
+const NAME = id => id === 'whitediv' ? 'White Div' : id.charAt(0).toUpperCase() + id.slice(1);
+const HT = 1.25, BASE = .15; // the creature's height and the podium's top, in the title's world units (a philosopher is 1.2 tall)
+const cv = document.getElementById('tbst');
+let R, scene, cam, clock, list = ['kraken', 'fafnir'], i = -1, cur = null, want = null, flourished = false;
 const loader = new GLTFLoader(), got = {};
+// js/title.js asks for the next creature with each new motion and leaves the left podium to it once one has loaded
+const TB = globalThis.titleBeast = {on: false, name: '', next};
 
 function setup() {
-  const cv = box.querySelector('canvas');
-  R = new THREE.WebGLRenderer({canvas: cv, alpha: true, antialias: true}); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace;
-  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, 1.25, 5.6); cam.lookAt(0, .8, 0);
-  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x2a1a10, 1.5));
-  const key = new THREE.DirectionalLight(0xffe2b0, 2.4); key.position.set(-2, 4, 3); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x7fe0c0, 1.6); rim.position.set(3, 2, -3); scene.add(rim);
-  // the creature stands on a stone podium, like the plinths on the board (Will, Dec 13)
-  const stone = new THREE.MeshStandardMaterial({color: 0x7a6a55, roughness: .9, flatShading: true}), pod = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, .22, 10), stone); base.position.y = -.11;
-  const lip = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, .05, 10), stone); lip.position.y = .025;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.155, 1.155, .06, 10, 1, true), new THREE.MeshStandardMaterial({color: 0x2f7d66, roughness: .6})); band.position.y = -.12;
-  pod.add(base, lip, band); pod.position.y = -.0; scene.add(pod);
+  R = new THREE.WebGLRenderer({canvas: cv, alpha: true, antialias: true}); R.outputColorSpace = THREE.SRGBColorSpace; R.setClearColor(0, 0);
+  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(.5 * 180 / Math.PI, 1, .2, 60);
+  // the painting's light: warm braziers from the left, a violet rim from behind
+  scene.add(new THREE.HemisphereLight(0xffe4c4, 0x2a1820, 1.25));
+  const key = new THREE.DirectionalLight(0xffc98a, 2.6); key.position.set(-2.2, 3.5, 3); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xb28ad0, 1.4); rim.position.set(2.5, 2, -3); scene.add(rim);
   clock = new THREE.Clock();
-  box.querySelector('canvas').onclick = () => document.getElementById('bMyth')?.click();
-  fetch('bestiary/models/rigged.json').then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) list = a; }).catch(() => {});
+  fetch('bestiary/models/rigged.json').then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) { list = a; if (!TB.on) { i = -1; next(); } } }).catch(() => {});
 }
 function load(id) {
   return got[id] ||= new Promise(ok => loader.load('bestiary/models/' + id + '.glb', gl => {
     const wrap = new THREE.Group(), root = gl.scene; wrap.add(root); root.rotation.y = YAW[id] || 0; flameIt(id, root);
-    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = 1.75 / Math.max(sz.y, sz.x * .6, sz.z * .6);
-    root.scale.setScalar(s); b.setFromObject(root); const c = b.getCenter(new THREE.Vector3()); root.position.set(-c.x, .05 - b.min.y, -c.z);
-    const holder = new THREE.Group(); holder.add(wrap); holder.rotation.y = -.45; // a three-quarter view
+    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT / Math.max(sz.y, sz.x * .55, sz.z * .55);
+    root.scale.setScalar(s); b.setFromObject(root); const c = b.getCenter(new THREE.Vector3()); root.position.set(-c.x, BASE - b.min.y, -c.z);
+    const holder = new THREE.Group(); holder.add(wrap);
     const mixer = new THREE.AnimationMixer(root), by = Object.fromEntries(gl.animations.map(a => [a.name, a]));
     const idle = by.idle && mixer.clipAction(by.idle); if (idle) idle.play();
     mixer.addEventListener('finished', e => { e.action.fadeOut(.2); idle?.reset().fadeIn(.2).play(); });
     ok({id, holder, mixer, by, idle});
   }, undefined, () => ok(null)));
 }
-async function show() {
-  const id = list[i % list.length]; i++; const m = await load(id); if (!m) return;
-  if (cur) scene.remove(cur.holder); cur = m; scene.add(m.holder); t = 0; swapAt = 9;
-  box.querySelector('.bn').textContent = NAME(id); box.classList.remove('fade'); void box.offsetWidth; box.classList.add('in');
+// the next creature in the rotation; it takes the podium as soon as it has loaded (the title is fading in by then)
+async function next() {
+  if (!R) return; i++; const id = list[i % list.length]; want = id; TB.name = NAME(id);
+  const m = await load(id); if (want !== id) return;
+  if (!m) { if (!TB.on) TB.name = ''; return; }
+  if (cur) scene.remove(cur.holder); cur = m; scene.add(m.holder); flourished = false; TB.on = true;
+  load(list[(i + 1) % list.length]); // the next one loads while this one stands
 }
-// now and then the creature shows off (its attack or breath), so the title isn't only breathing
+// once per motion the creature shows off (its breath or its attack), aimed at the philosopher across the platform
 function flourish() {
   const n = cur && ['breath', 'attack'].find(k => cur.by[k]); if (!n) return;
   const a = cur.mixer.clipAction(cur.by[n]); a.setLoop(THREE.LoopOnce); cur.idle?.fadeOut(.2); a.reset().fadeIn(.15).play();
 }
+// the same framing js/title.js gives a philosopher: a camera sized so the figure is TS.figH tall, then the picture shifted
+// so the podium's foot lands on the left speaker's spot
 function frame() {
   requestAnimationFrame(frame);
-  if (!SPLIT.matches || !title.classList.contains('show') || document.hidden) { clock.getDelta(); return; }
-  const dt = Math.min(.05, clock.getDelta()), cv = R.domElement, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * R.getPixelRatio()) || cv.height !== Math.round(h * R.getPixelRatio())) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  if (cur && !STILL) {
-    cur.mixer.update(dt); flameTick(dt); t += dt;
-    if (t > 4 && t - dt <= 4) flourish();
-    if (list.length > 1 && t > swapAt) { swapAt = Infinity; box.classList.add('fade'); setTimeout(show, 600); }
-  }
+  const ts = globalThis.titleStage, on = ts && ts.on && ts.W && document.getElementById('title').classList.contains('show') && !document.hidden;
+  if (!on || !cur) { clock.getDelta(); if (cv.style.opacity !== '0') cv.style.opacity = '0'; return; }
+  const dt = Math.min(.05, clock.getDelta()), w = Math.round(ts.W * ts.dpr), h = Math.round(ts.H * ts.dpr);
+  if (cv.width !== w || cv.height !== h) R.setSize(w, h, false);
+  const ct = ts.t % 10, fade = ct < 1.1 ? 1 - ct / 1.1 : ct > 8.9 ? (ct - 8.9) / 1.1 : 0; cv.style.opacity = (1 - fade).toFixed(3);
+  const tf = 1 / Math.tan(.25), ht = HT + BASE, D = ht * tf / 2 / (ts.figH / ts.H), el = .1;
+  cam.aspect = ts.W / ts.H; cam.position.set(0, ht * .5 + Math.sin(el) * D, Math.cos(el) * D); cam.lookAt(0, ht * .5, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const o = new THREE.Vector3(0, 0, 0).project(cam), tx = ts.feet[0][0] / ts.W * 2 - 1, ty = 1 - ts.feet[0][1] / ts.H * 2;
+  const P = cam.projectionMatrix.elements; P[8] -= tx - o.x; P[9] -= ty - o.y; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cur.holder.rotation.y = (ts.tall ? .9 : 1.05) * .8 + Math.sin(performance.now() / 2000) * .03; // turned toward the philosopher, three-quarter on
+  if (!STILL) { cur.mixer.update(dt); flameTick(dt); if (!flourished && ct > 4.4 && ct < 8) { flourished = true; flourish(); } }
+  else if (!cur.posed) { cur.posed = true; cur.mixer.update(0); }
   R.render(scene, cam);
 }
-function start() { if (started || !SPLIT.matches) return; started = true; setup(); show(); frame(); }
-if (box) { start(); SPLIT.addEventListener('change', start); }
+if (cv) { setup(); next(); frame(); }

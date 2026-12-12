@@ -103,22 +103,29 @@ def walk(t):   # a heavy stomp: big opposite arm swings, high knees, the chest t
     q['spine_01'] = wq('spine_01', Z, .14 * math.sin(w)); q['spine_02'] = comb(wq('spine_02', Z, .16 * math.sin(w)), wq('spine_02', F, -.08))
     q['head'] = comb(wq('head', Z, -.2 * math.sin(w)), wq('head', F, .06 * math.sin(2 * w)))
     return q
-def attack(t):   # the club goes right up over his head, then down onto the foe, a jolt on impact, and back to guard (Will)
-    if t < .38: k = ease(t / .38)                 # wind-up: 0 -> 1
-    elif t < .5: k = 1 - 2 * ease((t - .38) / .12)  # the smash: 1 -> -1
-    elif t < .62: k = -1                          # the blow lands and holds
-    else: k = -(1 - ease((t - .62) / .38))        # recover
-    up, dn = max(0, k), max(0, -k); jolt = .06 * math.sin(70 * t) * (.5 <= t < .62)
-    q = {'_lift': Vector((0, .05 * up - .05 * dn, 0))}
-    q['arm_R_01'] = wq('arm_R_01', F, 2.7 * up + 1.25 * dn + jolt)   # overhead, then forward and down onto the target
-    q['arm_R_02'] = wq('arm_R_02', F, 1.0 * up + .15 * dn)
-    q['club'] = wq('club', F, .7 * up + .75 * dn)                     # the club cocked back, then whipped through
-    q['arm_L_01'] = comb(wq('arm_L_01', F, 1.5 * up + .9 * dn), wq('arm_L_01', Y, -.5 * up))  # the off hand rises to help, then braces forward
-    q['arm_L_02'] = wq('arm_L_02', F, .9 * up + .4 * dn)
-    q['spine_01'] = comb(wq('spine_01', F, .14 * up - .3 * dn), wq('spine_01', Z, -.2 * up + .15 * dn))
-    q['spine_02'] = comb(wq('spine_02', F, .16 * up - .32 * dn + jolt), wq('spine_02', Z, -.2 * up + .15 * dn))
-    q['head'] = wq('head', F, .1 * up - .1 * dn)
-    q['leg_R_01'] = wq('leg_R_01', F, -.25 * dn); q['leg_L_01'] = wq('leg_L_01', F, .45 * dn); q['leg_L_02'] = wq('leg_L_02', F, -.45 * dn)  # a stride into the blow
+def attack(t):   # the club goes right up over his head, smashes down onto the foe and follows right through toward the ground,
+    # the left arm swinging back against it for balance, a jolt on impact, then back to guard (Will, Dec 13)
+    # keys: time, then arm_R_01, arm_R_02, club, arm_L_01, arm_L_02, spine_01, spine_02, twist, lift, leg_R_01, leg_L_01, leg_L_02, head
+    K = [(0,   0,    0,   0,   0,    0,   0,    0,    0,   0,    0,   0,   0,    0),
+         (.34, 2.7,  1.0, .7,  .55,  .4,  .14,  .16, -.2,  .05,  0,   0,   0,    .1),   # wind-up: club high over his head, left hand forward
+         (.46, .95,  .15, .75, -.8,  .2, -.3,  -.32,  .18, -.05, -.25, .45, -.45, -.1),  # impact: the club comes down on the foe, left arm going back
+         (.58, -.55, .3,  .55, -1.15,.4, -.45, -.45,  .32, -.1,  -.3,  .55, -.55, -.22), # follow-through: the club carries on down past the foe
+         (.68, -.45, .3,  .5,  -1.05,.4, -.43, -.43,  .3,  -.1,  -.3,  .55, -.55, -.2),  # a beat there, heavy
+         (1,   0,    0,   0,   0,    0,   0,    0,    0,   0,    0,   0,   0,    0)]
+    for i in range(len(K) - 1):
+        if K[i][0] <= t <= K[i + 1][0]: k0, k1 = K[i], K[i + 1]; break
+    else: k0 = k1 = K[-1]
+    u = 0 if k1[0] == k0[0] else (t - k0[0]) / (k1[0] - k0[0])
+    u = u * u if k0[0] == .34 else ease(u)   # the smash accelerates into the blow
+    v = [a + (b - a) * u for a, b in zip(k0[1:], k1[1:])]
+    aR1, aR2, cl, aL1, aL2, s1, s2, tw, lf, lR, lL1, lL2, hd = v
+    jolt = .07 * math.sin(70 * t) * (.46 <= t < .56)
+    q = {'_lift': Vector((0, lf, 0))}
+    q['arm_R_01'] = wq('arm_R_01', F, aR1 + jolt); q['arm_R_02'] = wq('arm_R_02', F, aR2); q['club'] = wq('club', F, cl)
+    q['arm_L_01'] = comb(wq('arm_L_01', F, aL1), wq("arm_L_01", Y, .25 * min(0, aL1) / 1.15)); q['arm_L_02'] = wq('arm_L_02', F, aL2)
+    q['spine_01'] = comb(wq('spine_01', F, s1), wq('spine_01', Z, tw)); q['spine_02'] = comb(wq('spine_02', F, s2 + jolt), wq('spine_02', Z, tw))
+    q['head'] = wq('head', F, hd)
+    q['leg_R_01'] = wq('leg_R_01', F, lR); q['leg_L_01'] = wq('leg_L_01', F, lL1); q['leg_L_02'] = wq('leg_L_02', F, lL2)  # a stride into the blow
     return q
 def hit(t):
     k = math.sin(math.pi * t); q = {'_lift': Vector((0, -.02 * k, 0))}
