@@ -44,4 +44,6 @@ export const MODEL_EYES = {
   jormungandr: [[.002, .970, .648, .010], [.126, .950, .597, .010]],
   fafnir: [[-.079, .639, .683, .008], [.013, .627, .623, .008]],
   garuda: [[.053, .894, .038, .007], [-.014, .882, -.005, .007]], // eagle head turned to its right
+  kraken: [[-.008, .659, .121, .03], [-.008, .659, .121, .03]], // one great eye, listed twice so it is not mirrored
+  banshee: [[-.114, 1.082, 0, .007], [-.072, 1.095, -.003, .007]], // head thrown back mid-wail
 };

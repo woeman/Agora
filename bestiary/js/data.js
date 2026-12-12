@@ -620,7 +620,7 @@ export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region
 // figures stay in the code and come back by turning MESHY_ONLY off, or one by one as their models are added to MODELLED.
 // (the Node tests run the whole roster, so every creature's rules stay checked)
 export const MESHY_ONLY = !(typeof process !== 'undefined' && process.versions && process.versions.node);
-export const MODELLED = new Set(['anzu', 'apep', 'bahamut', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'huma', 'humbaba', 'ifrit', 'jormungandr', 'karkadann', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mushussu', 'nasnas', 'pazuzu', 'peri', 'roc', 'shahmaran', 'simurgh', 'sleipnir', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
+export const MODELLED = new Set(['anzu', 'apep', 'bahamut', 'banshee', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'huma', 'humbaba', 'ifrit', 'jormungandr', 'karkadann', 'kraken', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mushussu', 'nasnas', 'pazuzu', 'peri', 'roc', 'shahmaran', 'simurgh', 'sleipnir', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
 export const playable = c => !MESHY_ONLY || MODELLED.has(c.id);
 export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === mode && playable(c));
 // a region opens only when every shop cost has a modelled creature and at least 15 are modelled
