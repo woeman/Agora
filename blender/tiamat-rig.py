@@ -106,11 +106,13 @@ def bump(t, a, b): return math.sin(math.pi * min(1, max(0, (t - a) / (b - a))))
 X = Vector((1, 0, 0)); Y = Vector((0, 1, 0)); Z = Vector((0, 0, 1))
 AXIS = {n: (pb[n].bone.tail_local - pb[n].bone.head_local).normalized() for n in FINS.values()}
 SEGAX = {k: (P[k + 1] - P[k]).normalized() for k in range(N)}
+AIM = {'body_03': .12, 'body_04': .15, 'body_05': .17, 'head': .18}   # .62 rad in all: the Meshy head sat turned ~36 degrees off her front
 def pose(fn, name, frames):
     act = bpy.data.actions.new(name); act.use_fake_user = True
     ao.animation_data_create(); ao.animation_data.action = act
     for f in range(frames + 1):
         q = fn(f / frames)
+        for n, a in AIM.items(): q[n] = comb(wq(n, Z, a), q.get(n, Quaternion()))   # her head turned to face her foe straight on (Will, Dec 13)
         for b in pb:
             b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
             if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
@@ -130,14 +132,14 @@ def walk(t):
     w = 2 * math.pi * t; q = {'_lift': Vector((0, .06 * math.sin(2 * w), 0))}
     flutter(q, 2 * w, .3); slither(q, w, .22, .3)
     return q
-def attack(t):   # she rears the head right back, then lunges it forward and down as the breath leaves her mouth
-    if t < .4: k = -ease(t / .4)
-    elif t < .52: k = -1 + 2.2 * ease((t - .4) / .12)
-    elif t < .72: k = 1.2
-    else: k = 1.2 * (1 - ease((t - .72) / .28))
-    q = {'_lift': Vector((0, .08 * max(0, -k), 0))}
-    for i, n in enumerate(NECK): q[n] = wq(n, X, .2 * k * (.4 + .15 * i))
-    flutter(q, 2 * math.pi * t * 3, .22 + .18 * abs(k)); slither(q, 2 * math.pi * t, .08)
+def attack(t):   # she rears back, then snaps her jaws straight forward at her foe, the head level, not nodding down (Will, Dec 13)
+    if t < .4: r, sn = ease(t / .4), 0
+    elif t < .52: u = ease((t - .4) / .12); r, sn = 1 - u, u
+    elif t < .72: r, sn = 0, 1
+    else: r, sn = 0, 1 - ease((t - .72) / .28)
+    q = {'_lift': rest['root'].inverted() @ Vector((0, .12 * r - .3 * sn, .07 * r))}   # the whole front of her drives forward
+    for i, n in enumerate(NECK): q[n] = wq(n, X, -.2 * r * (.4 + .15 * i) + (.04 * sn if n != 'head' else -.12 * sn))
+    flutter(q, 2 * math.pi * t * 3, .22 + .18 * max(r, sn)); slither(q, 2 * math.pi * t, .08)
     return q
 def roar(t):   # her special: coils tighten and rise, the head thrown up, fins flared wide, then a great surge forward
     up = bump(t, 0, .55); surge = bump(t, .5, .85)
