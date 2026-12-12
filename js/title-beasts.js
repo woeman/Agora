@@ -10,7 +10,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {flameIt, flameTick} from '../bestiary/js/flames.js';
 
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const YAW = {fafnir: .8}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
+const YAW = {fafnir: .8, apep: .34}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
 const NAME = id => id === 'whitediv' ? 'White Div' : id.charAt(0).toUpperCase() + id.slice(1);
 const HT = 1.25, BASE = .15; // the creature's height and the podium's top, in the title's world units (a philosopher is 1.2 tall)
 const cv = document.getElementById('tbst');

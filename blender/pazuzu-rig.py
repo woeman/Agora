@@ -74,14 +74,15 @@ F = Vector((-1, 0, 0)); Z = Vector((0, 0, 1)); Y = Vector((0, 1, 0))
 def wings(q, up, fwd=0, lag=.35, tipk=.6):
     for s, k in (('R', 1), ('L', -1)):
         q[f'wing_{s}_01'] = comb(wq(f'wing_{s}_01', Y, k * up), wq(f'wing_{s}_01', Z, k * fwd))
-        q[f'wing_{s}_02'] = wq(f'wing_{s}_02', Y, k * tipk * lag)
+        # the outer wing curls in as the wing sweeps forward, cupping the air (Will, Dec 13)
+        q[f'wing_{s}_02'] = comb(wq(f'wing_{s}_02', Y, k * tipk * lag), wq(f'wing_{s}_02', Z, k * .7 * max(0, fwd)))
 def beat(u):   # one wingbeat over u in 0..1: a hard, fast down-stroke (0..0.42) and a slower recovery up-stroke
     if u < .42: k = ease(u / .42); return .95 - 1.75 * k, 1                          # up high -> well down
     k = ease((u - .42) / .58); return -.8 + 1.75 * k, -1                              # back up
 def idle(t):   # two beats a loop, gentler: hovering, the body bobbing up on each down-stroke
-    q = {}; u = (2 * t) % 1; a, ph = beat(u); a *= .7
+    q = {}; u = (2 * t) % 1; a, ph = beat(u); a *= .95
     lag = .5 * math.sin(2 * math.pi * u - 1.1)                                      # the outer wing trails the stroke
-    wings(q, a + .1, .05 * math.sin(2 * math.pi * u), lag)
+    wings(q, a + .1, .32 * math.sin(2 * math.pi * u), lag)
     q['_lift'] = Vector((0, .05 * math.sin(2 * math.pi * u - 2.2), 0))
     q['spine_02'] = wq('spine_02', F, .05 * math.sin(2 * math.pi * u - 1.5)); q['head'] = wq('head', F, -.06 * math.sin(2 * math.pi * u - 1.5))
     for s in 'RL':
@@ -91,7 +92,7 @@ def idle(t):   # two beats a loop, gentler: hovering, the body bobbing up on eac
     return q
 def walk(t):   # moving: one great beat per cycle; the down-stroke drives him forward and up, the up-stroke eases him
     q = {}; a, ph = beat(t); lag = .7 * math.sin(2 * math.pi * t - 1.0)
-    wings(q, a * 1.15, .18 * math.sin(2 * math.pi * t), lag, .7)
+    wings(q, a * 1.35, .5 * math.sin(2 * math.pi * t), lag, .7)
     drive = math.sin(math.pi * min(1, t / .5)) if t < .5 else 0                     # the surge, during the down-stroke
     q['_lift'] = Vector((0, .07 * drive - .02, .1 * drive - .03))
     q['spine_01'] = wq('spine_01', F, -.18 - .12 * drive); q['spine_02'] = wq('spine_02', F, -.08 * drive); q['head'] = wq('head', F, .2 + .1 * drive)
@@ -106,7 +107,7 @@ def attack(t):   # West Wind: wings raised and swept back, then a huge clap forw
         if K[i][0] <= t <= K[i + 1][0]: k0, k1 = K[i], K[i + 1]; break
     u = (t - k0[0]) / (k1[0] - k0[0]); u = u * u if k0[0] == .4 else ease(u)
     up, fw, arm_, sp, hd = [a + (b - a) * u for a, b in zip(k0[1:], k1[1:])]
-    q = {'_lift': Vector((0, .04 * max(0, up), -.04 * max(0, fw)))}
+    q = {'_lift': Vector((0, .04 * max(0, up), .16 * max(0, fw) - .05 * max(0, up - .1)))}   # he drives forward with the clap
     wings(q, up, fw, -.5 * fw, .8)
     q['spine_01'] = wq('spine_01', F, sp); q['spine_02'] = wq('spine_02', F, sp); q['head'] = wq('head', F, hd)
     for s, k in (('R', 1), ('L', -1)):
