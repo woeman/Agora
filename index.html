@@ -214,13 +214,23 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 .tc button:hover{border-color:#f0cf85;box-shadow:inset 0 1px 0 rgba(255,230,180,.2),0 0 24px rgba(226,183,102,.3)}.tc button:active{transform:translateY(1px)}
 .tc button.pri{min-width:240px;font-size:18px;background:linear-gradient(180deg,#f6dc94,#c8913e 60%,#a87326);color:#1d1206;border-color:#ffe6a8;box-shadow:0 0 0 1px rgba(60,30,6,.6) inset,0 0 34px rgba(255,190,90,.38),0 8px 24px rgba(0,0,0,.55);position:relative;overflow:hidden}
 .tc button.pri::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) -150% 0/250% 100% no-repeat;animation:tsheen 5s 3s ease-in-out infinite}
+/* the two games: a choice first, then the philosophers' own menu */
+.tfork{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.tc button.path{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:2px 12px;align-items:center;text-align:left;width:min(320px,86vw);min-height:84px;padding:12px 18px;border-radius:4px}
+.tc button.path i{grid-row:1/3;font-style:normal;font-size:34px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.tc button.path b{font:900 19px 'Cinzel',serif;letter-spacing:.06em}.tc button.path span{font:italic 600 16px 'Cormorant Garamond',serif;letter-spacing:0;text-transform:none;color:#e6d6b8}
+.tc button.path.phil{border-color:#e2b766;background:linear-gradient(160deg,rgba(70,48,20,.9),rgba(16,10,8,.92))}.tc button.path.phil b{color:#f6dca0}
+.tc button.path.myth{border-color:#5fc4a4;background:linear-gradient(160deg,rgba(18,62,58,.9),rgba(8,14,16,.92))}.tc button.path.myth b{color:#9fe8cf}
+.tc button.path.myth:hover{border-color:#9fe8cf;box-shadow:0 0 26px rgba(95,196,164,.35)}
+.tphil{display:none;flex-direction:column;align-items:center;gap:8px}#title.phil .tphil{display:flex}#title.phil .tfork{display:none}
+.tc button.tback{min-height:36px;padding:4px 12px;font:600 13px 'Cinzel',serif;background:none;border-color:transparent;box-shadow:none;color:#cdbca0}.tc button.tback:hover{border-color:rgba(226,183,102,.4);box-shadow:none}
 .unab{margin-top:8px;font-size:13px;color:var(--dim)}.unab summary{cursor:pointer;font-style:italic;color:var(--gold)}.unab p{font-size:12.5px;text-align:justify;max-height:30vh;overflow:auto}
 #thow{position:absolute;left:50%;bottom:calc(110px + var(--sab,0px));transform:translateX(-50%);width:min(620px,calc(100vw - 32px));box-sizing:border-box;padding:14px 18px;background:rgba(10,6,8,.92);border:1px solid rgba(226,183,102,.45);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.6);text-align:left;z-index:3}
 #thow p{margin:0 0 8px;font-size:16px;color:#e4d8c2}#thow .fine{margin:0;font-size:14px;color:var(--dim)}
 body.mob #title .tc{padding:calc(14px + var(--sat)) 14px calc(14px + var(--sab))}
 @media (orientation:portrait){.tc .lbl{letter-spacing:.12em;font-size:10px}.tc button{padding:10px 16px;font-size:15px}.tc button.pri{min-width:min(300px,80vw)}#thow{bottom:calc(150px + var(--sab,0px))}}
 @media (orientation:landscape) and (max-height:560px){.tc .lbl{display:none}.tc h1{font-size:min(12vw,21vh)}.tc .tsub{font-size:17px}
-  .tmenu{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));margin:0;align-items:stretch}.tmenu .row{flex-direction:column;gap:6px}.tc button{min-height:40px;padding:6px 16px;font-size:14px}.tc button.pri{min-width:0;font-size:15px}
+  .tmenu{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));margin:0;align-items:stretch}.tmenu .row{flex-direction:column;gap:6px}.tfork{flex-direction:column;gap:8px}.tc button.path{min-height:60px;width:min(280px,40vw)}.tc button.path i{font-size:24px}.tphil{align-items:stretch}.tc button{min-height:40px;padding:6px 16px;font-size:14px}.tc button.pri{min-width:0;font-size:15px}
   #thow{bottom:auto;top:50%;transform:translate(-50%,-50%);max-height:80vh;overflow:auto}}
 @media (prefers-reduced-motion:reduce){#tstage,#title.lit h1::after,.tc button.pri::after{animation:none}}
 /* codex */
@@ -427,9 +437,16 @@ body.gd-noinfo #info{display:none!important}
   <div class="tsub">Sixty Minds · The War of Ideas</div></div>
   <div id="tcap" aria-hidden="true"><div class="q"></div><div class="vs"><span class="nm"></span><span class="sep">against</span><span class="nm"></span></div></div>
   <div class="tmenu">
+  <div class="tfork" id="tfork" role="group" aria-label="Choose a game">
+    <button type="button" class="path phil" id="bPhil"><i aria-hidden="true">🏛</i><b>The Philosophers</b><span>Sixty minds argue the big questions</span></button>
+    <button type="button" class="path myth" id="bMyth"><i aria-hidden="true">🐉</i><b>The Bestiary</b><span>Monsters from the world’s myths</span></button>
+  </div>
+  <div class="tphil" id="tphil">
   <div class="row"><button id="bCont" type="button" hidden>Continue</button><button id="bNew" class="pri" type="button">Begin a session</button></div>
-  <div class="row"><button id="bDaily" type="button">☀ Daily Dialectic</button><button id="bBestiary" type="button" title="A new mode: mythical creatures from Europe and Africa" onclick="location.href='bestiary/'">🐉 The Bestiary</button></div>
+  <div class="row"><button id="bDaily" type="button">☀ Daily Dialectic</button></div>
   <div class="row"><button id="bTCodex" type="button">Codex</button><button id="bHow" type="button" aria-expanded="false">How it works</button><button id="bDeg" type="button">🎓 Degrees</button></div>
+  <button type="button" class="tback" id="bFork">‹ Choose another game</button>
+  </div>
   <div class="tver" id="tver" aria-hidden="true"></div>
   <div class="row inst" id="instRow" hidden><button id="bInstall" type="button">⤓ Install the app</button><p class="insthint" id="instHint" hidden></p></div>
   </div>
