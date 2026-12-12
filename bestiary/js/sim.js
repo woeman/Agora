@@ -71,8 +71,15 @@ function applySynergies(B, side) {
       case 'west': S.story = [0, 10, 20][t]; break;
       case 'central': members.forEach(u => { const m = [1, 1.2, 1.45][t]; u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; }); break;
       case 'south': S.sky = [0, 80, 180][t]; S.skyT = 4; break;
+      case 'mesopotamia': other.forEach(u => u.dmgMul *= [1, .9, .75][t]); break;
+      case 'persia': mine.forEach(u => u.asMul *= [1, 1.1, 1.25][t]); break;
+      case 'arabia': S.mirage = [0, .15, .3][t]; break;
+      case 'india': mine.forEach(u => u.shield += [0, 100, 250][t]); break;
+      case 'china': members.forEach(u => u.atkMul *= [1, 1.15, 1.35][t]); break;
+      case 'japan': other.forEach(u => { u.miss = Math.max(u.miss, [0, .1, .2][t]); u.missT = 1e9; }); break;
     }
   }
+  if (S.mirage) mine.filter(u => u.d.realm === 'arabia').forEach(u => u.dodge = Math.min(.6, (u.dodge || 0) + S.mirage));
   if (S.guardAura) for (const u of mine) if (mine.some(g => g !== u && g.d.kinds.includes('guardian') && cheb(g, u) === 1)) u.arm += S.guardAura;
 }
 
