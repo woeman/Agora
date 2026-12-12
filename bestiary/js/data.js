@@ -592,9 +592,29 @@ for (const d of NEW_DRAGONS) CREATURES.push({...d, dragon: true, dragonkin: true
 // Grok's words for each dragon: the quest's name, flavour and hatching line, its lore, a real fact and the announcer's epithet
 for (const c of CREATURES) { const w = c.dragon && DRAGON_WORDS[c.id]; if (w) { c.quest = {...c.quest, ...w.quest}; c.lore = w.lore; c.epithet = w.epithet; } }
 // with eight five- and four-gold creatures moved up to dragons, these step up to five gold so every region's top shop row stays full
-for (const id of ['grootslang', 'simurgh', 'lamassu', 'garuda']) { const c = CREATURES.find(x => x.id === id); c.wasCost = c.cost; c.cost = 5; }
+for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATURES.find(x => x.id === id); c.wasCost = c.cost; c.cost = 5; }
+// Will (Dec 12): Anzu, the winged lion-eagle, is Mesopotamia's five; the Lamassu steps down to two. Abilities follow the new cost.
+{ const a = CREATURES.find(x => x.id === 'anzu'); a.ab = {...a.ab, p: 320, stun: 1.5};
+  const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
 
 export const byId = Object.fromEntries(CREATURES.map(c => [c.id, c]));
+
+// Prototype only (Will, Dec 12): philosophers from Agora walk into the Bestiary and find their arguments useless against monsters.
+// They sit in byId so the fight can run them, but never in CREATURES, so no shop, pool, codex or synergy sees them.
+export const PHILOS = [
+  ['socrates', 'Socrates', 'But what IS a monster?', '#e8e2d0', '#7a5a34', 0xdcdcdc],
+  ['plato', 'Plato', 'You are mere shadows!', '#dfe6f0', '#3f5f8f', 0xc8c8c8],
+  ['aristotle', 'Aristotle', 'A golden mean, perhaps?', '#e9ddc0', '#8a2f2f', 0x8a6a4a],
+  ['diogenes', 'Diogenes', 'Out of my sunlight!', '#9a8a6a', '#5a4a30', 0x9a9a9a],
+  ['zeno', 'Zeno', 'You can never reach me', '#e0d8c8', '#4a6a4a', 0xbdbdbd],
+  ['descartes', 'Descartes', 'I think, therefore I—', '#2e2a2a', '#d8d0c0', 0],
+  ['kant', 'Kant', 'This violates the Imperative', '#5a4e6a', '#d8d0c0', 0],
+  ['nietzsche', 'Nietzsche', 'What does not kill me—', '#3a3a3a', '#8a8a8a', 0x5a3a2a],
+  ['hobbes', 'Hobbes', 'Nasty, brutish and short', '#4a3a2a', '#c8b89a', 0],
+  ['confucius', 'Confucius', 'Please, show some respect', '#c89a3a', '#7a2a2a', 0x2a2a2a],
+].map(([k, name, line, c1, c2, beard]) => ({id: 'ph-' + k, name, line, look: [c1, c2], beard, cost: 1, kinds: ['trickster'], range: 3, mana: 45,
+  philo: true, hpMul: .45, atkMul: .12, ab: {t: 'strike', name: line + ' … it fizzles', p: 8}}));
+for (const p of PHILOS) byId[p.id] = p;
 export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region === mode);
 export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === mode);
 // what the ordinary shop, the carousel and the wild rounds draw from: everything but the dragons

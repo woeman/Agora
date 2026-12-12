@@ -11,6 +11,14 @@ const IVORY = new THREE.MeshStandardMaterial({color: 0xf1e4c4, roughness: .5, fl
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({color: new THREE.Color(c), roughness: .62, metalness: .06, flatShading: true, ...o});
 const glow = (c, k = 1.1) => new THREE.MeshStandardMaterial({color: new THREE.Color(c), emissive: new THREE.Color(c), emissiveIntensity: k, roughness: .4});
 
+// Eyes glow in the creature's cost colour, solid with no pupil (Will, Dec 12): silver, emerald, sapphire, violet, gold; dragons burn red
+export const TIER_EYE = [0, 0xdfe8f5, 0x1fff72, 0x2f7dff, 0xb347ff, 0xffc21a];
+export const DRAGON_EYE = 0xff3a10;
+export const eyeColour = d => d.dragon ? DRAGON_EYE : TIER_EYE[Math.max(1, Math.min(5, d.cost))];
+const EYES = {};
+export const eyeMat = d => { const c = eyeColour(d); return EYES[c] || (EYES[c] = new THREE.MeshStandardMaterial({color: new THREE.Color(c), emissive: new THREE.Color(c), emissiveIntensity: 2.4, roughness: .3})); };
+let tierEye = null; // set while one creature is being built
+
 // a tiny kit: every helper adds to the group `g` and returns the mesh so it can be tweaked
 function kit(g) {
   const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); parent.add(o); return o; };
@@ -19,7 +27,7 @@ function kit(g) {
   const limb = (r1, r2, len, m, x, y, z, rx = 0, rz = 0, p) => add(new THREE.CylinderGeometry(r1, r2, len, 6), m, x, y, z, rx, 0, rz, p);
   const cone = (r, h, m, x, y, z, rx = 0, rz = 0, p, seg = 6) => add(new THREE.ConeGeometry(r, h, seg), m, x, y, z, rx, 0, rz, p);
   const tube = (pts, r, m, p, seg = 32) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), seg, r, 7), m, 0, 0, 0, 0, 0, 0, p);
-  const eyes = (y, z, w, p, r = .035, m = EYE) => { ball(r, m, -w, y, z, p); ball(r, m, w, y, z, p); };
+  const eyes = (y, z, w, p, r = .035, m = EYE) => { m = tierEye || m; ball(r, m, -w, y, z, p); ball(r, m, w, y, z, p); };
   const horns = (x, y, z, len, curl, m, p) => { for (const s of [-1, 1]) tube([[s * x, y, z], [s * (x + len * .5), y + len * .25, z], [s * (x + len * .7), y + len * (.45 + curl), z + len * .15 * curl]], .028, m, p, 10); };
   const wing = (x, y, z, span, m, p, up = .5, bat = false) => {
     for (const s of [-1, 1]) {
@@ -83,7 +91,7 @@ function biped(g, K, o) {
   // head
   const hy = ty + .26 * t, hr = .13 * (o.bigHead || 1), H = K.grp(0, hy, o.hunch ? .08 : 0);
   K.ball(hr, skin, 0, 0, 0, H, 1, 1.05, 1);
-  if (o.oneEye) { K.ball(hr * .42, glow(0xfff6d6, .6), 0, hr * .15, hr * .82, H); K.ball(hr * .18, DARK, 0, hr * .15, hr * 1.18, H); }
+  if (o.oneEye) { if (tierEye) K.ball(hr * .42, tierEye, 0, hr * .15, hr * .82, H); else { K.ball(hr * .42, glow(0xfff6d6, .6), 0, hr * .15, hr * .82, H); K.ball(hr * .18, DARK, 0, hr * .15, hr * 1.18, H); } }
   else K.eyes(hr * .15, hr * .85, hr * .38, H, .028, o.eyeM || EYE);
   if (o.bullHead) { K.add(new THREE.BoxGeometry(hr * 1.1, hr * .9, hr * 1.2), skin, 0, -hr * .3, hr * .7, 0, 0, 0, H); K.horns(hr * .75, hr * .5, 0, .32, -.2, IVORY, H); K.add(new THREE.TorusGeometry(.035, .01, 4, 10), mat(0xd9b25a, {metalness: .7}), 0, -hr * .7, hr * 1.25, 0, 0, 0, H); }
   if (o.helmet) { K.add(new THREE.SphereGeometry(hr * 1.08, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(o.helmet, {metalness: .5}), 0, hr * .05, 0, 0, 0, 0, H); if (o.helmHorns) K.horns(hr * .9, hr * .5, 0, .18, .5, IVORY, H); }
@@ -195,7 +203,7 @@ const BUILD = {
   // ---- West Africa
   anansi: (g, K, c) => {
     const B = mat(c.c1), A = mat(c.c2); K.ball(.18, B, 0, .32, -.1, g, 1, .9, 1.2); K.ball(.11, A, 0, .34, .13, g); K.eyes(.38, .23, .05, g, .025);
-    K.ball(.02, EYE, -.02, .42, .22); K.ball(.02, EYE, .02, .42, .22);
+    K.ball(.02, tierEye || EYE, -.02, .42, .22); K.ball(.02, tierEye || EYE, .02, .42, .22);
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const z = .12 - i * .1; K.tube([[s * .08, .32, z], [s * .3, .48, z + .03], [s * .42, .02, z + .06]], .02, B, g, 10); }
     K.add(new THREE.CylinderGeometry(.07, .09, .08, 10), A, 0, .47, .13); K.add(new THREE.CylinderGeometry(.13, .13, .015, 14), A, 0, .43, .13); return g;
   },
@@ -266,10 +274,21 @@ Object.assign(BUILD, {
 });
 
 export function hasFigure(id) { return !!BUILD[id]; }
+// a philosopher: a robed, bearded figure with a scroll. Built once per philosopher, then cloned, so a full board shares its geometry.
+const PHILO_FIG = {};
+function philosopher(g, K, c, d) {
+  biped(g, K, {...c, skin: 0xd8b48c, beard: d.beard || undefined, cape: c.c2, staff: d.id === 'ph-diogenes'});
+  K.add(new THREE.CylinderGeometry(.035, .035, .2, 8), mat(0xf0e6cc), .2, .5, .12, 0, 0, Math.PI / 2); // the scroll
+  return g;
+}
 export function buildFigure(d) {
+  if (d.philo) { if (!PHILO_FIG[d.id]) { const g = new THREE.Group(); tierEye = eyeMat(d); try { philosopher(g, kit(g), {c1: d.look[0], c2: d.look[1]}, d); } finally { tierEye = null; } PHILO_FIG[d.id] = fit(g); } return PHILO_FIG[d.id].clone(); }
   const f = BUILD[d.id]; if (!f) return null;
-  const g = new THREE.Group(), K = kit(g); f(g, K, {c1: d.look[0], c2: d.look[1]});
+  const g = new THREE.Group(), K = kit(g); tierEye = eyeMat(d); try { f(g, K, {c1: d.look[0], c2: d.look[1]}); } finally { tierEye = null; }
   // settle it on the floor and fit it to about one unit tall
+  return fit(g);
+}
+function fit(g) {
   g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g), sz = box.getSize(new THREE.Vector3());
   const k = Math.min(1.1 / Math.max(sz.y, .4), 1.25 / Math.max(sz.x, sz.z, .4));
   const wrap = new THREE.Group(); g.position.y = -box.min.y; wrap.add(g); wrap.scale.setScalar(k); return wrap;

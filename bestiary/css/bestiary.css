@@ -131,3 +131,18 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 .egg b{color:var(--c);font-weight:600;margin-left:2px}
 .egg.done{border:1px solid #f0b44a;color:#f6dfa8;background:color-mix(in srgb,#f0b44a 16%,#0c0a10);box-shadow:0 0 8px rgba(240,180,74,.35)}
 .card.dragon,.cxc.dragon{--cc:#f0b44a;box-shadow:0 0 0 1px #f0b44a,0 0 14px rgba(240,180,74,.5)}
+
+/* ---- cost-tier frames (Dec 12): stone, bronze, silver, a violet glow, a gold shine; dragons smoulder ---- */
+.card.c1,.cxc.c1{border:2px solid transparent;background:linear-gradient(180deg,#1a1520,#0e0b12) padding-box,linear-gradient(160deg,#6d6a66,#a8a39b 40%,#55524e) border-box}
+.card.c2,.cxc.c2{border:2px solid transparent;background:linear-gradient(180deg,#1a1520,#0e0b12) padding-box,linear-gradient(160deg,#7a4e24,#d39a5c 45%,#5f3a18) border-box}
+.card.c3,.cxc.c3{border:2px solid transparent;background:linear-gradient(180deg,#1a1520,#0e0b12) padding-box,linear-gradient(160deg,#8f9bb0,#f2f6ff 45%,#6c7790) border-box}
+.card.c4,.cxc.c4{border:2px solid transparent;background:linear-gradient(180deg,#1a1520,#0e0b12) padding-box,linear-gradient(160deg,#6a2bb0,#d9a2ff 45%,#4d1d86) border-box;animation:tierGlow 2.4s ease-in-out infinite}
+.card.c5,.cxc.c5{border:2px solid transparent;background:linear-gradient(180deg,#1a1520,#0e0b12) padding-box,linear-gradient(110deg,#a8761c 0%,#ffe9a8 22%,#c9931f 40%,#a8761c 100%) border-box;background-size:100% 100%,250% 100%;animation:tierShine 3.2s linear infinite;box-shadow:0 0 10px rgba(240,192,80,.35)}
+.card.dragon,.cxc.dragon{border:2px solid transparent;background:linear-gradient(180deg,#1f1210,#0e0b12) padding-box,linear-gradient(160deg,#5a0e06,#ff5a1a 40%,#ffb347 55%,#7a1408) border-box;box-shadow:0 0 12px rgba(255,80,20,.45);animation:tierEmber 1.8s ease-in-out infinite}
+@keyframes tierGlow{50%{box-shadow:0 0 12px rgba(192,107,255,.55)}}
+@keyframes tierShine{from{background-position:0 0,120% 0}to{background-position:0 0,-130% 0}}
+@keyframes tierEmber{50%{box-shadow:0 0 18px rgba(255,110,30,.7)}}
+@media (prefers-reduced-motion:reduce){.card.c4,.card.c5,.card.dragon,.cxc.c4,.cxc.c5,.cxc.dragon{animation:none}}
+#bProto, #bPhilo{color:var(--gold2);border-color:rgba(226,183,102,.6)}
+.proto{display:block;width:100%;margin:10px 0 0;padding:10px;border:1px solid var(--gold);border-radius:6px;background:rgba(226,183,102,.12);color:var(--gold2);font:700 14px 'Cinzel',serif}
+.proto:hover{background:rgba(226,183,102,.22)}

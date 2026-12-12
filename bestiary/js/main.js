@@ -2,14 +2,14 @@
 // AGORA · BESTIARY — the session: mode picker, shop, bench, floor, rounds and the rival's armies.
 // Rules of the fight live in sim.js; drawing lives in board.js.
 // =====================================================================
-import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
+import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, PHILOS, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {playFor, toggleMusic, musicOn} from './music.js';
 import {ANNOUNCER, TIPS} from './lines.js';
-import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick} from './lobby.js';
+import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, flip} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const CARD_ART = id => 'art/' + id + '.png';
@@ -30,7 +30,7 @@ function boot() {
   $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
   $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
-  $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
+  $('#bProto').onclick = () => prototype(); $('#pProto').onclick = () => prototype(); $('#bPhilo').onclick = () => prototype('philo'); $('#pPhilo').onclick = () => prototype('philo'); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
   document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('.modal').classList.remove('show'); });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
@@ -48,6 +48,26 @@ function picker() {
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
   $('#pTip').textContent = tipLine();
   $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
+}
+
+// ------------------------------------------------------------------ prototype: the Mesopotamia eight against their mirror
+// A showcase for the Meshy models (Will, Dec 12): no shop, no rounds; the fight replays until you choose a region.
+const PROTO = ['girtablilu', 'mushussu', 'kusarikku', 'lamassu', 'humbaba', 'anzu', 'pazuzu', 'tiamat'];
+function prototype(kind = 'mirror') {
+  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  S = {mode: 'mideast', seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind};
+  S.pool = makePool(poolOf('mideast')); S.eggs = makeEggs('mideast'); S.lobby = makeLobby('mideast', S.pool, seed); playFor('mideast'); board.setArena('mideast');
+  // melee in the front row, the ranged three behind them
+  const front = PROTO.filter(id => byId[id].range === 1), back = PROTO.filter(id => byId[id].range > 1);
+  const row = (ids, r) => ids.map((cid, i) => ({cid, star: 1, c: Math.round((COLS - 1) / 2 + (i - (ids.length - 1) / 2) * (COLS - 1) / Math.max(ids.length - 1, 1) * (ids.length > 1 ? 1 : 0)), r}));
+  const mine = [...row(front, HALF), ...row(back, HALF + 2)];
+  S.board = mine.map(m => ({u: unit(m.cid, 1), c: m.c, r: m.r}));
+  // the second showcase (Will, Dec 12): every square of the far half filled with philosophers, whose arguments do nothing to monsters
+  const foes = kind === 'philo' ? Array.from({length: COLS * HALF}, (_, i) => ({cid: PHILOS[i % PHILOS.length].id, star: 1, c: i % COLS, r: Math.floor(i / COLS)})) : flip(mine);
+  battle = createBattle(mine, foes, seed);
+  board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
+  draw(); banner(kind === 'philo' ? 'Monsters vs philosophers' : 'Prototype', kind === 'philo' ? 'Twenty-eight philosophers argue with the Mesopotamia eight. It does not go well for them.' : 'The Mesopotamia eight against their mirror. It replays until you pick a region.');
 }
 
 function start(mode) {
@@ -155,7 +175,7 @@ function tick(dt) {
   let left = dt * speed; while (left > 0 && !battle.over) { const s = Math.min(.05, left); battle.step(s); left -= s; }
   if (battle.units.some(u => !board.figs.has('b' + u.uid))) board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   board.events(battle.events.splice(0));
-  if (battle.over && !S.ending) { S.ending = true; setTimeout(endFight, 900); }
+  if (battle.over && !S.ending) { S.ending = true; if (S.proto) { const me = S; setTimeout(() => { if (S === me) prototype(me.proto); }, 2200); } else setTimeout(endFight, 900); }
 }
 function endFight() {
   const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;
