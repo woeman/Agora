@@ -6,15 +6,15 @@
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {CREATURES, REALMS, KINDS, ROLES, MODES, byId, vellumLink} from './data.js';
+import {CREATURES, REALMS, KINDS, ROLES, MODES, MODELLED, byId, vellumLink} from './data.js';
 import {buildFigure, eyeColour} from './figures.js';
 import {placeholder} from './board.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const REGION = Object.fromEntries(MODES.map(m => [m.id, m]));
 // realms in region order, then the creatures of each, cheapest first
-const REALM_IDS = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k));
-const ALL = REALM_IDS.flatMap(k => CREATURES.filter(c => c.realm === k).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)));
+const REALM_IDS = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k && MODELLED.has(c.id))); // only creatures with a Meshy model (Will, Dec 13)
+const ALL = REALM_IDS.flatMap(k => CREATURES.filter(c => c.realm === k && MODELLED.has(c.id)).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)));
 const RANGE = r => r <= 1 ? 'Melee' : r === 2 ? 'Reach' : 'Ranged';
 const has = {}; // id -> true (model), false (none), undefined (not known yet)
 let list = ALL, cur = 0, realm = 'all';

@@ -34,6 +34,21 @@ export const RIGS = {
     [-.15, .6, .1, -.32, .82, .3, .24, .24, .24, 0, 1, 0, .15, 0, .6, 0],
     [-.2, .65, .15, -.32, .82, .3, .22, .22, .22, 1, 0, 0, .07, 1, 1.2, 0],
   ]},
+  // Kraken: no legs. The two banks of tentacles curl in and out against each other, the lower body twists slowly
+  // and the hooded head nods (Will, Dec 13).
+  kraken: {spd: 3, yaw: 0, leg: [0, 0, 0, 0], legZone: [0, 1, 0, 1], joints: [
+    [-.12, .55, 0, -.36, .28, 0, .3, .36, .45, 0, 0, 1, .16, 0, .6, 0],
+    [.12, .55, 0, .36, .28, 0, .3, .36, .45, 0, 0, 1, .16, Math.PI, .6, 0],
+    [0, .5, 0, 0, .22, 0, .5, .3, .5, 0, 1, 0, .12, .5, .4, 0],
+    [0, .6, 0, 0, .95, 0, .3, .3, .3, 1, 0, 0, .05, 1, .5, 0],
+  ]},
+  // Banshee: floats (board.js), so no steps. The hem of her robe ripples, her outflung arms rise and fall, her hair streams.
+  banshee: {spd: 3, yaw: 0, leg: [0, 0, 0, 0], legZone: [0, 1, 0, 1], joints: [
+    [0, .5, 0, 0, .15, 0, .35, .2, .35, 0, 1, 0, .1, 0, .7, 0],
+    [-.18, .78, 0, -.42, .74, 0, .2, .12, .25, 0, 0, 1, .12, 0, .8, 0],
+    [.18, .78, 0, .42, .74, 0, .2, .12, .25, 0, 0, 1, .12, Math.PI, .8, 0],
+    [0, .95, -.05, .15, 1, -.1, .3, .15, .25, 0, 1, 0, .1, .4, .9, 0],
+  ]},
 };
 // a model with no rig yet (a new import) still walks and nods a little
 export const DEFAULT_RIG = {spd: 5, yaw: 0, leg: [.28, .04, .025, 3], legZone: [0, .6, 0, .6], joints: [
