@@ -46,7 +46,8 @@ function boot() {
   const fit = () => { const top = $('#top').offsetHeight, dock = $('#dock').offsetHeight; const c = $('#gl'); document.documentElement.style.setProperty('--dockH', dock + 'px'); c.style.top = top + 'px'; c.style.height = (innerHeight - top - dock) + 'px'; $('#ov').style.top = top + 'px'; $('#ov').style.height = c.style.height; board.resize(innerWidth, innerHeight - top - dock); };
   addEventListener('resize', fit); new ResizeObserver(fit).observe($('#dock')); fit();
   board.onTick = dt => tick(dt);
-  $('#gl').addEventListener('pointerup', e => tap(board.pick(e.clientX, e.clientY)));
+  $('#gl').addEventListener('pointerup', e => { if (S && S.phase === 'fight' && battle) statTap(board.figAt(e.clientX, e.clientY)); else tap(board.pick(e.clientX, e.clientY)); });
+  $('#ustat').addEventListener('click', e => { if (e.target.closest('[data-all]')) { statAll = !statAll; statDraw(); } else if (e.target.closest('[data-x]')) statTap(null); });
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = fight; $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
   $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
@@ -99,8 +100,8 @@ function prototype(kind = 'mirror', vs = null) {
   battle = createBattle(mine, foes, seed);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   draw();
-  if (kind === 'versus') banner(REALMS[vs.a].name + ' vs ' + REALMS[vs.b].name, 'Homeland against homeland. It replays until you pick a region.');
-  else banner(kind === 'philo' ? 'Monsters vs philosophers' : 'Prototype', kind === 'philo' ? 'Twenty-eight philosophers argue with the Mesopotamia eight. It does not go well for them.' : 'The Mesopotamia eight against their mirror. It replays until you pick a region.');
+  if (kind === 'versus') banner(REALMS[vs.a].name + ' vs ' + REALMS[vs.b].name, 'Homeland against homeland, one fight.');
+  else banner(kind === 'philo' ? 'Monsters vs philosophers' : 'Prototype', kind === 'philo' ? 'Twenty-eight philosophers argue with the Mesopotamia eight. It does not go well for them.' : 'The Mesopotamia eight against their mirror.');
 }
 // the Versus panel: two homelands (only those with creatures), Mesopotamia against the Nile to start
 function versusPanel() {
@@ -250,8 +251,33 @@ function tick(dt) {
   if (!battle || !S || S.phase !== 'fight') return;
   let left = dt * speed; while (left > 0 && !battle.over) { const s = Math.min(.05, left); battle.step(s); left -= s; }
   if (battle.units.some(u => !board.figs.has('b' + u.uid))) board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
-  board.events(battle.events.splice(0));
-  if (battle.over && !S.ending) { S.ending = true; if (S.proto) { const me = S; setTimeout(() => { if (S === me) prototype(me.proto, me.vs); }, 2200); } else setTimeout(endFight, 900); }
+  board.events(battle.events.splice(0)); statDraw();
+  if (battle.over && !S.ending) { S.ending = true; if (S.proto) { const me = S; setTimeout(() => { if (S === me) protoOver(); }, 1600); } else setTimeout(endFight, 900); }
+}
+// ------------------------------------------------------------------ the fight's stat card (Will, Dec 13)
+// tap any creature mid-fight to see its stats, the damage it has done and how much its armour and shields have blocked
+let statU = null, statAll = false, statLast = '';
+function statTap(f) { statU = f && f.unit ? f.unit : null; statAll = statAll && !!statU; statLast = ''; statDraw(); }
+function statDraw() {
+  const el = $('#ustat'); if (!statU || !battle || !battle.units.includes(statU)) { el.classList.remove('show'); return; }
+  const u = statU, d = byId[u.cid], mine = u.side === 'A', n = x => Math.round(x || 0);
+  let html = `<button type="button" class="x" data-x aria-label="Close">×</button><h3 class="${mine ? 'you' : 'them'}">${esc(d.name)} ${'★'.repeat(u.star)}<small>${mine ? 'your side' : 'their side'}${u.alive ? '' : ' · fallen'}</small></h3>
+    <div class="fst"><span><small>Health</small>${Math.max(0, n(u.hp))} / ${n(u.maxhp)}</span><span><small>Attack</small>${n(u.atk * (u.dmgMul || 1))}</span><span><small>Speed</small>${spd(u.as * (u.asMul || 1))}/s</span>
+    <span><small>Armour</small>${n(u.arm)}</span><span><small>Range</small>${u.range}</span><span><small>Power</small>${n(u.mana)} / ${n(u.maxMana)}</span>
+    <span class="hi"><small>Damage done</small>${n(u.dealt)}</span><span class="hi"><small>Blocked</small>${n(u.blocked)}</span><span><small>Damage taken</small>${n(u.taken)}</span></div>
+    <p class="ab"><b>${esc(d.ab.name)}:</b> ${esc(d.ab.txt.replace('{p}', d.ab.p).replace('{n}', d.ab.n || ''))}</p>
+    <button type="button" class="all" data-all>${statAll ? 'Hide the table' : 'Every creature'}</button>`;
+  if (statAll) html += `<table><tr><th></th><th>Done</th><th>Blocked</th></tr>${battle.units.filter(x => !x.clone).sort((a, b) => (b.dealt || 0) - (a.dealt || 0)).map(x => `<tr class="${x.side === 'A' ? 'you' : 'them'}${x === u ? ' me' : ''}"><td>${esc(byId[x.cid].name)}${x.alive ? '' : ' †'}</td><td>${n(x.dealt)}</td><td>${n(x.blocked)}</td></tr>`).join('')}</table>`;
+  if (html !== statLast) { el.innerHTML = html; statLast = html; } el.classList.add('show');
+}
+// a showcase fight ends once, with a result and a choice, instead of replaying on its own (Will, Dec 13)
+function protoOver() {
+  const w = battle.winner, vs = S.vs, names = S.proto === 'versus' ? [REALMS[vs.a].name, REALMS[vs.b].name] : S.proto === 'philo' ? ['The monsters', 'The philosophers'] : ['Your side', 'The mirror'];
+  $('#overT').textContent = w === 'draw' ? 'A draw' : (w === 'A' ? names[0] : names[1]) + ' win' + (S.proto === 'versus' ? 's' : '');
+  const left = side => battle.units.filter(u => u.alive && u.side === side && !u.clone).length;
+  $('#overP').textContent = w === 'draw' ? 'Nobody is left standing.' : (w === 'A' ? left('A') : left('B')) + ' still standing.';
+  const top = battle.units.filter(u => !u.clone).sort((a, b) => (b.dealt || 0) - (a.dealt || 0))[0];
+  $('#overTip').textContent = top && top.dealt ? 'Most damage: ' + byId[top.cid].name + ', ' + Math.round(top.dealt) + '. Most blocked: ' + (b => byId[b.cid].name + ', ' + Math.round(b.blocked || 0))(battle.units.filter(u => !u.clone).sort((a, b) => (b.blocked || 0) - (a.blocked || 0))[0]) + '.' : ''; $('#bAgain').textContent = 'Fight again'; $('#over').classList.add('show');
 }
 function endFight() {
   const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;
@@ -327,7 +353,7 @@ function gameOver(place) {
   const champ = place > 1 && alive(S.lobby).length === 1 ? alive(S.lobby)[0] : null;
   $('#overP').textContent = (place === 1 ? 'You outlasted all seven keepers in ' + MODES.find(m => m.id === S.mode).name + ', at stage ' + roundOf(S.ri).label + '.' : 'You finish ' + PLACE(place) + ' of 8, at stage ' + roundOf(S.ri).label + '.')
     + (champ ? ' ' + champ.name + ', ' + champ.title + ': “' + pick(champ.lines.first) + '”' : '');
-  $('#overTip').textContent = tipLine();
+  $('#overTip').textContent = tipLine(); $('#bAgain').textContent = 'Play again';
   $('#over').classList.add('show'); if (place === 1) cue('victory');
 }
 
@@ -350,6 +376,7 @@ function scout(id) {
 
 // ------------------------------------------------------------------ drawing the panels
 function draw() {
+  if (!S || S.phase !== 'fight') { statU = null; $('#ustat').classList.remove('show'); }
   if (!S) return;
   const mode = MODES.find(m => m.id === S.mode);
   $('#mName').textContent = mode.name;
@@ -462,6 +489,6 @@ function toast(msg, ms = 2600) { const el = $('#toast'); el.textContent = msg; e
 function banner(t, p) { $('#banT').textContent = t; $('#banP').textContent = p; const b = $('#banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function nope(sel) { const el = typeof sel === 'string' ? $(sel) : sel; if (el) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); } }
 
-$('#bAgain').onclick = () => { $('#over').classList.remove('show'); start(S.mode); };
+$('#bAgain').onclick = () => { $('#over').classList.remove('show'); if (S && S.proto) prototype(S.proto, S.vs); else start(S.mode); };
 $('#bOtherMode').onclick = () => { $('#over').classList.remove('show'); picker(); };
 boot();

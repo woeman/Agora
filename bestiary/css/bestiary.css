@@ -189,3 +189,19 @@ a.proto{text-align:center;text-decoration:none}
 .vsPick select{flex:1;min-width:130px;max-width:220px;background:#120e16;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px;font:600 13px 'Cinzel',serif;min-height:40px}
 @media (max-width:420px){.tb a{padding:5px 7px}}
 #picker{background:rgba(5,4,8,.38);backdrop-filter:none} /* the podium champions show through */
+
+/* the fight's stat card: tap a creature mid-fight (Will, Dec 13) */
+#ustat{position:fixed;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:22;width:min(300px,calc(100vw - 20px));max-height:62vh;overflow:auto;padding:10px 12px;background:rgba(12,10,16,.95);border:1px solid var(--gold);border-radius:12px;font-size:13px;display:none}
+#ustat.show{display:block}
+#ustat h3{margin:0 22px 6px 0;font:700 15px 'Cinzel',serif}#ustat h3.you{color:#7fc4ff}#ustat h3.them{color:#ff8a7a}
+#ustat h3 small{display:block;font:400 11px system-ui,sans-serif;opacity:.7}
+#ustat .x{position:absolute;top:4px;right:6px;background:none;border:0;color:inherit;font-size:20px;cursor:pointer}
+#ustat .fst{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#ustat .fst span{background:rgba(255,255,255,.05);border-radius:6px;padding:3px 5px;font-weight:700}
+#ustat .fst small{display:block;font-weight:400;font-size:10px;opacity:.7}
+#ustat .fst .hi{background:rgba(212,175,55,.16)}
+#ustat .ab{margin:7px 0 6px;font-size:12px;opacity:.85}
+#ustat .all{width:100%;padding:6px;border-radius:8px;border:1px solid var(--gold);background:none;color:inherit;cursor:pointer}
+#ustat table{width:100%;margin-top:6px;border-collapse:collapse;font-size:12px}
+#ustat td,#ustat th{padding:2px 4px;text-align:right}#ustat td:first-child,#ustat th:first-child{text-align:left}
+#ustat tr.you td:first-child{color:#7fc4ff}#ustat tr.them td:first-child{color:#ff8a7a}#ustat tr.me{background:rgba(212,175,55,.18)}

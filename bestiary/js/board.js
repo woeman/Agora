@@ -187,6 +187,12 @@ export class Board {
     this.home = new THREE.Vector3(0, Math.sin(ang) * dist, Math.cos(ang) * dist + 1.2); this.look = new THREE.Vector3(0, 0, 1.1);
     if (this.intro == null) { this.C.position.copy(this.home); this.C.lookAt(this.look); } this.C.updateProjectionMatrix();
   }
+  // the creature nearest a tap, for the fight's stat card (Will, Dec 13)
+  figAt(x, y) {
+    const rect = this.cv.getBoundingClientRect(); let best = null, bd = 60;
+    for (const f of this.figs.values()) { if (!f.unit || !f.g.visible) continue; const p = f.g.position.clone(); p.y += .6; p.project(this.C); const d = Math.hypot((p.x + 1) / 2 * rect.width + rect.left - x, (1 - p.y) / 2 * rect.height + rect.top - y); if (d < bd) { bd = d; best = f; } }
+    return best;
+  }
   pick(x, y) {
     const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, -(y - rect.top) / rect.height * 2 + 1);
     this.ray.setFromCamera(v, this.C);
@@ -207,7 +213,7 @@ export class Board {
     for (const [k, f] of this.figs) if (!keep.has(k)) { this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); }
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); if (!byId[u.cid].philo) this.model(u.cid, f); }
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
       f.g.rotation.y = u.side === 'A' ? Math.PI : 0; f.el.classList.toggle('bench', u.zone === 'bench');
@@ -229,7 +235,6 @@ export class Board {
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, shake: 0, fade: 1};
     if (SLITHER.has(d.id)) animate(f, f.body, d.id, null, true);
-    if (!d.philo) this.model(d.id, f);
     return f;
   }
   // load models/<id>.glb once; every figure of that creature swaps its placeholder for the model when it arrives
