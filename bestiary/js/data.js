@@ -45,8 +45,9 @@ export const MODES = [
 export const REALMS = {
   olympus: {region: 'europe', name: 'Olympus', col: '#e9dd8a', th: [3, 5, 7, 9],
     txt: ['Hero’s Bane: your side deals 10% more damage', '20% more', '35% more', '55% more']},
-  norse:   {region: 'europe', name: 'Norse', col: '#8fc4e6', th: [2, 4, 6],
-    txt: ['Fimbulwinter: rivals attack 10% slower', '20% slower', '35% slower']},
+  // Norse grew from six creatures to eleven (Dec 12), so six is easy to reach: a fourth level at eight, and 6 trimmed from 35% to 28%
+  norse:   {region: 'europe', name: 'Norse', col: '#8fc4e6', th: [2, 4, 6, 8],
+    txt: ['Fimbulwinter: rivals attack 10% slower', '18% slower', '28% slower', '35% slower']},
   wild:    {region: 'europe', name: 'Wildwood', col: '#7fbf8a', th: [2, 4],
     txt: ['Old Forest: Wildwood creatures gain 25 armour and heal 2% of their health a second', '50 armour and 4% a second']},
   nile:    {region: 'africa', name: 'The Nile', col: '#e8c46a', th: [2, 4, 6, 8],
@@ -161,6 +162,27 @@ export const CREATURES = [
     myth: 'A sea monster off Norway so large sailors mistook it for islands; it drags ships down with its arms.',
     ab: {name: 'Many Arms', type: 'multi', n: 5, p: 190, stun: .5, txt: 'Five arms each grab a rival: {p} damage and a short stun.'},
     look: ['#7a3a4a', '#e0a08a'], meshy: 'a giant octopus-squid sea monster rearing up, many thick tentacles, barnacles, huge eye'},
+  // the Norse five (Will, Dec 12): their Meshy models are made and arrive as models/<id>.glb; until then the board draws a figure
+  {id: 'dwarfsmith', name: 'Dwarf Smith', cost: 1, realm: 'norse', kinds: ['trickster'], range: 1, vellum: 'norse',
+    myth: 'The dwarves forged the gods’ treasures in their halls under the rock; Brokkr and Sindri made Thor’s hammer Mjölnir to win a bet against Loki.',
+    ab: {name: 'Forged for the Gods', type: 'shield', p: 140, r: 1, txt: 'Hammers out armour for itself and the allies beside it: a {p} shield each.'},
+    look: ['#7a4a2e', '#d86a2a'], meshy: 'a stout dwarf smith with a long braided red beard, leather apron and iron bracers, a hammer in one hand beside an anvil'},
+  {id: 'troll', name: 'Stone Troll', cost: 3, realm: 'norse', kinds: ['guardian'], range: 1, vellum: 'norse',
+    myth: 'The trolls of the Norwegian mountains are huge, slow and dim, and turn to stone if the sunrise catches them; many boulders are said to be trolls the dawn found.',
+    ab: {name: 'Caught by the Dawn', type: 'taunt', p: 330, r: 2, dur: 3, txt: 'Turns half to stone: shields itself for {p}, and rivals within 2 squares must attack it for 3 seconds.'},
+    look: ['#7a7468', '#8aa04a'], meshy: 'a hulking mossy stone troll with a big nose, grey rocky skin, a loincloth and a heavy wooden club'},
+  {id: 'valkyrie', name: 'Valkyrie', cost: 3, realm: 'norse', kinds: ['winged'], range: 1, vellum: 'norse',
+    myth: 'Odin’s shield-maidens ride over the battlefield choosing who will fall, and carry the bravest of the slain to Valhalla.',
+    ab: {name: 'Chooser of the Slain', type: 'leap', p: 250, stun: .5, txt: 'Swoops on the rival furthest away: {p} damage and a short stun.'},
+    look: ['#a8b0b8', '#b83a2a'], meshy: 'a Valkyrie shield-maiden in scale armour and a winged helmet, golden braids, a spear and a round painted shield'},
+  {id: 'emeraldserpent', name: 'Emerald Lindworm', cost: 3, realm: 'norse', kinds: ['serpent'], range: 1, vellum: 'norse',
+    myth: 'The lindworm of Scandinavian tales is a wingless serpent-dragon that coils round a hoard and eats cattle and travellers, until a hero or a clever prince outwits it.',
+    ab: {name: 'Lindworm’s Hunger', type: 'devour', p: 220, exec: .2, txt: 'Bites for {p}; a rival under 20% health is swallowed whole.'},
+    look: ['#2f7a4a', '#c8e06a'], meshy: 'a long green serpent-dragon with emerald scales, two short clawed forelegs and no wings, a horned head, coiled'},
+  {id: 'frostgiant', name: 'Frost Giant', cost: 4, realm: 'norse', kinds: ['guardian'], range: 1, vellum: 'norse',
+    myth: 'The frost giants of Jötunheim are kin of Ymir, the first being, from whose body the gods made the world; they are the gods’ oldest enemies and march at Ragnarok.',
+    ab: {name: 'Breath of Rime', type: 'storm', p: 260, r: 1, stun: .8, txt: 'Breathes rime on its target and everything beside it: {p} damage and a short freeze.'},
+    look: ['#9fb8d8', '#e8f0ff'], meshy: 'a towering frost giant with pale blue skin, a long white braided beard, furs and a heavy ice-crusted club'},
 
   // ------------------------------------------------------------- Africa · The Nile
   {id: 'sphinx', name: 'Sphinx', cost: 3, realm: 'nile', kinds: ['guardian'], range: 2, vellum: 'egyptian',
@@ -525,18 +547,18 @@ const ONE_KIND = {cerberus: 'deathless', bennu: 'deathless', koschei: 'deathless
 const ROLE_OF = {};
 for (const [role, ids] of Object.entries({
   juggernaut: ['cyclops', 'minotaur', 'hut', 'scarab', 'buffalo', 'mokele', 'humbaba', 'karkadann', 'bahamut', 'airavata'],
-  assassin: ['pegasus', 'harpy', 'sasabonsam', 'tokoloshe', 'hai-uri', 'peri', 'ghoul', 'nasnas', 'garuda', 'yali', 'tengu'],
+  assassin: ['pegasus', 'harpy', 'valkyrie', 'sasabonsam', 'tokoloshe', 'hai-uri', 'peri', 'ghoul', 'nasnas', 'garuda', 'yali', 'tengu'],
   hunter: ['cerberus', 'hydra', 'centaur', 'kraken', 'manticore', 'zahhak', 'jiutou', 'orochi'],
   hexer: ['medusa', 'banshee', 'koschei', 'sphinx', 'popobawa', 'anzu', 'whitediv', 'vetala', 'baize'],
   brawler: ['chimera', 'fenrir', 'abada', 'kishi', 'nandibear', 'mushussu', 'kusarikku', 'ifrit', 'rakshasa', 'oni', 'bakeneko'],
-  bulwark: ['griffin', 'mummy', 'ijapa', 'kholumolumo', 'girtablilu', 'lamassu', 'naga', 'haetae', 'pixiu', 'baku'],
-  devourer: ['draugr', 'ammit', 'jackal', 'sobek', 'adze', 'arwe', 'grootslang', 'mamlambo', 'shahmaran', 'roc', 'jiangshi', 'gumiho'],
+  bulwark: ['griffin', 'troll', 'mummy', 'ijapa', 'kholumolumo', 'girtablilu', 'lamassu', 'naga', 'haetae', 'pixiu', 'baku'],
+  devourer: ['draugr', 'emeraldserpent', 'ammit', 'jackal', 'sobek', 'adze', 'arwe', 'grootslang', 'mamlambo', 'shahmaran', 'roc', 'jiangshi', 'gumiho'],
   trapper: ['kelpie', 'leshy', 'anansi', 'makara', 'kappa', 'jorogumo'],
-  mystic: ['sleipnir', 'firebird', 'bennu', 'aziza', 'simurgh', 'huma', 'kinnara', 'qilin', 'fenghuang'],
-  sorcerer: ['jormungandr', 'apep', 'ninki', 'mamiwata', 'impundulu', 'inkanyamba', 'tiamat', 'pazuzu', 'djinn', 'marid', 'falak', 'long', 'kitsune', 'nue'],
+  mystic: ['sleipnir', 'dwarfsmith', 'firebird', 'bennu', 'aziza', 'simurgh', 'huma', 'kinnara', 'qilin', 'fenghuang'],
+  sorcerer: ['jormungandr', 'frostgiant', 'apep', 'ninki', 'mamiwata', 'impundulu', 'inkanyamba', 'tiamat', 'pazuzu', 'djinn', 'marid', 'falak', 'long', 'kitsune', 'nue'],
 })) for (const id of ids) ROLE_OF[id] = role;
 const NORSE = new Set(['draugr', 'sleipnir', 'banshee', 'fenrir', 'jormungandr', 'kraken']); // the rest of the North is Wildwood
-const DRAGONKIN_IDS = new Set(['long', 'orochi', 'tiamat', 'ninki', 'mushussu', 'jormungandr', 'hydra', 'falak', 'inkanyamba', 'zahhak', 'apep', 'makara', 'mokele']);
+const DRAGONKIN_IDS = new Set(['emeraldserpent', 'long', 'orochi', 'tiamat', 'ninki', 'mushussu', 'jormungandr', 'hydra', 'falak', 'inkanyamba', 'zahhak', 'apep', 'makara', 'mokele']);
 
 // ------------------------------------------------------------- dragons
 // One to every homeland. Eight are creatures from the set moved up; five are new. Each hatches when its quest is done.
