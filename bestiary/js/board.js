@@ -282,7 +282,7 @@ export class Board {
         a.rear = a.rearT = .75; a.shake = .3;
         const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean); hit.forEach((v, i) => this.fireFx(a, v, 9, i * .04));
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, i * .1); this.flameBurst(a, (e.r || 1) + .5); }
-      else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3;
+      else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3; f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
       else if (e.t === 'pulled' && f) { if (a) { this.armFx(a, f); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
       else if (e.t === 'grab' && a && b) { this.armFx(a, b); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
@@ -359,10 +359,12 @@ export class Board {
       if (f.rear > 0) { // rears up and back, holds, then throws the head forward as the fire comes
         f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .55 ? Math.sin(p / .55 * Math.PI / 2) : (q => Math.cos(q * Math.PI / 2) - .35 * Math.sin(q * Math.PI))((p - .55) / .45);
         f.body.rotation.x += -.42 * k; f.body.position.y += .14 * Math.max(0, k); }
+      if (f.scream > 0) { // the Banshee throws her head back and rises as she screams, then settles
+        f.scream -= dt; const k = Math.sin(Math.min(1, (1 - Math.max(0, f.scream) / .7)) * Math.PI); f.body.rotation.x -= .32 * k; f.body.position.y += .12 * k; f.scrK = k; } else f.scrK = 0;
       if (f.flinch > 0) { f.flinch -= dt; f.body.rotation.x -= Math.sin(Math.max(0, f.flinch) / .3 * Math.PI) * .2; } // knocked back a little by a hit
       if (f.shake > 0) { f.shake -= dt; if (!this.still) { const a = f.shake / .22 * .045; f.body.position.x += Math.sin(T * 95) * a; f.body.position.z += Math.cos(T * 77) * a * .6; } }
       { if (f.hit > 0) f.hit -= dt; const s = f.size * (1 - Math.max(0, f.hit) * .5), br = this.still || f.dead ? 0 : Math.sin(f.bob * .55); // a slow breath in and out
-        f.body.scale.set(s * (1 - br * .012), s * (1 + br * .028), s * (1 - br * .012)); }
+        f.body.scale.set(s * (1 - br * .012 + (f.scrK || 0) * .05), s * (1 + br * .028 + (f.scrK || 0) * .08), s * (1 - br * .012 + (f.scrK || 0) * .05)); }
       if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
