@@ -16,6 +16,7 @@ import {buildArena, arenaTexture} from './arena.js';
 const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['banshee', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
+const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
 
@@ -288,18 +289,19 @@ export class Board {
       if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); if (!byId[u.cid].philo) this.model(u.cid, f); }
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
-      f.g.rotation.y = u.side === 'A' ? Math.PI : 0; f.el.classList.toggle('bench', u.zone === 'bench');
+      f.g.rotation.y = f.yaw = u.side === 'A' ? Math.PI : 0; f.el.classList.toggle('bench', u.zone === 'bench');
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
   }
   figure(u) {
     const d = byId[u.cid], g = new THREE.Group(), size = .82 + d.cost * .06 + (u.star - 1) * .12;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.38, .035, 6, 28), new THREE.MeshBasicMaterial({color: u.side === 'A' ? YOU : THEM}));
-    ring.rotation.x = Math.PI / 2; ring.position.y = .07; g.add(ring);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.36, .38, .05, 24), new THREE.MeshStandardMaterial({color: 0x1a1418, roughness: .6})); disc.position.y = .05; g.add(disc);
-    // a thin band in the cost colour round the stand, so a creature's tier reads on the floor too
-    const band = new THREE.Mesh(new THREE.TorusGeometry(.375, .014, 6, 32), new THREE.MeshBasicMaterial({color: eyeColour(d)})); band.rotation.x = Math.PI / 2; band.position.y = .075; g.add(band);
-    const body = new THREE.Group(); body.position.y = .08; body.scale.setScalar(size); g.add(body);
+    // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .41, .075, 10), new THREE.MeshStandardMaterial({color: 0x7a6a55, roughness: .95, flatShading: true})); disc.position.y = .04; g.add(disc);
+    const paint = new THREE.Mesh(new THREE.CylinderGeometry(.392, .405, .032, 10, 1, true), new THREE.MeshStandardMaterial({color: u.side === 'A' ? 0x2d5ea8 : 0xa8322a, roughness: .85, flatShading: true})); paint.position.y = .035; g.add(paint);
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
+    // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
+    const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
     body.add(buildFigure(d) || placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
@@ -341,12 +343,12 @@ export class Board {
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         playClip(a, 'attack');
-        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (this.still || !startReach(a, b, false)) this.shot(a, b); } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
+        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
       else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, 'hit'); this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col); this.num(f, e.name, 'cast'); }
-      else if (e.t === 'die' && f) { playClip(f, 'death'); f.dead = true; f.deadT = 0; f.fall = Math.random() < .5 ? -1 : 1; }
+      else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -413,6 +415,19 @@ export class Board {
     m.castShadow = true; this.S.add(m); this.fx.push({m, t: 0, life: .9, a, from: b.g.position.clone(), kind: 'arm'});
   }
   ringFx(f, col, s = 1, delay = 0) { const m = new THREE.Mesh(new THREE.RingGeometry(.3, .4, 32), new THREE.MeshBasicMaterial({color: new THREE.Color(col), transparent: true, side: THREE.DoubleSide})); m.rotation.x = -Math.PI / 2; m.position.copy(f.g.position).setY(.12); this.S.add(m); this.fx.push({m, t: -delay, life: .6, kind: 'ring', s}); }
+  hellFx(f) { // a hellmouth on the square: a black pit, a burning rim and a glow, with embers flying up
+    const g = new THREE.Group(), R0 = .5 * Math.max(.8, Math.min(1.4, f.size || 1)); g.position.copy(f.g.position).setY(.03);
+    const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
+    const pit = flat(new THREE.Mesh(new THREE.CircleGeometry(R0, 40), new THREE.MeshBasicMaterial({color: 0x050000, depthWrite: false})));
+    const rim = flat(new THREE.Mesh(new THREE.RingGeometry(R0 * .92, R0 * 1.12, 40, 1), new THREE.MeshBasicMaterial({color: 0xff4a12, transparent: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: false})));
+    const glow = flat(new THREE.Mesh(new THREE.RingGeometry(R0 * .6, R0 * 1.6, 40, 1), new THREE.MeshBasicMaterial({color: 0xb81200, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false})));
+    pit.position.y = .002; rim.position.y = .006; glow.position.y = .004;
+    const n = this.still ? 0 : 36, pos = new Float32Array(Math.max(1, n) * 3), vel = [];
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * R0 * .9; pos.set([Math.cos(a) * r, Math.random() * .1, Math.sin(a) * r], i * 3); vel.push(.6 + Math.random() * 1.4); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const em = new THREE.Points(geo, new THREE.PointsMaterial({color: 0xffa040, size: .07, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false})); em.userData.v = vel;
+    g.add(pit, rim, glow, em); this.S.add(g); this.fx.push({m: g, t: 0, life: 1.3, kind: 'hell'});
+  }
   boltFx(p, q, col) { const g = new THREE.BufferGeometry().setFromPoints([p, p.clone().lerp(q, .33).add(new THREE.Vector3(.2, 0, -.1)), p.clone().lerp(q, .66).add(new THREE.Vector3(-.2, 0, .1)), q]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({color: col, transparent: true})); this.S.add(m); this.fx.push({m, t: 0, life: .25, kind: 'bolt'}); }
   num(f, txt, cls) {
     if (this.ov.childElementCount > 160) return;
@@ -430,17 +445,29 @@ export class Board {
       if (f.hold > 0) f.hold -= dt; else f.g.position.lerp(f.to, Math.min(1, dt * (f.pulled ? 4 : 9))); if (f.pulled > 0) f.pulled -= dt; // a grabbed creature waits for the arm, then is hauled in
       // Calm motion (Will, Dec 13): every creature moves as one solid piece, with no squash or stretch. At rest it barely
       // hovers and sways, each on its own slow timing; attacks step in and back, hits slide it back a touch, and every move eases.
-      const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1, flip = f.side === 'A' ? -1 : 1;
+      const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1;
+      // in a fight every champion turns to face the one it is fighting (Will, Dec 13), easing round rather than snapping
+      if (u && this.battle && !f.dead) { const tf = u.target && u.target.alive && this.figs.get('b' + u.target.uid);
+        const want = tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
+        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); f.yaw += d * Math.min(1, dt * (this.still ? 30 : 7)); f.g.rotation.y = f.yaw; }
+      const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
-      f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .07 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
+      f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
       f.body.rotation.x = Math.sin(f.bob * .47) * (fl ? .02 : .005) * idle; f.body.rotation.z = Math.sin(f.bob * .63 + 1.3) * (fl ? .03 : .01) * idle;
       if (f.lunge > 0) { // eases out to the target, then eases home, leaning only slightly into the blow
         f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .3), k = (p < .4 ? sm(p / .4) : 1 - sm((p - .4) / .6)) * (f.lungeK ?? .2);
-        f.body.position.x += (f.lungeDir?.x || 0) * k * flip; f.body.position.z += (f.lungeDir?.z || 0) * k * flip; f.body.rotation.x += k * .12;
+        f.body.position.x += lx * k; f.body.position.z += lz * k; f.body.rotation.x += k * .12;
       }
+      if (f.bite > 0) { // Fafnir's bite (Will: more obvious): head pulled back and up, a big snap forward onto the target, a shake of the jaws, then back
+        f.bite -= dt; const p = 1 - Math.max(0, f.bite) / f.biteT;
+        const k = p < .35 ? -.4 * sm(p / .35) : p < .47 ? -.4 + 1.4 * sm((p - .35) / .12) : p < .62 ? 1 : 1 - sm((p - .62) / .38);
+        f.body.position.z += k * .55; f.body.position.y += .08 * Math.max(0, -k); f.body.rotation.x += k * .14;
+        if (p >= .47 && p < .62) f.body.rotation.y = Math.sin(p * 90) * .06;
+        if (p >= .47 && !f.bitHit) { f.bitHit = true; this.shake = Math.max(this.shake || 0, .14); const tf = f.unit?.target && this.figs.get('b' + f.unit.target.uid); if (tf) this.ringFx(tf, '#ff7a3a', .8); }
+      } else f.body.rotation.y = 0;
       if (f.knock > 0) { // a blow pushes it back a little, then it settles where it stood
         f.knock -= dt; const p = 1 - Math.max(0, f.knock) / f.knockT, k = p < .25 ? sm(p / .25) : 1 - sm((p - .25) / .75);
-        if (f.lungeDir) { f.body.position.x -= f.lungeDir.x * k * .07 * flip; f.body.position.z -= f.lungeDir.z * k * .07 * flip; }
+        if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
         f.body.rotation.x -= k * .06; }
       if (f.rear > 0) { // Fafnir rears up and back, holds, then pitches forward as the fire comes
         f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .5 ? sm(p / .5) : (q => 1 - 1.25 * sm(Math.min(1, q / .45)) + .25 * sm(Math.max(0, (q - .45) / .55)))((p - .5) / .5);
@@ -453,9 +480,10 @@ export class Board {
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) walkClip(f); f.mixer.update(dt); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
-      if (f.dead) { // topples to one side, lies a moment, then sinks away
-        f.deadT = (f.deadT || 0) + dt; const t = sm(Math.min(1, f.deadT / .6)); f.body.rotation.z = (f.fall || 1) * 1.4 * t; f.body.rotation.x = 0;
-        if (f.deadT > 1) f.fade = Math.max(0, f.fade - dt * 1.6); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
+      if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
+        f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
+        const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
+        f.body.rotation.y = s * 1.2; if (t > .8) f.g.visible = false; } else f.g.position.y = 0;
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';
@@ -475,6 +503,12 @@ export class Board {
         x.m.position.copy(s).addScaledVector(d.normalize(), L / 2); x.m.scale.set(1, Math.max(.01, L), 1); x.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
       else if (x.kind === 'ring') { x.m.visible = k > 0; x.m.scale.setScalar(1 + Math.max(0, k) * 2.2 * x.s); x.m.material.opacity = 1 - Math.max(0, k); }
       else if (x.kind === 'bolt') x.m.material.opacity = 1 - k;
+      else if (x.kind === 'hell') { // opens fast, holds while the champion falls in, then shuts; embers rise out of it
+        const o = k < .2 ? sm(k / .2) : k < .7 ? 1 : 1 - sm((k - .7) / .3), [pit, rim, glow, em] = x.m.children;
+        pit.scale.setScalar(Math.max(.001, o)); rim.scale.setScalar(Math.max(.001, o)); rim.rotation.z += dt * 1.6; glow.scale.setScalar(Math.max(.001, o * 1.15));
+        glow.material.opacity = .55 * o * (.85 + .15 * Math.sin(x.t * 30)); rim.material.opacity = o;
+        const P = em.geometry.attributes.position, V = em.userData.v; for (let j = 0; j < V.length; j++) { P.setY(j, P.getY(j) + V[j] * dt); P.setX(j, P.getX(j) * (1 + dt * .6)); P.setZ(j, P.getZ(j) * (1 + dt * .6)); }
+        P.needsUpdate = true; em.material.opacity = k < .15 ? k / .15 : 1 - sm((k - .15) / .85); }
       else if (x.kind === 'flash') { x.m.scale.setScalar(.6 + k * 1.2); x.m.material.opacity = .85 * (1 - k); }
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
