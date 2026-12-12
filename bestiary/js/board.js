@@ -8,6 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
+import {genericCast, rockCast, ifritCast, fireShot, gust} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -117,7 +118,7 @@ function walkClip(f) {
   const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
   const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
   if (mv === !!f.walking) return;
-  f.walking = mv; const a = f.acts.walk, b = f.acts.idle; (mv ? b : a).fadeOut(.15); (mv ? a : b).reset().fadeIn(.15).play();
+  f.walking = mv; const a = f.acts.walk, b = f.acts.idle; (mv ? b : a).fadeOut(.15); if (mv && f.acts.taunt?.isRunning()) f.acts.taunt.fadeOut(.15); (mv ? a : b).reset().fadeIn(.15).play();
 }
 const sm = t => t * t * (3 - 2 * t);
 // The Kraken's real tentacle reaching across the hexes: one arm straightens toward the target and stretches along its bones to touch it,
@@ -361,16 +362,31 @@ export class Board {
 
   // ------------------------------------------------------------------ the fight
   events(list) {
+    const hold = new Map(); // champions whose hit flashes wait until a special's effect actually reaches them
+    list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
+      if (e.t !== 'cast') return; const tg = []; let main = null;
+      for (let j = i + 1; j < list.length && list[j].t !== 'cast'; j++) { const x = list[j], v = this.byUid(x.u);
+        if (x.t === 'dmg' && x.how === 'ab' && v && !tg.includes(v)) tg.push(v); if (x.t === 'cloud' && v) main = main || v; }
+      e.tg = tg; e.main = main || tg[0] || null; });
     for (const e of list) {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
+      if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; setTimeout(() => { if (this.figs.has(f.key)) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         playClip(a, 'attack');
-        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
+        a.lastAct = this.clock.elapsedTime;
+        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') gust(this, a, b, false); else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
       else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, 'hit'); this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
-      else if (e.t === 'cast' && f) { this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col); this.num(f, e.name, 'cast'); }
+      else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
+        this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
+        let lag = 0;
+        if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
+        else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
+        else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); lag = gust(this, f, e.main, true); }
+        else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
+        if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
@@ -395,6 +411,8 @@ export class Board {
       else if (e.t === 'grab' && a && b) { if (this.still || !startReach(a, b, true)) this.armFx(a, b); playClip(a, 'attack'); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
+  // the whole view flashes a colour for a moment (Ifrit's fireball landing)
+  flash(col, s = .3) { if (this.still) return; const el = document.createElement('div'); el.className = 'scrflash'; el.style.background = `radial-gradient(circle, #${new THREE.Color(col).getHexString()}cc, transparent 70%)`; this.ov.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 0; }); setTimeout(() => el.remove(), s * 1000 + 400); }
   byUid(uid) { if (uid == null) return null; for (const f of this.figs.values()) if (f.unit && f.unit.uid === uid) return f; return null; }
   shot(a, b) {
     const col = new THREE.Color(KINDS[byId[a.cid].kinds[0]].col);
@@ -514,6 +532,15 @@ export class Board {
         f.body.rotation.x += -.3 * k; f.body.position.y += .1 * Math.max(0, k); }
       if (f.scream > 0) { // the Banshee tips her head back and lifts as she screams, then settles
         f.scream -= dt; const k = Math.sin(sm(1 - Math.max(0, f.scream) / .7) * Math.PI); f.body.rotation.x -= .2 * k; f.body.position.y += .08 * k; }
+      // a champion that can't get at a foe (waiting its turn, or blocked in) taunts now and then (Will, Dec 13): the rigged beasts
+      // have their own gesture, the rest hop and shake
+      if (u && this.battle && !f.dead && !this.still && u.alive) {
+        const busy = f.walking || f.lunge > 0 || f.bite > 0 || f.rear > 0 || f.reach || u.stun > 0 || (f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .05);
+        if (f.lastAct == null || busy) f.lastAct = T; f.tauntCd = (f.tauntCd ?? Math.random() * 1.5) - dt;
+        if (T - f.lastAct > 2.2 && f.tauntCd <= 0) { f.tauntCd = 3.5 + Math.random() * 2.5; if (f.acts?.taunt) playClip(f, 'taunt'); else f.taunt = f.tauntT = .8; }
+      }
+      if (f.taunt > 0) { f.taunt -= dt; const p = 1 - Math.max(0, f.taunt) / f.tauntT;
+        f.body.position.y += .16 * Math.sin(Math.min(1, p / .4) * Math.PI) + .05 * Math.sin(Math.min(1, Math.max(0, (p - .45) / .3)) * Math.PI); f.body.rotation.y += Math.sin(p * 28) * .22 * (1 - p); }
       f.body.scale.setScalar(f.size);
       if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
@@ -551,6 +578,7 @@ export class Board {
         glow.material.opacity = .55 * o * (.85 + .15 * Math.sin(x.t * 30)); rim.material.opacity = o;
         const P = em.geometry.attributes.position, V = em.userData.v; for (let j = 0; j < V.length; j++) { P.setY(j, P.getY(j) + V[j] * dt); P.setX(j, P.getX(j) * (1 + dt * .6)); P.setZ(j, P.getZ(j) * (1 + dt * .6)); }
         P.needsUpdate = true; em.material.opacity = k < .15 ? k / .15 : 1 - sm((k - .15) / .85); }
+      else if (x.kind === 'gen') x.upd(x, k, dt);
       else if (x.kind === 'flash') { x.m.scale.setScalar(.6 + k * 1.2); x.m.material.opacity = .85 * (1 - k); }
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }

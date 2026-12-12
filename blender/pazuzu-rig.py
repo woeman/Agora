@@ -123,6 +123,16 @@ def death(t):   # the wings fold and he drops
     for s in 'RL': q[f'leg_{s}_01'] = wq(f'leg_{s}_01', F, .9 * k); q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, -1.4 * k)
     q['spine_02'] = wq('spine_02', F, -.5 * k); q['head'] = wq('head', F, -.4 * k)
     return q
+def taunt(t):   # blocked from his foe (Will, Dec 13): wings flung wide and held up, quivering, the head thrust out in a hiss
+    e = ease(t / .2) if t < .2 else 1 if t < .78 else 1 - ease((t - .78) / .22)
+    qv = .08 * math.sin(2 * math.pi * 9 * t) * e
+    q = {'_lift': Vector((0, .05 * e, 0))}
+    wings(q, 1.05 * e + qv, -.35 * e, .3 * e, .8)
+    q['spine_02'] = wq('spine_02', F, .18 * e); q['head'] = comb(wq('head', F, -.3 * e), wq('head', Z, .1 * math.sin(2 * math.pi * 5 * t) * e))
+    for s, k in (('R', 1), ('L', -1)):
+        q[f'arm_{s}_01'] = comb(wq(f'arm_{s}_01', F, .6 * e), wq(f'arm_{s}_01', Y, k * .5 * e)); q[f'arm_{s}_02'] = wq(f'arm_{s}_02', F, .5 * e)
+        q[f'leg_{s}_01'] = wq(f'leg_{s}_01', F, -.25); q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, .3)
+    return q
 def pose(fn, name, frames):
     act = bpy.data.actions.new(name); act.use_fake_user = True
     ao.animation_data_create(); ao.animation_data.action = act
@@ -132,7 +142,7 @@ def pose(fn, name, frames):
             b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
             if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
     ao.animation_data.action = None
-for fn, name, n in [(idle, 'idle', 60), (walk, 'walk', 24), (attack, 'attack', 36), (hit, 'hit', 12), (death, 'death', 40)]:
+for fn, name, n in [(idle, 'idle', 60), (walk, 'walk', 24), (attack, 'attack', 36), (hit, 'hit', 12), (death, 'death', 40), (taunt, 'taunt', 36)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

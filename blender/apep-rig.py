@@ -127,6 +127,14 @@ def death(t):   # the raised body sinks and lies flat
     for i, n in enumerate(NECK): q[n] = wq(n, FW, .35 * k * (1 if i < 2 else .4))
     for i, n in enumerate(TAIL): q[n] = wq(n, Z, .2 * k * math.sin(i))
     return q
+def taunt(t):   # blocked from her foe (Will, Dec 13): she rears up tall and shakes her head, the tail rattling
+    e = ease(t / .25) if t < .25 else 1 if t < .75 else 1 - ease((t - .75) / .25)
+    q = {}; wave(q, t, .12 * e, 6, 1.4, 0)
+    for i, n in enumerate(NECK[:-1]):
+        w = ((i + 1) / NN) ** 1.2; q[n] = wq(n, FW, -.32 * e * (1.2 - w))
+    q['head'] = comb(wq('head', FW, .25 * e), wq('head', Z, .3 * math.sin(2 * math.pi * 5 * t) * e))
+    q['_lift'] = Vector((0, .02 * e, 0))
+    return q
 def pose(fn, name, frames):
     act = bpy.data.actions.new(name); act.use_fake_user = True
     ao.animation_data_create(); ao.animation_data.action = act
@@ -136,7 +144,7 @@ def pose(fn, name, frames):
             b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
             if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
     ao.animation_data.action = None
-for fn, name, n in [(idle, 'idle', 90), (walk, 'walk', 30), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40)]:
+for fn, name, n in [(idle, 'idle', 90), (walk, 'walk', 30), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40), (taunt, 'taunt', 36)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
