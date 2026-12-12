@@ -78,6 +78,12 @@ bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
 bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=5)
 bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 bpy.ops.object.mode_set(mode='OBJECT')
+# the whole face, snout, brow and horn are bolted to the head bone alone, so nothing from the neck, legs or spine can
+# bend them: his face stays solid in every move (Will, Dec 13)
+for v, (u, vv, z) in zip(ob.data.vertices, UVZ):
+    if u > .8 or (u > .62 and z > .3):
+        for g in list(v.groups): ob.vertex_groups[g.group].remove([v.index])
+        groups['head'].add([v.index], 1., 'REPLACE')
 FPS = 30; bpy.context.scene.render.fps = FPS
 pb = ao.pose.bones
 for b in pb: b.rotation_mode = 'QUATERNION'
