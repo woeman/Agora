@@ -146,3 +146,34 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 #bProto, #bPhilo{color:var(--gold2);border-color:rgba(226,183,102,.6)}
 .proto{display:block;width:100%;margin:10px 0 0;padding:10px;border:1px solid var(--gold);border-radius:6px;background:rgba(226,183,102,.12);color:var(--gold2);font:700 14px 'Cinzel',serif}
 .proto:hover{background:rgba(226,183,102,.22)}
+
+/* ---- cards with the ChatGPT pictures, stats and items (Dec 12) ---- */
+/* the creature, cut out of its grey ground, stands on a glow in its homeland's colour */
+.card .art,.cxc .art,.fart{background:radial-gradient(ellipse 60% 22% at 50% 92%,rgba(0,0,0,.55),transparent 70%),radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--rc,var(--b)) 55%,#0b090d) 0,color-mix(in srgb,var(--rc,var(--a)) 22%,#0b090d) 55%,#0b090d 100%)}
+.card .art{height:60px}.card .art img,.cxc .art img{object-fit:cover;object-position:50% 28%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.fart img{object-fit:contain!important;object-position:50% 100%;filter:drop-shadow(0 4px 8px rgba(0,0,0,.7))}
+.cs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1px;margin:1px 4px 3px;font:700 11px/1.05 'Cinzel',serif;color:var(--ink);text-align:center}
+.cs span{background:rgba(255,255,255,.05);border-radius:2px;padding:1px 0}
+.cs small{display:block;font:600 7px/1.1 'Cinzel',serif;letter-spacing:.04em;color:var(--dim)}
+.cs .wx{display:none}
+.cn{min-height:0}
+/* items: the tray, the icons and the selected creature's line */
+#items{display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;min-height:30px}#items::-webkit-scrollbar{display:none}#items[hidden]{display:none}
+#items .eh{flex:none;font:600 10px 'Cinzel',serif;letter-spacing:.08em;text-transform:uppercase;color:#9fd0ff}
+.it{flex:none;padding:1px;border:1px solid var(--line);border-radius:5px;background:#120e16;line-height:0}
+.it.full{border-color:#f0b44a;box-shadow:0 0 6px rgba(240,180,74,.4)}
+.it.on{border-color:#9fd0ff;box-shadow:0 0 0 2px #9fd0ff,0 0 10px rgba(159,208,255,.6)}
+.ii{position:relative;display:inline-block;width:26px;height:26px;line-height:0}
+.ii img{width:100%;height:100%;border-radius:3px;object-fit:cover}
+.ii.full img+img{position:absolute;right:-3px;bottom:-3px;width:60%;height:60%;border:1px solid #f0b44a;border-radius:3px}
+.ith{flex:none;font:13px 'Cormorant Garamond',serif;color:var(--ink);white-space:nowrap}.ith b{font:700 11px 'Cinzel',serif;color:#9fd0ff;margin-right:3px}
+#selN{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}#selN small{font:600 10px 'Cinzel',serif;color:var(--dim)}
+.si .ii{width:22px;height:22px}
+/* the folio's stat grid and item lines */
+.fst{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0}
+.fst span{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:4px;padding:3px 6px;font:700 15px 'Cinzel',serif;color:var(--gold2)}
+.fst small{display:block;font:600 9px 'Cinzel',serif;color:var(--dim);letter-spacing:.04em}
+.fit{display:flex;gap:8px;align-items:center;font-size:15px}.fit b{font:700 12px 'Cinzel',serif;color:var(--gold2)}
+body.fighting #items{opacity:.35;pointer-events:none}
+@media (min-width:900px){.card .art{height:86px}.cs .wx{display:block}.cs{font-size:12px}.ii{width:30px;height:30px}}
+@media (max-width:560px){#fBody{grid-template-columns:110px 1fr}.fst span{font-size:13px}}

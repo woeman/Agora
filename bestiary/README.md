@@ -23,6 +23,6 @@ community has asked outsiders not to use, are left out on purpose.
 - `js/sim.js`: the fight rules, pure and seeded, so the same seed always gives the same fight.
 - `js/board.js`: the 3D floor (three.js r170, vendored in `js/vendor`, MIT licence).
 - `js/main.js`: the shop, bench, rounds and panels.
-- `models/<id>.glb`: Meshy models (see `docs/MESHY_PROMPTS.md`). `art/<id>.png`: card art.
+- `models/<id>.glb`: Meshy models (see `docs/MESHY_PROMPTS.md`). `art/<id>.webp`: card art (ChatGPT pictures with the background cut out by `tools/cutout-refs.py`).
 
 Test: `node tools/test-bestiary.mjs` from the repo root.
