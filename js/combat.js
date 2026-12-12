@@ -1,6 +1,6 @@
 'use strict';
 // =====================================================================
-// COMBAT — real-time auto-battle on a 7×6 grid
+// COMBAT — real-time auto-battle on a 7×8 grid (four rows a side)
 // =====================================================================
 const B = {on: false, t: 0, units: [], ev: [], rule: null, side: 'A', esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}, blk: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set()};
 let UID = 1;
@@ -246,10 +246,10 @@ function battleStep(dt) {
 // a compact fingerprint of a finished battle: identical in the browser and the headless simulator
 function battleDigest(units) { const per = units.map(u => [u.id, u.team, u.star, u.dead ? 1 : 0, Math.round(u.hp), Math.round(B.stats[u.uid] || 0), u.casts]); const s = JSON.stringify(per) + ':' + B.t.toFixed(4);
   let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
-// build the two sides exactly as the simulator does: team 1 is given in its own frame (rows 3–5) and mirrored
+// build the two sides exactly as the simulator does: team 1 is given in its own frame (rows HALF..ROWS−1) and mirrored
 function simUnits(a, b) { const units = [];
   for (const x of a) { const u = makeUnit(x.id, x.star || 1, 0, x.c, x.r); u.bench = false; if (x.items) u.items = x.items.slice(); units.push(u); }
-  for (const x of b) { const r = x.r >= 3 ? 5 - x.r : x.r; const u = makeUnit(x.id, x.star || 1, 1, 6 - x.c, r); u.bench = false; if (x.items) u.items = x.items.slice(); units.push(u); }
+  for (const x of b) { const r = x.r >= HALF ? ROWS - 1 - x.r : x.r; const u = makeUnit(x.id, x.star || 1, 1, COLS - 1 - x.c, r); u.bench = false; if (x.items) u.items = x.items.slice(); units.push(u); }
   return units; }
 // a projectile whose hit is resolved on simulation time; the visual (shoot) is cosmetic and optional
 function launch(o) { const a = o.from, b = o.to; const dist = Math.hypot(b[0] - a[0], b[2] - a[2]) || .1; const dur = o.dur || dist / (o.sp || 9); const hit = o.hit;

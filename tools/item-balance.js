@@ -9,7 +9,7 @@ const N = +(args.battles || 800), A = api(); A.setDuel(!!args.duel);
 let s = +(args.seed || 5); const rng = () => (s = s * 16807 % 2147483647) / 2147483647; const pick = a => a[Math.floor(rng() * a.length)];
 const MELEE = new Set(['bulwark', 'questioner', 'agitator']);
 function place(ids, stars) { const used = new Set(), out = [];
-  ids.forEach((id, i) => { const rows = MELEE.has(A.CHM[id].r) ? [3, 4, 5] : [5, 4, 3]; for (const r of rows) { const c = [3, 2, 4, 1, 5, 0, 6].find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); out.push({id, star: stars[i], c, r}); return; } } }); return out; }
+  ids.forEach((id, i) => { const rows = MELEE.has(A.CHM[id].r) ? A.OWN_ROWS : A.OWN_ROWS.slice().reverse(); for (const r of rows) { const c = A.COL_ORDER.find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); out.push({id, star: stars[i], c, r}); return; } } }); return out; }
 function team(n, excl) { const pool = A.CH.filter(c => !excl.has(c.id)); const ids = []; while (ids.length < n) { const c = pick(pool); if (!ids.includes(c.id)) ids.push(c.id); } return ids; }
 const games = [];
 for (let i = 0; i < N; i++) { const n = 4 + Math.floor(rng() * 3); const a = team(n, new Set()), b = team(n, new Set(a)); const st = () => a.map(() => rng() < .25 ? 2 : 1);

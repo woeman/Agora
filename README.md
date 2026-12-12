@@ -1,6 +1,6 @@
 # AGORA: Sixty Minds — The War of Ideas
 
-A tactical auto-battler of philosophers. You recruit thinkers, place them on a 7×6 floor and argue a motion, Aye or Nay, against a rival school. This repository holds the Phase I vertical slice of "a playable mythology of human thought".
+A tactical auto-battler of philosophers. You recruit thinkers, place them on a 7×8 floor (four rows a side) and argue a motion, Aye or Nay, against a rival school. This repository holds the Phase I vertical slice of "a playable mythology of human thought".
 
 ## Launch
 

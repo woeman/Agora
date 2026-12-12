@@ -2,11 +2,12 @@
 // =====================================================================
 // RENDER — a fixed perspective camera over a marble dais, painted backdrop,
 // portrait plaques for champions. World: x right, y up, z toward the viewer.
-// Grid cell (c,r): x = c−3, z = r−2.5. Rows 0–2 rival, 3–5 yours. Bench z = 4.15.
+// Grid cell (c,r): x = c−3, z = r−3.5. Rows 0–3 rival, 4–7 yours. Bench z = 5.15 (see grid.js).
 // =====================================================================
 const TOKW = 220, TOKH = 262, TOK_WU = 1.0;          // token canvas px, token width in world units
 const R = {W: 0, H: 0, dpr: 1, view: {s: 1, ox: 0, oy: 0}, tv: {s: 1, ox: 0, oy: 0}, shake: 0, shakeX: 0, shakeY: 0, flashes: [], punch: 0, t: 0};
-const CAM = {th: 58 * Math.PI / 180, D: 13, T: [0, 0, .5]};
+// D was 13 for the six-row floor; 15 keeps the back row about as large against the front row as it was (eight rows are deeper)
+const CAM = {th: 58 * Math.PI / 180, D: 15, T: [0, 0, .5]};
 
 function camSetup() { CAM.s = Math.sin(CAM.th); CAM.c = Math.cos(CAM.th); CAM.C = [0, CAM.T[1] + CAM.D * CAM.s, CAM.T[2] + CAM.D * CAM.c]; }
 function projRaw(x, y, z) { const vx = x - CAM.C[0], vy = y - CAM.C[1], vz = z - CAM.C[2]; const yc = vy * CAM.c - vz * CAM.s, zc = -vy * CAM.s - vz * CAM.c; return [vx / zc, -yc / zc, zc]; }
@@ -15,7 +16,7 @@ function proj(x, y, z) { const p = projRaw(x, y, z); return [CAM.cx + CAM.F * p[
 function unproj(bx, by, h) { const X = (bx - CAM.cx) / CAM.F, Y = (by - CAM.cy) / CAM.F; const dx = X, dy = -Y * CAM.c - CAM.s, dz = Y * CAM.s - CAM.c; const t = (h - CAM.C[1]) / dy; return [CAM.C[0] + dx * t, h, CAM.C[2] + dz * t]; }
 function fitCamera() {
   camSetup(); CAM.F = 1; CAM.cx = 0; CAM.cy = 0;
-  const pts = [[-4.9, 0, -3.5], [4.9, 0, -3.5], [-4.9, -.8, 4.8], [4.9, -.8, 4.8], [-3, 1.4, -3.3], [3, 1.4, -3.3]];
+  const pts = [[-4.9, 0, -FLOORZ], [4.9, 0, -FLOORZ], [-4.9, -.8, FLOORZ + 1.3], [4.9, -.8, FLOORZ + 1.3], [-3, 1.4, .2 - FLOORZ], [3, 1.4, .2 - FLOORZ]];
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const p of pts) { const q = projRaw(...p); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
   CAM.F = Math.min(R.W * .97 / (x1 - x0), R.H * .95 / (y1 - y0));
@@ -132,7 +133,7 @@ function silOf(c, col) { const k = col; let m = SIL.get(c); if (!m) { m = {}; SI
 const FLOORS = {marble: {face: '#9a8f80', faceD: '#4a4238', col: '#e8e0d0', fog: '#2a2430'}, obsidian: {face: '#2a2630', faceD: '#0c0b10', col: '#3a3440', fog: '#0c0a12'},
   porphyry: {face: '#6a2026', faceD: '#24080c', col: '#8a3036', fog: '#1a0a0c'}, jade: {face: '#2e6a56', faceD: '#0e2a22', col: '#3e8a70', fog: '#0a1a16'},
   lapis: {face: '#25346e', faceD: '#0a1030', col: '#34489a', fog: '#080c20'}};
-const BRAZ = [[-3.82, -3.22], [3.82, -3.22], [-3.82, 3.22], [3.82, 3.22]];
+const BRAZ = [[-3.82, .28 - FLOORZ], [3.82, .28 - FLOORZ], [-3.82, FLOORZ - .28], [3.82, FLOORZ - .28]]; // on the dais corners
 async function prepArena(m) {
   // the arena's painted backdrop and floor arrive with it, so the room does not change under the player a moment later
   const aid = typeof arenaOf === 'function' ? arenaOf(m).id : null, lay = aid ? ['far', 'farp', 'floor'].map(l => assetAsync(AID.arenaLayer(aid, l))) : [];
@@ -168,20 +169,21 @@ function buildArena(m, keep) {
   if (!(A.ar && (A.ar.bespoke || A.painted))) drawColumns(fg, m, FL);
   // dais top
   const tex = A.floorTex || IMG['fl_' + m.floor], btex = A.benchTex || IMG['bn_' + m.floor];
-  if (tex) mode7(fg, tex, -4.1, 4.1, -3.5, 3.5, 0, dpr * cs);
+  if (tex) mode7(fg, tex.height === FLOOR_TH ? tex : fitFloorTex(tex), -4.1, 4.1, -FLOORZ, FLOORZ, 0, dpr * cs);
   // lighting: pool of light on the centre, falling away to the edges
-  { const c = proj(0, 0, .2); const r = c[2] * 6.2; fg.save(); const Q = [[-4.1, 0, -3.5], [4.1, 0, -3.5], [4.1, 0, 3.5], [-4.1, 0, 3.5]].map(p => proj(...p)); fg.beginPath(); Q.forEach((p, i) => fg[i ? 'lineTo' : 'moveTo'](p[0], p[1])); fg.closePath(); fg.clip(); fg.globalCompositeOperation = 'multiply'; fg.translate(c[0], c[1]); fg.scale(1, .62);
+  { const c = proj(0, 0, .2); const r = c[2] * 6.2; fg.save(); const Q = [[-4.1, 0, -FLOORZ], [4.1, 0, -FLOORZ], [4.1, 0, FLOORZ], [-4.1, 0, FLOORZ]].map(p => proj(...p)); fg.beginPath(); Q.forEach((p, i) => fg[i ? 'lineTo' : 'moveTo'](p[0], p[1])); fg.closePath(); fg.clip(); fg.globalCompositeOperation = 'multiply'; fg.translate(c[0], c[1]); fg.scale(1, .62 * FLOORZ / 3.5); // the pool reaches as far down the deeper floor as it did down the six-row one
     const lg = fg.createRadialGradient(0, 0, r * .15, 0, 0, r); const dim = m.floor === 'marble' ? '#4a4252' : '#706678'; lg.addColorStop(0, m.floor === 'marble' ? '#cfc4b8' : '#f4f0ec'); lg.addColorStop(.55, mixc('#ffffff', dim, .45)); lg.addColorStop(1, dim);
     fg.fillStyle = lg; fg.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2); fg.restore(); }
   // front face of dais
-  quad(fg, [[-4.1, 0, 3.5], [4.1, 0, 3.5], [4.1, BENCHY, 3.5], [-4.1, BENCHY, 3.5]], FL.face, FL.faceD, true);
+  quad(fg, [[-4.1, 0, FLOORZ], [4.1, 0, FLOORZ], [4.1, BENCHY, FLOORZ], [-4.1, BENCHY, FLOORZ]], FL.face, FL.faceD, true);
   // bench ledge + front face
-  if (btex) mode7(fg, btex, -4.9, 4.9, 3.5, 4.8, BENCHY, dpr * cs);
-  quad(fg, [[-4.9, BENCHY, 4.8], [4.9, BENCHY, 4.8], [4.9, -.85, 4.8], [-4.9, -.85, 4.8]], FL.face, FL.faceD, true);
+  const BZ1 = FLOORZ + 1.3; // the bench ledge runs from the dais edge to here
+  if (btex) mode7(fg, btex, -4.9, 4.9, FLOORZ, BZ1, BENCHY, dpr * cs);
+  quad(fg, [[-4.9, BENCHY, BZ1], [4.9, BENCHY, BZ1], [4.9, -.85, BZ1], [-4.9, -.85, BZ1]], FL.face, FL.faceD, true);
   // inlay edges
-  for (const [a, b, col] of [[[-4.1, 0, 3.5], [4.1, 0, 3.5], 'rgba(255,240,210,.55)'], [[-4.9, BENCHY, 4.8], [4.9, BENCHY, 4.8], 'rgba(255,240,210,.4)']]) { const p = proj(...a), q = proj(...b); fg.strokeStyle = col; fg.lineWidth = 1.4; fg.beginPath(); fg.moveTo(p[0], p[1]); fg.lineTo(q[0], q[1]); fg.stroke(); }
+  for (const [a, b, col] of [[[-4.1, 0, FLOORZ], [4.1, 0, FLOORZ], 'rgba(255,240,210,.55)'], [[-4.9, BENCHY, BZ1], [4.9, BENCHY, BZ1], 'rgba(255,240,210,.4)']]) { const p = proj(...a), q = proj(...b); fg.strokeStyle = col; fg.lineWidth = 1.4; fg.beginPath(); fg.moveTo(p[0], p[1]); fg.lineTo(q[0], q[1]); fg.stroke(); }
   // contact shadow along the base of the faces
-  const fb = proj(0, -.85, 4.8); gr = fg.createLinearGradient(0, fb[1], 0, fb[1] + fb[2] * .8); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); fg.fillStyle = gr; fg.fillRect(0, fb[1], W, fb[2] * .8);
+  const fb = proj(0, -.85, BZ1); gr = fg.createLinearGradient(0, fb[1], 0, fb[1] + fb[2] * .8); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); fg.fillStyle = gr; fg.fillRect(0, fb[1], W, fb[2] * .8);
   for (const b of BRAZ) drawBrazier(fg, b[0], b[1]);
   A.floor = fc;
   // tile quads for hit-testing and highlights
@@ -189,6 +191,28 @@ function buildArena(m, keep) {
   A.bench = []; for (let i = 0; i < BENCHN; i++) A.bench.push({i, q: [proj(benchX(i) - .44, BENCHY, BENCHZ - .44), proj(benchX(i) + .44, BENCHY, BENCHZ - .44), proj(benchX(i) + .44, BENCHY, BENCHZ + .44), proj(benchX(i) - .44, BENCHY, BENCHZ + .44)]});
   initWeather(m);
   return A;
+}
+// Floor textures are laid out at 160 px per world unit: COLS × ROWS slabs inside a border of 96 px at the sides and
+// 80 px (half a tile) at the far and near ends, so mode7 maps the texture's height onto the dais from −FLOORZ to FLOORZ.
+// The painted art/f/floor_*.webp were drawn for a floor of six rows; fitFloorTex lengthens such a texture to this grid
+// by repeating whole slab bands (each half keeps its outer row, its row at the midline and the midline itself, and its
+// inner row is repeated), so the painted joints still land on the grid and the medallion stays whole at the centre.
+const FLOOR_U = 160, FLOOR_Y0 = 80, FLOOR_TH = ROWS * FLOOR_U + 2 * FLOOR_Y0, FLOORFIT = new WeakMap();
+function floorRowMap(rows, srcRows) { const h = rows / 2, sh = srcRows / 2; return r => { const far = r < h, k = far ? r : rows - 1 - r; // k: 0 at the outer row, h − 1 at the midline
+  const s = k === 0 ? 0 : k === h - 1 ? sh - 1 : clamp(Math.round(1 + (k - 1) * (sh - 3) / Math.max(1, h - 3)), 1, Math.max(1, sh - 2)); return far ? s : srcRows - 1 - s; }; }
+function fitFloorTex(tex) {
+  let out = FLOORFIT.get(tex); if (out) return out;
+  const U = FLOOR_U * tex.width / (COLS * FLOOR_U + 192), Y0 = FLOOR_Y0 * U / FLOOR_U, srcRows = Math.round((tex.height - 2 * Y0) / U);
+  const [c, g] = mkc(tex.width, Math.round(FLOOR_TH * U / FLOOR_U));
+  if (srcRows >= 2 && srcRows % 2 === 0 && Math.abs(srcRows * U + 2 * Y0 - tex.height) < 2) { const map = floorRowMap(ROWS, srcRows);
+    g.drawImage(tex, 0, 0, tex.width, Y0, 0, 0, tex.width, Y0); // far border
+    const X0 = (tex.width - COLS * U) / 2;
+    for (let r = 0; r < ROWS; r++) { const sy = Y0 + map(r) * U, dy = Y0 + r * U; g.drawImage(tex, 0, sy, tex.width, U, 0, dy, tex.width, U);
+      // a repeated band takes its slabs three columns along, so the same veins do not sit side by side
+      if (r && map(r) === map(r - 1)) for (let cl = 0; cl < COLS; cl++) g.drawImage(tex, X0 + (cl + 3) % COLS * U, sy, U, U, X0 + cl * U, dy, U, U); }
+    g.drawImage(tex, 0, tex.height - Y0, tex.width, Y0, 0, Y0 + ROWS * U, tex.width, Y0); } // near border
+  else g.drawImage(tex, 0, 0, c.width, c.height); // an unknown layout: stretched
+  FLOORFIT.set(tex, c); return c;
 }
 function mode7(g, tex, X0, X1, Z0, Z1, h, dpr) {
   const top = proj(0, h, Z0)[1], bot = proj(0, h, Z1)[1];
@@ -208,7 +232,7 @@ function quad(g, pts, c1, c2, molding) {
 }
 function drawColumns(g, m, FL) {
   const chinese = m.floor === 'jade';
-  for (const sx of [-1, 1]) { const x = sx * 4.85, z = -4.05, rad = .46;
+  for (const sx of [-1, 1]) { const x = sx * 4.85, z = -.55 - FLOORZ, rad = .46;
     const b = proj(x, -2.4, z), t = proj(x, 16, z); const rb = rad * b[2], rt = rad * t[2];
     const base = chinese ? '#8a2018' : mixc(FL.col, '#d8ccb8', .35), lit = lighten(base, .45), mid = base, dk = darken(base, .82);
     const gr = g.createLinearGradient(b[0] - rb, 0, b[0] + rb, 0); const hl = sx < 0 ? .68 : .32;
