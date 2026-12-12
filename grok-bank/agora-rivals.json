@@ -1,0 +1,93 @@
+[
+  {
+    "name": "Lira the Collector",
+    "title": "the Hoarder of Dragons",
+    "region": "East Asian",
+    "style": "Slowly builds a full dragon board while saving gold for perfect upgrades.",
+    "lines": {
+      "greeting": ["Hello, fellow gatherer of legends.", "The dragons are restless today."],
+      "win": ["My collection grows stronger.", "The dragons approve of this round.", "Another piece for the hoard."],
+      "lose": ["A temporary setback for the collection.", "Even dragons need rest.", "I will gather better next time."],
+      "out": ["The hoard will wait for another day."],
+      "first": ["The greatest collection wins at last."]
+    }
+  },
+  {
+    "name": "Thorin the Bold",
+    "title": "the Storm Caller",
+    "region": "Norse",
+    "style": "Plays aggressive early boards with high-damage frontline units.",
+    "lines": {
+      "greeting": ["The storm approaches, friend.", "May your board stand strong."],
+      "win": ["The storm strikes true.", "Another victory for the bold.", "Lightning favours me today."],
+      "lose": ["The storm passes for now.", "Even thunder must rest.", "I will call a stronger wind."],
+      "out": ["The storm fades, but not forever."],
+      "first": ["The boldest storm claims the sky."]
+    }
+  },
+  {
+    "name": "Amina the Weaver",
+    "title": "the Keeper of Stories",
+    "region": "West African",
+    "style": "Focuses on flexible synergies and adapting to whatever the shop offers.",
+    "lines": {
+      "greeting": ["Every board tells a story.", "Shall we weave a good tale?"],
+      "win": ["This thread holds strong.", "The story favours me.", "A fine chapter written."],
+      "lose": ["The tale takes a turn.", "Every story has setbacks.", "I will weave a better path."],
+      "out": ["This story ends, another begins."],
+      "first": ["The best story claims the ending."]
+    }
+  },
+  {
+    "name": "Quetzal the Bright",
+    "title": "the Feathered Strategist",
+    "region": "Mesoamerican",
+    "style": "Prefers late-game scaling with careful positioning and high-value carries.",
+    "lines": {
+      "greeting": ["The sun rises on our boards.", "May your strategy shine."],
+      "win": ["The feathers align perfectly.", "A bright victory.", "The sun favours this board."],
+      "lose": ["Clouds cover the sun briefly.", "Even the brightest must wait.", "I will shine again soon."],
+      "out": ["The light dims for now."],
+      "first": ["The brightest board claims the day."]
+    }
+  },
+  {
+    "name": "Selene the Patient",
+    "title": "the Moonlit Economist",
+    "region": "Greek",
+    "style": "Saves aggressively for interest and high-tier units while staying healthy.",
+    "lines": {
+      "greeting": ["Patience brings the finest myths.", "The moon watches our game."],
+      "win": ["Patience rewards me.", "The moon smiles on this.", "A quiet victory."],
+      "lose": ["The moon wanes for a moment.", "Patience still holds.", "I will wait for better light."],
+      "out": ["The night ends gently."],
+      "first": ["The patient moon claims the night."]
+    }
+  },
+  {
+    "name": "Rangi the Guardian",
+    "title": "the Sky Father",
+    "region": "Polynesian",
+    "style": "Builds sturdy defensive boards that win through attrition and strong tanks.",
+    "lines": {
+      "greeting": ["The sky watches over us all.", "May your creatures stand firm."],
+      "win": ["The sky holds strong.", "Guardians prevail today.", "A firm victory."],
+      "lose": ["The sky bends but does not break.", "Even guardians rest.", "I will stand taller next round."],
+      "out": ["The sky remains, though I step aside."],
+      "first": ["The strongest sky claims the horizon."]
+    }
+  },
+  {
+    "name": "Zahra the Swift",
+    "title": "the Desert Wind",
+    "region": "Middle Eastern",
+    "style": "Rushes early damage with fast units and high mobility synergies.",
+    "lines": {
+      "greeting": ["The wind brings new legends.", "May your board be swift."],
+      "win": ["The wind carries me forward.", "A swift victory.", "The desert favours speed."],
+      "lose": ["The wind shifts for now.", "Even the swift must pause.", "I will race again."],
+      "out": ["The wind carries me elsewhere."],
+      "first": ["The swiftest wind claims the dunes."]
+    }
+  }
+]
