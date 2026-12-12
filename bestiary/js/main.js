@@ -152,7 +152,7 @@ function sbDraw() {
   $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
   // in the sandbox the selection's bar floats over the board's foot instead of joining the column, so picking a champion
   // never pushes the page about (Will, Dec 13)
-  const sb = $('#selbar'); sb.hidden = !sel || !plan; sb.classList.add('float');
+  const sb = $('#selbar'); if (sb.parentNode !== document.body) document.body.appendChild(sb); sb.hidden = !sel || !plan; sb.classList.add('float'); // out of the dock: on a wide screen the dock is shifted with a transform, which would carry a fixed bar off-screen
   if (!sb.hidden) requestAnimationFrame(() => { const r = board.cv.getBoundingClientRect(); sb.style.left = (r.left + r.width / 2) + 'px'; sb.style.top = Math.max(r.top + 8, r.bottom - sb.offsetHeight - 14) + 'px'; });
   if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, 1, []), mine = S.sb.A.some(b => b.u === sel);
     $('#selN').innerHTML = `${esc(d.name)} <small>${mine ? 'your side' : 'their side'} · HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>`;
@@ -524,7 +524,7 @@ function draw() {
   const sel = S.sel && S.sel.u;
   // in the sandbox the selection's bar floats over the board's foot instead of joining the column, so picking a champion
   // never pushes the page about (Will, Dec 13)
-  const sb = $('#selbar'); sb.hidden = !sel || !plan; sb.classList.add('float');
+  const sb = $('#selbar'); if (sb.parentNode !== document.body) document.body.appendChild(sb); sb.hidden = !sel || !plan; sb.classList.add('float'); // out of the dock: on a wide screen the dock is shifted with a transform, which would carry a fixed bar off-screen
   if (!sb.hidden) requestAnimationFrame(() => { const r = board.cv.getBoundingClientRect(); sb.style.left = (r.left + r.width / 2) + 'px'; sb.style.top = Math.max(r.top + 8, r.bottom - sb.offsetHeight - 14) + 'px'; });
   if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, sel.star, sel.items);
     $('#selN').innerHTML = `${esc(d.name)} ${'★'.repeat(sel.star)} <small>HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>${(sel.items || []).map(id => `<span class="si" title="${esc(itemName(id) + ': ' + itemStats(id))}">${itemIcon(id)}</span>`).join('')}`;
