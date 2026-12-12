@@ -9,9 +9,9 @@ import {runBattle, rng, COLS} from './sim.js';
 
 export const START_HP = 100, PLAYERS = 8, BOARD_CAP = 9;
 
-// Rival keepers. Each favours one realm and one kind, so its boards have a shape you can scout.
-const KEEPERS = ['The Sphinx-Keeper', 'The Oracle of Delphi', 'The Ferryman', 'The Witch of the Woods', 'The Djinn-Binder', 'The Dragon Warden',
-  'The Bone Collector', 'The Storm Caller', 'The Lantern Bearer', 'The Serpent Priest', 'The Masked Trickster', 'The Moon Hunter'];
+// Rival keepers, written by Grok (lines.js). Each favours one realm and one kind, so its boards have a shape you can scout:
+// its home realm when the region has it, otherwise one of the region's realms at random.
+import {RIVALS} from './lines.js';
 
 // ------------------------------------------------------------------ stages and rounds
 // Stage 1 is three rounds against wild creatures. From stage 2 every stage runs seven rounds:
@@ -28,11 +28,11 @@ export function income(gold, streak, won) { return 5 + Math.min(5, Math.floor(go
 
 // ------------------------------------------------------------------ the lobby
 export function makeLobby(mode, pool, seed) {
-  const R = rng(seed ^ 0x5bd1e995), realms = realmsOf(mode), kinds = Object.keys(KINDS), names = KEEPERS.slice();
+  const R = rng(seed ^ 0x5bd1e995), realms = realmsOf(mode), kinds = Object.keys(KINDS), order = RIVALS.map((_, i) => i).sort(() => R() - .5);
   const ones = poolOf(mode).filter(c => c.cost === 1);
   const rivals = Array.from({length: PLAYERS - 1}, (_, i) => {
-    const name = names.splice(Math.floor(R() * names.length), 1)[0];
-    const r = {id: i + 1, name, hp: START_HP, gold: 2, lvl: 3, xp: 0, streak: 0, realm: realms[Math.floor(R() * realms.length)], kind: kinds[Math.floor(R() * kinds.length)], roster: [], out: 0, last: []};
+    const who = RIVALS[order[i % RIVALS.length]], home = realms.includes(who.home) ? who.home : realms[Math.floor(R() * realms.length)];
+    const r = {id: i + 1, name: who.name, title: who.title, style: who.style, lines: who.lines, hp: START_HP, gold: 2, lvl: 3, xp: 0, streak: 0, realm: home, kind: who.kind || kinds[Math.floor(R() * kinds.length)], roster: [], out: 0, last: []};
     const first = ones[Math.floor(R() * ones.length)].id; if (take(pool, first)) r.roster.push({cid: first, star: 1});
     return r;
   });

@@ -26,6 +26,7 @@
   <div class="tb"><button type="button" id="bCodex">Codex</button><button type="button" id="bMusic" title="Music">♪</button><button type="button" id="bSpeed" title="Fight speed">1×</button></div>
 </header>
 <nav id="ladder" aria-label="The eight keepers"></nav>
+<div id="say" aria-live="polite"></div>
 
 <canvas id="gl"></canvas>
 <div id="ov"></div>
@@ -47,13 +48,14 @@
   <h1>The Bestiary</h1>
   <p class="lede">An Agora of monsters. Recruit creatures from one region’s myths, set them on the floor, and watch them fight. Two of the same kind or realm wake a synergy; three alike become one stronger creature.</p>
   <div id="modes"></div>
+  <p id="pTip" class="tip"></p>
   <p class="fine"><a href="../">‹ Back to Agora</a></p>
 </div></div>
 
 <div id="folio" class="modal"><div class="box pan"><button type="button" class="x" data-close>Close</button><div id="fBody"></div></div></div>
 <div id="codex" class="modal"><div class="box pan wide"><button type="button" class="x" data-close>Close</button><h2>Codex</h2><div id="cxBody"></div></div></div>
 <div id="carousel" class="modal"><div class="box pan wide"><h2 id="cTitle">Carousel</h2><p id="cLede"></p><p id="cTaken" class="taken"></p><div id="cCards" class="ccards"></div></div></div>
-<div id="over" class="modal"><div class="box pan"><h2 id="overT"></h2><p id="overP"></p><div class="row"><button type="button" id="bAgain" class="pri">Play again</button><button type="button" id="bOtherMode">Another region</button></div></div></div>
+<div id="over" class="modal"><div class="box pan"><h2 id="overT"></h2><p id="overP"></p><p id="overTip" class="tip"></p><div class="row"><button type="button" id="bAgain" class="pri">Play again</button><button type="button" id="bOtherMode">Another region</button></div></div></div>
 <div id="banner"><div id="banT"></div><div id="banP"></div></div>
 <div id="toast" role="status"></div>
 <script type="module" src="js/main.js"></script>
