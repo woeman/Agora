@@ -293,16 +293,16 @@ function blobGeo(r, seed) {
     const x = Math.cos(t) * r * Math.max(.45, q), y = Math.sin(t) * r * Math.max(.45, q); i ? s.lineTo(x, y) : s.moveTo(x, y); }
   return new THREE.ShapeGeometry(s);
 }
-const VENOM = {rim: 0x6aff2a, core: 0x1d5a08, sheen: 0x2fd010, bub: [0x8dff4a, 0x39e014, 0xc8ff8a], haze: 0x2ad010};
-const SEA = {rim: 0xb8f0ff, core: 0x0d4a66, sheen: 0x4fc8e8, bub: [0xe8fbff, 0x9fe6ff, 0x5fd0f0], haze: 0xbfeaff};
+const VENOM = {rim: 0x4fc42a, core: 0x1d5a08, sheen: 0x2aa818, bub: [0x7ad84a, 0x39b814, 0xb0e88a], haze: 0x2aa818, grow: 1.1, glow: .65};   // a deeper, less neon green that spreads slowly (Will, Dec 13)
+const SEA = {rim: 0xb8f0ff, core: 0x0d4a66, sheen: 0x4fc8e8, bub: [0xe8fbff, 0x9fe6ff, 0x5fd0f0], haze: 0xbfeaff, grow: .45, glow: 1};
 export function poisonPool(B, p, r = 1, delay = 0, life = 1.7, K = VENOM) {
   const seed = Math.random() * 6.28, g = new THREE.Group(); g.position.copy(p).setY(.035); g.rotation.y = Math.random() * 6.28;
   const rim = new THREE.Mesh(blobGeo(r, seed), glow(K.rim, .55)), core = new THREE.Mesh(blobGeo(r * .8, seed + .7), new THREE.MeshBasicMaterial({color: K.core, transparent: true, opacity: .85, depthWrite: false})),
     sheen = new THREE.Mesh(blobGeo(r * .45, seed + 2.1), glow(K.sheen, .5));
   [rim, core, sheen].forEach((m, i) => { m.rotation.x = -Math.PI / 2; m.position.y = i * .006; g.add(m); });
-  put(B, g, life, (x, k) => { g.visible = k > 0; if (k <= 0) return; const tm = k * life, grow = 1 - Math.pow(1 - Math.min(1, tm / .45), 3), fade = 1 - sm((k - .65) / .35);
+  put(B, g, life, (x, k) => { g.visible = k > 0; if (k <= 0) return; const tm = k * life, grow = sm(Math.min(1, tm / K.grow)), fade = 1 - sm((k - .65) / .35);
     g.scale.set(grow * (1 + .06 * Math.sin(tm * 7 + seed)), 1, grow * (1 + .06 * Math.cos(tm * 6 + seed)));   // it keeps oozing, never quite round
-    sheen.rotation.z = tm * .4; rim.material.opacity = .55 * fade; core.material.opacity = .85 * fade; sheen.material.opacity = .5 * fade * (.7 + .3 * Math.sin(tm * 9)); }, delay);
+    sheen.rotation.z = tm * .4; const gl = K.glow * fade * (.4 + .6 * grow); rim.material.opacity = .55 * gl; core.material.opacity = .85 * fade; sheen.material.opacity = .5 * gl * (.85 + .15 * Math.sin(tm * 4)); }, delay);
   if (B.still) return;
   for (let i = 0; i < Math.round(7 * r + 3); i++) {   // bubbles that swell and pop on the pool
     const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * .7, b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), glow(K.bub[i % 3], .9)), st = .2 + Math.random() * (life - .7), sz = .03 + Math.random() * .05 * r;

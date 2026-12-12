@@ -119,7 +119,7 @@ function frothTick(f, dt) {
     if (u.ph >= 1) { u.ph -= 1; u.p.set((Math.random() - .5) * .05, (Math.random() - .5) * .03, (Math.random() - .5) * .04); }
     const life = u.ph, s = u.r * (1 + 1.2 * up) * Math.sin(Math.min(1, life / .85) * Math.PI * .5) * (life > .85 ? 1 - (life - .85) / .15 : 1);
     m.position.copy(u.p).multiplyScalar(1 + up); m.position.y += life * .012; m.scale.setScalar(Math.max(.0001, s)); }
-  F.halo.material.opacity = .22 + .08 * Math.sin(performance.now() * .004) + .35 * up; F.halo.scale.setScalar(1 + .6 * up);
+  F.halo.material.opacity = .16 + .05 * Math.sin(performance.now() * .002) + .16 * up; F.halo.scale.setScalar(1 + .3 * up);   // a gentle swell (Will, Dec 13)
 }
 // the jewel on Bahamut's bull glows and flares now and then, as if it powers the fish (Will, Dec 13); brighter when he strikes
 function jewel(f) {
