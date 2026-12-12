@@ -20,6 +20,11 @@ for (const p of files) {
   fs.mkdirSync(path.dirname(path.join(OUT, p)), {recursive: true}); fs.writeFileSync(path.join(OUT, p), buf);
 }
 const version = all.digest('hex').slice(0, 10); // content only: rebuilding unchanged files never prompts an update
+// the title's left half rotates through every Bestiary creature that has a rig: a model whose glTF holds an idle clip
+const MD = path.join(ROOT, 'bestiary/models'), rigged = fs.existsSync(MD) ? fs.readdirSync(MD).filter(f => f.endsWith('.glb')).sort().filter(f => {
+  const b = fs.readFileSync(path.join(MD, f)), n = b.readUInt32LE(12); try { return (JSON.parse(b.subarray(20, 20 + n).toString()).animations || []).some(a => a.name === 'idle'); } catch (e) { return false; }
+}).map(f => f.slice(0, -4)) : [];
+fs.mkdirSync(path.join(OUT, 'bestiary/models'), {recursive: true}); fs.writeFileSync(path.join(OUT, 'bestiary/models/rigged.json'), JSON.stringify(rigged) + '\n');
 fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({version, built: new Date().toISOString(), files: files.length, bytes}) + '\n');
 const sw = fs.readFileSync(path.join(__dirname, 'sw-template.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(list));
 fs.writeFileSync(path.join(OUT, 'sw.js'), sw);
