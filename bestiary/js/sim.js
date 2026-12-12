@@ -92,7 +92,7 @@ function applySynergies(B, side) {
       case 'mesopotamia': other.forEach(u => u.dmgMul *= [1, .9, .8, .7, .55][t]); break;
       case 'persia': mine.forEach(u => u.asMul *= [1, 1.1, 1.2, 1.35, 1.55][t]); break;
       case 'arabia': S.mirage = [0, .15, .25, .35, .45][t]; break;
-      case 'india': mine.forEach(u => u.shield += [0, 100, 200, 320, 480][t]); break;
+      case 'india': mine.forEach(u => { u.shield += [0, 100, 200, 320, 480][t]; u.shielded = (u.shielded || 0) + [0, 100, 200, 320, 480][t]; }); break;
       case 'china': members.forEach(u => u.atkMul *= [1, 1.15, 1.3, 1.5, 1.75][t]); break;
       case 'japan': other.forEach(u => { u.miss = Math.max(u.miss, [0, .1, .15, .22, .3][t]); u.missT = 1e9; }); break;
     }
@@ -147,7 +147,7 @@ function damage(B, src, tgt, amt, how) {
   if (src && src.trap && how === 'ab' && tgt.alive) stun(B, tgt, src.trap);
   return n;
 }
-function heal(B, u, n) { if (!u.alive) return; const h = Math.min(u.maxhp - u.hp, Math.round(n * (B.side[u.side].healMul || 1))); if (h > 0) { u.hp += h; emit(B, {t: 'heal', u: u.uid, n: h}); } }
+function heal(B, u, n, src = u) { if (!u.alive) return; const h = Math.min(u.maxhp - u.hp, Math.round(n * (B.side[u.side].healMul || 1))); if (h > 0) { u.hp += h; src.healed = (src.healed || 0) + h; emit(B, {t: 'heal', u: u.uid, n: h}); } } // healed: health this unit restored, to itself or others
 function kill(B, u) {
   const S = B.side[u.side];
   if (u.revive && !u.revived) { u.revived = true; u.hp = Math.round(u.maxhp * u.revive); u.poison = []; emit(B, {t: 'rise', u: u.uid}); return; }
@@ -172,7 +172,7 @@ function cast(B, u, t) {
     }
     case 'gaze': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
     case 'cleave': near(t, 1).forEach(v => { damage(B, u, v, P, 'ab'); if (a.poison) poison(v, a.poison * STAR.ab[u.star], 3, u); }); break;
-    case 'shield': A.filter(v => cheb(v, u) <= a.r).forEach(v => { v.shield += P * SH; emit(B, {t: 'shield', u: v.uid}); }); break;
+    case 'shield': A.filter(v => cheb(v, u) <= a.r).forEach(v => { v.shield += P * SH; u.shielded = (u.shielded || 0) + P * SH; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'drain': heal(B, u, damage(B, u, t, P, 'ab')); break;
     case 'breath': { const hit = a.r ? near(u, a.r) : near(t, 1); emit(B, {t: 'breath', a: u.uid, b: t.uid, all: hit.map(v => v.uid), r: a.r}); let got = 0; hit.forEach(v => { got += damage(B, u, v, P, 'ab') || 0; }); if (a.heal) heal(B, u, got * a.heal); break; }
     case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid, a: u.uid}); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
@@ -180,9 +180,9 @@ function cast(B, u, t) {
     case 'frenzy': u.buffs.push({as: a.p, t: a.dur}); break;
     case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r, all: near(u, a.r).map(v => v.uid)}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
     case 'stomp': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); if (a.taunt) { v.taunt = u; v.tauntT = a.taunt; } });
-      if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star]; emit(B, {t: 'shield', u: v.uid}); }); break;
-    case 'taunt': u.shield += P * SH; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;
-    case 'heal': A.slice().sort((x, y) => x.hp / x.maxhp - y.hp / y.maxhp).slice(0, a.n).forEach(v => heal(B, v, P)); break;
+      if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star]; u.shielded = (u.shielded || 0) + a.shieldAllies * STAR.ab[u.star]; emit(B, {t: 'shield', u: v.uid}); }); break;
+    case 'taunt': u.shield += P * SH; u.shielded = (u.shielded || 0) + P * SH; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;
+    case 'heal': A.slice().sort((x, y) => x.hp / x.maxhp - y.hp / y.maxhp).slice(0, a.n).forEach(v => heal(B, v, P, u)); break;
     case 'silence': damage(B, u, t, P, 'ab'); stun(B, t, a.stun); t.mana = 0; break;
     case 'rage': if (!u.raged) { u.raged = true; u.atkMul *= 1 + a.p; u.asMul *= 1 + a.p / 2; } heal(B, u, u.maxhp * a.heal); break;
     case 'row': E.filter(v => v.r === t.r).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;

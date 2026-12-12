@@ -43,22 +43,24 @@ let S = null, board = null, KEY = 1, battle = null, speed = 1;
 // ------------------------------------------------------------------ start
 function boot() {
   board = new Board($('#gl'), $('#ov'));
-  const fit = () => { const top = $('#top').offsetHeight, dock = $('#dock').offsetHeight; const c = $('#gl'); document.documentElement.style.setProperty('--dockH', dock + 'px'); c.style.top = top + 'px'; c.style.height = (innerHeight - top - dock) + 'px'; $('#ov').style.top = top + 'px'; $('#ov').style.height = c.style.height; board.resize(innerWidth, innerHeight - top - dock); };
+  const fit = () => { const top = $('#top').offsetHeight, dock = $('#dock').offsetHeight; const c = $('#gl'); document.documentElement.style.setProperty('--dockH', dock + 'px'); document.documentElement.style.setProperty('--topH', top + 'px'); c.style.top = top + 'px'; c.style.height = (innerHeight - top - dock) + 'px'; $('#ov').style.top = top + 'px'; $('#ov').style.height = c.style.height; board.resize(innerWidth, innerHeight - top - dock); };
   addEventListener('resize', fit); new ResizeObserver(fit).observe($('#dock')); fit();
   board.onTick = dt => tick(dt);
-  $('#gl').addEventListener('pointerup', e => { if (S && S.phase === 'fight' && battle) statTap(board.figAt(e.clientX, e.clientY)); else tap(board.pick(e.clientX, e.clientY)); });
+  $('#gl').addEventListener('pointerup', e => { if (S && S.proto && battle) panFocus(board.figAt(e.clientX, e.clientY)); else if (S && S.phase === 'fight' && battle) statTap(board.figAt(e.clientX, e.clientY)); else tap(board.pick(e.clientX, e.clientY)); });
   $('#ustat').addEventListener('click', e => { if (e.target.closest('[data-all]')) { statAll = !statAll; statDraw(); } else if (e.target.closest('[data-x]')) statTap(null); });
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = fight; $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
   $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
   $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
-  $('#bProto').onclick = () => prototype(); $('#pProto').onclick = () => prototype(); $('#bVersus').onclick = versusPanel; $('#pVersus').onclick = versusPanel; $('#vsGo').onclick = () => prototype('versus', {a: $('#vsA').value, b: $('#vsB').value}); $('#bPhilo').onclick = () => prototype('philo'); $('#pPhilo').onclick = () => prototype('philo'); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); if (md.id === 'versus' && !S) picker(); } });
+  $('#bDuel').onclick = duelPanel; $('#pDuel').onclick = duelPanel; $('#duGo').onclick = () => prototype('duel', {a: $('#duA').value, b: $('#duB').value}); $('#fightGo').onclick = fightGo; $('#bVersus').onclick = versusPanel; $('#pVersus').onclick = versusPanel; $('#vsGo').onclick = () => prototype('versus', {a: $('#vsA').value, b: $('#vsB').value}); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); if ((md.id === 'versus' || md.id === 'duel') && !S) picker(); } });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
+    if (S && S.waiting && e.key === 'Enter' && !document.querySelector('.modal.show')) { fightGo(); return; }
     if (!S || S.phase !== 'plan' || document.querySelector('.modal.show')) return;
     if (e.key >= '1' && e.key <= '5') buy(+e.key - 1); else if (e.key === 'd' || e.key === 'D') roll(); else if (e.key === 'f' || e.key === 'F') buyXP(); else if (e.key === 'Enter') fight(); else if (e.key === 'e' || e.key === 'E') sellSel();
   });
+  document.querySelectorAll('.fpan .ftab').forEach(b => b.onclick = () => b.parentElement.classList.toggle('open'));
   picker();
 }
 
@@ -72,13 +74,14 @@ function picker() {
   $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
 }
 
-// ------------------------------------------------------------------ prototypes: no shop, no rounds; the fight replays until you choose a region
-// mirror: the Mesopotamia eight against their mirror, a showcase for the Meshy models (Will, Dec 12)
-// philo: the eight against a far half full of philosophers; versus: one homeland's creatures against another's
-const PROTO = ['girtablilu', 'mushussu', 'kusarikku', 'lamassu', 'humbaba', 'anzu', 'pazuzu', 'tiamat'];
-const VS_MAX = 8; // creatures a side in homeland vs homeland
-// a homeland's side: its creatures, dearest first, up to VS_MAX
+// ------------------------------------------------------------------ prototypes: no shop, no rounds; one fight that starts when you press Fight
+// versus: one team against another (a homeland's creatures, or the philosophers); duel: any one champion against any other (Will, Dec 13)
+const VS_MAX = 8; // creatures a side in team against team
+// a homeland's side: its creatures, dearest first, up to VS_MAX; or the philosophers
 const realmSide = k => CREATURES.filter(c => c.realm === k && playable(c)).sort((a, b) => b.cost - a.cost).slice(0, VS_MAX).map(c => c.id);
+const teamSide = k => k === 'philosophers' ? PHILOS.slice(0, VS_MAX).map(p => p.id) : realmSide(k);
+const teamName = k => k === 'philosophers' ? 'The philosophers' : REALMS[k].name;
+const teamRegion = (...ks) => (ks.map(k => REALMS[k] && REALMS[k].region).find(Boolean)) || 'mideast';
 // set a side out on the near half: melee in the front row, ranged two rows behind, centred, at most COLS to a row
 function lineUp(ids) {
   const row = (ids, r) => ids.map((cid, i) => ({cid, star: 1, c: Math.round((COLS - 1) / 2 + (i - (ids.length - 1) / 2) * (COLS - 1) / Math.max(ids.length - 1, 1) * (ids.length > 1 ? 1 : 0)), r}));
@@ -87,30 +90,93 @@ function lineUp(ids) {
   place(ids.filter(id => byId[id].range === 1), HALF); place(ids.filter(id => byId[id].range > 1), HALF + 2);
   return out;
 }
-function prototype(kind = 'mirror', vs = null) {
+function prototype(kind = 'versus', vs = {a: 'mesopotamia', b: 'persia'}) {
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
-  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode = kind === 'versus' ? REALMS[vs.a].region : 'mideast';
-  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, vs, items: [], itemSel: -1, startIn: 3.4};
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, duel = kind === 'duel';
+  const mode = duel ? teamRegion(byId[vs.a].realm, byId[vs.b].realm) : teamRegion(vs.a, vs.b);
+  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, vs, items: [], itemSel: -1, startIn: 0, waiting: true};
   S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); S.lobby = makeLobby(mode, S.pool, seed); playFor(mode); board.setArena(mode);
-  const mine = lineUp(kind === 'versus' ? realmSide(vs.a) : PROTO);
+  const mine = lineUp(duel ? [vs.a] : teamSide(vs.a)), foes = flip(lineUp(duel ? [vs.b] : teamSide(vs.b)));
   S.board = mine.map(m => ({u: unit(m.cid, 1), c: m.c, r: m.r}));
-  // philo: every square of the far half filled with philosophers, whose arguments do nothing to monsters (Will, Dec 12)
-  const foes = kind === 'philo' ? Array.from({length: COLS * HALF}, (_, i) => ({cid: PHILOS[i % PHILOS.length].id, star: 1, c: i % COLS, r: Math.floor(i / COLS)}))
-    : flip(kind === 'versus' ? lineUp(realmSide(vs.b)) : mine);
   battle = createBattle(mine, foes, seed);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
-  draw();
-  if (kind === 'versus') banner(REALMS[vs.a].name + ' vs ' + REALMS[vs.b].name, 'Homeland against homeland, one fight.');
-  else banner(kind === 'philo' ? 'Monsters vs philosophers' : 'Prototype', kind === 'philo' ? 'Twenty-eight philosophers argue with the Mesopotamia eight. It does not go well for them.' : 'The Mesopotamia eight against their mirror.');
+  draw(); panBuild(); $('#fightGo').classList.add('show');
+  if (duel) banner(byId[vs.a].name + ' vs ' + byId[vs.b].name, 'Read their cards, then press Fight.');
+  else banner(teamName(vs.a) + ' vs ' + teamName(vs.b), 'Read their cards, then press Fight.');
 }
-// the Versus panel: two homelands (only those with creatures), Mesopotamia against the Nile to start
+// Fight: the 3, 2, 1 starts only when you press it, so the cards can be read first (Will, Dec 13)
+function fightGo() { if (!S || !S.waiting) return; S.waiting = false; S.startIn = 3.4; $('#fightGo').classList.remove('show'); }
+// the team panel: two teams (homelands with creatures, and the philosophers), Mesopotamia against Persia to start
 function versusPanel() {
   const ks = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k && playable(c)));
   const opts = sel => MODES.map(m => [m, ks.filter(k => REALMS[k].region === m.id)]).filter(([, l]) => l.length)
-    .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(REALMS[k].name)}</option>`).join('')}</optgroup>`).join('');
-  const last = S && S.vs || {a: 'mesopotamia', b: 'persia'};
+    .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(REALMS[k].name)}</option>`).join('')}</optgroup>`).join('')
+    + `<optgroup label="Others"><option value="philosophers" ${sel === 'philosophers' ? 'selected' : ''}>The philosophers</option></optgroup>`;
+  const last = S && S.proto === 'versus' && S.vs || {a: 'mesopotamia', b: 'persia'};
   $('#vsA').innerHTML = opts(last.a); $('#vsB').innerHTML = opts(last.b);
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); $('#versus').classList.add('show');
+}
+// the one-on-one panel: every playable creature by region, then every philosopher
+function duelPanel() {
+  const opts = sel => MODES.map(m => [m, CREATURES.filter(c => playable(c) && REALMS[c.realm].region === m.id).sort((a, b) => a.name.localeCompare(b.name))]).filter(([, l]) => l.length)
+    .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)} · ${c.cost}◉</option>`).join('')}</optgroup>`).join('')
+    + `<optgroup label="Philosophers">${PHILOS.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`;
+  const last = S && S.proto === 'duel' && S.vs || {a: 'kraken', b: 'fafnir'};
+  $('#duA').innerHTML = opts(byId[last.a] ? last.a : null); $('#duB').innerHTML = opts(byId[last.b] ? last.b : null);
+  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); $('#duel').classList.add('show');
+}
+// ------------------------------------------------------------------ the prototype's side panels (Will, Dec 13)
+// left: a card for every champion (picture, health and power bars, its special and its own effects); right: the running battle stats
+const pct = x => Math.round(x * 100) + '%';
+function abText(d) { return d.ab.txt ? d.ab.txt.replace('{p}', d.ab.p).replace('{n}', d.ab.n || '') : `A feeble argument: ${d.ab.p} damage to its target.`; }
+function inherent(u, d) {
+  const out = [];
+  if (d.philo) out.push(`A philosopher: ${pct(d.hpMul)} of a fighter’s health and ${pct(d.atkMul)} of its attack. Monsters are not persuaded.`);
+  if (d.grab) out.push(`Opens every fight by seizing the farthest rival and dragging it into reach, held for ${d.grab} seconds.`);
+  if (u.revive) out.push(`Rises once at ${pct(u.revive)} health.`);
+  if (u.steal) out.push(`Heals for ${pct(u.steal)} of the damage its attacks deal.`);
+  if (u.leech) out.push(`Heals for ${pct(u.leech)} of all the damage it deals.`);
+  if (u.venom) out.push(`Its attacks poison for ${u.venom} a second over 3 seconds.`);
+  if (u.dodge) out.push(`Dodges ${pct(u.dodge)} of attacks.`);
+  if (u.crit) out.push(`${pct(u.crit)} chance to strike twice as hard.`);
+  if (u.regen) out.push(`Regains ${pct(u.regen)} of its health a second.`);
+  if (u.shield) out.push(`Starts with a ${Math.round(u.shield)} shield.`);
+  if (d.range > 1) out.push(`Attacks from ${d.range} squares away.`);
+  if (!out.length) out.push('No effects of its own: it fights with its attack and its special.');
+  return out;
+}
+const panUnits = () => battle ? battle.units.filter(u => !u.clone).slice().sort((a, b) => (a.side === b.side ? 0 : a.side === 'A' ? -1 : 1)) : [];
+function panBuild() {
+  const kinds = d => (d.kinds || []).map(k => KINDS[k] ? `<i style="--k:${KINDS[k].col}">${esc(KINDS[k].name)}</i>` : '').join('');
+  $('#pcards .fbody').innerHTML = panUnits().map(u => { const d = byId[u.cid];
+    return `<article class="pc ${u.side === 'A' ? 'you' : 'them'}" data-uid="${u.uid}">
+      <div class="pch"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : `<img src="${CARD_ART(d.id)}" alt="" onerror="this.remove()">`}</span>
+        <div><h4>${esc(d.name)} <small>${d.philo ? 'Philosopher' : d.cost + '◉'} · ${u.side === 'A' ? 'your side' : 'their side'}</small></h4><div class="kn">${kinds(d)}</div>
+        <div class="bar hp"><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div></div>
+      <p><b>Special · ${esc(d.ab.name)}</b> ${esc(abText(d))} <small>Casts at ${u.maxMana} power.</small></p>
+      <ul>${inherent(u, d).map(t => `<li>${esc(t)}</li>`).join('')}</ul></article>`; }).join('');
+  panStatsLast = ''; panDraw();
+}
+let panStatsLast = '';
+function panDraw() {
+  const on = !!(S && S.proto && battle); document.querySelectorAll('.fpan').forEach(p => p.classList.toggle('show', on)); if (!on) return;
+  const n = x => Math.round(x || 0);
+  for (const el of document.querySelectorAll('#pcards .pc')) {
+    const u = battle.units.find(x => x.uid === +el.dataset.uid); if (!u) continue;
+    const hp = el.querySelector('.hp'), mp = el.querySelector('.mp');
+    hp.firstElementChild.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; hp.lastElementChild.textContent = `${Math.max(0, n(u.hp))} / ${n(u.maxhp)}${u.shield > 0 ? ' +' + n(u.shield) : ''}`;
+    mp.firstElementChild.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%'; mp.lastElementChild.textContent = `${n(u.mana)} / ${n(u.maxMana)} power`;
+    el.classList.toggle('dead', !u.alive);
+  }
+  const rows = panUnits().sort((a, b) => (b.dealt || 0) - (a.dealt || 0));
+  const html = `<table><tr><th></th><th>Damage</th><th>Blocked</th><th>Healed</th><th>Shields</th></tr>${rows.map(u => `<tr class="${u.side === 'A' ? 'you' : 'them'}${u.alive ? '' : ' dead'}"><td>${esc(byId[u.cid].name)}</td><td>${n(u.dealt)}</td><td>${n(u.blocked)}</td><td>${n(u.healed)}</td><td>${n(u.shielded)}</td></tr>`).join('')}</table>
+    <p class="fine">Blocked counts damage stopped by armour and shields. Healed counts health a champion restored to itself or others. Shields counts shield it gave out.</p>`;
+  if (html !== panStatsLast) { $('#pstats .fbody').innerHTML = html; panStatsLast = html; }
+}
+// tapping a champion on the floor opens and lights up its card
+function panFocus(f) {
+  if (!f || !f.unit) return; const el = document.querySelector(`#pcards .pc[data-uid="${f.unit.uid}"]`); if (!el) return;
+  $('#pcards').classList.add('open'); document.querySelectorAll('#pcards .pc.lit').forEach(x => x.classList.remove('lit')); el.classList.add('lit'); el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 
 function start(mode) {
@@ -249,6 +315,7 @@ function fight() {
 }
 function tick(dt) {
   if (!battle || !S || S.phase !== 'fight') return;
+  if (S.waiting) { board.events(battle.events.splice(0)); panDraw(); return; } // waiting for the Fight press
   if (S.startIn > 0) { // a short look at both sides and a 3, 2, 1 before a showcase fight (Will, Dec 13)
     S.startIn -= dt; const n = Math.ceil(S.startIn), el = $('#count');
     if (S.startIn <= 0) { el.textContent = 'Fight!'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show', 'go'); setTimeout(() => el.classList.remove('show', 'go'), 700); }
@@ -256,7 +323,7 @@ function tick(dt) {
     board.events(battle.events.splice(0)); return; }
   let left = dt * speed; while (left > 0 && !battle.over) { const s = Math.min(.05, left); battle.step(s); left -= s; }
   if (battle.units.some(u => !board.figs.has('b' + u.uid))) board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
-  board.events(battle.events.splice(0)); statDraw();
+  board.events(battle.events.splice(0)); statDraw(); if (S.proto) panDraw();
   if (battle.over && !S.ending) { S.ending = true; if (S.proto) { const me = S; setTimeout(() => { if (S === me) protoOver(); }, 1600); } else setTimeout(endFight, 900); }
 }
 // ------------------------------------------------------------------ the fight's stat card (Will, Dec 13)
@@ -277,8 +344,8 @@ function statDraw() {
 }
 // a showcase fight ends once, with a result and a choice, instead of replaying on its own (Will, Dec 13)
 function protoOver() {
-  const w = battle.winner, vs = S.vs, names = S.proto === 'versus' ? [REALMS[vs.a].name, REALMS[vs.b].name] : S.proto === 'philo' ? ['The monsters', 'The philosophers'] : ['Your side', 'The mirror'];
-  $('#overT').textContent = w === 'draw' ? 'A draw' : (w === 'A' ? names[0] : names[1]) + ' win' + (S.proto === 'versus' ? 's' : '');
+  const w = battle.winner, vs = S.vs, names = S.proto === 'duel' ? [byId[vs.a].name, byId[vs.b].name] : [teamName(vs.a), teamName(vs.b)];
+  $('#overT').textContent = w === 'draw' ? 'A draw' : (w === 'A' ? names[0] : names[1]) + (S.proto === 'versus' && (w === 'A' ? vs.a : vs.b) === 'philosophers' ? ' win' : ' wins');
   const left = side => battle.units.filter(u => u.alive && u.side === side && !u.clone).length;
   $('#overP').textContent = w === 'draw' ? 'Nobody is left standing.' : (w === 'A' ? left('A') : left('B')) + ' still standing.';
   const top = battle.units.filter(u => !u.clone).sort((a, b) => (b.dealt || 0) - (a.dealt || 0))[0];
@@ -382,6 +449,7 @@ function scout(id) {
 // ------------------------------------------------------------------ drawing the panels
 function draw() {
   if (!S || S.phase !== 'fight') { statU = null; $('#ustat').classList.remove('show'); }
+  if (!S || !S.proto) { document.querySelectorAll('.fpan').forEach(p => p.classList.remove('show')); $('#fightGo').classList.remove('show'); }
   if (!S) return;
   const mode = MODES.find(m => m.id === S.mode);
   $('#mName').textContent = mode.name;
