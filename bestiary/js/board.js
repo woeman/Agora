@@ -5,7 +5,8 @@
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {buildFigure} from './figures.js';
+import {buildFigure, eyeMat, eyeColour} from './figures.js';
+import {MODEL_EYES} from './model-eyes.js';
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
 import {buildArena, arenaTexture} from './arena.js';
@@ -24,7 +25,7 @@ export class Board {
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
-    this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); this.clock = new THREE.Clock();
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); this.clock = new THREE.Clock();
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor(); this.setArena('hall');
     const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
@@ -110,13 +111,15 @@ export class Board {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.38, .035, 6, 28), new THREE.MeshBasicMaterial({color: u.side === 'A' ? YOU : THEM}));
     ring.rotation.x = Math.PI / 2; ring.position.y = .07; g.add(ring);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.36, .38, .05, 24), new THREE.MeshStandardMaterial({color: 0x1a1418, roughness: .6})); disc.position.y = .05; g.add(disc);
+    // a thin band in the cost colour round the stand, so a creature's tier reads on the floor too
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.375, .014, 6, 32), new THREE.MeshBasicMaterial({color: eyeColour(d)})); band.rotation.x = Math.PI / 2; band.position.y = .075; g.add(band);
     const body = new THREE.Group(); body.position.y = .08; body.scale.setScalar(size); g.add(body);
     body.add(buildFigure(d) || placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
-    const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, fade: 1};
+    const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, shake: 0, fade: 1};
     this.model(d.id, f);
     return f;
   }
@@ -128,10 +131,18 @@ export class Board {
       this.loader.load('models/' + id + '.glb', gl => {
         const sc = gl.scene; const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => this.swap(w)); m.wait = [];
+        const wrap = new THREE.Group(); wrap.add(sc); this.glowEyes(id, wrap, sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
     }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
+  }
+  // solid glowing eyes in the cost colour over the model's painted ones (model-eyes.js)
+  glowEyes(id, wrap, sc) {
+    const d = byId[id], mat = eyeMat(d), list = MODEL_EYES[id];
+    if (list && list.length) {
+      const pts = list.length === 1 && list[0][0] ? [list[0], [-list[0][0], ...list[0].slice(1)]] : list;
+      for (const [x, y, z, r] of pts) { const e = new THREE.Mesh(new THREE.SphereGeometry(r || .025, 10, 8), mat); e.position.set(x, y, z); wrap.add(e); }
+    } else sc.traverse(o => { if (o.isMesh && /eye/i.test(o.name + ' ' + (o.material?.name || ''))) o.material = mat; });
   }
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
@@ -144,8 +155,11 @@ export class Board {
   events(list) {
     for (const e of list) {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
-      if (e.t === 'atk' && a && b) { a.lunge = .2; a.lungeDir = b.g.position.clone().sub(a.g.position).setY(0).normalize(); if (e.ranged) this.shot(a, b); }
-      else if (e.t === 'dmg' && f) { f.hit = .15; this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
+        const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
+        if (e.ranged) { a.lunge = a.lungeT = .22; a.lungeK = -.12; this.shot(a, b); } else { a.lunge = a.lungeT = .28; a.lungeK = Math.min(.55, Math.max(.25, dist * .45)); }
+      }
+      else if (e.t === 'dmg' && f) { f.hit = .15; f.shake = .22; this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col); this.num(f, e.name, 'cast'); }
       else if (e.t === 'die' && f) f.dead = true;
@@ -163,8 +177,16 @@ export class Board {
   byUid(uid) { if (uid == null) return null; for (const f of this.figs.values()) if (f.unit && f.unit.uid === uid) return f; return null; }
   shot(a, b) {
     const col = new THREE.Color(KINDS[byId[a.cid].kinds[0]].col);
-    const m = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({color: col}));
-    this.S.add(m); this.fx.push({m, t: 0, life: .22, from: a.g.position.clone().setY(.7), to: b.g.position.clone().setY(.6), kind: 'shot'});
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false})); m.add(halo);
+    const from = a.g.position.clone().setY(.7 * a.size), to = b.g.position.clone().setY(.55 * b.size);
+    this.S.add(m); this.fx.push({m, t: 0, life: Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, kind: 'shot'});
+  }
+  // a quick bright burst where a blow lands, in the colour of the blow
+  flashFx(f, how) {
+    const col = how === 'poison' ? 0x8dff7a : how === 'light' ? 0xbfe0ff : how === 'ab' ? 0xffd27a : 0xfff4e0;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false}));
+    m.position.copy(f.g.position).setY(.55 * f.size); this.S.add(m); this.fx.push({m, t: 0, life: .16, kind: 'flash'});
   }
   ringFx(f, col, s = 1) { const m = new THREE.Mesh(new THREE.RingGeometry(.3, .4, 32), new THREE.MeshBasicMaterial({color: new THREE.Color(col), transparent: true, side: THREE.DoubleSide})); m.rotation.x = -Math.PI / 2; m.position.copy(f.g.position).setY(.12); this.S.add(m); this.fx.push({m, t: 0, life: .6, kind: 'ring', s}); }
   boltFx(p, q, col) { const g = new THREE.BufferGeometry().setFromPoints([p, p.clone().lerp(q, .33).add(new THREE.Vector3(.2, 0, -.1)), p.clone().lerp(q, .66).add(new THREE.Vector3(-.2, 0, .1)), q]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({color: col, transparent: true})); this.S.add(m); this.fx.push({m, t: 0, life: .25, kind: 'bolt'}); }
@@ -183,7 +205,12 @@ export class Board {
       if (u && this.battle) { f.to = cellPos(u.c, u.r); }
       f.g.position.lerp(f.to, Math.min(1, dt * 9));
       f.bob += dt * 2.2; f.body.position.y = .08 + Math.sin(f.bob) * .025;
-      if (f.lunge > 0) { f.lunge -= dt; const k = Math.sin((1 - f.lunge / .2) * Math.PI) * .22; f.body.position.x = (f.lungeDir?.x || 0) * k * (f.side === 'A' ? -1 : 1); f.body.position.z = (f.lungeDir?.z || 0) * k * (f.side === 'A' ? -1 : 1); } else { f.body.position.x = 0; f.body.position.z = 0; }
+      const flip = f.side === 'A' ? -1 : 1; f.body.position.x = 0; f.body.position.z = 0; f.body.rotation.x = 0;
+      if (f.lunge > 0) { // fast out, slower back; the body tips forward as it strikes
+        f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .2), k = (p < .35 ? Math.sin(p / .35 * Math.PI / 2) : Math.cos((p - .35) / .65 * Math.PI / 2)) * (f.lungeK ?? .22);
+        f.body.position.x = (f.lungeDir?.x || 0) * k * flip; f.body.position.z = (f.lungeDir?.z || 0) * k * flip; f.body.rotation.x = k * .35;
+      }
+      if (f.shake > 0) { f.shake -= dt; if (!this.still) { const a = f.shake / .22 * .045; f.body.position.x += Math.sin(T * 95) * a; f.body.position.z += Math.cos(T * 77) * a * .6; } }
       if (f.hit > 0) { f.hit -= dt; f.body.scale.setScalar(f.size * (1 - f.hit * .5)); } else f.body.scale.setScalar(f.size);
       if (f.mixer) f.mixer.update(dt);
       if (f.dead) { f.fade = Math.max(0, f.fade - dt * 2); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
@@ -202,8 +229,9 @@ export class Board {
       if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
       else if (x.kind === 'ring') { x.m.scale.setScalar(1 + k * 2.2 * x.s); x.m.material.opacity = 1 - k; }
       else if (x.kind === 'bolt') x.m.material.opacity = 1 - k;
+      else if (x.kind === 'flash') { x.m.scale.setScalar(.6 + k * 1.2); x.m.material.opacity = .85 * (1 - k); }
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
-      if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
+      if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
     }
     if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
@@ -221,7 +249,7 @@ export class Board {
 function placeholder(d) {
   const [c1, c2] = d.look.map(c => new THREE.Color(c));
   const M = c => new THREE.MeshStandardMaterial({color: c, roughness: .6, metalness: .08, flatShading: true});
-  const body = M(c1), acc = M(c2), eye = new THREE.MeshStandardMaterial({color: 0xfff2c0, emissive: 0xffd27a, emissiveIntensity: 1.2});
+  const body = M(c1), acc = M(c2), eye = eyeMat(d);
   const g = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
   const eyes = (y, z, w = .09) => { add(new THREE.SphereGeometry(.035, 6, 4), eye, -w, y, z); add(new THREE.SphereGeometry(.035, 6, 4), eye, w, y, z); };
   switch (d.kinds[0]) {

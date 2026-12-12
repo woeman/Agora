@@ -592,7 +592,10 @@ for (const d of NEW_DRAGONS) CREATURES.push({...d, dragon: true, dragonkin: true
 // Grok's words for each dragon: the quest's name, flavour and hatching line, its lore, a real fact and the announcer's epithet
 for (const c of CREATURES) { const w = c.dragon && DRAGON_WORDS[c.id]; if (w) { c.quest = {...c.quest, ...w.quest}; c.lore = w.lore; c.epithet = w.epithet; } }
 // with eight five- and four-gold creatures moved up to dragons, these step up to five gold so every region's top shop row stays full
-for (const id of ['grootslang', 'simurgh', 'lamassu', 'garuda']) { const c = CREATURES.find(x => x.id === id); c.wasCost = c.cost; c.cost = 5; }
+for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATURES.find(x => x.id === id); c.wasCost = c.cost; c.cost = 5; }
+// Will (Dec 12): Anzu, the winged lion-eagle, is Mesopotamia's five; the Lamassu steps down to two. Abilities follow the new cost.
+{ const a = CREATURES.find(x => x.id === 'anzu'); a.ab = {...a.ab, p: 320, stun: 1.5};
+  const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
 
 export const byId = Object.fromEntries(CREATURES.map(c => [c.id, c]));
 export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region === mode);
