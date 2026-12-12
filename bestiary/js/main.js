@@ -7,7 +7,7 @@ import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
-import {playFor, toggleMusic, musicOn} from './music.js';
+import {playFor, toggleMusic, musicOn, cue, resume} from './music.js';
 import {ANNOUNCER, TIPS} from './lines.js';
 import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, flip} from './lobby.js';
 
@@ -31,7 +31,7 @@ function boot() {
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
   $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
   $('#bProto').onclick = () => prototype(); $('#pProto').onclick = () => prototype(); $('#bPhilo').onclick = () => prototype('philo'); $('#pPhilo').onclick = () => prototype('philo'); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('.modal').classList.remove('show'); });
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); } });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
     if (!S || S.phase !== 'plan' || document.querySelector('.modal.show')) return;
@@ -141,7 +141,7 @@ function tap(p) {
       const d = byId[u.cid], rest = S.board.filter(b => b !== occ);
       if (d.dragon && rest.some(b => byId[b.u.cid].dragon)) { toast('Only one dragon can take the floor at a time.'); return; }
       if (placesOf([...rest.map(b => b.u), u]) > S.lvl) { toast('Your floor holds ' + S.lvl + ' places at level ' + S.lvl + (d.dragon ? ', and a dragon takes two' : '') + '. Level up to place more.'); return; }
-      S.bench[fromBench] = occ ? occ.u : null; if (occ) S.board = S.board.filter(b => b !== occ); S.board.push({u, c: p.c, r: p.r});
+      S.bench[fromBench] = occ ? occ.u : null; if (occ) S.board = S.board.filter(b => b !== occ); S.board.push({u, c: p.c, r: p.r}); if (d.dragon) cue('dragon-lair', true);
     }
   }
   S.sel = null; draw();
@@ -206,7 +206,7 @@ function endFight() {
   const hatch = questsAfter(S.eggs, {rival: !!foe.rival, won, lost: B.winner === 'B', counts, hp: S.hp, flawless, gold: S.gold, units: all(), floor: S.board.map(b => b.u)});
   const born = hatch.length ? ' ' + hatch.map(id => named(byId[id]) + (byId[id].epithet ? ',' : '')).join(' and ') + (hatch.length > 1 ? ' hatch' : ' hatches') + '! ' + (S.lvl >= DRAGON_LVL ? 'Watch your shop for ' + (hatch.length > 1 ? 'them.' : 'it.') : 'From level ' + DRAGON_LVL + ' ' + (hatch.length > 1 ? 'they' : 'it') + ' can show in your shop.') : '';
   next(head, line + born);
-  if (hatch.length) setTimeout(() => dragonSays(hatch[0]), 1200); // after any keeper's line
+  if (hatch.length) { setTimeout(() => dragonSays(hatch[0]), 1200); cue('dragon-quest', true); } // after any keeper's line
 }
 // a hatched dragon speaks its line (Grok's), in the same bubble the keepers use
 function dragonSays(id) { const d = byId[id], q = d.quest; if (q.unlock) say({name: named(d), lines: {hatch: [q.unlock]}}, 'hatch'); }
@@ -233,7 +233,7 @@ function carousel(head, line) {
       <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
       <span class="ct">${chips(d)}</span></button>`; }).join('');
   $('#cCards').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
-    const cid = offer.splice(+b.dataset.c, 1)[0]; $('#carousel').classList.remove('show');
+    const cid = offer.splice(+b.dataset.c, 1)[0]; $('#carousel').classList.remove('show'); resume();
     const slot = S.bench.indexOf(null), copies = all().filter(u => u.cid === cid && u.star === 1).length;
     if (slot >= 0) { S.bench[slot] = unit(cid, 1); merge(cid); } else if (copies >= 2) { S.bench.push(unit(cid, 1)); merge(cid); } else { S.gold += byId[cid].cost; give(S.pool, cid, 1, byId[cid].cost); toast('Your bench is full, so you take ' + byId[cid].cost + ' gold instead.'); }
     pickRivals(order.slice(me + 1));
@@ -241,7 +241,7 @@ function carousel(head, line) {
     S.ri++; S.phase = 'plan'; if (!S.lock) rollShop(); S.lock = false; draw();
     banner('You keep ' + byId[cid].name, 'Next: ' + roundOf(S.ri).label + '.');
   });
-  $('#carousel').classList.add('show');
+  $('#carousel').classList.add('show'); cue('carousel');
 }
 
 function gameOver(place) {
@@ -254,7 +254,7 @@ function gameOver(place) {
   $('#overP').textContent = (place === 1 ? 'You outlasted all seven keepers in ' + MODES.find(m => m.id === S.mode).name + ', at stage ' + roundOf(S.ri).label + '.' : 'You finish ' + PLACE(place) + ' of 8, at stage ' + roundOf(S.ri).label + '.')
     + (champ ? ' ' + champ.name + ', ' + champ.title + ': “' + pick(champ.lines.first) + '”' : '');
   $('#overTip').textContent = tipLine();
-  $('#over').classList.add('show');
+  $('#over').classList.add('show'); if (place === 1) cue('victory');
 }
 
 // ------------------------------------------------------------------ the ladder: all eight keepers
@@ -361,7 +361,7 @@ function codex() {
     ${dragonsOf(mode).map(d => `<p class="cxr" style="--c:${REALMS[d.realm].col}"><b>${esc(named(d))}</b> (${esc(REALMS[d.realm].name)}, ${d.cost} gold): ${esc(questLine(d))}${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? ' · hatched' : ''}</p>`).join('')}
     <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc ${cardCls(d)}" data-c="${d.id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
   $('#cxBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => folio(b.dataset.c));
-  $('#codex').classList.add('show');
+  $('#codex').classList.add('show'); cue('book');
 }
 function trait(k) {
   const T = TRAITS[k], n = traitCounts(S.board.map(b => b.u))[k] || 0, t = tierOf(k, n);
