@@ -131,7 +131,7 @@ export const CREATURES = [
     look: ['#9aa2a8', '#e2d9b8'], meshy: 'a grey stallion with eight legs, braided mane with silver rings, Norse saddle'},
   {id: 'banshee', name: 'Banshee', cost: 2, realm: 'north', kinds: ['deathless'], range: 3, float: true, vellum: 'celtic',
     myth: 'The keening woman of Irish folklore whose cry warns that someone in the family will soon die.',
-    ab: {name: 'Keening', type: 'scream', p: 110, r: 2, weak: .25, txt: 'Wails at rivals within 2 squares: {p} damage and they hit 25% softer for 3 seconds.'},
+    ab: {name: 'Keening', type: 'scream', p: 70, r: 2, weak: .25, txt: 'Wails at rivals within 2 squares: {p} damage and they hit 25% softer for 3 seconds.'},
     look: ['#c8d2dc', '#6a7f9a'], meshy: 'a pale ghostly woman with long white hair streaming, tattered grey cloak, mouth open in a wail'},
   {id: 'hut', name: 'Baba Yaga’s Hut', cost: 3, realm: 'north', kinds: ['guardian'], range: 1, vellum: 'slavic', story: 'babayaga',
     myth: 'The witch Baba Yaga’s house stands on chicken legs deep in the forest and turns to face only those who know the words.',
