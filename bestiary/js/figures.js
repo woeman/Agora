@@ -273,6 +273,8 @@ Object.assign(BUILD, {
   nandibear: (g, K, c) => quad(g, K, {...c, girth: .22, len: .42, h: .3, headR: .13, snout: .12, ears: true, hump: true, tail: 'thin', eyeM: glow(0xffb040, 1.8)}),
 });
 
+// creatures whose whole body is a snake's (or a snake's tail): the board runs a ripple down them so they slither
+export const SLITHER = new Set(['medusa', 'hydra', 'jormungandr', 'apep', 'ninki', 'mamiwata', 'arwe', 'inkanyamba', 'mamlambo', 'tiamat', 'shahmaran', 'falak', 'naga', 'long', 'orochi', 'ladon', 'aido', 'vritra']);
 export function hasFigure(id) { return !!BUILD[id]; }
 // a philosopher: a robed, bearded figure with a scroll. Built once per philosopher, then cloned, so a full board shares its geometry.
 const PHILO_FIG = {};

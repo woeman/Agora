@@ -5,7 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {buildFigure, eyeMat, eyeColour} from './figures.js';
+import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {MODEL_EYES} from './model-eyes.js';
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -15,6 +15,40 @@ const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
+
+// The slither: a ripple that runs down a snake's body. It bends each vertex sideways by a wave that travels from
+// the head to the tail, strongest low on the body and calm at the raised head, so the head stays on its target.
+// The wave is worked out in the figure's own frame (sent each frame as uniforms), so it reads the same for both sides.
+function slither(f, root) {
+  f.sl = f.sl || {uT: {value: 0}, uA: {value: 0}, uO: {value: new THREE.Vector3()}, uF: {value: new THREE.Vector3(0, 0, 1)}, uS: {value: new THREE.Vector3(1, 0, 0)}, uH: {value: 1}};
+  const U = f.sl;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(m => rippled(m, U)) : rippled(o.material, U);
+  });
+}
+function rippled(m, U) {
+  m = m.clone();
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, {uT: U.uT, uA: U.uA, uO: U.uO, uF: U.uF, uS: U.uS, uH: U.uH});
+    sh.vertexShader = 'uniform float uT, uA, uH; uniform vec3 uO, uF, uS;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 wp = modelMatrix * vec4(transformed, 1.0);
+      vec3 rel = wp.xyz - uO; float h = clamp(rel.y / uH, 0.0, 1.0), fw = dot(rel, uF);
+      float w = (1.0 - smoothstep(0.55, 1.0, h)) * (0.35 + 0.65 * smoothstep(0.0, 0.25, h));
+      wp.xyz += uS * sin((h * 1.6 - fw * 0.8) * 7.5 - uT * 5.0) * uA * w;
+      vec4 mvPosition = viewMatrix * wp;
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'slither';
+  return m;
+}
+const _q = new THREE.Quaternion();
+function aimSlither(f, T, still) {
+  const U = f.sl; f.body.updateWorldMatrix(true, false);
+  f.body.getWorldPosition(U.uO.value); f.body.getWorldQuaternion(_q);
+  U.uF.value.set(0, 0, 1).applyQuaternion(_q); U.uS.value.set(1, 0, 0).applyQuaternion(_q);
+  U.uH.value = 1.15 * f.size; U.uT.value = T; U.uA.value = still || f.dead ? 0 : .06 * f.size;
+}
 
 export class Board {
   constructor(canvas, overlay) {
@@ -120,6 +154,7 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, shake: 0, fade: 1};
+    if (SLITHER.has(d.id)) slither(f, f.body);
     if (!d.philo) this.model(d.id, f);
     return f;
   }
@@ -146,7 +181,7 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
-    f.body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s);
+    f.body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); if (f.sl) slither(f, s);
     if (m.clips && m.clips.length) { f.mixer = new THREE.AnimationMixer(s); f.mixer.clipAction(m.clips[0]).play(); }
   }
   hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
@@ -212,6 +247,7 @@ export class Board {
       }
       if (f.shake > 0) { f.shake -= dt; if (!this.still) { const a = f.shake / .22 * .045; f.body.position.x += Math.sin(T * 95) * a; f.body.position.z += Math.cos(T * 77) * a * .6; } }
       if (f.hit > 0) { f.hit -= dt; f.body.scale.setScalar(f.size * (1 - f.hit * .5)); } else f.body.scale.setScalar(f.size);
+      if (f.sl) aimSlither(f, T, this.still);
       if (f.mixer) f.mixer.update(dt);
       if (f.dead) { f.fade = Math.max(0, f.fade - dt * 2); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
       if (u && this.battle) {
