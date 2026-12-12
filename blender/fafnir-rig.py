@@ -105,18 +105,25 @@ def idle(t):   # slow breathing, the neck weaving, the tail swaying
     for i, n in enumerate(NECK): q[n] = comb(wq(n, Z, .1 * math.sin(w + i * .5)), wq(n, P, .06 * math.sin(w + .8)))
     q['head'] = wq('head', Z, -.1 * math.sin(w + 1.2)); tail_wave(q, w, .22)  # big enough to read at phone size
     return q
-def walk(t):   # a four-beat walk: diagonal legs together, the body rolling and the tail swinging against it
-    w = 2 * math.pi * t; q = {'_lift': Vector((0, .02 * (1 - math.cos(2 * w)) / 2, 0))}
+def walk(t):   # a heavy, obvious stride (Will): diagonal legs together, high knees, the body rolling, head bobbing, tail swinging
+    w = 2 * math.pi * t; q = {'_lift': Vector((0, .045 * (1 - math.cos(2 * w)) / 2, 0))}
     for k, ph in [('front_leg_L', 0), ('hind_leg_R', 0), ('front_leg_R', math.pi), ('hind_leg_L', math.pi)]:
-        s = math.sin(w + ph); legs(q, k, .32 * s, .45 * max(0, math.cos(w + ph)))
-    q['spine_01'] = wq('spine_01', Z, .05 * math.sin(w)); q['spine_02'] = wq('spine_02', Z, -.06 * math.sin(w))
-    for i, n in enumerate(NECK): q[n] = wq(n, Z, .04 * math.sin(w + i * .4 + 1))
-    tail_wave(q, w + math.pi, .18)
+        s = math.sin(w + ph); legs(q, k, .52 * s, .8 * max(0, math.cos(w + ph)))
+    q['spine_01'] = comb(wq('spine_01', Z, .1 * math.sin(w)), wq('spine_01', V, .05 * math.sin(w)))
+    q['spine_02'] = comb(wq('spine_02', Z, -.12 * math.sin(w)), wq('spine_02', P, .04 * math.sin(2 * w)))
+    for i, n in enumerate(NECK): q[n] = comb(wq(n, Z, .09 * math.sin(w + i * .4 + 1)), wq(n, P, .07 * math.sin(2 * w + i * .3)))
+    q['head'] = wq('head', P, -.08 * math.sin(2 * w + 1))
+    tail_wave(q, w + math.pi, .32)
     return q
-def attack(t):   # draw the head back, then a snapping bite down and forward with a front-claw swipe
-    k = -ease(t / .35) if t < .35 else (-1 + 2 * ease((t - .35) / .2) if t < .55 else 1 - ease((t - .55) / .45)); q = {}
-    for i, n in enumerate(NECK): q[n] = wq(n, P, .16 * k)
-    q['head'] = wq('head', P, .2 * k); q['spine_02'] = wq('spine_02', P, .06 * k)
+def attack(t):   # an obvious bite (Will): the head drawn right back and up, a fast snap down and forward, a shake of the jaws, then back
+    if t < .35: k = -ease(t / .35)
+    elif t < .47: k = -1 + 2.3 * ease((t - .35) / .12)
+    elif t < .62: k = 1.3
+    else: k = 1.3 * (1 - ease((t - .62) / .38))
+    q = {'_lift': Vector((0, .04 * max(0, -k), 0))}
+    shake = .1 * math.sin(60 * t) * (.47 <= t < .62)
+    for i, n in enumerate(NECK): q[n] = comb(wq(n, P, .3 * k), wq(n, Z, shake))
+    q['head'] = comb(wq('head', P, .36 * k), wq('head', Z, 1.5 * shake)); q['spine_02'] = wq('spine_02', P, .1 * k); q['spine_01'] = wq('spine_01', P, .05 * k)
     legs(q, 'front_leg_L', .35 * max(0, k), .5 * max(0, k)); tail_wave(q, 3 * t, .1, -.1 * k)
     return q
 def breath(t):   # rear back and draw breath, then the neck thrusts forward and holds low while the fire pours out
@@ -142,7 +149,7 @@ def death(t):   # the legs buckle, the body sinks, the neck and tail fall to the
     for i, n in enumerate(NECK): q[n] = comb(wq(n, P, .3 * k), wq(n, Z, .15 * k))
     q['head'] = wq('head', P, .25 * k); tail_wave(q, 0, 0, .12 * k)
     return q
-for fn, name, n in [(idle, 'idle', 90), (walk, 'walk', 30), (attack, 'attack', 21), (breath, 'breath', 39), (hit, 'hit', 12), (death, 'death', 40)]:
+for fn, name, n in [(idle, 'idle', 90), (walk, 'walk', 30), (attack, 'attack', 24), (breath, 'breath', 39), (hit, 'hit', 12), (death, 'death', 40)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

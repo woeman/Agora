@@ -98,24 +98,32 @@ def comb(*qs):
     for q in qs: r = r @ q
     return r
 Y = Vector((0, 1, 0)); X = Vector((1, 0, 0)); Z = Vector((0, 0, 1))
-MULT = [1, 2, 1, 3, 2, 1, 3, 2]
+M8 = [4, 7, 5, 9, 6, 5, 8, 7]   # beats per eight-second idle, different for each tentacle (whole numbers, so the loop joins up)
 def twitch(t, at, wd=.025):   # a sudden jerk once a loop, at its own moment (creepy, Will)
     d = (t - at) % 1; d = min(d, 1 - d); return math.exp(-(d / wd) ** 2)   # each tentacle flails to its own beat (whole numbers, so the loop still joins up)
-def idle(t):   # cranked up (Will): every tentacle flails, curls and uncurls on its own rhythm, the head flops side to side
-    w = 2 * math.pi * t; q = {'_lift': Vector((0, .03 * math.sin(2 * w), 0))}
-    q['body'] = comb(wq(pb['body'], Y, .07 * math.sin(w) + .14 * twitch(t, .63, .02)), wq(pb['body'], X, .05 * math.sin(2 * w) - .08 * twitch(t, .64, .03)))
-    q['head'] = comb(wq(pb['head'], Y, -.24 * math.sin(w - .9) - .06 * math.sin(3 * w)), wq(pb['head'], X, .09 * math.sin(2 * w - .5)))
+def warp(t, parts):   # uneven time: it speeds up, drags and nearly stops at moments that never repeat in step (Will: no set rhythm)
+    return t + sum(c * math.sin(2 * math.pi * n * t + p) / (2 * math.pi * n) for c, n, p in parts)
+def idle(t):   # eight seconds before it repeats: each tentacle on its own uneven clock, the head drifting in small, irregular turns
+    w = 2 * math.pi * t
+    q = {'_lift': Vector((0, .02 * math.sin(3 * w) + .01 * math.sin(7 * w + 1), 0))}
+    q['body'] = comb(wq(pb['body'], Y, .05 * math.sin(2 * w) + .03 * math.sin(5 * w + 1) + .14 * twitch(t, .63, .006) - .08 * twitch(t, .27, .005)),
+                     wq(pb['body'], X, .03 * math.sin(3 * w + .4) - .08 * twitch(t, .635, .008)))
+    h = 2 * math.pi * warp(t, [(-.55, 3, 0), (-.35, 5, 1)])   # the head's clock lingers three or four times a loop, as if it is listening
+    q['head'] = comb(wq(pb['head'], Y, .09 * math.sin(3 * h + .4) + .05 * math.sin(7 * h + 1.1) + .025 * math.sin(11 * h)),
+                     wq(pb['head'], X, .05 * math.sin(5 * h + 2) + .03 * math.sin(9 * h + .3)),
+                     wq(pb['head'], Z, .04 * math.sin(4 * h + 1) + .02 * math.sin(13 * h)))
     for k, n in enumerate(FREE):
-        m = MULT[k]
+        m = M8[k]; c = 2 * math.pi * warp(t, [(-.45, 1 + k % 3, k * 1.3), (.3, 4 + k, k)])
         for i, b in enumerate(chain(n)):
-            a = .55 * RAMP[i] * math.sin(m * w + k * 1.7 - i * .9); l = .38 * RAMP[i] * math.sin((m + 1) * w + k - i * .6)
-            j = .7 * twitch(t, .13 + k * .21) * (i >= 2)   # the tips twitch, each at its own moment
+            a = .5 * RAMP[i] * math.sin(m * c + k * 1.7 - i * .9) + .12 * RAMP[i] * math.sin((2 * m + 3) * c + k - i)
+            l = .34 * RAMP[i] * math.sin((m + 2) * c + k - i * .6)
+            j = .7 * (twitch(t, .11 + k * .23, .008) + .6 * twitch(t, .52 + k * .19, .006)) * (i >= 2)   # the tips twitch, each at its own moments
             q[b.name] = comb(wq(b, Y, side(n) * (a + j)), wq(b, lash_axis(n), l - .6 * j))
     for k, n in enumerate(HANG):
-        m = MULT[4 + k]
+        m = M8[4 + k]; c = 2 * math.pi * warp(t, [(-.4, 2 + k % 2, k * 2.1)])
         for i, b in enumerate(chain(n)):
             r = (.5, .8, 1, 1)[i]
-            q[b.name] = comb(wq(b, Y, side(n) * .26 * r * math.sin(m * w + k * 2.1 - i * .8)), wq(b, lash_axis(n), .2 * r * math.sin((m + 1) * w + k - i * .5)))
+            q[b.name] = comb(wq(b, Y, side(n) * .24 * r * math.sin(m * c + k * 2.1 - i * .8)), wq(b, lash_axis(n), .18 * r * math.sin((m + 3) * c + k - i * .5)))
     return q
 def attack(t):  # wind-up: the arms coil back and the body rears; then a vicious whip past the mark, a recoil and a settle
     if t < .38: k = -.8 * ease(t / .38)
@@ -144,19 +152,21 @@ def death(t):  # the arms curl in and droop, the body slumps
     for n in HANG:
         for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .12 * k)
     return q
-def walk(t):  # an octopus crawl, cranked up: each tentacle in turn flings forward, plants and shoves, the head flopping along
-    w = 2 * math.pi * t; q = {'body': comb(wq(pb['body'], X, .1 + .06 * math.sin(2 * w)), wq(pb['body'], Y, .07 * math.sin(w))),
-                              'head': comb(wq(pb['head'], Y, -.28 * math.sin(w - 1.2)), wq(pb['head'], X, -.1 * math.sin(2 * w + .5))),
-                              '_lift': Vector((0, .06 * (1 - math.cos(2 * w)), 0))}
+def walk(t):  # an octopus crawl over four strides: each tentacle flings forward, plants and shoves, each drifting off the beat a little
+    w = 2 * math.pi * t; h = 2 * math.pi * warp(t, [(-.4, 1, 0), (.25, 3, 1)])
+    q = {'body': comb(wq(pb['body'], X, .1 + .05 * math.sin(8 * w) + .02 * math.sin(3 * w)), wq(pb['body'], Y, .05 * math.sin(4 * w) + .02 * math.sin(w + 1))),
+         'head': comb(wq(pb['head'], Y, -.13 * math.sin(4 * h - 1.2) - .04 * math.sin(7 * h)), wq(pb['head'], X, -.05 * math.sin(8 * w + .5) + .03 * math.sin(3 * h)),
+                      wq(pb['head'], Z, .03 * math.sin(5 * h + 1))),
+         '_lift': Vector((0, .06 * (1 - math.cos(8 * w)) * (.85 + .15 * math.sin(w)), 0))}
     for k, n in enumerate(FREE + HANG):
-        ph = w + k * 2 * math.pi / 8 * 3   # neighbours a third of a stride apart, so the wave travels
+        ph = 4 * w + k * 2 * math.pi / 8 * 3 + .35 * math.sin((1 + k % 3) * w + k)   # a third of a stride apart, each speeding and lagging on its own
         reach = math.sin(ph); grip = max(0, math.sin(ph + 1.2))
         g = .55 if n in FREE else .45
         for i, b in enumerate(chain(n)):
             r = RAMP[i] if n in FREE else (.5, .8, 1, 1)[i]
             q[b.name] = comb(wq(b, lash_axis(n), g * r * reach - .2 * r * grip), wq(b, Y, side(n) * (.15 + .3 * grip) * r * (1 if i else .4)))
     return q
-for fn, name, n, loop in [(walk, 'walk', 30, True), (idle, 'idle', 60, True), (attack, 'attack', 22, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
+for fn, name, n, loop in [(walk, 'walk', 120, True), (idle, 'idle', 240, True), (attack, 'attack', 22, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
     pose(fn, name, n, loop)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

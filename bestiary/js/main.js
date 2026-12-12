@@ -145,7 +145,8 @@ function inherent(u, d) {
   if (!out.length) out.push('No effects of its own: it fights with its attack and its special.');
   return out;
 }
-const panUnits = () => battle ? battle.units.filter(u => !u.clone).slice().sort((a, b) => (a.side === b.side ? 0 : a.side === 'A' ? -1 : 1)) : [];
+// the cards stack like the floor (Will, Dec 13): their side at the top, the far end, and your side at the bottom, nearest you
+const panUnits = () => battle ? battle.units.filter(u => !u.clone).slice().sort((a, b) => (a.side === b.side ? 0 : a.side === 'B' ? -1 : 1)) : [];
 function panBuild() {
   const kinds = d => (d.kinds || []).map(k => KINDS[k] ? `<i style="--k:${KINDS[k].col}">${esc(KINDS[k].name)}</i>` : '').join('');
   $('#pcards .fbody').innerHTML = panUnits().map(u => { const d = byId[u.cid];
