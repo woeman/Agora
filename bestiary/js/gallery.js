@@ -9,6 +9,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {CREATURES, REALMS, KINDS, ROLES, MODES, MODELLED, byId, vellumLink} from './data.js';
 import {buildFigure, eyeColour} from './figures.js';
 import {placeholder} from './board.js';
+import {deepEyes} from './deep-eyes.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const REGION = Object.fromEntries(MODES.map(m => [m.id, m]));
@@ -70,7 +71,7 @@ function loadModel(id) {
   return models[id] || (models[id] = new Promise(ok => loader.load('models/' + id + '.glb', gl => {
     const sc = gl.scene, box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-    const wrap = new THREE.Group(); wrap.add(sc); ok({scene: wrap, clips: gl.animations});
+    const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); ok({scene: wrap, clips: gl.animations});
   }, undefined, () => ok(null))));
 }
 function put(obj, clips) {
