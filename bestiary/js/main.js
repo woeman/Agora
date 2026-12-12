@@ -564,4 +564,18 @@ function nope(sel) { const el = typeof sel === 'string' ? $(sel) : sel; if (el) 
 
 $('#bAgain').onclick = () => { $('#over').classList.remove('show'); if (S && S.proto) prototype(S.proto, S.vs); else start(S.mode); };
 $('#bOtherMode').onclick = () => { $('#over').classList.remove('show'); picker(); };
+// The Bestiary has no "new version" prompt of its own, so a newer build used to wait until every Agora tab was closed.
+// On opening it now looks for one straight away and, before any fight starts, switches to it and reloads once.
+function freshBuild() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  const opened = performance.now(), go = w => { if (w && navigator.serviceWorker.controller && !S?.mode && performance.now() - opened < 20000) w.postMessage('skip-waiting'); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!sessionStorage.getItem('bxUpd')) { sessionStorage.setItem('bxUpd', '1'); location.reload(); } });
+  navigator.serviceWorker.getRegistration().then(reg => {
+    if (!reg) return; if (reg.waiting) return go(reg.waiting);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed') go(w); }); });
+    reg.update().catch(() => {});
+  }).catch(() => {});
+  setTimeout(() => sessionStorage.removeItem('bxUpd'), 30000);
+}
+freshBuild();
 boot();
