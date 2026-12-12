@@ -12,6 +12,8 @@ import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
 import {buildArena, arenaTexture} from './arena.js';
 
+// the starting screen's champions: [id, x, z, scale], in an arc behind the floor, the biggest in the middle
+const PODIUMS = [['sphinx', -5.6, -5.2, 1.9], ['zahhak', -2.9, -6.3, 2.1], ['tiamat', 0, -6.9, 2.6], ['simurgh', 2.9, -6.3, 2.1], ['manticore', 5.6, -5.2, 1.9]];
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
@@ -148,6 +150,32 @@ export class Board {
     if (A.ground) arenaTexture(mode + '-stone.jpg', t => { if (this.arenaMode !== mode) return; t.repeat.set(3, 3); dm.map = t; dm.color.set(0xffffff); dm.needsUpdate = true; });
     this.disc.visible = !A.ground;
     this.intro = A.ground && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : null;
+    this.podiums(mode === 'hall');
+  }
+  // ------------------------------------------------------------------ the starting screen's podiums
+  // Meshy champions on stone podiums behind the floor while the picker is up, turning slowly (Will, Dec 13)
+  podiums(on) {
+    if (!on) { if (this.pods) this.pods.visible = false; return; }
+    if (this.pods) { this.pods.visible = true; return; }
+    const g = this.pods = new THREE.Group(); this.S.add(g); this.podTurn = [];
+    const stone = new THREE.MeshStandardMaterial({color: 0x4a4048, roughness: .85}), band = new THREE.MeshStandardMaterial({color: GOLD, roughness: .35, metalness: .7});
+    PODIUMS.forEach(([id, x, z, s], i) => {
+      const p = new THREE.Group(); p.position.set(x, -.38, z); g.add(p);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.05, .5, 32), stone); base.position.y = .25;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(.82, .9, .4, 32), stone); top.position.y = .7;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(.84, .84, .07, 32), band); ring.position.y = .92;
+      for (const m of [base, top, ring]) { m.castShadow = m.receiveShadow = true; p.add(m); }
+      const lamp = new THREE.SpotLight(0xffe2b0, 18, 9, .5, .6, 1.4); lamp.position.set(0, 5.5, 1.6); lamp.target = p; p.add(lamp);
+      const spin = new THREE.Group(); spin.position.y = .95; spin.scale.setScalar(s); spin.rotation.y = i * .7; p.add(spin); this.podTurn.push(spin);
+      this.loadModel(id, m => { const c = m.scene.clone(true); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); spin.add(c); });
+    });
+  }
+  // a creature's fitted model, loaded once and shared with the figures
+  loadModel(id, cb) {
+    const m = this.models[id];
+    if (m && m.state === 'ok') return cb(m);
+    if (!m) { this.model(id, {podium: cb}); return; }
+    if (m.state === 'loading') m.wait.push({podium: cb});
   }
   resize(w, h) {
     this.R.setSize(w, h, false); this.C.aspect = w / h;
@@ -212,9 +240,10 @@ export class Board {
       this.loader.load('models/' + id + '.glb', gl => {
         const sc = gl.scene; const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); this.glowEyes(id, wrap, sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => this.swap(w)); m.wait = [];
+        const wrap = new THREE.Group(); wrap.add(sc); this.glowEyes(id, wrap, sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
     }
+    if (f.podium) { if (m.state === 'loading') m.wait.push(f); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
   }
   // solid glowing eyes in the cost colour over the model's painted ones (model-eyes.js)
@@ -315,6 +344,7 @@ export class Board {
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
     }
+    if (this.pods && this.pods.visible && !this.still) for (const t of this.podTurn) t.rotation.y += dt * .35;
     if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
