@@ -230,6 +230,41 @@ const BUILD = {
 };
 BUILD['hai_uri'] = BUILD['hai-uri'];
 
+// ---- the 27 creatures added for the 100 set (simple stand-ins until their Meshy models arrive)
+Object.assign(BUILD, {
+  harpy: (g, K, c) => biped(g, K, {...c, skin: 0xc8a080, hooked: true, wings: true, wingC: c.c1, longHair: 0x3a2a20, tall: .9}),
+  centaur: (g, K, c) => { quad(g, K, {...c, heads: 0, hooves: true, h: .32, tail: 'long'}); const top = K.grp(0, .2, .24); biped(top, kit(top), {...c, skin: 0xc89a70, beard: 0x4a3020, tall: .8}); top.children.slice(0, 2).forEach(m => m.visible = false); return g; },
+  pixiu: (g, K, c) => quad(g, K, {...c, lionMane: true, wings: true, horns: .15, curl: .2, snout: .08, ears: true, girth: .19}),
+  baize: (g, K, c) => quad(g, K, {...c, horns: .25, curl: .6, ears: true, mane: true, girth: .2, eyeM: glow(0xbfe0ff, 1.6)}),
+  bakeneko: (g, K, c) => biped(g, K, {...c, skin: c.c1, tall: .8, bigEars: true, hood: 0xd8c8a0, eyeM: glow(0xffe04a, 2)}),
+  jorogumo: (g, K, c) => { BUILD.anansi(g, K, c); const top = K.grp(0, .3, .12); biped(top, kit(top), {...c, floating: true, longHair: 0x1a1010, skin: 0xe8d0b8, tall: .6}); return g; },
+  nue: (g, K, c) => quad(g, K, {...c, ears: true, snout: .08, tail: 'snake', girth: .17, eyeM: glow(0xffe04a, 1.8)}),
+  orochi: (g, K, c) => serpent(g, K, {...c, heads: 8, rise: .35, r: .085, rad: .3, eyeM: glow(0xff3a2a, 2)}),
+  mummy: (g, K, c) => biped(g, K, {...c, skin: 0xd8cca8, hunch: true, eyeM: glow(0x7ab0ff, 2)}),
+  jackal: (g, K, c) => biped(g, K, {...c, skin: 0x2a2420, bigEars: true, staff: true, eyeM: glow(0xffc040, 1.8)}),
+  scarab: (g, K, c) => {
+    const B = mat(c.c1, {metalness: .4}), A = glow(c.c2, 1.3); K.ball(.3, B, 0, .26, -.05, g, 1.1, .65, 1.3); K.ball(.11, B, 0, .24, .33);
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) K.limb(.02, .015, .3, DARK, s * .3, .12, .15 - i * .18, 0, s * 1.1);
+    K.ball(.16, A, 0, .62, .25); return g;
+  },
+  sobek: (g, K, c) => quad(g, K, {...c, girth: .17, len: .62, h: .12, legR: .05, headR: .1, snout: .34, tail: 'long', eyeM: glow(0xffd040, 1.8)}),
+  aziza: (g, K, c) => biped(g, K, {...c, tall: .6, wings: true, wingC: 0xd8f0a0, skin: 0x6a4a2a, eyeM: glow(0xf0e060, 2)}),
+  mamiwata: (g, K, c) => { serpent(g, K, {...c, rise: .25, heads: 0, r: .08, fins: true}); const top = K.grp(0, .2, .05); biped(top, kit(top), {...c, longHair: 0x1a1010, skin: 0x6a4a30, tall: .8}); top.children.slice(0, 2).forEach(m => m.visible = false); return g; },
+  kusarikku: (g, K, c) => biped(g, K, {...c, bullHead: true, skin: 0xa07a4a, wide: 1.1, staff: true}),
+  pazuzu: (g, K, c) => biped(g, K, {...c, skin: 0x6a6050, hooked: true, wings: true, wingC: c.c2, bigEars: true, eyeM: glow(0xffa030, 2)}),
+  huma: (g, K, c) => bird(g, K, {...c, plumes: 5, plumeLen: .85, crest: 3, up: .6, span: .6, bodyM: glow(c.c1, .3)}),
+  karkadann: (g, K, c) => quad(g, K, {...c, girth: .22, len: .48, h: .26, legR: .07, headR: .13, snout: .14, ears: true, horns: .35, curl: -.2, hooves: true, tail: 'thin'}),
+  whitediv: (g, K, c) => biped(g, K, {...c, wide: 1.3, tall: 1.2, skin: 0xe8e8e0, helmet: 0xe0e0d8, helmHorns: true, club: true, eyeM: glow(0xff3a3a, 2)}),
+  ifrit: (g, K, c) => biped(g, K, {...c, floating: true, skin: 0xc04a2a, helmet: 0x3a1a10, helmHorns: true, eyeM: glow(0xffe04a, 2)}),
+  marid: (g, K, c) => biped(g, K, {...c, floating: true, skin: 0x3a6a9a, wide: 1.2, tall: 1.2, beard: 0x2a4a7a, eyeM: glow(0xbfe8ff, 2)}),
+  falak: (g, K, c) => serpent(g, K, {...c, r: .12, rad: .34, rise: .7, turns: 3, fins: true, dark: true, eyeM: glow(0xc070ff, 2)}),
+  kinnara: (g, K, c) => biped(g, K, {...c, skin: 0xd8a878, hooked: true, wings: true, wingC: c.c2, crown: true}),
+  yali: (g, K, c) => quad(g, K, {...c, lionMane: true, trunk: true, tusks: true, horns: .2, ears: true, girth: .2, eyeM: glow(0xffd040, 1.6)}),
+  mamlambo: (g, K, c) => serpent(g, K, {...c, horseHead: true, r: .1, rise: .6, rad: .28, eyeM: glow(0x7affc8, 2)}),
+  popobawa: (g, K, c) => biped(g, K, {...c, oneEye: true, wings: true, bat: true, wingC: 0x2a1a20, skin: 0x3a2a30, bigEars: true, tall: .8}),
+  nandibear: (g, K, c) => quad(g, K, {...c, girth: .22, len: .42, h: .3, headR: .13, snout: .12, ears: true, hump: true, tail: 'thin', eyeM: glow(0xffb040, 1.8)}),
+});
+
 export function hasFigure(id) { return !!BUILD[id]; }
 export function buildFigure(d) {
   const f = BUILD[d.id]; if (!f) return null;
