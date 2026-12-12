@@ -3,11 +3,11 @@
 Made by tools/dropins.mjs after every merge, so it is always current. Each name below is missing from the app.
 Save a file with exactly that name (plus the file type) in the folder shown. Sizes and rules are in AI-GUIDE.md.
 
-## Bestiary creature pictures (60 of 105 missing)
+## Bestiary creature pictures (57 of 105 missing)
 
 Save to `incoming/creature-art/<name>.png`, 384×384. Square, PNG with a transparent background: the creature alone, whole, standing or rearing, cut out cleanly. Shown on its shop card and in the Codex.
 
-`abada`, `adze`, `aido`, `anansi`, `arwe`, `aziza`, `baize`, `bakeneko`, `baku`, `banshee`, `buffalo`, `centaur`, `cerberus`, `chimera`, `cyclops`, `fafnir`, `fenghuang`, `firebird`, `griffin`, `grootslang`, `gumiho`, `haetae`, `hai-uri`, `harpy`, `hut`, `hydra`, `ijapa`, `impundulu`, `inkanyamba`, `jiangshi`, `jiutou`, `jorogumo`, `kappa`, `kelpie`, `kholumolumo`, `kishi`, `kitsune`, `koschei`, `kraken`, `ladon`, `leshy`, `long`, `mamiwata`, `mamlambo`, `medusa`, `minotaur`, `mokele`, `nandibear`, `ninki`, `nue`, `oni`, `orochi`, `pegasus`, `pixiu`, `popobawa`, `qilin`, `sasabonsam`, `tengu`, `tokoloshe`, `zmey`
+`abada`, `adze`, `aido`, `anansi`, `arwe`, `aziza`, `baize`, `bakeneko`, `baku`, `buffalo`, `centaur`, `cerberus`, `chimera`, `cyclops`, `fenghuang`, `firebird`, `griffin`, `grootslang`, `gumiho`, `haetae`, `hai-uri`, `harpy`, `hut`, `hydra`, `ijapa`, `impundulu`, `inkanyamba`, `jiangshi`, `jiutou`, `jorogumo`, `kappa`, `kelpie`, `kholumolumo`, `kishi`, `kitsune`, `koschei`, `ladon`, `leshy`, `long`, `mamiwata`, `mamlambo`, `medusa`, `minotaur`, `mokele`, `nandibear`, `ninki`, `nue`, `oni`, `orochi`, `pegasus`, `pixiu`, `popobawa`, `qilin`, `sasabonsam`, `tengu`, `tokoloshe`, `zmey`
 
 ## Bestiary 3D creatures (Meshy) (71 of 105 missing)
 
