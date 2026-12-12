@@ -136,10 +136,11 @@ function damage(B, src, tgt, amt, how) {
   let n = amt * (src ? src.dmgMul * (src.weakT > 0 ? 1 - src.weak : 1) : 1);
   if (src && src.crit && (how === 'atk' || how === 'ab') && B.R() < src.crit) { n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
   if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
+  const raw = n;
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
-  n = Math.max(1, Math.round(n));
-  if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
-  tgt.hp -= n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
+  n = Math.max(1, Math.round(n)); tgt.blocked = (tgt.blocked || 0) + Math.max(0, Math.round(raw) - n);
+  if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
+  tgt.hp -= n; if (src) src.dealt = (src.dealt || 0) + n; tgt.taken = (tgt.taken || 0) + n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
   if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * tgt.manaMul);
   if (tgt.hp <= 0) kill(B, tgt);
   if (src && src.leech && src.alive && src !== tgt) heal(B, src, n * src.leech);
