@@ -195,6 +195,12 @@ const BUILD = {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.sin(a), z = Math.cos(a); K.tube([[x * .15, .3, z * .15], [x * .32, .12, z * .32], [x * .46, .05, z * .46], [x * .55, .18 + (i % 2) * .1, z * .55]], .04, i % 2 ? A : B, g, 14); }
     return g;
   },
+  // the Norse five, until their Meshy models arrive
+  dwarfsmith: (g, K, c) => biped(g, K, {...c, tall: .72, wide: 1.25, bigHead: 1.15, skin: 0xd8a080, beard: 0xd8642a, axe: true, cape: 0x5a3a24, eyeM: glow(0xffb040, 1.6)}),
+  troll: (g, K, c) => biped(g, K, {...c, tall: 1.1, wide: 1.35, bigHead: 1.2, hunch: true, longArms: true, skin: 0x8a8478, club: true, moss: true, eyeM: glow(0xd8ff7a, 1.6)}),
+  valkyrie: (g, K, c) => biped(g, K, {...c, skin: 0xe0c0a0, helmet: 0xb8c0c8, helmHorns: false, longHair: 0xe8c860, wings: true, wingC: 0xf0f0f0, sword: true, eyeM: glow(0x9fe0ff, 2)}),
+  emeraldserpent: (g, K, c) => serpent(g, K, {...c, r: .1, rad: .27, rise: .55, horns: true, crest: true, eyeM: glow(0xffe060, 1.8)}),
+  frostgiant: (g, K, c) => biped(g, K, {...c, tall: 1.25, wide: 1.25, skin: 0xa8c4e0, beard: 0xf0f4ff, club: true, cape: 0x6a5a48, eyeM: glow(0xbfe8ff, 2.2)}),
   // ---- The Nile
   sphinx: (g, K, c) => quad(g, K, {...c, h: .18, legR: .06, headR: .12, snout: .06, snoutM: mat(0xc8946a), nemes: true, tail: 'thin', girth: .19, len: .48}),
   ammit: (g, K, c) => quad(g, K, {...c, headR: .11, snout: .26, snoutM: mat(0x4a6a3a), lionMane: true, girth: .2, wide: 1.1, tail: 'thin', eyeM: glow(0xffb040, 1.6)}),
@@ -274,7 +280,7 @@ Object.assign(BUILD, {
 });
 
 // creatures whose whole body is a snake's (or a snake's tail): the board runs a ripple down them so they slither
-export const SLITHER = new Set(['medusa', 'hydra', 'jormungandr', 'apep', 'ninki', 'mamiwata', 'arwe', 'inkanyamba', 'mamlambo', 'tiamat', 'shahmaran', 'falak', 'naga', 'long', 'orochi', 'ladon', 'aido', 'vritra']);
+export const SLITHER = new Set(['medusa', 'hydra', 'jormungandr', 'emeraldserpent', 'apep', 'ninki', 'mamiwata', 'arwe', 'inkanyamba', 'mamlambo', 'tiamat', 'shahmaran', 'falak', 'naga', 'long', 'orochi', 'ladon', 'aido', 'vritra']);
 export function hasFigure(id) { return !!BUILD[id]; }
 // a philosopher: a robed, bearded figure with a scroll. Built once per philosopher, then cloned, so a full board shares its geometry.
 const PHILO_FIG = {};
