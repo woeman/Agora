@@ -15,7 +15,7 @@ const CACHE = 'agora-' + VERSION;
 const BASE = new URL('./', self.location).href;
 const key = p => BASE + p + '?v=' + FILES[p];
 // the 3D champions (about 35 MB) are not downloaded at install: each is cached the first time it is drawn, and kept across updates
-const LAZY = /^art\/m\//;
+const LAZY = /^(art\/m\/|bestiary\/(models|art)\/)/; // the Bestiary's models and card art too
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -53,6 +53,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return;
   let p = decodeURIComponent(req.url.slice(BASE.length).split('?')[0].split('#')[0]);
+  if (req.mode === 'navigate' && (p + '/index.html') in FILES) { e.respondWith(Response.redirect(BASE + p + '/', 301)); return; }
+  if ((p === '' || p.endsWith('/')) && (p + 'index.html') in FILES) p += 'index.html'; // bestiary/ opens the Bestiary, not the main game
   if (p === '' || req.mode === 'navigate' && !(p in FILES)) p = 'index.html';
   if (!(p in FILES)) return;
   e.respondWith((async () => {

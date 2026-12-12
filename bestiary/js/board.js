@@ -1,0 +1,242 @@
+// =====================================================================
+// AGORA · BESTIARY — the 3D floor (three.js). Draws the 7×6 floor, the bench, the creatures and the fight.
+// Models: each creature loads models/<id>.glb if it exists (drop a Meshy export there, nothing else to do);
+// until then it is a placeholder figure built from simple shapes in the creature's colours.
+// =====================================================================
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {byId, KINDS} from './data.js';
+import {COLS, ROWS} from './sim.js';
+
+const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
+export const BENCH = 8;
+const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= 3 ? 1 : -1));
+const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
+
+export class Board {
+  constructor(canvas, overlay) {
+    this.cv = canvas; this.ov = overlay;
+    this.R = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
+    this.R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
+    this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
+    this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
+    this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); this.clock = new THREE.Clock();
+    this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
+    this.light(); this.floor();
+    const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
+  }
+  light() {
+    this.S.add(new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9));
+    const k = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
+    k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -7, right: 7, top: 7, bottom: -7}); k.shadow.bias = -.0008; this.S.add(k);
+    const rim = new THREE.DirectionalLight(0x8fb4ff, .7); rim.position.set(5, 4, -8); this.S.add(rim);
+    // braziers at the corners
+    for (const [x, z] of [[-4.6, -3.4], [4.6, -3.4], [-4.6, 3.6], [4.6, 3.6]]) { const p = new THREE.PointLight(0xff9a4a, 6, 7, 1.6); p.position.set(x, 1.4, z); this.S.add(p);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 1.1, 8), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); b.position.set(x, .55, z); this.S.add(b);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(.16, .4, 7), new THREE.MeshBasicMaterial({color: 0xffb35a})); f.position.set(x, 1.3, z); f.userData.flame = true; this.S.add(f); }
+  }
+  floor() {
+    const dais = new THREE.Mesh(new THREE.BoxGeometry(COLS + 1, .35, ROWS + 1.3), new THREE.MeshStandardMaterial({color: 0x2a2228, roughness: .9}));
+    dais.position.y = -.2; dais.receiveShadow = true; this.S.add(dais);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.38; ground.receiveShadow = true; this.S.add(ground);
+    const tg = new THREE.BoxGeometry(.94, .08, .94);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const mine = r >= 3, light = (r + c) % 2 === 0;
+      const m = new THREE.MeshStandardMaterial({color: mine ? (light ? 0xd8cdb8 : 0xbcae96) : (light ? 0xa89a92 : 0x8f8079), roughness: .55, metalness: .05});
+      const t = new THREE.Mesh(tg, m); t.position.copy(cellPos(c, r)); t.position.y = 0; t.receiveShadow = true; t.userData = {zone: 'board', c, r, base: m.color.clone()}; this.S.add(t); this.tiles.push(t);
+    }
+    const line = new THREE.Mesh(new THREE.BoxGeometry(COLS + .6, .1, .06), new THREE.MeshBasicMaterial({color: GOLD})); line.position.set(0, .02, 0); this.S.add(line);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(BENCH + .4, .2, 1.1), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); bench.position.set(0, -.1, ROWS / 2 + 1.35); bench.receiveShadow = true; this.S.add(bench);
+    for (let i = 0; i < BENCH; i++) { const m = new THREE.MeshStandardMaterial({color: 0x5a4636, roughness: .7}); const t = new THREE.Mesh(new THREE.CylinderGeometry(.4, .42, .06, 20), m); t.position.copy(benchPos(i)); t.position.y = .03; t.userData = {zone: 'bench', i, base: m.color.clone()}; this.S.add(t); this.benchTiles.push(t); }
+  }
+  resize(w, h) {
+    this.R.setSize(w, h, false); this.C.aspect = w / h;
+    // fit the floor and bench: wider screens look from further back and lower, phones from above
+    const need = 9.2, tall = h > w;
+    const vfov = THREE.MathUtils.degToRad(this.C.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.C.aspect);
+    const dist = Math.max(need / 2 / Math.tan(hfov / 2), (tall ? 11.5 : 10) / 2 / Math.tan(vfov / 2)) * 1.02;
+    const ang = tall ? .98 : .86;
+    this.C.position.set(0, Math.sin(ang) * dist, Math.cos(ang) * dist + 1.2); this.C.lookAt(0, 0, 1.1); this.C.updateProjectionMatrix();
+  }
+  pick(x, y) {
+    const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, -(y - rect.top) / rect.height * 2 + 1);
+    this.ray.setFromCamera(v, this.C);
+    const hits = this.ray.intersectObjects([...this.tiles, ...this.benchTiles], false);
+    if (hits.length) return hits[0].object.userData;
+    // a tap on a creature's body: find the nearest figure on screen
+    let best = null, bd = 40;
+    for (const f of this.figs.values()) { const p = f.g.position.clone(); p.y += .6; p.project(this.C); const sx = (p.x + 1) / 2 * rect.width + rect.left, sy = (1 - p.y) / 2 * rect.height + rect.top; const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = f; } }
+    return best ? best.slot : null;
+  }
+  highlight(fn) { for (const t of [...this.tiles, ...this.benchTiles]) { const h = fn(t.userData); t.material.color.copy(t.userData.base); if (h === 'sel') t.material.color.lerp(new THREE.Color(GOLD), .55); else if (h === 'ok') t.material.color.lerp(new THREE.Color(YOU), .25); } }
+
+  // ------------------------------------------------------------------ figures
+  // list: [{key, cid, star, side, zone:'board'|'bench', c, r, i}] — figures not in the list are removed
+  sync(list, battle) {
+    this.battle = battle || null;
+    const keep = new Set(list.map(u => u.key));
+    for (const [k, f] of this.figs) if (!keep.has(k)) { this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
+    for (const u of list) {
+      let f = this.figs.get(u.key);
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); }
+      f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
+      f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
+      f.g.rotation.y = u.side === 'A' ? Math.PI : 0; f.el.classList.toggle('bench', u.zone === 'bench');
+      if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
+    }
+  }
+  figure(u) {
+    const d = byId[u.cid], g = new THREE.Group(), size = .82 + d.cost * .06 + (u.star - 1) * .12;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.38, .035, 6, 28), new THREE.MeshBasicMaterial({color: u.side === 'A' ? YOU : THEM}));
+    ring.rotation.x = Math.PI / 2; ring.position.y = .07; g.add(ring);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.36, .38, .05, 24), new THREE.MeshStandardMaterial({color: 0x1a1418, roughness: .6})); disc.position.y = .05; g.add(disc);
+    const body = new THREE.Group(); body.position.y = .08; body.scale.setScalar(size); g.add(body);
+    body.add(placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    this.S.add(g);
+    const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
+    el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
+    this.ov.appendChild(el);
+    const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, fade: 1};
+    this.model(d.id, f);
+    return f;
+  }
+  // load models/<id>.glb once; every figure of that creature swaps its placeholder for the model when it arrives
+  model(id, f) {
+    let m = this.models[id];
+    if (!m) {
+      m = this.models[id] = {state: 'loading', wait: []};
+      this.loader.load('models/' + id + '.glb', gl => {
+        const sc = gl.scene; const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+        const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+        const wrap = new THREE.Group(); wrap.add(sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => this.swap(w)); m.wait = [];
+      }, undefined, () => { m.state = 'none'; m.wait = []; });
+    }
+    if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
+  }
+  swap(f) {
+    const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
+    f.body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s);
+    if (m.clips && m.clips.length) { f.mixer = new THREE.AnimationMixer(s); f.mixer.clipAction(m.clips[0]).play(); }
+  }
+  hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
+
+  // ------------------------------------------------------------------ the fight
+  events(list) {
+    for (const e of list) {
+      const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
+      if (e.t === 'atk' && a && b) { a.lunge = .2; a.lungeDir = b.g.position.clone().sub(a.g.position).setY(0).normalize(); if (e.ranged) this.shot(a, b); }
+      else if (e.t === 'dmg' && f) { f.hit = .15; this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
+      else if (e.t === 'cast' && f) { this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col); this.num(f, e.name, 'cast'); }
+      else if (e.t === 'die' && f) f.dead = true;
+      else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
+      else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
+      else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
+      else if ((e.t === 'sky') && f) this.boltFx(f.g.position.clone().setY(6), f.g.position.clone().setY(.6), 0xbfd4ff);
+      else if (e.t === 'bolt' && a && b) this.boltFx(a.g.position.clone().setY(.7), b.g.position.clone().setY(.7), 0xe8f0ff);
+      else if (e.t === 'shield' && f) this.ringFx(f, '#d7c27a');
+      else if (e.t === 'cloud' && f) this.ringFx(f, '#7fd18a', 1.6);
+      else if (e.t === 'spawn') this.pendingSpawn = true;
+    }
+  }
+  byUid(uid) { if (uid == null) return null; for (const f of this.figs.values()) if (f.unit && f.unit.uid === uid) return f; return null; }
+  shot(a, b) {
+    const col = new THREE.Color(KINDS[byId[a.cid].kinds[0]].col);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({color: col}));
+    this.S.add(m); this.fx.push({m, t: 0, life: .22, from: a.g.position.clone().setY(.7), to: b.g.position.clone().setY(.6), kind: 'shot'});
+  }
+  ringFx(f, col, s = 1) { const m = new THREE.Mesh(new THREE.RingGeometry(.3, .4, 32), new THREE.MeshBasicMaterial({color: new THREE.Color(col), transparent: true, side: THREE.DoubleSide})); m.rotation.x = -Math.PI / 2; m.position.copy(f.g.position).setY(.12); this.S.add(m); this.fx.push({m, t: 0, life: .6, kind: 'ring', s}); }
+  boltFx(p, q, col) { const g = new THREE.BufferGeometry().setFromPoints([p, p.clone().lerp(q, .33).add(new THREE.Vector3(.2, 0, -.1)), p.clone().lerp(q, .66).add(new THREE.Vector3(-.2, 0, .1)), q]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({color: col, transparent: true})); this.S.add(m); this.fx.push({m, t: 0, life: .25, kind: 'bolt'}); }
+  num(f, txt, cls) {
+    if (this.ov.childElementCount > 160) return;
+    const el = document.createElement('div'); el.className = 'num ' + cls; el.textContent = txt; this.ov.appendChild(el);
+    this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : .8, kind: 'num', dx: (Math.random() - .5) * 24});
+  }
+
+  frame() {
+    const dt = Math.min(.05, this.clock.getDelta()); const T = this.clock.elapsedTime;
+    if (this.onTick) this.onTick(dt);
+    const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3();
+    for (const f of this.figs.values()) {
+      const u = f.unit;
+      if (u && this.battle) { f.to = cellPos(u.c, u.r); }
+      f.g.position.lerp(f.to, Math.min(1, dt * 9));
+      f.bob += dt * 2.2; f.body.position.y = .08 + Math.sin(f.bob) * .025;
+      if (f.lunge > 0) { f.lunge -= dt; const k = Math.sin((1 - f.lunge / .2) * Math.PI) * .22; f.body.position.x = (f.lungeDir?.x || 0) * k * (f.side === 'A' ? -1 : 1); f.body.position.z = (f.lungeDir?.z || 0) * k * (f.side === 'A' ? -1 : 1); } else { f.body.position.x = 0; f.body.position.z = 0; }
+      if (f.hit > 0) { f.hit -= dt; f.body.scale.setScalar(f.size * (1 - f.hit * .5)); } else f.body.scale.setScalar(f.size);
+      if (f.mixer) f.mixer.update(dt);
+      if (f.dead) { f.fade = Math.max(0, f.fade - dt * 2); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
+      if (u && this.battle) {
+        if (u.alive && !f.dead) f.g.visible = true;
+        f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';
+        f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
+        f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
+      }
+      v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);
+      f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
+      f.el.style.opacity = f.g.visible ? f.fade : 0;
+    }
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const x = this.fx[i]; x.t += dt; const k = x.t / x.life;
+      if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
+      else if (x.kind === 'ring') { x.m.scale.setScalar(1 + k * 2.2 * x.s); x.m.material.opacity = 1 - k; }
+      else if (x.kind === 'bolt') x.m.material.opacity = 1 - k;
+      else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
+      if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
+    }
+    for (const o of this.S.children) if (o.userData.flame) o.scale.y = 1 + Math.sin(T * 9 + o.position.x) * .15;
+    this.R.render(this.S, this.C);
+  }
+}
+
+// ---------------------------------------------------------------------- placeholders
+// A small sculpture per kind, in the creature's own two colours, facing +z. Swapped out when a model exists.
+function placeholder(d) {
+  const [c1, c2] = d.look.map(c => new THREE.Color(c));
+  const M = c => new THREE.MeshStandardMaterial({color: c, roughness: .6, metalness: .08, flatShading: true});
+  const body = M(c1), acc = M(c2), eye = new THREE.MeshStandardMaterial({color: 0xfff2c0, emissive: 0xffd27a, emissiveIntensity: 1.2});
+  const g = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  const eyes = (y, z, w = .09) => { add(new THREE.SphereGeometry(.035, 6, 4), eye, -w, y, z); add(new THREE.SphereGeometry(.035, 6, 4), eye, w, y, z); };
+  switch (d.kinds[0]) {
+    case 'beast':
+      add(new THREE.CapsuleGeometry(.2, .32, 3, 8), body, 0, .36, 0, Math.PI / 2);
+      add(new THREE.IcosahedronGeometry(.17, 0), body, 0, .52, .3);
+      add(new THREE.ConeGeometry(.04, .18, 5), acc, -.1, .68, .3, 0, 0, .5); add(new THREE.ConeGeometry(.04, .18, 5), acc, .1, .68, .3, 0, 0, -.5);
+      for (const [x, z] of [[-.12, .18], [.12, .18], [-.12, -.18], [.12, -.18]]) add(new THREE.CylinderGeometry(.045, .04, .26, 6), body, x, .13, z);
+      eyes(.55, .45, .07); break;
+    case 'serpent': {
+      const pts = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI * 2.2; pts.push(new THREE.Vector3(Math.cos(a) * .24 * (1 - i / 22), .08 + i / 14 * .55, Math.sin(a) * .24 * (1 - i / 22))); }
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .075, 7), body, 0, 0, 0);
+      const h = add(new THREE.ConeGeometry(.11, .26, 6), acc, pts[14].x, .72, pts[14].z + .08, Math.PI / 2.4); h.lookAt(0, .7, 1);
+      eyes(.75, pts[14].z + .14, .05); break;
+    }
+    case 'winged':
+      add(new THREE.SphereGeometry(.2, 7, 5), body, 0, .42, 0).scale.set(1, 1.15, 1.25);
+      add(new THREE.ConeGeometry(.06, .2, 5), acc, 0, .52, .27, Math.PI / 2);
+      add(new THREE.BoxGeometry(.5, .025, .26), acc, -.32, .55, -.02, 0, 0, .45); add(new THREE.BoxGeometry(.5, .025, .26), acc, .32, .55, -.02, 0, 0, -.45);
+      add(new THREE.ConeGeometry(.12, .3, 4), body, 0, .35, -.3, -Math.PI / 2.2);
+      eyes(.56, .19, .08); break;
+    case 'guardian':
+      add(new THREE.BoxGeometry(.46, .42, .34), body, 0, .34, 0);
+      add(new THREE.BoxGeometry(.26, .22, .24), body, 0, .66, .03);
+      add(new THREE.BoxGeometry(.6, .1, .2), acc, 0, .56, 0);
+      add(new THREE.CylinderGeometry(.06, .06, .2, 6), body, -.13, .07, 0); add(new THREE.CylinderGeometry(.06, .06, .2, 6), body, .13, .07, 0);
+      eyes(.68, .16, .06); break;
+    case 'trickster':
+      add(new THREE.CylinderGeometry(.11, .2, .5, 7), body, 0, .3, 0);
+      add(new THREE.SphereGeometry(.15, 8, 6), body, 0, .66, 0);
+      add(new THREE.ConeGeometry(.15, .38, 6), acc, 0, .92, -.02, -.25);
+      add(new THREE.TorusGeometry(.17, .02, 4, 16), acc, 0, .32, 0, Math.PI / 2);
+      eyes(.67, .13, .055); break;
+    default: // deathless
+      add(new THREE.CapsuleGeometry(.17, .46, 3, 8), body, 0, .42, 0);
+      add(new THREE.ConeGeometry(.2, .36, 7, 1, true), acc, 0, .82, -.02);
+      add(new THREE.ConeGeometry(.26, .28, 7), acc, 0, .12, 0);
+      eyes(.72, .14, .06);
+  }
+  // a second kind shows as a small emblem on the back
+  if (d.kinds[1]) add(new THREE.OctahedronGeometry(.07, 0), new THREE.MeshStandardMaterial({color: new THREE.Color(KINDS[d.kinds[1]].col), emissive: new THREE.Color(KINDS[d.kinds[1]].col), emissiveIntensity: .4}), 0, .75, -.25);
+  return g;
+}

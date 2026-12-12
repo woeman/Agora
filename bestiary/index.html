@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agora · The Bestiary</title>
+<meta name="theme-color" content="#0b090d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="css/bestiary.css">
+<script type="importmap">{"imports": {"three": "./js/vendor/three.module.min.js", "three/addons/": "./js/vendor/addons/"}}</script>
+</head>
+<body>
+<header id="top">
+  <a class="back" href="../" title="Back to Agora">‹ Agora</a>
+  <button type="button" id="bModes" class="brand" title="Choose a region"><span>The Bestiary</span><small id="mName">Choose a region</small></button>
+  <div class="stats">
+    <span title="Round">Round <b id="rd">1/15</b></span>
+    <span title="Health">♥ <b id="hp">30</b></span>
+    <span title="Gold">◉ <b id="gd">0</b></span>
+    <span title="Level and floor">Lv <b id="lv">3</b> <small id="xp"></small></span>
+  </div>
+  <div class="tb"><button type="button" id="bCodex">Codex</button><button type="button" id="bSpeed" title="Fight speed">1×</button></div>
+</header>
+
+<canvas id="gl"></canvas>
+<div id="ov"></div>
+
+<section id="dock">
+  <div id="syn"></div>
+  <div id="selbar" hidden><span id="selN"></span><button type="button" id="bInfo">Myth</button><button type="button" id="bSell">Sell</button></div>
+  <div id="cards"></div>
+  <div id="acts">
+    <button type="button" id="bRoll">New crowd · 2 <kbd>D</kbd></button>
+    <button type="button" id="bXP">Level up · 4 <kbd>F</kbd></button>
+    <button type="button" id="bLock" aria-pressed="false" title="Keep this crowd for next round">Lock</button>
+    <span class="cnt">Floor <b id="cnt">0/3</b></span>
+    <button type="button" id="bFight" class="pri">Fight <kbd>↵</kbd></button>
+  </div>
+</section>
+
+<div id="picker" class="modal"><div class="box pan">
+  <h1>The Bestiary</h1>
+  <p class="lede">An Agora of monsters. Recruit creatures from one region’s myths, set them on the floor, and watch them fight. Two of the same kind or realm wake a synergy; three alike become one stronger creature.</p>
+  <div id="modes"></div>
+  <p class="fine"><a href="../">‹ Back to the philosophers</a></p>
+</div></div>
+
+<div id="folio" class="modal"><div class="box pan"><button type="button" class="x" data-close>Close</button><div id="fBody"></div></div></div>
+<div id="codex" class="modal"><div class="box pan wide"><button type="button" class="x" data-close>Close</button><h2>Codex</h2><div id="cxBody"></div></div></div>
+<div id="over" class="modal"><div class="box pan"><h2 id="overT"></h2><p id="overP"></p><div class="row"><button type="button" id="bAgain" class="pri">Play again</button><button type="button" id="bOtherMode">Another region</button></div></div></div>
+<div id="banner"><div id="banT"></div><div id="banP"></div></div>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
