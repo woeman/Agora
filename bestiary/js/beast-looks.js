@@ -29,9 +29,9 @@ export function looks(f, root) {
       m.onBeforeCompile = sh => { sh.uniforms.uSh = L.uSh = {value: 0};
         sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = 'uniform float uSh; varying vec3 vWp;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float band = pow(.5 + .5 * sin(vWp.x * 7. + vWp.z * 5. - uSh * 1.6), 8.);
+          float band = pow(.5 + .5 * sin(vWp.x * 7. + vWp.z * 5. - uSh * .9), 3.);   // a slow, soft shimmer rather than a sharp neon pulse (Will, Dec 13)
           float rim = pow(1. - abs(dot(normalize(vNormal), vec3(0., 0., 1.))), 3.);
-          totalEmissiveRadiance += vec3(.12, .55, .3) * (band * .35 + rim * .25);`); };
+          totalEmissiveRadiance += vec3(.08, .34, .18) * (band * .22 + rim * .2);`); };
       m.customProgramCacheKey = () => 'apep-gloss'; });
     // his eyes: two small green coals either side of the head, just behind the jaws
     // (found on the model in Blender: the gold eye on his right at -.615, -.645, .645, the other mirrored across the head; glTF swaps y and z)
