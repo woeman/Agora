@@ -235,11 +235,29 @@ a.proto{text-align:center;text-decoration:none}
 #pstats td{padding:3px;text-align:right;border-top:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
 #pstats td:first-child{text-align:left;font-weight:700}#pstats tr.you td:first-child{color:#7fc4ff}#pstats tr.them td:first-child{color:#ff8a7a}#pstats tr.dead{opacity:.5}
 #pstats .fine{font-size:10px;opacity:.65;margin:6px 0 0}
-#fightGo{position:fixed;left:50%;bottom:calc(var(--dockH,0px) + 18px);transform:translateX(-50%);z-index:23;display:none;padding:12px 38px;font:700 20px 'Cinzel',serif;border-radius:14px}
-#fightGo.show{display:block}
 @media (max-width:760px){
   .fpan{width:auto;right:auto;max-width:calc(100vw - 16px)}#pstats{right:8px;left:auto}
   .fpan .ftab{display:block}.fpan .fbody{display:none;margin-top:6px;max-height:58vh}.fpan.open .fbody{display:block}
   .fpan.open{z-index:24}#pcards.open .fbody{width:min(320px,calc(100vw - 16px))}#pstats.open .fbody{width:min(340px,calc(100vw - 16px))}
   .fpan{bottom:auto}
 }
+
+/* the sandbox (Will, Dec 13): every champion in a strip that opens upwards on hover; Your side / Their side picks the half a tap fills */
+#sbTabs,#bClear{display:none}
+body.sandbox #sbTabs{display:flex;gap:0}body.sandbox #bClear{display:inline-block}
+body.sandbox #bRoll,body.sandbox #bXP,body.sandbox #bLock,body.sandbox #eggs,body.sandbox #items,body.sandbox #ladder,body.sandbox .stats{display:none}
+#sbTabs button{border-radius:0}#sbTabs button:first-child{border-radius:4px 0 0 4px}#sbTabs button:last-child{border-radius:0 4px 4px 0;border-left:0}
+#sbTabs button.on{background:rgba(226,183,102,.3);color:var(--gold2);border-color:var(--gold)}
+body.sandbox #cards{display:block;position:relative;height:96px;z-index:30}
+.sbwrap{position:absolute;left:0;right:0;bottom:0;max-height:96px;overflow-y:auto;overscroll-behavior:contain;padding:2px 6px 6px;background:#0c0a10;border:1px solid var(--line);border-radius:6px;transition:max-height .22s ease,box-shadow .22s}
+body.sandbox #cards:hover .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 30px rgba(0,0,0,.6);border-color:var(--gold)}
+.sbwrap h5{position:sticky;top:0;z-index:1;margin:0;padding:5px 2px 3px;background:#0c0a10;font:700 11px 'Cinzel',serif;color:var(--gold2);letter-spacing:.06em}
+.sbg{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:4px}
+.sbc{position:relative;display:flex;flex-direction:column;padding:0 0 3px;border:1px solid var(--line);border-radius:4px;background:#14111a;overflow:hidden;text-align:center;cursor:pointer}
+.sbc:hover{border-color:var(--gold);transform:translateY(-1px)}
+.sbc .art{height:50px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--rc) 55%,#0b090d) 0,#0b090d 100%)}
+.sbc .art img{width:100%;height:100%;object-fit:cover;object-position:50% 28%}.sbc .art b{font:700 24px 'Cinzel',serif;color:var(--a)}
+.sbc .cn{font:600 10px/1.15 'Cinzel',serif;padding:2px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbc .cost{position:absolute;top:2px;right:3px;font:700 10px 'Cinzel',serif;color:var(--gold2);text-shadow:0 1px 2px #000}
+.sbc.c1{border-color:#8a8580}.sbc.c2{border-color:#b9824a}.sbc.c3{border-color:#c9d2e2}.sbc.c4{border-color:#a76ae0}.sbc.c5{border-color:#e6b84a}.sbc.dragon{border-color:#ff6a2a}
+@media (hover:none){body.sandbox #cards:focus-within .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 30px rgba(0,0,0,.6);border-color:var(--gold)}}

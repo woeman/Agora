@@ -46,18 +46,18 @@ function boot() {
   const fit = () => { const top = $('#top').offsetHeight, dock = $('#dock').offsetHeight; const c = $('#gl'); document.documentElement.style.setProperty('--dockH', dock + 'px'); document.documentElement.style.setProperty('--topH', top + 'px'); c.style.top = top + 'px'; c.style.height = (innerHeight - top - dock) + 'px'; $('#ov').style.top = top + 'px'; $('#ov').style.height = c.style.height; board.resize(innerWidth, innerHeight - top - dock); };
   addEventListener('resize', fit); new ResizeObserver(fit).observe($('#dock')); fit();
   board.onTick = dt => tick(dt);
-  $('#gl').addEventListener('pointerup', e => { if (S && S.proto && battle) panFocus(board.figAt(e.clientX, e.clientY)); else if (S && S.phase === 'fight' && battle) statTap(board.figAt(e.clientX, e.clientY)); else tap(board.pick(e.clientX, e.clientY)); });
+  $('#gl').addEventListener('pointerup', e => { if (S && S.proto && battle) panFocus(board.figAt(e.clientX, e.clientY)); else if (S && S.phase === 'fight' && battle) statTap(board.figAt(e.clientX, e.clientY)); else if (S && S.proto === 'sandbox') { if (S.phase === 'plan') sbTap(board.pick(e.clientX, e.clientY)); } else tap(board.pick(e.clientX, e.clientY)); });
   $('#ustat').addEventListener('click', e => { if (e.target.closest('[data-all]')) { statAll = !statAll; statDraw(); } else if (e.target.closest('[data-x]')) statTap(null); });
-  $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = fight; $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
-  $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
+  $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = () => S && S.proto === 'sandbox' ? sbFight() : fight(); $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
+  $('#bSell').onclick = () => S && S.proto === 'sandbox' ? sbRemove() : sellSel(); $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
   $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
-  $('#bDuel').onclick = duelPanel; $('#pDuel').onclick = duelPanel; $('#duGo').onclick = () => prototype('duel', {a: $('#duA').value, b: $('#duB').value}); $('#fightGo').onclick = fightGo; $('#bVersus').onclick = versusPanel; $('#pVersus').onclick = versusPanel; $('#vsGo').onclick = () => prototype('versus', {a: $('#vsA').value, b: $('#vsB').value}); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); if ((md.id === 'versus' || md.id === 'duel') && !S) picker(); } });
+  $('#bSand').onclick = () => sandbox(); $('#pSand').onclick = () => sandbox(); $('#bClear').onclick = sbClear; document.querySelectorAll('#sbTabs [data-side]').forEach(b => b.onclick = () => { if (S && S.proto === 'sandbox' && S.phase === 'plan') { S.side = b.dataset.side; S.sel = null; draw(); } }); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); } });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
-    if (S && S.waiting && e.key === 'Enter' && !document.querySelector('.modal.show')) { fightGo(); return; }
     if (!S || S.phase !== 'plan' || document.querySelector('.modal.show')) return;
+    if (S.proto === 'sandbox') { if (e.key === 'Enter') sbFight(); else if (e.key === 'e' || e.key === 'E' || e.key === 'Delete' || e.key === 'Backspace') sbRemove(); return; }
     if (e.key >= '1' && e.key <= '5') buy(+e.key - 1); else if (e.key === 'd' || e.key === 'D') roll(); else if (e.key === 'f' || e.key === 'F') buyXP(); else if (e.key === 'Enter') fight(); else if (e.key === 'e' || e.key === 'E') sellSel();
   });
   document.querySelectorAll('.fpan .ftab').forEach(b => b.onclick = () => b.parentElement.classList.toggle('open'));
@@ -74,56 +74,86 @@ function picker() {
   $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
 }
 
-// ------------------------------------------------------------------ prototypes: no shop, no rounds; one fight that starts when you press Fight
-// versus: one team against another (a homeland's creatures, or the philosophers); duel: any one champion against any other (Will, Dec 13)
-const VS_MAX = 8; // creatures a side in team against team
-// a homeland's side: its creatures, dearest first, up to VS_MAX; or the philosophers
-const realmSide = k => CREATURES.filter(c => c.realm === k && playable(c)).sort((a, b) => b.cost - a.cost).slice(0, VS_MAX).map(c => c.id);
-const teamSide = k => k === 'philosophers' ? PHILOS.slice(0, VS_MAX).map(p => p.id) : realmSide(k);
-const teamName = k => k === 'philosophers' ? 'The philosophers' : REALMS[k].name;
-const teamRegion = (...ks) => (ks.map(k => REALMS[k] && REALMS[k].region).find(Boolean)) || 'mideast';
-// set a side out on the near half: melee in the front row, ranged two rows behind, centred, at most COLS to a row
-function lineUp(ids) {
-  const row = (ids, r) => ids.map((cid, i) => ({cid, star: 1, c: Math.round((COLS - 1) / 2 + (i - (ids.length - 1) / 2) * (COLS - 1) / Math.max(ids.length - 1, 1) * (ids.length > 1 ? 1 : 0)), r}));
-  const used = new Set(), out = [];
-  const place = (list, r) => { for (let i = 0; i < list.length; i += COLS) { while (used.has(r) && r < ROWS) r++; if (r >= ROWS) { r = HALF; while (used.has(r) && r < ROWS) r++; } if (r >= ROWS) return; used.add(r); out.push(...row(list.slice(i, i + COLS), r)); r++; } };
-  place(ids.filter(id => byId[id].range === 1), HALF); place(ids.filter(id => byId[id].range > 1), HALF + 2);
-  return out;
-}
-function prototype(kind = 'versus', vs = {a: 'mesopotamia', b: 'persia'}) {
+// ------------------------------------------------------------------ the sandbox (Will, Dec 13): an empty floor and every champion in a strip at the bottom
+// Hover the strip and it opens to scroll the whole roster; tap a champion to set it on the side you are building, any number a side.
+// "Your side" and "Their side" switch which half a tap fills. Fight starts the 3, 2, 1 with the champion cards and battle stats beside it.
+const SB_COLS = [3, 2, 4, 1, 5, 0, 6]; // the middle first, then outwards
+const sbRoster = () => [...MODES.map(m => [m.name, CREATURES.filter(c => playable(c) && REALMS[c.realm] && REALMS[c.realm].region === m.id).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))]).filter(([, l]) => l.length), ['Philosophers', PHILOS]];
+const sbSideOf = r => r >= HALF ? 'A' : 'B';
+function sandbox(keep) {
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
-  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, duel = kind === 'duel';
-  const mode = duel ? teamRegion(byId[vs.a].realm, byId[vs.b].realm) : teamRegion(vs.a, vs.b);
-  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, vs, items: [], itemSel: -1, startIn: 0, waiting: true};
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode = 'mideast';
+  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), phase: 'plan', sel: null, log: [], proto: 'sandbox', items: [], itemSel: -1, startIn: 0, waiting: false,
+    side: keep ? keep.side : 'A', sb: {A: [], B: []}};
+  for (const s of ['A', 'B']) S.sb[s] = (keep ? keep[s] : []).map(p => ({u: unit(p.cid, 1), c: p.c, r: p.r}));
+  S.board = S.sb.A;
   S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); S.lobby = makeLobby(mode, S.pool, seed); playFor(mode); board.setArena(mode);
-  const mine = lineUp(duel ? [vs.a] : teamSide(vs.a)), foes = flip(lineUp(duel ? [vs.b] : teamSide(vs.b)));
-  S.board = mine.map(m => ({u: unit(m.cid, 1), c: m.c, r: m.r}));
-  battle = createBattle(mine, foes, seed);
+  battle = null; sbPicker(); draw();
+  if (!keep) banner('Sandbox', 'Pick champions from the strip below. Switch to Their side to set up the opposition, then press Fight.');
+}
+const sbSave = () => ({side: S.side, A: S.sb.A.map(b => ({cid: b.u.cid, c: b.c, r: b.r})), B: S.sb.B.map(b => ({cid: b.u.cid, c: b.c, r: b.r}))});
+function sbPicker() {
+  const tile = d => `<button type="button" class="sbc ${d.philo ? 'ph' : cardCls(d)}" data-cid="${d.id}" title="${esc(d.name)}" style="--rc:${d.philo ? d.look[1] : REALMS[d.realm].col}">
+    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : `<img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()">`}</span>
+    <span class="cn">${esc(d.name)}</span>${d.philo ? '' : `<span class="cost">${d.cost}</span>`}</button>`;
+  $('#cards').innerHTML = `<div class="sbwrap">${sbRoster().map(([name, l]) => `<h5>${esc(name)}</h5><div class="sbg">${l.map(tile).join('')}</div>`).join('')}</div>`;
+  $('#cards').querySelectorAll('.sbc').forEach(b => { b.onclick = () => sbAdd(b.dataset.cid); b.oncontextmenu = e => { e.preventDefault(); if (!byId[b.dataset.cid].philo) folio(b.dataset.cid); }; });
+}
+// a new champion takes the first free square on the side being built: fighters at the front, ranged at the back, the middle first
+function sbAdd(cid) {
+  if (!S || S.proto !== 'sandbox' || S.phase !== 'plan') return;
+  const side = S.side, list = S.sb[side], d = byId[cid];
+  const rows = side === 'A' ? [...Array(HALF)].map((_, i) => HALF + i) : [...Array(HALF)].map((_, i) => HALF - 1 - i);
+  const order = d.range > 1 ? rows.slice().reverse() : rows;
+  for (const r of order) for (const c of SB_COLS) if (!list.some(b => b.c === c && b.r === r)) { list.push({u: unit(cid, 1), c, r}); S.sel = null; draw(); return; }
+  toast((side === 'A' ? 'Your' : 'Their') + ' half of the floor is full.');
+}
+function sbTap(p) {
+  if (!p || p.zone !== 'board') { S.sel = null; draw(); return; }
+  const side = sbSideOf(p.r), here = S.sb[side].find(b => b.c === p.c && b.r === p.r);
+  if (!S.sel) { if (here) S.sel = {u: here.u}; else { S.side = side; } draw(); return; }
+  const from = S.sb.A.find(b => b.u === S.sel.u) || S.sb.B.find(b => b.u === S.sel.u);
+  if (!from || here === from) { S.sel = null; draw(); return; }
+  const fromSide = sbSideOf(from.r);
+  if (here) { here.c = from.c; here.r = from.r; if (side !== fromSide) { S.sb[side] = S.sb[side].filter(b => b !== here); S.sb[fromSide].push(here); } }
+  if (side !== fromSide) { S.sb[fromSide] = S.sb[fromSide].filter(b => b !== from); S.sb[side].push(from); }
+  from.c = p.c; from.r = p.r; S.board = S.sb.A; S.sel = null; draw();
+}
+function sbRemove() {
+  if (!S.sel) return; const u = S.sel.u;
+  for (const s of ['A', 'B']) S.sb[s] = S.sb[s].filter(b => b.u !== u);
+  S.board = S.sb.A; S.sel = null; draw();
+}
+function sbClear() { S.sb[S.side] = []; S.board = S.sb.A; S.sel = null; draw(); }
+function sbFight(keep) {
+  if (!S.sb.A.length || !S.sb.B.length) return toast(!S.sb.A.length ? 'Put at least one champion on your side first.' : 'Switch to Their side and give them at least one champion.');
+  S.save = keep || sbSave(); S.phase = 'fight'; S.sel = null;
+  const army = list => list.map(b => ({cid: b.u.cid, star: 1, c: b.c, r: b.r, items: []}));
+  const first = [...S.sb.A, ...S.sb.B].map(b => byId[b.u.cid]).find(d => d.realm && REALMS[d.realm]);
+  if (first) board.setArena(REALMS[first.realm].region);
+  battle = createBattle(army(S.sb.A), army(S.sb.B), S.seed);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
-  draw(); panBuild(); $('#fightGo').classList.add('show');
-  if (duel) banner(byId[vs.a].name + ' vs ' + byId[vs.b].name, 'Read their cards, then press Fight.');
-  else banner(teamName(vs.a) + ' vs ' + teamName(vs.b), 'Read their cards, then press Fight.');
+  S.startIn = 3.4; draw(); panBuild();
 }
-// Fight: the 3, 2, 1 starts only when you press it, so the cards can be read first (Will, Dec 13)
-function fightGo() { if (!S || !S.waiting) return; S.waiting = false; S.startIn = 3.4; $('#fightGo').classList.remove('show'); }
-// the team panel: two teams (homelands with creatures, and the philosophers), Mesopotamia against Persia to start
-function versusPanel() {
-  const ks = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k && playable(c)));
-  const opts = sel => MODES.map(m => [m, ks.filter(k => REALMS[k].region === m.id)]).filter(([, l]) => l.length)
-    .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(REALMS[k].name)}</option>`).join('')}</optgroup>`).join('')
-    + `<optgroup label="Others"><option value="philosophers" ${sel === 'philosophers' ? 'selected' : ''}>The philosophers</option></optgroup>`;
-  const last = S && S.proto === 'versus' && S.vs || {a: 'mesopotamia', b: 'persia'};
-  $('#vsA').innerHTML = opts(last.a); $('#vsB').innerHTML = opts(last.b);
-  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); $('#versus').classList.add('show');
-}
-// the one-on-one panel: every playable creature by region, then every philosopher
-function duelPanel() {
-  const opts = sel => MODES.map(m => [m, CREATURES.filter(c => playable(c) && REALMS[c.realm].region === m.id).sort((a, b) => a.name.localeCompare(b.name))]).filter(([, l]) => l.length)
-    .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)} · ${c.cost}◉</option>`).join('')}</optgroup>`).join('')
-    + `<optgroup label="Philosophers">${PHILOS.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`;
-  const last = S && S.proto === 'duel' && S.vs || {a: 'kraken', b: 'fafnir'};
-  $('#duA').innerHTML = opts(byId[last.a] ? last.a : null); $('#duB').innerHTML = opts(byId[last.b] ? last.b : null);
-  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); $('#duel').classList.add('show');
+function sbDraw() {
+  const plan = S.phase === 'plan', sel = S.sel && S.sel.u;
+  $('#mName').textContent = 'Sandbox'; document.body.classList.toggle('fighting', !plan);
+  $('#cnt').textContent = S.sb.A.length + ' v ' + S.sb.B.length; $('#bFight').disabled = !plan;
+  document.querySelectorAll('#sbTabs [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#bClear').textContent = 'Clear ' + (S.side === 'A' ? 'yours' : 'theirs');
+  const n = traitCounts(S.sb.A.map(b => b.u).filter(u => !byId[u.cid].philo));
+  const keys = Object.keys(n).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]);
+  $('#syn').innerHTML = keys.length ? keys.map(k => { const T = TRAITS[k], t = tierOf(k, n[k]); return `<button type="button" class="sy ${t ? 'on' : ''}" data-k="${k}" style="--c:${T.col}" title="${esc(T.txt.join(' · '))}"><b>${n[k]}</b>${esc(T.name)}<small>${T.th.join(' · ')}</small></button>`; }).join('') : '<span class="empty">Your side’s synergies show here.</span>';
+  $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
+  $('#selbar').hidden = !sel || !plan;
+  if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, 1, []), mine = S.sb.A.some(b => b.u === sel);
+    $('#selN').innerHTML = `${esc(d.name)} <small>${mine ? 'your side' : 'their side'} · HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>`;
+    $('#bSell').textContent = 'Remove'; $('#bInfo').hidden = !!d.philo; }
+  if (!plan) return board.highlight(() => '');
+  const fig = (b, side) => ({key: b.u.key, cid: b.u.cid, star: 1, side, zone: 'board', c: b.c, r: b.r});
+  board.sync([...S.sb.A.map(b => fig(b, 'A')), ...S.sb.B.map(b => fig(b, 'B'))]);
+  const from = sel && (S.sb.A.find(b => b.u === sel) || S.sb.B.find(b => b.u === sel));
+  board.highlight(t => t.zone !== 'board' ? '' : from && from.c === t.c && from.r === t.r ? 'sel' : (sel || sbSideOf(t.r) === S.side) ? 'ok' : '');
 }
 // ------------------------------------------------------------------ the prototype's side panels (Will, Dec 13)
 // left: a card for every champion (picture, health and power bars, its special and its own effects); right: the running battle stats
@@ -344,12 +374,12 @@ function statDraw() {
 }
 // a showcase fight ends once, with a result and a choice, instead of replaying on its own (Will, Dec 13)
 function protoOver() {
-  const w = battle.winner, vs = S.vs, names = S.proto === 'duel' ? [byId[vs.a].name, byId[vs.b].name] : [teamName(vs.a), teamName(vs.b)];
-  $('#overT').textContent = w === 'draw' ? 'A draw' : (w === 'A' ? names[0] : names[1]) + (S.proto === 'versus' && (w === 'A' ? vs.a : vs.b) === 'philosophers' ? ' win' : ' wins');
+  const w = battle.winner;
+  $('#overT').textContent = w === 'draw' ? 'A draw' : w === 'A' ? 'Your side wins' : 'Their side wins';
   const left = side => battle.units.filter(u => u.alive && u.side === side && !u.clone).length;
   $('#overP').textContent = w === 'draw' ? 'Nobody is left standing.' : (w === 'A' ? left('A') : left('B')) + ' still standing.';
   const top = battle.units.filter(u => !u.clone).sort((a, b) => (b.dealt || 0) - (a.dealt || 0))[0];
-  $('#overTip').textContent = top && top.dealt ? 'Most damage: ' + byId[top.cid].name + ', ' + Math.round(top.dealt) + '. Most blocked: ' + (b => byId[b.cid].name + ', ' + Math.round(b.blocked || 0))(battle.units.filter(u => !u.clone).sort((a, b) => (b.blocked || 0) - (a.blocked || 0))[0]) + '.' : ''; $('#bAgain').textContent = 'Fight again'; $('#over').classList.add('show');
+  $('#overTip').textContent = top && top.dealt ? 'Most damage: ' + byId[top.cid].name + ', ' + Math.round(top.dealt) + '. Most blocked: ' + (b => byId[b.cid].name + ', ' + Math.round(b.blocked || 0))(battle.units.filter(u => !u.clone).sort((a, b) => (b.blocked || 0) - (a.blocked || 0))[0]) + '.' : ''; $('#bAgain').textContent = 'Fight again'; $('#bOtherMode').textContent = 'Change the teams'; $('#over').classList.add('show');
 }
 function endFight() {
   const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;
@@ -425,7 +455,7 @@ function gameOver(place) {
   const champ = place > 1 && alive(S.lobby).length === 1 ? alive(S.lobby)[0] : null;
   $('#overP').textContent = (place === 1 ? 'You outlasted all seven keepers in ' + MODES.find(m => m.id === S.mode).name + ', at stage ' + roundOf(S.ri).label + '.' : 'You finish ' + PLACE(place) + ' of 8, at stage ' + roundOf(S.ri).label + '.')
     + (champ ? ' ' + champ.name + ', ' + champ.title + ': “' + pick(champ.lines.first) + '”' : '');
-  $('#overTip').textContent = tipLine(); $('#bAgain').textContent = 'Play again';
+  $('#overTip').textContent = tipLine(); $('#bAgain').textContent = 'Play again'; $('#bOtherMode').textContent = 'Another region';
   $('#over').classList.add('show'); if (place === 1) cue('victory');
 }
 
@@ -449,8 +479,10 @@ function scout(id) {
 // ------------------------------------------------------------------ drawing the panels
 function draw() {
   if (!S || S.phase !== 'fight') { statU = null; $('#ustat').classList.remove('show'); }
-  if (!S || !S.proto) { document.querySelectorAll('.fpan').forEach(p => p.classList.remove('show')); $('#fightGo').classList.remove('show'); }
+  if (!S || !S.proto) document.querySelectorAll('.fpan').forEach(p => p.classList.remove('show'));
+  document.body.classList.toggle('sandbox', !!(S && S.proto === 'sandbox'));
   if (!S) return;
+  if (S.proto === 'sandbox') return sbDraw();
   const mode = MODES.find(m => m.id === S.mode);
   $('#mName').textContent = mode.name;
   const RD = roundOf(S.ri); $('#rd').textContent = RD.label; $('#rk').textContent = RD.kind === 'pve' ? 'Wild' : RD.kind === 'carousel' ? 'Carousel' : S.phase === 'fight' && S.foe ? 'vs ' + S.foe.name.replace(/^The /, '') : 'Rival';
@@ -479,7 +511,7 @@ function draw() {
   $('#selbar').hidden = !sel || !plan;
   if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, sel.star, sel.items);
     $('#selN').innerHTML = `${esc(d.name)} ${'★'.repeat(sel.star)} <small>HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>${(sel.items || []).map(id => `<span class="si" title="${esc(itemName(id) + ': ' + itemStats(id))}">${itemIcon(id)}</span>`).join('')}`;
-    $('#bSell').textContent = 'Sell · ' + sellValue(sel); }
+    $('#bSell').textContent = 'Sell · ' + sellValue(sel); $('#bInfo').hidden = false; }
   // the floor
   if (plan) {
     board.sync([...S.bench.map((u, i) => u && {key: u.key, cid: u.cid, star: u.star, side: 'A', zone: 'bench', i}).filter(Boolean),
@@ -562,8 +594,8 @@ function toast(msg, ms = 2600) { const el = $('#toast'); el.textContent = msg; e
 function banner(t, p) { $('#banT').textContent = t; $('#banP').textContent = p; const b = $('#banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function nope(sel) { const el = typeof sel === 'string' ? $(sel) : sel; if (el) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); } }
 
-$('#bAgain').onclick = () => { $('#over').classList.remove('show'); if (S && S.proto) prototype(S.proto, S.vs); else start(S.mode); };
-$('#bOtherMode').onclick = () => { $('#over').classList.remove('show'); picker(); };
+$('#bAgain').onclick = () => { $('#over').classList.remove('show'); if (S && S.proto) { const k = S.save; sandbox(k); sbFight(k); } else start(S.mode); };
+$('#bOtherMode').onclick = () => { $('#over').classList.remove('show'); if (S && S.proto) sandbox(S.save); else picker(); };
 // The Bestiary has no "new version" prompt of its own, so a newer build used to wait until every Agora tab was closed.
 // On opening it now looks for one straight away and, before any fight starts, switches to it and reloads once.
 function freshBuild() {

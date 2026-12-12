@@ -23,7 +23,7 @@
     <span title="Gold">◉ <b id="gd">0</b></span>
     <span title="Level and floor">Lv <b id="lv">3</b> <small id="xp"></small></span>
   </div>
-  <div class="tb"><button type="button" id="bDuel" title="Prototype: one champion against another">1 v 1</button><button type="button" id="bVersus" title="Prototype: one homeland against another">Versus</button><button type="button" id="bCodex">Codex</button><a id="bGallery" href="gallery.html" title="Every creature, large and turning">Gallery</a><button type="button" id="bMusic" title="Music">♪</button><button type="button" id="bSpeed" title="Fight speed">1×</button></div>
+  <div class="tb"><button type="button" id="bSand" title="Prototype: set up any champions on both sides and watch them fight">Sandbox</button><button type="button" id="bCodex">Codex</button><a id="bGallery" href="gallery.html" title="Every creature, large and turning">Gallery</a><button type="button" id="bMusic" title="Music">♪</button><button type="button" id="bSpeed" title="Fight speed">1×</button></div>
 </header>
 <nav id="ladder" aria-label="The eight keepers"></nav>
 <div id="say" aria-live="polite"></div>
@@ -40,6 +40,8 @@
   <div id="acts">
     <button type="button" id="bRoll">New crowd · 2 <kbd>D</kbd></button>
     <button type="button" id="bXP">Level up · 4 <kbd>F</kbd></button>
+    <span id="sbTabs" role="group" aria-label="Side to fill"><button type="button" data-side="A">Your side</button><button type="button" data-side="B">Their side</button></span>
+    <button type="button" id="bClear">Clear</button>
     <button type="button" id="bLock" aria-pressed="false" title="Keep this crowd for next round">Lock</button>
     <span class="cnt">Floor <b id="cnt">0/3</b></span>
     <button type="button" id="bFight" class="pri">Fight <kbd>↵</kbd></button>
@@ -50,8 +52,7 @@
   <h1>The Bestiary</h1>
   <p class="lede">An Agora of monsters. Recruit creatures from one region’s myths, set them on the floor, and watch them fight. Two of the same kind or realm wake a synergy; three alike become one stronger creature.</p>
   <div id="modes"></div>
-  <button type="button" id="pDuel" class="proto">Prototype · One on one</button>
-  <button type="button" id="pVersus" class="proto">Prototype · Homeland vs homeland</button>
+  <button type="button" id="pSand" class="proto">Prototype · Sandbox battle</button>
   <a class="proto" href="gallery.html">Gallery · every creature, large and turning</a>
   <p id="pTip" class="tip"></p>
   <p class="fine"><a href="../">‹ Back to Agora</a></p>
@@ -61,19 +62,8 @@
 <div id="codex" class="modal"><div class="box pan wide"><button type="button" class="x" data-close>Close</button><h2>Codex</h2><div id="cxBody"></div></div></div>
 <div id="carousel" class="modal"><div class="box pan wide"><h2 id="cTitle">Carousel</h2><p id="cLede"></p><p id="cTaken" class="taken"></p><div id="cCards" class="ccards"></div></div></div>
 <div id="over" class="modal"><div class="box pan"><h2 id="overT"></h2><p id="overP"></p><p id="overTip" class="tip"></p><div class="row"><button type="button" id="bAgain" class="pri">Play again</button><button type="button" id="bOtherMode">Another region</button></div></div></div>
-<div id="versus" class="modal"><div class="box pan"><button type="button" class="x" data-close>Close</button><h2>Homeland vs homeland</h2>
-  <p class="lede">Pick two teams: a homeland’s creatures, or the philosophers. Fighters stand in front and ranged behind, and the fight starts when you press Fight.</p>
-  <div class="vsPick"><select id="vsA" aria-label="Your homeland"></select><b>vs</b><select id="vsB" aria-label="Their homeland"></select></div>
-  <div class="row"><button type="button" id="vsGo" class="pri">Fight</button></div>
-</div></div>
-<div id="duel" class="modal"><div class="box pan"><button type="button" class="x" data-close>Close</button><h2>One on one</h2>
-  <p class="lede">Pick any two champions, creature or philosopher. They face each other, and the fight starts when you press Fight.</p>
-  <div class="vsPick"><select id="duA" aria-label="Your champion"></select><b>vs</b><select id="duB" aria-label="Their champion"></select></div>
-  <div class="row"><button type="button" id="duGo" class="pri">Set them out</button></div>
-</div></div>
 <aside id="pcards" class="fpan" aria-label="Champions"><button type="button" class="ftab">Champions</button><div class="fbody"></div></aside>
 <aside id="pstats" class="fpan" aria-label="Battle stats"><button type="button" class="ftab">Battle stats</button><div class="fbody"></div></aside>
-<button type="button" id="fightGo" class="pri">Fight</button>
 <div id="banner"><div id="banT"></div><div id="banP"></div></div>
 <div id="toast" role="status"></div>
 <div id="ustat" class="pan" aria-live="off"></div>
