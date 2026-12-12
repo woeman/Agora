@@ -5,6 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {buildFigure} from './figures.js';
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS} from './sim.js';
 
@@ -93,7 +94,7 @@ export class Board {
     ring.rotation.x = Math.PI / 2; ring.position.y = .07; g.add(ring);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.36, .38, .05, 24), new THREE.MeshStandardMaterial({color: 0x1a1418, roughness: .6})); disc.position.y = .05; g.add(disc);
     const body = new THREE.Group(); body.position.y = .08; body.scale.setScalar(size); g.add(body);
-    body.add(placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    body.add(buildFigure(d) || placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
