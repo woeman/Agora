@@ -7,6 +7,8 @@ const uFT = {value: 0}, uVH = {value: 800};
 export function flameTick(dt, vh) { uFT.value += dt; if (vh) uVH.value = vh; }
 export function flameIt(id, root) {
   if (id === 'tiamat') { try { blueFlames(root); } catch (e) { console.warn('blue flames', e); } return; }
+  if (id === 'kraken') { try { boneFire(root, /^tentacle_/, WATER_F, 70, 18, .5, WATER_V, THREE.NormalBlending); } catch (e) { console.warn('kraken water', e); } return; }   // water streaming off his arms (Will, Dec 13)
+  if (id === 'bahamut') { try { boneFire(root, /^tailfin_02$/, FIRE_F, 30, 6, .8); } catch (e) { console.warn('tail fire', e); } return; }   // a little flame off the red tip of his tail (Will, Dec 13)
   const c = FLAME[id]; if (!c) return;
   root.traverse(o => {
     if (!o.isMesh) return; const m = o.material = o.material.clone();
@@ -123,27 +125,27 @@ const BLUE_F = `uniform float uFT; varying float vT, vK, vS;
     if (vK > .5) { c = vec3(.6, .85, 1.); a *= .6 + .4 * sin(uFT * 31. + vS * 90.); }
     a *= pow(1. - vT, 1.4) * smoothstep(0., .1, vT) * (vK > .5 ? 1. : .55);
     gl_FragColor = vec4(c * a, a); }`;
-function blueFlames(root) {
+function blueFlames(root) { tiamatEyes(root); boneFire(root, /^(fin_|tail_0[78])/, BLUE_F, 52, 10, .55); }
+function boneFire(root, re, frag, nF, nE, minW, vert = PV, blend = THREE.AdditiveBlending) {
   root.updateMatrixWorld(true); const v = new THREE.Vector3(), pool = [];
   root.traverse(o => {
     if (!o.isSkinnedMesh) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight, bs = o.skeleton.bones;
     for (let i = 0; i < P.count; i++) {
       let bi = SI.getX(i), w = SW.getX(i);
       for (let j = 1; j < 4; j++) if (SW.getComponent(i, j) > w) { w = SW.getComponent(i, j); bi = SI.getComponent(i, j); }
-      const b = bs[bi]; if (!b || w < .55 || !/^(fin_|tail_0[78])/.test(b.name)) continue;
+      const b = bs[bi]; if (!b || w < minW || !re.test(b.name)) continue;
       pool.push({b, p: v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone()});
     }
   });
-  tiamatEyes(root);
   if (!pool.length) return;
   const by = new Map(), add = (n, sp, sz, k) => { for (let i = 0; i < n; i++) { const s = pool[Math.floor(Math.random() * pool.length)]; if (!by.has(s.b)) by.set(s.b, []); by.get(s.b).push([s.p, sp(), sz(), k]); } };
-  add(52, () => .7 + Math.random() * .5, () => .05 + Math.random() * .05, 0);   // the flames
-  add(10, () => .25 + Math.random() * .2, () => .012, 1);                        // embers drifting higher
+  add(nF, () => .7 + Math.random() * .5, () => .05 + Math.random() * .05, 0);   // the flames
+  add(nE, () => .25 + Math.random() * .2, () => .012, 1);                        // embers drifting higher
   for (const [b, xs] of by) {
     const base = new Float32Array(xs.length * 3), seed = new Float32Array(xs.length * 4);
     xs.forEach(([p, sp, sz, k], i) => { const l = b.worldToLocal(p.clone()); base.set([l.x, l.y, l.z], i * 3); seed.set([Math.random(), sp, sz, k], i * 4); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3)); g.setAttribute('aBase', new THREE.BufferAttribute(base, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-    const pts = new THREE.Points(g, new THREE.ShaderMaterial({uniforms: {uFT, uVH}, vertexShader: PV, fragmentShader: BLUE_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({uniforms: {uFT, uVH}, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: blend}));
     pts.frustumCulled = false; pts.renderOrder = 3; b.add(pts);
   }
 }
@@ -168,3 +170,20 @@ function tiamatEyes(root) {
     }
   }
 }
+
+// The Kraken's water (Will, Dec 13: he couldn't see any): drops gather on his arms, slide a little and fall, speeding up as they go,
+// and thin sheets of water run slowly down the limbs. Normal blending with a bright core, so it reads on light and dark floors alike.
+const WATER_V = `uniform float uFT, uVH; attribute vec3 aBase; attribute vec4 aSeed; varying float vT, vK, vS;
+  void main(){ float k = aSeed.w, t = fract(uFT * aSeed.y + aSeed.x);
+    vec4 wp = modelMatrix * vec4(aBase, 1.); float sc = length(modelMatrix[0].xyz);
+    if (k < .5) wp.y -= sc * (t < .3 ? t * .05 : .015 + (t - .3) * (t - .3) * 2.4); else wp.y -= sc * t * .14;
+    vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv;
+    float sz = aSeed.z * sc * (k < .5 ? (t < .3 ? .7 + t : 1.) : 1.6);
+    gl_PointSize = clamp(sz * projectionMatrix[1][1] * uVH * .5 / max(.1, -mv.z), 2., 40.);
+    vT = t; vK = k; vS = aSeed.x; }`;
+const WATER_F = `varying float vT, vK, vS;
+  void main(){ vec2 q = gl_PointCoord - .5; if (vK > .5) q.x *= 2.2; else q.y *= .8; float d = length(q) * 2.; if (d > 1.) discard;
+    vec3 c = mix(vec3(.82, .9, .88), vec3(.2, .4, .42), smoothstep(.0, .8, d));   // sea water, not neon
+    c = mix(c, vec3(.96, .97, .96), step(.5, fract(vS * 13.7)) * .7 * (1. - d));   // half the drops catch the light white, like spray
+    float a = (1. - d * d) * smoothstep(0., .08, vT) * smoothstep(1., .85, vT) * (vK > .5 ? .35 : .9);
+    gl_FragColor = vec4(c, a); }`;

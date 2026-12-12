@@ -84,6 +84,21 @@ for v, (u, vv, z) in zip(ob.data.vertices, UVZ):
     if u > .8 or (u > .62 and z > .3):
         for g in list(v.groups): ob.vertex_groups[g.group].remove([v.index])
         groups['head'].add([v.index], 1., 'REPLACE')
+# Meshy splits the mesh along its texture seams into twin vertices at the same spot; smoothing gave twins different weights,
+# so the seams pulled apart into see-through cracks when his hind legs moved (Will, Dec 13). Every twin now shares one weight set.
+import collections
+twins = collections.defaultdict(list)
+for v in ob.data.vertices: twins[tuple(round(c, 5) for c in v.co)].append(v.index)
+names = [g.name for g in ob.vertex_groups]
+for idx in twins.values():
+    if len(idx) < 2: continue
+    acc = collections.defaultdict(float)
+    for i in idx:
+        for g in ob.data.vertices[i].groups: acc[g.group] += g.weight / len(idx)
+    for i in idx:
+        for g in list(ob.data.vertices[i].groups): ob.vertex_groups[g.group].remove([i])
+        for gi, w in acc.items():
+            if w > 1e-4: ob.vertex_groups[gi].add([i], w, 'REPLACE')
 FPS = 30; bpy.context.scene.render.fps = FPS
 pb = ao.pose.bones
 for b in pb: b.rotation_mode = 'QUATERNION'

@@ -61,12 +61,52 @@ def weigh(o, pool_of):
         for (d, k), w in zip(ds, ws): gs[k].add([v.index], w / s_, 'REPLACE')
 FISH = ['head_01', 'head_02', 'body_01', 'body_02', 'body_03', 'tailfin_01', 'tailfin_02']
 FINS = ['fin_L_01', 'fin_L_02', 'fin_R_01', 'fin_R_02']
-weigh(ob, lambda p: FINS if abs(p.x) > .27 and p.y < -.05 else FISH)
+# only the orange fin itself follows the fin bones; the blue scales beside it stay on the body (Will, Dec 13)
+import numpy as np
+img = next(n.image for m in ob.data.materials if m and m.use_nodes for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image)
+IW, IH = img.size; px = np.empty(IW * IH * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(IH, IW, 4)
+uvl = ob.data.uv_layers.active.data; FINV = set()
+for poly in ob.data.polygons:
+    for li in poly.loop_indices:
+        u, v = uvl[li].uv; r, g, b_, _ = px[min(IH - 1, max(0, int(v * IH))), min(IW - 1, max(0, int(u * IW)))]
+        if r > .35 and r - b_ > .18 and g > b_: FINV.add(ob.data.loops[li].vertex_index)
+weigh(ob, lambda p: ['tailfin_01', 'tailfin_02'] if p.y > .64 else FISH)   # the whole tail fin, its red tip and lower lobe too, rides the tail bones and never the body (Will, Dec 13)
+fin_idx = [v.index for v in ob.data.vertices if v.index in FINV and abs(v.co.x) > .2 and -.75 < v.co.y < .0 and v.co.z < -.15]
+print('FIN VERTS', len(fin_idx))
+gs = {g.name: g for g in ob.vertex_groups}
+for i in fin_idx:
+    co = ob.data.vertices[i].co; ds = sorted((segd(co, *bones[k]), k) for k in FINS)[:2]
+    for k in bones: gs[k].remove([i])
+    ws = [1 / (d + .03) ** 4 for d, _ in ds]; s_ = sum(ws)
+    for (d, k), w in zip(ds, ws): gs[k].add([i], w / s_, 'REPLACE')
 weigh(bull, lambda p: ['bull', 'bull_head'])
 for o in (ob, bull):
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode='WEIGHT_PAINT'); bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=4)
     bpy.ops.object.vertex_group_normalize_all(lock_active=False); bpy.ops.object.mode_set(mode='OBJECT')
+fset = set(fin_idx)   # after smoothing, strip any fin pull that crept onto the body scales
+for v in ob.data.vertices:
+    if v.index in fset: continue
+    gone = [g.group for g in v.groups if ob.vertex_groups[g.group].name in FINS]
+    if not gone: continue
+    for gi in gone: ob.vertex_groups[gi].remove([v.index])
+    tot = sum(g.weight for g in v.groups)
+    if tot > 1e-6:
+        for g in v.groups: g.weight /= tot
+    else: gs['head_01'].add([v.index], 1., 'REPLACE')
+import collections   # twin vertices on texture seams share one weight set, so the seams never open into cracks (Will, Dec 13)
+for o in (ob, bull):
+    tw = collections.defaultdict(list)
+    for v in o.data.vertices: tw[tuple(round(c, 5) for c in v.co)].append(v.index)
+    for idx in tw.values():
+        if len(idx) < 2: continue
+        acc = collections.defaultdict(float)
+        for i in idx:
+            for g in o.data.vertices[i].groups: acc[g.group] += g.weight / len(idx)
+        for i in idx:
+            for g in list(o.data.vertices[i].groups): o.vertex_groups[g.group].remove([i])
+            for gi, w in acc.items():
+                if w > 1e-4: o.vertex_groups[gi].add([i], w, 'REPLACE')
 FPS = 30; bpy.context.scene.render.fps = FPS
 pb = ao.pose.bones
 for b in pb: b.rotation_mode = 'QUATERNION'
@@ -95,7 +135,7 @@ def swim(q, w, amp, fin):   # a travelling wave down the body into the tail fin,
         q[f'fin_{side}_01'] = comb(wq(f'fin_{side}_01', Y, s * fin * math.sin(w)), wq(f'fin_{side}_01', X, .3 * fin * math.cos(w)))
         q[f'fin_{side}_02'] = wq(f'fin_{side}_02', Y, s * fin * .8 * math.sin(w - .8))
 def bullq(q, tilt=0, roll=0, nod=0, yaw=0):   # the bull rocks on his back: tilt back/forward, roll side to side, head nods and looks
-    q['bull'] = comb(wq('bull', X, tilt), wq('bull', Y, roll)); q['bull_head'] = comb(wq('bull_head', X, nod), wq('bull_head', Z, yaw))
+    q['bull'] = comb(wq('bull', X, tilt), wq('bull', Y, roll)); q['bull_head'] = comb(wq('bull_head', X, nod + .45), wq('bull_head', Z, yaw))   # nose down, looking ahead (Will, Dec 13)
 def idle(t):   # bobbing in the water, lazy swim wave, fins rowing; the bull shifts his weight, looks round and tosses his head
     w = 2 * math.pi * t; q = {'_lift': Vector((0, .05 * math.sin(w), 0))}
     q['root'] = comb(wq('root', X, .05 * math.sin(w + .5)), wq('root', Y, .04 * math.sin(2 * w)))
@@ -127,6 +167,39 @@ def sweep(side):   # the whole fish winds up, then whips round so the tail fin s
         for s, sd in ((1, 'L'), (-1, 'R')): q[f'fin_{sd}_01'] = wq(f'fin_{sd}_01', Y, s * .7 * abs(k)); q[f'fin_{sd}_02'] = wq(f'fin_{sd}_02', Y, s * .5 * abs(k))
         return q
     return f
+BODY = ['body_01', 'body_02', 'body_03', 'tailfin_01', 'tailfin_02']
+def whip(side):   # (Will, Dec 13) the whole fish whips round so the tail really strikes the foe in front; the bull hops off his back
+    def f(t):     # as the fish turns under him, keeping his eyes on the foe, and lands back on as the fish comes round again
+        if t < .28: yw, bend = -.45 * ease(t / .28), -.4 * ease(t / .28)
+        elif t < .48: u = ease((t - .28) / .2); yw, bend = -.45 + (math.pi + .45) * u, -.4 + 1.3 * math.sin(math.pi * u) + .25 * u
+        elif t < .62: yw, bend = math.pi, .25 + .45 * bump(t, .48, .62)                      # the tail fin slams through
+        else: u = ease((t - .62) / .38); yw, bend = math.pi * (1 - u), .25 * (1 - u) - .35 * math.sin(math.pi * u)
+        hop = bump(t, .3, .8)
+        q = {'_lift': Vector((0, .08 * bump(t, .25, .7), .12 * bump(t, .35, .65)))}
+        q['root'] = wq('root', Z, side * yw)
+        for i, n in enumerate(BODY): q[n] = wq(n, Z, side * .3 * bend * (.5 + .3 * i))           # the tail curls into the strike
+        q['head_01'] = wq('head_01', Z, -side * .15 * bend)
+        for s_, sd in ((1, 'L'), (-1, 'R')): q[f'fin_{sd}_01'] = wq(f'fin_{sd}_01', Y, s_ * .6 * hop); q[f'fin_{sd}_02'] = wq(f'fin_{sd}_02', Y, s_ * .4 * hop)
+        q['_hop'] = Vector((0, .32 * hop, 0))
+        bullq(q, -.25 * hop, .15 * math.sin(math.pi * hop) * side, .1 * hop)
+        q['bull'] = comb(wq('bull', Z, -side * yw * hop), q['bull'])                              # he hangs in the air facing the foe
+        return q
+    return f
+def spin(side):   # a full turn the other way round: the tail sweeps through the foe as it passes the front, the bull lurching with him
+    def f(t):
+        if t < .25: yw, bend = .4 * ease(t / .25), .3 * ease(t / .25)
+        elif t < .8: u = (t - .25) / .55; e = u * u * (3 - 2 * u); yw, bend = .4 - (2 * math.pi + .4) * e, .3 - 1.2 * math.sin(math.pi * u)
+        else: yw, bend = -2 * math.pi, -.9 * (1 - ease((t - .8) / .2)) * 0
+        sp = bump(t, .25, .8)
+        q = {'_lift': Vector((0, .1 * sp, .1 * bump(t, .4, .65)))}
+        q['root'] = comb(wq('root', Z, side * yw), wq('root', Y, side * .25 * sp))
+        for i, n in enumerate(BODY): q[n] = wq(n, Z, side * .3 * bend * (.5 + .3 * i))
+        q['head_01'] = wq('head_01', Z, -side * .15 * bend)
+        for s_, sd in ((1, 'L'), (-1, 'R')): q[f'fin_{sd}_01'] = wq(f'fin_{sd}_01', Y, s_ * .7 * sp); q[f'fin_{sd}_02'] = wq(f'fin_{sd}_02', Y, s_ * .5 * sp)
+        q['_hop'] = Vector((0, .05 * sp, 0))
+        bullq(q, -.35 * sp, -side * .6 * sp, .15 * sp, side * .4 * sp)                         # thrown outward, leaning hard into the turn
+        return q
+    return f
 def leap(t):   # his special: the fish braces and heaves, the bull springs high off his back, hangs (the jewel fires), and lands
     q = {}; brace = bump(t, 0, .25) + .6 * bump(t, .78, .95)
     q['_lift'] = Vector((0, -.08 * brace, 0)); q['root'] = wq('root', X, -.12 * brace)
@@ -149,7 +222,7 @@ def death(t):   # he rolls belly-up and sinks; the bull tumbles off
     k = ease(t); q = {'_lift': Vector((0, -.25 * k, 0)), '_hop': Vector((.5 * k, .3 * bump(t, 0, .6) - .2 * k, .1 * k))}
     q['root'] = wq('root', Y, 2.6 * k); bullq(q, .3 * k, 1.4 * k, .5 * k)
     return q
-for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 36), (sweep(1), 'attack', 30), (sweep(-1), 'attack2', 30), (sweep(0), 'attack3', 30),
+for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 36), (whip(1), 'attack', 36), (spin(-1), 'attack2', 40), (sweep(0), 'attack3', 30),
                     (leap, 'cast', 48), (taunt, 'taunt', 45), (hit, 'hit', 12), (death, 'death', 45)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
