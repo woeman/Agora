@@ -102,8 +102,8 @@ function titleGL(fade) {
     P[8] -= dx; P[9] -= dy; // w = −z_eye, so this adds dx·w to x and dy·w to y in clip space: a pure shift on screen
     gl.uniformMatrix4fv(U.uP, false, P); gl.uniformMatrix4fv(U.uV, false, V); gl.uniform3fv(U.uCam, eye);
     const yaw = (u.side ? -1 : 1) * (TS.tall ? .9 : 1.05) + Math.sin(R.t * .5 + u.ph) * .03;
-    const pr = beast ? 1.8 : 1.3; // a creature needs a broader podium
-    gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .76, .7], null, 2), M4.trs(0, 0, 0, yaw, 0, 0, pr, .15 / .122, pr), {spec: .5, dis: fade});
+    const pr = beast ? 2.3 : 1.3, ph = beast ? .04 : .15; // a creature stands on a broad, flat disc so big legs never hang off the edge (Will, Dec 13)
+    gl.uniform1f(U.uMode, 2.5); drawMesh(pedMesh([.8, .76, .7], null, 2), M4.trs(0, 0, 0, yaw, 0, 0, pr, ph / .122, pr), {spec: .5, dis: fade});
     if (beast) { out.push([TS.feet[0][0] + TS.figH * .12, TS.feet[0][1] - TS.figH * .62]); continue; }
     const fo = {spec: .24, dis: fade, glow: u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0, glowCol: [1, .82, .45], edge: hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255)};
     if (sk && !u.sk) u.sk = {clip: 'idle', loop: true, t0: R.t - (u.ph || 0) * 3, fade: -9, lastHit: -9, talkN: Math.floor((u.ph || 0) * 7), bowed: true}; // no bow here: the close framing clipped it

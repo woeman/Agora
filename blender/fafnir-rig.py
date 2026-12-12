@@ -7,6 +7,13 @@ A = sys.argv[sys.argv.index('--')+1:]; SRC, OUT_GLB, OUT_BLEND = A[0], A[1], A[2
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 ob = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]; ob.name = 'Fafnir'; ob.data.name = 'Fafnir'
+# Meshy baked a curl of smoke onto his mouth (Will, Dec 13): cut it away; animated smoke and embers replace it in the game
+import bmesh
+_bm = bmesh.new(); _bm.from_mesh(ob.data); _mw = ob.matrix_world
+_in = lambda v: (lambda p: -.33 < p.y < -.07 and .23 < p.z < .63 and (p.x < -.575 or (p.x < -.475 and p.z < .42)))(_mw @ v.co)   # the curl only, not the cheek frills beside it
+_cut = [f for f in _bm.faces if all(_in(v) for v in f.verts)]
+bmesh.ops.delete(_bm, geom=_cut, context='FACES'); bmesh.ops.delete(_bm, geom=[v for v in _bm.verts if not v.link_faces], context='VERTS')
+_bm.to_mesh(ob.data); _bm.free(); print('SMOKE_CUT', len(_cut))
 vw = [ob.matrix_world @ v.co for v in ob.data.vertices]
 # the body lies at an angle in the file: U points along it toward the head, V to the dragon's left, Z up
 U = Vector((-.7283, -.6853, 0)); V = Vector((.6853, -.7283, 0)); Z = Vector((0, 0, 1)); C = Vector((-.0258, .1369, 0))
@@ -69,6 +76,31 @@ bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.v
 bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
 bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=6)
 bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+# weightless marker bones on the head (Will, Dec 13: glowing eyes, a glowing throat, smoke and embers from his mouth):
+# the eyes are found from the texture (the bright yellow texels near the head), the mouth just back from the snout tip
+hh, ht = bones['head']; hd = (ht - hh).normalized()
+img = next((n.image for m in ob.data.materials for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image), None)
+eyes = []
+if img:
+    W_, H_ = img.size; px = img.pixels[:]; uvl = ob.data.uv_layers.active.data
+    for poly in ob.data.polygons:
+        for li in poly.loop_indices:
+            vi = ob.data.loops[li].vertex_index; p = ob.matrix_world @ ob.data.vertices[vi].co
+            if segd(p, hh, ht + hd * .1) > .2: continue
+            u, v = uvl[li].uv; i = (min(H_ - 1, int(v * H_)) * W_ + min(W_ - 1, int(u * W_))) * 4; r, g, b = px[i], px[i + 1], px[i + 2]
+            if r > .7 and r + g - 2 * b > .55 and (p - hh).dot(hd) > .25 * (ht - hh).length: eyes.append(p)   # his eyes are a pale gold, in the front of the head (the gold coins sit on his chest)
+print('EYE_TEXELS', len(eyes))
+near = [ob.matrix_world @ v.co for v in ob.data.vertices if segd(ob.matrix_world @ v.co, hh, ht + hd * .1) < .12]
+tip = max(near, key=lambda p: (p - hh).dot(hd)); mouth = tip - hd * .07 - Z * .03
+bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
+hb = arm.edit_bones['head']
+def marker(name, p): b = arm.edit_bones.new(name); b.head = p; b.tail = p + Z * .03; b.parent = hb
+marker('mouth', mouth); marker('throat', (bones['neck_04'][0] + bones['neck_04'][1]) / 2 - Z * .02)
+if eyes:   # the texture shows one eye clearly; the other mirrors it across the head
+    sd = hd.cross(Z).normalized(); a = sum(eyes, Vector()) / len(eyes); b = a - sd * 2 * (a - hh).dot(sd)
+    marker('eye_L', a); marker('eye_R', b); print('EYES', [round(c, 3) for c in a], [round(c, 3) for c in b])
+print('MOUTH', [round(c, 3) for c in mouth])
 bpy.ops.object.mode_set(mode='OBJECT')
 # ---------------------------------------------------------------- clips, baked frame by frame from world-axis turns
 FPS = 30; bpy.context.scene.render.fps = FPS
