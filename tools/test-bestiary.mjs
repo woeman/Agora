@@ -1,6 +1,8 @@
 // node tools/test-bestiary.mjs — checks the Bestiary's data and that fights run, finish and repeat exactly.
 import {CREATURES, KINDS, REALMS, ROLES, TRAITS, MODES, poolOf, shopPoolOf, dragonsOf, byId, realmsOf, placesOf} from '../bestiary/js/data.js';
 import {makeEggs, questsAfter, dragonSlot} from '../bestiary/js/dragons.js';
+import {COMPONENTS, COMP_IDS, ITEMS, itemKey, itemFx, itemStats, itemTxt, giveItem, isComp} from '../bestiary/js/items.js';
+import {createBattle} from '../bestiary/js/sim.js';
 import {runBattle, statsOf, traitCounts, tierOf, COLS, ROWS, HALF} from '../bestiary/js/sim.js';
 import {makePool, left, take, give, draw as drawCard, STAR_COPIES} from '../bestiary/js/pool.js';
 import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, placeArmy, flip, START_HP} from '../bestiary/js/lobby.js';
@@ -124,5 +126,21 @@ for (let k = 1; k <= COLS * HALF; k++) {
 }
 const fr = placeArmy([{cid: 'minotaur', star: 1}]); ok(byId.minotaur.range <= 1 ? fr[0].r === HALF - 1 : true, 'melee starts on the front row');
 ok(dragonsSeen > 0, 'rivals hatch and buy dragons (' + dragonsSeen + ')');
+// items: every pair of the eight components forges a named full item; forging, the three-item limit and the fight
+ok(COMP_IDS.length === 8, 'eight components');
+for (const a of COMP_IDS) for (const b of COMP_IDS) { const k = itemKey(a, b); ok(ITEMS[k] && ITEMS[k].n && itemTxt(k) && itemStats(k), 'full item ' + k); }
+ok(Object.keys(ITEMS).length === 36, '36 full items (' + Object.keys(ITEMS).length + ')');
+{ let g = giveItem([], 'sword'); ok(g.items.join() === 'sword' && !g.made, 'first component');
+  g = giveItem(g.items, 'bow'); ok(g.items.join() === 'bow+sword' && g.made === 'bow+sword', 'two components forge');
+  g = giveItem(g.items, 'rod'); g = giveItem(g.items, 'mail'); ok(g.items.length === 2 && g.made === 'mail+rod', 'second forge');
+  g = giveItem(g.items, 'tear'); ok(g.items.length === 3, 'third slot'); ok(giveItem(['sword+sword', 'rod+rod', 'mail+mail'], 'bow') === null, 'three full items is the limit');
+  ok(giveItem(g.items, 'glove').made === 'glove+tear', 'a component joins the lone one even with three items'); }
+{ const plain = createBattle([{cid: 'minotaur', star: 1, c: 3, r: 4}], [{cid: 'cyclops', star: 1, c: 3, r: 1}], 5).units[0];
+  const armed = createBattle([{cid: 'minotaur', star: 1, c: 3, r: 4, items: ['sword+sword', 'girdle+mail', 'tear']}], [{cid: 'cyclops', star: 1, c: 3, r: 1}], 5).units[0];
+  ok(armed.atk === Math.round(plain.atk * (1 + itemFx('sword+sword').atk)), 'items raise attack');
+  ok(armed.maxhp === plain.maxhp + 180 && armed.arm === plain.arm + 45 && armed.mana === 20, 'items raise health, armour and starting power');
+  const x = runBattle([{cid: 'medusa', star: 2, c: 2, r: 5, items: ['rod+rod', 'glove']}, {cid: 'minotaur', star: 1, c: 3, r: 4, items: ['cloak+mail']}], [{cid: 'cerberus', star: 2, c: 3, r: 1, items: ['bow+sword']}], 9);
+  const y = runBattle([{cid: 'medusa', star: 2, c: 2, r: 5, items: ['rod+rod', 'glove']}, {cid: 'minotaur', star: 1, c: 3, r: 4, items: ['cloak+mail']}], [{cid: 'cerberus', star: 2, c: 3, r: 1, items: ['bow+sword']}], 9);
+  ok(x.over && x.winner === y.winner && x.t === y.t, 'fights with items end and repeat exactly'); n += 2; }
 console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights, ' + lobbies + ' full lobbies)');
 process.exit(fail ? 1 : 0);

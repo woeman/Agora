@@ -9,10 +9,31 @@ import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, HALF} from './sim
 import {Board, BENCH} from './board.js';
 import {playFor, toggleMusic, musicOn, cue, resume} from './music.js';
 import {ANNOUNCER, TIPS} from './lines.js';
+import {COMPONENTS, ITEMS, isComp, itemName, itemArt, itemStats, itemTxt, giveItem, applyItems, randomComponent, randomItem} from './items.js';
 import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, flip} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const CARD_ART = id => 'art/' + id + '.png';
+// card art: the ChatGPT pictures cut out of their grey ground (tools/cutout-refs.py), as small WebPs
+const CARD_ART = id => 'art/' + id + '.webp';
+const ITEM_ART = a => '../art/items/' + a + '.jpg';
+// the picture of an item: one icon, or a full item's two components overlapping
+const itemIcon = id => { const a = itemArt(id); return `<span class="ii ${a.length > 1 ? 'full' : ''}">${a.map(x => `<img src="${ITEM_ART(x)}" alt="">`).join('')}</span>`; };
+// a creature's stats with its star and items, as the fight will start it (before synergies)
+function liveStats(cid, star, items) {
+  const s = statsOf(cid, star), u = {atk: s.atk, as: s.as, hp: s.hp, maxhp: s.hp, arm: s.arm, mana: 0, maxMana: s.mana, abMul: 1, dmgMul: 1, abTaken: 1, crit: 0, dodge: 0, leech: 0, splash: 0, regen: 0, shield: 0};
+  applyItems(u, items);
+  return {hp: u.maxhp, atk: u.atk, as: u.as, arm: u.arm, range: s.range, mana: s.mana, start: u.mana, crit: u.crit, dodge: u.dodge, shield: u.shield, ab: u.abMul};
+}
+const spd = x => x.toFixed(2).replace(/0$/, '');
+// the stat strip on a card: health, attack and range always; speed and armour where the card is wide enough
+const statStrip = (cid, star = 1, items) => { const s = liveStats(cid, star, items);
+  return `<span class="cs"><span><small>HP</small>${s.hp}</span><span><small>ATK</small>${s.atk}</span><span class="wx"><small>SPD</small>${spd(s.as)}</span><span class="wx"><small>ARM</small>${s.arm}</span><span><small>RNG</small>${s.range}</span></span>`; };
+// one card: art on its homeland's colour, cost, name, stats, trait chips
+const cardHtml = (d, cls, attrs) => `<button type="button" class="card ${cardCls(d)} ${cls || ''}" ${attrs || ''} style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
+      ${statStrip(d.id)}
+      <span class="ct">${chips(d)}</span>`;
 // a creature's trait chips: homeland, kind, role, and Dragonkin where it has it
 const chips = d => traitsOf(d).map(k => `<i style="--c:${TRAITS[k].col}">${esc(TRAITS[k].name)}</i>`).join('');
 const cardCls = d => 'c' + Math.min(5, d.cost) + (d.dragon ? ' dragon' : '');
@@ -27,7 +48,7 @@ function boot() {
   board.onTick = dt => tick(dt);
   $('#gl').addEventListener('pointerup', e => tap(board.pick(e.clientX, e.clientY)));
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = fight; $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
-  $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid);
+  $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
   $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
   $('#bProto').onclick = () => prototype(); $('#pProto').onclick = () => prototype(); $('#bPhilo').onclick = () => prototype('philo'); $('#pPhilo').onclick = () => prototype('philo'); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
@@ -56,7 +77,7 @@ const PROTO = ['girtablilu', 'mushussu', 'kusarikku', 'lamassu', 'humbaba', 'anz
 function prototype(kind = 'mirror') {
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  S = {mode: 'mideast', seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind};
+  S = {mode: 'mideast', seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, items: [], itemSel: -1};
   S.pool = makePool(poolOf('mideast')); S.eggs = makeEggs('mideast'); S.lobby = makeLobby('mideast', S.pool, seed); playFor('mideast'); board.setArena('mideast');
   // melee in the front row, the ranged three behind them
   const front = PROTO.filter(id => byId[id].range === 1), back = PROTO.filter(id => byId[id].range > 1);
@@ -77,10 +98,11 @@ function start(mode) {
   const ones = shopPoolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
   // seven AI rivals share the pool with you; each favours one realm and one kind
   S.lobby = makeLobby(mode, S.pool, seed);
-  rollShop(); draw(); banner('Stage 1 · Wild creatures', pick(ANNOUNCER.start) + ' Buy creatures, tap one and tap a square to place it. Three alike become stronger.');
+  S.items = [randomComponent(S.R)]; S.itemSel = -1; // one item to start, and one from every wild round
+  rollShop(); draw(); banner('Stage 1 · Wild creatures', pick(ANNOUNCER.start) + ' Buy creatures, tap one and tap a square to place it. Three alike become stronger. Tap an item, then a creature, to equip it.');
   const host = S.lobby.rivals[Math.floor(S.R() * 7)]; setTimeout(() => say(host, 'greeting'), 3400);
 }
-const unit = (cid, star) => ({key: KEY++, cid, star});
+const unit = (cid, star, items = []) => ({key: KEY++, cid, star, items});
 
 // ------------------------------------------------------------------ the shop
 function rollShop() {
@@ -112,6 +134,8 @@ function merge(cid) {
     const three = same.slice(0, 3), onBoard = S.board.find(b => three.includes(b.u));
     S.bench = S.bench.map(u => three.includes(u) ? null : u).slice(0, BENCH); while (S.bench.length < BENCH) S.bench.push(null);
     const up = unit(cid, star + 1);
+    // the three's items pass to the risen creature (components forge as they go); what does not fit goes back to the tray
+    for (const it of three.flatMap(u => u.items || [])) { const g = giveItem(up.items, it); if (g) up.items = g.items; else S.items.push(it); }
     if (onBoard) { S.board = S.board.filter(b => !three.includes(b.u)); S.board.push({u: up, c: onBoard.c, r: onBoard.r}); }
     else { S.board = S.board.filter(b => !three.includes(b.u)); S.bench[S.bench.indexOf(null)] = up; }
     toast(byId[cid].name + ' rises to ' + '★'.repeat(star + 1)); S.sel = null;
@@ -120,13 +144,15 @@ function merge(cid) {
 const sellValue = u => byId[u.cid].cost * (u.star === 1 ? 1 : u.star === 2 ? 3 : 9) - (u.star > 1 ? 1 : 0);
 function sellSel() {
   if (!S.sel || S.phase !== 'plan') return; const u = S.sel.u;
-  S.gold += sellValue(u); give(S.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost); S.bench = S.bench.map(x => x === u ? null : x); S.board = S.board.filter(b => b.u !== u); S.sel = null; draw();
+  S.gold += sellValue(u); give(S.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
+  if (u.items && u.items.length) { S.items.push(...u.items); toast(byId[u.cid].name + '’s items go back to your tray.'); } S.bench = S.bench.map(x => x === u ? null : x); S.board = S.board.filter(b => b.u !== u); S.sel = null; draw();
 }
 
 // ------------------------------------------------------------------ tapping the floor and bench
 function tap(p) {
   if (!S || S.phase !== 'plan' || !p) return;
   const here = p.zone === 'bench' ? S.bench[p.i] : (S.board.find(b => b.c === p.c && b.r === p.r) || {}).u;
+  if (S.itemSel >= 0) { if (here && (p.zone === 'bench' || p.r >= HALF)) equip(here); else { S.itemSel = -1; draw(); } return; }
   if (p.zone === 'board' && p.r < HALF) { S.sel = null; draw(); return; }
   if (!S.sel) { if (here) S.sel = {u: here}; draw(); return; }
   const u = S.sel.u; if (here === u) { S.sel = null; draw(); return; }
@@ -147,6 +173,28 @@ function tap(p) {
   S.sel = null; draw();
 }
 
+// ------------------------------------------------------------------ items: tap one in the tray, then tap a creature
+function pickItem(i) {
+  if (!S || !['plan', 'carousel'].includes(S.phase)) return;
+  S.itemSel = S.itemSel === i ? -1 : i; S.sel = null; draw();
+  if (S.itemSel >= 0) { const id = S.items[i]; toast(itemName(id) + ': ' + itemStats(id) + '. Tap a creature to give it.' + (isComp(id) ? ' Two components on one creature forge a full item.' : ''), 4200); }
+}
+function equip(u) {
+  const id = S.items[S.itemSel], g = giveItem(u.items, id), d = byId[u.cid];
+  if (!g) { toast(d.name + ' already holds three items.'); return; }
+  u.items = g.items; S.items.splice(S.itemSel, 1); S.itemSel = -1; S.sel = {u};
+  toast(g.made ? d.name + ' forges ' + itemName(g.made) + '! ' + itemTxt(g.made) : d.name + ' takes the ' + itemName(id) + '.', 3200);
+  draw();
+}
+function itemTray() {
+  const el = $('#items'); if (!el) return;
+  const any = S.items.length || all().some(u => u.items && u.items.length);
+  el.hidden = !any || S.proto;
+  el.innerHTML = '<span class="eh">Items</span>' + (S.items.length ? S.items.map((id, i) => `<button type="button" class="it ${i === S.itemSel ? 'on' : ''} ${isComp(id) ? '' : 'full'}" data-t="${i}" title="${esc(itemName(id) + ': ' + itemStats(id))}">${itemIcon(id)}</button>`).join('')
+    : '<span class="empty">Wild rounds drop items.</span>') + (S.itemSel >= 0 ? `<span class="ith"><b>${esc(itemName(S.items[S.itemSel]))}</b> ${esc(itemStats(S.items[S.itemSel]))}</span>` : '');
+  el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => pickItem(+b.dataset.t));
+}
+
 // ------------------------------------------------------------------ the rivals
 const rivalBy = id => S.lobby.rivals[id - 1];
 // this round's opponent: a rival keeper's board, or the wild creatures
@@ -154,7 +202,14 @@ function opponent() {
   const R = roundOf(S.ri);
   if (R.kind === 'pve') return {name: 'Wild creatures', army: wildArmy(S.lobby, S.ri)};
   S.pair = pairings(S.lobby, true); const r = rivalBy(S.pair.you);
-  return {name: r.name, rival: r, army: placeArmy(boardOf(r))};
+  return {name: r.name, rival: r, army: armRival(placeArmy(boardOf(r)), R.stage)};
+}
+
+// rival keepers forge items too: one full item for each stage past the first, up to four, given to their strongest
+function armRival(army, stage) {
+  const R = rng(S.seed + S.ri * 101), n = Math.min(4, stage - 1), order = army.slice().sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star);
+  for (let i = 0; i < n && order.length; i++) { const u = order[i % Math.min(order.length, 2)]; if ((u.items = u.items || []).length < 3) u.items.push(randomItem(R)); }
+  return army;
 }
 
 // ------------------------------------------------------------------ the fight
@@ -164,8 +219,8 @@ function fight() {
   // anything left over the floor limit goes back to the bench
   while (placesOf(S.board.map(b => b.u)) > S.lvl) { const b = S.board.pop(); const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = b.u; else { S.gold += sellValue(b.u); give(S.pool, b.u.cid, STAR_COPIES[b.u.star], byId[b.u.cid].cost); } }
   S.phase = 'fight'; S.sel = null;
-  const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r}));
-  S.foe = opponent(); toast('You face ' + S.foe.name, 1800);
+  const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r, items: b.u.items}));
+  S.itemSel = -1; S.foe = opponent(); toast('You face ' + S.foe.name, 1800);
   battle = createBattle(mine, S.foe.army, S.seed + S.ri);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   draw();
@@ -203,9 +258,10 @@ function endFight() {
   const line = (won ? (foe.rival ? foe.name + ' loses ' + dealt + ' health.' : 'The wild creatures scatter.') : 'You lose ' + hurt + ' health.') + ' +' + income + ' gold.'
     + (fell ? ' ' + (fell > 1 ? fell + ' keepers fall. ' : gone[0].name + ' falls. ') + pick(ANNOUNCER.out) : alive(L).length === 1 ? ' ' + pick(ANNOUNCER.final) : foe.rival ? '' : ' ' + pick(ANNOUNCER.close));
   S.gold += income; gainXP(2); rivalsEndRound(L, S.pool, R.stage, results);
+  let drop = ''; if (R.kind === 'pve') { const it = randomComponent(S.R); S.items.push(it); drop = ' The wild creatures leave behind ' + (/^[AEIOU]/.test(COMPONENTS[it].n) ? 'an ' : 'a ') + COMPONENTS[it].n + '.'; }
   const hatch = questsAfter(S.eggs, {rival: !!foe.rival, won, lost: B.winner === 'B', counts, hp: S.hp, flawless, gold: S.gold, units: all(), floor: S.board.map(b => b.u)});
   const born = hatch.length ? ' ' + hatch.map(id => named(byId[id]) + (byId[id].epithet ? ',' : '')).join(' and ') + (hatch.length > 1 ? ' hatch' : ' hatches') + '! ' + (S.lvl >= DRAGON_LVL ? 'Watch your shop for ' + (hatch.length > 1 ? 'them.' : 'it.') : 'From level ' + DRAGON_LVL + ' ' + (hatch.length > 1 ? 'they' : 'it') + ' can show in your shop.') : '';
-  next(head, line + born);
+  next(head, line + drop + born);
   if (hatch.length) { setTimeout(() => dragonSays(hatch[0]), 1200); cue('dragon-quest', true); } // after any keeper's line
 }
 // a hatched dragon speaks its line (Grok's), in the same bubble the keepers use
@@ -228,10 +284,7 @@ function carousel(head, line) {
   $('#cTitle').textContent = 'Carousel · ' + R.label;
   $('#cLede').textContent = head + '. ' + line + ' ' + pick(ANNOUNCER.carousel) + ' The lowest health picks first' + (me ? '; ' + me + (me > 1 ? ' keepers have' : ' keeper has') + ' already chosen.' : ', and that is you.') + ' Choose one creature to keep, free.';
   $('#cTaken').innerHTML = took.length ? took.map(t => `<span>${esc(byId[t.cid].name)} <small>to ${esc(t.by)}</small></span>`).join('') : '';
-  $('#cCards').innerHTML = offer.map((cid, i) => { const d = byId[cid]; return `<button type="button" class="card ${cardCls(d)}" data-c="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" loading="lazy" onerror="this.remove()"></span>
-      <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
-      <span class="ct">${chips(d)}</span></button>`; }).join('');
+  $('#cCards').innerHTML = offer.map((cid, i) => cardHtml(byId[cid], '', `data-c="${i}"`) + '</button>').join('');
   $('#cCards').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
     const cid = offer.splice(+b.dataset.c, 1)[0]; $('#carousel').classList.remove('show'); resume();
     const slot = S.bench.indexOf(null), copies = all().filter(u => u.cid === cid && u.star === 1).length;
@@ -283,7 +336,7 @@ function draw() {
   ladder(); $('#hp').textContent = Math.max(0, S.hp); $('#gd').textContent = S.gold;
   $('#lv').textContent = S.lvl; $('#xp').textContent = S.lvl >= MAXLVL ? 'max' : S.xp + '/' + XPNEED[S.lvl];
   $('#cnt').textContent = placesOf(S.board.map(b => b.u)) + '/' + S.lvl;
-  eggRow();
+  eggRow(); itemTray();
   const plan = S.phase === 'plan';
   document.body.classList.toggle('fighting', !plan);
   $('#bRoll').disabled = !plan || S.gold < 2; $('#bXP').disabled = !plan || S.gold < 4 || S.lvl >= MAXLVL; $('#bFight').disabled = !plan;
@@ -292,11 +345,7 @@ function draw() {
   $('#cards').innerHTML = S.shop.map((cid, i) => {
     if (!cid) return `<div class="card gone">Bought</div>`;
     const d = byId[cid], have = all().filter(u => u.cid === cid).length;
-    return `<button type="button" class="card ${cardCls(d)} ${S.gold < d.cost ? 'poor' : ''}" data-i="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" loading="lazy" onerror="this.remove()"></span>
-      <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
-      <span class="ct">${chips(d)}</span>
-      ${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
+    return cardHtml(d, S.gold < d.cost ? 'poor' : '', `data-i="${i}"`) + `${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
   }).join('');
   $('#cards').querySelectorAll('.card[data-i]').forEach(b => { b.onclick = () => buy(+b.dataset.i); b.oncontextmenu = e => { e.preventDefault(); folio(S.shop[+b.dataset.i]); }; });
   // synergies
@@ -307,7 +356,9 @@ function draw() {
   // selection
   const sel = S.sel && S.sel.u;
   $('#selbar').hidden = !sel || !plan;
-  if (sel) { const d = byId[sel.cid]; $('#selN').textContent = d.name + ' ' + '★'.repeat(sel.star); $('#bSell').textContent = 'Sell · ' + sellValue(sel); }
+  if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, sel.star, sel.items);
+    $('#selN').innerHTML = `${esc(d.name)} ${'★'.repeat(sel.star)} <small>HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>${(sel.items || []).map(id => `<span class="si" title="${esc(itemName(id) + ': ' + itemStats(id))}">${itemIcon(id)}</span>`).join('')}`;
+    $('#bSell').textContent = 'Sell · ' + sellValue(sel); }
   // the floor
   if (plan) {
     board.sync([...S.bench.map((u, i) => u && {key: u.key, cid: u.cid, star: u.star, side: 'A', zone: 'bench', i}).filter(Boolean),
@@ -338,15 +389,21 @@ function dragonLore(d) {
 }
 
 // ------------------------------------------------------------------ folio, codex, traits
-function folio(cid) {
-  const d = byId[cid], st = statsOf(cid, 1), mstate = board.hasModel(cid);
-  $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" onerror="this.remove()"></div>
+function folio(cid, u) {
+  const d = byId[cid], star = u ? u.star : 1, items = u ? u.items || [] : [], st = liveStats(cid, star, items), mstate = board.hasModel(cid);
+  const by = k => [1, 2, 3].map(n => statsOf(cid, n)[k]).join(' / ');
+  $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]};--rc:${REALMS[d.realm].col}"><img src="${CARD_ART(cid)}" alt="" onerror="this.remove()"></div>
     <div class="ftxt"><h2>${esc(d.name)}</h2>
     <p class="tr">${chips(d)} <span class="cost c${Math.min(5, d.cost)}">${d.cost}</span></p>
     ${d.dragon ? dragonLore(d) : `<p class="myth">${esc(d.myth)}</p>`}
     <h3>${esc(d.ab.name)}</h3><p>${esc(d.ab.txt.replace('{p}', d.ab.p).replace('{n}', d.ab.n || ''))}</p>
     ${S && S.pool ? `<p class="stats">Copies left in the pool: ${left(S.pool, cid)} of ${COPIES[d.cost]}</p>` : ''}
-    <p class="stats">Health ${st.hp} · Attack ${st.atk} · Range ${st.range}${st.arm ? ' · Armour ' + st.arm : ''}</p>
+    <h3>Stats${u ? ' · ' + '★'.repeat(star) + (items.length ? ', with items' : '') : ''}</h3>
+    <div class="fst"><span><small>Health</small>${st.hp}</span><span><small>Attack</small>${st.atk}</span><span><small>Attack speed</small>${spd(st.as)}/s</span>
+      <span><small>Armour</small>${st.arm}</span><span><small>Range</small>${st.range}${st.range === 1 ? ' (melee)' : ''}</span><span><small>Power</small>${st.start ? st.start + ' of ' : ''}${st.mana}</span>
+      ${st.crit ? `<span><small>Crit</small>${Math.round(st.crit * 100)}%</span>` : ''}${st.dodge ? `<span><small>Dodge</small>${Math.round(st.dodge * 100)}%</span>` : ''}${st.shield ? `<span><small>Shield</small>${st.shield}</span>` : ''}</div>
+    ${u ? '' : `<p class="stats">By star (★ / ★★ / ★★★): health ${by('hp')} · attack ${by('atk')}</p>`}
+    ${items.length ? `<h3>Items</h3>${items.map(id => `<p class="fit">${itemIcon(id)} <span><b>${esc(itemName(id))}</b> ${esc(itemStats(id))}${isComp(id) ? '' : '<br><i>' + esc(itemTxt(id)) + '</i>'}</span></p>`).join('')}` : ''}
     <p><a class="vel" href="${vellumLink(d)}" target="_blank" rel="noopener">Read the myth in Vellum ›</a></p>
     <p class="mdl">3D model: ${mstate === 'ok' ? 'loaded from models/' + d.id + '.glb' : 'placeholder (add models/' + d.id + '.glb)'}</p></div>`;
   $('#folio').classList.add('show');
@@ -359,7 +416,7 @@ function codex() {
     <p class="cxr" style="--c:${DRAGONKIN.col}"><b>Dragonkin</b> (${DRAGONKIN.th.join(', ')}): ${esc(DRAGONKIN.txt.join('; '))}</p>
     <h3>Dragons</h3><p>Dragons cost 6 to 10, take two places on the floor, count as 3 toward their homeland, and only one can take the floor at a time. Finish a dragon's quest to hatch it; from level ${DRAGON_LVL} it can then show in your shop.</p>
     ${dragonsOf(mode).map(d => `<p class="cxr" style="--c:${REALMS[d.realm].col}"><b>${esc(named(d))}</b> (${esc(REALMS[d.realm].name)}, ${d.cost} gold): ${esc(questLine(d))}${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? ' · hatched' : ''}</p>`).join('')}
-    <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc ${cardCls(d)}" data-c="${d.id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
+    <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc ${cardCls(d)}" data-c="${d.id}" style="--rc:${REALMS[d.realm].col}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
   $('#cxBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => folio(b.dataset.c));
   $('#codex').classList.add('show'); cue('book');
 }

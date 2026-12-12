@@ -5,6 +5,7 @@
 // All chance draws come from the battle's own seeded stream, so the same seed gives the same fight.
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, traitsOf} from './data.js';
+import {applyItems} from './items.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -29,12 +30,14 @@ export function statsOf(cid, star) {
 let UID = 1;
 function makeUnit(spec, side) {
   const d = byId[spec.cid], s = statsOf(spec.cid, spec.star);
-  return {uid: UID++, cid: spec.cid, side, star: spec.star, c: spec.c, r: spec.r, d,
+  const u = {uid: UID++, cid: spec.cid, side, star: spec.star, c: spec.c, r: spec.r, d,
     hp: s.hp, maxhp: s.hp, atk: s.atk, as: s.as, arm: s.arm, range: s.range, maxMana: s.mana, mana: 0,
     cd: .3 + (spec.c % 3) * .08, moveCd: 0, stun: 0, shield: 0, dodge: 0, steal: 0, venom: 0, revive: d.revive || 0, revived: false,
     atkMul: 1, asMul: 1, dmgMul: 1, buffs: [], poison: [], taunt: null, tauntT: 0, miss: 0, missT: 0, weak: 0, weakT: 0,
     heads: d.ab.n || 0, raged: false, alive: true, target: null,
     crit: 0, leech: 0, splash: 0, abMul: 1, abTaken: 1, manaMul: 1, stunMul: 1, trap: 0, regen: 0};
+  applyItems(u, spec.items); // items (items.js) before synergies, so synergies add to them
+  return u;
 }
 
 export function createBattle(aSpecs, bSpecs, seed = 1) {
@@ -63,25 +66,25 @@ function applySynergies(B, side) {
     switch (k) {
       case 'beast': members.forEach(u => u.steal = [0, .15, .25, .4][t]); break;
       case 'serpent': members.forEach(u => u.venom = [0, 20, 35, 60][t]); break;
-      case 'winged': members.forEach(u => { u.dodge = [0, .15, .25, .4][t]; u.flyIn = t >= 2; }); break;
+      case 'winged': members.forEach(u => { u.dodge += [0, .15, .25, .4][t]; u.flyIn = t >= 2; }); break;
       case 'guardian': members.forEach(u => u.arm += [0, 20, 45, 80][t]); if (t >= 2) S.guardAura = 15; break;
-      case 'trickster': members.forEach(u => u.mana = Math.round(u.maxMana * [0, .35, .65, 1][t])); break;
+      case 'trickster': members.forEach(u => u.mana = Math.max(u.mana, Math.round(u.maxMana * [0, .35, .65, 1][t]))); break;
       case 'deathless': members.forEach(u => u.revive = Math.max(u.revive, [0, .25, .4, .6][t])); break;
       case 'olympus': mine.forEach(u => u.dmgMul *= [1, 1.1, 1.2, 1.35, 1.55][t]); break;
       case 'norse': other.forEach(u => u.asMul *= [1, .9, .8, .65][t]); break;
-      case 'wild': members.forEach(u => { u.arm += [0, 25, 50][t]; u.regen = [0, .02, .04][t]; }); break;
+      case 'wild': members.forEach(u => { u.arm += [0, 25, 50][t]; u.regen += [0, .02, .04][t]; }); break;
       // roles
       case 'bulwark': members.forEach(u => { u.maxhp = Math.round(u.maxhp * [1, 1.2, 1.4, 1.7][t]); u.hp = u.maxhp; }); break;
       case 'juggernaut': members.forEach(u => { u.arm += [0, 15, 30, 50][t]; u.stunMul = [1, 1.3, 1.6, 2][t]; }); break;
       case 'brawler': members.forEach(u => u.atkMul *= [1, 1.15, 1.3, 1.5][t]); break;
-      case 'assassin': members.forEach(u => u.crit = [0, .15, .3, .45][t]); break;
-      case 'devourer': members.forEach(u => u.leech = [0, .1, .2, .35][t]); break;
-      case 'hunter': members.forEach(u => u.splash = [0, .35, .7][t]); break;
+      case 'assassin': members.forEach(u => u.crit += [0, .15, .3, .45][t]); break;
+      case 'devourer': members.forEach(u => u.leech += [0, .1, .2, .35][t]); break;
+      case 'hunter': members.forEach(u => u.splash += [0, .35, .7][t]); break;
       case 'sorcerer': members.forEach(u => u.abMul *= [1, 1.2, 1.45, 1.8][t]); break;
       case 'hexer': other.forEach(u => u.manaMul *= [1, .85, .7, .55][t]); break;
       case 'trapper': members.forEach(u => u.trap = [0, .6, 1.2][t]); break;
       case 'mystic': S.healMul = [1, 1.25, 1.5, 1.9][t]; break;
-      case 'dragonkin': members.forEach(u => u.abTaken = [1, .85, .7][t]); break;
+      case 'dragonkin': members.forEach(u => u.abTaken *= [1, .85, .7][t]); break;
       case 'nile': S.weigh = t; break;
       case 'west': S.story = [0, 10, 20, 30, 45][t]; break;
       case 'central': members.forEach(u => { const m = [1, 1.2, 1.45, 1.8][t]; u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; }); break;
