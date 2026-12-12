@@ -16,6 +16,9 @@ CHAINS = {
  'hangL': [(345,480),(275,560),(215,640),(250,700)], 'hangR': [(455,480),(525,560),(560,640),(575,710)],
  'hangCL': [(385,470),(340,560),(305,650),(320,730)], 'hangCR': [(415,470),(450,560),(470,650),(450,730)],
 }
+# clear names for tweaking in Blender: tentacle_1_01 is the first bone of tentacle 1, counting out from the body.
+# The bones get these names when they are made, before any clip is baked (renaming afterwards left the clips on the old names).
+NAMES = {'armUL': 1, 'armUR': 2, 'armML': 3, 'armMR': 4, 'hangL': 5, 'hangR': 6, 'hangCL': 7, 'hangCR': 8}
 arm = bpy.data.armatures.new('KrakenRig'); ao = bpy.data.objects.new('KrakenRig', arm); bpy.context.scene.collection.objects.link(ao)
 bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
 def bone(name, h, t, parent=None):
@@ -28,7 +31,7 @@ body = bone('body', Vector((x1, 0, z1)), Vector((x2, 0, z2)), root)
 head = bone('head', Vector((x2, 0, z2)), Vector((x3, 0, z3)), body)
 for n, pts in CHAINS.items():
     w = [Vector((P(*p)[0], depth(*P(*p)), P(*p)[1])) for p in pts]; par = body
-    for i in range(len(w) - 1): par = bone(f'{n}{i}', w[i], w[i+1], par)
+    for i in range(len(w) - 1): par = bone(f'tentacle_{NAMES[n]}_{i + 1:02d}', w[i], w[i+1], par)
 bpy.ops.object.mode_set(mode='OBJECT')
 ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
@@ -68,7 +71,7 @@ FPS = 30; bpy.context.scene.render.fps = FPS
 pb = ao.pose.bones
 for b in pb: b.rotation_mode = 'QUATERNION'
 rest = {b.name: b.bone.matrix_local.to_3x3() for b in pb}
-def chain(n): return [b for b in pb if b.name.startswith(n) and b.name[len(n):].isdigit()]
+def chain(n): p = f'tentacle_{NAMES[n]}_'; return sorted((b for b in pb if b.name.startswith(p)), key=lambda b: b.name)
 def wq(b, axis, ang):  # a turn about a world axis, written in the bone's own frame (parents in a chain turn about the same axis)
     m = rest[b.name]; return (m.inverted() @ Quaternion(axis, ang).to_matrix() @ m).to_quaternion()
 def lash_axis(n):  # turns the chain's tip toward the viewer (the creature's front, -Y)
@@ -141,11 +144,6 @@ def walk(t):  # an octopus crawl: each tentacle in turn reaches forward, plants 
 for fn, name, n, loop in [(walk, 'walk', 30, True), (idle, 'idle', 90, True), (attack, 'attack', 21, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
     pose(fn, name, n, loop)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
-# clear names for tweaking in Blender: tentacle_1_01 is the first bone of tentacle 1, counting out from the body
-NAMES = {'armUL': 1, 'armUR': 2, 'armML': 3, 'armMR': 4, 'hangL': 5, 'hangR': 6, 'hangCL': 7, 'hangCR': 8}
-for b in list(arm.bones):
-    for n, k in NAMES.items():
-        if b.name.startswith(n) and b.name[len(n):].isdigit(): b.name = f'tentacle_{k}_{int(b.name[len(n):]) + 1:02d}'
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
 bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
     export_force_sampling=True, export_image_format='AUTO', export_skins=True, export_apply=False)
