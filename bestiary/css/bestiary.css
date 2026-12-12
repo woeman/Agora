@@ -188,3 +188,4 @@ a.proto{text-align:center;text-decoration:none}
 .vsPick b{font:900 16px 'Cinzel',serif;color:var(--gold)}
 .vsPick select{flex:1;min-width:130px;max-width:220px;background:#120e16;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px;font:600 13px 'Cinzel',serif;min-height:40px}
 @media (max-width:420px){.tb a{padding:5px 7px}}
+#picker{background:rgba(5,4,8,.38);backdrop-filter:none} /* the podium champions show through */
