@@ -98,30 +98,44 @@ def comb(*qs):
     for q in qs: r = r @ q
     return r
 Y = Vector((0, 1, 0)); X = Vector((1, 0, 0)); Z = Vector((0, 0, 1))
-def idle(t):
-    w = 2 * math.pi * t; q = {}
-    q['body'] = comb(wq(pb['body'], Y, .025 * math.sin(w)), wq(pb['body'], X, .015 * math.sin(2 * w)))
-    q['head'] = wq(pb['head'], Y, -.02 * math.sin(w + .8))
+MULT = [1, 2, 1, 3, 2, 1, 3, 2]
+def twitch(t, at, wd=.025):   # a sudden jerk once a loop, at its own moment (creepy, Will)
+    d = (t - at) % 1; d = min(d, 1 - d); return math.exp(-(d / wd) ** 2)   # each tentacle flails to its own beat (whole numbers, so the loop still joins up)
+def idle(t):   # cranked up (Will): every tentacle flails, curls and uncurls on its own rhythm, the head flops side to side
+    w = 2 * math.pi * t; q = {'_lift': Vector((0, .03 * math.sin(2 * w), 0))}
+    q['body'] = comb(wq(pb['body'], Y, .07 * math.sin(w) + .14 * twitch(t, .63, .02)), wq(pb['body'], X, .05 * math.sin(2 * w) - .08 * twitch(t, .64, .03)))
+    q['head'] = comb(wq(pb['head'], Y, -.24 * math.sin(w - .9) - .06 * math.sin(3 * w)), wq(pb['head'], X, .09 * math.sin(2 * w - .5)))
     for k, n in enumerate(FREE):
+        m = MULT[k]
         for i, b in enumerate(chain(n)):
-            a = .28 * RAMP[i] * math.sin(w + k * 1.7 - i * .7); l = .16 * RAMP[i] * math.sin(2 * w + k)  # Will wants plenty of tentacle movement
-            q[b.name] = comb(wq(b, Y, side(n) * a), wq(b, lash_axis(n), l))
+            a = .55 * RAMP[i] * math.sin(m * w + k * 1.7 - i * .9); l = .38 * RAMP[i] * math.sin((m + 1) * w + k - i * .6)
+            j = .7 * twitch(t, .13 + k * .21) * (i >= 2)   # the tips twitch, each at its own moment
+            q[b.name] = comb(wq(b, Y, side(n) * (a + j)), wq(b, lash_axis(n), l - .6 * j))
     for k, n in enumerate(HANG):
+        m = MULT[4 + k]
         for i, b in enumerate(chain(n)):
-            q[b.name] = comb(wq(b, Y, side(n) * .08 * math.sin(w + k * 2.1 - i * .6)), wq(b, lash_axis(n), .06 * math.sin(2 * w + k - i * .5)))
+            r = (.5, .8, 1, 1)[i]
+            q[b.name] = comb(wq(b, Y, side(n) * .26 * r * math.sin(m * w + k * 2.1 - i * .8)), wq(b, lash_axis(n), .2 * r * math.sin((m + 1) * w + k - i * .5)))
     return q
-def attack(t):  # coil back, then the upper arms whip forward and recover
-    k = -.35 * ease(t / .3) if t < .3 else (-.35 + 1.35 * ease((t - .3) / .2) if t < .5 else 1 - ease((t - .5) / .5)); q = {}
-    q['body'] = wq(pb['body'], X, .1 * k)
+def attack(t):  # wind-up: the arms coil back and the body rears; then a vicious whip past the mark, a recoil and a settle
+    if t < .38: k = -.8 * ease(t / .38)
+    elif t < .5: k = -.8 + 2.5 * ease((t - .38) / .12)
+    elif t < .62: k = 1.7 - .7 * ease((t - .5) / .12)
+    else: k = 1 - ease((t - .62) / .38)
+    q = {'body': wq(pb['body'], X, .2 * k), 'head': comb(wq(pb['head'], X, .3 * k), wq(pb['head'], Y, .18 * math.sin(k * 3))), '_lift': Vector((0, -.05 * max(0, -k), 0))}   # hunch low and coil before the strike
     for n in FREE:
-        g = 1 if n in ('armUL', 'armUR') else .55
-        for i, b in enumerate(chain(n)): q[b.name] = comb(wq(b, lash_axis(n), g * k * .55 * RAMP[i]), wq(b, Y, side(n) * -.15 * k * RAMP[i]))
+        g = 1 if n in ('armUL', 'armUR') else .7
+        for i, b in enumerate(chain(n)): q[b.name] = comb(wq(b, lash_axis(n), g * k * .8 * RAMP[i]), wq(b, Y, side(n) * -.3 * k * RAMP[i]))
+    for n in HANG:
+        for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .15 * k * (.5, .8, 1, 1)[i])
     return q
 def hit(t):
-    k = ease(t / .25) if t < .25 else 1 - ease((t - .25) / .75); q = {}
-    q['body'] = wq(pb['body'], X, -.12 * k)
+    k = ease(t / .2) if t < .2 else 1 - ease((t - .2) / .8); q = {}
+    q['body'] = wq(pb['body'], X, -.2 * k); q['head'] = comb(wq(pb['head'], X, -.3 * k), wq(pb['head'], Y, .25 * k))
     for n in FREE:
-        for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .3 * k * RAMP[i])
+        for i, b in enumerate(chain(n)): q[b.name] = comb(wq(b, Y, side(n) * .55 * k * RAMP[i]), wq(b, lash_axis(n), -.3 * k * RAMP[i]))
+    for n in HANG:
+        for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .2 * k)
     return q
 def death(t):  # the arms curl in and droop, the body slumps
     k = ease(t); q = {'body': wq(pb['body'], X, .25 * k), 'head': wq(pb['head'], X, .2 * k), '_lift': Vector((0, -.08 * k, 0))}
@@ -130,18 +144,19 @@ def death(t):  # the arms curl in and droop, the body slumps
     for n in HANG:
         for i, b in enumerate(chain(n)): q[b.name] = wq(b, Y, side(n) * .12 * k)
     return q
-def walk(t):  # an octopus crawl: each tentacle in turn reaches forward, plants and pushes back, the wave rolling round the body
-    w = 2 * math.pi * t; q = {'body': comb(wq(pb['body'], X, .06 + .03 * math.sin(2 * w)), wq(pb['body'], Y, .03 * math.sin(w))),
-                              'head': wq(pb['head'], X, -.03 * math.sin(2 * w + .5)), '_lift': Vector((0, .025 * (1 - math.cos(2 * w)), 0))}
+def walk(t):  # an octopus crawl, cranked up: each tentacle in turn flings forward, plants and shoves, the head flopping along
+    w = 2 * math.pi * t; q = {'body': comb(wq(pb['body'], X, .1 + .06 * math.sin(2 * w)), wq(pb['body'], Y, .07 * math.sin(w))),
+                              'head': comb(wq(pb['head'], Y, -.28 * math.sin(w - 1.2)), wq(pb['head'], X, -.1 * math.sin(2 * w + .5))),
+                              '_lift': Vector((0, .06 * (1 - math.cos(2 * w)), 0))}
     for k, n in enumerate(FREE + HANG):
         ph = w + k * 2 * math.pi / 8 * 3   # neighbours a third of a stride apart, so the wave travels
         reach = math.sin(ph); grip = max(0, math.sin(ph + 1.2))
-        g = .3 if n in FREE else .26
+        g = .55 if n in FREE else .45
         for i, b in enumerate(chain(n)):
             r = RAMP[i] if n in FREE else (.5, .8, 1, 1)[i]
-            q[b.name] = comb(wq(b, lash_axis(n), g * r * reach - .1 * r * grip), wq(b, Y, side(n) * (.08 + .16 * grip) * r * (1 if i else .4)))
+            q[b.name] = comb(wq(b, lash_axis(n), g * r * reach - .2 * r * grip), wq(b, Y, side(n) * (.15 + .3 * grip) * r * (1 if i else .4)))
     return q
-for fn, name, n, loop in [(walk, 'walk', 30, True), (idle, 'idle', 90, True), (attack, 'attack', 21, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
+for fn, name, n, loop in [(walk, 'walk', 30, True), (idle, 'idle', 60, True), (attack, 'attack', 22, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
     pose(fn, name, n, loop)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
