@@ -8,7 +8,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
-import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit} from './specials.js';
+import {krakenPool, krakenPoolTick} from './kraken-pool.js';
+import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast, tideShot, tiamatCast, karkadannCast, apepCast, krakenSplash, krakenCast} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -18,7 +19,7 @@ import {buildArena, arenaTexture} from './arena.js';
 const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['banshee', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {apep: .8}; // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 const MODEL_YAW = {apep: .34}; // Apep's head sat turned to one side of the body; this squares her face to the front, so she faces her foe dead on (Will, Dec 13)
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
@@ -119,9 +120,20 @@ function frothTick(f, dt) {
     m.position.copy(u.p).multiplyScalar(1 + up); m.position.y += life * .012; m.scale.setScalar(Math.max(.0001, s)); }
   F.halo.material.opacity = .22 + .08 * Math.sin(performance.now() * .004) + .35 * up; F.halo.scale.setScalar(1 + .6 * up);
 }
+// the jewel on Bahamut's bull glows and flares now and then, as if it powers the fish (Will, Dec 13); brighter when he strikes
+function jewel(f) {
+  const m = c => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), m(0xffe0ef)), halo = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 10), m(0xff3d8a));
+  f.jewelB.add(core, halo); f.jewel = {core, halo, up: 0, ph: Math.random() * 6};
+}
+function jewelTick(f, dt) {
+  const J = f.jewel; J.ph += dt; if (J.up > 0) J.up = Math.max(0, J.up - dt);
+  const pulse = Math.pow(Math.max(0, Math.sin(J.ph * 1.7)), 10) + .5 * Math.pow(Math.max(0, Math.sin(J.ph * 4.3 + 1)), 16), u = Math.min(1, J.up);
+  J.halo.material.opacity = .18 + .55 * pulse + .7 * u; J.halo.scale.setScalar(1 + .8 * pulse + 2.2 * u); J.core.material.opacity = .45 + .5 * Math.max(pulse, u);
+}
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
-  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; if (f.mouthB) froth(f);
+  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; f.jewelB = named.jewel || null; if (f.jewelB) jewel(f);
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
@@ -129,7 +141,7 @@ function clipSet(f, root, clips) {
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
   f.mixer.addEventListener('finished', e => { if (f.dead) return; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
 }
-const attacking = f => ['attack', 'attack2', 'attack3', 'attack4'].some(k => f.acts?.[k]?.isRunning());
+const attacking = f => ['attack', 'attack2', 'attack3', 'attack4', 'cast'].some(k => f.acts?.[k]?.isRunning());
 // White Div has four club swings (Will, Dec 13); any creature with more than one attack clip picks one at random
 const atkClip = f => { const all = ['attack', 'attack2', 'attack3', 'attack4'].filter(n => f.acts?.[n]); return all.length ? all[Math.floor(Math.random() * all.length)] : 'attack'; };
 function playClip(f, n) {
@@ -269,6 +281,7 @@ export class Board {
       const top = new THREE.Mesh(new THREE.CylinderGeometry(.82, .9, .4, 32), stone); top.position.y = .7;
       const ring = new THREE.Mesh(new THREE.CylinderGeometry(.84, .84, .07, 32), band); ring.position.y = .92;
       for (const m of [base, top, ring]) { m.castShadow = m.receiveShadow = true; p.add(m); }
+      if (id === 'kraken') p.add(krakenPool()); // water welling out from under him and spilling off the podium (Will, Dec 13)
       const lamp = new THREE.SpotLight(0xffe2b0, 18, 9, .5, .6, 1.4); lamp.position.set(0, 5.5, 1.6); lamp.target = p; p.add(lamp);
       const spin = new THREE.Group(); spin.position.y = .95; spin.scale.setScalar(s); spin.rotation.y = i * .7; p.add(spin); this.podTurn.push(spin);
       this.loadModel(id, m => { const c = skinClone(m.scene); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); spin.add(c); if (m.clips?.length) { const f = {}; clipSet(f, c, m.clips); this.podMix.push(f.mixer); } });
@@ -378,7 +391,7 @@ export class Board {
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
     f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
-    if (m.clips && m.clips.length) clipSet(f, s, m.clips);
+    if (m.clips && m.clips.length) clipSet(f, s, m.clips); if (f.cid === 'apep' && f.mouthB) froth(f);
     if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
@@ -399,7 +412,7 @@ export class Board {
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; setTimeout(() => { if (this.figs.has(f.key)) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        playClip(a, atkClip(a)); a.faceT = .5; // snaps square on to its foe as it strikes
+        playClip(a, atkClip(a)); a.faceT = .5; if (a.jewel) a.jewel.up = .7; // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
         if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') { a.lunge = a.lungeT = 1.3; a.lungeK = .22; setTimeout(() => { if (this.figs.has(a.key) && this.figs.has(b.key)) gust(this, a, b, false); }, this.still ? 0 : 520); } else if (a.cid === 'apep') { if (a.froth) a.froth.up = .5; venomSpit(this, a, b); } else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
@@ -411,6 +424,11 @@ export class Board {
         if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
         else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
+        else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }
+        else if (f.cid === 'tiamat' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = tiamatCast(this, f, e.main || tg[0], tg); }
+        else if (f.cid === 'kraken' && f.acts?.cast) { playClip(f, 'cast'); lag = krakenCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
+        else if (f.cid === 'apep') { playClip(f, f.acts?.cast ? 'cast' : 'attack'); lag = apepCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
+        else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
@@ -515,7 +533,7 @@ export class Board {
 
   frame() {
     const dt = Math.min(.05, this.clock.getDelta()); const T = this.clock.elapsedTime;
-    if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
+    if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt, this.R.domElement.height); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
     const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
       const u = f.unit;
@@ -559,8 +577,11 @@ export class Board {
       if (f.scream > 0) { // the Banshee tips her head back and lifts as she screams, then settles
         f.scream -= dt; const k = Math.sin(sm(1 - Math.max(0, f.scream) / .7) * Math.PI); f.body.rotation.x -= .2 * k; f.body.position.y += .08 * k; }
       if (f.froth) frothTick(f, dt);
+      if (f.jewel) jewelTick(f, dt);
       // a champion that can't get at a foe (waiting its turn, or blocked in) taunts now and then (Will, Dec 13): the rigged beasts
       // have their own gesture, the rest hop and shake
+      if (!this.battle) f.openT = false; // the Kraken opens each fight with a threat: arms thrashing in front of his face (Will, Dec 13)
+      else if (!f.openT && f.acts?.taunt && f.cid === 'kraken' && !this.still) { f.openT = true; playClip(f, 'taunt'); }
       if (u && this.battle && !f.dead && !this.still && u.alive) {
         const busy = f.walking || f.lunge > 0 || f.bite > 0 || f.rear > 0 || f.reach || u.stun > 0 || (f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .05);
         if (f.lastAct == null || busy) f.lastAct = T; f.tauntCd = (f.tauntCd ?? Math.random() * 1.5) - dt;
@@ -610,7 +631,7 @@ export class Board {
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
     }
-    if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; for (const x of this.podMix) x.update(dt); }
+    if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;

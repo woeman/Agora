@@ -12,7 +12,10 @@ import {flameIt, flameTick} from '../bestiary/js/flames.js';
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const YAW = {fafnir: .8, apep: .34}; // Meshy laid Fafnir on a diagonal; this turns him to face forward (as in the Bestiary)
 const NAME = id => id === 'whitediv' ? 'White Div' : id.charAt(0).toUpperCase() + id.slice(1);
-const HT = 1.25, BASE = .15; // the creature's height and the podium's top, in the title's world units (a philosopher is 1.2 tall)
+const HT = 1.25, BASE = .15, BIG = 1.45; // creatures stand well over the philosophers (Will, Dec 13)
+const TSCALE = {apep: .8, whitediv: 1.15, fafnir: 1.15, karkadann: 1.1};
+// ranged creatures shoot across at the philosopher (the bolt and its hit are drawn by js/title.js); melee ones only taunt
+const SHOT = {apep: [.34, '#8aff4a'], tiamat: [.5, '#8fe4ff'], ifrit: [.45, '#ffa040'], pazuzu: [.52, '#e8d6a8'], kraken: [.4, '#7a8cff']}; // the creature's height and the podium's top, in the title's world units (a philosopher is 1.2 tall)
 const cv = document.getElementById('tbst');
 let R, scene, cam, clock, list = ['kraken', 'fafnir'], i = -1, cur = null, want = null, flourished = false;
 const loader = new GLTFLoader(), got = {};
@@ -27,12 +30,12 @@ function setup() {
   const key = new THREE.DirectionalLight(0xffc98a, 2.6); key.position.set(-2.2, 3.5, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0xb28ad0, 1.4); rim.position.set(2.5, 2, -3); scene.add(rim);
   clock = new THREE.Clock();
-  fetch('bestiary/models/rigged.json').then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) { list = a; if (!TB.on) { i = -1; next(); } } }).catch(() => {});
+  fetch('bestiary/models/rigged.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) { list = a; if (!TB.on) { i = -1; next(); } } }).catch(() => {});
 }
 function load(id) {
   return got[id] ||= new Promise(ok => loader.load('bestiary/models/' + id + '.glb', gl => {
     const wrap = new THREE.Group(), root = gl.scene; wrap.add(root); root.rotation.y = YAW[id] || 0; flameIt(id, root);
-    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT * (id === 'apep' ? .8 : 1) / Math.max(sz.y, sz.x * .55, sz.z * .55);
+    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT * BIG * (TSCALE[id] || 1) / Math.max(sz.y, sz.x * .55, sz.z * .55);
     root.scale.setScalar(s); b.setFromObject(root); const c = b.getCenter(new THREE.Vector3()); root.position.set(-c.x, BASE - b.min.y, -c.z);
     const holder = new THREE.Group(); holder.add(wrap);
     const mixer = new THREE.AnimationMixer(root), by = Object.fromEntries(gl.animations.map(a => [a.name, a]));
@@ -51,7 +54,8 @@ async function next() {
 }
 // once per motion the creature shows off (its breath or its attack), aimed at the philosopher across the platform
 function flourish() {
-  const n = cur && ['breath', 'attack'].find(k => cur.by[k]); if (!n) return;
+  const sh = cur && SHOT[cur.id], n = cur && (sh ? ['breath', 'attack'] : ['taunt']).find(k => cur.by[k]); if (!n) return;
+  if (sh) TB.shot = {at: performance.now() / 1000 + (STILL ? 0 : sh[0]), col: sh[1]};
   const a = cur.mixer.clipAction(cur.by[n]); a.setLoop(THREE.LoopOnce); cur.idle?.fadeOut(.2); a.reset().fadeIn(.15).play();
 }
 // the same framing js/title.js gives a philosopher: a camera sized so the figure is TS.figH tall, then the picture shifted
@@ -68,7 +72,7 @@ function frame() {
   const o = new THREE.Vector3(0, 0, 0).project(cam), tx = ts.feet[0][0] / ts.W * 2 - 1, ty = 1 - ts.feet[0][1] / ts.H * 2;
   const P = cam.projectionMatrix.elements; P[8] -= tx - o.x; P[9] -= ty - o.y; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   cur.holder.rotation.y = (ts.tall ? .9 : 1.05) * .8 + Math.sin(performance.now() / 2000) * .03; // turned toward the philosopher, three-quarter on
-  if (!STILL) { cur.mixer.update(dt); flameTick(dt); if (!flourished && ct > 4.4 && ct < 8) { flourished = true; flourish(); } }
+  if (!STILL) { cur.mixer.update(dt); flameTick(dt, R.domElement.height); if (!flourished && ct > 4.4 && ct < 8) { flourished = true; flourish(); } }
   else if (!cur.posed) { cur.posed = true; cur.mixer.update(0); }
   R.render(scene, cam);
 }

@@ -129,7 +129,18 @@ function titleFX(dt, fade, ch) {
   const P = TS.plat; let gr = g.createRadialGradient(P.x, P.y, 0, P.x, P.y, P.rx * 1.1); gr.addColorStop(0, `rgba(255,190,120,${.16 + .04 * Math.sin(t * 1.3)})`); gr.addColorStop(1, 'rgba(255,170,90,0)');
   g.save(); g.translate(P.x, P.y); g.scale(1, .3); g.translate(-P.x, -P.y); g.fillStyle = gr; g.fillRect(P.x - P.rx * 1.2, P.y - P.rx * 1.2, P.rx * 2.4, P.rx * 2.4); g.restore();
   // the cord: a fine gilt thread that sags between them and tightens as they argue
-  const [a, b] = ch; if (a && b && vis > .02) { const tight = TS.pair.u.some(u => u.lunge > 0 || u.castT > 0) ? 1 : 0; TS.tight = lerp(TS.tight || 0, tight, Math.min(1, dt * 3));
+  const [a, b] = ch, TB = globalThis.titleBeast;
+  // a ranged creature's bolt flies across and bursts on the philosopher (Will, Dec 13)
+  if (TB && TB.on && TB.shot && a && b) { const k = (performance.now() / 1000 - TB.shot.at) / .45, c = TB.shot.col;
+    if (k > 0 && k < 1) { const x0 = a[0] + TS.figH * .1, y0 = a[1] - TS.figH * .35, x = lerp(x0, b[0], k), y = lerp(y0, b[1], k) - Math.sin(k * Math.PI) * TS.figH * .05;
+      for (let j = 5; j >= 0; j--) { const kk = Math.max(0, k - j * .04), z = (18 - j * 2.4) * (1 + .2 * Math.sin(t * 40)); g.globalAlpha = vis * (1 - j / 6); g.drawImage(glowSpr(c), lerp(x0, b[0], kk) - z, lerp(y0, b[1], kk) - Math.sin(kk * Math.PI) * TS.figH * .05 - z, z * 2, z * 2); }
+      g.globalAlpha = vis; g.drawImage(glowSpr('#ffffff'), x - 7, y - 7, 14, 14); g.globalAlpha = 1; }
+    else if (k >= 1 && k < 2.2) { const k2 = (k - 1) / 1.2, r = 14 + k2 * 70; g.globalAlpha = vis * (1 - k2); g.drawImage(glowSpr(c), b[0] - r, b[1] - r, r * 2, r * 2);
+      g.strokeStyle = c; g.lineWidth = 3 * (1 - k2); g.beginPath(); g.ellipse(b[0], b[1], r * .8, r * .5, 0, 0, TAU); g.stroke(); g.globalAlpha = 1;
+      if (!TB.shot.hit) { TB.shot.hit = true; const u = TS.pair.u[1]; if (u) u.knock = .35; } }
+    else if (k >= 2.2) TB.shot = null; }
+  // no cord between a creature and the philosopher (Will, Dec 13)
+  if (a && b && vis > .02 && !(TB && TB.on)) { const tight = TS.pair.u.some(u => u.lunge > 0 || u.castT > 0) ? 1 : 0; TS.tight = lerp(TS.tight || 0, tight, Math.min(1, dt * 3));
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + (1 - TS.tight) * H * .03 + Math.sin(t * 1.1) * 3;
     for (const [lw, al] of [[5, .08], [1.4, .5]]) { g.strokeStyle = `rgba(255,214,140,${al * vis})`; g.lineWidth = lw; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(mx, my, b[0], b[1]); g.stroke(); }
     const lz = 6 + 3 * Math.sin(t * 2); g.globalAlpha = vis; g.drawImage(glowSpr('#ffd890'), mx - lz * 2, (a[1] + b[1] + 2 * my) / 4 - lz * 2, lz * 4, lz * 4); g.globalAlpha = 1;
