@@ -2,7 +2,7 @@
 // AGORA · BESTIARY — the session: mode picker, shop, bench, floor, rounds and the rival's armies.
 // Rules of the fight live in sim.js; drawing lives in board.js.
 // =====================================================================
-import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, PHILOS, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
+import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, PHILOS, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, playable, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
@@ -65,7 +65,7 @@ function picker() {
   const best = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
   $('#modes').innerHTML = MODES.map(m => `<button type="button" class="mode ${m.ready ? '' : 'soon'} ${m.art ? 'pic' : ''}" data-mode="${m.id}" style="--mc:${m.col}${m.art ? `;--mart:url('${new URL(m.art, location.href).href}')` : ''}" ${m.ready ? '' : 'disabled'}>
     <span class="mn">${esc(m.name)}</span><span class="ms">${esc(m.sub)}</span>
-    <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
+    <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : (m.wait || 'Coming next')}</span></button>`).join('');
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
   $('#pTip').textContent = tipLine();
   $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
@@ -77,7 +77,7 @@ function picker() {
 const PROTO = ['girtablilu', 'mushussu', 'kusarikku', 'lamassu', 'humbaba', 'anzu', 'pazuzu', 'tiamat'];
 const VS_MAX = 8; // creatures a side in homeland vs homeland
 // a homeland's side: its creatures, dearest first, up to VS_MAX
-const realmSide = k => CREATURES.filter(c => c.realm === k).sort((a, b) => b.cost - a.cost).slice(0, VS_MAX).map(c => c.id);
+const realmSide = k => CREATURES.filter(c => c.realm === k && playable(c)).sort((a, b) => b.cost - a.cost).slice(0, VS_MAX).map(c => c.id);
 // set a side out on the near half: melee in the front row, ranged two rows behind, centred, at most COLS to a row
 function lineUp(ids) {
   const row = (ids, r) => ids.map((cid, i) => ({cid, star: 1, c: Math.round((COLS - 1) / 2 + (i - (ids.length - 1) / 2) * (COLS - 1) / Math.max(ids.length - 1, 1) * (ids.length > 1 ? 1 : 0)), r}));
@@ -104,10 +104,10 @@ function prototype(kind = 'mirror', vs = null) {
 }
 // the Versus panel: two homelands (only those with creatures), Mesopotamia against the Nile to start
 function versusPanel() {
-  const ks = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k));
+  const ks = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k && playable(c)));
   const opts = sel => MODES.map(m => [m, ks.filter(k => REALMS[k].region === m.id)]).filter(([, l]) => l.length)
     .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(REALMS[k].name)}</option>`).join('')}</optgroup>`).join('');
-  const last = S && S.vs || {a: 'mesopotamia', b: 'nile'};
+  const last = S && S.vs || {a: 'mesopotamia', b: 'persia'};
   $('#vsA').innerHTML = opts(last.a); $('#vsB').innerHTML = opts(last.b);
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); $('#versus').classList.add('show');
 }
