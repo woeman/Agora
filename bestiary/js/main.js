@@ -90,7 +90,7 @@ function lineUp(ids) {
 function prototype(kind = 'mirror', vs = null) {
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode = kind === 'versus' ? REALMS[vs.a].region : 'mideast';
-  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, vs, items: [], itemSel: -1};
+  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, vs, items: [], itemSel: -1, startIn: 3.4};
   S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); S.lobby = makeLobby(mode, S.pool, seed); playFor(mode); board.setArena(mode);
   const mine = lineUp(kind === 'versus' ? realmSide(vs.a) : PROTO);
   S.board = mine.map(m => ({u: unit(m.cid, 1), c: m.c, r: m.r}));
@@ -249,6 +249,11 @@ function fight() {
 }
 function tick(dt) {
   if (!battle || !S || S.phase !== 'fight') return;
+  if (S.startIn > 0) { // a short look at both sides and a 3, 2, 1 before a showcase fight (Will, Dec 13)
+    S.startIn -= dt; const n = Math.ceil(S.startIn), el = $('#count');
+    if (S.startIn <= 0) { el.textContent = 'Fight!'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show', 'go'); setTimeout(() => el.classList.remove('show', 'go'), 700); }
+    else if (el.textContent !== String(n)) { el.textContent = n; el.classList.remove('show', 'go'); void el.offsetWidth; el.classList.add('show'); }
+    board.events(battle.events.splice(0)); return; }
   let left = dt * speed; while (left > 0 && !battle.over) { const s = Math.min(.05, left); battle.step(s); left -= s; }
   if (battle.units.some(u => !board.figs.has('b' + u.uid))) board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   board.events(battle.events.splice(0)); statDraw();

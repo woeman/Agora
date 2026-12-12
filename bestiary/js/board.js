@@ -12,7 +12,7 @@ import {COLS, ROWS, HALF} from './sim.js';
 import {buildArena, arenaTexture} from './arena.js';
 
 // the starting screen's champions: [id, x, z, scale], in an arc behind the floor, the biggest in the middle
-const PODIUMS = [['sphinx', -5.6, -5.2, 1.9], ['zahhak', -2.9, -6.3, 2.1], ['tiamat', 0, -6.9, 2.6], ['simurgh', 2.9, -6.3, 2.1], ['manticore', 5.6, -5.2, 1.9]];
+const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['banshee', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
@@ -265,10 +265,10 @@ export class Board {
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         if (e.ranged) { a.lunge = a.lungeT = .22; a.lungeK = -.12; this.shot(a, b); } else { a.lunge = a.lungeT = .28; a.lungeK = Math.min(.55, Math.max(.25, dist * .45)); }
       }
-      else if (e.t === 'dmg' && f) { f.hit = .15; f.shake = .22; this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.hit = .15; f.shake = .22; f.flinch = .3; this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col); this.num(f, e.name, 'cast'); }
-      else if (e.t === 'die' && f) f.dead = true;
+      else if (e.t === 'die' && f) { f.dead = true; f.deadT = 0; f.fall = Math.random() < .5 ? -1 : 1; }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -279,10 +279,10 @@ export class Board {
       else if (e.t === 'cloud' && f) this.ringFx(f, '#7fd18a', 1.6);
       else if (e.t === 'spawn') this.pendingSpawn = true;
       else if (e.t === 'breath' && a) { // rears back, then fire rolls out all round to every rival it reaches
-        a.lunge = a.lungeT = .6; a.lungeK = -.25; a.shake = .4;
+        a.rear = a.rearT = .75; a.shake = .3;
         const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean); hit.forEach((v, i) => this.fireFx(a, v, 9, i * .04));
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, i * .1); this.flameBurst(a, (e.r || 1) + .5); }
-      else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3;
+      else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3; f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
       else if (e.t === 'pulled' && f) { if (a) { this.armFx(a, f); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
       else if (e.t === 'grab' && a && b) { this.armFx(a, b); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
@@ -350,18 +350,28 @@ export class Board {
       if (u && this.battle) { f.to = cellPos(u.c, u.r); }
       if (f.hold > 0) f.hold -= dt; else f.g.position.lerp(f.to, Math.min(1, dt * (f.pulled ? 4 : 9))); if (f.pulled > 0) f.pulled -= dt; // a grabbed creature waits for the arm, then is hauled in
       f.bob += dt * 2.2; f.body.position.y = byId[f.cid]?.float ? .45 + Math.sin(f.bob * .7) * .09 : .08 + Math.sin(f.bob) * .025; // the Banshee hangs in the air
-      const flip = f.side === 'A' ? -1 : 1; f.body.position.x = 0; f.body.position.z = 0; f.body.rotation.x = 0;
+      const flip = f.side === 'A' ? -1 : 1; f.body.position.x = 0; f.body.position.z = 0; f.body.rotation.x = 0; f.body.rotation.z = 0;
+      if (byId[f.cid]?.float && !this.still) { f.body.rotation.z = Math.sin(f.bob * .45) * .07; f.body.rotation.x = Math.sin(f.bob * .33) * .04; } // the Banshee drifts as she hangs
       if (f.lunge > 0) { // fast out, slower back; the body tips forward as it strikes
         f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .2), k = (p < .35 ? Math.sin(p / .35 * Math.PI / 2) : Math.cos((p - .35) / .65 * Math.PI / 2)) * (f.lungeK ?? .22);
         f.body.position.x = (f.lungeDir?.x || 0) * k * flip; f.body.position.z = (f.lungeDir?.z || 0) * k * flip; f.body.rotation.x = k * .35;
       }
+      if (f.rear > 0) { // rears up and back, holds, then throws the head forward as the fire comes
+        f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .55 ? Math.sin(p / .55 * Math.PI / 2) : (q => Math.cos(q * Math.PI / 2) - .35 * Math.sin(q * Math.PI))((p - .55) / .45);
+        f.body.rotation.x += -.42 * k; f.body.position.y += .14 * Math.max(0, k); }
+      if (f.scream > 0) { // the Banshee throws her head back and rises as she screams, then settles
+        f.scream -= dt; const k = Math.sin(Math.min(1, (1 - Math.max(0, f.scream) / .7)) * Math.PI); f.body.rotation.x -= .32 * k; f.body.position.y += .12 * k; f.scrK = k; } else f.scrK = 0;
+      if (f.flinch > 0) { f.flinch -= dt; f.body.rotation.x -= Math.sin(Math.max(0, f.flinch) / .3 * Math.PI) * .2; } // knocked back a little by a hit
       if (f.shake > 0) { f.shake -= dt; if (!this.still) { const a = f.shake / .22 * .045; f.body.position.x += Math.sin(T * 95) * a; f.body.position.z += Math.cos(T * 77) * a * .6; } }
-      if (f.hit > 0) { f.hit -= dt; f.body.scale.setScalar(f.size * (1 - f.hit * .5)); } else f.body.scale.setScalar(f.size);
+      { if (f.hit > 0) f.hit -= dt; const s = f.size * (1 - Math.max(0, f.hit) * .5), br = this.still || f.dead ? 0 : Math.sin(f.bob * .55); // a slow breath in and out
+        f.body.scale.set(s * (1 - br * .012 + (f.scrK || 0) * .05), s * (1 + br * .028 + (f.scrK || 0) * .08), s * (1 - br * .012 + (f.scrK || 0) * .05)); }
       if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
       if (f.mixer) f.mixer.update(dt);
-      if (f.dead) { f.fade = Math.max(0, f.fade - dt * 2); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
+      if (f.dead) { // topples to one side, lies a moment, then sinks away
+        f.deadT = (f.deadT || 0) + dt; const t = Math.min(1, f.deadT / .45); f.body.rotation.z = (f.fall || 1) * 1.35 * t * t; f.body.rotation.x = 0;
+        if (f.deadT > .9) f.fade = Math.max(0, f.fade - dt * 1.6); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';
