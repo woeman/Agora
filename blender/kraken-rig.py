@@ -57,7 +57,9 @@ bpy.ops.object.mode_set(mode='OBJECT')
 SPINE = {'root', 'body', 'head'}; gname = {g.index: g.name for g in ob.vertex_groups}
 for v in ob.data.vertices:
     p = ob.matrix_world @ v.co
-    if (p.z > .12 and abs(p.x) < .16 + (p.z - .12) * .45) or (p.z > -.15 and abs(p.x) < .15):
+    # but a top tentacle's curled tip reaches in over the mantle, so anything right on those arms stays theirs (Will, Dec 13)
+    near = min(segd(p, *bones[k]) for k in bones if k.startswith(('tentacle_1_', 'tentacle_2_'))) < .11
+    if (p.z > .12 and abs(p.x) < .16 + (p.z - .12) * .45 and not near) or (p.z > -.15 and abs(p.x) < .15):
         keep = [(gname[g.group], g.weight) for g in v.groups if gname[g.group] in SPINE and g.weight > 0]
         for g in list(v.groups):
             if gname[g.group] not in SPINE: groups[gname[g.group]].remove([v.index])
@@ -65,6 +67,17 @@ for v in ob.data.vertices:
         else:
             t = sum(w for _, w in keep)
             for n, w in keep: groups[n].add([v.index], w / t, 'REPLACE')
+# the two top tentacles answer to the body, never the head (Will, Dec 13): with head weight on their roots, a flail
+# outward dragged the head's mesh with it and stretched it. Any vertex led by a top-tentacle bone drops the head.
+TOP = ('tentacle_1_', 'tentacle_2_')
+for v in ob.data.vertices:
+    gs = [(gname[g.group], g.weight) for g in v.groups if g.weight > 0]
+    if not gs or not max(gs, key=lambda x: x[1])[0].startswith(TOP): continue
+    rest_ = [(n, w) for n, w in gs if n != 'head']
+    if len(rest_) == len(gs): continue
+    groups['head'].remove([v.index]); t = sum(w for _, w in rest_) or 1
+    for n, w in rest_: groups[n].add([v.index], w / t, 'REPLACE')
+    if not rest_: groups['body'].add([v.index], 1, 'REPLACE')
 print('BONE_HEAT_WEIGHTED', heat, 'of', len(ob.data.vertices))
 # ---------------------------------------------------------------- clips, baked frame by frame from world-axis bends
 FPS = 30; bpy.context.scene.render.fps = FPS

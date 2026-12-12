@@ -45,6 +45,7 @@ for v in ob.data.vertices:
     pool = [k for k in bones if k not in ('root', 'club')]
     if p.z < .05 and -.39 < p.x < .6 and not (p.x < -.36 and -.3 < p.z < -.1): pool = [k for k in pool if not k.startswith(('arm_', 'hand_'))]  # the kilt and belly never follow the arms
     if p.z > .45 and abs(p.x - .14) < .26: pool = ['neck', 'head', 'spine_02']                       # head, horns and beard
+    elif -.05 < p.z <= .45 and -.1 < p.x < .4: pool = ['spine_01', 'spine_02', 'neck']   # the chest stays whole when he hoists his arms (Will, Dec 13)
     ds = sorted((segd(p, *bones[k]), k) for k in pool)[:3]
     ws = [1 / (d + .03) ** 4 for d, _ in ds]; s_ = sum(ws)
     for (d, k), w in zip(ds, ws): groups[k].add([v.index], w / s_, 'REPLACE')

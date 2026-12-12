@@ -1,4 +1,4 @@
-// The Kraken's podium (Will, Dec 13): water welling up from under his body and running outward across the top,
+// The Kraken's podium (Will, Dec 13): water running off his body into a pool and running outward across the top,
 // in ripples that travel away from him, then spilling over the rim and down the sides. Two shader meshes, no textures, phone-cheap.
 import * as THREE from 'three';
 const uT = {value: 0};
@@ -28,4 +28,25 @@ export function krakenPool(rTop = .82, rRim = .84, h = .95) {
   foot.material.fragmentShader = top.material.fragmentShader.replace(`length(vP) / ${(rTop + .02).toFixed(3)}`, '(length(vP) - 1.05) / .45').replace('smoothstep(1.02, .95, r)', 'smoothstep(1., .2, r) * .7');
   foot.rotation.x = -Math.PI / 2; foot.position.y = .012; g.add(foot);
   return g;
+}
+// water running off the Kraken himself (Will, Dec 13): it starts at his centre, where the hide already looks wet, and slides
+// down the hanging tentacles in beads that land in the pool at their tips, so he reads as sitting in his own sea.
+// One Points draw, moved entirely on the GPU; it sits in the same spinning group as the model, so the runs follow his limbs.
+const LANES = [[-.27, .06], [-.14, .1], [.09, .1], [.31, .05], [-.2, -.16], [.2, -.16], [-.38, -.02], [.4, -.04]]; // tentacle tips, model space
+export function krakenDrips() {
+  const per = 9, n = LANES.length * per, s = new Float32Array(n * 3), e = new Float32Array(n * 3), ph = new Float32Array(n);
+  LANES.forEach(([x, z], l) => { for (let i = 0; i < per; i++) { const k = l * per + i, j = (Math.random() - .5) * .03;
+    s.set([x * .18 + j, .62 + Math.random() * .08, z * .25], k * 3); e.set([x + j, .04, z + j], k * 3); ph[k] = (i + Math.random() * .6) / per; } });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(s, 3)); geo.setAttribute('aE', new THREE.BufferAttribute(e, 3)); geo.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .35, 0), 1);
+  const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {uT},
+    vertexShader: `uniform float uT; attribute vec3 aE; attribute float aPh; varying float vA;
+      void main(){ float t = fract(uT * .55 + aPh), u = t * t;                       // slow at the body, quicker as it runs down the arm
+        vec3 c = vec3(aE.x * .85, position.y * .55, aE.z * .85);                      // bows outward along the hanging tentacle
+        vec3 p = mix(mix(position, c, u), mix(c, aE, u), u);
+        vA = smoothstep(0., .12, t) * smoothstep(1., .9, t);
+        vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = (5. + 5. * t) * (6. / -mv.z); }`,
+    fragmentShader: `varying float vA; void main(){ vec2 q = gl_PointCoord - .5; float d = dot(q, q) * 4.; if (d > 1.) discard;
+      gl_FragColor = vec4(mix(vec3(.55, .85, 1.), vec3(.12, .45, .6), d), vA * (1. - d) * .8); }`});
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; return pts;
 }

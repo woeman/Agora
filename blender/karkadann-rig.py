@@ -39,15 +39,20 @@ pelvis = at(-.5, .0); midb = at(.0, .05); chest = at(.38, .08)
 root = bone('root', pelvis, pelvis + Z * .15)
 sp1 = bone('spine_01', pelvis, midb, root); sp2 = bone('spine_02', midb, chest, sp1)
 n1 = bone('neck_01', chest, at(.58, .12), sp2); n2 = bone('neck_02', at(.58, .12), at(.72, .1), n1)
-hd = bone('head', at(.72, .1), at(1.04, .1), n2)
+hd = bone('head', at(.72, .1), W(1.04, mid_v(1.0, -.1), -.1), n2)   # runs down to the muzzle, which hangs low
 horn0 = W(.88, mid_v(.88, .3), .3); bone('horn', horn0, W(.62, mid_v(.62, .68, .1), .68), hd)
 tp = [at(-.85, .12), at(-1.0, -.06), at(-1.15, -.22), W(-1.27, .25, -.3)]
 par = root
 for i in range(len(tp) - 1): par = bone(f'tail_{i + 1:02d}', tp[i], tp[i + 1], par)
 for k, f in feet.items():
     front = k.startswith('front'); side = 1 if k.endswith('L') else -1
-    top = W((.45 if front else -.5), side * .2, -.1); foot = W(f.x, f.y, zmin + .02); ankle = W(f.x, f.y, zmin + .12)
-    knee = W((top - C).dot(U) * .5 + f.x * .5 + (.03 if front else -.04), f.y * .7 + side * .06, -.42)
+    # joints follow the leg itself (Will, Dec 13: the old guesses sat off the legs, so they folded badly): the middle of the leg
+    # measured in slices at the hip or shoulder, the knee and the ankle, so each bends where the model's own joint is
+    def cs(h, r=.2):
+        sl = [(u, v) for u, v, z in UVZ if abs(z - h) < .03 and (Vector((u, v)) - f).length < r]
+        return Vector((sum(a for a, _ in sl) / len(sl), sum(b for _, b in sl) / len(sl))) if sl else f
+    t_, k_, a_ = cs(-.12), cs(-.4), cs(zmin + .13, .15)
+    top = W(t_.x, t_.y, -.12); knee = W(k_.x, k_.y, -.4); ankle = W(a_.x, a_.y, zmin + .13); foot = W(f.x, f.y, zmin + .02)
     p = bone(f'{k}_01', top, knee, sp2 if front else root); p = bone(f'{k}_02', knee, ankle, p); bone(f'{k}_03', ankle, foot + U * .08, p)
 bpy.ops.object.mode_set(mode='OBJECT')
 ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
@@ -55,14 +60,16 @@ bpy.ops.object.parent_set(type='ARMATURE_NAME')
 bones = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm.bones}
 def segd(p, a, b):
     ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared)); return (p - (a + ab * t)).length
-LEGS = [n for n in bones if 'leg' in n]
+LEGS = [n for n in bones if 'leg' in n]; TAILB = [n for n in bones if n.startswith('tail_')]
 groups = {n: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n) for n in bones}
 for v, (u, vv, z) in zip(ob.data.vertices, UVZ):
     p = v.co
     near_leg = min(segd(p, *bones[k]) for k in LEGS)
     if z > .3 and u > .5: pool = ['horn', 'head']                      # the horn and brow ride the head, never the neck
+    elif u > .78 and z > -.45: pool = ['horn', 'head', 'neck_02']     # the muzzle hangs beside his right foreleg; it must never follow the leg (Will, Dec 13)
     elif z < -.4 and near_leg < .18: pool = LEGS
-    else: pool = [n for n in bones if n != 'root']
+    elif u < -.88 and min(segd(p, *bones[k]) for k in TAILB) < .07: pool = TAILB + ['spine_01']   # only the tail itself swings
+    else: pool = [n for n in bones if n != 'root' and n not in TAILB]   # the rump and its armour stay on the spine (Will, Dec 13)
     ds = sorted((segd(p, *bones[k]), k) for k in pool)[:3]
     ws = [1 / (d + .03) ** 4 for d, _ in ds]; s_ = sum(ws)
     for (d, k), w in zip(ds, ws): groups[k].add([v.index], w / s_, 'REPLACE')
@@ -112,6 +119,8 @@ def idle(t):   # breathing, a snort with a toss of the head, a hoof stamp, the t
     stamp = bump(t, .6, .74)                                    # the right forefoot lifts and strikes the ground twice
     legs(q, 'front_leg_R', .2 * stamp, 1.3 * stamp); legs(q, 'front_leg_L', 0, 0, .08 * br)
     stamp2 = bump(t, .78, .88); legs(q, 'front_leg_R', .18 * (stamp + stamp2), 1.3 * max(stamp, stamp2))
+    sc1 = bump(t, .36, .48); sc2 = bump(t, .04, .15)            # the back hooves shift and scuff too (Will, Dec 13)
+    legs(q, 'hind_leg_L', -.3 * sc1, 1.0 * sc1); legs(q, 'hind_leg_R', -.25 * sc2, .9 * sc2)
     swish(q, 3 * w, .35)
     return q
 def walk(t):   # a heavy stride: diagonal pairs together, every leg lifting high, the body rolling and the head nodding
@@ -136,7 +145,7 @@ def gore(hook, rise):   # nose right down to the ground with the horn levelled, 
         q['root'] = comb(wq('root', P, -.12 * up + .06 * dn), wq('root', U, -hook * .22 * up + hook * .1 * dn), wq('root', Z, hook * (.35 * up - .2 * dn)))   # forequarters dip, then rear and twist into it
         q['spine_02'] = wq('spine_02', P, .1 * dn - .1 * up)
         for leg in ('front_leg_L', 'front_leg_R'): legs(q, leg, .35 * up - .2 * dn, .75 * up, .55 * dn)
-        for leg in ('hind_leg_L', 'hind_leg_R'): legs(q, leg, -.3 * up, 0, .35 * dn + .3 * up)
+        for i_, leg in enumerate(('hind_leg_L', 'hind_leg_R')): legs(q, leg, -.45 * up, .5 * bump(t, .42 + .06 * i_, .62 + .06 * i_), .35 * dn + .3 * up)   # the back legs drive him up into it
         swish(q, 2 * math.pi * t * 1.5, .15 + .25 * up, .2 * up)
         return q
     return f
@@ -158,7 +167,8 @@ def taunt(t):   # paws the ground twice, then a big head shake and snort
     if p1 > 1e-6: legs(q, 'front_leg_L', .45 * p1, 1.4 * p1)   # each forefoot paws in turn
     if p2 > 1e-6: legs(q, 'front_leg_R', .45 * p2, 1.4 * p2)
     head(q, .35 * (p1 + p2) * .5 - .2 * sh, .45 * sh * math.sin(12 * math.pi * t), 1)
-    for leg in ('hind_leg_L', 'hind_leg_R'): legs(q, leg, 0, 0, .15 * (p1 + p2))
+    k1 = bump(t, .55, .7); k2 = bump(t, .7, .86)                 # then each back hoof kicks the dirt out behind him
+    legs(q, 'hind_leg_L', -.5 * k1, .9 * k1, .15 * (p1 + p2)); legs(q, 'hind_leg_R', -.5 * k2, .9 * k2, .15 * (p1 + p2))
     swish(q, 6 * math.pi * t, .5)
     return q
 def hit(t):
