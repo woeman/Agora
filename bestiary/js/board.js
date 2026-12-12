@@ -267,7 +267,7 @@ export class Board {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        if (e.ranged) { a.lunge = a.lungeT = .22; a.lungeK = -.12; if (a.cid === 'fafnir') this.fireFx(a, b, 5); else this.shot(a, b); } else { a.lunge = a.lungeT = .28; a.lungeK = Math.min(.55, Math.max(.25, dist * .45)); }
+        if (e.ranged) { a.lunge = a.lungeT = .22; a.lungeK = -.12; this.shot(a, b); } else { a.lunge = a.lungeT = .28; a.lungeK = Math.min(.55, Math.max(.25, dist * .45)); }
       }
       else if (e.t === 'dmg' && f) { f.hit = .15; f.shake = .22; this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
@@ -282,8 +282,12 @@ export class Board {
       else if (e.t === 'shield' && f) this.ringFx(f, '#d7c27a');
       else if (e.t === 'cloud' && f) this.ringFx(f, '#7fd18a', 1.6);
       else if (e.t === 'spawn') this.pendingSpawn = true;
-      else if (e.t === 'breath' && a && b) { a.lunge = a.lungeT = .5; a.lungeK = -.2; this.fireFx(a, b, 14); }
+      else if (e.t === 'breath' && a) { // rears back, then fire rolls out all round to every rival it reaches
+        a.lunge = a.lungeT = .6; a.lungeK = -.25; a.shake = .4;
+        const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean); hit.forEach((v, i) => this.fireFx(a, v, 9, i * .04));
+        for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.shake = .3; }
+      else if (e.t === 'wave' && a) { a.lunge = a.lungeT = .7; a.lungeK = .35; this.waveFx(a, e.c, e.w); }
       else if (e.t === 'grab' && a && b) { this.armFx(a, b); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
@@ -302,13 +306,32 @@ export class Board {
     m.position.copy(f.g.position).setY(.55 * f.size); this.S.add(m); this.fx.push({m, t: 0, life: .16, kind: 'flash'});
   }
   // Fafnir's fire: a stream of embers from the jaws to the target, widening as it goes
-  fireFx(a, b, n) {
+  fireFx(a, b, n, delay = 0) {
     const from = a.g.position.clone().setY(.75 * a.size), to = b.g.position.clone().setY(.45 * b.size);
     for (let i = 0; i < n; i++) {
       const col = new THREE.Color().setHSL(.02 + Math.random() * .08, 1, .5 + Math.random() * .15);
       const m = new THREE.Mesh(new THREE.SphereGeometry(.1 + Math.random() * .08, 8, 6), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
       const jit = new THREE.Vector3((Math.random() - .5) * .5, Math.random() * .25, (Math.random() - .5) * .5);
-      this.S.add(m); this.fx.push({m, t: -i * .03, life: .38, from, to: to.clone().add(jit), kind: 'fire'});
+      this.S.add(m); this.fx.push({m, t: -i * .03 - delay, life: .38, from, to: to.clone().add(jit), kind: 'fire'});
+    }
+  }
+  // the Kraken's wave: a wall of water that rises by the Kraken and rolls the length of the floor through three columns, spray on its crest
+  waveFx(a, c, w) {
+    const x = c - (COLS - 1) / 2, wid = (w * 2 + 1) * .98, dir = a.side === 'A' ? -1 : 1, z0 = a.g.position.z, z1 = dir * (ROWS / 2 + .6);
+    const g = new THREE.Group(); g.position.set(x, 0, z0);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, wid, 20, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({color: 0x2f7fc4, transparent: true, opacity: .75, roughness: .15, metalness: .1, emissive: 0x0a2c4a, side: THREE.DoubleSide}));
+    body.rotation.z = Math.PI / 2; body.rotation.y = dir > 0 ? 0 : Math.PI; g.add(body);
+    for (let i = 0; i < 14; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(.07 + Math.random() * .07, 6, 5), new THREE.MeshBasicMaterial({color: 0xe8f6ff, transparent: true, opacity: .9})); f.position.set((Math.random() - .5) * wid, .55 + Math.random() * .2, (Math.random() - .5) * .3); g.add(f); }
+    this.S.add(g); this.fx.push({m: g, t: 0, life: 1.1, z0, z1, kind: 'wave'});
+  }
+  // a wall of flame rolling outward on the floor round Fafnir
+  flameBurst(a, rad) {
+    const c = a.g.position.clone().setY(.25);
+    for (let i = 0; i < 26; i++) {
+      const ang = i / 26 * Math.PI * 2 + Math.random() * .2, col = new THREE.Color().setHSL(.03 + Math.random() * .07, 1, .5 + Math.random() * .12);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(.16 + Math.random() * .1, 8, 6), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+      const to = c.clone().add(new THREE.Vector3(Math.cos(ang) * rad, .15 + Math.random() * .35, Math.sin(ang) * rad));
+      this.S.add(m); this.fx.push({m, t: -.08 - Math.random() * .1, life: .55, from: c, to, kind: 'fire'});
     }
   }
   // the Kraken's arm: a thick tentacle reaches out, then hauls back with its catch
@@ -356,6 +379,8 @@ export class Board {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const x = this.fx[i]; x.t += dt; const k = x.t / x.life;
       if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
+      else if (x.kind === 'wave') { const q = Math.min(1, k), rise = Math.min(1, q / .2); x.m.position.z = x.z0 + (x.z1 - x.z0) * Math.max(0, (q - .15) / .85); x.m.scale.set(1, rise * (1 - Math.max(0, q - .85) / .15 * .8), 1);
+        x.m.children.forEach((o, j) => { if (j) o.position.y = .55 * rise + Math.sin(T * 12 + j) * .06; }); x.m.children[0].material.opacity = .75 * (q > .85 ? 1 - (q - .85) / .15 : 1); }
       else if (x.kind === 'fire') { x.m.visible = k > 0; const q = Math.max(0, k); x.m.position.lerpVectors(x.from, x.to, Math.min(1, q * 1.3)); x.m.scale.setScalar(.6 + q * 1.6); x.m.material.opacity = 1 - q * q; }
       else if (x.kind === 'arm') { // reach out to where the catch stood, then shrink back to the Kraken as the catch slides in
         const s = x.a.g.position.clone().setY(.35), e = (k < .35 ? x.from : x.from.clone().lerp(s, (k - .35) / .65)).clone().setY(.4), d = e.clone().sub(s), L = d.length() * (k < .35 ? k / .35 : 1);
