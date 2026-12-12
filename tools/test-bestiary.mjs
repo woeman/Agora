@@ -1,5 +1,5 @@
 // node tools/test-bestiary.mjs — checks the Bestiary's data and that fights run, finish and repeat exactly.
-import {CREATURES, KINDS, REALMS, MODES, poolOf, byId} from '../bestiary/js/data.js';
+import {CREATURES, KINDS, REALMS, MODES, poolOf, byId, realmsOf} from '../bestiary/js/data.js';
 import {runBattle, statsOf} from '../bestiary/js/sim.js';
 import {makePool, left, take, give, draw as drawCard, STAR_COPIES} from '../bestiary/js/pool.js';
 import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, START_HP} from '../bestiary/js/lobby.js';
@@ -58,6 +58,7 @@ let lobbies = 0;
 for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
   const pool = makePool(poolOf(m.id)), total = Object.values(pool).reduce((s, v) => s + v, 0), L = makeLobby(m.id, pool, seed); let i = 1;
   ok(L.rivals.length === 7 && L.rivals.every(r => r.hp === START_HP && r.roster.length === 1), m.id + ' lobby starts with seven rivals');
+  ok(new Set(L.rivals.map(r => r.name)).size === 7 && L.rivals.every(r => r.title && ['greeting', 'win', 'lose', 'out', 'first'].every(k => r.lines[k].length) && realmsOf(m.id).includes(r.realm)), m.id + ' seven named rivals with lines and a realm of this region');
   while (alive(L).length > 1 && i < 90) {
     const R = roundOf(i), results = {};
     if (R.kind === 'pvp') {

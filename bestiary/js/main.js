@@ -7,6 +7,7 @@ import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from 
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {playFor, toggleMusic, musicOn} from './music.js';
+import {ANNOUNCER, TIPS} from './lines.js';
 import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -41,6 +42,7 @@ function picker() {
     <span class="mn">${esc(m.name)}</span><span class="ms">${esc(m.sub)}</span>
     <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
+  $('#pTip').textContent = tipLine();
   $('#picker').classList.add('show'); playFor(null);
 }
 
@@ -51,7 +53,8 @@ function start(mode) {
   const ones = poolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
   // seven AI rivals share the pool with you; each favours one realm and one kind
   S.lobby = makeLobby(mode, S.pool, seed);
-  rollShop(); draw(); banner('Stage 1 · Wild creatures', 'Eight keepers, one pool, 100 health each. Buy creatures, tap one and tap a square to place it. Three alike become stronger.');
+  rollShop(); draw(); banner('Stage 1 · Wild creatures', pick(ANNOUNCER.start) + ' Buy creatures, tap one and tap a square to place it. Three alike become stronger.');
+  const host = S.lobby.rivals[Math.floor(S.R() * 7)]; setTimeout(() => say(host, 'greeting'), 3400);
 }
 const unit = (cid, star) => ({key: KEY++, cid, star});
 
@@ -162,13 +165,15 @@ function endFight() {
     S.pair.pairs.forEach(([a, b], k) => { const w = rivalFight(L, rivalBy(a), rivalBy(b), R.stage, S.seed + S.ri * 31 + k); results[a] = w === 'A' ? 'won' : 'lost'; results[b] = w === 'B' ? 'won' : 'lost'; });
     if (S.pair.ghost) ghostFight(L, rivalBy(S.pair.ghost), R.stage, S.seed + S.ri * 37);
   }
-  const before = alive(L).length; knockOut(L, S.pool, before + (S.hp > 0 ? 1 : 0));
-  const fell = before - alive(L).length;
+  const was = alive(L); knockOut(L, S.pool, was.length + (S.hp > 0 ? 1 : 0));
+  const gone = was.filter(r => r.out), fell = gone.length;
+  if (gone.length) say(gone[0], 'out'); else if (foe.rival) say(foe.rival, won ? 'lose' : 'win');
   if (S.hp <= 0) return gameOver(alive(L).length + 1);
   if (!alive(L).length) return gameOver(1);
   const income = incomeOf(S.gold, S.streak, won && !!foe.rival) + loot;
   const head = won ? 'Victory' : B.winner === 'draw' ? 'Stalemate' : 'Defeat';
-  const line = (won ? (foe.rival ? foe.name + ' loses ' + dealt + ' health.' : 'The wild creatures scatter.') : 'You lose ' + hurt + ' health.') + ' +' + income + ' gold.' + (fell ? ' ' + fell + (fell > 1 ? ' keepers fall.' : ' keeper falls.') : '');
+  const line = (won ? (foe.rival ? foe.name + ' loses ' + dealt + ' health.' : 'The wild creatures scatter.') : 'You lose ' + hurt + ' health.') + ' +' + income + ' gold.'
+    + (fell ? ' ' + (fell > 1 ? fell + ' keepers fall. ' : gone[0].name + ' falls. ') + pick(ANNOUNCER.out) : alive(L).length === 1 ? ' ' + pick(ANNOUNCER.final) : foe.rival ? '' : ' ' + pick(ANNOUNCER.close));
   S.gold += income; gainXP(2); rivalsEndRound(L, S.pool, R.stage, results);
   next(head, line);
 }
@@ -177,7 +182,8 @@ function next(head, line) {
   S.ri++; S.phase = 'plan';
   if (roundOf(S.ri).kind === 'carousel') { draw(); return carousel(head, line); }
   if (!S.lock) rollShop(); S.lock = false;
-  draw(); banner(head, line + ' Next: ' + roundOf(S.ri).label + (roundOf(S.ri).kind === 'pve' ? ', wild creatures.' : '.'));
+  const N = roundOf(S.ri), fresh = N.step === 1 && N.stage > 1;
+  draw(); banner(fresh ? head + ' · Stage ' + N.stage : head, line + (fresh ? ' ' + pick(ANNOUNCER.stage) : '') + ' Next: ' + N.label + (N.kind === 'pve' ? ', wild creatures.' : '.'));
 }
 
 // ------------------------------------------------------------------ the carousel
@@ -187,7 +193,7 @@ function carousel(head, line) {
   const me = order.indexOf(0); pickRivals(order.slice(0, me));
   S.phase = 'carousel'; draw();
   $('#cTitle').textContent = 'Carousel · ' + R.label;
-  $('#cLede').textContent = head + '. ' + line + ' The lowest health picks first' + (me ? '; ' + me + (me > 1 ? ' keepers have' : ' keeper has') + ' already chosen.' : ', and that is you.') + ' Choose one creature to keep, free.';
+  $('#cLede').textContent = head + '. ' + line + ' ' + pick(ANNOUNCER.carousel) + ' The lowest health picks first' + (me ? '; ' + me + (me > 1 ? ' keepers have' : ' keeper has') + ' already chosen.' : ', and that is you.') + ' Choose one creature to keep, free.';
   $('#cTaken').innerHTML = took.length ? took.map(t => `<span>${esc(byId[t.cid].name)} <small>to ${esc(t.by)}</small></span>`).join('') : '';
   $('#cCards').innerHTML = offer.map((cid, i) => { const d = byId[cid]; return `<button type="button" class="card c${d.cost}" data-c="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" loading="lazy" onerror="this.remove()"></span>
@@ -211,7 +217,10 @@ function gameOver(place) {
   if (!best[S.mode] || place < best[S.mode]) { best[S.mode] = place; localStorage.setItem(BEST_KEY, JSON.stringify(best)); }
   draw();
   $('#overT').textContent = place === 1 ? 'The bestiary is yours' : 'Your menagerie scatters';
-  $('#overP').textContent = place === 1 ? 'You outlasted all seven keepers in ' + MODES.find(m => m.id === S.mode).name + ', at stage ' + roundOf(S.ri).label + '.' : 'You finish ' + PLACE(place) + ' of 8, at stage ' + roundOf(S.ri).label + '.';
+  const champ = place > 1 && alive(S.lobby).length === 1 ? alive(S.lobby)[0] : null;
+  $('#overP').textContent = (place === 1 ? 'You outlasted all seven keepers in ' + MODES.find(m => m.id === S.mode).name + ', at stage ' + roundOf(S.ri).label + '.' : 'You finish ' + PLACE(place) + ' of 8, at stage ' + roundOf(S.ri).label + '.')
+    + (champ ? ' ' + champ.name + ', ' + champ.title + ': “' + pick(champ.lines.first) + '”' : '');
+  $('#overTip').textContent = tipLine();
   $('#over').classList.add('show');
 }
 
@@ -226,7 +235,7 @@ function ladder() {
 // scouting a rival: what it fields now
 function scout(id) {
   const r = rivalBy(id), list = boardOf(r), n = traitCounts(list), keys = Object.keys(n).filter(k => tierOf(k, n[k]));
-  $('#fBody').innerHTML = `<h2>${esc(r.name)}</h2><p class="stats">Health ${Math.max(0, r.hp)} · Level ${r.lvl} · favours ${esc(REALMS[r.realm].name)} and ${esc(KINDS[r.kind].name)}</p>
+  $('#fBody').innerHTML = `<h2>${esc(r.name)}</h2><p class="myth">${esc(r.title)}. ${esc(r.style)}</p><p class="stats">Health ${Math.max(0, r.hp)} · Level ${r.lvl} · favours ${esc(REALMS[r.realm].name)} and ${esc(KINDS[r.kind].name)}</p>
     ${r.out ? `<p>Out in ${PLACE(r.out)} place.</p>` : `<p>${list.length ? list.map(u => esc(byId[u.cid].name) + ' ' + '★'.repeat(u.star)).join(' · ') : 'Nothing on the floor yet.'}</p>
     ${keys.length ? `<p class="stats">Active: ${keys.map(k => esc((KINDS[k] || REALMS[k]).name) + ' ' + n[k]).join(' · ')}</p>` : ''}`}`;
   $('#folio').classList.add('show');
@@ -303,6 +312,15 @@ function trait(k) {
 }
 
 // ------------------------------------------------------------------ small things
+const pick = list => list[Math.floor(Math.random() * list.length)];
+// a rival keeper speaks: greeting, win, lose, out or first, from Grok's lines
+const tipLine = () => { const t = pick(TIPS); return ({strategy: 'Tip', myth: 'Lore', joke: 'From the scholar'}[t.kind] || 'Tip') + ': ' + t.text; };
+let sayT = 0;
+function say(r, kind) {
+  const lines = r && r.lines && r.lines[kind]; if (!lines || !lines.length) return;
+  const el = $('#say'); el.innerHTML = `<b>${esc(r.name)}</b> ${esc(pick(lines))}`; el.classList.add('show');
+  clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove('show'), 3800);
+}
 let toastT = 0;
 function toast(msg, ms = 2600) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 function banner(t, p) { $('#banT').textContent = t; $('#banP').textContent = p; const b = $('#banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
