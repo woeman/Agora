@@ -1,10 +1,12 @@
 // =====================================================================
 // AGORA · BESTIARY — data. Regions (game modes), realms, kinds and creatures.
 //
-// Every creature has two traits, like Agora's school and role:
-//   realm  where its myth comes from (a part of the region)   synergy at 2 and 4
-//   kind   how it fights (the same six kinds in every region)  synergy at 2, 4 and 6
-// Costs run 1 to 5. A creature's 3D model is models/<id>.glb (a Meshy export); until one exists the board
+// Every creature has three traits, as TFT champions do (30 synergies in all, see docs/synergies-plan.md):
+//   realm  its homeland, where its myth comes from (13, a part of the region)
+//   kind   what it is (the same six kinds in every region, one each)
+//   role   how it fights (10 roles, from its power)
+// and the dragon-like ones also carry Dragonkin. Costs run 1 to 5; dragons cost 6 to 10, take two places on the floor,
+// count as 3 toward their homeland, are one to a floor, and hatch only when you finish their quest. A creature's 3D model is models/<id>.glb (a Meshy export); until one exists the board
 // draws a placeholder figure in the creature's colours. Each creature links to its Vellum myth page.
 // =====================================================================
 
@@ -41,8 +43,10 @@ export const MODES = [
 export const REALMS = {
   olympus: {region: 'europe', name: 'Olympus', col: '#e9dd8a', th: [3, 5, 7, 9],
     txt: ['Hero’s Bane: your side deals 10% more damage', '20% more', '35% more', '55% more']},
-  north:   {region: 'europe', name: 'The North', col: '#8fc4e6', th: [3, 5, 7, 9],
-    txt: ['Fimbulwinter: rivals attack 10% slower', '20% slower', '30% slower', '45% slower']},
+  norse:   {region: 'europe', name: 'Norse', col: '#8fc4e6', th: [2, 4, 6],
+    txt: ['Fimbulwinter: rivals attack 10% slower', '20% slower', '35% slower']},
+  wild:    {region: 'europe', name: 'Wildwood', col: '#7fbf8a', th: [2, 4],
+    txt: ['Old Forest: Wildwood creatures gain 25 armour and heal 2% of their health a second', '50 armour and 4% a second']},
   nile:    {region: 'africa', name: 'The Nile', col: '#e8c46a', th: [2, 4, 6, 8],
     txt: ['The Weighing: the first ally to fall returns at 40% health', 'the first two allies return', 'the first three return', 'the first four return']},
   west:    {region: 'africa', name: 'West Africa', col: '#e98a4f', th: [2, 4, 6, 8],
@@ -484,9 +488,118 @@ export const CREATURES = [
     look: ['#4a3a3a', '#c03a2a'], meshy: 'a huge serpent with eight long necks and dragon heads, red eyes, dark scales, moss and trees on its back'},
 ];
 
+// ------------------------------------------------------------- the 30 synergies: roles, one kind each, Dragonkin
+// Roles come from each creature's power. Effects are applied in sim.js (applySynergies).
+export const ROLES = {
+  bulwark:    {name: 'Bulwark',    col: '#c9b07a', th: [2, 4, 6], about: 'Taunts and shields',
+    txt: ['Bulwarks gain 20% health', '40% health', '70% health']},
+  juggernaut: {name: 'Juggernaut', col: '#b98a5e', th: [2, 4, 6], about: 'Stomps, kicks and stampedes',
+    txt: ['Juggernauts gain 15 armour and their stuns last 30% longer', '30 armour, stuns 60% longer', '50 armour, stuns twice as long']},
+  brawler:    {name: 'Brawler',    col: '#e07a5a', th: [2, 4, 6], about: 'Front-line fighters',
+    txt: ['Brawlers hit 15% harder', '30% harder', '50% harder']},
+  assassin:   {name: 'Assassin',   col: '#a77ad9', th: [2, 4, 6], about: 'Leap to the back line',
+    txt: ['Assassins have a 15% chance to deal double damage', '30%', '45%']},
+  devourer:   {name: 'Devourer',   col: '#c0504d', th: [2, 4, 6], about: 'Drain and devour',
+    txt: ['Devourers heal for 10% of all the damage they deal', '20%', '35%']},
+  hunter:     {name: 'Hunter',     col: '#9ccc65', th: [2, 4], about: 'Bite and shoot several rivals',
+    txt: ['Hunters’ attacks also hit a rival beside the target for 35%', 'for 70%']},
+  sorcerer:   {name: 'Sorcerer',   col: '#6fa8ff', th: [2, 4, 6], about: 'Storms, lightning and curses',
+    txt: ['Sorcerers’ powers deal 20% more damage', '45% more', '80% more']},
+  hexer:      {name: 'Hexer',      col: '#8e7cc3', th: [2, 4, 6], about: 'Silence, blind and scream',
+    txt: ['Rivals build power 15% slower', '30% slower', '45% slower']},
+  trapper:    {name: 'Trapper',    col: '#7fb7a8', th: [2, 4], about: 'Pull, web and root',
+    txt: ['Rivals hit by a Trapper’s power are held for 0.6 seconds', '1.2 seconds']},
+  mystic:     {name: 'Mystic',     col: '#f2d07a', th: [2, 4, 6], about: 'Heal, hasten and protect',
+    txt: ['Healing and shields on your side are 25% stronger', '50% stronger', '90% stronger']},
+};
+export const DRAGONKIN = {name: 'Dragonkin', col: '#f0b44a', th: [2, 3], about: 'Dragons and the serpents of their blood',
+  txt: ['Dragonkin take 15% less damage from powers', '30% less']};
+// every trait by key, for the panels
+export const TRAITS = {...REALMS, ...KINDS, ...ROLES, dragonkin: DRAGONKIN};
+
+// one kind each: the kind that fits the creature best (most keep their first; these move to Deathless)
+const ONE_KIND = {cerberus: 'deathless', bennu: 'deathless', koschei: 'deathless', zahhak: 'deathless', falak: 'deathless', rakshasa: 'deathless',
+  whitediv: 'deathless', ghoul: 'deathless', sasabonsam: 'deathless', fenghuang: 'deathless', ammit: 'deathless'};
+const ROLE_OF = {};
+for (const [role, ids] of Object.entries({
+  juggernaut: ['cyclops', 'minotaur', 'hut', 'scarab', 'buffalo', 'mokele', 'humbaba', 'karkadann', 'bahamut', 'airavata'],
+  assassin: ['pegasus', 'harpy', 'sasabonsam', 'tokoloshe', 'hai-uri', 'peri', 'ghoul', 'nasnas', 'garuda', 'yali', 'tengu'],
+  hunter: ['cerberus', 'hydra', 'centaur', 'kraken', 'manticore', 'zahhak', 'jiutou', 'orochi'],
+  hexer: ['medusa', 'banshee', 'koschei', 'sphinx', 'popobawa', 'anzu', 'whitediv', 'vetala', 'baize'],
+  brawler: ['chimera', 'fenrir', 'abada', 'kishi', 'nandibear', 'mushussu', 'kusarikku', 'ifrit', 'rakshasa', 'oni', 'bakeneko'],
+  bulwark: ['griffin', 'mummy', 'ijapa', 'kholumolumo', 'girtablilu', 'lamassu', 'naga', 'haetae', 'pixiu', 'baku'],
+  devourer: ['draugr', 'ammit', 'jackal', 'sobek', 'adze', 'arwe', 'grootslang', 'mamlambo', 'shahmaran', 'roc', 'jiangshi', 'gumiho'],
+  trapper: ['kelpie', 'leshy', 'anansi', 'makara', 'kappa', 'jorogumo'],
+  mystic: ['sleipnir', 'firebird', 'bennu', 'aziza', 'simurgh', 'huma', 'kinnara', 'qilin', 'fenghuang'],
+  sorcerer: ['jormungandr', 'apep', 'ninki', 'mamiwata', 'impundulu', 'inkanyamba', 'tiamat', 'pazuzu', 'djinn', 'marid', 'falak', 'long', 'kitsune', 'nue'],
+})) for (const id of ids) ROLE_OF[id] = role;
+const NORSE = new Set(['draugr', 'sleipnir', 'banshee', 'fenrir', 'jormungandr', 'kraken']); // the rest of the North is Wildwood
+const DRAGONKIN_IDS = new Set(['long', 'orochi', 'tiamat', 'ninki', 'mushussu', 'jormungandr', 'hydra', 'falak', 'inkanyamba', 'zahhak', 'apep', 'makara', 'mokele']);
+
+// ------------------------------------------------------------- dragons
+// One to every homeland. Eight are creatures from the set moved up; five are new. Each hatches when its quest is done.
+// quest: wins (rival fights won with `need` met), streak (in a row), losses (lost in a row), low (win at this health or less),
+// flawless (win without losing a creature), gold (end a round holding this much), stars (field n of a homeland at ★★), three (any ★★★).
+const MOVED = {
+  apep:       {cost: 9,  quest: {txt: 'Win a rival fight with 30 health or less', low: 30}},
+  inkanyamba: {cost: 8,  quest: {txt: 'Win 3 rival fights with Southern Africa at 4', wins: 3, need: {south: 4}}},
+  mokele:     {cost: 8,  quest: {txt: 'Win 2 rival fights with Central and East at 4', wins: 2, need: {central: 4}}},
+  zahhak:     {cost: 8,  quest: {txt: 'Lose 3 rival fights in a row with Deathless at 2', losses: 3, need: {deathless: 2}}},
+  tiamat:     {cost: 10, quest: {txt: 'Win a rival fight with Mesopotamia at 6', wins: 1, need: {mesopotamia: 6}}},
+  falak:      {cost: 9,  quest: {txt: 'Win 2 rival fights with Arabia at 4', wins: 2, need: {arabia: 4}}},
+  long:       {cost: 9,  quest: {txt: 'Win 3 rival fights with Serpent 2 and Winged 2', wins: 3, need: {serpent: 2, winged: 2}}},
+  orochi:     {cost: 10, quest: {txt: 'Raise any creature to ★★★', three: 1}},
+};
+const NEW_DRAGONS = [
+  {id: 'ladon', name: 'Ladon', cost: 6, realm: 'olympus', kinds: ['serpent'], role: 'hunter', range: 2, vellum: 'greek',
+    myth: 'The many-headed serpent coiled round the tree of golden apples in the Garden of the Hesperides, until Heracles came for the fruit.',
+    ab: {name: 'Garden Coils', type: 'multi', n: 4, p: 260, stun: .4, txt: 'Four heads strike four rivals for {p} each.'},
+    look: ['#5f8f3a', '#e8c44a'], meshy: 'a great many-headed green serpent dragon coiled around a tree trunk hung with golden apples, scales like bronze',
+    quest: {txt: 'Win 3 rival fights with Olympus at 5', wins: 3, need: {olympus: 5}}},
+  {id: 'zmey', name: 'Zmey Gorynych', cost: 7, realm: 'wild', kinds: ['winged'], role: 'sorcerer', range: 3, vellum: 'slavic',
+    myth: 'The three-headed fire dragon of Russian tales, who carried off princesses to his mountain until the bogatyr Dobrynya Nikitich fought him.',
+    ab: {name: 'Three Fires', type: 'storm', p: 340, r: 1, stun: .6, txt: 'Three heads breathe fire on its target: {p} to it and everything beside it, and a short stun.'},
+    look: ['#3f6b45', '#f08a3a'], meshy: 'a three-headed green dragon with bat wings and iron claws, fire glowing in its three mouths, Russian folk-tale style',
+    quest: {txt: 'Field 3 Wildwood creatures at ★★', stars: {realm: 'wild', n: 3}}},
+  {id: 'fafnir', name: 'Fafnir', cost: 8, realm: 'norse', kinds: ['beast'], role: 'devourer', range: 1, vellum: 'norse',
+    myth: 'A dwarf who killed his father for a cursed hoard of gold and turned into a dragon to guard it, until Sigurd struck him from a pit.',
+    ab: {name: 'Hoard Hunger', type: 'drain', p: 520, txt: 'Bites its target for {p} and heals that much.'},
+    look: ['#5a4a3a', '#e8c060'], meshy: 'a heavy wingless dragon lying on a heap of gold coins and rings, scarred dark scales, venom dripping from its jaws, Norse carving style',
+    quest: {txt: 'End a round holding 50 gold', gold: 50}},
+  {id: 'aido', name: 'Aido-Hwedo', cost: 7, realm: 'west', kinds: ['serpent'], role: 'mystic', range: 3, vellum: 'ewe',
+    myth: 'The rainbow serpent of the Fon, who carried the creator Mawu through the world and now lies coiled beneath it, holding it up.',
+    ab: {name: 'Rainbow Coil', type: 'heal', n: 3, p: 380, txt: 'Wraps the three weakest allies in a rainbow, healing each for {p}.'},
+    look: ['#e04a6a', '#5ac8e8'], meshy: 'a long serpent dragon with rainbow-banded scales, coiled in a circle biting its tail, West African bronze style',
+    quest: {txt: 'Win 3 rival fights in a row with West Africa at 4', streak: 3, need: {west: 4}}},
+  {id: 'vritra', name: 'Vritra', cost: 7, realm: 'india', kinds: ['serpent'], role: 'bulwark', range: 1, vellum: 'indian',
+    myth: 'The great serpent who swallowed the rivers and held back the rains, until Indra split him with the thunderbolt and the waters ran free.',
+    ab: {name: 'Held Waters', type: 'taunt', p: 620, r: 2, dur: 3, txt: 'Coils round the floor: shields itself for {p}, and rivals within two squares must attack it for 3 seconds.'},
+    look: ['#2f4a6a', '#8fc8d8'], meshy: 'a vast dark blue serpent dragon swollen with water, coiled around a dry riverbed, Indian temple carving style',
+    quest: {txt: 'Win a rival fight without losing a creature', flawless: 1}},
+];
+
+for (const c of CREATURES) {
+  if (c.realm === 'north') c.realm = NORSE.has(c.id) ? 'norse' : 'wild';
+  c.kinds = [ONE_KIND[c.id] || c.kinds[0]];
+  c.role = ROLE_OF[c.id];
+  if (DRAGONKIN_IDS.has(c.id)) c.dragonkin = true;
+  const m = MOVED[c.id];
+  if (m) { c.wasCost = c.cost; Object.assign(c, m, {dragon: true}); c.ab = {...c.ab, p: c.ab.p > 50 ? Math.round(c.ab.p * 1.4 / 10) * 10 : c.ab.p}; }
+}
+for (const d of NEW_DRAGONS) CREATURES.push({...d, dragon: true, dragonkin: true});
+// with eight five- and four-gold creatures moved up to dragons, these step up to five gold so every region's top shop row stays full
+for (const id of ['grootslang', 'simurgh', 'lamassu', 'garuda']) { const c = CREATURES.find(x => x.id === id); c.wasCost = c.cost; c.cost = 5; }
+
 export const byId = Object.fromEntries(CREATURES.map(c => [c.id, c]));
 export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region === mode);
 export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === mode);
+// what the ordinary shop, the carousel and the wild rounds draw from: everything but the dragons
+export const shopPoolOf = mode => poolOf(mode).filter(c => !c.dragon);
+export const dragonsOf = mode => poolOf(mode).filter(c => c.dragon);
+export const hasTrait = (d, k) => d.realm === k || d.kinds.includes(k) || d.role === k || (k === 'dragonkin' && !!d.dragonkin);
+export const traitsOf = d => [d.realm, d.kinds[0], d.role, ...(d.dragonkin ? ['dragonkin'] : [])];
+// floor places a list of creatures takes: a dragon takes two
+export const placesOf = list => list.reduce((s, u) => s + (byId[u.cid].dragon ? 2 : 1), 0);
 
 // shop levels and odds, as in Agora's modes.js
 export const MAXLVL = 9, START_LVL = 3;
@@ -494,7 +607,8 @@ export const XPNEED = [0, 2, 2, 6, 10, 16, 24, 36, 48, 0];
 export const LVL_ODDS = [null, [100, 0, 0, 0, 0], [100, 0, 0, 0, 0], [75, 25, 0, 0, 0], [55, 30, 15, 0, 0], [45, 33, 20, 2, 0], [30, 40, 25, 5, 0], [19, 30, 35, 15, 1], [17, 24, 32, 24, 3], [10, 18, 25, 35, 12]];
 
 // stats by cost at one star; stars multiply health by 1.8 / 3.2 and attack by 1.8 / 3.2 and powers by 1.6 / 2.6
-export const BASE = {hp: [0, 560, 660, 800, 960, 1150], atk: [0, 48, 58, 70, 84, 100]};
+// dragons (6 to 10) are about one and a half to two five-cost creatures, since each takes two places
+export const BASE = {hp: [0, 560, 660, 800, 960, 1150, 1800, 1950, 2100, 2250, 2450], atk: [0, 48, 58, 70, 84, 100, 130, 140, 150, 160, 175]};
 export const STAR = {hp: [0, 1, 1.8, 3.2], atk: [0, 1, 1.8, 3.2], ab: [0, 1, 1.6, 2.6]};
 export const KIND_MOD = {
   beast: {hp: 1.1, atk: 1.12, as: .75}, serpent: {hp: 1, atk: 1, as: .7}, winged: {hp: .9, atk: 1, as: .85},

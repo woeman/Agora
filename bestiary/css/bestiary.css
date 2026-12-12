@@ -124,3 +124,10 @@ body.fighting #cards,body.fighting #acts button:not(#bFight){opacity:.35;pointer
 #say{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);z-index:21;max-width:min(460px,90vw);padding:7px 12px;background:rgba(12,10,16,.94);border:1px solid var(--gold);border-radius:12px;font-size:14px;font-style:italic;opacity:0;pointer-events:none;transition:opacity .25s}
 #say b{font-style:normal;font:700 12px 'Cinzel',serif;color:var(--gold2);margin-right:5px}#say.show{opacity:1}
 .tip{margin:12px 0 0;font-size:13px;color:var(--dim);text-align:center;font-style:italic}
+/* dragons: the egg row and the gold-framed dragon cards */
+#eggs{display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;min-height:22px}#eggs::-webkit-scrollbar{display:none}
+#eggs .eh{flex:none;font:600 10px 'Cinzel',serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b44a}
+.egg{flex:none;padding:2px 8px;border:1px dashed color-mix(in srgb,var(--c) 55%,transparent);border-radius:12px;background:rgba(255,255,255,.02);color:var(--dim);font:600 11px 'Cinzel',serif}
+.egg b{color:var(--c);font-weight:600;margin-left:2px}
+.egg.done{border:1px solid #f0b44a;color:#f6dfa8;background:color-mix(in srgb,#f0b44a 16%,#0c0a10);box-shadow:0 0 8px rgba(240,180,74,.35)}
+.card.dragon,.cxc.dragon{--cc:#f0b44a;box-shadow:0 0 0 1px #f0b44a,0 0 14px rgba(240,180,74,.5)}

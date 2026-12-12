@@ -1,14 +1,15 @@
 // node tools/test-bestiary.mjs — checks the Bestiary's data and that fights run, finish and repeat exactly.
-import {CREATURES, KINDS, REALMS, MODES, poolOf, byId, realmsOf} from '../bestiary/js/data.js';
-import {runBattle, statsOf} from '../bestiary/js/sim.js';
+import {CREATURES, KINDS, REALMS, ROLES, TRAITS, MODES, poolOf, shopPoolOf, dragonsOf, byId, realmsOf, placesOf} from '../bestiary/js/data.js';
+import {makeEggs, questsAfter, dragonSlot} from '../bestiary/js/dragons.js';
+import {runBattle, statsOf, traitCounts, tierOf} from '../bestiary/js/sim.js';
 import {makePool, left, take, give, draw as drawCard, STAR_COPIES} from '../bestiary/js/pool.js';
 import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, START_HP} from '../bestiary/js/lobby.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
 const ids = new Set();
 for (const c of CREATURES) {
   ok(!ids.has(c.id), 'duplicate id ' + c.id); ids.add(c.id);
-  ok(REALMS[c.realm], c.id + ' realm'); ok(c.kinds.every(k => KINDS[k]), c.id + ' kinds');
-  ok(c.cost >= 1 && c.cost <= 5, c.id + ' cost'); ok(c.ab && c.ab.type && c.ab.txt, c.id + ' power');
+  ok(REALMS[c.realm], c.id + ' realm'); ok(c.kinds.length === 1 && KINDS[c.kinds[0]], c.id + ' one kind'); ok(ROLES[c.role], c.id + ' role');
+  ok(c.dragon ? c.cost >= 6 && c.cost <= 10 && c.quest && c.quest.txt && c.dragonkin : c.cost >= 1 && c.cost <= 5, c.id + ' cost'); ok(c.ab && c.ab.type && c.ab.txt, c.id + ' power');
   ok(c.myth && c.meshy && c.vellum && c.look, c.id + ' text');
 }
 for (const m of MODES.filter(m => m.ready)) ok(poolOf(m.id).length >= 15, m.id + ' pool size');
@@ -28,17 +29,21 @@ for (const m of MODES.filter(m => m.ready)) {
   }
 }
 for (const c of CREATURES) for (const s of [1, 2, 3]) { const st = statsOf(c.id, s); ok(st.hp > 0 && st.atk > 0, c.id + ' stats'); const B = runBattle([{cid: c.id, star: s, c: 3, r: 4}, {cid: c.id, star: s, c: 2, r: 5}], [{cid: 'cyclops', star: 1, c: 3, r: 1}, {cid: 'anansi', star: 1, c: 1, r: 0}], 3); ok(B.over, c.id + ' solo fight'); n++; }
-// the 100 set: costs spread like TFT's, and the shared pool hands out copies, runs dry and refills on a sale
-ok(CREATURES.length === 100, 'the set has 100 creatures (' + CREATURES.length + ')');
+// the set: 92 creatures and 13 dragons, costs spread like TFT's, and the shared pool hands out copies, runs dry and refills on a sale
+ok(CREATURES.length === 105, 'the set has 105 creatures (' + CREATURES.length + ')');
 const byCost = [1, 2, 3, 4, 5].map(k => CREATURES.filter(c => c.cost === k).length);
-ok(byCost.join() === '22,22,22,20,14', 'cost spread ' + byCost.join('/'));
+ok(byCost.join() === '22,22,22,15,11', 'cost spread ' + byCost.join('/'));
+// 30 synergies: 13 homelands, 6 kinds, 10 roles and Dragonkin, and one dragon for every homeland
+ok(Object.keys(TRAITS).length === 30 && Object.keys(REALMS).length === 13 && Object.keys(ROLES).length === 10, '30 synergies (' + Object.keys(TRAITS).length + ')');
+for (const k of Object.keys(REALMS)) ok(CREATURES.filter(c => c.dragon && c.realm === k).length === 1, k + ' has one dragon');
+for (const [k, T] of Object.entries(TRAITS)) ok(T.th.length === T.txt.length && T.name && T.col, k + ' trait text');
 {
-  const all = CREATURES, P = makePool(all), R = rnd(11);
-  ok(left(P, 'cyclops') === 30 && left(P, 'hydra') === 9, 'pool sizes');
+  const all = shopPoolOf('europe').concat(shopPoolOf('africa'), shopPoolOf('mideast'), shopPoolOf('asia')), P = makePool(CREATURES), R = rnd(11);
+  ok(left(P, 'cyclops') === 30 && left(P, 'hydra') === 9 && left(P, 'tiamat') === 3, 'pool sizes');
   let got = 0; for (let i = 0; i < 9; i++) if (take(P, 'hydra')) got++;
   ok(got === 9 && !take(P, 'hydra') && left(P, 'hydra') === 0, 'a creature runs out');
   give(P, 'hydra', 3, 5); ok(left(P, 'hydra') === 3, 'a sale puts copies back');
-  for (let i = 0; i < 300; i++) { const id = drawCard(P, all, 5, R); ok(id && byId[id].cost >= 4, 'draws the rolled cost or the nearest'); }
+  for (let i = 0; i < 200; i++) { const id = drawCard(P, all, 5, R); ok(id && byId[id].cost >= 4 && !byId[id].dragon, 'draws the rolled cost or the nearest, never a dragon'); }
   ok(Object.values(P).every(v => v >= 0), 'no negative copies');
 }
 // region bonuses grow with region size, and a full region can reach its top level and still fight to an end
@@ -50,11 +55,33 @@ for (const [k, R] of Object.entries(REALMS)) {
   const B = runBattle(team('A'), team('B'), 5); ok(B.over, k + ' full-region fight ends'); n++;
 }
 
+// dragons: count 3 toward their homeland, take two places, hatch by quest, show in the shop only once hatched and from level 7
+{
+  const tc = traitCounts([{cid: 'tiamat', star: 1}, {cid: 'anzu', star: 1}]);
+  ok(tc.mesopotamia === 4 && tc.dragonkin === 1 && tc.sorcerer === 1, 'a dragon counts 3 toward its homeland (' + JSON.stringify(tc) + ')');
+  ok(tierOf('mesopotamia', tc.mesopotamia) === 2, 'two creatures reach Mesopotamia 4 with a dragon');
+  ok(placesOf([{cid: 'tiamat'}, {cid: 'anzu'}]) === 3, 'a dragon takes two places');
+  const E = makeEggs('mideast'), base = {rival: true, won: true, lost: false, counts: {}, hp: 80, flawless: false, gold: 10, units: [], floor: []};
+  ok(Object.keys(E).length === 3, 'three eggs in the Middle East');
+  ok(!questsAfter(E, base).length, 'no quest done by a plain win');
+  ok(questsAfter(E, {...base, counts: {mesopotamia: 6}}).join() === 'tiamat', 'Tiamat hatches on a win with Mesopotamia 6');
+  questsAfter(E, {...base, counts: {arabia: 4}}); ok(!E.falak.done && E.falak.n === 1, 'Falak counts its first win');
+  ok(questsAfter(E, {...base, counts: {arabia: 4}}).join() === 'falak', 'Falak hatches on its second');
+  const lose = {...base, won: false, lost: true, counts: {deathless: 2}};
+  questsAfter(E, lose); questsAfter(E, {...base}); ok(E.zahhak.n === 0, 'Zahhak needs losses in a row');
+  questsAfter(E, lose); questsAfter(E, lose); ok(questsAfter(E, lose).join() === 'zahhak', 'Zahhak hatches on three losses in a row');
+  const A = makeEggs('asia'); ok(questsAfter(A, {...base, rival: false, units: [{cid: 'kappa', star: 3}]}).includes('orochi'), 'Orochi hatches on a ★★★');
+  const P = makePool(CREATURES), R = rnd(5); let shown = 0;
+  for (let i = 0; i < 400; i++) { ok(!dragonSlot(P, ['long'], 6, R), 'no dragons before level 7'); const d = dragonSlot(P, ['long'], 9, R); if (d) shown++; }
+  ok(shown === 3 && left(P, 'long') === 0, 'a hatched dragon shows until its three copies are out (' + shown + ')');
+  for (const m of MODES.filter(m => m.ready)) for (const d of dragonsOf(m.id)) for (const s of [1, 2]) { const B = runBattle([{cid: d.id, star: s, c: 3, r: 4}, {cid: shopPoolOf(m.id)[0].id, star: s, c: 2, r: 5}], [{cid: 'cyclops', star: 2, c: 3, r: 1}, {cid: 'anansi', star: 2, c: 1, r: 0}, {cid: 'oni', star: 2, c: 4, r: 1}], 9); ok(B.over, d.id + ' fights'); n++; }
+}
+
 // the eight-keeper lobby: TFT's round labels, and seven rivals who play a whole game out against each other
 ok(['1-1','1-2','1-3','2-1','2-4','2-7','3-1'].join() === [1,2,3,4,7,10,11].map(i => roundOf(i).label).join(), 'round labels');
 ok(roundOf(7).kind === 'carousel' && roundOf(10).kind === 'pve' && roundOf(4).kind === 'pvp' && roundOf(2).kind === 'pve', 'round kinds');
 ok(damageFor(2, [{star: 2}, {star: 1}]) === 5 && damageFor(5, []) === 10, 'stage damage');
-let lobbies = 0;
+let lobbies = 0, dragonsSeen = 0;
 for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
   const pool = makePool(poolOf(m.id)), total = Object.values(pool).reduce((s, v) => s + v, 0), L = makeLobby(m.id, pool, seed); let i = 1;
   ok(L.rivals.length === 7 && L.rivals.every(r => r.hp === START_HP && r.roster.length === 1), m.id + ' lobby starts with seven rivals');
@@ -82,7 +109,10 @@ for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
   const held = L.rivals.reduce((s, r) => s + r.roster.reduce((t, u) => t + STAR_COPIES[u.star], 0), 0);
   ok(Object.values(pool).reduce((s, v) => s + v, 0) + held === total, m.id + ' every copy is in the pool or a roster');
   ok(boardOf(alive(L)[0]).length >= 5, m.id + ' winner fields an army');
+  for (const r of L.rivals) { const b = boardOf(r); ok(placesOf(b) <= Math.min(r.lvl, 9) && b.filter(u => byId[u.cid].dragon).length <= 1, m.id + ' a rival fields one dragon at most, within its places'); }
+  dragonsSeen += L.rivals.filter(r => r.roster.some(u => byId[u.cid].dragon)).length;
   lobbies++;
 }
+ok(dragonsSeen > 0, 'rivals hatch and buy dragons (' + dragonsSeen + ')');
 console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights, ' + lobbies + ' full lobbies)');
 process.exit(fail ? 1 : 0);

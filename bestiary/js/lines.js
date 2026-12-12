@@ -36,7 +36,7 @@ export const RIVALS = [
  {
   "name": "Bjorn Ironhide",
   "title": "the Hoarder of Dragons",
-  "home": "north",
+  "home": "norse",
   "kind": "guardian",
   "style": "He piles on high-health frontliners early and dares the board to break through his wall of scales and shields.",
   "lines": {
@@ -181,7 +181,7 @@ export const RIVALS = [
  {
   "name": "Maeve of the Mound",
   "title": "the Trickster Queen",
-  "home": "north",
+  "home": "wild",
   "kind": "trickster",
   "style": "She plays aggressively early, steals tempo with cheap upgrades, and forces opponents into awkward positions.",
   "lines": {
