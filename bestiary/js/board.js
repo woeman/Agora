@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
+import {RIGS, DEFAULT_RIG} from './rigs.js';
 import {MODEL_EYES} from './model-eyes.js';
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -16,38 +17,82 @@ export const BENCH = 8;
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
 
-// The slither: a ripple that runs down a snake's body. It bends each vertex sideways by a wave that travels from
-// the head to the tail, strongest low on the body and calm at the raised head, so the head stays on its target.
-// The wave is worked out in the figure's own frame (sent each frame as uniforms), so it reads the same for both sides.
-function slither(f, root) {
-  f.sl = f.sl || {uT: {value: 0}, uA: {value: 0}, uO: {value: new THREE.Vector3()}, uF: {value: new THREE.Vector3(0, 0, 1)}, uS: {value: new THREE.Vector3(1, 0, 0)}, uH: {value: 1}};
-  const U = f.sl;
-  root.traverse(o => {
-    if (!o.isMesh) return;
-    o.material = Array.isArray(o.material) ? o.material.map(m => rippled(m, U)) : rippled(o.material, U);
-  });
+// Motion for creatures that can't animate themselves: the 3D models (rigs.js) and the snake-bodied figures.
+// Each mesh's material gets a vertex-shader pass that works in the creature's own fitted space: legs step in a walk
+// cycle, joints turn parts of the body (tails, heads, wings, arms), and snakes ripple from head to tail.
+// Uniforms are refreshed every frame from the figure's position, facing, scale and how fast it is moving.
+const NJ = 6, V4 = () => new THREE.Vector4(), RIGU = {};
+function rigUniforms(id, rig) {
+  const key = id + (rig ? ':r' : ':n'); if (RIGU[key]) return RIGU[key];
+  const J = (rig && rig.joints) || [], u = {P: [], C: [], R: [], A: []};
+  for (let i = 0; i < NJ; i++) {
+    const j = J[i];
+    if (!j) { u.P.push(V4()); u.C.push(V4()); u.R.push(new THREE.Vector4(1, 1, 1, 1)); u.A.push(new THREE.Vector4(1, 0, 0, 0)); continue; }
+    const ax = new THREE.Vector3(j[9], j[10], j[11]).normalize();
+    u.P.push(new THREE.Vector4(j[0], j[1], j[2], j[12])); u.C.push(new THREE.Vector4(j[3], j[4], j[5], j[13]));
+    u.R.push(new THREE.Vector4(j[6], j[7], j[8], j[14])); u.A.push(new THREE.Vector4(ax.x, ax.y, ax.z, j[15]));
+  }
+  const L = rig ? rig.leg : [0, 0, 0, 0], Z = rig ? rig.legZone : [0, 1, 0, 1];
+  u.leg = new THREE.Vector4(...L); u.zone = new THREE.Vector4(...Z); u.yaw = rig ? rig.yaw || 0 : 0;
+  return RIGU[key] = u;
 }
-function rippled(m, U) {
+function animate(f, root, id, rig, slither) {
+  if (!f.an) {
+    const r = rigUniforms(id, rig);
+    f.rig = rig; f.slither = slither; f.ph = Math.random() * 6; f.mv = 0;
+    f.an = {uT: {value: 0}, uA: {value: 0}, uH: {value: 1}, uMv: {value: 0}, uPh: {value: 0}, uK: {value: 0}, uYaw: {value: r.yaw},
+      uO: {value: new THREE.Vector3()}, uF: {value: new THREE.Vector3(0, 0, 1)}, uS: {value: new THREE.Vector3(1, 0, 0)}, uU: {value: new THREE.Vector3(0, 1, 0)},
+      uLeg: {value: r.leg}, uZone: {value: r.zone}, uJP: {value: r.P}, uJC: {value: r.C}, uJR: {value: r.R}, uJA: {value: r.A}};
+  }
+  root.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => moving(m, f.an)) : moving(o.material, f.an); });
+}
+const ANIM_VS = `
+  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+  vec3 rel = wp.xyz - uO;
+  vec3 p = vec3(dot(rel, uS), dot(rel, uU), dot(rel, uF)) / uH, q = p;
+  if (uLeg.x > 0.0) {
+    float cy = cos(uYaw), sy = sin(uYaw), lat = p.x * cy - p.z * sy - uZone.z, fwd = p.x * sy + p.z * cy;
+    float k = (1.0 - smoothstep(0.0, uLeg.x, p.y)) * (1.0 - smoothstep(0.75 * uZone.y, uZone.y, abs(fwd - uZone.x))) * (1.0 - smoothstep(0.75 * uZone.w, uZone.w, abs(lat)));
+    float ph = uPh + mix(3.14159, 0.0, smoothstep(-0.02, 0.02, lat)) + fwd * uLeg.w;
+    float sw = sin(ph) * uLeg.y * k * uMv;
+    q += vec3(sy, 0.0, cy) * sw; q.y += max(0.0, cos(ph)) * uLeg.z * k * uMv;
+  }
+  for (int i = 0; i < ${NJ}; i++) {
+    if (uJP[i].w == 0.0) continue;
+    float w = 1.0 - smoothstep(0.55, 1.0, length((p - uJC[i].xyz) / uJR[i].xyz));
+    if (w <= 0.0) continue;
+    float a = uJP[i].w * w * sin(uPh * uJR[i].w + uJC[i].w) * (uJA[i].w > 0.5 ? uMv : 0.45 + 0.55 * uMv) * uK;
+    vec3 ax = uJA[i].xyz, v = q - uJP[i].xyz; float c = cos(a), s = sin(a);
+    q = uJP[i].xyz + v * c + cross(ax, v) * s + ax * dot(ax, v) * (1.0 - c);
+  }
+  if (uA > 0.0) { // the slither
+    float h = clamp(p.y / 1.15, 0.0, 1.0), sw = (1.0 - smoothstep(0.55, 1.0, h)) * (0.35 + 0.65 * smoothstep(0.0, 0.25, h));
+    q.x += sin((h * 1.6 - p.z * 0.8) * 7.5 - uT * 5.0) * uA * sw;
+  }
+  wp.xyz = uO + (uS * q.x + uU * q.y + uF * q.z) * uH;
+  vec4 mvPosition = viewMatrix * wp;
+  gl_Position = projectionMatrix * mvPosition;`;
+function moving(m, U) {
   m = m.clone();
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, {uT: U.uT, uA: U.uA, uO: U.uO, uF: U.uF, uS: U.uS, uH: U.uH});
-    sh.vertexShader = 'uniform float uT, uA, uH; uniform vec3 uO, uF, uS;\n' + sh.vertexShader.replace('#include <project_vertex>', `
-      vec4 wp = modelMatrix * vec4(transformed, 1.0);
-      vec3 rel = wp.xyz - uO; float h = clamp(rel.y / uH, 0.0, 1.0), fw = dot(rel, uF);
-      float w = (1.0 - smoothstep(0.55, 1.0, h)) * (0.35 + 0.65 * smoothstep(0.0, 0.25, h));
-      wp.xyz += uS * sin((h * 1.6 - fw * 0.8) * 7.5 - uT * 5.0) * uA * w;
-      vec4 mvPosition = viewMatrix * wp;
-      gl_Position = projectionMatrix * mvPosition;`);
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = `uniform float uT, uA, uH, uMv, uPh, uK, uYaw; uniform vec3 uO, uF, uS, uU; uniform vec4 uLeg, uZone, uJP[${NJ}], uJC[${NJ}], uJR[${NJ}], uJA[${NJ}];\n` +
+      sh.vertexShader.replace('#include <project_vertex>', ANIM_VS);
   };
-  m.customProgramCacheKey = () => 'slither';
+  m.customProgramCacheKey = () => 'anim';
   return m;
 }
-const _q = new THREE.Quaternion();
-function aimSlither(f, T, still) {
-  const U = f.sl; f.body.updateWorldMatrix(true, false);
-  f.body.getWorldPosition(U.uO.value); f.body.getWorldQuaternion(_q);
-  U.uF.value.set(0, 0, 1).applyQuaternion(_q); U.uS.value.set(1, 0, 0).applyQuaternion(_q);
-  U.uH.value = 1.15 * f.size; U.uT.value = T; U.uA.value = still || f.dead ? 0 : .06 * f.size;
+const _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+function aim(f, T, dt, still) {
+  const U = f.an, x = f.g.position.x, z = f.g.position.z;
+  const v = f.px === undefined ? 0 : Math.hypot(x - f.px, z - f.pz) / Math.max(dt, 1e-3); f.px = x; f.pz = z;
+  f.mv += (Math.min(1, v / 1.2 + (f.lunge > 0 ? .5 : 0)) - f.mv) * Math.min(1, dt * 5);
+  f.ph += dt * (f.rig ? f.rig.spd : 5) * (.55 + .45 * f.mv);
+  f.body.updateWorldMatrix(true, false); f.body.getWorldPosition(U.uO.value); f.body.getWorldQuaternion(_q); f.body.getWorldScale(_s);
+  U.uF.value.set(0, 0, 1).applyQuaternion(_q); U.uS.value.set(1, 0, 0).applyQuaternion(_q); U.uU.value.set(0, 1, 0).applyQuaternion(_q);
+  const on = !(still || f.dead);
+  U.uH.value = _s.x; U.uT.value = T; U.uPh.value = f.ph; U.uMv.value = on ? f.mv : 0; U.uK.value = on && f.rig ? 1 : 0;
+  U.uA.value = on && f.slither ? .06 : 0;
 }
 
 export class Board {
@@ -154,7 +199,7 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, hit: 0, shake: 0, fade: 1};
-    if (SLITHER.has(d.id)) slither(f, f.body);
+    if (SLITHER.has(d.id)) animate(f, f.body, d.id, null, true);
     if (!d.philo) this.model(d.id, f);
     return f;
   }
@@ -181,7 +226,7 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
-    f.body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); if (f.sl) slither(f, s);
+    f.body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; animate(f, s, f.cid, RIGS[f.cid] || (SLITHER.has(f.cid) ? null : DEFAULT_RIG), SLITHER.has(f.cid));
     if (m.clips && m.clips.length) { f.mixer = new THREE.AnimationMixer(s); f.mixer.clipAction(m.clips[0]).play(); }
   }
   hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
@@ -247,7 +292,7 @@ export class Board {
       }
       if (f.shake > 0) { f.shake -= dt; if (!this.still) { const a = f.shake / .22 * .045; f.body.position.x += Math.sin(T * 95) * a; f.body.position.z += Math.cos(T * 77) * a * .6; } }
       if (f.hit > 0) { f.hit -= dt; f.body.scale.setScalar(f.size * (1 - f.hit * .5)); } else f.body.scale.setScalar(f.size);
-      if (f.sl) aimSlither(f, T, this.still);
+      if (f.an) aim(f, T, dt, this.still);
       if (f.mixer) f.mixer.update(dt);
       if (f.dead) { f.fade = Math.max(0, f.fade - dt * 2); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
       if (u && this.battle) {
