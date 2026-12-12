@@ -8,3 +8,5 @@ Optional. The settings round the floor are built in code (bestiary/js/arena.js);
 
 Regions: europe, africa, mideast, asia. A missing file is simply skipped.
 A Meshy scene can also go in `bestiary/models/arena/<region>.glb`; it is placed round the floor as it is.
+
+The Middle East setting is built in detail in `bestiary/js/arena-mesopotamia.js` (gate, walls, ziggurat, houses, river, canal). Its sand, brick and paving textures are drawn in code, so it needs no files here.
