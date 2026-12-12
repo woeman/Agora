@@ -1,7 +1,8 @@
 // node tools/test-bestiary.mjs — checks the Bestiary's data and that fights run, finish and repeat exactly.
 import {CREATURES, KINDS, REALMS, MODES, poolOf, byId} from '../bestiary/js/data.js';
 import {runBattle, statsOf} from '../bestiary/js/sim.js';
-import {makePool, left, take, give, draw as drawCard} from '../bestiary/js/pool.js';
+import {makePool, left, take, give, draw as drawCard, STAR_COPIES} from '../bestiary/js/pool.js';
+import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, START_HP} from '../bestiary/js/lobby.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
 const ids = new Set();
 for (const c of CREATURES) {
@@ -48,5 +49,39 @@ for (const [k, R] of Object.entries(REALMS)) {
   const team = side => members.slice(0, 9).map((c, i) => ({cid: c.id, star: 2, c: i % 7, r: side === 'A' ? 4 + Math.floor(i / 7) : 1 - Math.floor(i / 7)}));
   const B = runBattle(team('A'), team('B'), 5); ok(B.over, k + ' full-region fight ends'); n++;
 }
-console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights)');
+
+// the eight-keeper lobby: TFT's round labels, and seven rivals who play a whole game out against each other
+ok(['1-1','1-2','1-3','2-1','2-4','2-7','3-1'].join() === [1,2,3,4,7,10,11].map(i => roundOf(i).label).join(), 'round labels');
+ok(roundOf(7).kind === 'carousel' && roundOf(10).kind === 'pve' && roundOf(4).kind === 'pvp' && roundOf(2).kind === 'pve', 'round kinds');
+ok(damageFor(2, [{star: 2}, {star: 1}]) === 5 && damageFor(5, []) === 10, 'stage damage');
+let lobbies = 0;
+for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
+  const pool = makePool(poolOf(m.id)), total = Object.values(pool).reduce((s, v) => s + v, 0), L = makeLobby(m.id, pool, seed); let i = 1;
+  ok(L.rivals.length === 7 && L.rivals.every(r => r.hp === START_HP && r.roster.length === 1), m.id + ' lobby starts with seven rivals');
+  while (alive(L).length > 1 && i < 90) {
+    const R = roundOf(i), results = {};
+    if (R.kind === 'pvp') {
+      const p = pairings(L, false); ok(p.pairs.flat().length + (p.ghost ? 1 : 0) === alive(L).length, 'everyone fights');
+      p.pairs.forEach(([a, b], k) => { const w = rivalFight(L, L.rivals[a - 1], L.rivals[b - 1], R.stage, seed * 1000 + i * 10 + k); results[a] = w === 'A' ? 'won' : 'lost'; results[b] = w === 'B' ? 'won' : 'lost'; });
+      if (p.ghost) ghostFight(L, L.rivals[p.ghost - 1], R.stage, i);
+    }
+    if (R.kind === 'pve') ok(wildArmy(L, i).length >= 2, 'wild creatures appear');
+    if (R.kind === 'carousel') {
+      const off = carouselOffer(L, pool, R.stage), n = off.length, order = carouselOrder(L, 0);
+      ok(n === 9 && order.length === alive(L).length, 'carousel of nine'); for (const id of order) rivalPick(L, L.rivals[id - 1], off);
+      ok(off.length === n - order.length, 'each rival takes one'); for (const c of off) give(pool, c, 1, byId[c].cost);
+    }
+    knockOut(L, pool, alive(L).length + 1);
+    if (R.kind !== 'carousel') rivalsEndRound(L, pool, R.stage, results);
+    i++;
+  }
+  ok(alive(L).length === 1, m.id + ' lobby ends with one keeper (' + seed + ')');
+  ok(L.rivals.filter(r => r.out).map(r => r.out).every(p => p >= 2 && p <= 8), m.id + ' places');
+  ok(Object.values(pool).every(v => v >= 0), m.id + ' no negative copies');
+  const held = L.rivals.reduce((s, r) => s + r.roster.reduce((t, u) => t + STAR_COPIES[u.star], 0), 0);
+  ok(Object.values(pool).reduce((s, v) => s + v, 0) + held === total, m.id + ' every copy is in the pool or a roster');
+  ok(boardOf(alive(L)[0]).length >= 5, m.id + ' winner fields an army');
+  lobbies++;
+}
+console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights, ' + lobbies + ' full lobbies)');
 process.exit(fail ? 1 : 0);

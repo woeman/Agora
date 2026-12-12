@@ -6,10 +6,12 @@ import {MODES, KINDS, REALMS, CREATURES, byId, poolOf, realmsOf, vellumLink, MAX
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS} from './sim.js';
 import {Board, BENCH} from './board.js';
+import {playFor, toggleMusic, musicOn} from './music.js';
+import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const ROUNDS = 15, START_HP = 30, CARD_ART = id => 'art/' + id + '.png';
-const BEST_KEY = 'agora-bestiary-best-v1';
+const CARD_ART = id => 'art/' + id + '.png';
+const BEST_KEY = 'agora-bestiary-lobby-v1', PLACE = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 let S = null, board = null, KEY = 1, battle = null, speed = 1;
 
 // ------------------------------------------------------------------ start
@@ -21,6 +23,8 @@ function boot() {
   $('#gl').addEventListener('pointerup', e => tap(board.pick(e.clientX, e.clientY)));
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = fight; $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
   $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid);
+  const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
+  $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
   $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
   document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('.modal').classList.remove('show'); });
   addEventListener('keydown', e => {
@@ -35,19 +39,19 @@ function picker() {
   const best = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
   $('#modes').innerHTML = MODES.map(m => `<button type="button" class="mode ${m.ready ? '' : 'soon'} ${m.art ? 'pic' : ''}" data-mode="${m.id}" style="--mc:${m.col}${m.art ? `;--mart:url('${new URL(m.art, location.href).href}')` : ''}" ${m.ready ? '' : 'disabled'}>
     <span class="mn">${esc(m.name)}</span><span class="ms">${esc(m.sub)}</span>
-    <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + (best[m.id] > ROUNDS ? 'won' : 'round ' + best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
+    <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : 'Coming next'}</span></button>`).join('');
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
-  $('#picker').classList.add('show');
+  $('#picker').classList.add('show'); playFor(null);
 }
 
 function start(mode) {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  S = {mode, seed, R: rng(seed), round: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
-  // the rival favours one realm and one kind this session, so its armies have a shape
-  const realms = realmsOf(mode); S.rivalRealm = realms[Math.floor(S.R() * realms.length)]; S.rivalKind = Object.keys(KINDS)[Math.floor(S.R() * 6)];
-  S.pool = makePool(poolOf(mode)); S.rivalHold = {};
+  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
+  S.pool = makePool(poolOf(mode)); playFor(mode);
   const ones = poolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
-  rollShop(); draw(); banner('Round 1', 'Buy creatures, then tap one and tap a square to place it. Three alike become stronger.');
+  // seven AI rivals share the pool with you; each favours one realm and one kind
+  S.lobby = makeLobby(mode, S.pool, seed);
+  rollShop(); draw(); banner('Stage 1 · Wild creatures', 'Eight keepers, one pool, 100 health each. Buy creatures, tap one and tap a square to place it. Three alike become stronger.');
 }
 const unit = (cid, star) => ({key: KEY++, cid, star});
 
@@ -113,30 +117,14 @@ function tap(p) {
   S.sel = null; draw();
 }
 
-// ------------------------------------------------------------------ the rival
-function rivalArmy(round) {
-  const R = rng(S.seed + round * 7919), pool = poolOf(S.mode);
-  const n = Math.min(9, 2 + Math.floor(round * .55)), lvl = Math.min(MAXLVL, 2 + Math.floor(round / 2)), odds = LVL_ODDS[lvl];
-  const army = [];
-  for (let k = 0; k < n; k++) {
-    let x = R() * 100, cost = 1; for (let i = 0; i < 5; i++) { if (x < odds[i]) { cost = i + 1; break; } x -= odds[i]; }
-    let opts = pool.filter(c => c.cost === cost); const fav = opts.filter(c => c.realm === S.rivalRealm || c.kinds.includes(S.rivalKind));
-    if (fav.length && R() < .6) opts = fav;
-    const d = opts[Math.floor(R() * opts.length)];
-    const star = R() < Math.min(.7, Math.max(0, (round - 2) * .07)) ? (round >= 12 && R() < .25 ? 3 : 2) : 1;
-    army.push({cid: d.id, star});
-  }
-  // melee in front, reach in the middle, ranged at the back; spread across the columns
-  const rows = {0: [], 1: [], 2: []}; for (const a of army) { const rg = byId[a.cid].range; rows[rg >= 3 ? 0 : rg === 2 ? 1 : 2].push(a); }
-  const out = []; for (const r of [2, 1, 0]) { const list = rows[r]; const start = Math.floor((COLS - Math.min(COLS, list.length)) / 2); list.forEach((a, i) => { const rr = i < COLS ? r : (r === 0 ? 1 : r - 1); out.push({...a, c: (start + i) % COLS, r: rr}); }); }
-  // no two on one square
-  const seen = new Set(); return out.filter(a => { const k = a.c + ',' + a.r; if (seen.has(k)) { for (let c = 0; c < COLS; c++) for (let r = 0; r < 3; r++) if (!seen.has(c + ',' + r)) { a.c = c; a.r = r; seen.add(c + ',' + r); return true; } return false; } seen.add(k); return true; });
-}
-
-// the rival keeps its army's copies out of the shared pool until its next army replaces it
-function holdRival(army) {
-  for (const [cid, n] of Object.entries(S.rivalHold)) give(S.pool, cid, n, byId[cid].cost);
-  S.rivalHold = {}; for (const a of army) S.rivalHold[a.cid] = (S.rivalHold[a.cid] || 0) + take(S.pool, a.cid, STAR_COPIES[a.star]);
+// ------------------------------------------------------------------ the rivals
+const rivalBy = id => S.lobby.rivals[id - 1];
+// this round's opponent: a rival keeper's board, or the wild creatures
+function opponent() {
+  const R = roundOf(S.ri);
+  if (R.kind === 'pve') return {name: 'Wild creatures', army: wildArmy(S.lobby, S.ri)};
+  S.pair = pairings(S.lobby, true); const r = rivalBy(S.pair.you);
+  return {name: r.name, rival: r, army: placeArmy(boardOf(r))};
 }
 
 // ------------------------------------------------------------------ the fight
@@ -146,9 +134,9 @@ function fight() {
   // anything left over the floor limit goes back to the bench
   while (S.board.length > S.lvl) { const b = S.board.pop(); const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = b.u; }
   S.phase = 'fight'; S.sel = null;
-  const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r})), theirs = rivalArmy(S.round);
-  holdRival(theirs);
-  battle = createBattle(mine, theirs, S.seed + S.round);
+  const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r}));
+  S.foe = opponent(); toast('You face ' + S.foe.name, 1800);
+  battle = createBattle(mine, S.foe.army, S.seed + S.ri);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   draw();
 }
@@ -160,27 +148,88 @@ function tick(dt) {
   if (battle.over && !S.ending) { S.ending = true; setTimeout(endFight, 900); }
 }
 function endFight() {
-  const B = battle, won = B.winner === 'A';
-  const left = B.units.filter(u => u.alive && u.side === 'B');
-  const hurt = won ? 0 : Math.min(15, 2 + left.reduce((s, u) => s + u.star, 0) + Math.floor(S.round / 4));
-  S.hp -= hurt; S.streak = won ? Math.max(1, S.streak + 1) : Math.min(-1, S.streak - 1);
+  const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;
+  const surv = side => B.units.filter(u => u.alive && u.side === side);
+  let hurt = 0, dealt = 0, loot = 0;
+  if (won) { if (foe.rival) { dealt = damageFor(R.stage, surv('A')); foe.rival.hp -= dealt; foe.rival.streak = Math.min(-1, foe.rival.streak - 1); } else loot = wildLoot(S.ri); }
+  else if (B.winner === 'draw') { hurt = damageFor(R.stage, []); if (foe.rival) foe.rival.hp -= hurt; }
+  else { hurt = damageFor(R.stage, surv('B')); if (foe.rival) foe.rival.streak = Math.max(1, foe.rival.streak + 1); }
+  S.hp -= hurt; if (foe.rival) S.streak = won ? Math.max(1, S.streak + 1) : Math.min(-1, S.streak - 1);
   battle = null; S.ending = false;
-  if (S.hp <= 0) return gameOver(false);
-  if (won && S.round >= ROUNDS) return gameOver(true);
-  S.round++; S.phase = 'plan';
-  const interest = Math.min(5, Math.floor(S.gold / 10)), streak = Math.abs(S.streak) >= 3 ? (Math.abs(S.streak) >= 5 ? 2 : 1) : 0, income = 5 + interest + streak + (won ? 1 : 0);
-  S.gold += income; gainXP(2); if (!S.lock) rollShop(); S.lock = false;
-  draw();
-  banner(won ? 'Victory' : B.winner === 'draw' ? 'Stalemate' : 'Defeat', (won ? 'The floor is yours.' : 'You lose ' + hurt + ' health.') + ' +' + income + ' gold' + (interest ? ' (' + interest + ' interest)' : '') + '. Round ' + S.round + ' of ' + ROUNDS + '.');
+  // the other keepers fight their own matches out of sight
+  const results = {}; if (foe.rival) results[foe.rival.id] = won ? 'lost' : 'won';
+  if (R.kind === 'pvp') {
+    S.pair.pairs.forEach(([a, b], k) => { const w = rivalFight(L, rivalBy(a), rivalBy(b), R.stage, S.seed + S.ri * 31 + k); results[a] = w === 'A' ? 'won' : 'lost'; results[b] = w === 'B' ? 'won' : 'lost'; });
+    if (S.pair.ghost) ghostFight(L, rivalBy(S.pair.ghost), R.stage, S.seed + S.ri * 37);
+  }
+  const before = alive(L).length; knockOut(L, S.pool, before + (S.hp > 0 ? 1 : 0));
+  const fell = before - alive(L).length;
+  if (S.hp <= 0) return gameOver(alive(L).length + 1);
+  if (!alive(L).length) return gameOver(1);
+  const income = incomeOf(S.gold, S.streak, won && !!foe.rival) + loot;
+  const head = won ? 'Victory' : B.winner === 'draw' ? 'Stalemate' : 'Defeat';
+  const line = (won ? (foe.rival ? foe.name + ' loses ' + dealt + ' health.' : 'The wild creatures scatter.') : 'You lose ' + hurt + ' health.') + ' +' + income + ' gold.' + (fell ? ' ' + fell + (fell > 1 ? ' keepers fall.' : ' keeper falls.') : '');
+  S.gold += income; gainXP(2); rivalsEndRound(L, S.pool, R.stage, results);
+  next(head, line);
 }
-function gameOver(win) {
+// on to the next round; a carousel round stops for your pick, then goes straight on
+function next(head, line) {
+  S.ri++; S.phase = 'plan';
+  if (roundOf(S.ri).kind === 'carousel') { draw(); return carousel(head, line); }
+  if (!S.lock) rollShop(); S.lock = false;
+  draw(); banner(head, line + ' Next: ' + roundOf(S.ri).label + (roundOf(S.ri).kind === 'pve' ? ', wild creatures.' : '.'));
+}
+
+// ------------------------------------------------------------------ the carousel
+function carousel(head, line) {
+  const L = S.lobby, R = roundOf(S.ri), offer = carouselOffer(L, S.pool, R.stage), order = carouselOrder(L, S.hp), took = [];
+  const pickRivals = ids => ids.forEach(id => { const cid = rivalPick(L, rivalBy(id), offer); if (cid) took.push({cid, by: rivalBy(id).name}); });
+  const me = order.indexOf(0); pickRivals(order.slice(0, me));
+  S.phase = 'carousel'; draw();
+  $('#cTitle').textContent = 'Carousel · ' + R.label;
+  $('#cLede').textContent = head + '. ' + line + ' The lowest health picks first' + (me ? '; ' + me + (me > 1 ? ' keepers have' : ' keeper has') + ' already chosen.' : ', and that is you.') + ' Choose one creature to keep, free.';
+  $('#cTaken').innerHTML = took.length ? took.map(t => `<span>${esc(byId[t.cid].name)} <small>to ${esc(t.by)}</small></span>`).join('') : '';
+  $('#cCards').innerHTML = offer.map((cid, i) => { const d = byId[cid]; return `<button type="button" class="card c${d.cost}" data-c="${i}" style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(cid)}" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
+      <span class="ct">${[d.realm, ...d.kinds].map(k => `<i style="--c:${(KINDS[k] || REALMS[k]).col}">${esc((KINDS[k] || REALMS[k]).name)}</i>`).join('')}</span></button>`; }).join('');
+  $('#cCards').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    const cid = offer.splice(+b.dataset.c, 1)[0]; $('#carousel').classList.remove('show');
+    const slot = S.bench.indexOf(null), copies = all().filter(u => u.cid === cid && u.star === 1).length;
+    if (slot >= 0) { S.bench[slot] = unit(cid, 1); merge(cid); } else if (copies >= 2) { S.bench.push(unit(cid, 1)); merge(cid); } else { S.gold += byId[cid].cost; give(S.pool, cid, 1, byId[cid].cost); toast('Your bench is full, so you take ' + byId[cid].cost + ' gold instead.'); }
+    pickRivals(order.slice(me + 1));
+    for (const left of offer) give(S.pool, left, 1, byId[left].cost); // whatever nobody took goes back
+    S.ri++; S.phase = 'plan'; if (!S.lock) rollShop(); S.lock = false; draw();
+    banner('You keep ' + byId[cid].name, 'Next: ' + roundOf(S.ri).label + '.');
+  });
+  $('#carousel').classList.add('show');
+}
+
+function gameOver(place) {
   S.phase = 'over';
-  const best = JSON.parse(localStorage.getItem(BEST_KEY) || '{}'), reached = win ? ROUNDS + 1 : S.round;
-  if (reached > (best[S.mode] || 0)) { best[S.mode] = reached; localStorage.setItem(BEST_KEY, JSON.stringify(best)); }
+  const best = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
+  if (!best[S.mode] || place < best[S.mode]) { best[S.mode] = place; localStorage.setItem(BEST_KEY, JSON.stringify(best)); }
   draw();
-  $('#overT').textContent = win ? 'The bestiary is yours' : 'Your menagerie scatters';
-  $('#overP').textContent = win ? 'You held the floor for all ' + ROUNDS + ' rounds of ' + MODES.find(m => m.id === S.mode).name + '.' : 'You fell in round ' + S.round + ' of ' + ROUNDS + '.';
+  $('#overT').textContent = place === 1 ? 'The bestiary is yours' : 'Your menagerie scatters';
+  $('#overP').textContent = place === 1 ? 'You outlasted all seven keepers in ' + MODES.find(m => m.id === S.mode).name + ', at stage ' + roundOf(S.ri).label + '.' : 'You finish ' + PLACE(place) + ' of 8, at stage ' + roundOf(S.ri).label + '.';
   $('#over').classList.add('show');
+}
+
+// ------------------------------------------------------------------ the ladder: all eight keepers
+function ladder() {
+  const L = S.lobby, foeId = S.phase === 'fight' && S.foe && S.foe.rival ? S.foe.rival.id : 0;
+  const list = [{id: 0, name: 'You', hp: Math.max(0, S.hp), out: S.hp <= 0}, ...L.rivals.map(r => ({id: r.id, name: r.name, hp: r.hp, out: !!r.out, place: r.out}))].sort((a, b) => (a.out - b.out) || b.hp - a.hp);
+  $('#ladder').style.top = $('#top').offsetHeight + 'px';
+  $('#ladder').innerHTML = list.map(p => `<button type="button" class="kp ${p.id ? '' : 'me'} ${p.out ? 'out' : ''} ${p.id === foeId ? 'foe' : ''}" data-k="${p.id}" title="${esc(p.name)}"><span class="kn">${esc(p.name.replace(/^The /, ''))}</span><span class="kh"><i style="width:${Math.max(0, p.hp)}%"></i></span><b>${p.out ? PLACE(p.place) : p.hp}</b></button>`).join('');
+  $('#ladder').querySelectorAll('[data-k]').forEach(b => b.onclick = () => +b.dataset.k && scout(+b.dataset.k));
+}
+// scouting a rival: what it fields now
+function scout(id) {
+  const r = rivalBy(id), list = boardOf(r), n = traitCounts(list), keys = Object.keys(n).filter(k => tierOf(k, n[k]));
+  $('#fBody').innerHTML = `<h2>${esc(r.name)}</h2><p class="stats">Health ${Math.max(0, r.hp)} · Level ${r.lvl} · favours ${esc(REALMS[r.realm].name)} and ${esc(KINDS[r.kind].name)}</p>
+    ${r.out ? `<p>Out in ${PLACE(r.out)} place.</p>` : `<p>${list.length ? list.map(u => esc(byId[u.cid].name) + ' ' + '★'.repeat(u.star)).join(' · ') : 'Nothing on the floor yet.'}</p>
+    ${keys.length ? `<p class="stats">Active: ${keys.map(k => esc((KINDS[k] || REALMS[k]).name) + ' ' + n[k]).join(' · ')}</p>` : ''}`}`;
+  $('#folio').classList.add('show');
 }
 
 // ------------------------------------------------------------------ drawing the panels
@@ -188,7 +237,8 @@ function draw() {
   if (!S) return;
   const mode = MODES.find(m => m.id === S.mode);
   $('#mName').textContent = mode.name;
-  $('#rd').textContent = S.round + '/' + ROUNDS; $('#hp').textContent = Math.max(0, S.hp); $('#gd').textContent = S.gold;
+  const RD = roundOf(S.ri); $('#rd').textContent = RD.label; $('#rk').textContent = RD.kind === 'pve' ? 'Wild' : RD.kind === 'carousel' ? 'Carousel' : S.phase === 'fight' && S.foe ? 'vs ' + S.foe.name.replace(/^The /, '') : 'Rival';
+  ladder(); $('#hp').textContent = Math.max(0, S.hp); $('#gd').textContent = S.gold;
   $('#lv').textContent = S.lvl; $('#xp').textContent = S.lvl >= MAXLVL ? 'max' : S.xp + '/' + XPNEED[S.lvl];
   $('#cnt').textContent = S.board.length + '/' + S.lvl;
   const plan = S.phase === 'plan';
