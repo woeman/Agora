@@ -124,24 +124,36 @@ function startReach(f, tgt, grab) {
   const order = [f.tents[2], f.tents[3], f.tents[0], f.tents[1]].filter(c => c && c.length >= 3);  // the middle arms reach best
   const c = order.find(c => (Math.sign(f.g.worldToLocal(c[1].getWorldPosition(_p)).x) || 1) === sx) || order[0];
   if (!c) return false;
-  f.reach = {c, tgt, grab, t: 0, dur: grab ? .9 : .42}; return true; // fast and violent (Will: more aggressive)
+  f.reach = {c, tgt, grab, t: 0, dur: grab ? .9 : .8}; return true; // a grab is fast and violent; a strike is a windmill slap from above (Will)
 }
 function stepReach(f, dt) {
   const R = f.reach; R.t += dt; const p = R.t / R.dur, c = R.c;
   if (p >= 1) { c[0].scale.set(1, 1, 1); f.reach = null; return; }
-  // whip out past the target (overshoot), slam, spring back; a grab holds on and yanks the catch in
-  const k = R.grab ? (p < .18 ? 1.18 * sm(p / .18) : p < .28 ? 1.18 - .18 * sm((p - .18) / .1) : p < .8 ? 1 : 1 - sm((p - .8) / .2))
-                   : (p < .28 ? 1.2 * sm(p / .28) : p < .4 ? 1.2 - .2 * sm((p - .28) / .12) : p < .5 ? 1 : 1 - sm((p - .5) / .5));
-  const curl = R.grab ? (p < .15 ? 0 : p < .24 ? sm((p - .15) / .09) : p < .8 ? 1 : 1 - sm((p - .8) / .12)) : 0;
-  let hit = false; if (!R.hit && p >= (R.grab ? .18 : .28)) { R.hit = hit = true; }
   f.g.updateMatrixWorld(true);
   const b0 = c[0], par = b0.parent, base = b0.getWorldPosition(_p), T = _t.copy(R.tgt.g.position); T.y += .45 * (R.tgt.size || 1);
   const dir = T.sub(base), dist = dir.length(); dir.normalize();
+  let k, curl = 0, stretch, hit = false;
+  if (R.grab) { // shoot out past the catch, clamp on, curl round it and yank it in
+    k = p < .18 ? 1.18 * sm(p / .18) : p < .28 ? 1.18 - .18 * sm((p - .18) / .1) : p < .8 ? 1 : 1 - sm((p - .8) / .2); stretch = k;
+    curl = p < .15 ? 0 : p < .24 ? sm((p - .15) / .09) : p < .8 ? 1 : 1 - sm((p - .8) / .12);
+    if (!R.hit && p >= .18) R.hit = hit = true;
+  } else { // the windmill: the arm swings back and up, over the top, and slaps down on the target from above, then rises slowly
+    const h = _w.set(dir.x, 0, dir.z).normalize(), at = Math.asin(Math.max(-1, Math.min(1, -dir.y)));
+    let al;
+    if (p < .32) al = -Math.PI / 2 - (Math.PI / 2 + .35) * sm(p / .32);                   // lift and wind back, behind and low
+    else if (p < .5) { const e = (p - .32) / .18; al = -Math.PI - .35 + (Math.PI + .35 + at + .25) * e * e; } // over the top, accelerating
+    else if (p < .58) al = at + .25 - .25 * sm((p - .5) / .08);                             // slap, a touch past, and settle on it
+    else al = at;
+    dir.copy(h).multiplyScalar(Math.cos(al)).addScaledVector(_Y, -Math.sin(al));
+    k = p < .1 ? sm(p / .1) : p < .72 ? 1 : 1 - sm((p - .72) / .28);
+    stretch = p < .34 ? 0 : p < .5 ? sm((p - .34) / .16) : k;
+    if (!R.hit && p >= .5) R.hit = hit = true;
+  }
   _qa.setFromUnitVectors(_Y, dir); par.getWorldQuaternion(_qb).invert(); _qc.copy(_qb).multiply(_qa);  // the aim, in the parent's frame
   b0.quaternion.slerp(_qc, Math.min(1, k));
   for (let i = 1; i < c.length; i++) { c[i].quaternion.slerp(_I, Math.min(1, k)); if (curl && i >= c.length - 2) c[i].quaternion.multiply(_qa.setFromAxisAngle(_w.set(1, 0, 0), .95 * curl)); }
   let len = 0; for (let i = 1; i < c.length; i++) len += c[i].position.length(); len += c[c.length - 1].position.length() * .8;
-  par.getWorldScale(_w); const sy = Math.max(1, dist * .97 / (len * _w.y)), s = 1 + (sy - 1) * k, th = 1 / Math.pow(s, .3);
+  par.getWorldScale(_w); const sy = Math.max(1, dist * .97 / (len * _w.y)), s = 1 + (sy - 1) * stretch, th = 1 / Math.pow(s, .3);
   b0.scale.set(th, s, th);
   return hit;
 } // smoothstep: every move starts and stops gently
@@ -315,6 +327,10 @@ export class Board {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
     f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (m.clips && m.clips.length) clipSet(f, s, m.clips);
+    if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
+      f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
+      f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
+    }
   }
   hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
 
@@ -434,6 +450,7 @@ export class Board {
       if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
+      if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) walkClip(f); f.mixer.update(dt); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
       if (f.dead) { // topples to one side, lies a moment, then sinks away
         f.deadT = (f.deadT || 0) + dt; const t = sm(Math.min(1, f.deadT / .6)); f.body.rotation.z = (f.fall || 1) * 1.4 * t; f.body.rotation.x = 0;

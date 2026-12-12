@@ -98,16 +98,19 @@ def comb(*qs):
     for q in qs: r = r @ q
     return r
 Y = Vector((0, 1, 0)); X = Vector((1, 0, 0)); Z = Vector((0, 0, 1))
-MULT = [1, 2, 1, 3, 2, 1, 3, 2]   # each tentacle flails to its own beat (whole numbers, so the loop still joins up)
+MULT = [1, 2, 1, 3, 2, 1, 3, 2]
+def twitch(t, at, wd=.025):   # a sudden jerk once a loop, at its own moment (creepy, Will)
+    d = (t - at) % 1; d = min(d, 1 - d); return math.exp(-(d / wd) ** 2)   # each tentacle flails to its own beat (whole numbers, so the loop still joins up)
 def idle(t):   # cranked up (Will): every tentacle flails, curls and uncurls on its own rhythm, the head flops side to side
     w = 2 * math.pi * t; q = {'_lift': Vector((0, .03 * math.sin(2 * w), 0))}
-    q['body'] = comb(wq(pb['body'], Y, .07 * math.sin(w)), wq(pb['body'], X, .05 * math.sin(2 * w)))
+    q['body'] = comb(wq(pb['body'], Y, .07 * math.sin(w) + .14 * twitch(t, .63, .02)), wq(pb['body'], X, .05 * math.sin(2 * w) - .08 * twitch(t, .64, .03)))
     q['head'] = comb(wq(pb['head'], Y, -.24 * math.sin(w - .9) - .06 * math.sin(3 * w)), wq(pb['head'], X, .09 * math.sin(2 * w - .5)))
     for k, n in enumerate(FREE):
         m = MULT[k]
         for i, b in enumerate(chain(n)):
             a = .55 * RAMP[i] * math.sin(m * w + k * 1.7 - i * .9); l = .38 * RAMP[i] * math.sin((m + 1) * w + k - i * .6)
-            q[b.name] = comb(wq(b, Y, side(n) * a), wq(b, lash_axis(n), l))
+            j = .7 * twitch(t, .13 + k * .21) * (i >= 2)   # the tips twitch, each at its own moment
+            q[b.name] = comb(wq(b, Y, side(n) * (a + j)), wq(b, lash_axis(n), l - .6 * j))
     for k, n in enumerate(HANG):
         m = MULT[4 + k]
         for i, b in enumerate(chain(n)):
@@ -119,7 +122,7 @@ def attack(t):  # wind-up: the arms coil back and the body rears; then a vicious
     elif t < .5: k = -.8 + 2.5 * ease((t - .38) / .12)
     elif t < .62: k = 1.7 - .7 * ease((t - .5) / .12)
     else: k = 1 - ease((t - .62) / .38)
-    q = {'body': wq(pb['body'], X, .2 * k), 'head': comb(wq(pb['head'], X, .3 * k), wq(pb['head'], Y, .18 * math.sin(k * 3))), '_lift': Vector((0, .06 * max(0, -k), 0))}
+    q = {'body': wq(pb['body'], X, .2 * k), 'head': comb(wq(pb['head'], X, .3 * k), wq(pb['head'], Y, .18 * math.sin(k * 3))), '_lift': Vector((0, -.05 * max(0, -k), 0))}   # hunch low and coil before the strike
     for n in FREE:
         g = 1 if n in ('armUL', 'armUR') else .7
         for i, b in enumerate(chain(n)): q[b.name] = comb(wq(b, lash_axis(n), g * k * .8 * RAMP[i]), wq(b, Y, side(n) * -.3 * k * RAMP[i]))
