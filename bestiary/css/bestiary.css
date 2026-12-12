@@ -205,3 +205,9 @@ a.proto{text-align:center;text-decoration:none}
 #ustat table{width:100%;margin-top:6px;border-collapse:collapse;font-size:12px}
 #ustat td,#ustat th{padding:2px 4px;text-align:right}#ustat td:first-child,#ustat th:first-child{text-align:left}
 #ustat tr.you td:first-child{color:#7fc4ff}#ustat tr.them td:first-child{color:#ff8a7a}#ustat tr.me{background:rgba(212,175,55,.18)}
+
+/* the 3, 2, 1 before a showcase fight */
+#count{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.6);z-index:23;font:700 min(26vw,150px)/1 'Cinzel',serif;color:var(--gold2);text-shadow:0 0 30px rgba(255,170,60,.55),0 4px 0 rgba(0,0,0,.6);opacity:0;pointer-events:none}
+#count.show{animation:cnt .9s ease-out forwards}#count.go{color:#ff9a4a;font-size:min(16vw,96px)}
+@keyframes cnt{0%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
+@media (prefers-reduced-motion:reduce){#count.show{animation:none;opacity:1;transform:translate(-50%,-50%)}}
