@@ -168,3 +168,21 @@ export function gust(B, a, b, big) {
   });
   return life * .8;
 }
+
+// Apep's attack (Will, Dec 13): she rears and strikes, and at the strike a glob of dark venom leaves her jaws and flies to the foe,
+// trailing drips, and splashes green on it
+export function venomSpit(B, a, b) {
+  const lag = B.still ? 0 : .34;
+  later(B, lag, () => {
+    if (!B.figs.has(a.key) || !B.figs.has(b.key)) return;
+    const from = new THREE.Vector3();
+    if (a.headB) { a.headB.getWorldPosition(from); const d = b.g.position.clone().sub(a.g.position).setY(0).normalize(); from.addScaledVector(d, .16 * (a.size || 1)); } else from.copy(at(a, .8));
+    const to = at(b, .55), life = Math.min(.4, .18 + from.distanceTo(to) * .06), g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color: 0x16240c, transparent: true, depthWrite: false}));
+    g.add(core, new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), glow(0x7aff3a, .45)));
+    put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q).setY(from.y + (to.y - from.y) * q + Math.sin(q * Math.PI) * .2); g.scale.set(1, 1, 1 + .6 * Math.sin(q * Math.PI)); g.lookAt(to); });
+    if (!B.still) for (let i = 0; i < 5; i++) { const dr = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), glow(0x5ad02a, .9)); let p0 = null;
+      put(B, dr, .4, (x, k) => { dr.visible = k > 0; if (k <= 0) return; p0 ||= g.position.clone(); dr.position.copy(p0).setY(p0.y - .35 * k * k); dr.material.opacity = .9 * (1 - k); }, life * i / 5); }
+    later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x7aff3a, .55); sparks(B, to, 0x5ad02a, B.still ? 0 : 14, 1.6, .5); });
+  });
+}
