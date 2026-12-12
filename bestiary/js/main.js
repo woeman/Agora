@@ -3,6 +3,7 @@
 // Rules of the fight live in sim.js; drawing lives in board.js.
 // =====================================================================
 import {MODES, KINDS, REALMS, CREATURES, byId, poolOf, realmsOf, vellumLink, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
+import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS} from './sim.js';
 import {Board, BENCH} from './board.js';
 
@@ -44,7 +45,8 @@ function start(mode) {
   S = {mode, seed, R: rng(seed), round: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
   // the rival favours one realm and one kind this session, so its armies have a shape
   const realms = realmsOf(mode); S.rivalRealm = realms[Math.floor(S.R() * realms.length)]; S.rivalKind = Object.keys(KINDS)[Math.floor(S.R() * 6)];
-  const ones = poolOf(mode).filter(c => c.cost === 1); S.bench[0] = unit(ones[Math.floor(S.R() * ones.length)].id, 1);
+  S.pool = makePool(poolOf(mode)); S.rivalHold = {};
+  const ones = poolOf(mode).filter(c => c.cost === 1), first = ones[Math.floor(S.R() * ones.length)].id; take(S.pool, first); S.bench[0] = unit(first, 1);
   rollShop(); draw(); banner('Round 1', 'Buy creatures, then tap one and tap a square to place it. Three alike become stronger.');
 }
 const unit = (cid, star) => ({key: KEY++, cid, star});
@@ -52,9 +54,10 @@ const unit = (cid, star) => ({key: KEY++, cid, star});
 // ------------------------------------------------------------------ the shop
 function rollShop() {
   const pool = poolOf(S.mode), odds = LVL_ODDS[S.lvl];
+  for (const cid of S.shop) if (cid) give(S.pool, cid, 1, byId[cid].cost); // unbought cards go back into the pool
   S.shop = Array.from({length: 5}, () => {
     let x = S.R() * 100, cost = 1; for (let i = 0; i < 5; i++) { if (x < odds[i]) { cost = i + 1; break; } x -= odds[i]; }
-    const opts = pool.filter(c => c.cost === cost); return opts[Math.floor(S.R() * opts.length)].id;
+    return drawCard(S.pool, pool, cost, S.R);
   });
 }
 function roll() { if (S.phase !== 'plan' || S.gold < 2) return nope('#bRoll'); S.gold -= 2; rollShop(); draw(); }
@@ -85,7 +88,7 @@ function merge(cid) {
 const sellValue = u => byId[u.cid].cost * (u.star === 1 ? 1 : u.star === 2 ? 3 : 9) - (u.star > 1 ? 1 : 0);
 function sellSel() {
   if (!S.sel || S.phase !== 'plan') return; const u = S.sel.u;
-  S.gold += sellValue(u); S.bench = S.bench.map(x => x === u ? null : x); S.board = S.board.filter(b => b.u !== u); S.sel = null; draw();
+  S.gold += sellValue(u); give(S.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost); S.bench = S.bench.map(x => x === u ? null : x); S.board = S.board.filter(b => b.u !== u); S.sel = null; draw();
 }
 
 // ------------------------------------------------------------------ tapping the floor and bench
@@ -130,6 +133,12 @@ function rivalArmy(round) {
   const seen = new Set(); return out.filter(a => { const k = a.c + ',' + a.r; if (seen.has(k)) { for (let c = 0; c < COLS; c++) for (let r = 0; r < 3; r++) if (!seen.has(c + ',' + r)) { a.c = c; a.r = r; seen.add(c + ',' + r); return true; } return false; } seen.add(k); return true; });
 }
 
+// the rival keeps its army's copies out of the shared pool until its next army replaces it
+function holdRival(army) {
+  for (const [cid, n] of Object.entries(S.rivalHold)) give(S.pool, cid, n, byId[cid].cost);
+  S.rivalHold = {}; for (const a of army) S.rivalHold[a.cid] = (S.rivalHold[a.cid] || 0) + take(S.pool, a.cid, STAR_COPIES[a.star]);
+}
+
 // ------------------------------------------------------------------ the fight
 function fight() {
   if (S.phase !== 'plan') return;
@@ -138,6 +147,7 @@ function fight() {
   while (S.board.length > S.lvl) { const b = S.board.pop(); const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = b.u; }
   S.phase = 'fight'; S.sel = null;
   const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r})), theirs = rivalArmy(S.round);
+  holdRival(theirs);
   battle = createBattle(mine, theirs, S.seed + S.round);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   draw();
@@ -222,6 +232,7 @@ function folio(cid) {
     <p class="tr">${[d.realm, ...d.kinds].map(k => `<i style="--c:${(KINDS[k] || REALMS[k]).col}">${esc((KINDS[k] || REALMS[k]).name)}</i>`).join('')} <span class="cost c${d.cost}">${d.cost}</span></p>
     <p class="myth">${esc(d.myth)}</p>
     <h3>${esc(d.ab.name)}</h3><p>${esc(d.ab.txt.replace('{p}', d.ab.p).replace('{n}', d.ab.n || ''))}</p>
+    ${S && S.pool ? `<p class="stats">Copies left in the pool: ${left(S.pool, cid)} of ${COPIES[d.cost]}</p>` : ''}
     <p class="stats">Health ${st.hp} · Attack ${st.atk} · Range ${st.range}${st.arm ? ' · Armour ' + st.arm : ''}</p>
     <p><a class="vel" href="${vellumLink(d)}" target="_blank" rel="noopener">Read the myth in Vellum ›</a></p>
     <p class="mdl">3D model: ${mstate === 'ok' ? 'loaded from models/' + d.id + '.glb' : 'placeholder (add models/' + d.id + '.glb)'}</p></div>`;
