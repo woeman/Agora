@@ -211,3 +211,35 @@ a.proto{text-align:center;text-decoration:none}
 #count.show{animation:cnt .9s ease-out forwards}#count.go{color:#ff9a4a;font-size:min(16vw,96px)}
 @keyframes cnt{0%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
 @media (prefers-reduced-motion:reduce){#count.show{animation:none;opacity:1;transform:translate(-50%,-50%)}}
+/* the prototype's side panels (Will, Dec 13): champion cards on the left, battle stats on the right; on a phone each folds to a tab */
+.fpan{position:fixed;top:calc(var(--topH,56px) + 8px);bottom:calc(var(--dockH,0px) + 10px);z-index:21;width:min(300px,34vw);display:none;flex-direction:column;pointer-events:none}
+.fpan.show{display:flex}
+#pcards{left:8px}#pstats{right:8px;width:min(330px,36vw)}
+.fpan .ftab{pointer-events:auto;align-self:flex-start;display:none;padding:6px 12px;border-radius:10px;border:1px solid var(--gold);background:rgba(12,10,16,.92);color:var(--gold2);font:700 12px 'Cinzel',serif;cursor:pointer}
+#pstats .ftab{align-self:flex-end}
+.fpan .fbody{pointer-events:auto;overflow:auto;min-height:0;padding:8px;background:rgba(12,10,16,.88);border:1px solid var(--line);border-radius:12px;font-size:12px}
+.pc{border:1px solid var(--line);border-left:3px solid var(--you);border-radius:10px;padding:7px 8px;margin-bottom:7px;background:rgba(255,255,255,.03)}
+.pc.them{border-left-color:var(--them)}.pc.dead{opacity:.45}.pc.lit{box-shadow:0 0 0 2px var(--gold)}
+.pch{display:flex;gap:8px;align-items:flex-start}.pch>div{flex:1;min-width:0}
+.pc .art{flex:none;width:54px;height:54px;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,var(--b),var(--a))}
+.pc .art img{width:100%;height:100%;object-fit:contain}.pc .art b{font:700 24px 'Cinzel',serif;color:#1a1410}
+.pc h4{margin:0;font:700 13px 'Cinzel',serif;color:var(--ink)}.pc h4 small{display:block;font:400 10px system-ui,sans-serif;opacity:.7}
+.pc .kn{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0}.pc .kn i{font-style:normal;font-size:10px;padding:0 5px;border-radius:6px;border:1px solid var(--k);color:var(--k)}
+.pc .bar{position:relative;height:13px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:3px;overflow:hidden}
+.pc .bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#3fae5a,#7fdc6a);transition:width .15s}
+.pc .bar.mp i{background:linear-gradient(90deg,#2f6fd8,#6fb0ff)}
+.pc .bar span{position:relative;display:block;text-align:center;font-size:10px;line-height:13px;font-weight:700;text-shadow:0 1px 2px #000}
+.pc p{margin:6px 0 3px;line-height:1.35}.pc p b{color:var(--gold2)}.pc p small{opacity:.7}
+.pc ul{margin:0;padding-left:16px;line-height:1.35;color:var(--dim)}
+#pstats table{width:100%;border-collapse:collapse;font-size:12px}#pstats th{font-weight:400;font-size:10px;opacity:.7;text-align:right;padding:2px 3px}
+#pstats td{padding:3px;text-align:right;border-top:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+#pstats td:first-child{text-align:left;font-weight:700}#pstats tr.you td:first-child{color:#7fc4ff}#pstats tr.them td:first-child{color:#ff8a7a}#pstats tr.dead{opacity:.5}
+#pstats .fine{font-size:10px;opacity:.65;margin:6px 0 0}
+#fightGo{position:fixed;left:50%;bottom:calc(var(--dockH,0px) + 18px);transform:translateX(-50%);z-index:23;display:none;padding:12px 38px;font:700 20px 'Cinzel',serif;border-radius:14px}
+#fightGo.show{display:block}
+@media (max-width:760px){
+  .fpan{width:auto;right:auto;max-width:calc(100vw - 16px)}#pstats{right:8px;left:auto}
+  .fpan .ftab{display:block}.fpan .fbody{display:none;margin-top:6px;max-height:58vh}.fpan.open .fbody{display:block}
+  .fpan.open{z-index:24}#pcards.open .fbody{width:min(320px,calc(100vw - 16px))}#pstats.open .fbody{width:min(340px,calc(100vw - 16px))}
+  .fpan{bottom:auto}
+}
