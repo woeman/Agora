@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {RIGS, DEFAULT_RIG} from './rigs.js';
-import {MODEL_EYES} from './model-eyes.js';
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
 import {buildArena, arenaTexture} from './arena.js';
@@ -245,19 +244,11 @@ export class Board {
       this.loader.load('models/' + id + '.glb', gl => {
         const sc = gl.scene; const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); this.glowEyes(id, wrap, sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        const wrap = new THREE.Group(); wrap.add(sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
     }
     if (f.podium) { if (m.state === 'loading') m.wait.push(f); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
-  }
-  // solid glowing eyes in the cost colour over the model's painted ones (model-eyes.js)
-  glowEyes(id, wrap, sc) {
-    const d = byId[id], mat = eyeMat(d), list = MODEL_EYES[id];
-    if (list && list.length) {
-      const pts = list.length === 1 && list[0][0] ? [list[0], [-list[0][0], ...list[0].slice(1)]] : list;
-      for (const [x, y, z, r] of pts) { const e = new THREE.Mesh(new THREE.SphereGeometry(r || .025, 10, 8), mat); e.position.set(x, y, z); wrap.add(e); }
-    } else sc.traverse(o => { if (o.isMesh && /eye/i.test(o.name + ' ' + (o.material?.name || ''))) o.material = mat; });
   }
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;

@@ -7,8 +7,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {CREATURES, REALMS, KINDS, ROLES, MODES, byId, vellumLink} from './data.js';
-import {buildFigure, eyeMat, eyeColour} from './figures.js';
-import {MODEL_EYES} from './model-eyes.js';
+import {buildFigure, eyeColour} from './figures.js';
 import {placeholder} from './board.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -71,16 +70,8 @@ function loadModel(id) {
   return models[id] || (models[id] = new Promise(ok => loader.load('models/' + id + '.glb', gl => {
     const sc = gl.scene, box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-    const wrap = new THREE.Group(); wrap.add(sc); glowEyes(id, wrap, sc); ok({scene: wrap, clips: gl.animations});
+    const wrap = new THREE.Group(); wrap.add(sc); ok({scene: wrap, clips: gl.animations});
   }, undefined, () => ok(null))));
-}
-// the same solid glowing eyes the floor gives a model (board.js, model-eyes.js)
-function glowEyes(id, wrap, sc) {
-  const d = byId[id], mat = eyeMat(d), pts0 = MODEL_EYES[id];
-  if (pts0 && pts0.length) {
-    const pts = pts0.length === 1 && pts0[0][0] ? [pts0[0], [-pts0[0][0], ...pts0[0].slice(1)]] : pts0;
-    for (const [x, y, z, r] of pts) { const e = new THREE.Mesh(new THREE.SphereGeometry(r || .025, 10, 8), mat); e.position.set(x, y, z); wrap.add(e); }
-  } else sc.traverse(o => { if (o.isMesh && /eye/i.test(o.name + ' ' + (o.material?.name || ''))) o.material = mat; });
 }
 function put(obj, clips) {
   if (shown) { turn.remove(shown); if (shown.userData.fig) shown.traverse(o => o.geometry?.dispose()); } // a model is kept for next time; a figure is rebuilt

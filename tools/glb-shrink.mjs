@@ -2,7 +2,6 @@
 // target triangle count, and re-encodes textures as JPEG (1024 colour, 512 for normal and roughness), so no decoder is needed.
 //   npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp   (outside the repo)
 //   node tools/glb-shrink.mjs <meshy.glb> bestiary/models/<id>.glb 28000
-// Then measure the eyes from a render and add them to bestiary/js/model-eyes.js.
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {weld, simplify, prune, dedup, textureCompress} from '@gltf-transform/functions';
