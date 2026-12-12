@@ -84,7 +84,63 @@ function moving(m, U) {
   return m;
 }
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3();
-const sm = t => t * t * (3 - 2 * t); // smoothstep: every move starts and stops gently
+// copy a model so a rigged one gets its own skeleton (a plain clone would still follow the original's bones)
+function skinClone(src) {
+  const c = src.clone(true), bones = {};
+  c.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new THREE.Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
+  return c;
+}
+// a rigged model's clips (the Kraken's Blender rig: idle, attack, hit, death): idle loops on its own timing, the rest play once and ease back to idle
+function clipSet(f, root, clips) {
+  f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
+  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = [];
+  for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
+  if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
+  f.acts = {};
+  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = n === 'death'; } }
+  f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
+  f.mixer.addEventListener('finished', e => { if (f.dead) return; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
+}
+function playClip(f, n) {
+  const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || (n === 'hit' && f.acts.attack?.isRunning())) return;
+  for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
+  a.reset().setEffectiveWeight(1).fadeIn(.08).play(); f.walking = false;
+}
+// while a rigged creature travels between cells it crawls (the Kraken's tentacles roll it along), and settles back to idle when it stops
+function walkClip(f) {
+  if (!f.acts?.walk || f.dead || ['attack', 'hit', 'death'].some(k => f.acts[k]?.isRunning())) return;
+  const mv = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; if (mv === !!f.walking) return;
+  f.walking = mv; const a = f.acts.walk, b = f.acts.idle; (mv ? b : a).fadeOut(.2); (mv ? a : b).reset().fadeIn(.2).play();
+}
+const sm = t => t * t * (3 - 2 * t);
+// The Kraken's real tentacle reaching across the hexes: one arm straightens toward the target and stretches along its bones to touch it,
+// then draws back. In a grab it also curls its tip round the catch and follows it in as the catch is hauled close (Will, Dec 13).
+const _Y = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _t = new THREE.Vector3(), _w = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _I = new THREE.Quaternion();
+function startReach(f, tgt, grab) {
+  if (!f.tents?.length || !tgt) return false;
+  f.g.updateMatrixWorld(true); const sx = Math.sign(f.g.worldToLocal(tgt.g.position.clone()).x) || 1;
+  const order = [f.tents[2], f.tents[3], f.tents[0], f.tents[1]].filter(c => c && c.length >= 3);  // the middle arms reach best
+  const c = order.find(c => (Math.sign(f.g.worldToLocal(c[1].getWorldPosition(_p)).x) || 1) === sx) || order[0];
+  if (!c) return false;
+  f.reach = {c, tgt, grab, t: 0, dur: grab ? 1.25 : .6}; return true;
+}
+function stepReach(f, dt) {
+  const R = f.reach; R.t += dt; const p = R.t / R.dur, c = R.c;
+  if (p >= 1) { c[0].scale.set(1, 1, 1); f.reach = null; return; }
+  // out, hold (following the catch as it is dragged in), back
+  const k = R.grab ? (p < .25 ? sm(p / .25) : p < .78 ? 1 : 1 - sm((p - .78) / .22)) : (p < .35 ? sm(p / .35) : p < .5 ? 1 : 1 - sm((p - .5) / .5));
+  const curl = R.grab ? (p < .2 ? 0 : p < .3 ? sm((p - .2) / .1) : p < .78 ? 1 : 1 - sm((p - .78) / .12)) : 0;
+  f.g.updateMatrixWorld(true);
+  const b0 = c[0], par = b0.parent, base = b0.getWorldPosition(_p), T = _t.copy(R.tgt.g.position); T.y += .45 * (R.tgt.size || 1);
+  const dir = T.sub(base), dist = dir.length(); dir.normalize();
+  _qa.setFromUnitVectors(_Y, dir); par.getWorldQuaternion(_qb).invert(); _qc.copy(_qb).multiply(_qa);  // the aim, in the parent's frame
+  b0.quaternion.slerp(_qc, k);
+  for (let i = 1; i < c.length; i++) { c[i].quaternion.slerp(_I, k); if (curl && i >= c.length - 2) c[i].quaternion.multiply(_qa.setFromAxisAngle(_w.set(1, 0, 0), .95 * curl)); }
+  let len = 0; for (let i = 1; i < c.length; i++) len += c[i].position.length(); len += c[c.length - 1].position.length() * .8;
+  par.getWorldScale(_w); const sy = Math.max(1, dist * .97 / (len * _w.y)), s = 1 + (sy - 1) * k, th = 1 / Math.pow(s, .3);
+  b0.scale.set(th, s, th);
+} // smoothstep: every move starts and stops gently
 function aim(f, T, dt, still) {
   const U = f.an, x = f.g.position.x, z = f.g.position.z;
   const v = f.px === undefined ? 0 : Math.hypot(x - f.px, z - f.pz) / Math.max(dt, 1e-3); f.px = x; f.pz = z;
@@ -157,7 +213,7 @@ export class Board {
   podiums(on) {
     if (!on) { if (this.pods) this.pods.visible = false; return; }
     if (this.pods) { this.pods.visible = true; return; }
-    const g = this.pods = new THREE.Group(); this.S.add(g); this.podTurn = [];
+    const g = this.pods = new THREE.Group(); this.S.add(g); this.podTurn = []; this.podMix = [];
     const stone = new THREE.MeshStandardMaterial({color: 0x4a4048, roughness: .85}), band = new THREE.MeshStandardMaterial({color: GOLD, roughness: .35, metalness: .7});
     PODIUMS.forEach(([id, x, z, s], i) => {
       const p = new THREE.Group(); p.position.set(x, -.38, z); g.add(p);
@@ -167,7 +223,7 @@ export class Board {
       for (const m of [base, top, ring]) { m.castShadow = m.receiveShadow = true; p.add(m); }
       const lamp = new THREE.SpotLight(0xffe2b0, 18, 9, .5, .6, 1.4); lamp.position.set(0, 5.5, 1.6); lamp.target = p; p.add(lamp);
       const spin = new THREE.Group(); spin.position.y = .95; spin.scale.setScalar(s); spin.rotation.y = i * .7; p.add(spin); this.podTurn.push(spin);
-      this.loadModel(id, m => { const c = m.scene.clone(true); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); spin.add(c); });
+      this.loadModel(id, m => { const c = skinClone(m.scene); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); spin.add(c); if (m.clips?.length) { const f = {}; clipSet(f, c, m.clips); this.podMix.push(f.mixer); } });
     });
   }
   // a creature's fitted model, loaded once and shared with the figures
@@ -253,8 +309,8 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
-    f.body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
-    if (m.clips && m.clips.length) { f.mixer = new THREE.AnimationMixer(s); f.mixer.clipAction(m.clips[0]).play(); }
+    f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    if (m.clips && m.clips.length) clipSet(f, s, m.clips);
   }
   hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
 
@@ -264,12 +320,13 @@ export class Board {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; this.shot(a, b); } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
+        playClip(a, 'attack');
+        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (this.still || !startReach(a, b, false)) this.shot(a, b); } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
-      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, 'hit'); this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col); this.num(f, e.name, 'cast'); }
-      else if (e.t === 'die' && f) { f.dead = true; f.deadT = 0; f.fall = Math.random() < .5 ? -1 : 1; }
+      else if (e.t === 'die' && f) { playClip(f, 'death'); f.dead = true; f.deadT = 0; f.fall = Math.random() < .5 ? -1 : 1; }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -285,8 +342,8 @@ export class Board {
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
-      else if (e.t === 'pulled' && f) { if (a) { this.armFx(a, f); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
-      else if (e.t === 'grab' && a && b) { this.armFx(a, b); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
+      else if (e.t === 'pulled' && f) { if (a) { if (this.still || !startReach(a, f, true)) this.armFx(a, f); playClip(a, 'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
+      else if (e.t === 'grab' && a && b) { if (this.still || !startReach(a, b, true)) this.armFx(a, b); playClip(a, 'attack'); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
   byUid(uid) { if (uid == null) return null; for (const f of this.figs.values()) if (f.unit && f.unit.uid === uid) return f; return null; }
@@ -373,7 +430,7 @@ export class Board {
       if (f.weakM) { const w = f.weakM; w.userData.t += dt; w.rotation.z += dt * 1.5; w.position.y = .15 + Math.sin(T * 3) * .05; w.material.opacity = .8 * Math.min(1, (w.userData.life - w.userData.t) * 2);
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
-      if (f.mixer) f.mixer.update(dt);
+      if (f.mixer && !this.still) { if (f.to) walkClip(f); f.mixer.update(dt); if (f.reach) stepReach(f, dt); }
       if (f.dead) { // topples to one side, lies a moment, then sinks away
         f.deadT = (f.deadT || 0) + dt; const t = sm(Math.min(1, f.deadT / .6)); f.body.rotation.z = (f.fall || 1) * 1.4 * t; f.body.rotation.x = 0;
         if (f.deadT > 1) f.fade = Math.max(0, f.fade - dt * 1.6); f.g.position.y = -(1 - f.fade) * .6; if (!f.fade) f.g.visible = false; } else f.g.position.y = 0;
@@ -400,7 +457,7 @@ export class Board {
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
     }
-    if (this.pods && this.pods.visible && !this.still) for (const t of this.podTurn) t.rotation.y += dt * .35;
+    if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; for (const x of this.podMix) x.update(dt); }
     if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
