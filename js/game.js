@@ -68,8 +68,8 @@ function moveArmy(a, loc, c, r) {
   a.loc = loc; a.c = c; a.r = r; sfx('place'); hapt('place'); return true;
 }
 function autoFill() { const lim = floorLimit(); const bench = S.army.filter(a => a.loc === 'bench').sort((a, b) => b.star * 10 + CHM[b.id].c - (a.star * 10 + CHM[a.id].c));
-  for (const a of bench) { if (onBoard().length >= lim) break; const melee = CHM[a.id].r === 'bulwark' || CHM[a.id].r === 'questioner' || CHM[a.id].r === 'agitator'; const rows = melee ? [3, 4, 5] : [5, 4, 3];
-    let spot = null; for (const r of rows) { for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!S.army.some(x => x.loc === 'board' && x.c === c && x.r === r)) { spot = [c, r]; break; } if (spot) break; } if (spot) { a.loc = 'board'; a.c = spot[0]; a.r = spot[1]; } } }
+  for (const a of bench) { if (onBoard().length >= lim) break; const melee = CHM[a.id].r === 'bulwark' || CHM[a.id].r === 'questioner' || CHM[a.id].r === 'agitator'; const rows = melee ? OWN_ROWS : OWN_ROWS.slice().reverse();
+    let spot = null; for (const r of rows) { for (const c of COL_ORDER) if (!S.army.some(x => x.loc === 'board' && x.c === c && x.r === r)) { spot = [c, r]; break; } if (spot) break; } if (spot) { a.loc = 'board'; a.c = spot[0]; a.r = spot[1]; } } }
 
 // ---------------------------------------------------------------- rivals: the champions who held the other side
 function rivalTeam(round, side) {
@@ -84,16 +84,16 @@ function rivalTeam(round, side) {
   const cap = round >= 8 || (S.hard && round >= 6) ? 3 : round >= 3 ? 2 : 1; let guard = 0;
   while (pw() < target * .92 && guard++ < 40) { const cand = list.filter(x => x.star < cap).sort((a, b) => a.c.c * 3 ** (a.star - 1) - b.c.c * 3 ** (b.star - 1)); if (!cand.length) break; const x = cand[0]; if (pw() + x.c.c * 3 ** (x.star - 1) * 2 > target * 1.25) break; x.star++; }
   const mul = clamp(Math.sqrt(target / pw()), .7, 1.35) / 1.12; // rivals all argue with Conviction, so trim them a little
-  // placement: melee to the front row (2), ranged behind
+  // placement: melee to the front row (HALF − 1) and forward-most rows, ranged from the back row (0)
   const melee = list.filter(x => ['bulwark', 'questioner', 'agitator'].includes(x.c.r)), ranged = list.filter(x => !melee.includes(x));
-  const slots = {2: [3, 2, 4, 1, 5, 0, 6], 1: [3, 2, 4, 1, 5, 0, 6], 0: [3, 2, 4, 1, 5, 0, 6]}; const used = new Set(); const place = (x, rows) => { for (const row of rows) for (const c of slots[row]) if (!used.has(c + ',' + row)) { used.add(c + ',' + row); x.cc = c; x.rr = row; return; } };
-  for (const x of melee) place(x, [2, 1, 0]); for (const x of ranged) place(x, [0, 1, 2]);
+  const used = new Set(); const place = (x, rows) => { for (const row of rows) for (const c of COL_ORDER) if (!used.has(c + ',' + row)) { used.add(c + ',' + row); x.cc = c; x.rr = row; return; } };
+  for (const x of melee) place(x, RIVAL_ROWS); for (const x of ranged) place(x, RIVAL_ROWS.slice().reverse());
   // footnotes: as many components as you have had by now; on Rigorous, more, and always the right recipe
   if (typeof aiDress === 'function') aiDress(list, itemsByRound('motions', round) + (S.hard ? 1 + Math.floor(round / 2) : 0), r, S.hard ? 1 : .75);
   return {list, mul};
 }
 function syncUnits() {
-  const units = S.army.map(a => { const u = makeUnit(a.id, a.star, 0, a.loc === 'bench' ? 0 : a.c, a.loc === 'bench' ? 5 : a.r); u.bench = a.loc === 'bench'; u.ref = a; if (a.items && a.items.length) u.items = a.items.slice(); if (u.bench) { u.x = benchX(a.c); u.z = BENCHZ; u.fy = BENCHY; } return u; });
+  const units = S.army.map(a => { const u = makeUnit(a.id, a.star, 0, a.loc === 'bench' ? 0 : a.c, a.loc === 'bench' ? ROWS - 1 : a.r); u.bench = a.loc === 'bench'; u.ref = a; if (a.items && a.items.length) u.items = a.items.slice(); if (u.bench) { u.x = benchX(a.c); u.z = BENCHZ; u.fy = BENCHY; } return u; });
   const rv = S.lobby ? lobbyRivalTeam() : rivalTeam(S.round, S.side); for (const x of rv.list) { const u = makeUnit(x.id, x.star, 1, x.cc, x.rr); if (x.items && x.items.length) u.items = x.items.slice(); u.maxHp = Math.round(u.maxHp * rv.mul); u.hp = u.hpLag = u.maxHp; u.atk *= rv.mul; units.push(u); }
   B.units = units; for (const u of units) { const st = motion().st[u.id]; u.side = st ? st[0] : null; const my = u.team === 0 ? S.side : (S.side === 'A' ? 'N' : 'A'); u.conv = !!(st && st[0] === my); }
   if (S.combined) { const u = units.find(x => x.ref === S.combined); if (u) starUp(u); S.combined = null; }
@@ -164,8 +164,9 @@ async function continueRun() { const r = loadRun(); if (!r) { newRun(); return; 
   hideTitle(); const m = motion(); S.mode = 'intro'; await prepArena(m); buildArena(m); preloadSplash(m); S.shop = r.shop && r.shop.length ? r.shop : rollShop(); syncUnits(); layoutView(true); ui(); showBanner(m); music('shop'); }
 
 // ---------------------------------------------------------------- view framing
-const SHOPBOX = [[-3.9, 0, -3.5], [3.9, 0, -3.5], [-4.5, -.6, 4.7], [4.5, -.6, 4.7], [-3, 1.55, -3], [3, 1.55, -3]];
-const BATTLEBOX = [[-4.15, 0, -3.5], [4.15, 0, -3.5], [-4.3, -.35, 4.0], [4.3, -.35, 4.0], [-3, 1.6, -3], [3, 1.6, -3]];
+// what each view must show, in world units: the dais (z = ±FLOORZ), the bench ledge (to FLOORZ + 1.3) and the heads of the rival back row (z = −HALF)
+const SHOPBOX = [[-3.9, 0, -FLOORZ], [3.9, 0, -FLOORZ], [-4.5, -.6, FLOORZ + 1.2], [4.5, -.6, FLOORZ + 1.2], [-3, 1.55, -HALF], [3, 1.55, -HALF]];
+const BATTLEBOX = [[-4.15, 0, -FLOORZ], [4.15, 0, -FLOORZ], [-4.3, -.35, FLOORZ + .5], [4.3, -.35, FLOORZ + .5], [-3, 1.6, -HALF], [3, 1.6, -HALF]];
 function layoutView(snap) {
   const W = R.W, H = R.H; const wide = W >= 980; const top = 58; let tv;
   if (S.mode === 'battle' || S.mode === 'result') tv = fitBox(BATTLEBOX, {x: wide ? 96 : 4, y: top + 42, w: W - (wide ? 192 : 8), h: H - top - 42 - (wide ? 112 : 150)});
@@ -182,8 +183,8 @@ const IN = {drag: null, hover: null, hoverTile: null, px: 0, py: 0, pid: null, t
 function cancelDrag(keepSel) { if (IN.lp) { clearTimeout(IN.lp); IN.lp = null; } const d = IN.drag; IN.drag = null; IN.hoverTile = null; IN.pid = null; $('shop').classList.remove('sellzone'); if (d) { syncUnits(); if (keepSel) S.sel = B.units.find(x => x.ref === d.u.ref) || null; } }
 function unitScreen(u) { if (figReady(u.id)) return figBox(u); const k = proj(u.x, (u.fy || 0), u.z)[2]; const w = TOK_WU * k, h = w * TOKH / TOKW; const p = proj(u.x, (u.fy || 0) + (u.lift || 0), u.z); return {x: p[0] - w / 2, y: p[1] - h + w * .05, w, h}; }
 function unitAt(px, py) { const [bx, by] = fromScreen(px, py); const list = B.units.filter(u => !u.dead).sort((a, b) => b.z - a.z); for (const u of list) { const r = unitScreen(u); if (bx >= r.x + r.w * .08 && bx <= r.x + r.w * .92 && by >= r.y + r.h * .06 && by <= r.y + r.h) return u; } return null; }
-function spotAt(px, py) { const [bx, by] = fromScreen(px, py); const p = unproj(bx, by, 0); const c = Math.round(p[0] + 3), r = Math.round(p[2] + 2.5); if (c >= 0 && c < COLS && r >= 0 && r < ROWS && Math.abs(p[0]) < 3.6 && p[2] > -3.1 && p[2] < 3.1) return {loc: 'board', c, r};
-  const q = unproj(bx, by, BENCHY); if (q[2] > 3.55 && q[2] < 4.85) { const i = Math.round(q[0] + 3.5); if (i >= 0 && i < BENCHN) return {loc: 'bench', c: i, r: 0}; } return null; }
+function spotAt(px, py) { const [bx, by] = fromScreen(px, py); const p = unproj(bx, by, 0); const c = Math.round(p[0] + (COLS - 1) / 2), r = Math.round(p[2] + (ROWS - 1) / 2); if (c >= 0 && c < COLS && r >= 0 && r < ROWS && Math.abs(p[0]) < COLS / 2 + .1 && Math.abs(p[2]) < HALF + .1) return {loc: 'board', c, r};
+  const q = unproj(bx, by, BENCHY); if (q[2] > BENCHZ - .6 && q[2] < BENCHZ + .7) { const i = Math.round(q[0] + (BENCHN - 1) / 2); if (i >= 0 && i < BENCHN) return {loc: 'bench', c: i, r: 0}; } return null; }
 function initInput() {
   // One pointer model for mouse, pen and touch:
   //   tap own champion → select it (the floor shows where it may go) · tap a valid tile/bench slot → move it there
@@ -204,8 +205,8 @@ function initInput() {
     if (u) { clearLP(); if (IN.touch) { IN.lp = setTimeout(() => { IN.lp = null; hapt('tick'); openFolio(u.id, u.star); }, 480); } S.sel = u; showInfo(u); return; }
     // tap-to-place: a champion is selected and the tap lands on a legal spot
     if (S.sel && S.sel.team === 0 && S.sel.ref && planning()) { const sp = spotAt(e.clientX, e.clientY);
-      if (sp && (sp.loc === 'bench' || sp.r >= 3)) { if (moveArmy(S.sel.ref, sp.loc, sp.c, sp.r)) { autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === S.sel.ref) || null; ui(); saveRun(); showInfo(S.sel); } return; }
-      if (sp && sp.r < 3) { toast('That half belongs to your rivals. Respect the dialectic.'); hapt('wrong'); return; } }
+      if (sp && (sp.loc === 'bench' || sp.r >= HALF)) { if (moveArmy(S.sel.ref, sp.loc, sp.c, sp.r)) { autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === S.sel.ref) || null; ui(); saveRun(); showInfo(S.sel); } return; }
+      if (sp && sp.r < HALF) { toast('That half belongs to your rivals. Respect the dialectic.'); hapt('wrong'); return; } }
     S.sel = null; showInfo(null); });
   cv.addEventListener('pointermove', e => { if (IN.pid != null && e.pointerId !== IN.pid) return; IN.px = e.clientX; IN.py = e.clientY; const d = IN.drag;
     if (IN.lp && Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 10) clearLP();
@@ -216,7 +217,7 @@ function initInput() {
   const up = e => { if (IN.pid != null && e.pointerId !== IN.pid) return; IN.pid = null; clearLP(); const d = IN.drag; if (!d) return; IN.drag = null; const tile = IN.hoverTile; IN.hoverTile = null; $('shop').classList.remove('sellzone');
     if (!d.moved) { S.sel = d.u; showInfo(d.u); hapt('tick'); return; }
     if (!IN.touch && overShop(e.clientX, e.clientY)) { sellArmy(d.u.ref); return; }
-    const sp = IN.touch ? tile : spotAt(e.clientX, e.clientY); if (sp && (sp.loc === 'bench' || sp.r >= 3)) moveArmy(d.u.ref, sp.loc, sp.c, sp.r); else if (sp && sp.r < 3) { toast('That half belongs to your rivals. Respect the dialectic.'); hapt('wrong'); }
+    const sp = IN.touch ? tile : spotAt(e.clientX, e.clientY); if (sp && (sp.loc === 'bench' || sp.r >= HALF)) moveArmy(d.u.ref, sp.loc, sp.c, sp.r); else if (sp && sp.r < HALF) { toast('That half belongs to your rivals. Respect the dialectic.'); hapt('wrong'); }
     autoSide(); syncUnits(); S.sel = B.units.find(x => x.ref === d.u.ref) || null; ui(); saveRun(); showInfo(S.sel); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => cancelDrag());
   cv.addEventListener('contextmenu', e => { if (IN.touch) e.preventDefault(); });
@@ -372,7 +373,7 @@ function bloomed(dst, wt, draw, k, clear) {
 }
 function drawPlanning(g) {
   const A = R.arena; const dragging = (IN.drag && IN.drag.moved) || (S.sel && S.sel.team === 0 && S.sel.ref && (S.mode === 'shop' || S.mode === 'intro')); g.globalCompositeOperation = 'lighter';
-  for (const t of A.tiles) { if (t.r < 3) continue; const hov = IN.hoverTile && IN.hoverTile.loc === 'board' && IN.hoverTile.c === t.c && IN.hoverTile.r === t.r;
+  for (const t of A.tiles) { if (t.r < HALF) continue; const hov = IN.hoverTile && IN.hoverTile.loc === 'board' && IN.hoverTile.c === t.c && IN.hoverTile.r === t.r;
     g.beginPath(); t.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(120,200,255,.32)' : dragging ? `rgba(120,200,255,${PF.touch ? .13 + .05 * Math.sin(R.t * 4) : .07})` : 'rgba(120,200,255,.025)'; g.fill(); if (dragging && PF.touch && !hov) { g.strokeStyle = 'rgba(160,220,255,.35)'; g.lineWidth = 1; g.stroke(); } if (hov) { g.strokeStyle = 'rgba(160,220,255,.9)'; g.lineWidth = 1.5; g.stroke(); } }
   for (const b of A.bench) { const hov = IN.hoverTile && IN.hoverTile.loc === 'bench' && IN.hoverTile.c === b.i; if (!hov && !dragging) continue; g.beginPath(); b.q.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = hov ? 'rgba(255,220,150,.3)' : 'rgba(255,220,150,.06)'; g.fill(); }
   g.globalCompositeOperation = 'source-over';

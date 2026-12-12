@@ -37,7 +37,7 @@ function makeContext() {
     vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, {filename: f});
   }
   // lexical (const/let) globals are not properties of the context: export what the harness needs
-  vm.runInContext(`globalThis.__api = {B, CH, CHM, FACTIONS, ROLES, MOTIONS, MOTM, ABIL, STARMUL, POOL, SIMRNG, SIM_DT,
+  vm.runInContext(`globalThis.__api = {COLS, ROWS, HALF, OWN_ROWS, COL_ORDER, B, CH, CHM, FACTIONS, ROLES, MOTIONS, MOTM, ABIL, STARMUL, POOL, SIMRNG, SIM_DT,
     makeUnit, simUnits, battleDigest, startBattle, battleStep, alive, teamTiers, TT: () => TT, setTT: v => { TT = v; },
     setEnt: v => { ENT_ENABLED = v; }, setDuel: v => { DUEL.on = !!v; }, DUEL, ENT: typeof ENTANGLEMENTS !== 'undefined' ? ENTANGLEMENTS : null,
     daily: typeof dailyTwist === 'function' ? {dailyTwist, dailyNum, dailySeed, DAILY_TWISTS} : null};`, ctx);
@@ -47,7 +47,7 @@ function makeContext() {
 let CTX = null;
 function api() { if (!CTX) CTX = makeContext(); return CTX.__api; }
 
-// team: [{id, star, c, r}] — c 0..6; rows for team 0 are 3..5, team 1 rows 0..2 (they are mirrored if given 3..5)
+// team: [{id, star, c, r}] — c 0..COLS−1; rows for team 0 are HALF..ROWS−1 (4..7), team 1 rows 0..HALF−1 (they are mirrored if given 4..7)
 function runBattle({a, b, motion = 'god', side = 'A', seed = 1, maxT = 70, gold = 0}) {
   const A = api(); CTX.__result = null; CTX.S.gold = gold; CTX.S.side = side;
   const units = A.simUnits(a, b);

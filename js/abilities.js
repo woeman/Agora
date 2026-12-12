@@ -16,8 +16,8 @@ function dot(src, v, total, dur, col, every = .5, o = {}) { if (G.ok && (o.k || 
 const rowOf = v => tileOf(v)[1], colOf = v => tileOf(v)[0];
 function inLine(u, t, list) { // tiles from u through t to the edge (Bresenham-ish in tile space)
   const [uc, ur] = tileOf(u), [tc, tr] = tileOf(t); const dc = tc - uc, dr = tr - ur, n = Math.max(Math.abs(dc), Math.abs(dr)) || 1; const cells = new Set();
-  for (let i = 1; i <= 8; i++) { const c = Math.round(uc + dc / n * i), r = Math.round(ur + dr / n * i); if (c < 0 || r < 0 || c >= COLS || r >= ROWS) break; cells.add(c + ',' + r); }
-  return {cells, list: list.filter(v => { const [c, r] = tileOf(v); return cells.has(c + ',' + r); }), end: [cellX(clamp(Math.round(uc + dc / n * 8), -1, 7)), .6, cellZ(clamp(Math.round(ur + dr / n * 8), -1, 6))]};
+  const L = Math.max(COLS, ROWS); for (let i = 1; i <= L; i++) { const c = Math.round(uc + dc / n * i), r = Math.round(ur + dr / n * i); if (c < 0 || r < 0 || c >= COLS || r >= ROWS) break; cells.add(c + ',' + r); }
+  return {cells, list: list.filter(v => { const [c, r] = tileOf(v); return cells.has(c + ',' + r); }), end: [cellX(clamp(Math.round(uc + dc / n * L), -1, COLS)), .6, cellZ(clamp(Math.round(ur + dr / n * L), -1, ROWS))]};
 }
 const GREEK = ['Γ', 'Ν', 'Ω', 'Θ', 'Ι', 'Σ', 'Α', 'Υ', 'Τ', 'Ο', 'Λ'];
 const LOGIC = ['∀', '∃', '¬', '→', '∴', '⊃', '∧', '∨', '⊢', '='];

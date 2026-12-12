@@ -59,7 +59,7 @@ const [mode = 'clips', a1, a2] = process.argv.slice(2);
       await page.evaluate(() => { try { setSide('A'); hideBanner(); if (typeof mobSheet === 'function') mobSheet(null); } catch (e) {} });
       await page.evaluate(async (bench) => {
         const many = bench ? 6 : 1, a = [], b = [];
-        const units = simUnits(Array.from({length: many}, (_, k) => ({id: k % 2 ? 'marcus' : 'socrates', star: 1, c: [3, 2, 4, 1, 5, 0][k], r: 4 + (k > 2 ? 1 : 0)})), Array.from({length: many}, (_, k) => ({id: k % 2 ? 'socrates' : 'marcus', star: 1, c: [3, 2, 4, 1, 5, 0][k], r: 4 + (k > 2 ? 1 : 0)})));
+        const units = simUnits(Array.from({length: many}, (_, k) => ({id: k % 2 ? 'marcus' : 'socrates', star: 1, c: [3, 2, 4, 1, 5, 0][k], r: HALF + 1 + (k > 2 ? 1 : 0)})), Array.from({length: many}, (_, k) => ({id: k % 2 ? 'socrates' : 'marcus', star: 1, c: [3, 2, 4, 1, 5, 0][k], r: HALF + 1 + (k > 2 ? 1 : 0)})));
         CFG.combat = 'duel'; resetFx(); B.units = units; preloadFigs(units.map(u => u.id));
         const t0 = performance.now(); await new Promise(r => { const k = () => (units.every(u => figReady(u.id)) || performance.now() - t0 > 60000) ? r() : setTimeout(k, 200); k(); });
         S.mode = 'battle'; S.speed = 1; layoutView(); startBattle(units, MOTIONS[0], 'A', 4242); B.hold = 0; window.__t0 = performance.now(); }, !!process.env.BENCH);

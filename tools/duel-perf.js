@@ -28,7 +28,7 @@ const SECS = +(process.env.SECS || 14);
       const r = await page.evaluate(async ({mode, t, i, SECS}) => {
         const ids = new Set(CH.map(c => c.id)); const pick = l => l.filter(id => ids.has(id));
         const MEL = new Set(['bulwark', 'questioner', 'agitator']);
-        const place = l => { const used = new Set(); return pick(l).map(id => { const rows = MEL.has(CHM[id].r) ? [3, 4, 5] : [5, 4, 3]; for (const r of rows) { const c = [3, 2, 4, 1, 5, 0, 6].find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); return {id, star: 1, c, r}; } } }); };
+        const place = l => { const used = new Set(); return pick(l).map(id => { const rows = MEL.has(CHM[id].r) ? OWN_ROWS : OWN_ROWS.slice().reverse(); for (const r of rows) { const c = COL_ORDER.find(c => !used.has(c + ',' + r)); if (c !== undefined) { used.add(c + ',' + r); return {id, star: 1, c, r}; } } }); };
         CFG.combat = mode; resetFx(); const units = simUnits(place(t.a), place(t.b)); B.units = units; S.mode = 'battle'; S.speed = +(window.__speed || 4); layoutView();
         let done = false; startBattle(units, MOTIONS[i % MOTIONS.length], 'A', 4242 + i); B.onEnd = () => { done = true; }; B.hold = 0;
         const orig = window.render; const ft = [], np = [], nf = [], nj = [], ng = []; window.render = function () { const t0 = performance.now(); orig(); ft.push(performance.now() - t0); np.push(PT.length); nf.push(FX.length); nj.push(PJ.length); ng.push(typeof G !== 'undefined' && G.efx ? G.efx.length : 0); };

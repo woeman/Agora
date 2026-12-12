@@ -48,8 +48,9 @@ t('rivalries have exactly two invented lines', () => { for (const r of E.rivalri
 t('no champion is in more than 3 alliances (no mandatory web)', () => { const n = {}; for (const a of E.alliances) for (const m of a.members) n[m] = (n[m] || 0) + 1; const over = Object.entries(n).filter(([, v]) => v > 3); eq(over.length, 0, JSON.stringify(over)); });
 
 console.log('determinism');
-const teamA = [{id: 'kant', star: 2, c: 2, r: 4}, {id: 'hobbes', star: 1, c: 3, r: 5}, {id: 'plato', star: 1, c: 4, r: 4}, {id: 'socrates', star: 1, c: 1, r: 3}];
-const teamB = [{id: 'nietzsche', star: 2, c: 3, r: 4}, {id: 'marx', star: 1, c: 2, r: 4}, {id: 'engels', star: 1, c: 4, r: 3}, {id: 'locke', star: 1, c: 1, r: 5}];
+// rows in each side's own frame: HALF is the front row (4 on the 7×8 floor)
+const H = A.HALF; const teamA = [{id: 'kant', star: 2, c: 2, r: H + 1}, {id: 'hobbes', star: 1, c: 3, r: H + 2}, {id: 'plato', star: 1, c: 4, r: H + 1}, {id: 'socrates', star: 1, c: 1, r: H}];
+const teamB = [{id: 'nietzsche', star: 2, c: 3, r: H + 1}, {id: 'marx', star: 1, c: 2, r: H + 1}, {id: 'engels', star: 1, c: 4, r: H}, {id: 'locke', star: 1, c: 1, r: H + 2}];
 t('same seed, same battle (hash, time, rng calls)', () => { const a = runBattle({a: teamA, b: teamB, motion: 'state', seed: 42}), b = runBattle({a: teamA, b: teamB, motion: 'state', seed: 42}); eq(a.hash, b.hash); eq(a.t, b.t); eq(a.rngCalls, b.rngCalls); });
 t('different seeds diverge', () => { const h = new Set([1, 2, 3, 4, 5].map(s => runBattle({a: teamA, b: teamB, motion: 'god', seed: s}).hash)); ok(h.size >= 3, 'only ' + h.size + ' distinct'); });
 t('every motion resolves without error', () => { for (const m of A.MOTIONS) { const r = runBattle({a: teamA, b: teamB, motion: m.id, seed: 7}); ok(r.win !== undefined, m.id); } });
@@ -58,18 +59,20 @@ t('entanglements on/off are both deterministic', () => { A.setEnt(false); const 
 console.log('fuzz');
 t('every champion at every star fights and casts without throwing', () => { let casts = 0;
   for (const c of A.CH) for (const star of [1, 2, 3]) { const foe = A.CH[(A.CH.indexOf(c) * 7 + star) % 60].id;
-    const r = runBattle({a: [{id: c.id, star, c: 3, r: 4}, {id: 'aristotle', star: 1, c: 2, r: 3}], b: [{id: foe, star: 1, c: 3, r: 4}, {id: 'seneca', star: 1, c: 4, r: 3}], motion: A.MOTIONS[star * 3 % 13].id, seed: star * 100 + A.CH.indexOf(c), maxT: 40});
+    const r = runBattle({a: [{id: c.id, star, c: 3, r: H + 1}, {id: 'aristotle', star: 1, c: 2, r: H}], b: [{id: foe, star: 1, c: 3, r: H + 1}, {id: 'seneca', star: 1, c: 4, r: H}], motion: A.MOTIONS[star * 3 % 13].id, seed: star * 100 + A.CH.indexOf(c), maxT: 40});
     const me = r.units.find(u => u.id === c.id && u.team === 0); casts += me.casts || 0;
     for (const u of r.units) { ok(Number.isFinite(u.hp), c.id + ' hp NaN'); } }
   ok(casts > 120, 'only ' + casts + ' casts across 180 battles'); });
 t('200 random full-board battles: no NaN, all end', () => { let to = 0;
-  for (let i = 0; i < 200; i++) { const pick = k => Array.from({length: 5}, (_, j) => ({id: A.CH[(i * 13 + j * 11 + k * 29) % 60].id, star: 1 + ((i + j) % 3 === 0), c: j + 1, r: 3 + (j % 3)}));
+  for (let i = 0; i < 200; i++) { const pick = k => Array.from({length: 5}, (_, j) => ({id: A.CH[(i * 13 + j * 11 + k * 29) % 60].id, star: 1 + ((i + j) % 3 === 0), c: j + 1, r: H + (j % 3)}));
     const r = runBattle({a: pick(0), b: pick(1), motion: A.MOTIONS[i % 13].id, seed: 1000 + i}); if (r.timeout) to++; for (const u of r.units) ok(Number.isFinite(u.hp) && Number.isFinite(u.dmg), 'NaN in battle ' + i); }
   ok(to < 20, to + ' timeouts'); });
 
 console.log('saves and settings');
 const SV = require('../js/save.js');
-t('v1 run migrates to v2 with attempt counter', () => { const r = SV.migrateRun({v: 1, army: [{id: 'kant', star: 1}], motions: ['god'], gold: 5, round: 2}); eq(r.v, 2); eq(r.attempt, 0); ok(Array.isArray(r.ent)); });
+t('v1 run migrates to the current version with attempt counter', () => { const r = SV.migrateRun({v: 1, army: [{id: 'kant', star: 1}], motions: ['god'], gold: 5, round: 2}); eq(r.v, SV.RUN_VERSION); eq(r.attempt, 0); ok(Array.isArray(r.ent)); });
+t('v2 run (three rows a side) moves its floor back one row; the bench stays', () => { const r = SV.migrateRun({v: 2, attempt: 1, ent: [], army: [{id: 'kant', star: 1, loc: 'board', c: 2, r: 3}, {id: 'hume', star: 1, loc: 'board', c: 4, r: 5}, {id: 'plato', star: 1, loc: 'bench', c: 0, r: 0}],
+    lobby: {players: [{army: [{id: 'marx', star: 1, loc: 'board', c: 1, r: 4}]}]}, motions: ['god'], gold: 5, round: 2}); eq(r.v, 3); eq(r.army.map(a => a.r).join(','), '4,6,0'); eq(r.lobby.players[0].army[0].r, 5); });
 t('unknown run version is rejected', () => { eq(SV.migrateRun({v: 99}), null); eq(SV.migrateRun('junk'), null); });
 t('validRun rejects bad champions and stars', () => { ok(SV.validRun({army: [{id: 'kant', star: 2}], motions: ['god'], gold: 1, round: 1}, A.CHM, A.MOTM)); ok(!SV.validRun({army: [{id: 'nobody', star: 1}], motions: ['god'], gold: 1, round: 1}, A.CHM, A.MOTM)); ok(!SV.validRun({army: [{id: 'kant', star: 4}], motions: ['god'], gold: 1, round: 1}, A.CHM, A.MOTM)); });
 t('v1 settings migrate (cutins → cinematics)', () => { eq(SV.migrateSettings({sound: false, cutins: false, speed: 2}).cinematics, 'off'); eq(SV.migrateSettings({cutins: true}).cinematics, 'normal'); eq(SV.migrateSettings({sound: false}).sound, false); });
@@ -109,7 +112,7 @@ console.log('forms, shop levels, tenets and the Assembly');
   t('a crowd never offers a champion the shared pool has run out of', () => { const r = C.srng(9), used = {}; for (const c of A.CH) if (c.c === 1 && c.id !== 'diogenes') used[c.id] = A.POOL[1]; const p = {lvl: 1, tenets: []};
     for (let k = 0; k < 40; k++) for (const id of C.rollCrowd(p, null, used, r)) eq(id, 'diogenes'); });
   t('tenet offers: three distinct tenets, none already held, at most one devotion', () => { for (let s = 1; s < 40; s++) { const p = {tenets: s % 2 ? ['dev_citadel'] : []}; const o = C.tenetOffer(p, C.srng(s)); eq(o.length, 3); eq(new Set(o).size, 3); ok(!o.some(x => p.tenets.includes(x))); ok(o.filter(x => x.startsWith('dev_')).length <= (p.tenets.length ? 0 : 1)); for (const x of o) ok(M.TENETS[x] && M.TENETS[x].txt); } });
-  t('combat tenets scale only the owning side, before the debate opens', () => { const u = A.simUnits([{id: 'diogenes', star: 1, c: 3, r: 3}, {id: 'kant', star: 1, c: 2, r: 3}], [{id: 'diogenes', star: 1, c: 3, r: 3}]); const hp = u.map(x => x.maxHp);
+  t('combat tenets scale only the owning side, before the debate opens', () => { const u = A.simUnits([{id: 'diogenes', star: 1, c: 3, r: A.HALF}, {id: 'kant', star: 1, c: 2, r: A.HALF}], [{id: 'diogenes', star: 1, c: 3, r: A.HALF}]); const hp = u.map(x => x.maxHp);
     C.applyTenets(u, 0, ['smallschools'], A.MOTM.god, 'A'); ok(Math.abs(u[0].maxHp / hp[0] - 1.3) < 1e-9); eq(u[1].maxHp, hp[1]); eq(u[2].maxHp, hp[2]); });
   const g1 = LS.playLobby(5), g2 = LS.playLobby(5);
   t('an Assembly plays to one winner, with every place from 1 to 8 given once', () => { const pl = g1.players.map(p => p.place).sort((a, b) => a - b); eq(pl.join(','), '1,2,3,4,5,6,7,8'); ok(g1.rounds >= 10 && g1.rounds <= 40, 'rounds ' + g1.rounds); });
