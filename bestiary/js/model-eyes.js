@@ -17,4 +17,31 @@ export const MODEL_EYES = {
   humbaba: [[-.098, 1.038, .092, .0098], [-.035, 1.012, .118, .0098], [.046, 1.035, .116, .0098], [.091, 1.030, .121, .0098]], // twin coiled faces, so four eyes
   lamassu: [[.359, .895, .106, .0084], [.439, .897, .099, .0084]], // the body walks along +x; the bearded head looks out at +z
   pazuzu: [[-.033, .647, .399, .0091], [.030, .647, .399, .0091]],
+  // measured Dec 13 by raycasting renders of the 24 new models (Persia, Arabia, the Norse four, Sphinx, Apep, Garuda).
+  // Then (Dec 13) moved onto the nearest point of the skin and made 30% smaller, like the eight above.
+  // Where a head is in profile only the near eye is measured; it is listed twice so it is not mirrored across x = 0.
+  peri: [[-.018, 1.025, .100, .006], [.030, 1.020, .071, .006]],
+  shahmaran: [[-.087, .991, .134, .006], [-.025, .984, .128, .006]],
+  manticore: [[-.425, .855, .219, .008], [-.325, .846, .221, .008]],
+  simurgh: [[.053, 1.002, .042, .006], [.083, 1.021, -.015, .006]], // dog-headed bird, head turned to +x
+  zahhak: [[-.007, 1.003, .094, .006], [.029, 1.004, .095, .006]],
+  huma: [[-.015, .983, .098, .006], [-.046, .978, .033, .006]],
+  karkadann: [[-.690, .517, .323, .010], [-.690, .517, .323, .010]], // head in profile, one eye
+  whitediv: [[.079, 1.034, .040, .007], [.048, 1.043, .034, .007]],
+  ghoul: [[-.182, .928, .326, .008], [-.260, .926, .311, .008]],
+  nasnas: [[.064, .972, .054, .007], [.064, .972, .054, .007]], // half a face, so one eye
+  djinn: [[-.096, .989, -.049, .006], [-.050, .991, -.043, .006]],
+  bahamut: [[-.111, .541, .608, .015], [.085, .560, .597, .015]], // eyes on the great fish, not the bull
+  roc: [[.003, .861, .173, .008], [.053, .868, .114, .008]],
+  ifrit: [[.018, .957, .065, .006], [.058, .947, .056, .006]],
+  marid: [[-.042, 1.036, .005, .006], [-.002, 1.032, -.031, .006]],
+  falak: [[-.238, .927, .348, .014], [-.072, .934, .382, .014]], // big eyes on a big head
+  fenrir: [[-.309, .900, .647, .008], [-.200, .899, .651, .008]],
+  sleipnir: [[.140, .966, .720, .008], [.140, .966, .720, .008]], // head turned, one eye
+  draugr: [[.150, 1.038, .062, .006], [.199, 1.028, .041, .006]],
+  sphinx: [[-.330, .984, .360, .008], [-.250, .983, .361, .008]],
+  apep: [[-.470, .941, .502, .009], [-.470, .941, .502, .009]], // head in profile: one eye shows, the far one is hidden
+  jormungandr: [[.002, .970, .648, .010], [.126, .950, .597, .010]],
+  fafnir: [[-.079, .639, .683, .008], [.013, .627, .623, .008]],
+  garuda: [[.053, .894, .038, .007], [-.014, .882, -.005, .007]], // eagle head turned to its right
 };

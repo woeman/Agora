@@ -9,11 +9,11 @@ Save to `incoming/creature-art/<name>.png`, 384×384. Square, PNG with a transpa
 
 `abada`, `adze`, `aido`, `anansi`, `arwe`, `aziza`, `baize`, `bakeneko`, `baku`, `banshee`, `buffalo`, `centaur`, `cerberus`, `chimera`, `cyclops`, `fafnir`, `fenghuang`, `firebird`, `griffin`, `grootslang`, `gumiho`, `haetae`, `hai-uri`, `harpy`, `hut`, `hydra`, `ijapa`, `impundulu`, `inkanyamba`, `jiangshi`, `jiutou`, `jorogumo`, `kappa`, `kelpie`, `kholumolumo`, `kishi`, `kitsune`, `koschei`, `kraken`, `ladon`, `leshy`, `long`, `mamiwata`, `mamlambo`, `medusa`, `minotaur`, `mokele`, `nandibear`, `ninki`, `nue`, `oni`, `orochi`, `pegasus`, `pixiu`, `popobawa`, `qilin`, `sasabonsam`, `tengu`, `tokoloshe`, `zmey`
 
-## Bestiary 3D creatures (Meshy) (97 of 105 missing)
+## Bestiary 3D creatures (Meshy) (73 of 105 missing)
 
 Save to `bestiary/models/<name>.glb`. Binary .glb from Meshy, under 6 MB, named after the creature. The board loads it in place of the placeholder figure.
 
-`abada`, `adze`, `aido`, `airavata`, `ammit`, `anansi`, `apep`, `arwe`, `aziza`, `bahamut`, `baize`, `bakeneko`, `baku`, `banshee`, `bennu`, `buffalo`, `centaur`, `cerberus`, `chimera`, `cyclops`, `djinn`, `draugr`, `fafnir`, `falak`, `fenghuang`, `fenrir`, `firebird`, `garuda`, `ghoul`, `griffin`, `grootslang`, `gumiho`, `haetae`, `hai-uri`, `harpy`, `huma`, `hut`, `hydra`, `ifrit`, `ijapa`, `impundulu`, `inkanyamba`, `jackal`, `jiangshi`, `jiutou`, `jormungandr`, `jorogumo`, `kappa`, `karkadann`, `kelpie`, `kholumolumo`, `kinnara`, `kishi`, `kitsune`, `koschei`, `kraken`, `ladon`, `leshy`, `long`, `makara`, `mamiwata`, `mamlambo`, `manticore`, `marid`, `medusa`, `minotaur`, `mokele`, `mummy`, `naga`, `nandibear`, `nasnas`, `ninki`, `nue`, `oni`, `orochi`, `pegasus`, `peri`, `pixiu`, `popobawa`, `qilin`, `rakshasa`, `roc`, `sasabonsam`, `scarab`, `shahmaran`, `simurgh`, `sleipnir`, `sobek`, `sphinx`, `tengu`, `tokoloshe`, `vetala`, `vritra`, `whitediv`, `yali`, `zahhak`, `zmey`
+`abada`, `adze`, `aido`, `airavata`, `ammit`, `anansi`, `arwe`, `aziza`, `baize`, `bakeneko`, `baku`, `banshee`, `bennu`, `buffalo`, `centaur`, `cerberus`, `chimera`, `cyclops`, `fenghuang`, `firebird`, `griffin`, `grootslang`, `gumiho`, `haetae`, `hai-uri`, `harpy`, `hut`, `hydra`, `ijapa`, `impundulu`, `inkanyamba`, `jackal`, `jiangshi`, `jiutou`, `jorogumo`, `kappa`, `kelpie`, `kholumolumo`, `kinnara`, `kishi`, `kitsune`, `koschei`, `kraken`, `ladon`, `leshy`, `long`, `makara`, `mamiwata`, `mamlambo`, `medusa`, `minotaur`, `mokele`, `mummy`, `naga`, `nandibear`, `ninki`, `nue`, `oni`, `orochi`, `pegasus`, `pixiu`, `popobawa`, `qilin`, `rakshasa`, `sasabonsam`, `scarab`, `sobek`, `tengu`, `tokoloshe`, `vetala`, `vritra`, `yali`, `zmey`
 
 ## Bestiary arena scenes (Meshy) (6 of 6 missing)
 
