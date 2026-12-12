@@ -81,7 +81,7 @@ const SB_COLS = [3, 2, 4, 1, 5, 0, 6]; // the middle first, then outwards
 // for now the sandbox offers only the creatures with a Blender rig (Will, Dec 13); the gallery still shows every Meshy one.
 // The build lists them in models/rigged.json (any model with an idle clip), so a newly rigged beast appears here by itself.
 let RIGGED = new Set(['kraken', 'fafnir', 'whitediv', 'ifrit']);
-fetch('models/rigged.json').then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) { RIGGED = new Set(a); if (S && S.proto === 'sandbox' && S.phase === 'plan') sbPicker(); } }).catch(() => {});
+fetch('models/rigged.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) { RIGGED = new Set(a); if (S && S.proto === 'sandbox' && S.phase === 'plan') sbPicker(); } }).catch(() => {});
 const sbRoster = () => [...MODES.map(m => [m.name, CREATURES.filter(c => playable(c) && RIGGED.has(c.id) && REALMS[c.realm] && REALMS[c.realm].region === m.id).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))]).filter(([, l]) => l.length), ['Philosophers', PHILOS]];
 const sbSideOf = r => r >= HALF ? 'A' : 'B';
 function sandbox(keep) {

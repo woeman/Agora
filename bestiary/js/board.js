@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
-import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast, tideShot, tiamatCast} from './specials.js';
+import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast, tideShot, tiamatCast, karkadannCast} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -18,7 +18,7 @@ import {buildArena, arenaTexture} from './arena.js';
 const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['banshee', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {apep: .8}; // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 const MODEL_YAW = {apep: .34}; // Apep's head sat turned to one side of the body; this squares her face to the front, so she faces her foe dead on (Will, Dec 13)
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
@@ -422,6 +422,7 @@ export class Board {
         if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
         else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
+        else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'tiamat' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = tiamatCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }

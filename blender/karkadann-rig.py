@@ -110,16 +110,16 @@ def idle(t):   # breathing, a snort with a toss of the head, a hoof stamp, the t
     snort = bump(t, .18, .3); toss = bump(t, .3, .46)
     head(q, .08 * math.sin(w) + .12 * snort - .35 * toss, .15 * math.sin(w + .7) + .2 * toss)
     stamp = bump(t, .6, .74)                                    # the right forefoot lifts and strikes the ground twice
-    legs(q, 'front_leg_R', .1 * stamp, .9 * stamp); legs(q, 'front_leg_L', 0, 0, .05 * br)
-    stamp2 = bump(t, .78, .88); legs(q, 'front_leg_R', .08 * (stamp + stamp2), .9 * max(stamp, stamp2))
+    legs(q, 'front_leg_R', .2 * stamp, 1.3 * stamp); legs(q, 'front_leg_L', 0, 0, .08 * br)
+    stamp2 = bump(t, .78, .88); legs(q, 'front_leg_R', .18 * (stamp + stamp2), 1.3 * max(stamp, stamp2))
     swish(q, 3 * w, .35)
     return q
 def walk(t):   # a heavy stride: diagonal pairs together, every leg lifting high, the body rolling and the head nodding
     w = 2 * math.pi * t; q = {'_lift': Vector((0, .035 * (1 - math.cos(2 * w)) / 2, 0))}
     for k, ph in [('front_leg_L', 0), ('hind_leg_R', 0), ('front_leg_R', math.pi), ('hind_leg_L', math.pi)]:
         hind = k.startswith('hind'); s = math.sin(w + ph)
-        legs(q, k, (.45 if hind else .4) * s, (.9 if hind else .8) * max(0, math.cos(w + ph)), .1 * (1 - abs(s)))
-    q['spine_01'] = comb(wq('spine_01', Z, .07 * math.sin(w)), wq('spine_01', U, .05 * math.sin(w)))
+        legs(q, k, (.62 if hind else .55) * s, (1.2 if hind else 1.1) * max(0, math.cos(w + ph)), .1 * (1 - abs(s)))
+    q['spine_01'] = comb(wq('spine_01', Z, .1 * math.sin(w)), wq('spine_01', U, .08 * math.sin(w)))
     q['spine_02'] = comb(wq('spine_02', Z, -.08 * math.sin(w)), wq('spine_02', U, -.05 * math.sin(w)))
     head(q, .12 * math.sin(2 * w + 1), .06 * math.sin(w))
     swish(q, w + math.pi, .3)
@@ -132,14 +132,26 @@ def gore(hook, rise):   # nose right down to the ground with the horn levelled, 
         elif t < .65: k = -rise
         else: k = -rise * (1 - ease((t - .65) / .35))
         up = max(0, -k); dn = max(0, k); q = {'_lift': Vector((0, .07 * up - .05 * dn, 0))}
-        head(q, .7 * k, hook * (.5 * up + .15 * dn), 1)
-        q['root'] = comb(wq('root', P, -.12 * up + .06 * dn), wq('root', U, -hook * .12 * up))   # forequarters dip, then rear and twist into it
+        head(q, .7 * k, hook * (1.1 * up - .7 * dn), 1)   # winds up across to the other side, then sweeps clearly through
+        q['root'] = comb(wq('root', P, -.12 * up + .06 * dn), wq('root', U, -hook * .22 * up + hook * .1 * dn), wq('root', Z, hook * (.35 * up - .2 * dn)))   # forequarters dip, then rear and twist into it
         q['spine_02'] = wq('spine_02', P, .1 * dn - .1 * up)
-        for leg in ('front_leg_L', 'front_leg_R'): legs(q, leg, .2 * up - .1 * dn, .45 * up, .4 * dn)
-        for leg in ('hind_leg_L', 'hind_leg_R'): legs(q, leg, -.15 * up, 0, .25 * dn + .2 * up)
+        for leg in ('front_leg_L', 'front_leg_R'): legs(q, leg, .35 * up - .2 * dn, .75 * up, .55 * dn)
+        for leg in ('hind_leg_L', 'hind_leg_R'): legs(q, leg, -.3 * up, 0, .35 * dn + .3 * up)
         swish(q, 2 * math.pi * t * 1.5, .15 + .25 * up, .2 * up)
         return q
     return f
+def bash(t):   # his special: he backs up a few steps with the head raised, then charges in and drives the head down in a huge bash
+    back = ease(t / .35) if t < .35 else 1 - ease((t - .35) / .2) if t < .55 else 0
+    lunge = ease((t - .45) / .15) if t < .6 else 1 - ease((t - .7) / .3) if t >= .7 else 1
+    hit_ = bump(t, .52, .72); q = {'_lift': Vector((0, .1 * hit_, -.28 * back + .3 * lunge))}
+    raise_ = bump(t, .05, .55)
+    head(q, -.6 * raise_ + 1.2 * hit_, .15 * math.sin(40 * t) * hit_, 1.2)
+    q['root'] = wq('root', P, -.18 * raise_ + .2 * hit_)
+    step = math.sin(2 * math.pi * t / .175) if t < .35 else math.sin(2 * math.pi * t / .1) if t < .6 else 0
+    for k_, ph in [('front_leg_L', 0), ('hind_leg_R', 0), ('front_leg_R', math.pi), ('hind_leg_L', math.pi)]:
+        legs(q, k_, (-.35 if t < .35 else .55) * math.sin(2 * math.pi * t / (.175 if t < .35 else .1) + ph) * (t < .6), .9 * max(0, math.cos(2 * math.pi * t / (.175 if t < .35 else .1) + ph)) * (t < .6), .4 * hit_)
+    swish(q, 2 * math.pi * t * 3, .3 + .4 * hit_, .3 * hit_)
+    return q
 def taunt(t):   # paws the ground twice, then a big head shake and snort
     p1 = bump(t, .05, .25); p2 = bump(t, .28, .48); sh = bump(t, .55, .9)
     q = {'_lift': Vector((0, .02 * sh, 0))}
@@ -159,7 +171,7 @@ def death(t):   # the legs fold, the body sinks onto its side, the head drops
     q['spine_01'] = wq('spine_01', U, .35 * k); q['spine_02'] = wq('spine_02', U, .2 * k)
     head(q, .45 * k, .2 * k); swish(q, 0, 0, .15 * k)
     return q
-for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 30), (gore(0, .75), 'attack', 27), (gore(1, .6), 'attack2', 27), (gore(-1, .6), 'attack3', 27), (gore(0, 1.0), 'attack4', 30), (taunt, 'taunt', 45), (hit, 'hit', 12), (death, 'death', 40)]:
+for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 30), (gore(0, .75), 'attack', 27), (gore(1, .6), 'attack2', 27), (gore(-1, .6), 'attack3', 27), (gore(0, 1.0), 'attack4', 30), (bash, 'cast', 54), (taunt, 'taunt', 45), (hit, 'hit', 12), (death, 'death', 40)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

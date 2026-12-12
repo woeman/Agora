@@ -265,3 +265,22 @@ export function tiamatCast(B, f, main, tg) {
   });
   return B.still ? 0 : T + life;
 }
+
+// Karkadann's special (Will, Dec 13): he backs off, charges and drives his head down in a huge bash; the horn flashes as it
+// lands, the ground cracks open in a ring of dust and stone round the target
+export function karkadannCast(B, f, main, tg) {
+  const T = B.still ? 0 : 1.08;
+  later(B, T * .55, () => { if (alive(B, f)) charge(B, f, 0xfff2d0, T * .45, 1.0, .22); });
+  later(B, T, () => {
+    if (!alive(B, f) || !B.figs.has(main.key)) return;
+    const o = main.g.position.clone().setY(.04);
+    for (let r = 0; r < 2; r++) { const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .8, 36, 1), glow(r ? 0xffe2a0 : 0x9a7a52, r ? .8 : .7)); ring.rotation.x = -Math.PI / 2; ring.position.copy(o);
+      put(B, ring, .65, (x, k) => { const q = Math.max(0, k); ring.scale.setScalar(.3 + 2 * q); ring.material.opacity = (r ? .8 : .7) * (1 - q); }, r * .08); }
+    if (!B.still) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, rock = new THREE.Mesh(new THREE.ConeGeometry(.07, .3, 4), new THREE.MeshStandardMaterial({color: 0x6b6258, flatShading: true}));
+      const v = new THREE.Vector3(Math.cos(a) * 1.6, 2.2 + Math.random(), Math.sin(a) * 1.6);
+      put(B, rock, .6, (x, k) => { const tm = Math.max(0, k) * .6; rock.position.set(o.x + v.x * tm, Math.max(.05, .1 + v.y * tm - 6 * tm * tm), o.z + v.z * tm); rock.rotation.set(tm * 9, tm * 5, 0); }); }
+    burst(B, at(main, .5), 0xfff0c8, 1.1); sparks(B, at(main, .5), 0xffe2a0, B.still ? 0 : 18, 2.6, .5); shake(B, .55);
+    tg.filter(v => v && v !== main && B.figs.has(v.key)).forEach(v => burst(B, at(v, .3), 0xc9b79a, .6, .1));
+  });
+  return B.still ? 0 : T + .05;
+}
