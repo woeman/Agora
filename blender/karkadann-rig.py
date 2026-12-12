@@ -39,15 +39,20 @@ pelvis = at(-.5, .0); midb = at(.0, .05); chest = at(.38, .08)
 root = bone('root', pelvis, pelvis + Z * .15)
 sp1 = bone('spine_01', pelvis, midb, root); sp2 = bone('spine_02', midb, chest, sp1)
 n1 = bone('neck_01', chest, at(.58, .12), sp2); n2 = bone('neck_02', at(.58, .12), at(.72, .1), n1)
-hd = bone('head', at(.72, .1), at(1.04, .1), n2)
+hd = bone('head', at(.72, .1), W(1.04, mid_v(1.0, -.1), -.1), n2)   # runs down to the muzzle, which hangs low
 horn0 = W(.88, mid_v(.88, .3), .3); bone('horn', horn0, W(.62, mid_v(.62, .68, .1), .68), hd)
 tp = [at(-.85, .12), at(-1.0, -.06), at(-1.15, -.22), W(-1.27, .25, -.3)]
 par = root
 for i in range(len(tp) - 1): par = bone(f'tail_{i + 1:02d}', tp[i], tp[i + 1], par)
 for k, f in feet.items():
     front = k.startswith('front'); side = 1 if k.endswith('L') else -1
-    top = W((.45 if front else -.5), side * .2, -.1); foot = W(f.x, f.y, zmin + .02); ankle = W(f.x, f.y, zmin + .12)
-    knee = W((top - C).dot(U) * .5 + f.x * .5 + (.03 if front else -.04), f.y * .7 + side * .06, -.42)
+    # joints follow the leg itself (Will, Dec 13: the old guesses sat off the legs, so they folded badly): the middle of the leg
+    # measured in slices at the hip or shoulder, the knee and the ankle, so each bends where the model's own joint is
+    def cs(h, r=.2):
+        sl = [(u, v) for u, v, z in UVZ if abs(z - h) < .03 and (Vector((u, v)) - f).length < r]
+        return Vector((sum(a for a, _ in sl) / len(sl), sum(b for _, b in sl) / len(sl))) if sl else f
+    t_, k_, a_ = cs(-.12), cs(-.4), cs(zmin + .13, .15)
+    top = W(t_.x, t_.y, -.12); knee = W(k_.x, k_.y, -.4); ankle = W(a_.x, a_.y, zmin + .13); foot = W(f.x, f.y, zmin + .02)
     p = bone(f'{k}_01', top, knee, sp2 if front else root); p = bone(f'{k}_02', knee, ankle, p); bone(f'{k}_03', ankle, foot + U * .08, p)
 bpy.ops.object.mode_set(mode='OBJECT')
 ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
@@ -61,6 +66,7 @@ for v, (u, vv, z) in zip(ob.data.vertices, UVZ):
     p = v.co
     near_leg = min(segd(p, *bones[k]) for k in LEGS)
     if z > .3 and u > .5: pool = ['horn', 'head']                      # the horn and brow ride the head, never the neck
+    elif u > .78 and z > -.45: pool = ['horn', 'head', 'neck_02']     # the muzzle hangs beside his right foreleg; it must never follow the leg (Will, Dec 13)
     elif z < -.4 and near_leg < .18: pool = LEGS
     elif u < -.88 and min(segd(p, *bones[k]) for k in TAILB) < .07: pool = TAILB + ['spine_01']   # only the tail itself swings
     else: pool = [n for n in bones if n != 'root' and n not in TAILB]   # the rump and its armour stay on the spine (Will, Dec 13)
