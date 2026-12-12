@@ -16,7 +16,8 @@ export const TIER_EYE = [0, 0xdfe8f5, 0x1fff72, 0x2f7dff, 0xb347ff, 0xffc21a];
 export const DRAGON_EYE = 0xff3a10;
 export const eyeColour = d => d.dragon ? DRAGON_EYE : TIER_EYE[Math.max(1, Math.min(5, d.cost))];
 const EYES = {};
-export const eyeMat = d => { const c = eyeColour(d); return EYES[c] || (EYES[c] = new THREE.MeshStandardMaterial({color: new THREE.Color(c), emissive: new THREE.Color(c), emissiveIntensity: 2.4, roughness: .3})); };
+// unlit and not tone-mapped, so the eye shows its true tier colour (a strong emissive glow came out white)
+export const eyeMat = d => { const c = eyeColour(d); return EYES[c] || (EYES[c] = new THREE.MeshBasicMaterial({color: new THREE.Color(c), toneMapped: false})); };
 let tierEye = null; // set while one creature is being built
 
 // a tiny kit: every helper adds to the group `g` and returns the mesh so it can be tweaked

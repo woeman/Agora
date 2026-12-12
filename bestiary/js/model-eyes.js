@@ -7,13 +7,14 @@
 // A model with no entry here keeps its own eyes, except any part named "eye", which is made to glow.
 // =====================================================================
 export const MODEL_EYES = {
-  // measured Dec 12 from renders of the shrunk models (all eight Mesopotamia models are in)
-  girtablilu: [[.254, 1.006, .405, .011], [.292, 1.008, .407, .011]], // red Scorpion Man: the face is turned a little to his left
-  kusarikku: [[-.077, 1.022, .048, .016], [0, 1.022, .049, .016]],
-  mushussu: [[.04, .688, .647, .015]], // mirrored
-  tiamat: [[-.285, .789, .311, .017], [-.342, .789, .254, .017]], // head turned toward -x, +z; the far eye is placed across the snout
-  anzu: [[-.022, .887, .2, .009], [.023, .887, .208, .009]], // the winged lion: small eyes in a big mane
-  humbaba: [[-.09, 1.028, .103, .014], [-.044, 1.028, .122, .014], [.044, 1.028, .118, .014], [.09, 1.028, .126, .014]], // twin coiled faces, so four eyes
-  lamassu: [[.362, .89, .11, .012], [.435, .89, .102, .012]], // the body walks along +x; the bearded head looks out at +z
-  pazuzu: [[-.032, .648, .405, .013], [.032, .648, .401, .013]],
+  // measured Dec 12, then (Dec 13) each eye moved onto the nearest point of the skin so half of it sits inside the head,
+  // made 30% smaller, and Tiamat's far eye moved out of her head onto the far cheek
+  girtablilu: [[.255, 1.013, .407, .0077], [.294, 1.009, .406, .0077]], // red Scorpion Man: the face is turned a little to his left
+  kusarikku: [[-.077, 1.017, .050, .0112], [.004, 1.019, .044, .0112]],
+  mushussu: [[.040, .691, .647, .0105], [-.037, .690, .643, .0105]],
+  tiamat: [[-.284, .790, .302, .0119], [-.391, .794, .214, .0119]], // head turned toward -x, +z; the far eye sits on the far cheek
+  anzu: [[-.026, .882, .195, .0063], [.033, .871, .201, .0063]], // the winged lion: small eyes in a big mane
+  humbaba: [[-.098, 1.038, .092, .0098], [-.035, 1.012, .118, .0098], [.046, 1.035, .116, .0098], [.091, 1.030, .121, .0098]], // twin coiled faces, so four eyes
+  lamassu: [[.359, .895, .106, .0084], [.439, .897, .099, .0084]], // the body walks along +x; the bearded head looks out at +z
+  pazuzu: [[-.033, .647, .399, .0091], [.030, .647, .399, .0091]],
 };
