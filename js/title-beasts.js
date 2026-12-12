@@ -72,7 +72,7 @@ function frame() {
   const o = new THREE.Vector3(0, 0, 0).project(cam), tx = ts.feet[0][0] / ts.W * 2 - 1, ty = 1 - ts.feet[0][1] / ts.H * 2;
   const P = cam.projectionMatrix.elements; P[8] -= tx - o.x; P[9] -= ty - o.y; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   cur.holder.rotation.y = (ts.tall ? .9 : 1.05) * .8 + Math.sin(performance.now() / 2000) * .03; // turned toward the philosopher, three-quarter on
-  if (!STILL) { cur.mixer.update(dt); flameTick(dt); if (!flourished && ct > 4.4 && ct < 8) { flourished = true; flourish(); } }
+  if (!STILL) { cur.mixer.update(dt); flameTick(dt, R.domElement.height); if (!flourished && ct > 4.4 && ct < 8) { flourished = true; flourish(); } }
   else if (!cur.posed) { cur.posed = true; cur.mixer.update(0); }
   R.render(scene, cam);
 }

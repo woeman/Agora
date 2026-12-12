@@ -8,7 +8,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
-import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast, tideShot, tiamatCast, karkadannCast} from './specials.js';
+import {krakenPool, krakenPoolTick} from './kraken-pool.js';
+import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast, tideShot, tiamatCast, karkadannCast, apepCast, krakenSplash, krakenCast} from './specials.js';
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
@@ -280,6 +281,7 @@ export class Board {
       const top = new THREE.Mesh(new THREE.CylinderGeometry(.82, .9, .4, 32), stone); top.position.y = .7;
       const ring = new THREE.Mesh(new THREE.CylinderGeometry(.84, .84, .07, 32), band); ring.position.y = .92;
       for (const m of [base, top, ring]) { m.castShadow = m.receiveShadow = true; p.add(m); }
+      if (id === 'kraken') p.add(krakenPool()); // water welling out from under him and spilling off the podium (Will, Dec 13)
       const lamp = new THREE.SpotLight(0xffe2b0, 18, 9, .5, .6, 1.4); lamp.position.set(0, 5.5, 1.6); lamp.target = p; p.add(lamp);
       const spin = new THREE.Group(); spin.position.y = .95; spin.scale.setScalar(s); spin.rotation.y = i * .7; p.add(spin); this.podTurn.push(spin);
       this.loadModel(id, m => { const c = skinClone(m.scene); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); spin.add(c); if (m.clips?.length) { const f = {}; clipSet(f, c, m.clips); this.podMix.push(f.mixer); } });
@@ -410,7 +412,7 @@ export class Board {
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; setTimeout(() => { if (this.figs.has(f.key)) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        playClip(a, atkClip(a)); a.faceT = .5; if (a.jewel) a.jewel.up = .7; // snaps square on to its foe as it strikes
+        playClip(a, atkClip(a)); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken') krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
         if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') { a.lunge = a.lungeT = 1.3; a.lungeK = .22; setTimeout(() => { if (this.figs.has(a.key) && this.figs.has(b.key)) gust(this, a, b, false); }, this.still ? 0 : 520); } else if (a.cid === 'tiamat') tideShot(this, a, b); else if (a.cid === 'apep') { if (a.froth) a.froth.up = .5; venomSpit(this, a, b); } else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
       }
@@ -424,6 +426,8 @@ export class Board {
         else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
         else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'tiamat' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = tiamatCast(this, f, e.main || tg[0], tg); }
+        else if (f.cid === 'kraken' && f.acts?.cast) { playClip(f, 'cast'); lag = krakenCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
+        else if (f.cid === 'apep') { playClip(f, f.acts?.cast ? 'cast' : 'attack'); lag = apepCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
@@ -529,7 +533,7 @@ export class Board {
 
   frame() {
     const dt = Math.min(.05, this.clock.getDelta()); const T = this.clock.elapsedTime;
-    if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
+    if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt, this.R.domElement.height); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
     const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
       const u = f.unit;
@@ -576,6 +580,8 @@ export class Board {
       if (f.jewel) jewelTick(f, dt);
       // a champion that can't get at a foe (waiting its turn, or blocked in) taunts now and then (Will, Dec 13): the rigged beasts
       // have their own gesture, the rest hop and shake
+      if (!this.battle) f.openT = false; // the Kraken opens each fight with a threat: arms thrashing in front of his face (Will, Dec 13)
+      else if (!f.openT && f.acts?.taunt && f.cid === 'kraken' && !this.still) { f.openT = true; playClip(f, 'taunt'); }
       if (u && this.battle && !f.dead && !this.still && u.alive) {
         const busy = f.walking || f.lunge > 0 || f.bite > 0 || f.rear > 0 || f.reach || u.stun > 0 || (f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .05);
         if (f.lastAct == null || busy) f.lastAct = T; f.tauntCd = (f.tauntCd ?? Math.random() * 1.5) - dt;
@@ -625,7 +631,7 @@ export class Board {
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
     }
-    if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; for (const x of this.podMix) x.update(dt); }
+    if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;

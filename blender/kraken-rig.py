@@ -166,7 +166,36 @@ def walk(t):  # an octopus crawl over four strides: each tentacle flings forward
             r = RAMP[i] if n in FREE else (.5, .8, 1, 1)[i]
             q[b.name] = comb(wq(b, lash_axis(n), g * r * reach - .2 * r * grip), wq(b, Y, side(n) * (.15 + .3 * grip) * r * (1 if i else .4)))
     return q
-for fn, name, n, loop in [(walk, 'walk', 120, True), (idle, 'idle', 240, True), (attack, 'attack', 22, False), (hit, 'hit', 12, False), (death, 'death', 36, False)]:
+def flail(t, k, sp=1.):   # arms thrown up and across in front of his face, each on its own fast beat (Will, Dec 13)
+    q = {}
+    for j, n in enumerate(FREE):
+        ph = j * 1.9 + (.6 if n in ('armUL', 'armUR') else 0)
+        f1 = math.sin(2 * math.pi * sp * (3 + j % 2) * t + ph); f2 = math.sin(2 * math.pi * sp * (5 + j) * t + ph * 1.7)
+        fwd = k * (1.75 + .4 * f1) if n in ('armUL', 'armUR') else k * (1.2 + .4 * f2)
+        cross = k * (.35 + .5 * f2 + .25 * f1)
+        for i, b in enumerate(chain(n)):
+            r = RAMP[i]; whip = .5 * k * max(0, f1) * (i >= 2)
+            q[b.name] = comb(wq(b, lash_axis(n), fwd * r * .85 + whip), wq(b, Y, side(n) * cross * r))
+    for j, n in enumerate(HANG):
+        for i, b in enumerate(chain(n)): q[b.name] = comb(wq(b, Y, side(n) * k * .3 * (.5, .8, 1, 1)[i] * math.sin(2 * math.pi * 4 * t + j)), wq(b, lash_axis(n), k * .25 * (.5, .8, 1, 1)[i] * math.sin(2 * math.pi * 3 * t + j * 2)))
+    return q
+def taunt(t):   # a threat at the start of a fight: he rears up and thrashes his arms in front of his face
+    k = ease(t / .15) * (1 - ease((t - .82) / .18))
+    q = flail(t, k)
+    q['body'] = comb(wq(pb['body'], X, -.18 * k), wq(pb['body'], Y, .08 * k * math.sin(2 * math.pi * 3 * t)))
+    q['head'] = comb(wq(pb['head'], X, -.15 * k + .06 * k * math.sin(2 * math.pi * 6 * t)), wq(pb['head'], Y, .15 * k * math.sin(2 * math.pi * 4 * t + 1)))
+    q['_lift'] = Vector((0, .1 * k, 0)); return q
+def cast(t):   # his special: a frenzy of arms across his face, rising, then every arm hurled forward together as the wave breaks
+    if t < .62:
+        k = ease(t / .12); q = flail(t, k * 1.15, 1.2)
+        q['body'] = wq(pb['body'], X, -.25 * k); q['head'] = comb(wq(pb['head'], X, -.2 * k), wq(pb['head'], Y, .2 * k * math.sin(2 * math.pi * 7 * t)))
+        q['_lift'] = Vector((0, .16 * k, 0)); return q
+    u = (t - .62) / .38; s = 1.9 * ease(u / .25) if u < .25 else 1.9 * (1 - ease((u - .25) / .75)); r = 1 - ease(u / .2)
+    q = flail(.62, r * 1.15, 1.2)
+    for n in FREE:
+        for i, b in enumerate(chain(n)): q[b.name] = comb(q[b.name], wq(b, lash_axis(n), s * .8 * RAMP[i]))
+    q['body'] = wq(pb['body'], X, -.25 * r + .3 * s / 1.9); q['head'] = wq(pb['head'], X, -.2 * r + .3 * s / 1.9); q['_lift'] = Vector((0, .16 * r, 0)); return q
+for fn, name, n, loop in [(walk, 'walk', 120, True), (idle, 'idle', 240, True), (attack, 'attack', 22, False), (hit, 'hit', 12, False), (death, 'death', 36, False), (taunt, 'taunt', 66, False), (cast, 'cast', 54, False)]:
     pose(fn, name, n, loop)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
