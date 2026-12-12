@@ -176,15 +176,20 @@ export function venomSpit(B, a, b) {
   later(B, lag, () => {
     if (!B.figs.has(a.key) || !B.figs.has(b.key)) return;
     const from = new THREE.Vector3();
-    if (a.headB) { a.headB.getWorldPosition(from); const d = b.g.position.clone().sub(a.g.position).setY(0).normalize(); from.addScaledVector(d, .16 * (a.size || 1)); } else from.copy(at(a, .8));
+    const mb = a.mouthB || a.headB; if (mb) { mb.getWorldPosition(from); const d = b.g.position.clone().sub(a.g.position).setY(0).normalize(); from.addScaledVector(d, .16 * (a.size || 1)); } else from.copy(at(a, .8));
     const to = at(b, .55), life = Math.min(.4, .18 + from.distanceTo(to) * .06), g = new THREE.Group();
     // a bright green glob with a long glowing streak behind it (Will, Dec 13)
     const tail = new THREE.Mesh(new THREE.ConeGeometry(.1, .9, 10, 1, true), glow(0x5aff2a, .55)); tail.rotation.x = -Math.PI / 2; tail.position.z = -.45;
     const tail2 = new THREE.Mesh(new THREE.ConeGeometry(.05, .55, 8, 1, true), glow(0xd8ffb0, .7)); tail2.rotation.x = -Math.PI / 2; tail2.position.z = -.28;
     g.add(new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), glow(0xeaffd0)), new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), glow(0x6aff2a, .85)), new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), glow(0x2ad010, .3)), tail, tail2);
-    put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q).setY(from.y + (to.y - from.y) * q + Math.sin(q * Math.PI) * .2); g.lookAt(to); tail.scale.y = .3 + .7 * Math.min(1, q * 4); tail2.scale.y = tail.scale.y; });
-    if (!B.still) for (let i = 0; i < 5; i++) { const dr = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), glow(0x5ad02a, .9)); let p0 = null;
-      put(B, dr, .4, (x, k) => { dr.visible = k > 0; if (k <= 0) return; p0 ||= g.position.clone(); dr.position.copy(p0).setY(p0.y - .35 * k * k); dr.material.opacity = .9 * (1 - k); }, life * i / 5); }
+    // straight on at the target (Will, Dec 13), no lob
+    put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q); g.lookAt(to); tail.scale.y = .3 + .7 * Math.min(1, q * 4); tail2.scale.y = tail.scale.y; });
+    // venom drips off it as it flies, falls to the ground and leaves small green splats that fade
+    if (!B.still) for (let i = 0; i < 7; i++) { const dl = life * (i + .5) / 7, s = {p: null}, fall = .32;
+      const dr = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), glow(0x4cf01c, .95));
+      put(B, dr, fall, (x, k) => { dr.visible = k > 0; if (k <= 0) return; s.p ||= g.position.clone(); dr.position.copy(s.p).setY(s.p.y + (.03 - s.p.y) * k * k); dr.scale.set(1, 1 + k, 1); }, dl);
+      const sp = new THREE.Mesh(new THREE.CircleGeometry(.08, 12), glow(0x39e014, .85)); sp.rotation.x = -Math.PI / 2; sp.visible = false;
+      put(B, sp, 1.3, (x, k) => { sp.visible = k > 0 && !!s.p; if (!sp.visible) return; sp.position.set(s.p.x, .025, s.p.z); sp.scale.setScalar(.4 + .8 * Math.min(1, k * 8)); sp.material.opacity = .85 * (1 - k); }, dl + fall); }
     later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0x7aff3a, .55); sparks(B, to, 0x5ad02a, B.still ? 0 : 14, 1.6, .5); });
   });
 }

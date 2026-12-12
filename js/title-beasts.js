@@ -32,7 +32,7 @@ function setup() {
 function load(id) {
   return got[id] ||= new Promise(ok => loader.load('bestiary/models/' + id + '.glb', gl => {
     const wrap = new THREE.Group(), root = gl.scene; wrap.add(root); root.rotation.y = YAW[id] || 0; flameIt(id, root);
-    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT / Math.max(sz.y, sz.x * .55, sz.z * .55);
+    const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = HT * (id === 'apep' ? .8 : 1) / Math.max(sz.y, sz.x * .55, sz.z * .55);
     root.scale.setScalar(s); b.setFromObject(root); const c = b.getCenter(new THREE.Vector3()); root.position.set(-c.x, BASE - b.min.y, -c.z);
     const holder = new THREE.Group(); holder.add(wrap);
     const mixer = new THREE.AnimationMixer(root), by = Object.fromEntries(gl.animations.map(a => [a.name, a]));

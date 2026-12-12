@@ -138,6 +138,31 @@ def death(t):
     q['spine_02'] = wq('spine_02', F, -.5 * k); q['head'] = wq('head', F, -.4 * k)
     for s in 'RL': q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, .5 * k)
     return q
+def swing(K, t, fast):   # keyframed swing: time, arm_R_01 raise, arm_R_01 sweep (turn about the vertical), arm_R_02, club,
+    # arm_L_01 raise, arm_L_01 sweep, chest twist, chest bend, lift, head; the 'fast' key is the stroke, which accelerates into the blow
+    for i in range(len(K) - 1):
+        if K[i][0] <= t <= K[i + 1][0]: k0, k1 = K[i], K[i + 1]; break
+    else: k0 = k1 = K[-1]
+    u = 0 if k1[0] == k0[0] else (t - k0[0]) / (k1[0] - k0[0]); u = u * u if k0[0] == fast else ease(u)
+    aR, sR, aR2, cl, aL, sL, tw, bd, lf, hd = [a + (b - a) * u for a, b in zip(k0[1:], k1[1:])]
+    jolt = .06 * math.sin(70 * t) * (K[2][0] <= t < K[2][0] + .1)
+    q = {'_lift': Vector((0, lf, 0))}
+    q['arm_R_01'] = comb(wq('arm_R_01', Z, sR), wq('arm_R_01', F, aR + jolt)); q['arm_R_02'] = wq('arm_R_02', F, aR2); q['club'] = wq('club', F, cl)
+    q['arm_L_01'] = comb(wq('arm_L_01', Z, sL), wq('arm_L_01', F, aL)); q['arm_L_02'] = wq('arm_L_02', F, .4)
+    q['spine_01'] = comb(wq('spine_01', Z, tw * .45), wq('spine_01', F, bd * .5)); q['spine_02'] = comb(wq('spine_02', Z, tw * .55), wq('spine_02', F, bd * .5))
+    q['head'] = comb(wq('head', Z, -tw * .4), wq('head', F, hd))
+    q['leg_R_01'] = wq('leg_R_01', F, -.2 * abs(tw)); q['leg_L_01'] = wq('leg_L_01', F, .35 * abs(tw)); q['leg_L_02'] = wq('leg_L_02', F, -.35 * abs(tw))
+    return q
+Z0 = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+def attack_side(t):   # a flat sweep: the club drawn out wide to his right, then swung round across in front of him and on past to his left
+    return swing([Z0, (.36, 1.35, -1.1, .3, .4, .5, .6, -.55, .08, .03, .05), (.5, 1.4, .5, .15, .5, .6, -.5, .5, -.12, -.03, -.05),
+                  (.62, 1.25, 1.25, .25, .45, .45, -.9, .8, -.18, -.05, -.08), (.72, 1.2, 1.15, .25, .45, .45, -.85, .75, -.17, -.05, -.08), (1, *Z0[1:])], t, .36)
+def attack_up(t):   # an upward swing: the club dropped low and back behind him, then driven up through the foe and high over his head
+    return swing([Z0, (.34, -.9, -.2, .5, .3, .9, .2, -.25, .3, -.06, .15), (.48, .9, 0, .3, .6, -.4, 0, .05, -.15, .02, -.1),
+                  (.6, 2.6, .1, .7, .8, -.9, -.15, .15, -.25, .06, -.25), (.7, 2.5, .1, .7, .8, -.85, -.15, .15, -.24, .06, -.22), (1, *Z0[1:])], t, .34)
+def attack_back(t):   # a backhand: the club carried across his chest to his left, then whipped back out to his right
+    return swing([Z0, (.34, 1.2, 1.25, 1.2, .5, -.3, -.3, .75, -.05, .02, .05), (.48, 1.35, -.3, .25, .5, .5, .3, -.45, .1, -.02, -.05),
+                  (.6, 1.2, -1.1, .2, .4, .7, .5, -.75, .15, -.04, -.08), (.7, 1.15, -1.05, .2, .4, .65, .5, -.7, .14, -.04, -.08), (1, *Z0[1:])], t, .34)
 def taunt(t):   # blocked from his foe (Will, Dec 13): club hoisted high, a beat of the fist on his chest, the horns tossed
     e = ease(t / .2) if t < .2 else 1 if t < .8 else 1 - ease((t - .8) / .2)
     beatk = max(0, math.sin(2 * math.pi * 3 * t)) * (.2 < t < .8)
@@ -156,7 +181,7 @@ def pose(fn, name, frames):
             b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
             if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
     ao.animation_data.action = None
-for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 30), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40), (taunt, 'taunt', 36)]:
+for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 30), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40), (taunt, 'taunt', 36), (attack_side, 'attack2', 30), (attack_up, 'attack3', 30), (attack_back, 'attack4', 30)]:
     pose(fn, name, n)
 for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
