@@ -1,0 +1,149 @@
+# Rig the Meshy White Div (a horned, club-swinging giant) as a plain humanoid: hips, spine, neck, head, two arms, two legs,
+# and a rigid club bone on the right hand, with smooth distance weights (Meshy's fused shell) and baked clips.
+# Big, readable motion (Will, Dec 13): the arms swing hard in the walk, and the attack is a wind-up and an overhead club smash.
+# Run: python -I blender/whitediv-rig.py -- <meshy whitediv.glb> bestiary/models/whitediv.glb blender/whitediv.blend
+import bpy, sys, math
+from mathutils import Vector, Quaternion
+A = sys.argv[sys.argv.index('--')+1:]; SRC, OUT_GLB, OUT_BLEND = A[0], A[1], A[2]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+ob = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]; ob.name = 'WhiteDiv'; ob.data.name = 'WhiteDiv'
+vw = [ob.matrix_world @ v.co for v in ob.data.vertices]
+# he faces -Y; his right hand (with the club) is at -X; joints read off front-view renders as (x, z), depth found from the mesh
+def at(x, z, r=.06):
+    ys = [p.y for p in vw if abs(p.x - x) < r and abs(p.z - z) < r]
+    return Vector((x, (min(ys) + max(ys)) / 2 if ys else 0, z))
+arm = bpy.data.armatures.new('WhiteDivRig'); ao = bpy.data.objects.new('WhiteDivRig', arm); bpy.context.scene.collection.objects.link(ao)
+bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
+def bone(name, h, t, parent=None):
+    b = arm.edit_bones.new(name); b.head = h; b.tail = t; b.roll = 0
+    if parent: b.parent = parent; b.use_connect = (parent.tail - b.head).length < 1e-4
+    return b
+pel = at(.14, -.36)
+root = bone('root', pel, pel + Vector((0, 0, .12)))
+sp1 = bone('spine_01', pel, at(.14, -.05), root); sp2 = bone('spine_02', at(.14, -.05), at(.14, .3), sp1)
+nk = bone('neck', at(.14, .3), at(.14, .52), sp2); bone('head', at(.14, .52), at(.14, .82), nk)
+J = {'R': [(-.2, .40), (-.47, .11), (-.47, -.14), (-.46, -.26)], 'L': [(.5, .40), (.74, .08), (.77, -.22), (.78, -.34)]}
+for s, (sh, el, wr, hd) in J.items():
+    a1 = bone(f'arm_{s}_01', at(*sh), at(*el), sp2); a2 = bone(f'arm_{s}_02', at(*el), at(*wr), a1); hb = bone(f'hand_{s}', at(*wr), at(*hd), a2)
+    if s == 'R': bone('club', at(*wr), Vector((-.76, at(-.76, -.7).y, -.7)), hb)
+L = {'R': [(-.06, -.40), (-.16, -.65), (-.19, -.86)], 'L': [(.34, -.40), (.45, -.65), (.47, -.86)]}
+for s, (hp, kn, an) in L.items():
+    l1 = bone(f'leg_{s}_01', at(*hp), at(*kn), root); l2 = bone(f'leg_{s}_02', at(*kn), at(*an), l1)
+    bone(f'foot_{s}', at(*an), at(*an) + Vector((0, -.12, -.06)), l2)
+bpy.ops.object.mode_set(mode='OBJECT')
+ob.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
+bpy.ops.object.parent_set(type='ARMATURE_NAME')
+bones = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm.bones}
+def segd(p, a, b):
+    ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared)); return (p - (a + ab * t)).length
+groups = {n: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n) for n in bones}
+c0, c1 = Vector((-.38, 0, .02)), Vector((-.8, 0, -.84))   # the club's line, in x and z
+for v in ob.data.vertices:
+    p = ob.matrix_world @ v.co
+    if p.x < -.36 and segd(Vector((p.x, 0, p.z)), c0, c1) < (.13 if p.z > -.35 else .26) and p.z < -.02: groups['club'].add([v.index], 1, 'REPLACE'); continue  # the club is rigid in his fist
+    pool = [k for k in bones if k not in ('root', 'club')]
+    if p.z < .05 and -.39 < p.x < .6 and not (p.x < -.36 and -.3 < p.z < -.1): pool = [k for k in pool if not k.startswith(('arm_', 'hand_'))]  # the kilt and belly never follow the arms
+    if p.z > .45 and abs(p.x - .14) < .26: pool = ['neck', 'head', 'spine_02']                       # head, horns and beard
+    ds = sorted((segd(p, *bones[k]), k) for k in pool)[:3]
+    ws = [1 / (d + .03) ** 4 for d, _ in ds]; s_ = sum(ws)
+    for (d, k), w in zip(ds, ws): groups[k].add([v.index], w / s_, 'REPLACE')
+bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+for g in ob.vertex_groups: g.lock_weight = g.name == 'club'
+bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=4)
+bpy.ops.object.mode_set(mode='OBJECT')
+# smoothing spreads the body's weights onto the club; take them back off so it stays one rigid piece
+CI = groups['club'].index
+for v in ob.data.vertices:
+    if any(g.group == CI and g.weight > .5 for g in v.groups):
+        for g in list(v.groups):
+            if g.group != CI: ob.vertex_groups[g.group].remove([v.index])
+        groups['club'].add([v.index], 1, 'REPLACE')
+    else:
+        for g in list(v.groups):
+            if g.group == CI: groups['club'].remove([v.index])
+bpy.context.view_layer.objects.active = ob; bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+# ---------------------------------------------------------------- clips, baked frame by frame from world-axis turns
+FPS = 30; bpy.context.scene.render.fps = FPS
+pb = ao.pose.bones
+for b in pb: b.rotation_mode = 'QUATERNION'
+rest = {b.name: b.bone.matrix_local.to_3x3() for b in pb}
+def wq(n, axis, ang): m = rest[n]; return (m.inverted() @ Quaternion(axis, ang).to_matrix() @ m).to_quaternion()
+def comb(*qs):
+    r = Quaternion()
+    for q in qs: r = r @ q
+    return r
+def ease(t): t = max(0, min(1, t)); return t * t * (3 - 2 * t)
+F = Vector((-1, 0, 0)); Z = Vector((0, 0, 1)); Y = Vector((0, 1, 0))
+# a positive turn about F swings a hanging limb forward (toward -Y) and tips an upright bone back
+def idle(t):
+    # slow, deep breathing (Will): two breaths a loop, the chest swelling and tipping back, the shoulders and arms lifting with it
+    w = 2 * math.pi * t; br = (1 - math.cos(2 * w)) / 2;  # 5 s loop, two breaths
+    q = {'_lift': Vector((0, .012 * br, 0))}
+    q['spine_01'] = wq('spine_01', F, .03 * br); q['spine_02'] = wq('spine_02', F, .07 * br)
+    # now and then an angry toss of the horns (Will): two short bursts of head-shaking at uneven points in the loop
+    sh = sum(math.sin(math.pi * min(1, max(0, (t - a) / d))) ** 2 * math.sin(2 * math.pi * n * (t - a) / d) for a, d, n in ((.18, .1, 3), (.66, .16, 5)))
+    q['neck'] = comb(wq('neck', F, -.05 * br), wq('neck', Z, .08 * sh)); q['head'] = comb(wq('head', Z, .12 * math.sin(w + 1) + .16 * sh), wq('head', F, -.03 * br + .04 * abs(sh)))
+    q['arm_R_01'] = comb(wq('arm_R_01', F, .1 + .04 * math.sin(w)), wq('arm_R_01', Y, -.09 * br)); q['arm_L_01'] = comb(wq('arm_L_01', F, -.04 * math.sin(w)), wq('arm_L_01', Y, .09 * br))
+    q['club'] = wq('club', F, .08 * math.sin(w + .5))
+    return q
+def walk(t):   # a heavy stomp: big opposite arm swings, high knees, the chest twisting with each step
+    w = 2 * math.pi * t; q = {'_lift': Vector((0, .05 * (1 - math.cos(2 * w)) / 2, 0))}
+    for s, ph in (('R', 0), ('L', math.pi)):
+        sw = math.sin(w + ph)
+        q[f'leg_{s}_01'] = wq(f'leg_{s}_01', F, .6 * sw)
+        q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, -.9 * max(0, math.cos(w + ph)))
+        q[f'foot_{s}'] = wq(f'foot_{s}', F, .25 * max(0, math.cos(w + ph)))
+        q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, -.75 * sw + (.15 if s == 'R' else 0))   # each arm swings with the opposite leg
+        q[f'arm_{s}_02'] = wq(f'arm_{s}_02', F, .35 + .3 * max(0, -sw))
+    q['club'] = wq('club', F, -.25 * math.sin(w))
+    q['spine_01'] = wq('spine_01', Z, .14 * math.sin(w)); q['spine_02'] = comb(wq('spine_02', Z, .16 * math.sin(w)), wq('spine_02', F, -.08))
+    q['head'] = comb(wq('head', Z, -.2 * math.sin(w)), wq('head', F, .06 * math.sin(2 * w)))
+    return q
+def attack(t):   # the club goes right up over his head, then down onto the foe, a jolt on impact, and back to guard (Will)
+    if t < .38: k = ease(t / .38)                 # wind-up: 0 -> 1
+    elif t < .5: k = 1 - 2 * ease((t - .38) / .12)  # the smash: 1 -> -1
+    elif t < .62: k = -1                          # the blow lands and holds
+    else: k = -(1 - ease((t - .62) / .38))        # recover
+    up, dn = max(0, k), max(0, -k); jolt = .06 * math.sin(70 * t) * (.5 <= t < .62)
+    q = {'_lift': Vector((0, .05 * up - .05 * dn, 0))}
+    q['arm_R_01'] = wq('arm_R_01', F, 2.7 * up + 1.25 * dn + jolt)   # overhead, then forward and down onto the target
+    q['arm_R_02'] = wq('arm_R_02', F, 1.0 * up + .15 * dn)
+    q['club'] = wq('club', F, .7 * up + .75 * dn)                     # the club cocked back, then whipped through
+    q['arm_L_01'] = comb(wq('arm_L_01', F, 1.5 * up + .9 * dn), wq('arm_L_01', Y, -.5 * up))  # the off hand rises to help, then braces forward
+    q['arm_L_02'] = wq('arm_L_02', F, .9 * up + .4 * dn)
+    q['spine_01'] = comb(wq('spine_01', F, .14 * up - .3 * dn), wq('spine_01', Z, -.2 * up + .15 * dn))
+    q['spine_02'] = comb(wq('spine_02', F, .16 * up - .32 * dn + jolt), wq('spine_02', Z, -.2 * up + .15 * dn))
+    q['head'] = wq('head', F, .1 * up - .1 * dn)
+    q['leg_R_01'] = wq('leg_R_01', F, -.25 * dn); q['leg_L_01'] = wq('leg_L_01', F, .45 * dn); q['leg_L_02'] = wq('leg_L_02', F, -.45 * dn)  # a stride into the blow
+    return q
+def hit(t):
+    k = math.sin(math.pi * t); q = {'_lift': Vector((0, -.02 * k, 0))}
+    q['spine_02'] = wq('spine_02', F, .25 * k); q['head'] = wq('head', F, .3 * k)
+    for s in 'RL': q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, -.3 * k)
+    return q
+def death(t):
+    k = ease(t); q = {'_lift': Vector((0, -.25 * k, 0))}
+    for s in 'RL': q[f'leg_{s}_01'] = wq(f'leg_{s}_01', F, .9 * k); q[f'leg_{s}_02'] = wq(f'leg_{s}_02', F, -1.5 * k)
+    q['spine_02'] = wq('spine_02', F, -.5 * k); q['head'] = wq('head', F, -.4 * k)
+    for s in 'RL': q[f'arm_{s}_01'] = wq(f'arm_{s}_01', F, .5 * k)
+    return q
+def pose(fn, name, frames):
+    act = bpy.data.actions.new(name); act.use_fake_user = True
+    ao.animation_data_create(); ao.animation_data.action = act
+    for f in range(frames + 1):
+        q = fn(f / frames)
+        for b in pb:
+            b.rotation_quaternion = q.get(b.name, Quaternion()); b.keyframe_insert('rotation_quaternion', frame=f)
+            if b.name == 'root': b.location = q.get('_lift', Vector()); b.keyframe_insert('location', frame=f)
+    ao.animation_data.action = None
+for fn, name, n in [(idle, 'idle', 150), (walk, 'walk', 30), (attack, 'attack', 30), (hit, 'hit', 12), (death, 'death', 40)]:
+    pose(fn, name, n)
+for b in pb: b.rotation_quaternion = Quaternion(); b.location = Vector()
+bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS',
+    export_force_sampling=True, export_image_format='AUTO', export_skins=True, export_apply=False)
+print('EXPORTED')
