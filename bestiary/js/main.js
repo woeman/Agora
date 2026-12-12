@@ -5,7 +5,7 @@
 import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, PHILOS, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
-import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, HALF} from './sim.js';
+import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {playFor, toggleMusic, musicOn, cue, resume} from './music.js';
 import {ANNOUNCER, TIPS} from './lines.js';
@@ -51,8 +51,8 @@ function boot() {
   $('#bSell').onclick = sellSel; $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
   $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
-  $('#bProto').onclick = () => prototype(); $('#pProto').onclick = () => prototype(); $('#bPhilo').onclick = () => prototype('philo'); $('#pPhilo').onclick = () => prototype('philo'); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
-  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); } });
+  $('#bProto').onclick = () => prototype(); $('#pProto').onclick = () => prototype(); $('#bVersus').onclick = versusPanel; $('#pVersus').onclick = versusPanel; $('#vsGo').onclick = () => prototype('versus', {a: $('#vsA').value, b: $('#vsB').value}); $('#bPhilo').onclick = () => prototype('philo'); $('#pPhilo').onclick = () => prototype('philo'); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
+  document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); if (md.id === 'versus' && !S) picker(); } });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
     if (!S || S.phase !== 'plan' || document.querySelector('.modal.show')) return;
@@ -71,24 +71,45 @@ function picker() {
   $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
 }
 
-// ------------------------------------------------------------------ prototype: the Mesopotamia eight against their mirror
-// A showcase for the Meshy models (Will, Dec 12): no shop, no rounds; the fight replays until you choose a region.
+// ------------------------------------------------------------------ prototypes: no shop, no rounds; the fight replays until you choose a region
+// mirror: the Mesopotamia eight against their mirror, a showcase for the Meshy models (Will, Dec 12)
+// philo: the eight against a far half full of philosophers; versus: one homeland's creatures against another's
 const PROTO = ['girtablilu', 'mushussu', 'kusarikku', 'lamassu', 'humbaba', 'anzu', 'pazuzu', 'tiamat'];
-function prototype(kind = 'mirror') {
-  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
-  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  S = {mode: 'mideast', seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, items: [], itemSel: -1};
-  S.pool = makePool(poolOf('mideast')); S.eggs = makeEggs('mideast'); S.lobby = makeLobby('mideast', S.pool, seed); playFor('mideast'); board.setArena('mideast');
-  // melee in the front row, the ranged three behind them
-  const front = PROTO.filter(id => byId[id].range === 1), back = PROTO.filter(id => byId[id].range > 1);
+const VS_MAX = 8; // creatures a side in homeland vs homeland
+// a homeland's side: its creatures, dearest first, up to VS_MAX
+const realmSide = k => CREATURES.filter(c => c.realm === k).sort((a, b) => b.cost - a.cost).slice(0, VS_MAX).map(c => c.id);
+// set a side out on the near half: melee in the front row, ranged two rows behind, centred, at most COLS to a row
+function lineUp(ids) {
   const row = (ids, r) => ids.map((cid, i) => ({cid, star: 1, c: Math.round((COLS - 1) / 2 + (i - (ids.length - 1) / 2) * (COLS - 1) / Math.max(ids.length - 1, 1) * (ids.length > 1 ? 1 : 0)), r}));
-  const mine = [...row(front, HALF), ...row(back, HALF + 2)];
+  const used = new Set(), out = [];
+  const place = (list, r) => { for (let i = 0; i < list.length; i += COLS) { while (used.has(r) && r < ROWS) r++; if (r >= ROWS) { r = HALF; while (used.has(r) && r < ROWS) r++; } if (r >= ROWS) return; used.add(r); out.push(...row(list.slice(i, i + COLS), r)); r++; } };
+  place(ids.filter(id => byId[id].range === 1), HALF); place(ids.filter(id => byId[id].range > 1), HALF + 2);
+  return out;
+}
+function prototype(kind = 'mirror', vs = null) {
+  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode = kind === 'versus' ? REALMS[vs.a].region : 'mideast';
+  S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'fight', sel: null, log: [], proto: kind, vs, items: [], itemSel: -1};
+  S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); S.lobby = makeLobby(mode, S.pool, seed); playFor(mode); board.setArena(mode);
+  const mine = lineUp(kind === 'versus' ? realmSide(vs.a) : PROTO);
   S.board = mine.map(m => ({u: unit(m.cid, 1), c: m.c, r: m.r}));
-  // the second showcase (Will, Dec 12): every square of the far half filled with philosophers, whose arguments do nothing to monsters
-  const foes = kind === 'philo' ? Array.from({length: COLS * HALF}, (_, i) => ({cid: PHILOS[i % PHILOS.length].id, star: 1, c: i % COLS, r: Math.floor(i / COLS)})) : flip(mine);
+  // philo: every square of the far half filled with philosophers, whose arguments do nothing to monsters (Will, Dec 12)
+  const foes = kind === 'philo' ? Array.from({length: COLS * HALF}, (_, i) => ({cid: PHILOS[i % PHILOS.length].id, star: 1, c: i % COLS, r: Math.floor(i / COLS)}))
+    : flip(kind === 'versus' ? lineUp(realmSide(vs.b)) : mine);
   battle = createBattle(mine, foes, seed);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
-  draw(); banner(kind === 'philo' ? 'Monsters vs philosophers' : 'Prototype', kind === 'philo' ? 'Twenty-eight philosophers argue with the Mesopotamia eight. It does not go well for them.' : 'The Mesopotamia eight against their mirror. It replays until you pick a region.');
+  draw();
+  if (kind === 'versus') banner(REALMS[vs.a].name + ' vs ' + REALMS[vs.b].name, 'Homeland against homeland. It replays until you pick a region.');
+  else banner(kind === 'philo' ? 'Monsters vs philosophers' : 'Prototype', kind === 'philo' ? 'Twenty-eight philosophers argue with the Mesopotamia eight. It does not go well for them.' : 'The Mesopotamia eight against their mirror. It replays until you pick a region.');
+}
+// the Versus panel: two homelands (only those with creatures), Mesopotamia against the Nile to start
+function versusPanel() {
+  const ks = Object.keys(REALMS).filter(k => CREATURES.some(c => c.realm === k));
+  const opts = sel => MODES.map(m => [m, ks.filter(k => REALMS[k].region === m.id)]).filter(([, l]) => l.length)
+    .map(([m, l]) => `<optgroup label="${esc(m.name)}">${l.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(REALMS[k].name)}</option>`).join('')}</optgroup>`).join('');
+  const last = S && S.vs || {a: 'mesopotamia', b: 'nile'};
+  $('#vsA').innerHTML = opts(last.a); $('#vsB').innerHTML = opts(last.b);
+  document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); $('#versus').classList.add('show');
 }
 
 function start(mode) {
@@ -230,7 +251,7 @@ function tick(dt) {
   let left = dt * speed; while (left > 0 && !battle.over) { const s = Math.min(.05, left); battle.step(s); left -= s; }
   if (battle.units.some(u => !board.figs.has('b' + u.uid))) board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   board.events(battle.events.splice(0));
-  if (battle.over && !S.ending) { S.ending = true; if (S.proto) { const me = S; setTimeout(() => { if (S === me) prototype(me.proto); }, 2200); } else setTimeout(endFight, 900); }
+  if (battle.over && !S.ending) { S.ending = true; if (S.proto) { const me = S; setTimeout(() => { if (S === me) prototype(me.proto, me.vs); }, 2200); } else setTimeout(endFight, 900); }
 }
 function endFight() {
   const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agora · The Bestiary · Gallery</title>
+<meta name="theme-color" content="#0b090d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="css/bestiary.css">
+<link rel="stylesheet" href="css/gallery.css">
+<script type="importmap">{"imports": {"three": "./js/vendor/three.module.min.js", "three/addons/": "./js/vendor/addons/"}}</script>
+</head>
+<body class="gallery">
+<header id="gTop">
+  <a class="back" href="index.html" title="Back to the Bestiary">‹ Bestiary</a>
+  <div class="gBrand"><span>Gallery</span><small id="gCount">Every creature, turned in the light</small></div>
+  <label class="gFilter"><span class="sr">Realm</span><select id="gRealm" aria-label="Show realm"></select></label>
+</header>
+
+<main id="gMain">
+  <section id="gStage" aria-label="The creature, large">
+    <canvas id="gGl"></canvas>
+    <button type="button" id="gPrev" class="gNav prev" aria-label="Previous creature">‹</button>
+    <button type="button" id="gNext" class="gNav next" aria-label="Next creature">›</button>
+    <div id="gInfo">
+      <div class="gHead"><h1 id="gName"></h1><span id="gBadge" class="gBadge"></span></div>
+      <div id="gMeta" class="gMeta"></div>
+      <p id="gMyth" class="gMyth"></p>
+      <p class="gHint">Drag to turn · ‹ › or the arrow keys for the next</p>
+    </div>
+  </section>
+  <nav id="gList" aria-label="All creatures"></nav>
+</main>
+<script type="module" src="js/gallery.js"></script>
+</body>
+</html>
