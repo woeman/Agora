@@ -1,7 +1,7 @@
 // Applied once at import, before computing bounds or creating AnimationMixers.
 // Angles in degrees, relative to the GLB's own authored parent transforms.
 // The first aligns the whole silhouette, the second adjusts the gaze alone.
-import {Skeleton, Quaternion, Vector3, MathUtils} from 'three';
+import {BufferAttribute, Skeleton, Quaternion, Vector3, MathUtils} from 'three';
 
 const facing = {
   anzu: [0],
@@ -125,8 +125,49 @@ function settleWind(gl, gain) {
     }
   }
 }
+// The paired-wing import has narrow strips of the original shoulder skin
+// stretched all the way to the feathers. Mask those faces at load time.
+// Pin the face selection to the exact topology so a re-export is untouched.
+function tidyWingRoots(scene) {
+  const body=scene.getObjectByName('Lamassu'), geo=body?.geometry;
+  if(!body?.isSkinnedMesh || !scene.getObjectByName('wing_fold_R') ||
+     geo.index?.count!==35169 || geo.attributes.position.count!==18976) return;
+  const indices=geo.index.array;
+  let hash=2166136261;
+  for(const i of indices) hash=Math.imul(hash^i,16777619);
+  if((hash>>>0)!==0xde4e98cd)return;
+
+  const seam=new Set([
+    3422,3600,3601,3602,3604,4445,4447,4448,4449,8348,8349,8352,8353,
+    8562,8564,8565,8566,8567,9854,9877,9878,9879,
+    11019,11028,11029,11030,11050,11051,11081,11678,11698
+  ]);
+  const kept=new Uint16Array(indices.length-seam.size*3);
+  for(let i=0,j=0;i<indices.length;i+=3) {
+    if(seam.has(i/3))continue;
+    kept[j++]=indices[i];kept[j++]=indices[i+1];kept[j++]=indices[i+2];
+  }
+  geo.setIndex(new BufferAttribute(kept,1));
+
+  // Spread the upper flight feathers along the rig's lateral axis. Blend
+  // back to the sockets, leaving the skeleton, clips and hoof anchors alone.
+  const pos=geo.attributes.position, axis=new Vector3(0,1,0);
+  const v=new Vector3(), yaw=MathUtils.degToRad(49);
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i).applyAxisAngle(axis,-yaw);
+    const k=MathUtils.smoothstep(v.y,.29,.68)*(1-MathUtils.smoothstep(v.z,.22,.37));
+    if(!k)continue;
+    v.x+=.085*k*MathUtils.clamp(v.x*5,-1,1);
+    v.applyAxisAngle(axis,yaw);
+    pos.setXYZ(i,v.x,v.y,v.z);
+  }
+  pos.needsUpdate=true;
+  geo.computeBoundingBox();geo.computeBoundingSphere();
+}
+
 export function prepareModel(id, gl) {
   const sc = gl.scene;
+  if(id==='lamassu') tidyWingRoots(sc);
   const [body = 0, head = 0] = facing[id] || [];
   sc.rotateY(MathUtils.degToRad(body));
   sc.updateMatrixWorld(true);
