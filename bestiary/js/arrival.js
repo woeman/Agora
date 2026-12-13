@@ -17,6 +17,7 @@ function syncPreferences() {
   el('audio').title = music ? 'Mute sound' : 'Enable sound';
   el('music').checked = music;
   el('speed').value = read('agora-modes-speed') || '1';
+  el('sky').value=read('agora-garden-sky') || 'cycle';
   el('use3d').checked = read('agora-modes-flat') !== '1';
 }
 el('options').onclick = () => el('settings').showModal();
@@ -26,6 +27,7 @@ el('audio').onclick = () => {
 };
 el('music').onchange = e => { write(soundKey, e.target.checked ? 'on' : 'off'); syncPreferences(); };
 el('speed').onchange = e => write('agora-modes-speed', e.target.value);
+el('sky').onchange=e=>write('agora-garden-sky',e.target.value);
 el('use3d').onchange = e => write('agora-modes-flat', e.target.checked ? '0' : '1');
 
 async function refresh() {
