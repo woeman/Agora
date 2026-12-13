@@ -200,7 +200,7 @@ export function buildArena(mode, onModel) {
     tex(mode + '-ground.jpg', t => { t.repeat.set(26, 26); const m = ground.material; m.map = t; m.color.set(0xffffff);
       const c = g.attributes.color; for (let i = 0; i < c.count; i++) { const k = .55 + .45 * (c.getX(i) + c.getY(i) + c.getZ(i)) / 3 / Math.max(.2, (c0.r + c0.g + c0.b) / 3); c.setXYZ(i, Math.min(1.1, k), Math.min(1.1, k), Math.min(1.1, k)); } c.needsUpdate = true; m.needsUpdate = true; });
   }
-  // water: a still sheet that shimmers
+  // Distant channels share the same lighting, fog and shadows as the shore.
   WS.forEach((W, i) => {
     let geo, wx = 0, wz = 0;
     if (W.kind === 'river') { const len = W.span ? W.span[1] - W.span[0] + 2 : 140, mid = W.span ? (W.span[0] + W.span[1]) / 2 : 0;
@@ -210,6 +210,7 @@ export function buildArena(mode, onModel) {
     else { geo = new THREE.PlaneGeometry(W.x[1] - W.x[0], 140); wx = (W.x[0] + W.x[1]) / 2 + 1; }
     geo.rotateX(-Math.PI / 2);
     const wm = new THREE.MeshStandardMaterial({color: W.col, roughness: .15, metalness: .25, transparent: true, opacity: .88});
+    if(mode==='mideast') current(wm,W.axis==='x',updates);
     const y0 = W.y ?? -.62, water = new THREE.Mesh(geo, wm); water.position.set(wx, y0, wz); water.renderOrder = i; root.add(water);
     const base = new THREE.Color(W.col); updates.push(t => { wm.color.copy(base).offsetHSL(0, 0, Math.sin(t * .8 + i) * .025); water.position.y = y0 + Math.sin(t * .6 + i) * .015; });
   });
@@ -378,3 +379,33 @@ function pagoda(x, y, z, s, ry) {
 }
 
 export const ARENA_MODES = Object.keys(AREAS);
+
+// Moving reflections in world space prevent long strips stretching the waves.
+// Keep the standard material's lighting and mist. The bridge casts a cool
+// reflection, with warm broken highlights directly below its lanterns.
+function current(material,across,updates) {
+  const riverTime={value:0}, riverMoon={value:0};
+  updates.push((t,n=0)=>{riverTime.value=t;riverMoon.value=n});
+  material.customProgramCacheKey=()=>across?'canal':'river';
+  material.onBeforeCompile=program=>{
+    Object.assign(program.uniforms,{riverTime,riverMoon});
+    program.vertexShader='varying vec2 waterXZ;\n'+program.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwaterXZ=(modelMatrix*vec4(position,1.)).xz;');
+    program.fragmentShader='varying vec2 waterXZ;uniform float riverTime,riverMoon;\n'+program.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 waterUV=${across?'waterXZ - vec2(0.,8.6)':'waterXZ.yx + vec2(0.,11.2)'};
+      float along=waterUV.x-.32*riverTime, crossStream=waterUV.y;
+      float roughWave=sin(8.*along + 2.*sin(12.*crossStream+.7*riverTime))
+                    + sin(27.*crossStream+3.2*along+sin(along*11.+riverTime))
+                    + .55*sin(57.*crossStream-2.*riverTime+3.*sin(along*6.));
+      float glimmer=smoothstep(1.32,2.48,roughWave);
+      float bank=smoothstep(${across?'.47,1.2':'1.1,2.3'},abs(crossStream+.04*roughWave));
+      vec3 cool=mix(vec3(.009,.119,.17),vec3(.046,.38,.39),.5+.16*roughWave-.36*bank);
+      cool*=mix(vec3(1.),vec3(.62,.72,.95),riverMoon);
+      float pier=abs(waterUV.x)+.07*roughWave;
+      float lamp=${across?'exp(-3.9*abs(pier-1.64))':'0.'};
+      vec3 reflection=mix(vec3(.51,.78,.85),vec3(1.,.56,.16),lamp);
+      diffuseColor.rgb=cool+reflection*glimmer*.64+vec3(1.,.57,.13)*lamp*(.12+.19*riverMoon)*(.8+.31*roughWave);
+    `);
+  };
+}

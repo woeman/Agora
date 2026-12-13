@@ -13,7 +13,7 @@ export function metrics(u) {
   return [
     ['Health',num(u.maxhp)],['Shield',num(u.shield)],
     ['Attack',num(u.atk*u.atkMul*u.dmgMul)],['Attacks / sec',num(u.as*u.asMul)],
-    ['Range',u.range+' tiles'],['Critical ×2',percent(Math.min(1,u.crit))],
+    ['Range',u.range+(u.range===1?' tile':' tiles')],['Critical ×2',percent(Math.min(1,u.crit))],
     ['Splash',percent(u.splash)],['Dodge',percent(Math.min(1,u.dodge))],
     ['Armour',num(u.arm)],['Attack block',percent(1-through)],
     ['Magic ward',percent(1-u.abTaken)],['Power block',percent(1-through*u.abTaken)],

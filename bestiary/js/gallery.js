@@ -136,3 +136,8 @@ window.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
 });
 filter();
+
+window.addEventListener('resize',()=>{
+  const picked=$('gList').querySelector('[aria-pressed=true]');
+  if(picked)reveal(picked);
+});

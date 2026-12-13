@@ -87,7 +87,11 @@ export function seat(board,id) {
   if(board.observerId===id)return;
   board.observerId=id;
   board.observe=null;
-  if(board.terrace) {board.terrace.visible=false;board.guest.clear()}
+  if(board.terrace) {
+    board.terrace.visible=false;
+    board.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
+    board.guest.clear();
+  }
   if(!id||!RIGGED.has('ph-'+id))return;
   if(!board.terrace){
     const group=board.terrace=new T.Group();board.S.add(group);
@@ -96,6 +100,9 @@ export function seat(board,id) {
       m.position.y=y;m.castShadow=m.receiveShadow=true;group.add(m);
     }
     balustrade(group);
+    const glow=new T.PointLight(0xffdfa6,2.6,2.45,1.55);
+    glow.position.set(.95,1.96,.97);
+    group.add(glow);
     const guest=board.guest=new T.Group();guest.position.y=.36;guest.rotation.y=1.02;guest.scale.setScalar(1.66);group.add(guest);
     group.position.set(-4.37,.02,1.43);
   }
