@@ -59,7 +59,8 @@ const tier = (team, k) => TT[team].tiers[k] || 0;
 const SIM_DT = 0.02;
 function startBattle(units, motion, side, seed = 1) {
   SIMRNG.seed(seed); for (const u of units) { if (!u.bench) { u.x = cellX(u.c); u.z = cellZ(u.r); u.mv = null; } }
-  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}, blk: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null]});
+  Object.assign(B, {onEnd: null, seed, acc: 0, timeout: false, hitstop: 0, slowmo: null, on: true, t: 0, units, ev: [], rule: motion.id, motion, side, esc: 0, nextFate: 6, nextCov: [4, 4], sideMul: [1, 1], obols: 0, ruleObols: 0, stats: {}, rep: {taken: {}, healed: {}, kos: {}, blk: {}}, cut: null, cutsUsed: 0, lastCut: -9, over: false, spoke: new Set(), crown: [null, null], parl: typeof parlOn === 'function' && parlOn(), castBy: null});
+  if (B.parl) for (const u of units) if (!u.bench) { u.rng = 99; const st = parlSeat(u); u.x = st.x; u.z = st.z; u.fy = st.fy; } // Parliament: every member reaches the far bench, and nobody crosses the floor
   for (const team of [0, 1]) TT[team] = teamTiers(alive(team));
   B.hype = [0, 0]; B.viral = [false, false]; B.lastCast = [null, null];
   for (const u of alive()) {
@@ -90,7 +91,7 @@ function startBattle(units, motion, side, seed = 1) {
   }
   for (const u of alive()) u.hpLag = u.hp;
   // agitators leap at the weakest rival
-  later(.15, () => { for (const u of alive()) if (rol(u, 'agitator') >= 2) { const v = weakest(enemiesOf(u)); if (v) leapTo(u, v, .5); } });
+  if (!B.parl) later(.15, () => { for (const u of alive()) if (rol(u, 'agitator') >= 2) { const v = weakest(enemiesOf(u)); if (v) leapTo(u, v, .5); } });
 }
 // intellectual entanglements: alliances among allies, rivalries across the floor (js/content/entanglements.js)
 let ENT_ENABLED = true; // the simulator switches this off to measure what entanglements are worth
@@ -177,7 +178,8 @@ function heal(u, amt, quiet) { if (u.dead || amt <= 0 || u.noAid) return; if (B.
 function shieldU(u, amt, t = 99) { if (u.dead || u.noAid) return; if (B.rule === 'god') amt *= 1.5; if (B.twist === 'office') amt *= 1.5; u.shield += amt; u.shieldT = Math.max(u.shieldT, t); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: .7, col: '#cfe6ff', life: .45}); if (G.ok) light(u.x, 1, u.z + .3, '#bcd8ff', .8, 1.6, .5, {follow: u}); }
 function ko(u, src) {
   if (u.dead) return; u.dead = true; u.hp = 0; if (src && B.rep) B.rep.kos[src.uid] = (B.rep.kos[src.uid] || 0) + 1; if (B.rep) (B.rep.died || (B.rep.died = {}))[u.uid] = B.t; sfx('ko'); shake(4); stopT(.07); arenaEvent('fall', {u});
-  if (figReady(u.id)) { u.dieT = 0; const col = FACTIONS[u.d.f].col; gfx({k: 'soul', x: u.x, y: (u.fy || 0) + .2, z: u.z, col: lighten(col, .3), r: .26, h: 1.5, life: 1.3, spin: 5}); gfx({k: 'wave', x: u.x, y: u.fy || 0, z: u.z, col, r: 1.5, life: .7}); const [x0, y0, z0] = wpos(u, .7); debris(x0, y0, z0, col, 10, 2.6, {glow: .8}); burst(x0, y0, z0, col, 22, 3); sparks(x0, y0, z0, '#ffffff', 10, 5); light(x0, y0, z0, col, 2.4, 3.2, .6); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 1.4, col, life: .6, w: .08}); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .9, w: .35}); }
+  if (B.parl) { u.slump = true; u.dieT = 0; const col = parlCol(u), [x0, y0, z0] = wpos(u, .9); burst(x0, y0, z0, col, 14, 1.6); fxAdd({k: 'ring', x: u.x, z: u.z, h: u.fy || 0, r0: .2, r1: .9, col, life: .6, w: .06}); }
+  else if (figReady(u.id)) { u.dieT = 0; const col = FACTIONS[u.d.f].col; gfx({k: 'soul', x: u.x, y: (u.fy || 0) + .2, z: u.z, col: lighten(col, .3), r: .26, h: 1.5, life: 1.3, spin: 5}); gfx({k: 'wave', x: u.x, y: u.fy || 0, z: u.z, col, r: 1.5, life: .7}); const [x0, y0, z0] = wpos(u, .7); debris(x0, y0, z0, col, 10, 2.6, {glow: .8}); burst(x0, y0, z0, col, 22, 3); sparks(x0, y0, z0, '#ffffff', 10, 5); light(x0, y0, z0, col, 2.4, 3.2, .6); fxAdd({k: 'ring', x: u.x, z: u.z, r0: .2, r1: 1.4, col, life: .6, w: .08}); fxAdd({k: 'pillar', x: u.x, z: u.z, col, life: .9, w: .35}); }
   else shatter(u);
   const [x, y, z] = wpos(u, 1.1); fxAdd({k: 'text', x, y, z, txt: typeof koQuip === 'function' ? koQuip() : 'persuaded', col: '#e8dcc8', life: 1.3, small: true});
   if (B.crown && B.crown[u.team] === u) { B.sideMul[u.team] *= .85; fxAdd({k: 'text', x, y: y + .35, z, txt: 'the crown falls', col: '#ffd870', life: 1.6}); flash('#ffd870', .2); }
@@ -191,12 +193,12 @@ function ko(u, src) {
 function coinFountain(x, y, z) { sfx('coin'); for (let i = 0; i < 8; i++) part({x, y, z, vx: srr(-1.2, 1.2), vy: srr(2.5, 4.5), vz: srr(-.6, .6), g: -9, life: 1.1, k: 'coin', add: false, s: .09, ph: srnd() * 6, floor: .05}); }
 
 // ---------------------------------------------------------------- movement
-function moveTo(u, c, r, dur = .38, hop = 0) { if (c < 0 || r < 0 || c >= COLS || r >= ROWS || occ(c, r, u)) return false; u.mv = {c0: u.c, r0: u.r, c1: c, r1: r, t: 0, dur, hop}; return true; }
-function leapTo(u, v, dur = .45) { if (u.dead || !v) return false; const [vc, vr] = tileOf(v); const f = freeNear(vc, vr, u, 2); if (!f) return false; u.mv = {c0: u.c, r0: u.r, c1: f[0], r1: f[1], t: 0, dur, hop: 1.1}; const ox = u.x, oz = u.z;
+function moveTo(u, c, r, dur = .38, hop = 0) { if (B.parl) return false; if (c < 0 || r < 0 || c >= COLS || r >= ROWS || occ(c, r, u)) return false; u.mv = {c0: u.c, r0: u.r, c1: c, r1: r, t: 0, dur, hop}; return true; }
+function leapTo(u, v, dur = .45) { if (u.dead || !v || B.parl) return false; const [vc, vr] = tileOf(v); const f = freeNear(vc, vr, u, 2); if (!f) return false; u.mv = {c0: u.c, r0: u.r, c1: f[0], r1: f[1], t: 0, dur, hop: 1.1}; const ox = u.x, oz = u.z;
   later(dur, () => { if (u.dead) return; fxAdd({k: 'ring', x: u.x, z: u.z, r0: .1, r1: 1, col: FACTIONS[u.d.f].col, life: .4}); smoke(u.x, 0, u.z, '#3a3040', 3); shake(2); }); return true; }
-function knock(u, from, n = 1) { if (u.dead || !ccOk(u)) return; const [fc, fr] = tileOf(from), [c, r] = tileOf(u); const dc = Math.sign(c - fc), dr = Math.sign(r - fr) || (u.team ? -1 : 1); for (let k = n; k > 0; k--) if (moveTo(u, c + dc * k, r + dr * k, .22, .4)) return; }
-function teleport(u, c, r) { u.c = c; u.r = r; u.x = cellX(c); u.z = cellZ(r); u.mv = null; }
-function stepToward(u, t) { if (u.root > 0) return; const [tc, tr] = tileOf(t); let best = null, bd = 1e9;
+function knock(u, from, n = 1) { if (u.dead || !ccOk(u) || B.parl) return; const [fc, fr] = tileOf(from), [c, r] = tileOf(u); const dc = Math.sign(c - fc), dr = Math.sign(r - fr) || (u.team ? -1 : 1); for (let k = n; k > 0; k--) if (moveTo(u, c + dc * k, r + dr * k, .22, .4)) return; }
+function teleport(u, c, r) { if (B.parl) return; u.c = c; u.r = r; u.x = cellX(c); u.z = cellZ(r); u.mv = null; }
+function stepToward(u, t) { if (u.root > 0 || B.parl) return; const [tc, tr] = tileOf(t); let best = null, bd = 1e9;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { if (!dc && !dr) continue; const c = u.c + dc, r = u.r + dr; if (c < 0 || r < 0 || c >= COLS || r >= ROWS || occ(c, r, u)) continue;
     const d = Math.max(Math.abs(tc - c), Math.abs(tr - r)) + Math.hypot(tc - c, tr - r) * .02 + (dc && dr ? .01 : 0); if (d < bd) { bd = d; best = [c, r]; } }
   const cur = Math.max(Math.abs(tc - u.c), Math.abs(tr - u.r)); if (best && bd < cur + .5) moveTo(u, best[0], best[1], .38 * (u.slow > 0 ? 1.8 : 1)); }
@@ -252,7 +254,7 @@ function simUnits(a, b) { const units = [];
   for (const x of b) { const r = x.r >= HALF ? ROWS - 1 - x.r : x.r; const u = makeUnit(x.id, x.star || 1, 1, COLS - 1 - x.c, r); u.bench = false; if (x.items) u.items = x.items.slice(); units.push(u); }
   return units; }
 // a projectile whose hit is resolved on simulation time; the visual (shoot) is cosmetic and optional
-function launch(o) { const a = o.from, b = o.to; const dist = Math.hypot(b[0] - a[0], b[2] - a[2]) || .1; const dur = o.dur || dist / (o.sp || 9); const hit = o.hit;
+function launch(o) { if (B.parl && B.castBy) o = parlLaunch(o); const a = o.from, b = o.to; const dist = Math.hypot(b[0] - a[0], b[2] - a[2]) || .1; const dur = o.dur || dist / (o.sp || 9); const hit = o.hit;
   if (hit) later(dur, hit); if (typeof shoot === 'function') shoot(Object.assign({}, o, {dur, hit: null})); }
 function slowmo(ts, t) { B.slowmo = {ts, t}; }
 function celebrate(team) { later(.25, () => { for (const u of alive(team)) { u.lev = 1.6; u.castT = .5; const c2 = team === 0 ? (S.side === 'A' ? '#f3c661' : '#dfe8f6') : (S.side === 'A' ? '#dfe8f6' : '#f3c661');
@@ -268,6 +270,7 @@ function attack(u, t) {
     const sc = rol(u, 'scholar'); if (sc >= 2 && dealt > 0) for (const v of nbrs(t, enemiesOf(u))) damage(u, v, dmg * (sc >= 3 ? .5 : .3), 'atk', {quiet: false});
     const [x, y, z] = wpos(t, .7); const hc = melee ? col : (TRAIL[u.d.atk] || col); if (melee) dirSparks(x, y, z, u.lx, u.lz, hc, 9, 5); else sparks(x, y, z, hc, 5, 3); part({x, y, z, life: .18, col: hc, k: 'flare', s: .35}); if (G.ok) { light(x, y + .2, z + .3, hc, .9, 1.8, .22); gfx({k: 'shell', x, y, z, col: hc, r: melee ? .3 : .24, sq: melee ? .8 : 1, life: .2}); } };
   if (melee) { later(.11, () => { if (u.dead) return; const p = wpos(t, .75); fxAdd({k: 'slash', p, col, life: .28, r: .55, rot: srr(-.5, .5), a0: srr(-3, -1.8)}); sfx('hit'); onHit(); }); }
+  else if (B.parl) { later(.12, () => { if (u.dead) return; sfx('shoot'); const a0 = wpos(u, .95), b0 = wpos(t, .6); launch({from: parlCharge(u), to: b0, dur: (Math.hypot(b0[0] - a0[0], b0[2] - a0[2]) || .1) / 10, target: t, kind: 'spell', col: parlCol(u), big: u.d.c >= 4, arc: .35, hit: () => { sfx('hitR'); onHit(); }}); }); }
   else { later(.08, () => { if (u.dead) return; sfx('shoot'); launch({from: wpos(u, .95), to: wpos(t, .6), target: t, kind: u.d.atk, sp: 11, arc: u.d.atk === 'flask' || u.d.atk === 'grain' ? 1.2 : .3, hit: () => { sfx('hitR'); onHit(); }}); }); }
 }
 function dialecticPulse() { flash('#ff9a5a', .12, .5); sfx('strife'); fxAdd({k: 'ring', x: 0, z: 0, r0: .5, r1: 6, col: '#ffb070', life: 1, w: .1}); const [x, y, z] = [0, 2.4, 0]; fxAdd({k: 'text', x, y, z, txt: 'the debate escalates · +' + B.esc * 15 + '%', col: '#ffc890', life: 1.8}); }
@@ -285,7 +288,8 @@ function doCast(u, forced, quick) {
   if (B.rule === 'desire' && !u.dead) damage(null, u, u.maxHp * .08, 'true', {quiet: true});
   if (fac(u, 'hellenic')) for (const v of alliesOf(u)) if (v !== u && v.d.f === 'hellenic') v.mana = Math.min(v.maxMana, v.mana + 25);
   if (u.entAl) for (const v of alliesOf(u)) { if (v === u) continue; const a = sharedAlliance(u, v, 'teach'); if (a) v.mana = Math.min(v.maxMana, v.mana + a.fx.teach); }
-  const fire = () => { if (!u.lastWords && u.dead) return; castFx(u); try { ABIL[u.id](u, t || u, abPower(u)); } catch (e) { console.error(u.id, e); } };
+  let fire = () => { if (!u.lastWords && u.dead) return; castFx(u); try { ABIL[u.id](u, t || u, abPower(u)); } catch (e) { console.error(u.id, e); } };
+  if (B.parl) fire = () => { if (!u.lastWords && u.dead) return; parlCast(u, t || u, () => { try { ABIL[u.id](u, t || u, abPower(u)); } catch (e) { console.error(u.id, e); } }); };
   // speak to the motion
   const st = B.motion.st[u.id]; if (st && !B.spoke.has(u.uid) && typeof speak === 'function') { B.spoke.add(u.uid); speak(u, st); }
   const [x, y, z] = wpos(u, 1.75); if (!forced) fxAdd({k: 'text', x, y, z, txt: u.d.ab, col: lighten(FACTIONS[u.d.f].col, .3), life: 1.1, small: true});

@@ -134,7 +134,7 @@ function argue(u, t) {
 // ---------------------------------------------------------------- hooks into the real combat code
 const CLASSIC = {startBattle, battleStep, findTarget, attack, ko, launch};
 startBattle = function (units, motion, side, seed) {
-  if (typeof CFG !== 'undefined' && CFG.combat) DUEL.on = CFG.combat === 'duel';
+  if (typeof CFG !== 'undefined' && CFG.combat) DUEL.on = CFG.combat === 'duel' && !(typeof parlOn === 'function' && parlOn()); // Parliament keeps its benches: no duels
   CLASSIC.startBattle(units, motion, side, seed);
   B.duelMode = DUEL.on; B.duel = {pairs: [], dirty: true, next: 0, opened: 0};
   for (const u of units) { u.duelT = null; u.duelSince = 0; }
@@ -205,7 +205,7 @@ if (typeof document !== 'undefined') {
   globalThis.duelDrawGround = g => {};
   globalThis.duelDrawTop = g => {
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); g.shadowBlur = 0;
-    if ((S.mode === 'shop' || S.mode === 'intro') && CFG.combat === 'duel') { duelPreviewDraw(g); return; }
+    if ((S.mode === 'shop' || S.mode === 'intro') && CFG.combat === 'duel' && S.form !== 'parliament') { duelPreviewDraw(g); return; }
     if (!B.duelMode || !B.duel) return;
     if (B.on) drawTies(g);
     for (let i = DFX.length - 1; i >= 0; i--) { const f = DFX[i]; f.t = B.t - f.born; const k = f.t / f.life;

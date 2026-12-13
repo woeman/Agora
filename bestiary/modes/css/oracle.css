@@ -1,0 +1,35 @@
+/* THE ORACLE · the daily puzzle page (oracle.html). Builds on modes.css and agora.css. */
+.day{padding:10px 12px;margin:0 auto 8px;max-width:980px;display:flex;gap:12px;align-items:center}
+.day .ic{font-size:34px;flex:none;width:44px;text-align:center}
+.day h2{margin:0;font:900 19px 'Cinzel',serif;color:var(--gold2)}
+.day p{margin:2px 0 0;font-size:16px;color:#d8cdb8;line-height:1.25}
+.day .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.day .chip{font:600 11px 'Cinzel',serif;padding:3px 7px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--ink)}
+.day .chip.tw{border-color:#c9a6ff;color:#e4d4ff}
+.day .chip.pr{border-color:#e2b766;color:var(--gold2)}
+.day .chip.practice{border-color:#8fe0ff;color:#bfefff}
+
+.tries{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
+.tries span{height:26px;border-radius:4px;border:1px solid var(--line);background:rgba(255,255,255,.03);display:grid;place-items:center;font:700 11px 'Cinzel',serif;color:var(--dim)}
+.tries span.win{background:#2f8a43;border-color:#6fdc86;color:#eaffee}
+.tries span.loss{background:#8a2f3a;border-color:#ff8a96;color:#ffe8ea}
+.tries span.draw{background:#8a7a2f;border-color:#f0d48a;color:#fff6da}
+
+.shelf{grid-template-columns:repeat(4,1fr)}
+.shelf .card{min-height:108px}
+.shelf .card .take{position:absolute;left:2px;top:2px;font:900 12px 'Cinzel',serif;color:#ffd75e;text-shadow:0 1px 2px #000;background:rgba(0,0,0,.55);border-radius:3px;padding:0 4px;display:none}
+.shelf .card.on{box-shadow:0 0 0 2px #4fc3ff}.shelf .card.on .take{display:block}
+.shelf .card.locked{opacity:.5}
+.shelf .card.locked .art{filter:grayscale(1) brightness(.4)}
+.shelf .card .lk{position:absolute;inset:0 0 auto 0;height:58px;display:grid;place-items:center;font:600 10px 'Cinzel',serif;color:var(--gold2);text-align:center;padding:0 4px;text-shadow:0 1px 2px #000}
+.oracle .shopbar .purse{font:900 18px 'Cinzel',serif;color:var(--gold2);padding:0 4px;white-space:nowrap}
+.oracle .shopbar .purse.over{color:#ff8a96}
+.riddle{padding:9px 11px;font:italic 600 17px 'Cormorant Garamond',serif;color:var(--gold2)}
+.riddle b{display:block;font:700 11px 'Cinzel',serif;color:var(--dim);font-style:normal;margin-bottom:2px}
+.share{white-space:pre-wrap;font:600 15px/1.35 'Cinzel',serif;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:5px;padding:10px;margin:10px 0;text-align:center}
+.box .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.days{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:8px}
+.days button{text-align:left;padding:8px 10px}
+.days button b{display:block;font:700 13px 'Cinzel',serif;color:var(--gold2)}
+.days button span{display:block;font-size:14px;color:var(--dim)}
+.floor .foecap.mine{top:auto;bottom:3px;left:auto;right:4px;color:#8fe0ff}
