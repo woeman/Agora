@@ -158,15 +158,19 @@ function drawSky() {
 $('sky').onclick = () => { if (G && G.on.monumental && !busy) wondersModal(); };
 
 // ------------------------------------------------------------------ the floor in the shop
-function cellXY(c, r) { return `transform:translate(${c * CS}px,${r * CS}px)`; }
+// While shopping only your half shows, under a thin strip for the far side; the fight opens the whole floor.
+const TOP = 24;
+function cellXY(c, r, shop) { return `transform:translate(${c * CS}px,${shop ? TOP + (r - HALF) * CS : r * CS}px)`; }
 function drawFloor() {
   if (busy) return;
   const me = R.you(G), f = $('floor'), selU = sel && sel.type === 'unit' ? sel.uid : null;
-  let h = '<div class="mid"></div>';
-  if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${r * CS}px"></div>`;
-  for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : '').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`);
+  f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
+  let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
+  if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
+  for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
+  if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
   const rd = roundOf(G.round);
-  h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Wild creatures wait here' : 'A rival will stand here'}</span>`;
+  h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.innerHTML = h;
 }
@@ -413,6 +417,7 @@ function fight() {
 }
 function play(B, done) {
   const f = $('floor'), els = {};
+  f.classList.remove('shopping'); f.style.height = '';
   let h = '<div class="mid"></div>';
   for (const u of B.units) {
     const side = u.side === 'A' ? 'A' : G.fight.kind === 'pve' ? 'B wild' : 'B';

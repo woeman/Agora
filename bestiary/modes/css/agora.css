@@ -64,6 +64,11 @@ h1{font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center;margin:4px 
   repeating-linear-gradient(90deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
   repeating-linear-gradient(180deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
   radial-gradient(ellipse at 50% 50%,#2a2230,#120e16)}
+.floor{transition:height .35s ease}
+.floor.shopping{background:linear-gradient(180deg,rgba(255,77,94,.12) 0 22px,transparent 22px),
+  repeating-linear-gradient(90deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
+  radial-gradient(ellipse at 50% 60%,#232838,#120e16)}
+.floor .hint{position:absolute;left:0;right:0;text-align:center;font:italic 600 16px 'Cormorant Garamond',serif;color:var(--gold2);pointer-events:none;padding:0 20px}
 .floor .mid{position:absolute;left:0;right:0;top:calc(var(--cs) * 4);height:2px;background:rgba(226,183,102,.4)}
 .floor .cell{position:absolute;width:var(--cs);height:var(--cs)}
 .floor .cell.drop{background:rgba(79,195,255,.18);outline:1px dashed rgba(79,195,255,.6);outline-offset:-3px;cursor:pointer}
