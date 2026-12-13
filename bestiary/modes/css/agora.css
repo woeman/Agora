@@ -200,3 +200,13 @@ body.has3d #setup .hero{min-height:calc(100vh - 150px)}
 .learn.small{padding:6px 8px;border-color:rgba(226,183,102,.25);background:rgba(14,11,18,.55);justify-content:center;box-shadow:none}
 .learn .lnk{background:none;border:0;color:var(--gold2);font:600 14px inherit;padding:8px 10px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(226,183,102,.4)}
 @keyframes learnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------------------------------------------------------------- records and the end of a game */
+.preset .rec{font:600 11px 'Cinzel',serif;color:#e8d29a;margin-top:6px;letter-spacing:.02em}
+.res .big2.win{text-shadow:0 0 24px rgba(255,210,110,.6);animation:winPop .7s cubic-bezier(.2,1.4,.4,1) both}
+.res .newbest{display:inline-block;margin:6px 0 2px;padding:3px 12px;border-radius:99px;background:linear-gradient(90deg,#e9c672,#b98a32);color:#1a1206;font:700 12px 'Cinzel',serif;animation:winPop .6s .25s both}
+.res .sum{display:flex;justify-content:center;gap:10px;margin:10px 0}
+.res .sum span{display:flex;flex-direction:column;min-width:84px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:13px;color:var(--dim)}
+.res .sum b{font:700 20px 'Cinzel',serif;color:var(--gold2)}
+.res .star-of{font-size:15px;color:#d8cdb8}
+@keyframes winPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}

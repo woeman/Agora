@@ -79,10 +79,19 @@ const counselPic = c => pic(HEADS.has(c.id) ? '../../art/h/' + c.id + '.webp' : 
 // ================================================================== the setup screen
 const SAVE = 'agora-modes-setup';
 let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null; } catch { return null; } })() || {preset: 'scholar', layers: ['scholarly'], region: 'mideast'};
+// your record in each mode: games, first places, best place and the furthest round, kept on this device
+const RECK = 'agora-modes-records';
+const records = (() => { try { return JSON.parse(localStorage.getItem(RECK)) || {}; } catch { return {}; } })();
+function recordGame(preset, place, round) {
+  const r = records[preset] = records[preset] || {played: 0, firsts: 0, best: 9, far: 0};
+  const was = {...r}; r.played++; if (place === 1) r.firsts++; r.best = Math.min(r.best, place); r.far = Math.max(r.far, round);
+  try { localStorage.setItem(RECK, JSON.stringify(records)); } catch {}
+  return {r, newBest: was.played > 0 && place < was.best, first: was.played === 0};
+}
 function presetFor(layers) { const k = [...layers].sort().join(); const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === k); return p ? p.id : 'custom'; }
 function drawSetup() {
   setup.preset = presetFor(setup.layers);
-  $('presets').innerHTML = L.PRESETS.map(p => `<button class="preset ${setup.preset === p.id ? 'on' : ''}" data-p="${p.id}">${TUT ? `<span class="howq" data-h="${p.id}" role="button" aria-label="How to play ${esc(p.name)}">?</span>` : ''}<b>${esc(p.name)}</b><span>${esc(p.sub)}</span>${p.page ? `<div class="go-to">Opens its own page ›</div>` : `<div class="go-to">${p.layers.length ? p.layers.map(l => L.LAYER[l].icon).join(' ') : 'No layers'}</div>`}</button>`).join('');
+  $('presets').innerHTML = L.PRESETS.map(p => `<button class="preset ${setup.preset === p.id ? 'on' : ''}" data-p="${p.id}">${TUT ? `<span class="howq" data-h="${p.id}" role="button" aria-label="How to play ${esc(p.name)}">?</span>` : ''}<b>${esc(p.name)}</b><span>${esc(p.sub)}</span>${p.page ? `<div class="go-to">Opens its own page ›</div>` : `<div class="go-to">${p.layers.length ? p.layers.map(l => L.LAYER[l].icon).join(' ') : 'No layers'}</div>`}${records[p.id] ? `<div class="rec">${records[p.id].firsts ? `🏆 ${records[p.id].firsts} · ` : ''}best ${ordinal(records[p.id].best)} · ${records[p.id].played} played</div>` : ''}</button>`).join('');
   $('custom').textContent = setup.preset === 'custom' ? 'your own mix' : 'tick or untick any of them';
   $('layers').innerHTML = L.LAYERS.map(l => `<label class="layer ${setup.layers.includes(l.id) ? '' : 'off'}"><input type="checkbox" data-l="${l.id}" ${setup.layers.includes(l.id) ? 'checked' : ''}><span class="ic">${l.icon}</span><div><b>${esc(l.name)}</b><span>${esc(l.txt)}</span></div></label>`).join('');
   $('regions').innerHTML = R.REGIONS.map(r => `<button class="btn ${setup.region === r ? 'on' : ''}" data-r="${r}">${esc(R.regionName(r).replace(/^the /, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('');
@@ -458,11 +467,18 @@ function menu() {
   };
 }
 function gameOver() {
-  const o = G.over;
-  modal(`<div class="res"><div class="big2">${o.won ? 'First place' : ordinal(o.place) + ' place'}</div><p class="lede">${o.won ? 'The last keeper standing. The lobby is yours.' : 'Your creatures are spent.'}</p>
-    <p>You reached ${R.label(G)} with ${R.you(G).pvpWins} wins against rivals.</p>
+  const o = G.over, me = R.you(G), preset = presetFor(Object.keys(G.on));
+  const {r, newBest, first} = G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
+  const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
+  const syn = Object.keys(n).filter(k => TRAITS[k] && tierOf(k, n[k])).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]).slice(0, 3);
+  const best = me.board.slice().sort((a, b) => b.star - a.star || byId[b.cid].cost - byId[a.cid].cost)[0];
+  sfx(o.won ? 'levelup' : 'wrong', .5);
+  modal(`<div class="res"><div class="big2 ${o.won ? 'win' : ''}">${o.won ? 'First place' : ordinal(o.place) + ' place'}</div>${newBest ? '<div class="newbest">New best in this mode</div>' : ''}<p class="lede">${o.won ? 'The last keeper standing. The lobby is yours.' : 'Your creatures are spent.'}</p>
+    <div class="sum"><span><b>${R.label(G)}</b>reached</span><span><b>${me.pvpWins}</b>rival wins</span><span><b>${me.lvl}</b>level</span></div>
+    ${best ? `<p class="star-of">Star of the run: <b>${esc(byId[best.cid].name)} ${stars(best.star)}</b>${syn.length ? ` · ${syn.map(k => esc(TRAITS[k].name)).join(', ')}` : ''}</p>` : ''}
+    <p class="fine">${esc((L.PRESETS.find(x => x.id === preset) || {name: 'Your own mix'}).name)}: ${r.played} played${r.firsts ? `, ${r.firsts} won` : ''}, best ${ordinal(r.best)}.${first ? ' Your first game in this mode.' : ''}</p>
     <div class="row"><button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Change the setup</button></div></div>`, false);
-  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; close(); if (b.dataset.a === 'again') begin({layers: Object.keys(G.on), region: G.home}); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; drawSetup(); } };
+  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; close(); if (b.dataset.a === 'again') begin({layers: Object.keys(G.on), region: G.home}); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'a prototype of the modes'; scrollTo(0, 0); drawSetup(); } };
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 100 / 10) === 1 ? 0 : n % 10] || 'th');
 
