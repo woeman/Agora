@@ -73,7 +73,14 @@ export function plan3d(host, region, list, hi) {
   const b = B3; if (!b || !planReady()) return null;
   if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
   b3on = true; b.drift = 0; b.intro = null; if (b.arenaMode !== region) { b.setArena(region); b.intro = null; } playFor(region);
-  b.sync(list); framePlan(b); b.highlight(hi || (() => '')); return b;
+  b.sync(list); framePlan(b); lightTiles(b, hi); return b;
+}
+// squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
+const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
+function lightTiles(b, hi) {
+  for (const t of b.tiles) { const h = hi ? hi(t.userData) : '', c = t.material.color; c.copy(t.userData.base);
+    if (h === 'ok') c.lerp(BLUE, .5); else if (h === 'sel') c.lerp(GOLDC, .7);
+    t.material.emissive && t.material.emissive.setRGB(h === 'ok' ? .05 : h === 'sel' ? .12 : 0, h === 'ok' ? .14 : h === 'sel' ? .09 : 0, h === 'ok' ? .26 : 0); }
 }
 // look down on your own half (rows 4 to 7) from in front, a little above, so all seven columns fit
 export function framePlan(b) {
@@ -101,7 +108,7 @@ export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
-  b.highlight(() => ''); b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = .07; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
+  b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = .07; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   b.sync(list(), B); frameFight(b);
   $('h3t').textContent = o.foe || '';
   let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false; // a beat to look at both sides before the first blow
