@@ -65,7 +65,7 @@ export const THEMES = [
     line: 'Lanterns bob through the dark street as foxes, cats and river imps come marching.',
     foes: [
       {cid: 'oni', star: 1, c: 3, r: 3}, {cid: 'bakeneko', star: 2, c: 2, r: 3}, {cid: 'kappa', star: 2, c: 4, r: 3},
-      {cid: 'jorogumo', star: 1, c: 3, r: 2}, {cid: 'tengu', star: 2, c: 1, r: 3}, {cid: 'kitsune', star: 2, c: 3, r: 0}],
+      {cid: 'jorogumo', star: 1, c: 3, r: 2}, {cid: 'tengu', star: 2, c: 1, r: 3}, {cid: 'kitsune', star: 1, c: 3, r: 0}],
     offers: ['haetae', 'baku', 'pixiu', 'qilin', 'jiangshi', 'gumiho', 'jiutou', 'baize'],
     riddle: 'The parade is all claws and tricks. Four wardens, standing together, hold the street.'},
   {id: 'anansi', name: 'Anansi’s Web', icon: '🕸',
@@ -116,8 +116,10 @@ export function placesOf(pick) { return Object.values(pick).filter(Boolean).leng
 export function legal(P, pick) { return costOf(pick) <= P.purse && placesOf(pick) <= P.places; }
 
 // where a build stands if you don't move it: melee in front, ranged at the back (your half, rows 4-7)
+// Sorted by cost then name, so the same build stands the same way whatever order it was picked in.
 export function autoSpots(pick) {
-  const list = Object.entries(pick).filter(([, s]) => s).map(([cid, star]) => ({cid, star}));
+  const list = Object.entries(pick).filter(([, s]) => s).map(([cid, star]) => ({cid, star}))
+    .sort((x, y) => byId[y.cid].cost - byId[x.cid].cost || (x.cid < y.cid ? -1 : 1));
   return flip(placeArmy(list));
 }
 

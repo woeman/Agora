@@ -46,7 +46,7 @@ const disc = cid => { const d = byId[cid], [a, b] = d.look || ['#555', '#999']; 
 const tokenHtml = (key, cid, star, side, extra, c, r, bars) => `<div class="u ${side} ${extra}" data-k="${key}" style="transform:translate(${c * CS}px,${r * CS}px)">${disc(cid)}${bars ? '<div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div>' : ''}<div class="st">${stars(star)}</div></div>`;
 
 // ------------------------------------------------------------------ your build
-let pick = {}, moved = {}, sel = null, busy = false;
+let pick = {}, moved = {}, sel = null, busy = false, playSpeed = 1.5;
 const shelfOpen = new Set(O.openOffers(P, practice ? 99 : store.solved));
 function spots() {
   const auto = O.autoSpots(pick), taken = new Set(), out = [];
@@ -138,7 +138,7 @@ $('shelf').onclick = e => {
   info = pick[cid] ? {cid, star: pick[cid]} : null; sel = null; render();
 };
 $('floor').onclick = e => {
-  if (busy) return;
+  if (busy) { if (playSpeed < 8) { playSpeed = 8; toast('Hurrying to the end.', 1200); } return; }
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (cell && sel) {
     const c = +cell.dataset.c, r = +cell.dataset.r, here = spots().find(s => s.c === c && s.r === r), mine = spots().find(s => s.cid === sel);
@@ -166,8 +166,8 @@ function fight() {
   const s = sig();
   if (rec.builds.includes(s)) return toast('You tried that exact build already. The Oracle answers the same way twice.');
   const B = O.battleFor(P, spots());
-  sel = null; info = null; busy = true;
-  banner(P.theme.name, `Try ${rec.tries.length + 1} of ${O.TRIES}`);
+  sel = null; info = null; busy = true; playSpeed = 1.5;
+  banner(P.theme.name, `Try ${rec.tries.length + 1} of ${O.TRIES} · tap the floor to hurry`);
   play(B, () => {
     busy = false; const v = O.verdict(B);
     rec.tries.push(v); rec.builds.push(s);
@@ -191,7 +191,7 @@ function play(B, after) {
   const known = new Set(B.units.map(u => u.uid)), byUid = uid => B.units.find(v => v.uid === uid);
   const floatAt = (u, txt, cls = '') => { if (!u) return; const d = document.createElement('div'); d.className = 'fl ' + cls; d.textContent = txt; d.style.left = (u.c + .5) * CS + 'px'; d.style.top = u.r * CS + 'px'; f.appendChild(d); setTimeout(() => d.remove(), 900); };
   const frame = now => {
-    const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt;
+    const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt * playSpeed;
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
     for (const u of B.units) if (!known.has(u.uid)) { known.add(u.uid); f.insertAdjacentHTML('beforeend', tokenHtml('b' + u.uid, u.cid, u.star, u.side, 'fighting', u.c, u.r, true)); els[u.uid] = f.lastElementChild; }
     if (B.events.length < evN) evN = Math.max(0, evN - 1000);
