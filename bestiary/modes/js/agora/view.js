@@ -256,7 +256,7 @@ $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) sho
 function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">🏛 No law yet</span>`; return `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>`; }
 function drawStrip() {
   const me = R.you(G), rd = roundOf(G.round), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? 'The carousel' : 'A rival';
-  let h = `<span class="chipx round" data-k="round">${rd.label} · ${kind}</span>`;
+  let h = `<span class="chipx round" data-k="round" title="${kind}">${rd.label}<span class="encounter"> · ${kind}</span></span>`;
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">🧭 ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} ${esc(L.BLESSING_BY[me.blessing].name)}</span>`;
@@ -827,7 +827,7 @@ function planning() {
   let hint = advice(p);
   const tools = $('tools');
   tools.innerHTML = '<button class="btn" data-fill>Fill</button><button class="btn" data-undo ' +
-    (previous.length ? '' : 'disabled') + '>Undo</button>' + (G.report ? '<button class="btn" data-report>' + G.report.result + ' · Recap</button>' : '') +
+    (previous.length ? '' : 'disabled') + '>Undo</button>' + (G.report ? '<button class="btn" data-report><span class="outcome">' + G.report.result + ' ·&nbsp;</span>Recap</button>' : '') +
     '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds>Traits</button>';
   if (G.setup.lesson) {
     const ready = lessonReady();
