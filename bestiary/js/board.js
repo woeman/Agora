@@ -144,13 +144,33 @@ function clipSet(f, root, clips) {
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
-  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = n === 'death'; } }
+  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
-  f.mixer.addEventListener('finished', e => { if (f.dead || e.action !== f.active) return; f.active = null; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
+  // Hold the final pose through the cross-fade. If Three disables it first,
+  // the rest pose bleeds through for a frame after every strike.
+  f.mixer.addEventListener('finished', e => {
+    if (f.dead || e.action !== f.active) return;
+    f.active = null;
+    e.action.fadeOut(.15);
+    f.walking = false;
+    f.acts.idle.reset().fadeIn(.15).play();
+  });
 }
 const attacking = f => ['attack', 'attack2', 'attack3', 'attack4', 'cast', 'breath'].some(k => f.acts?.[k]?.isRunning());
-// White Div has four club swings (Will, Dec 13); any creature with more than one attack clip picks one at random
-const atkClip = f => { const all = ['attack', 'attack2', 'attack3', 'attack4'].filter(n => f.acts?.[n]); return all.length ? all[Math.floor(Math.random() * all.length)] : 'attack'; };
+// White Div and other multi-attack rigs have up to four authored swings.
+function atkClip(f) {
+  // Use each take once before repeating. Only the presentation uses this bag.
+  if (!f.takes?.length) {
+    f.takes = ['attack','attack2','attack3','attack4'].filter(n => f.acts?.[n]);
+    for (let i = f.takes.length-1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i+1));
+      [f.takes[i], f.takes[j]] = [f.takes[j], f.takes[i]];
+    }
+    if (f.takes.length > 1 && f.takes.at(-1) === f.lastTake) f.takes.unshift(f.takes.pop());
+  }
+  f.lastTake = f.takes.pop() || 'attack';
+  return f.lastTake;
+}
 function playClip(f, n) {
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
@@ -241,7 +261,10 @@ export class Board {
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
-    this.light(); this.floor(); this.setArena('hall');
+    this.light(); this.floor();
+    // Embedded boards open directly into a region. Don't request the hall's
+    // eight podium models and textures just to hide them on the first frame.
+    if (!opts.deferArena) this.setArena('hall');
     const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
   }
   light() {
@@ -451,7 +474,11 @@ export class Board {
   swap(f) {
     const m = this.models[f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
-    if (m.clips && m.clips.length) clipSet(f, s, m.clips); if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
+    if (m.clips?.length) {
+      clipSet(f, s, m.clips);
+      f.mixer.update(0); // a posed first frame, including reduced motion
+    }
+    if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
     if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);

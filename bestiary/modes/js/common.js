@@ -1,8 +1,6 @@
 // =====================================================================
 // AGORA · BESTIARY MODES — shared pieces for the sketch modes (Quest and Three Lanes).
-// Reuses the Bestiary's creatures (../../js/data.js), stand-in figures (../../js/figures.js) and stats
-// (../../js/sim.js). A creature shows its Meshy model from ../models/<id>.glb when one exists, and its
-// stand-in figure until then, exactly as the autochess floor does.
+// Quest and Three Lanes draw the same skinned creatures as the court.
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -50,13 +48,6 @@ export function flicker(S, t) { S.traverse(o => { if (o.userData.flame) o.scale.
 
 // ------------------------------------------------------------------ figures
 const mat = c => new THREE.MeshStandardMaterial({color: new THREE.Color(c), roughness: .6, flatShading: true});
-// a plain stand-in for a creature that has no sculpted figure yet
-function plain(d) {
-  const g = new THREE.Group(), [a, b] = d.look || ['#888', '#ccc'];
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.22, .4, 4, 10), mat(a)); body.position.y = .45; g.add(body);
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 1), mat(b)); head.position.y = .92; g.add(head);
-  return g;
-}
 const loader = new GLTFLoader(), MODELS = {};
 // load ../models/<id>.glb once and hand a clone to every figure that asked for it
 function model(id, cb) {
@@ -73,7 +64,7 @@ function model(id, cb) {
 }
 // A creature on a team-coloured base. Returns {g, body, mixer?}. `size` scales the creature, `color` the base ring.
 export function creatureFigure(id, {size = 1, color = YOU, base = true, shadows = true} = {}) {
-  const d = byId[id], g = new THREE.Group(), body = new THREE.Group(); body.position.y = base ? .07 : 0; body.scale.setScalar(size); g.add(body);
+  const g = new THREE.Group(), body = new THREE.Group(); body.position.y = base ? .07 : 0; body.scale.setScalar(size); g.add(body);
   if (base) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.4, .04, 6, 28), new THREE.MeshBasicMaterial({color})); ring.rotation.x = Math.PI / 2; ring.position.y = .06; g.add(ring);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .39, .05, 22), new THREE.MeshStandardMaterial({color: 0x1a1418, roughness: .6})); disc.position.y = .04; g.add(disc);

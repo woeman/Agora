@@ -40,7 +40,7 @@ async function initialiseBoard() {
     const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
     const [{Board}, {arenaArtPath, arenaLook}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
-    const b = new Board($('gl3'), $('ov3'), {base: '../'});
+    const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
     }
