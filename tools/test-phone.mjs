@@ -72,6 +72,38 @@ async function exercise(){
       find('[data-standings]').click();find('#box [data-done]').click();
       log.push(w+'x'+h);
     }
+    // Try a real card-floor fight at the narrowest width. Pausing, reading
+    // both sides and skipping must still complete exactly one saved round.
+    frame.width=320;frame.height=568;void frame.offsetWidth;
+    frame.contentWindow.dispatchEvent(new Event('resize'));
+    find('[data-a=fight]').click();
+    async function waitFor(selector){
+      for(let i=0;i<80;i++){
+        const el=find(selector);
+        if(el)return el;
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+      throw Error('Missing '+selector);
+    }
+    const pause=await waitFor('[data-pause]');
+    pause.click();
+    check(pause.textContent==='Resume','pause');
+    find('.watch-controls [data-traits]').click();
+    fits('.watch-sheet');
+    check(rect('.watch-sheet .sigil').width>=34,'small battle emblem');
+    find('.watch-sheet [data-bond]').click();
+    fits('.watch-sheet .bond-detail');
+    find('.watch-sheet [data-back]').click();
+    find('.watch-sheet [data-side="B"]').click();
+    check(!!find('.watch-sheet [data-bond]'),'rival synergies');
+    find('.watch-sheet [data-close]').click();
+    check(pause.textContent==='Resume','manual pause changed');
+    find('.watch-controls [data-skip]').click();
+    const report=await waitFor('[data-report]');
+    check(JSON.parse(localStorage.getItem('agora-court-rigs-v1')).game.round===2,'round progress');
+    report.click();fits('#box');
+    check(find('.rundown .army-grid'),'recap formations');
+    log.push('pause/traits/skip/recap');
     const galleryLoaded=new Promise(resolve=>frame.onload=resolve);
     frame.src='/bestiary/gallery.html#lamassu';
     await galleryLoaded;

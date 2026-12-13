@@ -73,7 +73,11 @@ async function initialiseBoard() {
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
     }
-    const run = b.frame.bind(b); b.frame = () => { if (b3on) run(); }; // draw only while the 3D floor is showing
+    const run = b.frame.bind(b); b.frame = () => {
+      if (!b3on) return;
+      if (b.watch?.paused) { b.clock.getDelta(); return; }
+      run();
+    }; // draw only while the 3D floor is showing
     b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
     $('b3skip').onclick = () => { skip = true; };
@@ -173,11 +177,13 @@ export async function play3d(B, o, done) {
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
+  b.watch=o.watchBattle?.(B,{three:true});
   $('h3t').textContent = o.foe || '';
   let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false; // a beat to look at both sides before the first blow
   sfx('horn', .45);
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
     b.playbackRate=spd();
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
     if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
@@ -197,6 +203,8 @@ export async function play3d(B, o, done) {
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
     $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     if (B.over) {
+      b.watch?.stop();
+      b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
       if (!skip && !b.still && w!=='draw') b.observe?.react?.(w==='A'?'win':'loss',b.clock.elapsedTime);
       if (o.banner) o.banner(t, p);

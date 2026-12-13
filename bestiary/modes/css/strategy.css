@@ -102,3 +102,32 @@
   .recap th:first-child{width:39%}
   .recap th,.recap td{padding:7px 2px;overflow-wrap:anywhere}
 }
+
+/* Pause the action while reading either army's opening traits. */
+.watch-controls,.watch-head{display:flex;align-items:center;gap:6px}
+.watch-controls{order:-1}
+body>.watch-controls{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:19;
+  padding:5px;background:#051425ee;border:1px solid #c59f61;border-radius:9px}
+.watch-controls .btn,.court .btn3 .btn,.watch-head .btn{min-height:44px;min-width:44px;padding:6px 12px;white-space:nowrap}
+.watch-sheet{color:#f6efda;background:linear-gradient(140deg,#132f43,#091829);border:1px solid #deb870;
+  box-sizing:border-box;border-radius:10px;width:min(96vw,470px);max-width:100%;
+  max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:0 12px 14px;font:15px/1.45 system-ui,sans-serif;overscroll-behavior:contain;scrollbar-width:thin}
+.watch-sheet::backdrop{background:#04101dde}
+.watch-sheet h2{font:700 22px Georgia;color:#ffe3a8;margin:10px 0 0}
+.watch-sheet p{margin:6px 0 12px}
+.watch-head{position:sticky;top:0;padding:8px 0;background:#102a3d;z-index:1}
+.watch-head [data-close]{margin-left:auto}
+.fight-paused #floor .u,.fight-paused #floor .fl,.fight-paused #cnt3{animation-play-state:paused}
+.court .hud3{max-width:calc(100% - 18px - env(safe-area-inset-left) - env(safe-area-inset-right));gap:8px;font:600 14px system-ui,sans-serif}
+.court .hud3 .a,.court .hud3 .b{flex:none}
+.court .hud3 #h3t{overflow:hidden;text-overflow:ellipsis;font:14px system-ui,sans-serif}
+@media(max-width:600px){
+  .court .btn3,.watch-controls{gap:4px}
+  .court .btn3{right:auto;left:50%;transform:translateX(-50%)}
+  .watch-controls .btn,.court .btn3 .btn,.watch-head .btn{padding:5px 7px;font:600 13px system-ui,sans-serif}
+}
+@media(max-height:460px) and (min-width:640px){
+  .court .hud3{left:calc(8px + env(safe-area-inset-left));transform:none;max-width:calc(100% - 250px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  .court .meter{right:calc(8px + env(safe-area-inset-right))}
+}
