@@ -9,6 +9,9 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ROWS} from './sim.js';
 import {mesoKinds, mesoMaterials, mesoScene, mesoSand, mesoPaving, MESO_TALL, MESO_LOW} from './arena-mesopotamia.js';
+import {CODE_TEXTURES} from './arena-textures.js';
+// a page can ask for the drawn ground and floor-stone textures of arena-textures.js in the regions with no painting (the modes prototype does)
+export const arenaLook = {codeTextures: false};
 
 // ---------------------------------------------------------------------- a seeded random, so each setting looks the same every time
 function rand(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -147,6 +150,8 @@ function tex(name, use) {
   loader.load(ART + name, t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; cache[name] = t; ok(t); }, undefined, () => { cache[name] = null; });
 }
 export const arenaTexture = tex;
+// a page that lives deeper than bestiary/ (the modes prototype) points the paintings back up a level
+export const arenaArtPath = p => loader.setPath(p);
 
 export function buildArena(mode, onModel) {
   const A = AREAS[mode] || AREAS.hall, R = rand([...String(mode)].reduce((s, c) => s * 31 + c.charCodeAt(0), 7));
@@ -183,7 +188,7 @@ export function buildArena(mode, onModel) {
       tmp.copy(c0).lerp(c1, Math.min(1, noise(x * .3 + 9, z * .3) * 1.3)).multiplyScalar(.9 + hash(x, z) * .14);
       if (inWater(x, z) > .3) tmp.lerp(new THREE.Color(0x5a4a34), .5); gc.push(...tmp.toArray()); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); g.computeVertexNormals();
-    const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1, flatShading: true, map: A.groundMap ? A.groundMap() : null})); ground.receiveShadow = true; root.add(ground);
+    const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1, flatShading: true, map: A.groundMap ? A.groundMap() : arenaLook.codeTextures && CODE_TEXTURES[mode] ? CODE_TEXTURES[mode].ground() : null})); ground.receiveShadow = true; root.add(ground);
     // ChatGPT's painted ground, if it has landed: tiled over the hills, the vertex colours kept as a light tint
     tex(mode + '-ground.jpg', t => { t.repeat.set(26, 26); const m = ground.material; m.map = t; m.color.set(0xffffff);
       const c = g.attributes.color; for (let i = 0; i < c.count; i++) { const k = .55 + .45 * (c.getX(i) + c.getY(i) + c.getZ(i)) / 3 / Math.max(.2, (c0.r + c0.g + c0.b) / 3); c.setXYZ(i, Math.min(1.1, k), Math.min(1.1, k), Math.min(1.1, k)); } c.needsUpdate = true; m.needsUpdate = true; });
@@ -300,7 +305,7 @@ export function buildArena(mode, onModel) {
   // a Meshy scene for this region, if one has been added (models/arena/<region>.glb)
   if (onModel && mode !== 'hall') onModel('models/arena/' + mode + '.glb', root);
 
-  return {root, A, flames, lights, daisMap: A.daisMap ? A.daisMap() : null, update: t => updates.forEach(f => f(t))};
+  return {root, A, flames, lights, daisMap: A.daisMap ? A.daisMap() : arenaLook.codeTextures && CODE_TEXTURES[mode] ? CODE_TEXTURES[mode].dais() : null, update: t => updates.forEach(f => f(t))};
 }
 
 // ---------------------------------------------------------------------- set pieces
