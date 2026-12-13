@@ -616,5 +616,8 @@ if (qm || ql) {
   const p = L.PRESETS.find(p => p.id === qm);
   if (p && p.page === 'oracle') location.replace('oracle.html');
   else if (p && p.page === 'parliament') location.replace('../../parliament.html');
-  else begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : p ? p.layers : setup.layers, region: R.REGIONS.includes(qr) ? qr : setup.region, seed: Q.get('seed') ? +Q.get('seed') : undefined});
+  else {
+    const go = () => begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : p ? p.layers : setup.layers, region: R.REGIONS.includes(qr) ? qr : setup.region, seed: Q.get('seed') ? +Q.get('seed') : undefined});
+    if (TUT && p && ql == null && !T.seen('howto-' + p.id)) { drawSetup(); howToFor(p.id).then(go); } else go(); // a link straight to a mode (the front page's full sample) still opens with its how-to, once
+  }
 } else drawSetup();
