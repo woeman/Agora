@@ -26,6 +26,17 @@ t('the Daily Dialectic: stable number, seed and twist per day, and the twist rea
   const S = require('./simcore').ctx().S; S.form = 'daily'; S.dailyDay = day;
   const a = [{id: 'kant', c: 3, r: 1}], b = [{id: 'hume', c: 3, r: 1}]; runBattle({a, b, seed: 2, maxT: .1}); eq(A.B.twist, 'tenure');
   S.form = undefined; S.dailyDay = undefined; runBattle({a, b, seed: 2, maxT: .1}); eq(A.B.twist, null); });
+t('Parliament: nobody crosses the floor, the persuaded stay seated, a division replays from its seed, and other forms are untouched', () => {
+  const C = require('./simcore').ctx(), S = C.S, a = ['socrates', 'diogenes', 'kant', 'hume', 'marx', 'nietzsche', 'confucius', 'machiavelli'], b = ['plato', 'aristotle', 'descartes', 'laozi', 'hobbes', 'rousseau', 'mill', 'spinoza'];
+  const team = l => l.filter(id => A.CHM[id]).map((id, i) => ({id, star: 1 + (i % 2), c: i % A.COLS, r: A.HALF + Math.floor(i / A.COLS)}));
+  const before = runBattle({a: team(a), b: team(b), seed: 7}).hash;
+  if (!C.parlOn) { C.PED_H = .12; vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/parliament.js'), 'utf8'), C, {filename: 'js/parliament.js'}); }
+  S.form = 'parliament';
+  try { const r1 = runBattle({a: team(a), b: team(b), seed: 7}); ok(A.B.parl, 'parliament on'); ok(r1.win !== null, 'the division is decided');
+    for (const u of A.B.units) { const s = C.parlSeat(u); ok(Math.abs(u.x - s.x) < 1e-9 && Math.abs(u.z - s.z) < 1e-9 && !u.mv, u.id + ' left its seat'); ok(u.rng === 99); if (u.dead) ok(u.slump, u.id + ' sits down when persuaded'); }
+    ok(A.B.units.some(u => u.dead), 'someone is persuaded'); eq(runBattle({a: team(a), b: team(b), seed: 7}).hash, r1.hash, 'replay');
+  } finally { S.form = undefined; }
+  eq(runBattle({a: team(a), b: team(b), seed: 7}).hash, before, 'the normal form is unchanged'); ok(!A.B.parl); });
 t('14 motions; every stance references a real champion', () => { eq(A.MOTIONS.length, 14); for (const m of A.MOTIONS) for (const id of Object.keys(m.st)) ok(A.CHM[id], m.id + ' → ' + id); });
 t('every champion holds a position on at least one motion', () => { const none = A.CH.filter(c => !A.MOTIONS.some(m => m.st[c.id])).map(c => c.id); eq(none.join(','), ''); });
 
