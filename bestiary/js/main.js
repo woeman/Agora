@@ -2,6 +2,7 @@
 // AGORA · BESTIARY — the session: mode picker, shop, bench, floor, rounds and the rival's armies.
 // Rules of the fight live in sim.js; drawing lives in board.js.
 // =====================================================================
+import {bonds,bondButton,bondDetail} from './synergies.js';
 import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, playable, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
@@ -149,10 +150,7 @@ function sbDraw() {
   $('#cnt').textContent = S.sb.A.length + ' v ' + S.sb.B.length; $('#bFight').disabled = !plan;
   document.querySelectorAll('#sbTabs [data-side]').forEach(b => { const on = b.dataset.side === S.side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#bClear').textContent = 'Clear ' + (S.side === 'A' ? 'yours' : 'theirs');
-  const n = traitCounts(S.sb.A.map(b => b.u).filter(u => !byId[u.cid].philo));
-  const keys = Object.keys(n).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]);
-  $('#syn').innerHTML = keys.length ? keys.map(k => { const T = TRAITS[k], t = tierOf(k, n[k]); return `<button type="button" class="sy ${t ? 'on' : ''}" data-k="${k}" style="--c:${T.col}" title="${esc(T.txt.join(' · '))}"><b>${n[k]}</b>${esc(T.name)}<small>${T.th.join(' · ')}</small></button>`; }).join('') : '<span class="empty">Your side’s synergies show here.</span>';
-  $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
+  drawBonds(S.sb.A.map(b=>b.u).filter(u=>!byId[u.cid].philo));
   // the selection's bar sits in a fixed spot at the board's lower right corner, away from the champion, instead of joining the
   // column, so picking a champion never pushes the page about (Will, Dec 13)
   const sb = $('#selbar'); if (sb.parentNode !== document.body) document.body.appendChild(sb); sb.hidden = !sel || !plan; sb.classList.add('float'); // out of the dock: on a wide screen the dock is shifted with a transform, which would carry a fixed bar off-screen
@@ -523,10 +521,7 @@ function draw() {
   }).join('');
   $('#cards').querySelectorAll('.card[data-i]').forEach(b => { b.onclick = () => buy(+b.dataset.i); b.oncontextmenu = e => { e.preventDefault(); folio(S.shop[+b.dataset.i]); }; });
   // synergies
-  const n = traitCounts(S.board.map(b => b.u));
-  const keys = Object.keys(n).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]);
-  $('#syn').innerHTML = keys.length ? keys.map(k => { const T = TRAITS[k], t = tierOf(k, n[k]); return `<button type="button" class="sy ${t ? 'on' : ''}" data-k="${k}" style="--c:${T.col}" title="${esc(T.txt.join(' · '))}"><b>${n[k]}</b>${esc(T.name)}<small>${T.th.join(' · ')}</small></button>`; }).join('') : '<span class="empty">Synergies show here as you place creatures.</span>';
-  $('#syn').querySelectorAll('.sy').forEach(b => b.onclick = () => trait(b.dataset.k));
+  drawBonds(S.board.map(b=>b.u));
   // selection
   const sel = S.sel && S.sel.u;
   // the selection's bar sits in a fixed spot at the board's lower right corner, away from the champion, instead of joining the
@@ -596,10 +591,20 @@ function codex() {
   $('#cxBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => folio(b.dataset.c));
   $('#codex').classList.add('show'); cue('book');
 }
-function trait(k) {
-  const T = TRAITS[k], n = traitCounts(S.board.map(b => b.u))[k] || 0, t = tierOf(k, n);
-  const who = poolOf(S.mode).filter(c => hasTrait(c, k)).map(c => c.name).join(', ');
-  toast(`${T.name} ${n}: ${T.txt.map((x, i) => (i + 1 === t ? '▶ ' : '') + T.th[i] + ': ' + x).join(' · ')}. In this region: ${who}.`, 6000);
+function drawBonds(boardUnits) {
+  const strip = $('#syn');
+  strip.innerHTML = bonds(boardUnits).map(bondButton).join('') ||
+    '<span class="empty">Field creatures to see your synergies.</span>';
+  strip.onclick = e => {
+    const button=e.target.closest('[data-bond]');
+    if(!button)return;
+    const sandbox=S.proto==='sandbox';
+    $('#fBody').innerHTML=bondDetail(button.dataset.bond,boardUnits,
+      sandbox?[]:S.bench,sandbox?[]:S.shop,poolOf(S.mode));
+    $('#folio').classList.add('show');
+    $('#folio .box').scrollTop=0;
+    $('#folio [data-close]').focus({preventScroll:true});
+  };
 }
 
 // ------------------------------------------------------------------ small things

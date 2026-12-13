@@ -1,0 +1,86 @@
+// Run with Node and Google Chrome. Uses a disposable browser profile and
+// an isolated local origin, never a player's live site or saved match.
+import {createServer} from 'node:http';
+import {readFile, mkdtemp, rm} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {tmpdir} from 'node:os';
+import {join,extname} from 'node:path';
+import assert from 'node:assert/strict';
+
+async function exercise(){
+  const result=document.querySelector('pre'), frame=document.querySelector('iframe');
+  const log=[];
+  function check(condition,message){if(!condition)throw Error(message)}
+  try {
+    const R=await import('/bestiary/modes/js/agora/rules.js');
+    const g=R.newGame({seed:41,quick:true,region:'mideast',layers:[]});
+    const me=R.you(g);
+    me.board=['girtablilu','lamassu','ifrit'].map((cid,i)=>({cid,star:1,uid:g.uid++,c:i+2,r:4,items:[]}));
+    localStorage.setItem('agora-court-rigs-v1',R.snapshot(g));
+    localStorage.setItem('agora-calm','1');
+    localStorage.setItem('agora-bestiary-music-v1','off');
+    const loaded=new Promise(resolve=>frame.onload=resolve);
+    frame.src='/bestiary/modes/agora.html?mode=resume&flat=1&tut=0';
+    await loaded;
+    const d=frame.contentDocument;
+    await d.fonts.ready;
+    const find=s=>d.querySelector(s), rect=s=>find(s).getBoundingClientRect();
+    function fits(s){
+      const el=find(s);
+      check(el && el.offsetHeight && el.scrollWidth<=el.clientWidth+1,s+' clipped or missing');
+    }
+    for(const [w,h] of [[320,568],[375,667],[390,844],[430,932],[844,390],[768,1024],[1280,800]]){
+      frame.width=w; frame.height=h;
+      // Force layout and allow the game to recalculate its square size.
+      void frame.offsetWidth;
+      frame.contentWindow.dispatchEvent(new Event('resize'));
+      check(d.documentElement.scrollWidth<=w+1,'page wider than '+w);
+      if(w<=960){
+        check(rect('[data-bonds]').height>=44,'Traits target at '+w);
+        find('[data-bonds]').click();
+      }
+      const scope=w<=960?'#box ':'#traits ';
+      const cell=scope+'[data-bond="mesopotamia"]';
+      fits(cell);
+      check(rect(cell+' .sigil').width>=34 && rect(cell).height>=44,'small emblem at '+w);
+      check(parseFloat(frame.contentWindow.getComputedStyle(find(cell+' span')).fontSize)>=14,'small name at '+w);
+      find(cell).click();
+      fits('#box');fits('.bond-detail');
+      check(rect('.bond-detail .sigil').width>=48 && !!find('.thresholds [aria-current]'),'missing details at '+w);
+      find('[data-list]').click();find('[data-done]').click();
+      check(!find('.modal.show'),'return failed');
+      if(w<=960 && h>=740)check(rect('#traits .bond').height>=44,'hidden strip at '+w);
+      check(rect('#bench').bottom<=rect('#tools').top+1 || rect('#bench').right<=rect('#tools').left+1,'overlap at '+w);
+      log.push(w+'x'+h);
+    }
+    result.textContent='PASS '+log.join(' ');
+  }catch(err){result.textContent='FAIL '+log.join(' ')+' '+err.message+' '+err.stack}
+}
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};
+const server=createServer(async(req,res)=>{
+  try{
+    const path=new URL(req.url,'http://localhost').pathname;
+    if(path==='/'){
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end('<!doctype html><pre>Waiting</pre><iframe width="390" height="844"></iframe><script>('+exercise.toString()+')()</script>');
+    }
+    if(!/^\/(bestiary|fonts|art|icons)\//.test(path) || !types[extname(path)])throw Error();
+    res.setHeader('Content-Type',types[extname(path)]);
+    res.end(await readFile(new URL('..'+path,import.meta.url)));
+  }catch{res.writeHead(404).end()}
+});
+const profile=await mkdtemp(join(tmpdir(),'agora-browser-'));
+try{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const {stdout}=await promisify(execFile)(process.env.CHROME_BIN||'google-chrome',[
+    '--headless','--disable-gpu','--disable-background-networking','--user-data-dir='+profile,
+    '--disable-dev-shm-usage','--virtual-time-budget=12000','--dump-dom','http://127.0.0.1:'+server.address().port
+  ],{timeout:45000,maxBuffer:2000000});
+  const result=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
+  console.log('Court layout:',result);
+  assert.match(result||'',/^PASS /);
+}finally{
+  server.close();
+  await rm(profile,{recursive:true,force:true,maxRetries:3});
+}

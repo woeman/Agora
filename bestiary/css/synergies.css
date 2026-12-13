@@ -1,0 +1,71 @@
+/* Shared court, collection and sandbox emblems. The colour is a rim,
+   with high-contrast linework even for dark traits and inactive tiers. */
+.sigil{box-sizing:border-box;display:block;flex:none;width:36px;height:36px;padding:5px;
+  color:#fff4cf;background:radial-gradient(ellipse at 45% 30%,#27485d,#071724 83%);
+  border:2px solid var(--hue);border-radius:50%;box-shadow:0 1px 3px #0009,inset 0 0 0 1px #040d16}
+.bond{display:flex;gap:8px;align-items:center;flex:none;min-height:50px;padding:5px 8px;
+  color:#f7f6ef;font:600 15px/1.24 system-ui,sans-serif;text-align:left;letter-spacing:0;
+  border:1px solid #496376;border-radius:6px;background:#0c1e2f;cursor:pointer;scroll-snap-align:start}
+.bond.lit{background:linear-gradient(115deg,#244d51,#0a2734);border-color:#70bbad}
+.bond:hover,.bond:focus-visible{border-color:#ffdb93;background:#294454}
+.bond span{overflow-wrap:break-word}
+.bond strong,.bond-detail b{font-variant-numeric:tabular-nums;color:#ffe3a2}
+.bond strong{margin-left:auto;font-size:14px}
+#traits .bond small,.bond small{display:block;float:none;margin-top:2px;font:500 12px/1.25 system-ui,sans-serif;color:#c0d4e5}
+#traits .bond.lit small,.bond.lit small{color:#9bf8d6}
+#traits .bond{width:100%;font-size:14px;gap:6px;padding-inline:5px}
+#traits .bond strong{font-size:13px}
+.bond-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.bond-head,.bond-detail header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bond-detail .sigil{width:56px;height:56px;padding:9px}
+.bond-detail,.bond-detail p,.bond-tip{font:15px/1.5 system-ui,sans-serif;color:#edf5fc;text-align:left;overflow-wrap:anywhere}
+.bond-detail p{margin:10px 0}.bond-detail .bond-rule,.bond-tip{font-size:14px;color:#c9dce7}
+.bond-detail header small{color:#c2dbe7}
+#box .bond-detail h2,.bond-detail header h2{margin:0;text-align:left}
+.thresholds{padding:0;margin:14px 0;list-style:none;text-align:left}
+.thresholds li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:6px;padding:9px 6px;border-top:1px solid #dcb57842;font:15px/1.42 system-ui,sans-serif}
+.thresholds li[aria-current]{background:#14463f;border-radius:5px;color:#f3fff4}
+.thresholds b{color:#ffde97;text-align:center}
+.thresholds strong{color:#ffde97;font-weight:600}
+.thresholds li[aria-current] strong{color:#a8ffd9}
+.bond-back{position:sticky;top:-1px;z-index:1;display:flex;gap:6px;justify-content:flex-end;background:#0c2032;padding:4px 0;margin-bottom:10px}
+.bond-back .btn{min-height:44px;padding:7px 12px}
+#syn,.bond-rail{scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+#syn .bond{min-height:48px}
+#gBonds summary{display:flex;align-items:center;gap:10px;font:600 15px system-ui,sans-serif}
+#gBonds summary small{display:block;color:#bdd2df;font:13px system-ui,sans-serif}
+#gBonds summary:after{content:"+";margin-left:auto;font-size:20px}
+#gBonds [open] summary:after{content:"−"}
+#gBonds summary::-webkit-details-marker{display:none}
+.bond-tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.bond-tags button{display:flex;align-items:center;gap:6px;padding:3px 7px;min-height:44px;background:#092035;border:1px solid #527285;border-radius:6px;color:#fff1d5;font:600 14px system-ui,sans-serif}
+.bond-tags .sigil{width:32px;height:32px;padding:4px}
+#folio .bond-detail header{padding-right:62px}
+body.court .modal:has(.bond-detail,.bond-list){padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));grid-template-rows:minmax(0,1fr)}
+#box:has(.bond-detail,.bond-list){max-height:100%;padding:0 14px 14px;overscroll-behavior:contain}
+#traits [data-route],.bond-list [data-route]{min-height:44px;color:#ffe3a2;font-size:14px}
+@media(max-width:960px){
+  #game #tools [data-bonds]{font-size:13px;color:#ffe4a6;border-color:#bc9c62;min-height:44px}
+  #game #tools .btn{min-height:44px}
+  #game:not(.lesson) .court-stage{min-height:min-content}
+}
+@media(max-width:960px) and (min-height:740px){
+  #game:not(.lesson,.choosing):has(#traits .bond) .court-stage{
+    grid-template-areas:"floor floor" "bonds bonds" "bench bench" "items tools";
+    grid-template-rows:minmax(222px,1fr) auto auto auto}
+  #game:not(.lesson,.choosing) #traits:has(.bond){grid-area:bonds;display:flex;flex-wrap:nowrap;gap:5px;
+    overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;overscroll-behavior-x:contain;
+    padding:0;background:none;box-shadow:none;border:0;scrollbar-width:none}
+  #game #traits:before{display:none}
+  #game #traits .bond,#game #traits [data-route]{width:auto;white-space:nowrap;padding:4px 9px}
+}
+@media(max-width:600px) and (min-height:740px){
+  #game:not(.lesson,.choosing):has(#traits .bond) .court-stage{
+    grid-template-areas:"floor" "bonds" "bench" "items" "tools";
+    grid-template-rows:minmax(221px,1fr) auto auto auto auto}
+}
+@media(min-width:961px) and (max-width:1280px){
+  #traits .bond{display:grid;grid-template-columns:36px minmax(0,1fr);gap:1px 7px}
+  #traits .bond .sigil{grid-row:span 2}
+  #traits .bond strong{margin-left:0}
+}

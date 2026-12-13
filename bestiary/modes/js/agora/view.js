@@ -5,7 +5,7 @@
 // =====================================================================
 import * as R from './rules.js';
 import * as L from './layers.js';
-import {byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
+import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
@@ -14,6 +14,7 @@ import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
+import {bonds, bondButton, bondDetail, emblem} from '../../../js/synergies.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
@@ -189,7 +190,7 @@ function guide() {
     floor: {el: '#floor', wait: () => me().board.length >= 1, skipIf: () => me().board.length >= 1},
     more: {el: () => document.querySelector('#bench .u') ? '#bench' : '#floor', wait: () => !me().bench.length || R.places(me()) >= me().lvl, skipIf: () => !me().bench.length || R.places(me()) >= me().lvl},
     bar: {el: '#shopbar'},
-    traits: {el: '#traits'},
+    traits: {el: () => $('traits').getClientRects().length ? $('traits') : $('tools').querySelector('[data-bonds]')},
     fight: {el: () => document.querySelector('[data-a="fight"]'), wait: () => busy || G.round > 1, delay: 0},
   };
   const steps = FIRST_STEPS.map(s => ({...s, ...at[s.id], el: typeof at[s.id].el === 'function' ? at[s.id].el : at[s.id].el}));
@@ -568,6 +569,10 @@ function inspectOffer(index) {
 }
 
 // ------------------------------------------------------------------ what is selected
+function traitTags(d) {
+  return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>
+    '<button type="button" data-bond="'+k+'" aria-haspopup="dialog">'+emblem(k)+TRAITS[k].name+'</button>').join('')+'</div>';
+}
 function drawSel() {
   const box = $('sel'), me = R.you(G);
   if (!sel || sel.type !== 'unit') { box.hidden = true; return; }
@@ -576,16 +581,19 @@ function drawSel() {
   const relics = G.on.mythic ? me.relics : [];
   box.hidden = false;
   box.innerHTML = `<button class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button><h3>${esc(d.name)} ${stars(u.star)}</h3>
-    <div class="meta">Cost ${d.cost} · ${esc(REALMS[d.realm].name)} · ${esc(d.kinds.map(k => KINDS[k].name).join(', '))}${ROLES[d.role] ? ' · ' + esc(ROLES[d.role].name) : ''} · range ${d.range}</div>
+    <div class="meta">Cost ${d.cost} · range ${d.range}</div>${traitTags(d)}
     <div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>
     ${ability(s)}${u.items.map(itemLine).join('')}
     ${attributes(s,null,me.board.includes(u),box.dataset.uid===String(u.uid) && box.querySelector('details')?.open)}
         <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
     ${me.board.includes(u) ? `<button class="btn" data-a="bench">To the bench</button>` : `<span class="fine" style="margin:0">Tap a blue square to place it.</span>`}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div>`;
+  if(box.dataset.uid!==String(u.uid))box.scrollTop=0;
   box.dataset.uid=String(u.uid);
 }
 $('sel').onclick = e => {
+  const bond=e.target.closest('[data-bond]');
+  if(bond && !busy)return teamSheet(bond.dataset.bond);
   const b = e.target.closest('[data-a]'); if (!b || busy || !sel) return; const a = b.dataset.a;
   if (a === 'dismiss') sel = null;
   if (a === 'sell') { const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === sel.uid); const v = R.sellValue(G, u); change(() => R.sell(G, sel.uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
@@ -596,18 +604,31 @@ $('sel').onclick = e => {
 
 // ------------------------------------------------------------------ synergies, routes
 function drawTraits() {
-  const me = R.you(G), n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
-  const list = Object.keys(n).map(k => ({k, n: n[k], t: tierOf(k, n[k]), T: TRAITS[k]})).filter(x => x.T).sort((a, b) => b.t - a.t || b.n - a.n);
-  let h = list.map(x => `<span class="tr2 ${x.t ? 'on' : ''}" style="--c:${x.T.col}" data-k="${x.k}">${esc(x.T.name)} <small>${x.n}/${x.T.th.find(v => v > x.n) || x.T.th[x.T.th.length - 1]}</small></span>`).join('');
+  const p = R.you(G);
+  let h = bonds(p.board).map(bondButton).join('');
   if (G.on.caravans) {
-    const held = L.routesHeld(me.board);
-    h += held.length ? held.map(r => `<span class="tr2 on" style="--c:#e2b766" data-route="${r.id}">🐪 ${esc(r.name)}</span>`).join('') : `<span class="tr2" style="--c:#a99f90" data-route="">🐪 No trade route</span>`;
+    const held = L.routesHeld(p.board);
+    h += held.length ? held.map(r => `<button class="tr2 on" style="--c:#e2b766" data-route="${r.id}">🐪 ${esc(r.name)}</button>`).join('') :
+      '<button class="tr2" style="--c:#a99f90" data-route="">🐪 No trade route</button>';
   }
   $('traits').innerHTML = h || '<span class="fine" style="margin:0">Field creatures to see their synergies.</span>';
 }
+function teamSheet(key=null) {
+  const p=R.you(G);
+  const back='<div class="bond-back">'+(key?'<button class="btn" data-list>All traits</button>':'')+
+    '<button class="btn pri" data-done>Close</button></div>';
+  const list = $('traits').innerHTML;
+  modal(back+(key ? bondDetail(key,p.board,p.bench,p.shop,[...R.regionPool(G.region),...R.regionDragons(G.region)]) :
+    '<h2>Team synergies</h2><p class="bond-tip">Tap an emblem to see the bonuses and which creatures count.</p><div class="bond-list">'+list+'</div>'),false);
+  $('box').onclick = e => {
+    if(e.target.closest('[data-done]'))return close();
+    if(e.target.closest('[data-list]'))return teamSheet();
+    $('traits').onclick(e);
+  };
+}
 $('traits').onclick = e => {
-  const b = e.target.closest('[data-k]'), r = e.target.closest('[data-route]');
-  if (b) { const T = TRAITS[b.dataset.k]; toast(`${T.name} (${T.th.join(' / ')}): ${(T.txt || []).join(' · ')}`, 5500); }
+  const b = e.target.closest('[data-bond]'), r = e.target.closest('[data-route]');
+  if (b) return teamSheet(b.dataset.bond);
   if (r) { const regionRoutes = L.ROUTES.filter(x => REALMS[x.a].region === G.region || REALMS[x.b].region === G.region); toast(`Trade routes pay ${L.ROUTE_GOLD} gold a round each. Field two of each realm: ${regionRoutes.map(x => `${x.name} (${L.realmName(x.a)} and ${L.realmName(x.b)})`).join('; ')}.`, 7000); }
 };
 function drawLog() { $('log').innerHTML = G.log.slice().reverse().map(l => `<p><b>${l.r}</b>${esc(l.s)}</p>`).join(''); }
@@ -955,7 +976,7 @@ function planning() {
   const tools = $('tools');
   tools.innerHTML = '<button class="btn" data-fill>Fill</button><button class="btn" data-undo ' +
     (previous.length ? '' : 'disabled') + '>Undo</button>' + (G.report ? '<button class="btn" data-report><span class="outcome">' + G.report.result + ' ·&nbsp;</span>Recap</button>' : '') +
-    '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds>Traits</button>';
+    '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds aria-haspopup="dialog">Traits</button>';
   if (G.setup.lesson) {
     const ready = lessonReady();
     const reverse = ready && p.board.some(u => u.cid === 'ifrit' && u.r === HALF);
@@ -989,12 +1010,13 @@ $('tools').onclick = e => {
   if (b.hasAttribute('data-fill')) { change(() => R.autoPlace(G)); sel = null; render(); }
   if (b.hasAttribute('data-report')) recap();
   if (b.hasAttribute('data-switch')) arrangeLesson(R.you(G).board.some(u => u.cid === 'ifrit' && u.r !== HALF));
-  if (b.hasAttribute('data-scout') || b.hasAttribute('data-bonds')) {
-    const lobby = b.hasAttribute('data-scout'), id = lobby ? 'lobby' : 'traits';
-    modal('<h2>' + (lobby ? 'Standings' : 'Team traits') + '</h2><div class="' + id + ' overview">' +
+  if (b.hasAttribute('data-bonds')) return teamSheet();
+  if (b.hasAttribute('data-scout')) {
+    const id = 'lobby';
+    modal('<h2>Standings</h2><div class="lobby overview">' +
       $(id).innerHTML + '</div><button class="btn pri" data-return>Back</button>', false);
     $('box').onclick = ev => {
-      const target = ev.target.closest('[data-pid],[data-route],[data-k]');
+      const target = ev.target.closest('[data-pid]');
       if (target) $(id).onclick({target});
       else if (ev.target.closest('[data-return]')) close();
     };

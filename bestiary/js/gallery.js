@@ -1,4 +1,5 @@
 import {CREATURES,REALMS,TRAITS,traitsOf,vellumLink} from './data.js';
+import {emblem} from './synergies.js';
 import {RIGGED} from './roster.js';
 import {previewFormation} from './sim.js';
 import {ability,attributes} from './attributes.js';
@@ -50,9 +51,10 @@ function info(d){
     link.target='_blank';link.rel='noopener';link.textContent='Read the myth ↗';$('gMyth').append(link);
   }
   stats();
-  $('gBonds').innerHTML=traitsOf(d).map(k=>TRAITS[k]).filter(Boolean).map(b=>
-    `<details><summary>${b.name} · ${b.th.join(' / ')}</summary>${b.th.map((n,i)=>'<p><b>'+n+'</b> · '+b.txt[i]+'</p>').join('')}</details>`
-  ).join('');
+  $('gBonds').innerHTML=traitsOf(d).filter(k=>TRAITS[k]).map(k=>{
+    const b=TRAITS[k];
+    return `<details><summary>${emblem(k)}<span>${b.name}<small>${b.th.join(' / ')}</small></span></summary>${b.th.map((n,i)=>'<p><b>'+n+'</b> · '+b.txt[i]+'</p>').join('')}</details>`;
+  }).join('');
 }
 function reveal(button){
   const pane=$('gList'), a=pane.getBoundingClientRect(), b=button.getBoundingClientRect();
