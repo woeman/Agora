@@ -149,16 +149,22 @@ function damage(B, src, tgt, amt, how) {
   if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
   tgt.hp -= n; if (src) src.dealt = (src.dealt || 0) + n; tgt.taken = (tgt.taken || 0) + n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
   if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * tgt.manaMul);
-  if (tgt.hp <= 0) kill(B, tgt);
+  if (src) {
+    const stat=how==='atk'?'basicDamage':how==='ab'?'powerDamage':'otherDamage';
+    src[stat]=(src[stat]||0)+n;
+  }
+  if (tgt.hp <= 0) kill(B, tgt, src);
   if (src && src.leech && src.alive && src !== tgt) heal(B, src, n * src.leech);
   if (src && src.trap && how === 'ab' && tgt.alive) stun(B, tgt, src.trap);
   return n;
 }
 function heal(B, u, n, src = u) { if (!u.alive) return; const h = Math.min(u.maxhp - u.hp, Math.round(n * (B.side[u.side].healMul || 1))); if (h > 0) { u.hp += h; src.healed = (src.healed || 0) + h; emit(B, {t: 'heal', u: u.uid, n: h}); } } // healed: health this unit restored, to itself or others
-function kill(B, u) {
+function kill(B, u, src) {
   const S = B.side[u.side];
   if (u.revive && !u.revived) { u.revived = true; u.hp = Math.round(u.maxhp * u.revive); u.poison = []; emit(B, {t: 'rise', u: u.uid}); return; }
   if (S.weigh && (S.weighed || 0) < S.weigh) { S.weighed = (S.weighed || 0) + 1; u.hp = Math.round(u.maxhp * .4); u.poison = []; emit(B, {t: 'rise', u: u.uid, weigh: true}); return; }
+  u.fellAt=B.t;
+  if (src && src.side!==u.side) src.finishes=(src.finishes||0)+1;
   u.alive = false; u.hp = 0; emit(B, {t: 'die', u: u.uid});
 }
 const stun = (B, u, s) => { s *= B.stunMul || 1; if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
@@ -166,6 +172,7 @@ const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); 
 
 function cast(B, u, t) {
   const a = u.d.ab, P = (a.p || 0) * STAR.ab[u.star], E = foes(B, u), A = friends(B, u);
+  u.casts=(u.casts||0)+1;
   emit(B, {t: 'cast', u: u.uid, name: a.name});
   B.stunMul = u.stunMul; const SH = B.side[u.side].healMul || 1; // Juggernauts' stuns and Mystics' shields
   const near = (x, r) => E.filter(v => cheb(v, x) <= r);
@@ -196,7 +203,7 @@ function cast(B, u, t) {
     case 'stampede': E.filter(v => v.c === t.c).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
     case 'roots': near(t, 1).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
     case 'storm': near(t, a.r).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
-    case 'devour': damage(B, u, t, P, 'ab'); if (t.alive && t.hp / t.maxhp < a.exec) { emit(B, {t: 'devour', u: t.uid}); t.hp = 0; kill(B, t); heal(B, u, u.maxhp * .15); } break;
+    case 'devour': damage(B, u, t, P, 'ab'); if (t.alive && t.hp / t.maxhp < a.exec) { emit(B, {t: 'devour', u: t.uid}); t.hp = 0; kill(B, t, u); heal(B, u, u.maxhp * .15); } break;
     case 'blind': E.forEach(v => { damage(B, u, v, P, 'ab'); v.miss = a.miss; v.missT = a.dur; }); break;
     case 'web': { const two = [t, ...E.filter(v => v !== t).sort((x, y) => cheb(x, t) - cheb(y, t)).slice(0, 1)]; two.forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break; }
     case 'cloud': near(t, a.r).forEach(v => poison(v, P, a.dur, u)); emit(B, {t: 'cloud', u: t.uid}); break;

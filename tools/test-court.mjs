@@ -148,3 +148,17 @@ import {COMPONENTS, giveItem} from '../bestiary/js/items.js';
   }
   assert.deepEqual(R.snapshot(g),saved);
 }
+
+{
+  const g=R.newGame({region:'mideast',layers:[],seed:42}),p=R.you(g);
+  p.lvl=1;
+  p.board=[{cid:'ifrit',uid:1,c:2,r:4,star:1,items:[]}];
+  p.bench=[{cid:'girtablilu',uid:2,star:1,items:[]}];
+  const saved=R.snapshot(g);
+  for (let r=0;r<8;r++) for(let c=0;c<7;c++){
+    const ok=!R.placementAt(g,2,c,r).reason;
+    assert.equal(ok,r===4&&c===2);
+    assert.equal(R.place(R.restore(saved),2,c,r),ok);
+  }
+  assert.equal(R.snapshot(g),saved);
+}

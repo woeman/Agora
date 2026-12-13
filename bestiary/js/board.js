@@ -599,6 +599,10 @@ export class Board {
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
+      else if (e.t==='block' && f) {
+        if (!this.still) this.ringFx(f,'#91e5ff',.52);
+        this.num(f,'Shield','mi');
+      }
       else if (e.t === 'crit' && f) this.num(f, 'Critical', 'cast');
       else if ((e.t === 'sky') && f) this.boltFx(f.g.position.clone().setY(6), f.g.position.clone().setY(.6), 0xbfd4ff);
       else if (e.t === 'bolt' && a && b) this.boltFx(a.g.position.clone().setY(.7), b.g.position.clone().setY(.7), 0xe8f0ff);

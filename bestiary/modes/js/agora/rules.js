@@ -162,15 +162,23 @@ export function toggleLock(G) { you(G).lock = !you(G).lock; }
 
 // ------------------------------------------------------------------ your floor: rows HALF..ROWS-1
 export const places = p => placesOf(p.board);
-export function place(G, uid, c, r) {
-  const p = you(G); if (r < HALF || r >= ROWS || c < 0 || c >= COLS) return false;
-  const u = owned(p).find(x => x.uid === uid); if (!u) return false;
-  const there = p.board.find(x => x.c === c && x.r === r && x !== u);
+// Read the same placement constraints for the preview and the committed move.
+export function placementAt(G, uid, c, r) {
+  const p=you(G), u=owned(p).find(x=>x.uid===uid);
+  if (!u || !Number.isInteger(c) || !Number.isInteger(r) || r<HALF || r>=ROWS || c<0 || c>=COLS) return {reason:'Choose your half of the board.'};
+  const there=p.board.find(x=>x.c===c && x.r===r && x!==u);
   if (p.bench.includes(u)) {
-    const dragon = byId[u.cid].dragon, hasDragon = p.board.some(x => byId[x.cid].dragon && x !== there);
-    if (dragon && hasDragon) return false;
-    const after = places(p) + (dragon ? 2 : 1) - (there ? (byId[there.cid].dragon ? 2 : 1) : 0);
-    if (after > p.lvl) return false;
+    const dragon=byId[u.cid].dragon;
+    if (dragon && p.board.some(x=>byId[x.cid].dragon && x!==there)) return {reason:'Only one dragon can take the field.'};
+    const after=places(p)+(dragon?2:1)-(there?(byId[there.cid].dragon?2:1):0);
+    if (after>p.lvl) return {reason:'Needs '+after+' places. Swap or gain a level.'};
+  }
+  return {u,there};
+}
+export function place(G, uid, c, r) {
+  const p=you(G), {u,there,reason}=placementAt(G,uid,c,r);
+  if(reason) return false;
+  if(p.bench.includes(u)){
     p.bench.splice(p.bench.indexOf(u), 1); if (there) { p.board.splice(p.board.indexOf(there), 1); delete there.c; delete there.r; p.bench.push(there); }
     u.c = c; u.r = r; p.board.push(u); return true;
   }
