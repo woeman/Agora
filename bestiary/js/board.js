@@ -817,7 +817,7 @@ export class Board {
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.observe && !this.still) this.observe(T);
-    if (this.arena && !this.still) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
+    if (this.arena && !this.still) this.arena.update(T);
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
       const from = new THREE.Vector3(Math.sin(ang) * this.home.z * 1.15, 2.4, Math.cos(ang) * this.home.z * 1.15);

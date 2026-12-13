@@ -248,10 +248,9 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
       buffer.needsUpdate=true;
     }
     lights.slice(0,4).forEach((l,i)=>{
-      l.intensity=3.75+.45*Math.sin(t*8+i)+.22*Math.cos(13*t);
       for(let j=0;j<18;j++){
         const k=(t*(.45+.04*(j%6))+j*.618+i*.26)%1;
-        sparks.setXYZ(i*18+j,l.position.x+Math.sin(j*32+t*1.2)*(.065+k*.23),1.36+k*1.15,l.position.z+.13*Math.cos(j*25+t));
+        sparks.setXYZ(i*18+j,l.position.x+Math.sin(j*32+t*1.2)*(.065+k*.23),l.position.y+k*1.15,l.position.z+.13*Math.cos(j*25+t));
       }
     });
     sparks.needsUpdate=true;

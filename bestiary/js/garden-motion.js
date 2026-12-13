@@ -1,6 +1,7 @@
 // Painted garden at 1672 × 941. Work in the artist's coordinates and use the
 // same cover transform as the background, including the phone crop.
-import {eveningClouds} from './clouds.js';
+import {sunset} from './sunset-sky.js';
+import {waterSurface,poolEdge,riverEdge} from './sunset-water.js';
 const W=1672, H=941, pi=Math.PI, tau=2*pi;
 const {sin,cos,sqrt}=Math;
 
@@ -18,10 +19,10 @@ const pads=[
   [1474,822,18,16], [1374,807,15,14], [585,790,18,14], [631,781,15,14]
 ];
 
-function scenery(canvas, art, court) {
+function scenery(canvas, art, court, water) {
   const c=canvas.getContext('2d');
   if (!c) return;
-  const clouds=eveningClouds();
+  const weather=sunset(c,art);
   let seed=6089;
   const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
   const samples=Array.from({length:240},()=>[rand(),rand(),rand(),rand(),rand()]);
@@ -30,25 +31,7 @@ function scenery(canvas, art, court) {
   const m=mist.getContext('2d'), haze=m.createRadialGradient(40,40,0,40,40,40);
   haze.addColorStop(0,'#f5fffaab');haze.addColorStop(1,'#fff5df00');
   m.fillStyle=haze;m.fillRect(0,0,80,80);
-  const surface=new Path2D('M 661 753 L 817 705 L 1301 713 L 1303 737 L 1253 742 L 1253 769 L 1518 795 L 1506 855 L 1242 915 L 1241 941 L 638 941 L 480 800 Z');
-  const sky=c.createLinearGradient(412,0,1060,0);
-  sky.addColorStop(0,'#0000');sky.addColorStop(.23,'#000');
-  sky.addColorStop(.73,'#000');sky.addColorStop(1,'#0000');
-  function atmosphere(t) {
-    c.save();
-    // Soften the far ends of both cloud decks before they reach the palms.
-    const left=390, width=720;
-    for (let i=0;i<2;i++){
-      const drift=t*(i?3.4:5.2)%width;
-      c.globalAlpha=i?.23:.34;
-      for (let j=-1;j<1;j++)
-        c.drawImage(clouds,left+drift+width*j,i?201:32,width,i?155:205);
-    }
-    // This is the first pass, so feathering can only affect the clouds.
-    c.globalCompositeOperation='destination-in';
-    c.globalAlpha=1; c.fillStyle=sky; c.fillRect(0,0,W,H);
-    c.restore();
-  }
+  const surface=new Path2D(poolEdge), river=new Path2D(riverEdge);
   function ripple(x,y,r,opacity,phase) {
     c.globalAlpha=opacity;
     c.strokeStyle='#b8ffef';c.lineWidth=.95;c.beginPath();
@@ -58,7 +41,26 @@ function scenery(canvas, art, court) {
   function cascade(t,[sx,sy,ex,ey,width,reach],index){
     const h=ey-sy, large=h>80, spread=large?1:.55;
     const px=p=>sx-reach*sqrt(p)+(ex-sx+reach)*p;
-    const count=large?90:50;
+    const count=large?122:63;
+    // The curtain is made up of adjacent moving ribbons. Each ribbon
+    // follows the ballistic path from its lip, with highlights travelling
+    // along the length of the sheet and breaking up near the foot.
+    for(let i=0;i<width;i+=1.5) {
+      const u=i/width, off=i-width*.5;
+      const speed=(.91+.25*sin(i*.91))/sqrt(h/145);
+      const travel=t*speed+index*.63;
+      const opacity=sin(pi*u)**.6;
+      let x=px(0)+off,y=sy;
+      for(let k=1;k<=13;k++){
+        const f=k/13,p=f*f;
+        const wave=sin(16*(f-travel)+i*.64)+.49*cos(27*(f-travel)+3*i);
+        const next=px(p)+off*(1-.16*p)+spread*f*(wave+1.08*sin(5*f+t*2.3+i*.54));
+        c.globalAlpha=opacity*(.45+.14*wave);
+        c.strokeStyle=wave>.52?'#f1ffff':wave>-.23?'#a1d6df':wave>-.9?'#63a5b7':'#35677c';
+        c.lineWidth=1.78;c.beginPath();c.moveTo(x,y);c.lineTo(next,sy+h*p);c.stroke();
+        x=next;y=sy+h*p;
+      }
+    }
     c.lineCap='round';
     for(let i=0;i<count;i++){
       const [a,b,d,e,f]=samples[(i+index*19)%samples.length];
@@ -92,6 +94,15 @@ function scenery(canvas, art, court) {
     }
   }
   function pool(t) {
+    c.save();c.clip(river);
+    for(let i=0;i<114;i++){
+      const [a,b,d,e]=samples[i], x=289+369*a+4*sin(t+18*b);
+      c.strokeStyle=x>546?'#ffbb77':'#ceb1da';
+      c.globalAlpha=(.17+.21*e)*(.5+.5*cos(2*t+37*b+68*a));
+      c.fillStyle=c.strokeStyle;
+      c.fillRect(x,581+105*b+sin(2*t+d*73),d*11+1,.9);
+    }
+    c.restore();
     c.save();c.clip(surface);
     // Broken reflections follow the sunset, stonework and turquoise channels.
     for(const [a,b,d,e,f] of samples){
@@ -148,7 +159,8 @@ function scenery(canvas, art, court) {
   }
   return t=>{
     c.clearRect(0,0,W,H);
-    atmosphere(t);
+    const light=weather.sky(t);
+    water?.draw(t,light);
     pool(t);
     for(let i=0;i<falls.length;i++)cascade(t,falls[i],i);
     c.globalAlpha=1;
@@ -156,6 +168,7 @@ function scenery(canvas, art, court) {
       palm(t,1592,790,1.16);palm(t,1346,664,.82);
       palm(t,913,593,.49);
     }
+    weather.lighting(t,light);
   };
 }
 
@@ -165,10 +178,16 @@ async function animate(container) {
   try { await art.decode(); } catch { return; }
   const canvas=document.createElement('canvas');
   const court=document.body.classList.contains('court');
-  const paint=scenery(canvas,art,court);
+  // Only the entry screen takes a WebGL context. In a match the board
+  // already owns one, and the visible margins use the lighter canvas tide.
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let water=null;
+  if(!court&&!reduced.matches) {
+    try {water=waterSurface(art,container)} catch { /* retain the canvas tide */ }
+  }
+  const paint=scenery(canvas,art,court,water);
   if(!paint)return;
   const arena=document.getElementById('arena3d');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const frameMs=1000/(court?15:30);
   let frame=0, last=0, elapsed=0;
   function resize() {
@@ -178,8 +197,9 @@ async function animate(container) {
     const ratio=Math.min(devicePixelRatio||1,(court?1152:2000)/Math.max(width,height));
     canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
     const crop=parseFloat(getComputedStyle(container).getPropertyValue('--crop'))/100;
-    canvas.getContext('2d').setTransform(scale*ratio,0,0,scale*ratio,
-      (width-W*scale)*crop*ratio,(height-H*scale)*.5*ratio);
+    const x=(width-W*scale)*crop*ratio,y=(height-H*scale)*.5*ratio;
+    canvas.getContext('2d').setTransform(scale*ratio,0,0,scale*ratio,x,y);
+    water?.resize(canvas.width,canvas.height,scale*ratio,x,y);
     if (!canvas.hidden) paint(elapsed);
   }
   function tick(now){
@@ -192,6 +212,7 @@ async function animate(container) {
   function sync() {
     cancelAnimationFrame(frame);
     canvas.hidden=reduced.matches||document.hidden||!!arena?.classList.contains('on');
+    water?.show(!canvas.hidden);
     if(!canvas.hidden){last=performance.now();resize();frame=requestAnimationFrame(tick)}
   }
   container.append(canvas);
