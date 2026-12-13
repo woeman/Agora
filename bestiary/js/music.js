@@ -25,7 +25,9 @@ const el = new Audio(); el.preload = 'none'; el.volume = VOL;
 let list = ['title'], at = 0, home = null, once = false, on = localStorage.getItem(KEY) !== 'off', unlocked = false;
 
 const DROP = {};   // AI drop-ins (AI-GUIDE.md): songs merged into music/dropins/<region>/ join that region's playlist
-const src = name => DROP[name] || 'music/' + SONGS[name] + '.mp3';
+let BASE = ''; // a page in another folder (the modes prototype) points the songs back up a level
+export const musicBase = p => { BASE = p; };
+const src = name => DROP[name] || BASE + 'music/' + SONGS[name] + '.mp3';
 if (typeof window !== 'undefined' && window.DROPINS) window.DROPINS.ready.then(() => window.DROPINS.list('bestiary-music').forEach(it => {
   const name = 'drop-' + it.group + '-' + it.name;
   if (SONGS[name] || !BY_MODE[it.group]) return;

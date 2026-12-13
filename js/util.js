@@ -36,7 +36,9 @@ function darken(hex, k) { return mixc(hex, '#000000', k); }
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 // in the single-file build (tools/build-single.js) every file is embedded in __EMB; in the dev build this is the path itself
 const assetURL = p => (typeof __EMB !== 'undefined' && __EMB[p]) || p;
-const loadImg = src => new Promise(res => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(im); im.onerror = () => res(null); im.src = assetURL(src); });
+// on the branch preview host the images can arrive from another origin, which would taint the canvases that read them back
+const IMG_CORS = typeof location !== 'undefined' && /githack\.com$/.test(location.hostname);
+const loadImg = src => new Promise(res => { const im = new Image(); if (IMG_CORS) im.crossOrigin = 'anonymous'; im.decoding = 'async'; im.onload = () => res(im); im.onerror = () => res(null); im.src = assetURL(src); });
 const IMG = {};
 function img(key, src) { if (IMG[key]) return IMG[key]; const p = loadImg(src).then(im => (IMG[key] = im || null, im)); IMG[key] = null; IMG['p:' + key] = p; return null; }
 async function imgAsync(key, src) { if (IMG[key]) return IMG[key]; if (IMG['p:' + key]) return IMG['p:' + key]; const p = loadImg(src); IMG['p:' + key] = p; const im = await p; IMG[key] = im; return im; }
