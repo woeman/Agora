@@ -1,5 +1,6 @@
 // The front door runs without the debate engine, WebGL or model downloads.
 const el = id => document.getElementById(id);
+import {quietMotion} from './display.js';
 pfInstall();
 pfUpdates();
 pfVersion();
@@ -17,6 +18,9 @@ function syncPreferences() {
   el('audio').title = music ? 'Mute sound' : 'Enable sound';
   el('music').checked = music;
   el('speed').value = read('agora-modes-speed') || '1';
+  el('quality').value=read('agora-quality')||'auto';
+  el('calm').checked=quietMotion();
+  document.documentElement.classList.toggle('calm',quietMotion());
   el('sky').value=read('agora-garden-sky') || 'cycle';
   el('use3d').checked = read('agora-modes-flat') !== '1';
 }
@@ -27,6 +31,12 @@ el('audio').onclick = () => {
 };
 el('music').onchange = e => { write(soundKey, e.target.checked ? 'on' : 'off'); syncPreferences(); };
 el('speed').onchange = e => write('agora-modes-speed', e.target.value);
+el('calm').onchange=e=>{
+  write('agora-calm',e.target.checked?'1':'0');
+  syncPreferences();
+  window.dispatchEvent(new Event('motionchange'));
+};
+el('quality').onchange=e=>write('agora-quality',e.target.value);
 el('sky').onchange=e=>write('agora-garden-sky',e.target.value);
 el('use3d').onchange = e => write('agora-modes-flat', e.target.checked ? '0' : '1');
 

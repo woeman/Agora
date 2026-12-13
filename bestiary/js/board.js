@@ -30,7 +30,8 @@ const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahh
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const MODEL_SCALE = {lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
-import {prepareModel, skinClone} from './pose.js';
+import {graphics, reducedMotion} from './display.js';
+import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
@@ -137,7 +138,7 @@ function jewelTick(f, dt) {
 }
 // a few of ChatGPT's rigged moves don't suit the board, so those creatures play a calmer clip of their own in that slot (Dec 13 review):
 // Mušḫuššu's idle and taunt swing it round on the spot, Garuda's taunt flies off the floor, Falak's crawl smears its tail
-export const CLIP_SWAP = {mushussu: {idle: 'watch', taunt: 'salute'}, garuda: {taunt: 'salute'}, falak: {walk: null}};
+export {CLIP_SWAP} from './pose.js';
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
   const sw = CLIP_SWAP[f.cid]; if (sw) for (const k in sw) { const src = sw[k]; if (src && by[src]) { by[k] = by[src]; delete by[src]; } else if (!src) delete by[k]; }
@@ -254,13 +255,14 @@ function aim(f, T, dt, still) {
 export class Board {
   constructor(canvas, overlay, opts = {}) {
     this.cv = canvas; this.ov = overlay; this.base = opts.base || ''; // base: where models/ sits, for a page in another folder
-    this.R = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
-    this.R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    const quality=graphics();
+    this.R = new THREE.WebGLRenderer({canvas, antialias: !quality.lite, alpha: false, powerPreference: 'high-performance'});
+    this.R.setPixelRatio(quality.ratio);
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
-    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
+    this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor();
     // Embedded boards open directly into a region. Don't request the hall's
@@ -271,7 +273,7 @@ export class Board {
   light() {
     this.hemi = new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9); this.S.add(this.hemi);
     const k = this.sun = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
-    k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.normalBias = .018; k.shadow.bias = -.00048; this.S.add(k);
+    const {shadow}=graphics(); k.shadow.mapSize.set(shadow,shadow); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.normalBias = .018; k.shadow.bias = -.00048; this.S.add(k);
     const rim = new THREE.DirectionalLight(0x9ad7ff, 1.18); rim.position.set(5, 4, -8); this.S.add(rim);
     const fill = new THREE.DirectionalLight(0xfff2d8, .56);
     fill.position.set(2, 3, 6); this.S.add(fill);

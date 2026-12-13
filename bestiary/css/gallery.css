@@ -1,45 +1,68 @@
-/* AGORA · BESTIARY — the gallery page. Phone first: the turning creature on top, the list of every creature below;
-   on a wide screen the list sits to the left. Uses the colours and fonts of bestiary.css. */
-body.gallery{display:flex;flex-direction:column;height:100dvh}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-#gTop{flex:none;display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;background:linear-gradient(180deg,rgba(7,6,10,.98),rgba(7,6,10,.88));border-bottom:1px solid var(--line);z-index:5}
-.gBrand{flex:1;display:flex;flex-direction:column;line-height:1.05}
-.gBrand span{font:900 17px 'Cinzel',serif;color:var(--gold2)}.gBrand small{font:italic 500 13px 'Cormorant Garamond',serif;color:var(--dim)}
-.gFilter select{background:#120e16;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:600 12px 'Cinzel',serif;min-height:36px;max-width:46vw}
-
-#gMain{flex:1;display:flex;flex-direction:column;min-height:0}
-#gStage{position:relative;flex:none;height:58dvh;min-height:300px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--rc,#e2b766) 14%,transparent),transparent 65%)}
-#gGl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#gGl:active{cursor:grabbing}
-.gNav{position:absolute;top:38%;width:44px;height:56px;border:1px solid var(--line);border-radius:6px;background:rgba(7,6,10,.6);color:var(--gold2);font:700 26px 'Cinzel',serif;display:grid;place-items:center;z-index:2}
-.gNav:hover{background:rgba(226,183,102,.16)}.gNav.prev{left:8px}.gNav.next{right:8px}
-#gInfo{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 8px;background:linear-gradient(0deg,rgba(7,6,10,.94) 30%,rgba(7,6,10,0));pointer-events:none}
-#gInfo a{pointer-events:auto}
-.gHead{display:flex;align-items:center;gap:8px}
-#gName{margin:0;font:900 22px/1.1 'Cinzel',serif;color:var(--gold2);text-shadow:0 2px 8px #000}
-.gBadge{font:700 10px 'Cinzel',serif;letter-spacing:.06em;text-transform:uppercase;border-radius:10px;padding:2px 8px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
-.gBadge.model{color:#0b090d;background:var(--gold);border-color:var(--gold2)}.gBadge.wait{color:var(--gold2);border-color:var(--gold)}
-.gMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px}
-.gMeta i{font:600 11px 'Cinzel',serif;font-style:normal;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:3px;padding:1px 5px;background:rgba(7,6,10,.5)}
-.gMeta small{font:600 11px 'Cinzel',serif;color:var(--dim);margin-left:2px}
-.gCost{font:700 12px 'Cinzel',serif;color:var(--gold2);border:1px solid var(--cc,var(--c1));border-radius:10px;padding:1px 8px;background:#0b090d}
-.gCost.c1{--cc:var(--c1)}.gCost.c2{--cc:var(--c2)}.gCost.c3{--cc:var(--c3)}.gCost.c4{--cc:var(--c4)}.gCost.c5{--cc:var(--c5)}.gCost.dragon{--cc:#ff5a2a;color:#ffb08a}
-.gMyth{margin:5px 0 0;font:italic 15px/1.3 'Cormorant Garamond',serif;color:var(--ink);max-width:62ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.gHint{margin:3px 0 0;font:500 11px 'Cinzel',serif;color:var(--dim);opacity:.7}
-
-#gList{flex:1;overflow-y:auto;padding:4px 8px calc(12px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-.gGroup h2{position:sticky;top:0;z-index:1;margin:0;padding:8px 2px 5px;font:700 13px 'Cinzel',serif;color:var(--rc);background:linear-gradient(180deg,#07060a 70%,rgba(7,6,10,0))}
-.gGroup h2 small{font:italic 500 12px 'Cormorant Garamond',serif;color:var(--dim)}
-.gRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px;margin-bottom:6px}
-.gi{position:relative;display:flex;flex-direction:column;padding:0 0 3px;background:linear-gradient(180deg,#1a1520,#0e0b12);border:1px solid var(--cc,var(--c1));border-radius:4px;overflow:hidden;text-align:left}
-.gi.c1{--cc:var(--c1)}.gi.c2{--cc:var(--c2)}.gi.c3{--cc:var(--c3)}.gi.c4{--cc:var(--c4)}.gi.c5{--cc:var(--c5)}
-.gi .art{height:54px}.gi .gn{font:700 10px/1.1 'Cinzel',serif;padding:3px 4px 0;min-height:24px}
-.gi.on{outline:2px solid var(--gold2);outline-offset:1px;box-shadow:0 0 12px rgba(226,183,102,.4)}
-.gi .gm{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px var(--gold);display:none}
-.gi.hasModel .gm{display:block}
-
-@media (min-width:900px){
-  #gMain{flex-direction:row-reverse}
-  #gStage{flex:1;height:auto;border-bottom:0;border-left:1px solid var(--line)}
-  #gList{flex:none;width:340px}
-  #gName{font-size:30px}#gInfo{padding:30px 22px 14px}
+:root{color-scheme:dark;--line:#dbc18850;--dim:#bdd4df;--ink:#f6edd7;--gold2:#ffdf9f}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#071321;font:15px/1.48 system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit;accent-color:#ecc177;min-width:0}
+button,select{cursor:pointer}a{color:var(--gold2);text-underline-offset:3px}
+button,input,select{border:1px solid var(--line);border-radius:6px;background:#102535;padding:7px}
+:focus-visible{outline:2px solid #9ce9ea;outline-offset:2px}
+button:hover,select:hover{border-color:#ffdba2}
+[hidden]{display:none!important}
+#gTop{display:flex;align-items:center;justify-content:space-between;padding:calc(9px + env(safe-area-inset-top)) 16px 9px;background:linear-gradient(#193044,#0b1a29);border-bottom:1px solid var(--line);gap:5px}
+h1,h2{margin:0;font-family:Cinzel,Georgia,serif;color:var(--gold2)}
+h1{font-size:clamp(18px,2vw,26px);letter-spacing:.13em}
+#gTop .stone{text-decoration:none;min-width:110px}
+#gMain{display:grid;grid-template-columns:clamp(260px,22vw,370px) minmax(0,1fr) clamp(275px,24vw,410px);flex:1;min-height:0}
+body{height:100dvh;display:flex;flex-direction:column}
+.library,.exhibit{display:flex;flex-direction:column;min-height:0;min-width:0}
+.library,#gInfo{background:linear-gradient(140deg,#172f40,#081523 65%)}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px;font-size:14px}
+#search{grid-column:1/-1;background:#071522}
+#search::placeholder{color:#aac2cc}
+#gList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;overflow:auto;align-content:start;padding:3px 12px 14px;scrollbar-width:thin}
+#gList p{grid-column:1/-1}
+.gi{position:relative;min-width:0;background:#0a1b29;overflow:hidden;padding:0;color:#e4e4db;line-height:1.25;border-color:#637885;font-weight:600;font-size:13px}
+.gi .art{display:block;aspect-ratio:1.35}
+.gi .gn{display:block;padding:5px 0;white-space:nowrap}
+.gi .cost{position:absolute;z-index:2;right:3px;top:3px;display:grid;place-items:center;background:#091322e8;border-radius:50%;width:21px;height:21px;color:var(--tone);border:1px solid}
+.gi[aria-pressed=true]{background:#664123;color:#fff2cb;outline:2px solid #ffd68c;outline-offset:1px}
+.gi:hover{border-color:#ffdfa0;filter:brightness(1.1)}
+.exhibit{border-inline:1px solid var(--line);position:relative}
+#gStage{position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#385168,#061325 75%)}
+#gStage:before{content:'';position:absolute;inset:-16px;background:linear-gradient(#1720376e,#081526cf 78%),url(../art/babylon-dusk.jpg) center/cover;opacity:.64;filter:blur(6px)}
+#gGl,#poster{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#gGl{cursor:grab}#gGl:active{cursor:grabbing}
+#poster{mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent)}
+.legend,#status,.gNav{position:absolute;z-index:2}
+.legend{inset:12px 14px auto;display:flex;align-items:center;justify-content:space-between;color:#f9e6bd;font:600 13px system-ui,sans-serif;text-shadow:0 1px 4px #000}
+#reset,.gNav{background:#0c1d2ecd}
+#status{bottom:12px;left:50%;translate:-50% 0;background:#051524dd;text-align:center;padding:6px 12px;border-radius:8px;font-size:14px;width:max-content;max-width:92%}
+#status:empty{display:none}.gNav{top:50%;transform:translateY(-50%);width:40px;height:54px;border-radius:25px;font:30px/1 Georgia;color:var(--gold2)}
+#gPrev{left:8px}#gNext{right:8px}
+#clips{margin:0;border:0;border-top:1px solid var(--line);min-inline-size:0;padding:13px;display:grid;grid-template-columns:auto 1fr 84px;align-items:center;gap:7px;background:linear-gradient(#162e40,#091627);font-size:14px}
+#clips:disabled{opacity:.6}
+#play{min-width:84px}
+#scrub{margin:0;grid-column:1/3;width:100%;height:30px;cursor:pointer;padding:0}
+#stamp{font-size:11px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#gInfo{overflow:auto;padding:clamp(14px,1.65vw,26px);scrollbar-width:thin}
+#gInfo h2{font-size:clamp(22px,2.25vw,35px);overflow-wrap:anywhere}
+#gMeta{color:var(--gold2);font-size:13px;font-weight:600}
+#gMyth{font:italic 19px/1.45 Georgia,serif;color:#f4e2c6;margin:10px 0 18px}
+#gMyth a{display:block;font:600 13px system-ui,sans-serif;margin-top:7px}
+#gAbility{font-size:14px;color:#cfe5eb;border-block:1px solid var(--line)}
+#gAbility b,#gBonds b{color:var(--gold2)}
+.tier{display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:14px;margin-top:12px}
+#stars{display:flex;gap:4px}#stars button{font-size:12px;min-height:35px;padding:4px 7px}
+#stars [aria-pressed=true]{background:#754b27;color:#ffdf94;border-color:#edc984}
+#gBonds details{font-size:14px;color:var(--dim);border-bottom:1px solid var(--line)}
+#gBonds summary{padding:8px 0;cursor:pointer;color:#eee3cc}
+@media(max-width:960px){
+ body{height:auto;min-height:100dvh}
+ #gMain{display:flex;flex-direction:column}
+ .exhibit{order:-1;border:0}#gStage{flex:none;height:clamp(260px,43dvh,490px)}
+ .filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;font-size:13px;padding:8px;gap:4px}
+ #search{grid-column:auto}#gList{display:flex;padding:3px 9px 10px;scroll-snap-type:x proximity}
+ .gi{flex:0 0 104px;scroll-snap-align:center}
+ #gInfo{overflow:visible;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ #gTop{padding-inline:8px}#gTop .stone{min-width:auto;font-size:12px;padding:6px 9px}
+ #clips{padding:7px 10px;gap:3px 7px}
 }
+@media(max-width:380px){h1{letter-spacing:.02em}.filters select{padding-inline:2px}}

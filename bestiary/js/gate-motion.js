@@ -2,6 +2,7 @@
 // Both canals run towards the observer, from the bridges to the steps.
 import {burn} from './firelight.js';
 import {eveningClouds} from './clouds.js';
+import {quietMotion} from './display.js';
 import {cascades} from './cascades.js';
 const {sin,cos,PI}=Math, tau=PI*2;
 const W=1672,H=941;
@@ -130,12 +131,12 @@ if(host){
       id=requestAnimationFrame(tick);
     }
     function sync(){
-      cancelAnimationFrame(id);canvas.hidden=reduced.matches||document.hidden;
+      cancelAnimationFrame(id);canvas.hidden=quietMotion()||reduced.matches||document.hidden;
       if(canvas.hidden)return;
       paint??=scene(c);last=performance.now();resize();id=requestAnimationFrame(tick);
     }
     document.addEventListener('visibilitychange',sync);
-    reduced.addEventListener('change',sync);window.addEventListener('pageshow',sync);
+    reduced.addEventListener('change',sync);window.addEventListener('motionchange',sync);window.addEventListener('pageshow',sync);
     sync();new ResizeObserver(resize).observe(host);
   }
 }

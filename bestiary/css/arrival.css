@@ -72,3 +72,9 @@ dialog .stone{width:100%;margin-top:14px}
 }
 @media(prefers-reduced-motion:reduce){#embers{display:none}}
 @media(forced-colors:active){h1{color:CanvasText}.stone{border:1px solid ButtonText}}
+
+#settings{max-height:calc(100dvh - 32px);overflow:auto}
+#settings select{color:#ffefcf;background:#0d2535;border:1px solid #b69a65a6;border-radius:6px;padding:5px 7px}
+#settings label{gap:12px}#settings small{display:block;margin-top:6px}
+:root.calm #embers{display:none}
+@media(max-height:620px){#settings label{min-height:44px}#settings h2{margin:0 0 6px}}

@@ -3,37 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Agora · The Bestiary · Gallery</title>
+<title>Agora · The 3D Bestiary</title>
 <meta name="theme-color" content="#0b090d">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
-<link rel="stylesheet" href="css/bestiary.css">
+<link rel="stylesheet" href="css/stone.css">
+<link rel="stylesheet" href="css/portraits.css">
+<link rel="stylesheet" href="css/attributes.css">
 <link rel="stylesheet" href="css/gallery.css">
 <script type="importmap">{"imports": {"three": "./js/vendor/three.module.min.js", "three/addons/": "./js/vendor/addons/"}}</script>
 </head>
 <body class="gallery">
 <header id="gTop">
-  <a class="back" href="index.html" title="Back to the Bestiary">‹ Bestiary</a>
-  <div class="gBrand"><span>Gallery</span><small id="gCount">Every creature, turned in the light</small></div>
-  <label class="gFilter"><span class="sr">Realm</span><select id="gRealm" aria-label="Show realm"></select></label>
+  <a class="stone" href="../index.html">‹ Home</a>
+  <h1>Bestiary</h1>
+  <a class="stone sun" href="modes/agora.html?mode=prototype">Quick Play</a>
 </header>
-
 <main id="gMain">
-  <section id="gStage" aria-label="The creature, large">
-    <canvas id="gGl"></canvas>
-    <button type="button" id="gPrev" class="gNav prev" aria-label="Previous creature">‹</button>
-    <button type="button" id="gNext" class="gNav next" aria-label="Next creature">›</button>
-    <div id="gInfo">
-      <div class="gHead"><h1 id="gName"></h1><span id="gBadge" class="gBadge"></span></div>
-      <div id="gMeta" class="gMeta"></div>
-      <p id="gMyth" class="gMyth"></p>
-      <p class="gHint">Drag to turn · ‹ › or the arrow keys for the next</p>
+  <section class="library" aria-label="Collection">
+    <div class="filters">
+      <input id="search" type="search" aria-label="Search by name, trait or role" placeholder="Name or trait" autocomplete="off">
+      <select id="gRealm" aria-label="Homeland"></select>
+      <select id="price" aria-label="Shop cost"><option value="">Any cost</option></select>
     </div>
+    <nav id="gList" aria-label="Creatures"></nav>
   </section>
-  <nav id="gList" aria-label="All creatures"></nav>
+  <section class="exhibit" aria-label="Model viewer">
+    <div id="gStage">
+      <div id="poster" aria-hidden="true"></div>
+      <canvas id="gGl" aria-label="Drag to rotate the model"></canvas>
+      <div class="legend"><span id="gCount"></span><button type="button" id="reset">Reset view</button></div>
+      <div id="status" role="status"></div>
+      <button type="button" id="gPrev" class="gNav" aria-label="Previous creature">‹</button>
+      <button type="button" id="gNext" class="gNav" aria-label="Next creature">›</button>
+    </div>
+    <fieldset id="clips" disabled aria-label="Animation controls">
+      <button id="play" class="stone sun" type="button">Play</button>
+      <select id="take" aria-label="Animation"></select>
+      <select id="pace" aria-label="Playback speed">
+        <option value=".25">¼×</option><option value=".5">½×</option>
+        <option value="1" selected>1×</option><option value="1.5">1½×</option>
+      </select>
+      <input id="scrub" aria-label="Animation position" type="range" min="0" max="1000" step="1" value="0">
+      <output id="stamp" aria-live="off"></output>
+    </fieldset>
+  </section>
+  <article id="gInfo">
+    <div id="gMeta"></div>
+    <h2 id="gName" aria-live="polite"></h2>
+    <p id="gMyth"></p>
+    <div id="gAbility"></div>
+    <div class="tier"><span>Star level</span><div id="stars" role="group" aria-label="Star level"></div></div>
+    <div id="gStats"></div>
+    <div id="gBonds"></div>
+  </article>
 </main>
 <script type="module" src="js/gallery.js"></script>
 </body>

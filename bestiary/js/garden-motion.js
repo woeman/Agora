@@ -3,6 +3,7 @@
 import {sunset} from './sunset-sky.js';
 import {waterSurface,poolEdge,riverEdge} from './sunset-water.js';
 const W=1672, H=941, pi=Math.PI, tau=2*pi;
+import {quietMotion} from './display.js';
 import {cascades} from './cascades.js';
 const {sin,cos}=Math;
 
@@ -144,7 +145,7 @@ async function animate(container) {
   }
   function sync() {
     cancelAnimationFrame(frame);
-    canvas.hidden=reduced.matches||document.hidden||!!arena?.classList.contains('on');
+    canvas.hidden=quietMotion()||reduced.matches||document.hidden||!!arena?.classList.contains('on');
     water?.show(!canvas.hidden);
     if(!canvas.hidden){last=performance.now();resize();frame=requestAnimationFrame(tick)}
   }
@@ -152,7 +153,7 @@ async function animate(container) {
   new ResizeObserver(resize).observe(container);
   if(arena)new MutationObserver(sync).observe(arena,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',sync);
-  reduced.addEventListener('change',sync);
+  reduced.addEventListener('change',sync);window.addEventListener('motionchange',sync);
   window.addEventListener('pageshow',sync);
   sync();
 }

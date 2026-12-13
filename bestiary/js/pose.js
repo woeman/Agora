@@ -152,3 +152,6 @@ export function skinClone(src) {
   c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
   return c;
 }
+
+// Shared clip aliases for the court and the collection.
+export const CLIP_SWAP = {mushussu: {idle: 'watch', taunt: 'salute'}, garuda: {taunt: 'salute'}, falak: {walk: null}};

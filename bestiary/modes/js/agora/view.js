@@ -11,6 +11,7 @@ import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles} from './fight3d.js';
 import {attributes, ability} from '../../../js/attributes.js';
+import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
 import './tutorial.js';
@@ -533,7 +534,7 @@ function recruit(index, cid) {
   if (!promoted) return toast(byId[cid].name+' joins your bench.',1400);
   celebrate(promoted.uid,promoted.star);
   const tokenEl=document.querySelector('.u[data-uid="'+promoted.uid+'"]');
-  if (tokenEl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (tokenEl && !reducedMotion()) {
     tokenEl.animate?.([
       {transform:'scale(.94)'},{transform:'scale(1.09)',filter:'drop-shadow(0 0 9px #ffd77a)'},{transform:'scale(1)'}
     ],{duration:680,easing:'ease-out'});
