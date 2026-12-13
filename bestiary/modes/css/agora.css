@@ -63,11 +63,11 @@ h1{font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center;margin:4px 
   linear-gradient(180deg,rgba(255,77,94,.07) 0,rgba(255,77,94,.03) 50%,rgba(79,195,255,.04) 50%,rgba(79,195,255,.08) 100%),
   repeating-linear-gradient(90deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
   repeating-linear-gradient(180deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
-  radial-gradient(ellipse at 50% 50%,#2a2230,#120e16)}
+  rgba(14,11,18,.48);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .floor{transition:height .35s ease}
 .floor.shopping{background:linear-gradient(180deg,rgba(255,77,94,.12) 0 22px,transparent 22px),
   repeating-linear-gradient(90deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
-  radial-gradient(ellipse at 50% 60%,#232838,#120e16)}
+  rgba(12,10,18,.42);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .floor .hint{position:absolute;left:0;right:0;text-align:center;font:italic 600 16px 'Cormorant Garamond',serif;color:var(--gold2);pointer-events:none;padding:0 20px}
 .floor .mid{position:absolute;left:0;right:0;top:calc(var(--cs) * 4);height:2px;background:rgba(226,183,102,.4)}
 .floor .cell{position:absolute;width:var(--cs);height:var(--cs)}
@@ -207,3 +207,11 @@ h1{font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center;margin:4px 
 #setup .go .big{box-shadow:0 8px 30px rgba(0,0,0,.7),0 0 26px rgba(226,183,102,.45)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #setup .regions{flex-wrap:nowrap}#setup .regions button{flex:1 1 0;padding:6px 4px}
+#cnt3{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.6);font:900 clamp(44px,13vw,96px) 'Cinzel',serif;color:#f6dca0;opacity:0;pointer-events:none;
+  text-shadow:0 3px 0 #5a3410,0 0 30px rgba(255,180,80,.8),0 0 80px rgba(255,120,40,.5);letter-spacing:.06em}
+#cnt3.show{animation:cnt .9s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes cnt{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}25%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.08)}}
+#arena3d.bg #cnt3{display:none}
+#game{position:relative;z-index:1}
+#game .bench,#game .shopbar,#game .traits,#game .logbox,#game .sel{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#game .bench{background:rgba(10,8,14,.55)}
