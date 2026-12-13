@@ -430,7 +430,7 @@ export class Board {
         else if (f.cid === 'kraken' && f.acts?.cast) { playClip(f, 'cast'); lag = krakenCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'apep') { playClip(f, f.acts?.cast ? 'cast' : 'attack'); lag = apepCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
-        else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
+        else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
