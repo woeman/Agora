@@ -14,6 +14,7 @@ import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boar
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 import {painting} from '../modes/js/portraits.js';
+import {decorateRegionCards} from './region-motion.js';
 const ITEM_ART = a => '../art/items/' + a + '.jpg';
 // the picture of an item: one icon, or a full item's two components overlapping
 const itemIcon = id => { const a = itemArt(id); return `<span class="ii ${a.length > 1 ? 'full' : ''}">${a.map(x => `<img src="${ITEM_ART(x)}" alt="">`).join('')}</span>`; };
@@ -70,6 +71,7 @@ function picker() {
   $('#modes').innerHTML = MODES.map(m => `<button type="button" class="mode ${m.ready ? '' : 'soon'} ${m.art ? 'pic' : ''}" data-mode="${m.id}" style="--mc:${m.col}${m.art ? `;--mart:url('${new URL(m.art, location.href).href}')` : ''}" ${m.ready ? '' : 'disabled'}>
     <span class="mn">${esc(m.name)}</span><span class="ms">${esc(m.sub)}</span>
     <span class="mb">${m.ready ? (poolOf(m.id).length + ' creatures' + (best[m.id] ? ' · best: ' + PLACE(best[m.id]) : '')) : (m.wait || 'Coming next')}</span></button>`).join('');
+  decorateRegionCards();
   $('#modes').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { $('#picker').classList.remove('show'); start(b.dataset.mode); });
   $('#pTip').textContent = tipLine();
   $('#picker').classList.add('show'); playFor(null); board.setArena('hall');
