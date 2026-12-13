@@ -27,7 +27,7 @@ export const BASICS = [
     after: 'A card with a gold edge in the shop would complete a pair you already own.'},
   {icon: '🔗', title: 'Synergies',
     text: 'Creatures share realms, kinds and roles. Field enough of one and the whole group gets a bonus.',
-    list: [['👆', 'Tap a synergy', 'under the shop to read what it does and how many you need.']]},
+    list: [['👆', 'Tap a synergy', 'on the board or open Traits to see its bonuses and matching creatures.']]},
   {icon: '⛁', title: 'Gold',
     list: [['⛁', '5 gold', 'every round, win or lose.'], ['🏦', 'Interest:', '1 more for every 10 you save, up to 5.'], ['🔥', 'Streaks:', 'win or lose two or more in a row for extra gold.'], ['💰', 'Selling', 'gives you back what you paid.']]},
   {icon: '⚔', title: 'The rounds',

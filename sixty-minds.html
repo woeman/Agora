@@ -429,6 +429,18 @@ body.tab #top{padding-top:var(--sat);height:calc(58px + var(--sat))}
 body.rm #arenacard{transition:opacity .2s}
 body.gd-noinfo #info{display:none!important}
 @media(max-width:680px){#title .tmodes{gap:6px}#title .tmodes a{flex:1;font:600 14px system-ui;padding:11px 4px}#title .tfork .path{min-height:0}}
+/* School and role marks in the touch drawer and the live debate strip. */
+body.mob #traits .tr[data-k]{opacity:1;align-items:center;grid-template-columns:38px minmax(0,1fr);min-height:48px;gap:8px}
+body.mob #traits .tr[data-k] :is(img.emb,.ri){width:36px;height:36px;flex:none;font-size:20px}
+body.mob #traits .tr[data-k] .tn{color:#f3e9d6;font:600 15px/1.25 system-ui,sans-serif}
+body.mob #traits .tr.act[data-k] .tn{color:#ffdf90}
+body.mob #traits .tr[data-k] .tt{font:14px/1.4 system-ui,sans-serif;color:#e1dacc}
+body.mob.m-battle #traits,body.mob.land.m-battle #traits{max-width:calc(100vw - 16px - var(--sal) - var(--sar));overflow-x:auto;overflow-y:hidden;background:#0c0914ee}
+body.mob.m-battle #traits .tr[data-k]:not(.act){display:none}
+body.mob.m-battle #traits .tr.act[data-k]{flex:none;min-height:40px;gap:4px}
+body.mob.m-battle #traits .tr.act[data-k] .tn{font-size:0}
+body.mob.m-battle #traits .tr.act[data-k] .cnt{font:700 15px system-ui,sans-serif;color:#ffdf90}
+body.mob .card .tags :is(.emb,.ri){flex:none;width:22px;height:22px;font-size:14px}
 </style>
 <script type="importmap">{"imports": {"three": "./bestiary/js/vendor/three.module.min.js", "three/addons/": "./bestiary/js/vendor/addons/"}}</script>
 </head>

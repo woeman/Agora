@@ -6,6 +6,9 @@ import {createBattle} from '../bestiary/js/sim.js';
 import {runBattle, statsOf, traitCounts, tierOf, COLS, ROWS, HALF} from '../bestiary/js/sim.js';
 import {makePool, left, take, give, draw as drawCard, STAR_COPIES} from '../bestiary/js/pool.js';
 import {roundOf, damageFor, makeLobby, alive, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, wildArmy, boardOf, placeArmy, flip, START_HP} from '../bestiary/js/lobby.js';
+await import('./test-synergies.mjs');
+if(process.env.GITHUB_EVENT_NAME==='pull_request' && process.env.RUNNER_OS==='Linux')
+  await import('./test-phone.mjs');
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
 const ids = new Set();
 for (const c of CREATURES) {
