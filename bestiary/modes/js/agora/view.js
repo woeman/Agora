@@ -9,7 +9,7 @@ import {byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/da
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles} from './fight3d.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {giveItem} from '../../../js/items.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
@@ -331,20 +331,62 @@ $('sky').onclick = () => { if (G && G.on.monumental && !busy) wondersModal(); };
 // While shopping only your half shows, under a thin strip for the far side; the fight opens the whole floor.
 const TOP = 24;
 function cellXY(c, r, shop) { return `transform:translate(${c * CS}px,${shop ? TOP + (r - HALF) * CS : r * CS}px)`; }
+let cursor=null;
+function tileGuide(uid,target=null) {
+  const p=R.you(G), u=[...p.board,...p.bench].find(x=>x.uid===uid);
+  if(!u) return ()=> '';
+  const centre=target || (p.board.includes(u)?u:null), range=byId[u.cid].range || 1;
+  return ({zone,c,r})=>{
+    if(zone!=='board') return '';
+    if(target && c===target.c && r===target.r) {
+      const move=R.placementAt(G,uid,c,r);
+      return move.reason?'blocked':move.there?'swap':'target';
+    }
+    if(u.c===c && u.r===r) return 'sel';
+    const reach=centre && Math.max(Math.abs(r-centre.r),Math.abs(c-centre.c))<=range;
+    if(r<HALF) return reach?'reach':'';
+    const move=R.placementAt(G,uid,c,r);
+    return move.reason?'':move.there?'swap':reach?'reach':'ok';
+  };
+}
+function previewTile(target) {
+  if(sel?.type!=='unit' || busy || !G) return;
+  if(target && (target.r<HALF || target.r>=ROWS || target.c<0 || target.c>=COLS)) target=null;
+  if(cursor?.r===target?.r && cursor?.c===target?.c) return;
+  cursor=target;
+  const hi=tileGuide(sel.uid,target);
+  if(planReady()) guideTiles(hi);
+  else for(const square of $('floor').querySelectorAll('.cell')) square.dataset.mark=hi({zone:'board',c:+square.dataset.c,r:+square.dataset.r});
+  const hint=$('floor').querySelector('.aim-note');
+  if(!hint) return;
+  if(!target){hint.textContent='';return}
+  const {c,r}=target, {u,there,reason}=R.placementAt(G,sel.uid,c,r);
+  const row=r===HALF?'Front':r===ROWS-1?'Back':'Middle';
+  hint.textContent=reason || `${String.fromCharCode(65+c)}${r-HALF+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}`;
+}
+function tileAt(el,x,y) {
+  if(!el?.closest('#floor')) return null;
+  const t=pick3d(x,y) || el.closest('.cell')?.dataset ||
+    R.you(G).board.find(u=>u.uid===+el.closest('.u')?.dataset.uid);
+  return t && (!t.zone || t.zone==='board')?{c:+t.c,r:+t.r}:null;
+}
+const aimNote='<span class="aim-note" aria-live="polite"></span>';
 function drawFloor() {
+  cursor=null;
   if (busy) return;
   const me = R.you(G), f = $('floor'), selU = sel && sel.type === 'unit' ? sel.uid : null;
   if (planReady()) return drawFloor3d(me, f, selU);
   f.classList.remove('in3d'); if (f.querySelector('#gl3')) show3d(null);
   f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
-  if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
+  const guide=tileGuide(selU);
+  if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
   for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
   const rd = roundOf(G.round);
   h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
-  f.innerHTML = h;
+  f.innerHTML = h+aimNote;
 }
 // the same floor as models on the 3D board: your half in the region, the canvas sitting inside the floor box
 function drawFloor3d(me, f, selU) {
@@ -355,9 +397,9 @@ function drawFloor3d(me, f, selU) {
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
-  f.insertAdjacentHTML('beforeend', h);
+  f.insertAdjacentHTML('beforeend', h+aimNote);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
-    t => t.zone !== 'board' ? '' : selAt && selAt.c === t.c && selAt.r === t.r ? 'sel' : selAt && t.r >= HALF && Math.max(Math.abs(t.r-selAt.r),Math.abs(t.c-selAt.c)) <= byId[selAt.cid].range ? 'reach' : selU != null && t.r >= HALF ? 'ok' : '', false, watching(me));
+    tileGuide(selU), false, watching(me));
 }
 function tap3d(e) {
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
@@ -372,8 +414,9 @@ function destination(u) {
   return tapUnit(u.uid);
 }
 function placeAt(uid, c, r) {
-  const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === uid);
-  if (!change(() => R.place(G, uid, c, r))) { toast(u && byId[u.cid].dragon && me.board.some(x => byId[x.cid].dragon && x !== u) ? 'Only one dragon on the floor.' : `Level ${me.lvl}: you can field ${me.lvl} places. Buy experience to field more.`); return; }
+  const {reason}=R.placementAt(G,uid,c,r);
+  if(reason) {render();return toast(reason)}
+  if(!change(()=>R.place(G,uid,c,r))) return;
   sfx(pick3('thud'), .25); sel = null; render();
 }
 $('floor').onclick = e => {
@@ -829,18 +872,42 @@ function arrangeLesson(reverse) {
 }
 function report(B, res, label) {
   const team = fightRows(B), rival = fightRows(B,'B');
-  return {team, rival, label, result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
+  const income=(G.lastIncome||[]).reduce((n,part)=>n+part[1],0);
+  return {team, rival, label, duration:B.t, gold:income+(res.gold||0), loot:res.loot||[], result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
 }
 function tableOf(r) {
-  return breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
+  return battleStory(r)+breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
+}
+function battleStory(r) {
+  if(!r.duration || !r.team.length) return '';
+  const lead=r.team[0], total=r.team.reduce((n,u)=>n+u.dealt,0);
+  const fallen=r.team.filter(x=>x.fellAt!=null).sort((a,b)=>a.fellAt-b.fellAt)[0];
+  const defence=r.team.reduce((n,x)=>n+(x.blocked||0),0);
+  const story=fallen?esc(byId[fallen.cid].name)+' fell first on your side at '+fallen.fellAt.toFixed(1)+'s. '+
+    (fallen.casts?'':byId[fallen.cid].range>1?'Try covering them with a front-line guardian.':'A shield may buy time for a first cast.'):'Your whole formation survived.';
+  return `<section class="ledger battle-story"><b>${r.duration.toFixed(1)} seconds · ${defence} blocked</b>
+    ${total?'<div><span>'+esc(byId[lead.cid].name)+'</span><b>'+Math.round(100*lead.dealt/total)+'% of damage</b></div>':''}
+    <p>${story}</p>${r.gold?'<small>Income and loot · +'+r.gold+' gold</small>':''}
+    ${r.loot.map(itemLine).join('')}</section>`;
+}
+function combatDetails(u) {
+  if(u.casts==null) return '';
+  const pct=n=>u.dealt?100*n/u.dealt:0;
+  return `<details class="ledger fighter"><summary>${esc(byId[u.cid].name)} ${stars(u.star)} · ${u.dps} DPS</summary>
+    <div><span>Attacks · ${u.basicDamage}</span><b>Powers · ${u.powerDamage}</b></div>
+    <div class="split"><i style="width:${pct(u.basicDamage)}%"></i><i style="width:${pct(u.powerDamage)}%"></i></div>
+    ${u.otherDamage?'<small>Other damage · '+u.otherDamage+'</small>':''}
+    <div><span>${u.casts} casts</span><b>${u.finishes} finishing blows</b></div>
+    <div><span>Damage blocked</span><b>${u.blocked}</b></div>
+    <div><span>Healing · ${u.healed}</span><b>Shields · ${u.shielded}</b></div></details>`;
 }
 function breakdown(team) {
   const max = Math.max(1, ...team.map(u => u.dealt));
   return '<table class="recap"><thead><tr><th>Creature</th><th>Dealt</th><th>Taken</th><th>Aid</th></tr></thead><tbody>' +
     team.map(u => '<tr><th scope="row">' + esc(byId[u.cid].name) +
-      '<small>' + (u.alive ? 'Survived' : 'Fell') + '</small></th><td><b>' + u.dealt +
+      '<small>' + (u.alive ? 'Survived' : u.fellAt!=null ? 'Fell · '+u.fellAt.toFixed(1)+'s' : 'Fell') + '</small></th><td><b>' + u.dealt +
       '</b><i style="width:' + (100*u.dealt/max) + '%"></i></td><td>' + u.taken + '</td><td>' + u.aid + '</td></tr>').join('') +
-    '</tbody></table><p class="fine">Aid counts healing and shields granted.</p>';
+    '</tbody></table><p class="fine">Aid counts healing and shields granted. DPS is averaged across the full fight.</p>'+team.map(combatDetails).join('');
 }
 function lessonResult(reverse) {
   const r = G.report, front = reverse ? 'Ifrit' : 'Girtablilu';
@@ -861,7 +928,7 @@ function recap() {
   const r = G.report;
   if (!r) return;
   modal('<h2>' + r.label + ' · ' + r.result + '</h2><p>' + (r.loss ? r.loss + ' health lost.' : 'No health lost.') +
-    '</p>' + tableOf(r) + '<button class="btn pri" data-return>Back to planning</button>', false);
+    '</p>' + tableOf(r) + '<button class="btn pri" data-return data-done>Back to planning</button>', false);
   $('box').onclick = e => { if (e.target.closest('[data-return]')) close(); };
 }
 function advice(p) {
@@ -869,7 +936,7 @@ function advice(p) {
   if (sel) {
     const u = [...p.board, ...p.bench].find(x => x.uid === sel.uid);
     const d = byId[u.cid];
-    return d.name + ' · ' + (d.range === 1 ? 'Try the front row.' : d.range > 2 ? 'Keep behind your front line.' : 'Try a middle row.') + ' Tap a tile to move or swap.';
+    return d.name + ' · ' + (d.range === 1 ? 'Try the front row.' : d.range > 2 ? 'Keep behind your front line.' : 'Try a middle row.') + ' Tap a tile or use arrows and Enter.';
   }
   if (roundOf(G.round).kind === 'carousel') return 'No fight this round. Finish shopping, then advance.';
   if (!p.board.length && p.bench.length) return 'Drag ' + byId[p.bench[0].cid].name + ' onto the board, or tap Fill to place your reserves.';
@@ -943,7 +1010,11 @@ $('game').addEventListener('pointerdown', e => {
 });
 $('game').addEventListener('dragstart', e => e.preventDefault());
 window.addEventListener('pointermove', e => {
-  if (!drag || !e.isPrimary) return;
+  if (!e.isPrimary) return;
+  if (!drag) {
+    if (sel?.type==='unit' && !locked()) previewTile(tileAt(e.target,e.clientX,e.clientY));
+    return;
+  }
   if (!drag.el && Math.hypot(e.clientX-drag.x,e.clientY-drag.y) > 8) {
     if (locked()) { drag = null; return; }
     sel = {type:'unit',uid:drag.uid}; drawFloor();
@@ -951,6 +1022,7 @@ window.addEventListener('pointermove', e => {
     drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid); document.body.append(drag.el);
     $('game').setPointerCapture(e.pointerId);
   }
+  if (drag.el) previewTile(tileAt(document.elementFromPoint(e.clientX,e.clientY),e.clientX,e.clientY));
   if (drag.el) drag.el.style.transform = 'translate(' + (e.clientX-28) + 'px,' + (e.clientY-55) + 'px)';
 });
 function endDrag(e) {
@@ -980,7 +1052,17 @@ document.addEventListener('keydown', e => {
   if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
   if (e.key === 'Escape') { sel = null; inspecting = false; render(); }
-  if (e.key === 'Enter' && e.target.closest('#bench .u')) e.target.click();
+  if (e.key === 'Enter' && e.target.closest('#bench .u')) {e.preventDefault();return e.target.click()}
+  if(sel?.type==='unit' && !e.target.closest('button,summary,a')) {
+    const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
+    if(dir) {
+      e.preventDefault();
+      const at=cursor || R.you(G).board.find(x=>x.uid===sel.uid) || {c:3,r:HALF};
+      previewTile({c:Math.max(0,Math.min(COLS-1,at.c+dir[0])),r:Math.max(HALF,Math.min(ROWS-1,at.r+dir[1]))});
+      return;
+    }
+    if(cursor && e.key==='Enter'){e.preventDefault(); return placeAt(sel.uid,cursor.c,cursor.r)}
+  }
   if (e.key.toLowerCase() === 'z') undo();
   if (e.key.toLowerCase() === 'd') $('shopbar').querySelector('[data-a=roll]').click();
   if (e.key.toLowerCase() === 'f') $('shopbar').querySelector('[data-a=xp]').click();

@@ -18,6 +18,35 @@ export let b3on = false;
 export const tall = () => innerHeight > innerWidth;
 
 // ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
+// A short struck partial, a falling pair on a shield, a rising fifth on revival.
+// Build the context on an actual gesture. Browsers with no audio support keep playing.
+let instrument, lastAccent=-Infinity;
+function prime() {
+  if (!musicOn() || !window.AudioContext) return;
+  try {
+    instrument ||= new AudioContext();
+    if(instrument.state==='suspended') instrument.resume().catch(()=>{});
+    window.removeEventListener('pointerdown',prime);
+    window.removeEventListener('keydown',prime);
+  } catch { /* browser policy */ }
+}
+window.addEventListener('pointerdown',prime);
+window.addEventListener('keydown',prime);
+function accent(kind) {
+  const ctx=instrument;
+  if (!musicOn() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
+  lastAccent=ctx.currentTime;
+  const tones=kind==='rise'?[392,587]:kind==='block'?[440,293]:[660,988];
+  tones.forEach((hz,i)=>{
+    const source=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime+i*.044;
+    source.frequency.value=hz; source.type=kind==='block'?'triangle':'sine';
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.032,t+.007);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.23);
+    source.connect(gain).connect(ctx.destination); source.start(t);source.stop(t+.24);
+    source.onended=()=>{source.disconnect();gain.disconnect()};
+  });
+}
 const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5) {
   if (!musicOn()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
@@ -96,8 +125,16 @@ export function plan3d(host, region, list, hi, whole = false, counsel = null) {
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
+export function guideTiles(hi) {
+  if (planReady() && planHost && !B3.battle) lightTiles(B3,hi);
+}
 function lightTiles(b, hi) {
   for (const t of b.tiles) { const h = hi ? hi(t.userData) : '', c = t.material.color; c.copy(t.userData.base);
+    if(h==='target' || h==='swap' || h==='blocked') {
+      const active=h==='target', swap=h==='swap';
+      c.lerp(active?GOLDC:swap?{r:.55,g:.24,b:1}:{r:.78,g:.1,b:.08},.8);
+      t.material.emissive.setHex(active?0x956422:swap?0x422276:0x631307); continue;
+    }
     if (h === 'reach') c.lerp({r:.055,g:.88,b:.65},.62); else if (h === 'ok') c.lerp(BLUE, .5); else if (h === 'sel') c.lerp(GOLDC, .7);
     t.material.emissive && t.material.emissive.setRGB(h === 'ok' ? .05 : h === 'sel' ? .12 : 0, h === 'reach' ? .19 : h === 'ok' ? .14 : h === 'sel' ? .09 : 0, h === 'ok' ? .26 : 0); }
 }
@@ -150,7 +187,8 @@ export async function play3d(B, o, done) {
     const ev = B.events.splice(0); if (skip) ev.length = 0;
     for (const e of ev) {
       if (e.t === 'zap') { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
-      else if (e.t === 'die') sfx('ko', .4);
+      else if (e.t==='block' || e.t==='crit' || e.t==='rise') accent(e.t);
+      else if (e.t === 'die') sfx('ko', .35);
       else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
       else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
       else if (e.t === 'dmg') sfx(pick3('thud'), .14);

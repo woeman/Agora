@@ -10,3 +10,15 @@
 .ledger{padding:10px 14px;margin:10px 0;background:#071927a8;box-shadow:inset 0 0 0 1px #d5ac672e;border-radius:8px;text-align:left;font:14px/1.4 var(--ui);font-variant-numeric:tabular-nums}
 .ledger small{display:block;margin:3px 0 5px}.ledger .delta b{color:inherit}
 #box .attributes{max-width:680px;margin-inline:auto}
+
+.aim-note:not(:empty){position:absolute;pointer-events:none;z-index:4;top:6px;left:50%;transform:translateX(-50%);border:1px solid #e4c68c91;color:#fff5df;padding:5px 11px;border-radius:12px;background:#06192aeb;font:600 13px/1.25 var(--ui);width:max-content;max-width:94%;text-align:center;box-sizing:border-box}
+#floor .cell[data-mark=""]{background:none;outline:none}
+#floor .cell[data-mark="reach"]{background:#31d4b45e;outline-color:#6cead5}
+#floor .cell:is([data-mark="sel"],[data-mark="target"]){background:#fac76680;outline:2px solid #ffd274}
+#floor .cell[data-mark="swap"]{background:#a976dc7a;outline:2px solid #e3bfff}
+#floor .cell[data-mark="blocked"]{background:#a3413c7a;outline:2px solid #ffc09f}
+.ledger.fighter{margin:5px 0;padding:0 12px}
+.ledger.fighter summary{padding:10px 0;cursor:pointer;color:#ffdfa4}
+.ledger.fighter .split{display:flex;gap:0;flex-wrap:nowrap;height:5px;padding:0;background:#637281;border-radius:6px;overflow:hidden}
+.ledger.fighter i{height:100%;background:#bce9e1}.ledger.fighter i+i{background:#e5af62}
+#box .battle-story p{margin:6px 0;font:14px/1.45 var(--ui)}
