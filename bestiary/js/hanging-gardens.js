@@ -1,16 +1,20 @@
 // The inner court. Repeated brick, faience, leaf and petal work is batched
 // by shape. All motion comes from the scene clock, never the combat RNG.
 import * as T from 'three';
+import {eveningClouds} from './clouds.js';
 
 const gold = 0xeeb460, lapis = 0x14376c, tile = 0x136c82, shade = 0x112338;
 export function gardens({root, updates, lights}) {
   const batches = new Map(), dummy = new T.Object3D();
   const block = new T.BoxGeometry(), disc = new T.CylinderGeometry(1,1,1,12);
   const jewel = new T.OctahedronGeometry(), leaf = new T.SphereGeometry(1,6,4);
+  // A pad, its stamens and its petals ride the same swell.
+  let motion = null;
+  const mouths = [], moving = [];
   function shape(type,col,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
     dummy.position.set(x,y,z); dummy.scale.set(w,h,d); dummy.rotation.set(rx,ry,rz); dummy.updateMatrix();
     if (!batches.has(type)) batches.set(type,[]);
-    batches.get(type).push([dummy.matrix.clone(),new T.Color(col)]);
+    batches.get(type).push([dummy.matrix.clone(),new T.Color(col),motion]);
   }
   // Shared ribbon surface for the two canals and six stepped spillways.
   const positions=[], flow=[], indices=[];
@@ -56,16 +60,23 @@ export function gardens({root, updates, lights}) {
       box(gold,5.24,.926,z,.96,.07,.9);
       strip([[5.69,.98,0],[4.87,.98,.82],[4.75,.91,.98],[4.63,.7,1.21],[4.55,.4,1.52],[4.5,-.036,1.97]]
         .map(([x,y,v])=>[[x*side,y,z-.325],[x*side,y,z+.325],v,1]));
-      for(let j=0;j<19;j++) shape(leaf,j%2?0xb2f2dc:0x61d8d0,side*(4.37+.22*random()),.01+random()*.058,z-.32+random()*.64,.075,.035,.063);
+      mouths.push([side,z]);
+      for(let j=0;j<19;j++) {
+        motion = {kind:'foam', phase:j*2.4+z+side};
+        shape(leaf,j%2?0xe0fff8:0x78ded6,side*(4.37+.22*random()),.01+random()*.058,z-.32+random()*.64,.075,.035,.063);
+      }
+      motion = null;
     }
     for (const z of [-3.92,-1.72,-1.16,1.07,1.82,3.88]){
       const x=side*(4.24+random()*.42);
+      motion = {kind:'lotus', phase:2.7*z+x};
       shape(disc,0x287960,x,.001,z,.157,.017,.157);
       for(let i=0;i<6;i++){
         const a=i*Math.PI/3;
         shape(jewel, i%2?0xf48b94:0xffded1,x+.062*Math.cos(a),.075,z+.062*Math.sin(a),.055,.094,.043,0,-a,-.75);
       }
       shape(leaf,gold,x,.117,z,.045,.045,.045);
+      motion = null;
     }
     // Date palms with arched sprays of fronds. Leave the sight line from
     // the observer's platform open on the near left terrace.
@@ -77,6 +88,7 @@ export function gardens({root, updates, lights}) {
         const a=j*2.4, L=.76+random()*.68;
         for(let n=0;n<5;n++){
           const t=(n+.5)/5, r=t*L;
+          motion = {kind:'leaf', phase:z*.75+x*.44+a*.14, weight:t*t};
           shape(leaf,[0x175443,0x29725a,0x80a545,0x418556][(j+n)%4],
             x+r*Math.cos(a),.91+h+.42*Math.sin(t*2.9)-.38*t*t,z+r*Math.sin(a),
             .175*L,.07,.17*(1.19-t*.85),0,-a,Math.atan2(1.22*Math.cos(t*2.9)-.76*t,L));
@@ -85,17 +97,29 @@ export function gardens({root, updates, lights}) {
     }
     for(let i=0;i<64;i++){
       const z=(random()-.5)*8.38, x=5.83+random()*.8;
+      motion = {kind:'leaf', phase:z*.75+side*x*.44, weight:.22};
       shape(leaf,[0x224b3e,0x377444,0x719941][i%3],side*x,.97,z,.34,.15+random()*.19,.28);
       if(i%3)shape(jewel,i%2?0xff9e63:0xdd4672,side*x,1.24,z,.096,.116,.12);
       if(i%2) continue;
-      for(let k=0;k<3+i%5;k++)
+      for(let k=0;k<3+i%5;k++) {
+        motion = {kind:'leaf', phase:z*.75+side*x*.44, weight:.22+k*.09};
         shape(leaf,k%2?0x4f904e:0x286448,side*(5.76-.052*k),1.1-.076*k,z+.041*Math.sin(k*2),.12,.095,.057,.58,0,.3);
+      }
     }
+    motion = null;
   }
   for(const [geo,list] of batches){
     const mat=new T.MeshStandardMaterial({roughness:geo===leaf?.79:.48,metalness:geo===jewel?.31:.07});
     const m=new T.InstancedMesh(geo,mat,list.length);
-    list.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)});
+    const actors=[];
+    list.forEach(([matrix,color,motion],i)=>{
+      m.setMatrixAt(i,matrix);m.setColorAt(i,color);
+      if (motion) actors.push({start:16*i+12, rest:matrix.elements, motion});
+    });
+    if (actors.length) {
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      moving.push({buffer:m.instanceMatrix, actors});
+    }
     m.receiveShadow=true; m.castShadow=geo!==jewel;root.add(m);
   }
   const geo=new T.BufferGeometry();
@@ -108,14 +132,32 @@ export function gardens({root, updates, lights}) {
     void main(){f=flow;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 f; uniform float time;
     void main(){
-      float u=f.x,v=f.y-time*(.16+f.z*1.08);
-      float wave=sin(v*16.+sin(u*23.+v*3.))+sin(v*12.-u*8.+sin(v*4.+u*4.));
-      float glint=smoothstep(1.42,1.96,wave);
-      float thread=smoothstep(.65,1.,sin(u*57.+sin(v*9.)*.46));
-      float rim=smoothstep(.27,.5,abs(u-.5));
-      vec3 col=mix(vec3(.012,.18,.20),vec3(.02,.53,.49),.55+.19*wave-.40*rim);
-      col=mix(col,vec3(.12,.68,.70)+.43*thread,f.z*.81);
-      gl_FragColor=vec4(col+(.22+.29*f.z)*glint,1.);
+      float u=f.x, z=f.y;
+      vec3 white=vec3(.84,1.,.98);
+      vec3 col;
+      if (f.z>.5) {
+        // Invert travel distance to get an accelerating sheet as it clears the lip.
+        float travel=min(.82,z)+sqrt(.04+max(0.,z-.82))-.20;
+        float v=travel-1.15*time;
+        float strand=sin(81.*u+1.1*sin(u*31.)+.44*sin(10.*v+u*20.));
+        float curl=sin(v*21.+u*12.+sin(u*47.+v*7.));
+        float streak=smoothstep(-.25,1.,strand+.48*curl);
+        col=mix(vec3(.024,.39,.45),white,.14+.54*streak+.12*curl);
+        col=mix(col,white,.48*smoothstep(1.62,1.95,z)+.25*exp(-110.*(z-.86)*(z-.86)));
+      } else {
+        float v=z-time*.14;
+        float wave=sin(v*16.+sin(u*23.+v*3.))+sin(v*12.-u*8.+sin(v*4.+u*4.));
+        float rim=smoothstep(.27,.5,abs(u-.5));
+        col=mix(vec3(.012,.15,.19),vec3(.02,.51,.46),.55+.19*wave-.40*rim);
+        // Compute distance from the nearest line of impact in canal coordinates.
+        float dz=max(abs(mod(z+1.43,2.86)-1.43)-.23,0.);
+        float dist=length(vec2((u-.47)*.99,dz))+.013*wave;
+        float crest=smoothstep(.59,1.,cos(dist*36.-time*6.8));
+        float foam=1.-smoothstep(.05,.19,dist+.022*sin(z*88.+time*7.));
+        col=mix(col,white,.78*foam+.32*crest*exp(-dist*2.3));
+        col+=vec3(.47,.38,.21)*smoothstep(1.47,1.98,wave);
+      }
+      gl_FragColor=vec4(col,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
@@ -125,8 +167,56 @@ export function gardens({root, updates, lights}) {
   fire.setAttribute('position',sparks);
   const embers=new T.Points(fire,new T.PointsMaterial({color:0xffc468,size:.042,transparent:true,opacity:.91,depthWrite:false,blending:T.AdditiveBlending}));
   embers.frustumCulled=false;root.add(embers);
+  // The tops of the terraces frame the sky during the camera approach.
+  const cloudMap=new T.CanvasTexture(eveningClouds());
+  cloudMap.colorSpace=T.SRGBColorSpace;
+  cloudMap.wrapS=T.RepeatWrapping; cloudMap.repeat.x=4;
+  const horizon=new T.Mesh(new T.CylinderGeometry(46,46,14,48,1,true),
+    new T.MeshBasicMaterial({map:cloudMap, side:T.BackSide, depthWrite:false,
+      transparent:true, opacity:.39, fog:false}));
+  horizon.position.y=12;
+  root.add(horizon);
+
+  // A single buffer for the short, arcing jets kicked up below all six falls.
+  const count=24, sprayGeo=new T.BufferGeometry();
+  const drops=new T.BufferAttribute(new Float32Array(mouths.length*count*3),3).setUsage(T.DynamicDrawUsage);
+  sprayGeo.setAttribute('position',drops);
+  const spray=new T.Points(sprayGeo,new T.PointsMaterial({
+    color:0xe6fff9, size:.028, transparent:true, opacity:.76, depthWrite:false
+  }));
+  spray.frustumCulled=false;root.add(spray);
   updates.push(t=>{
     time.value=t;
+    cloudMap.offset.x=-(t*.002)%1;
+    mouths.forEach(([side,z],i)=>{
+      for(let j=0;j<count;j++){
+        const n=i*count+j, p=(t*(1.78+(j%7)*.12)+n*.618)%1;
+        drops.setXYZ(n, side*(4.49-(.06+.03*(j%9))*p),
+          .027+(.34+.094*(j%6))*p*(1-p), z+.27*Math.sin(n*37)+.12*p*Math.sin(n*17));
+      }
+    });
+    drops.needsUpdate=true;
+    for (const {buffer,actors} of moving) {
+      const a=buffer.array;
+      for (const {start,rest,motion} of actors) {
+        const {kind,phase,weight}=motion;
+        let x=rest[12], y=rest[13], z=rest[14];
+        if (kind==='lotus') {
+          x+=.034*Math.sin(t*.67+phase);
+          y+=.014*Math.sin(t*1.82+phase)+.005*Math.sin(t*3.01+phase);
+          z+=.039*Math.cos(t*.73+phase);
+        } else if (kind==='foam') {
+          x+=.043*Math.sin(t*4.3+phase);
+          y+=.025*Math.sin(t*7.2+phase);
+          z+=.028*Math.cos(t*5.1+phase);
+        } else {
+          const gust=weight*(.065*Math.sin(.9*t+phase)+.026*Math.sin(1.86*t+phase));
+          x+=gust; z+=.46*gust; y+=weight*.049*Math.cos(1.5*t+phase);
+        }
+        a[start]=x; a[start+1]=y; a[start+2]=z;
+      }
+      buffer.needsUpdate=true;
+    }
     lights.slice(0,4).forEach((l,i)=>{
       l.intensity=3.75+.45*Math.sin(t*8+i)+.22*Math.cos(13*t);
       for(let j=0;j<18;j++){

@@ -35,6 +35,16 @@ if (!fullRoster) for (const region of ['mideast','europe','africa','asia']) {
   const offer = g.pending[0];
   assert.equal(offer.kind,'counsel');
   assert.equal(offer.options.length,3);
+  const waiting = R.restore(R.snapshot(g));
+  assert.ok(R.openingCounsel(waiting));
+  assert.deepEqual(waiting.pending[0], offer);
+  assert.equal(R.startFight(waiting), null);
+  R.answer(waiting, offer.options[1]);
+  assert.equal(R.openingCounsel(waiting), false);
+  assert.deepEqual(R.you(R.restore(R.snapshot(waiting))).counsel, [offer.options[1]]);
+  const invalid = R.restore(R.snapshot(g));
+  invalid.pending[0].options[0] = 'missing-adviser';
+  assert.equal(R.snapshot(invalid), null);
   for (const id of offer.options) assert.ok(RIGGED.has('ph-'+id));
   R.answer(g,offer.options[0]);
   const p = R.you(g);
