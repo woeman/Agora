@@ -17,6 +17,7 @@ import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspe
 import {bonds, bondButton, bondDetail, emblem} from '../../../js/synergies.js';
 import {previewMove, describeChanges, moveOptions, changeList, tierChanges, canField} from './formation.js';
 import {openingOf, scoutBody, comparisonReport} from './scout.js';
+import {watchBattle} from './watch.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
@@ -879,13 +880,18 @@ async function armyBack() {
 }
 async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
-  const ok = await play3d(B, {counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
+  const ok = await play3d(B, {watchBattle, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
     speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); }, banner}, done);
   if (!ok) playFlat(B, done);
 }
 import {startMeter, fightRows} from '../../../js/fight-stats.js';
 function playFlat(B, done) {
   const stopMeter = startMeter(B,{compact:true});
+  let skip=false;
+  const controls=watchBattle(B,{
+    speed:()=>speed, setSpeed:n=>{speed=n;localStorage.setItem('agora-modes-speed',n)},
+    skip:()=>{skip=true}
+  });
   const f = $('floor'), els = {};
   f.classList.remove('shopping'); f.style.height = '';
   let h = '<div class="mid"></div>';
@@ -901,7 +907,13 @@ function playFlat(B, done) {
   const zap = (u, col) => { if (!u) return; const d = document.createElement('div'); d.className = 'zap'; d.style.cssText = `left:${u.c * CS}px;top:${u.r * CS}px;--zc:${col}`; f.appendChild(d); setTimeout(() => d.remove(), 500); };
   const byUid = uid => B.units.find(v => v.uid === uid);
   const frame = now => {
-    const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt * speed * (auto ? 6 : 1); shown = 0;
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if(controls.paused && !skip){requestAnimationFrame(frame);return}
+    if(skip){
+      while(!B.over)B.step(.05);
+      evN=B.events.length;
+    }
+    acc += dt * speed * (auto ? 6 : 1); shown = 0;
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
     // newcomers (clones, spawns)
     for (const u of B.units) if (!known.has(u.uid)) { known.add(u.uid); f.insertAdjacentHTML('beforeend', token({uid: 'b' + u.uid, cid: u.cid, star: u.star, items: []}, u.side === 'A' ? 'A' : 'B', 'fighting').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`).replace('</div><div class="st">', '</div><div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div><div class="st">')); els[u.uid] = f.lastElementChild; }
@@ -922,7 +934,7 @@ function playFlat(B, done) {
       const hp = el.querySelector('.hp i'), mp = el.querySelector('.mp i');
       if (hp) hp.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; if (mp) mp.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%';
     }
-    if (B.over) { stopMeter(); setTimeout(done, auto ? 200 : 900); const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw'); return; }
+    if (B.over) { controls.stop(); stopMeter(); setTimeout(done, auto || skip ? 200 : 900); const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw'); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
