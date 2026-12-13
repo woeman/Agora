@@ -247,6 +247,9 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 .tc button#bInstall{min-height:44px;padding:8px 14px;background:none;border:0;box-shadow:none;font:italic 600 16px 'Cormorant Garamond',serif;letter-spacing:0;color:#d9caae;text-decoration:underline;text-decoration-color:rgba(226,183,102,.55);text-underline-offset:4px}
 .tc button#bInstall:hover{color:#f6dca0;box-shadow:none}
 .tc .insthint{margin:0 0 4px;max-width:420px;font-size:15px;color:#e4d8c2;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.tmodes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 12px;width:min(760px,100%);margin-top:4px}#title.phil .tmodes{display:none}
+.tmodes a{font:600 13px "Cinzel",serif;letter-spacing:.02em;color:#f0d79a;text-decoration:none;padding:9px 14px;border:1px solid rgba(226,183,102,.5);border-radius:4px;background:rgba(7,5,9,.74);text-align:center}
+.tmodes a:hover{background:rgba(40,28,14,.85)}.tmodes a.tall{background:linear-gradient(180deg,#e2b766,#b8873a);color:#1a1006;border-color:#f0d79a}
 .tphil{display:none;flex-direction:column;align-items:center;gap:8px}#title.phil .tphil{display:flex}#title.phil .tfork{display:none}
 .tc button.tback{min-height:36px;padding:4px 12px;font:600 13px 'Cinzel',serif;background:none;border-color:transparent;box-shadow:none;color:#cdbca0}.tc button.tback:hover{border-color:rgba(226,183,102,.4);box-shadow:none}
 .unab{margin-top:8px;font-size:13px;color:var(--dim)}.unab summary{cursor:pointer;font-style:italic;color:var(--gold)}.unab p{font-size:12.5px;text-align:justify;max-height:30vh;overflow:auto}
@@ -255,7 +258,7 @@ kbd{font:600 12px 'Cinzel',serif;opacity:.6;margin-left:6px}
 body.mob #title .tc{padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal))}
 @media (orientation:portrait){.tc .lbl{letter-spacing:.12em;font-size:10px}.tc button{padding:10px 16px;font-size:15px}.tc button.pri{min-width:min(300px,80vw)}#thow{bottom:calc(150px + var(--sab,0px))}}
 @media (orientation:landscape) and (max-height:560px){.tc .lbl{display:none}.tc h1{font-size:min(12vw,21vh)}.tc .tsub{font-size:17px}
-  .tmenu{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));margin:0;align-items:stretch;width:auto}.tmenu .row{flex-direction:column;gap:6px}.tfork{flex-direction:column;gap:8px;width:min(300px,42vw)}.tc button.path{min-height:0;width:100%;padding:8px 12px}.tc button.path b{font-size:17px}.tc button.path .pline{font-size:14px}.tc button.path .pgo{margin-top:4px;min-height:30px;padding:3px 10px;font-size:12px}.tc button.path .pq{display:none}.tc button.path .part{background-position:var(--pos)}.tc button.path::before{background:linear-gradient(90deg,rgba(7,5,9,.94) 0%,rgba(7,5,9,.78) 50%,rgba(7,5,9,.2) 85%)}.tphil{align-items:stretch}.tc button{min-height:40px;padding:6px 16px;font-size:14px}.tc button.pri{min-width:0;font-size:15px}
+  .tmenu{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));margin:0;align-items:stretch;width:auto}.tmenu .row{flex-direction:column;gap:6px}.tfork{flex-direction:column;gap:8px;width:min(300px,42vw)}.tc button.path{min-height:0;width:100%;padding:8px 12px}.tc button.path b{font-size:17px}.tc button.path .pline{font-size:14px}.tc button.path .pgo{margin-top:4px;min-height:30px;padding:3px 10px;font-size:12px}.tc button.path .pq{display:none}.tc button.path .part{background-position:var(--pos)}.tc button.path::before{background:linear-gradient(90deg,rgba(7,5,9,.94) 0%,rgba(7,5,9,.78) 50%,rgba(7,5,9,.2) 85%)}.tphil{align-items:stretch}.tmodes{flex-direction:column;width:min(300px,42vw);gap:6px}.tmodes a{padding:6px 10px;font-size:11px}.tc button{min-height:40px;padding:6px 16px;font-size:14px}.tc button.pri{min-width:0;font-size:15px}
   #thow{bottom:auto;top:50%;transform:translate(-50%,-50%);max-height:80vh;overflow:auto}}
 @media (prefers-reduced-motion:reduce){#tstage,#title.lit h1::after,.tc button.pri::after{animation:none}.tc button.path .part,.tc button.path .pgo i{transition:none}.tc button.path:hover .part{transform:none}}
 /* codex */
@@ -467,6 +470,7 @@ body.gd-noinfo #info{display:none!important}
     <button type="button" class="path myth" id="bMyth"><span class="part" aria-hidden="true"></span><b>The Bestiary</b><span class="pline">Draft mythical creatures. Set your formation.</span><span class="pgo">Play autochess <i aria-hidden="true">→</i></span></button>
     <button type="button" class="path phil" id="bPhil"><span class="part" aria-hidden="true"></span><span class="pq" aria-hidden="true"><em>On the floor</em> <span id="tq"></span></span><b>The Philosophers</b><span class="pline">Recruit great thinkers. Win the argument.</span><span class="pgo">Enter debate <i aria-hidden="true">→</i></span></button>
   </div>
+  <div class="tmodes"><a class="tall" href="bestiary/modes/agora.html?mode=agora">▶ Try everything · one full sample game</a><a href="bestiary/modes/">New ways to play · Agora modes, the Oracle, Parliament, Quests, Three Lanes ›</a></div>
   <div class="tphil" id="tphil">
   <div class="row"><button id="bCont" type="button" hidden>Continue</button><button id="bNew" class="pri" type="button">Begin a session</button></div>
   <div class="row"><button id="bDaily" type="button">☀ Daily Dialectic</button></div>
