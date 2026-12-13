@@ -162,3 +162,14 @@ import {COMPONENTS, giveItem} from '../bestiary/js/items.js';
   }
   assert.equal(R.snapshot(g),saved);
 }
+
+import {previewFormation} from '../bestiary/js/sim.js';
+import {ability} from '../bestiary/js/attributes.js';
+import {CREATURES,traitsOf,TRAITS} from '../bestiary/js/data.js';
+for(const d of CREATURES.filter(c=>RIGGED.has(c.id))) {
+  for(const star of [1,2,3]){
+    const u=previewFormation([{cid:d.id,star,c:0,r:0}],false).units[0];
+    assert.doesNotMatch(attributes(u)+ability(u),/undefined|NaN|\{p\}/);
+  }
+  for(const k of traitsOf(d)) assert.ok(TRAITS[k]?.th.every((_,i)=>TRAITS[k].txt[i]));
+}
