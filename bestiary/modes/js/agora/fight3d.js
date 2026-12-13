@@ -30,15 +30,18 @@ export async function board3d() {
   if (B3 || b3fail) return B3;
   try {
     const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
-    const [{Board}, {arenaArtPath}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
-    arenaArtPath('../'); // these pages are one folder deeper than the Bestiary
+    const [{Board}, {arenaArtPath, arenaLook}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
+    arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../'});
     const run = b.frame.bind(b); b.frame = () => { if (b3on) run(); }; // draw only while the 3D floor is showing
     b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
-    addEventListener('resize', () => { if (!b3on) return; if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
+    addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
     $('b3skip').onclick = () => { skip = true; };
     $('b3flat').onclick = () => { setFlat(true); const t = $('toast'); if (t) { t.textContent = 'Fights will use the card floor. Switch back from the menu.'; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
+    // these pages keep their own nine-place bench, so the Bestiary's eight-place 3D bench is left out
+    for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
+    b.benchTiles.forEach(t => { t.visible = false; });
     B3 = window.__b3 = b;
   } catch (e) { console.warn('3D floor unavailable, using cards', e); b3fail = true; B3 = null; }
   return B3;
@@ -58,7 +61,31 @@ function closeIn(b, B, w) {
   b.drift = .18; requestAnimationFrame(go);
 }
 export function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
-export function show3d(how) { const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; }
+export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; }
+
+// ------------------------------------------------------------------ planning on the 3D floor (Will, Dec 13: 3D models in the shop, not picture tokens)
+// While you shop, the 3D canvas moves into the page's own floor box: your half of the floor in the region, your creatures
+// standing on it as models. Taps go through pick3d(); the fight moves the canvas back to the full-screen arena.
+let planHost = null;
+function home3d() { const a = $('arena3d'), g = $('gl3'); if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); } planHost = null; }
+export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
+export function plan3d(host, region, list, hi) {
+  const b = B3; if (!b || !planReady()) return null;
+  if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
+  b3on = true; b.drift = 0; b.intro = null; if (b.arenaMode !== region) { b.setArena(region); b.intro = null; } playFor(region);
+  b.sync(list); framePlan(b); b.highlight(hi || (() => '')); return b;
+}
+// look down on your own half (rows 4 to 7) from in front, a little above, so all seven columns fit
+export function framePlan(b) {
+  const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
+  b.R.setSize(r.width, r.height, false); b.C.aspect = r.width / r.height; b.C.updateProjectionMatrix();
+  const vf = b.C.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * b.C.aspect), ang = 1.0;
+  const dist = Math.max(4.15 / Math.tan(hf / 2), 2.9 / Math.tan(vf / 2)) * 1.02;
+  b.look = b.look || b.C.position.clone(); b.home = b.home || b.C.position.clone();
+  b.look.set(0, 0, 2.2); b.home.set(0, Math.sin(ang) * dist, 2.2 + Math.cos(ang) * dist);
+  b.C.position.copy(b.home); b.C.lookAt(b.look);
+}
+export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; }
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
 export async function scene(region, list, drift = .3) {
@@ -74,7 +101,7 @@ export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
-  b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = .07; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
+  b.highlight(() => ''); b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = .07; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   b.sync(list(), B); frameFight(b);
   $('h3t').textContent = o.foe || '';
   let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false; // a beat to look at both sides before the first blow

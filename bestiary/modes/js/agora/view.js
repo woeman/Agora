@@ -9,7 +9,7 @@ import {byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/da
 import {traitCounts, tierOf, statsOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d} from './fight3d.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
@@ -244,6 +244,8 @@ function cellXY(c, r, shop) { return `transform:translate(${c * CS}px,${shop ? T
 function drawFloor() {
   if (busy) return;
   const me = R.you(G), f = $('floor'), selU = sel && sel.type === 'unit' ? sel.uid : null;
+  if (planReady()) return drawFloor3d(me, f, selU);
+  f.classList.remove('in3d'); if (f.querySelector('#gl3')) show3d(null);
   f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
   if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
@@ -254,15 +256,38 @@ function drawFloor() {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.innerHTML = h;
 }
+// the same floor as models on the 3D board: your half in the region, the canvas sitting inside the floor box
+function drawFloor3d(me, f, selU) {
+  f.classList.add('shopping', 'in3d'); f.style.height = Math.round(CS * COLS * .7) + 'px';
+  for (const el of [...f.children]) if (el.id !== 'gl3' && el.id !== 'ov3') el.remove();
+  const rd = roundOf(G.round), selAt = selU != null ? me.board.find(u => u.uid === selU) : null;
+  let h = `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
+  if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
+  else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
+  h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
+  f.insertAdjacentHTML('beforeend', h);
+  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
+    t => t.zone !== 'board' ? '' : selAt && selAt.c === t.c && selAt.r === t.r ? 'sel' : selU != null && t.r >= HALF ? 'ok' : '');
+}
+function tap3d(e) {
+  const s = pick3d(e.clientX, e.clientY), me = R.you(G);
+  if (!s || s.zone !== 'board') return;
+  const u = me.board.find(x => x.c === s.c && x.r === s.r);
+  if (u) return tapUnit(u.uid);
+  if (s.r < HALF) { if (sel) { sel = null; render(); } return; }
+  if (sel && sel.type === 'unit') placeAt(sel.uid, s.c, s.r); else if (sel) { sel = null; render(); }
+}
+function placeAt(uid, c, r) {
+  const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === uid);
+  if (!R.place(G, uid, c, r)) { toast(u && byId[u.cid].dragon && me.board.some(x => byId[x.cid].dragon && x !== u) ? 'Only one dragon on the floor.' : `Level ${me.lvl}: you can field ${me.lvl} places. Buy experience to field more.`); return; }
+  sfx(pick3('thud'), .25); sel = null; render();
+}
 $('floor').onclick = e => {
   if (busy || !G) return;
+  if (e.target.id === 'gl3') return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (tok) return tapUnit(+tok.dataset.uid);
-  if (cell && sel && sel.type === 'unit') {
-    const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === sel.uid);
-    if (!R.place(G, sel.uid, +cell.dataset.c, +cell.dataset.r)) { toast(u && byId[u.cid].dragon && me.board.some(x => byId[x.cid].dragon && x !== u) ? 'Only one dragon on the floor.' : `Level ${me.lvl}: you can field ${me.lvl} places. Buy experience to field more.`); return; }
-    sel = null; render();
-  }
+  if (cell && sel && sel.type === 'unit') placeAt(sel.uid, +cell.dataset.c, +cell.dataset.r);
 };
 function tapUnit(uid) {
   const me = R.you(G);
@@ -529,6 +554,8 @@ async function backdrop(region) {
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
 async function armyBack() {
   if (!G || busy) return; showFor = null;
+  if (!planReady() && !flatOn()) { const b = await board3d(); if (b && G && !busy) drawFloor(); return; } // the 3D floor takes over as soon as it is ready
+  if (planReady()) return;
   await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
 async function play(B, done) {

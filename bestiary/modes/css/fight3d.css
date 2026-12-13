@@ -34,3 +34,10 @@ main{position:relative;z-index:1}
   repeating-linear-gradient(180deg,transparent 0 calc(var(--cs) - 1px),rgba(226,190,120,.12) calc(var(--cs) - 1px) var(--cs)),
   rgba(14,11,18,.5);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 #oracle .pan{background:rgba(14,11,18,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+/* ------------------------------------------------------------ the shop's floor as models on the 3D board (view.js drawFloor3d) */
+.floor.in3d{background:#07060a;overflow:hidden;border-color:rgba(226,183,102,.35)}
+.floor.in3d #gl3{cursor:pointer;touch-action:manipulation}
+.floor.in3d .hint,.floor.in3d .cap,.floor.in3d .foecap{z-index:2;text-shadow:0 1px 3px #000,0 0 8px #000}
+.floor.in3d .hint.low{top:auto;bottom:20px;font-size:15px}
+.floor.in3d .foecap{background:rgba(7,6,10,.6);padding:2px 6px;border-radius:3px}
+.floor.in3d #ov3 .tag .hp,.floor.in3d #ov3 .tag .mp{display:none}
