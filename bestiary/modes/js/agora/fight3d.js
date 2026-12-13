@@ -35,7 +35,7 @@ export async function board3d() {
     const b = new Board($('gl3'), $('ov3'), {base: '../'});
     const run = b.frame.bind(b); b.frame = () => { if (b3on) run(); }; // draw only while the 3D floor is showing
     b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
-    addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
+    addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
     $('b3skip').onclick = () => { skip = true; };
     $('b3flat').onclick = () => { setFlat(true); const t = $('toast'); if (t) { t.textContent = 'Fights will use the card floor. Switch back from the menu.'; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
@@ -66,14 +66,14 @@ export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.togg
 // ------------------------------------------------------------------ planning on the 3D floor (Will, Dec 13: 3D models in the shop, not picture tokens)
 // While you shop, the 3D canvas moves into the page's own floor box: your half of the floor in the region, your creatures
 // standing on it as models. Taps go through pick3d(); the fight moves the canvas back to the full-screen arena.
-let planHost = null;
+let planHost = null, planWhole = false;
 function home3d() { const a = $('arena3d'), g = $('gl3'); if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); } planHost = null; }
 export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
-export function plan3d(host, region, list, hi) {
-  const b = B3; if (!b || !planReady()) return null;
+export function plan3d(host, region, list, hi, whole = false) {
+  const b = B3; if (!b || !planReady()) return null; planWhole = whole;
   if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
   b3on = true; b.drift = 0; b.intro = null; if (b.arenaMode !== region) { b.setArena(region); b.intro = null; } playFor(region);
-  b.sync(list); framePlan(b); lightTiles(b, hi); return b;
+  b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); return b;
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
@@ -82,14 +82,15 @@ function lightTiles(b, hi) {
     if (h === 'ok') c.lerp(BLUE, .5); else if (h === 'sel') c.lerp(GOLDC, .7);
     t.material.emissive && t.material.emissive.setRGB(h === 'ok' ? .05 : h === 'sel' ? .12 : 0, h === 'ok' ? .14 : h === 'sel' ? .09 : 0, h === 'ok' ? .26 : 0); }
 }
-// look down on your own half (rows 4 to 7) from in front, a little above, so all seven columns fit
-export function framePlan(b) {
+// look down on your own half (rows 4 to 7) from in front, a little above, so all seven columns fit;
+// whole: the full floor, both sides (the Oracle plans against a board it can see)
+export function framePlan(b, whole = false) {
   const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
   b.R.setSize(r.width, r.height, false); b.C.aspect = r.width / r.height; b.C.updateProjectionMatrix();
   const vf = b.C.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * b.C.aspect), ang = 1.0;
-  const dist = Math.max(4.15 / Math.tan(hf / 2), 2.9 / Math.tan(vf / 2)) * 1.02;
+  const a = whole ? 1.05 : ang, lz = whole ? .35 : 2.2, dist = Math.max(4.15 / Math.tan(hf / 2), (whole ? 5.1 : 2.9) / Math.tan(vf / 2)) * 1.02;
   b.look = b.look || b.C.position.clone(); b.home = b.home || b.C.position.clone();
-  b.look.set(0, 0, 2.2); b.home.set(0, Math.sin(ang) * dist, 2.2 + Math.cos(ang) * dist);
+  b.look.set(0, 0, lz); b.home.set(0, Math.sin(a) * dist, lz + Math.cos(a) * dist);
   b.C.position.copy(b.home); b.C.lookAt(b.look);
 }
 export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; }

@@ -6,7 +6,7 @@
 import * as O from './oracle.js';
 import {byId, REALMS, KINDS, ROLES} from '../../../js/data.js';
 import {statsOf} from '../../../js/sim.js';
-import {play3d, scene} from './fight3d.js';
+import {play3d, scene, board3d, planReady, plan3d, pick3d, flatOn, show3d} from './fight3d.js';
 import './tutorial.js';
 import {ORACLE_PAGES} from './howto.js';
 
@@ -76,7 +76,8 @@ function drawHead() {
 }
 function drawFloor() {
   if (busy) return;
-  const f = $('floor'); f.classList.remove('shopping'); f.style.height = '';
+  if (planReady()) return drawFloor3d();
+  const f = $('floor'); f.classList.remove('shopping', 'in3d'); f.style.height = ''; if (f.querySelector('#gl3')) show3d(null);
   let h = '<div class="mid"></div>';
   if (sel) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${r * CS}px"></div>`;
   P.theme.foes.forEach((u, i) => { h += tokenHtml('f' + i, u.cid, u.star, 'B', '', u.c, u.r); });
@@ -84,6 +85,19 @@ function drawFloor() {
   if (!Object.keys(pick).length && !done()) h += `<span class="hint" style="top:${CS * 5.3}px">Tap creatures on the shelf to take them. Tap again for two stars.</span>`;
   h += `<span class="foecap">${esc(P.theme.name)}</span><span class="foecap mine">${O.placesOf(pick)}/${P.places} places</span>`;
   f.innerHTML = h;
+}
+// the same board as models on the 3D floor: the Oracle's creatures at the top, yours below the line (Will, Dec 13: 3D where it can)
+function drawFloor3d() {
+  const f = $('floor'); f.classList.add('in3d'); f.style.height = Math.round(CS * COLS * .95) + 'px';
+  for (const el of [...f.children]) if (el.id !== 'gl3' && el.id !== 'ov3') el.remove();
+  const mine = spots(), selAt = sel ? mine.find(s => s.cid === sel) : null;
+  let h = `<span class="foecap">${esc(P.theme.name)}</span><span class="foecap mine">${O.placesOf(pick)}/${P.places} places</span>`;
+  if (!Object.keys(pick).length && !done()) h += `<span class="hint low">Tap creatures on the shelf to take them. Tap again for two stars.</span>`;
+  else if (sel) h += `<span class="hint low">Tap a lit square to move it.</span>`;
+  f.insertAdjacentHTML('beforeend', h);
+  plan3d(f, themeRegion, [...P.theme.foes.map((u, i) => ({key: 'of' + i, cid: u.cid, star: u.star, side: 'B', zone: 'board', c: u.c, r: u.r})),
+    ...mine.map(s => ({key: 'om' + s.cid, cid: s.cid, star: s.star, side: 'A', zone: 'board', c: s.c, r: s.r}))],
+    t => t.zone !== 'board' ? '' : selAt && selAt.c === t.c && selAt.r === t.r ? 'sel' : sel && t.r >= HALF ? 'ok' : '', true);
 }
 function drawTries() {
   $('tries').innerHTML = Array.from({length: O.TRIES}, (_, i) => { const t = rec.tries[i]; return `<span class="${t || ''}">${t ? O.MARK[t] : i + 1}</span>`; }).join('');
@@ -142,20 +156,32 @@ $('shelf').onclick = e => {
 };
 $('floor').onclick = e => {
   if (busy) { if (playSpeed < 8) { playSpeed = 8; toast('Hurrying to the end.', 1200); } return; }
+  if (e.target.id === 'gl3') return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
-  if (cell && sel) {
-    const c = +cell.dataset.c, r = +cell.dataset.r, here = spots().find(s => s.c === c && s.r === r), mine = spots().find(s => s.cid === sel);
-    // once you place anything by hand, the whole layout is yours: every creature keeps its square when you add, drop or star up others
-    for (const s of spots()) if (!moved[s.cid]) moved[s.cid] = {c: s.c, r: s.r};
-    if (here && mine && here.cid !== sel) moved[here.cid] = {c: mine.c, r: mine.r};
-    moved[sel] = {c, r}; sel = null; render(); return;
-  }
+  if (cell && sel) return moveTo(+cell.dataset.c, +cell.dataset.r);
   if (!tok) { sel = null; render(); return; }
-  const k = tok.dataset.k;
+  tapKey(tok.dataset.k);
+};
+// once you place anything by hand, the whole layout is yours: every creature keeps its square when you add, drop or star up others
+function moveTo(c, r) {
+  const here = spots().find(s => s.c === c && s.r === r), mine = spots().find(s => s.cid === sel);
+  for (const s of spots()) if (!moved[s.cid]) moved[s.cid] = {c: s.c, r: s.r};
+  if (here && mine && here.cid !== sel) moved[here.cid] = {c: mine.c, r: mine.r};
+  moved[sel] = {c, r}; sel = null; render();
+}
+function tap3d(e) {
+  const s = pick3d(e.clientX, e.clientY); if (!s || s.zone !== 'board') { if (sel) { sel = null; render(); } return; }
+  const fi = P.theme.foes.findIndex(u => u.c === s.c && u.r === s.r); if (fi >= 0) return tapKey('f' + fi);
+  const m = spots().find(x => x.c === s.c && x.r === s.r);
+  if (sel && s.r >= HALF && (!m || m.cid !== sel)) return moveTo(s.c, s.r);
+  if (m) return tapKey('m' + m.cid);
+  if (sel) { sel = null; render(); }
+}
+function tapKey(k) {
   if (k[0] === 'f') { const f = P.theme.foes[+k.slice(1)]; info = {cid: f.cid, star: f.star, foe: true}; sel = null; render(); return; }
   const cid = k.slice(1); if (done()) return;
   sel = sel === cid ? null : cid; info = {cid, star: pick[cid]}; render();
-};
+}
 $('bar').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b || busy) return; const a = b.dataset.a;
   if (a === 'clear') { pick = {}; moved = {}; sel = null; info = null; render(); }
@@ -188,8 +214,10 @@ function fight() {
 }
 // the Oracle's board stands in 3D behind the page, in the region its creatures come from
 const themeRegion = (() => { const n = {}; for (const f of P.theme.foes) { const r = REALMS[byId[f.cid].realm]?.region; if (r) n[r] = (n[r] || 0) + 1; } return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'mideast'; })();
-function backScene() {
+async function backScene() {
   if (busy) return;
+  if (!planReady() && !flatOn()) { const b = await board3d(); if (b && !busy) drawFloor(); return; } // the 3D floor takes over the board as soon as it is ready
+  if (planReady()) return;
   scene(themeRegion, [...P.theme.foes.map((f, i) => ({key: 'of' + i, cid: f.cid, star: f.star, side: 'B', zone: 'board', c: f.c, r: f.r})),
     ...spots().map(s => ({key: 'om' + s.cid, cid: s.cid, star: s.star, side: 'A', zone: 'board', c: s.c, r: s.r}))], .28);
 }
