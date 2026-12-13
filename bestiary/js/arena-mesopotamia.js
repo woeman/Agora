@@ -7,6 +7,7 @@
 // statues by the gate reuse the game's own lamassu model, turned to stone.
 // Static set pieces are merged into one mesh per material, so the whole city is a few dozen draw calls.
 // =====================================================================
+import {gardens} from './hanging-gardens.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -258,6 +259,7 @@ function bridge(P, x, y, z, len, w) { const g = new THREE.Group(); g.position.se
 // ---------------------------------------------------------------------- the whole scene
 // ctx: {root, P, height, add, updates, flames, lights, onModel, R, inWater}
 export function mesoScene(ctx) {
+  gardens(ctx);
   const {root, P, height, add, updates, onModel} = ctx;
   const GZ = -7.05, SZ = GZ + 1.62;
 
@@ -334,7 +336,7 @@ export function mesoScene(ctx) {
 
   // the town side (right): houses, a stall, jars, drying bricks, palms
   for (const [k, x, z, s, ry] of [['house2', 8.6, -4.4, 1.05, -.12], ['house', 10.6, -1.3, 1, -.4], ['house', 8.4, 3.7, .95, -1.35], ['house2', 11.4, 2.6, 1, -1.5], ['house', 12.6, -5.2, 1.1, .1], ['house', 14, .8, 1, -1.2]]) add(k, x, z, s, ry);
-  add('stall', 7.7, -.2, 1, -1.45); add('well', 6.3, 2.6, 1, .5); add('well', -6.4, -3.2, .9, 1.2);
+  add('stall', 7.7, -.2, 1, -1.45); add('well', 8.8, 1.65, 1, .5); add('well', -8.45, -3.2, .9, 1.2);
   for (const [x, z, sc, ry] of [[-6.4, -5.7, 1.25, 1], [6.5, -5.8, 1.3, 2.5], [-7.4, 5.4, 1.2, 4], [7.6, 4.6, 1.15, .2]]) add('datepalm', x, z, sc, ry);
   for (const [x, z, s, ry] of [[6.9, -2.3, 1, .4], [7.1, 1.6, .9, 2], [9.6, 5.6, .9, 1], [6.3, 6.1, .8, 3], [-6.2, -5.6, .9, .7]]) add('jars', x, z, s, ry);
   add('bricks', 9.4, 6.4, 1, .3); add('bricks', 6.6, -5.9, .9, -.2);

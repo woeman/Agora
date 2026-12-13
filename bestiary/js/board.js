@@ -4,7 +4,15 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
+import {thirdRig,thirdCast,thirdBlow} from './bestiary-batch-three.js';
+import {secondRig,secondCast,secondBlow} from './bestiary-batch-two.js';
+import {palaceGate, lamassuImpact} from './palace-gate.js';
+
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {seat} from './counsellor.js';
+import {fullRoster} from './edition.js';
+import {RIGGED} from './roster.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
@@ -17,11 +25,11 @@ import {COLS, ROWS, HALF} from './sim.js';
 import {buildArena, arenaTexture} from './arena.js';
 
 // the starting screen's champions: [id, x, z, scale], in an arc behind the floor, the biggest in the middle
-const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['banshee', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
+const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
-import {prepareModel} from './pose.js';
+const MODEL_SCALE = {lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+import {prepareModel, skinClone} from './pose.js';
 import {paving, guardianGate} from './court.js';
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
@@ -93,13 +101,6 @@ function moving(m, U) {
   return m;
 }
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3();
-// copy a model so a rigged one gets its own skeleton (a plain clone would still follow the original's bones)
-function skinClone(src) {
-  const c = src.clone(true), bones = {};
-  c.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new THREE.Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
-  return c;
-}
 // a rigged model's clips (the Kraken's Blender rig: idle, attack, hit, death): idle loops on its own timing, the rest play once and ease back to idle
 // Apep's venom foam, deep at the back of his jaws behind the fangs (Will, Dec 13): a little cluster of vivid green bubbles
 // that swell and pop on the mouth bone, with a faint glow; it boils up just before he spits. Cheap: a dozen tiny spheres.
@@ -145,24 +146,54 @@ function clipSet(f, root, clips) {
   f.acts = {};
   for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
-  f.mixer.addEventListener('finished', e => { if (f.dead) return; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
+  // Hold the final pose through the cross-fade. If Three disables it first,
+  // the rest pose bleeds through for a frame after every strike.
+  f.mixer.addEventListener('finished', e => {
+    if (f.dead || e.action !== f.active) return;
+    f.active = null;
+    e.action.fadeOut(.15);
+    f.walking = false;
+    f.acts.idle.reset().fadeIn(.15).play();
+  });
 }
-const attacking = f => ['attack', 'attack2', 'attack3', 'attack4', 'cast'].some(k => f.acts?.[k]?.isRunning());
-// White Div has four club swings (Will, Dec 13); any creature with more than one attack clip picks one at random
-const atkClip = f => { const all = ['attack', 'attack2', 'attack3', 'attack4'].filter(n => f.acts?.[n]); return all.length ? all[Math.floor(Math.random() * all.length)] : 'attack'; };
+const attacking = f => ['attack', 'attack2', 'attack3', 'attack4', 'cast', 'breath'].some(k => f.acts?.[k]?.isRunning());
+// White Div and other multi-attack rigs have up to four authored swings.
+function atkClip(f) {
+  // Use each take once before repeating. Only the presentation uses this bag.
+  if (!f.takes?.length) {
+    f.takes = ['attack','attack2','attack3','attack4'].filter(n => f.acts?.[n]);
+    for (let i = f.takes.length-1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i+1));
+      [f.takes[i], f.takes[j]] = [f.takes[j], f.takes[i]];
+    }
+    if (f.takes.length > 1 && f.takes.at(-1) === f.lastTake) f.takes.unshift(f.takes.pop());
+  }
+  f.lastTake = f.takes.pop() || 'attack';
+  return f.lastTake;
+}
 function playClip(f, n) {
-  const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || (n === 'hit' && attacking(f))) return;
+  const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
+  f.active = a;
   a.reset().setEffectiveWeight(1).fadeIn(.08).play(); f.walking = false;
 }
 // while a rigged creature travels between cells it crawls (the Kraken's tentacles roll it along), and settles back to idle when it stops
 function walkClip(f) {
-  if (!f.acts?.walk || f.dead || attacking(f) || ['hit', 'death'].some(k => f.acts[k]?.isRunning())) return;
+  if (!f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
   const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
-  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
+  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
   if (mv === !!f.walking) return;
-  f.walking = mv; const a = f.acts.walk, b = f.acts.idle; (mv ? b : a).fadeOut(.15); if (mv && f.acts.taunt?.isRunning()) f.acts.taunt.fadeOut(.15); (mv ? a : b).reset().fadeIn(.15).play();
+  f.walking = mv;
+  const a = f.acts.walk, b = f.acts.idle;
+  (mv ? b : a).fadeOut(.15);
+  if (mv) for (const name of ['watch','salute','display','taunt']) {
+    const pose = f.acts[name];
+    if (!pose?.isRunning()) continue;
+    pose.fadeOut(.15);
+    if (f.active === pose) f.active = null;
+  }
+  (mv ? a : b).reset().fadeIn(.15).play();
 }
 const sm = t => t * t * (3 - 2 * t);
 // The Kraken's real tentacle reaching across the hexes: one arm straightens toward the target and stretches along its bones to touch it,
@@ -230,13 +261,16 @@ export class Board {
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
-    this.light(); this.floor(); this.setArena('hall');
+    this.light(); this.floor();
+    // Embedded boards open directly into a region. Don't request the hall's
+    // eight podium models and textures just to hide them on the first frame.
+    if (!opts.deferArena) this.setArena('hall');
     const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
   }
   light() {
     this.hemi = new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9); this.S.add(this.hemi);
     const k = this.sun = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
-    k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.bias = -.0008; this.S.add(k);
+    k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.normalBias = .018; k.shadow.bias = -.00048; this.S.add(k);
     const rim = new THREE.DirectionalLight(0x9ad7ff, 1.18); rim.position.set(5, 4, -8); this.S.add(rim);
     const fill = new THREE.DirectionalLight(0xfff2d8, .56);
     fill.position.set(2, 3, 6); this.S.add(fill);
@@ -246,11 +280,11 @@ export class Board {
     const dais = new THREE.Mesh(new THREE.BoxGeometry(COLS + 1, .35, ROWS + 1.3), new THREE.MeshStandardMaterial({color: 0x2a2228, roughness: .9}));
     dais.position.y = -.2; dais.receiveShadow = true; this.S.add(dais); this.dais = dais;
     const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.38; ground.receiveShadow = true; this.S.add(ground); this.disc = ground;
-    const tg = new THREE.BoxGeometry(.966, .08, .966), map = paving();
+    const tg = new THREE.BoxGeometry(.966, .08, .966), map = this.defaultTile = paving();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const mine = r >= HALF, light = (r + c) % 2 === 0;
       const m = new THREE.MeshStandardMaterial({map, color: mine ? (light ? 0x95aeb1 : 0x819a9f) : (light ? 0xb29b90 : 0x9c8b84), roughness: .76, metalness: .08});
-      const t = new THREE.Mesh(tg, m); t.position.copy(cellPos(c, r)); t.position.y = 0; t.receiveShadow = true; t.userData = {zone: 'board', c, r, base: m.color.clone()}; this.S.add(t); this.tiles.push(t);
+      const t = new THREE.Mesh(tg, m); t.position.copy(cellPos(c, r)); t.position.y = 0; t.receiveShadow = true; t.userData = {zone: 'board', c, r, base: m.color.clone(), original:m.color.clone()}; this.S.add(t); this.tiles.push(t);
     }
     const brass = new THREE.MeshStandardMaterial({color: 0xdca858, metalness:.34, roughness:.54});
     for (const side of [-1,1]) {
@@ -272,6 +306,21 @@ export class Board {
     const a = this.arena = buildArena(mode, (url, root, use) => this.loader.load(url, g => { if (this.arena?.root !== root) return;
       g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); use ? use(g.scene) : root.add(g.scene); }, undefined, () => {}));
     const A = a.A; this.S.add(a.root);
+    a.update(0); // place the water, embers and birds even with reduced motion
+    const babylon = mode === 'mideast';
+    if (babylon && !this.enamel) new THREE.TextureLoader().load(this.base+'art/paving.jpg',map=>{
+      map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=Math.min(4,this.R.capabilities.getMaxAnisotropy());
+      this.enamel=map;
+      if (this.arenaMode === 'mideast') for (const t of this.tiles) t.material.map=map;
+    });
+    for(const t of this.tiles){
+      const {r,c,base,original}=t.userData;
+      t.material.map=babylon && this.enamel || this.defaultTile;
+      if(babylon) base.set(r>=HALF?0xbce1ee:0xffd9c9).multiplyScalar((r+c)%2?.76:.97);
+      else base.copy(original);
+      t.material.color.copy(base);
+      t.material.roughness=babylon?.54:.76;
+    }
     this.S.background = new THREE.Color(A.fog[0]); this.S.fog = new THREE.Fog(A.fog[0], A.fog[1], A.fog[2]);
     this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2];
     this.sun.color.set(A.sun[0]); this.sun.intensity = A.sun[1]; this.sun.position.set(A.sun[2], A.sun[3], A.sun[4]);
@@ -303,6 +352,7 @@ export class Board {
     });
   }
   // a creature's fitted model, loaded once and shared with the figures
+  seat(id) { seat(this,id); }
   loadModel(id, cb) {
     const m = this.models[id];
     if (m && m.state === 'ok') return cb(m);
@@ -340,18 +390,26 @@ export class Board {
   // ------------------------------------------------------------------ figures
   // list: [{key, cid, star, side, zone:'board'|'bench', c, r, i}] — figures not in the list are removed
   sync(list, battle) {
+    if (this.battle && this.battle !== battle) {
+      this.pendingFX = [];
+      this.shake = 0;
+      for (const e of this.fx) this.release(e);
+      this.fx.length=0;
+    }
     this.battle = battle || null;
     const keep = new Set(list.map(u => u.key));
-    for (const [k, f] of this.figs) if (!keep.has(k)) { this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
+    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); } // philosophers too: Agora's own rigged 3D characters, ph-<id>.glb (Will, Dec 13)
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
       // Face the player in formation view. Combat turns the same model toward its target.
       if (!battle || f.yaw == null || !f.inBattle) {
         f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : 0;
       }
+      if (!f.inBattle) f.g.position.copy(f.to);
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
@@ -375,7 +433,7 @@ export class Board {
     return this.gly = {top: topMat, A: sideMat(0x2d5ea8), B: sideMat(0xa8322a)};
   }
   figure(u) {
-    const d = byId[u.cid], g = new THREE.Group(), size = .82 + d.cost * .06 + (u.star - 1) * .12;
+    const d = byId[u.cid], g = new THREE.Group(), size = .92 + d.cost * .052 + (u.star - 1) * .12;
     // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .41, .075, 10), new THREE.MeshStandardMaterial({color: 0x7a6a55, roughness: .95, flatShading: true})); disc.position.y = .04; g.add(disc);
     const gl = this.glyphs(), paint = new THREE.Mesh(new THREE.CylinderGeometry(.392, .405, .032, 10, 1, true), gl[u.side === 'A' ? 'A' : 'B']); paint.position.y = .035; g.add(paint);
@@ -389,13 +447,14 @@ export class Board {
       rim.rotation.x = Math.PI/2; rim.position.y = .069; g.add(rim);
     }
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
-    body.add(buildFigure(d) || placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    if (fullRoster && !RIGGED.has(d.id)) body.add(buildFigure(d) || placeholder(d));
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
-    if (SLITHER.has(d.id)) animate(f, f.body, d.id, null, true);
+
     return f;
   }
   // load models/<id>.glb once; every figure of that creature swaps its placeholder for the model when it arrives
@@ -413,9 +472,13 @@ export class Board {
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
   }
   swap(f) {
-    const m = this.models[f.cid]; if (!m || !m.scene || !this.figs.has(f.key)) return;
-    f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
-    if (m.clips && m.clips.length) clipSet(f, s, m.clips); if (f.cid === 'apep' && f.mouthB) froth(f); looks(f, s);
+    const m = this.models[f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    if (m.clips?.length) {
+      clipSet(f, s, m.clips);
+      f.mixer.update(0); // a posed first frame, including reduced motion
+    }
+    if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
     if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
@@ -424,7 +487,21 @@ export class Board {
   hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
 
   // ------------------------------------------------------------------ the fight
+  // Run the movement studio's impact cues on the board's clock. They pause
+  // with the board and cannot leak into another fight that reuses a unit ID.
+  schedule(fn, ms) {
+    if (this.still || !ms) { fn(); return; }
+    (this.pendingFX ||= []).push({fn, remaining:ms/1000});
+  }
+  release(x) {
+    if (x.m) {
+      this.S.remove(x.m);
+      x.m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+    }
+    x.el?.remove();
+  }
   events(list) {
+    const timed = new Map(), replaced = new Set();
     const hold = new Map(); // champions whose hit flashes wait until a special's effect actually reaches them
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
       if (e.t !== 'cast') return; const tg = []; let main = null;
@@ -433,30 +510,86 @@ export class Board {
       e.tg = tg; e.main = main || tg[0] || null; });
     for (const e of list) {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
-      if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; setTimeout(() => { if (this.figs.has(f.key)) this.events([ev]); }, hold.get(f) * 1000); continue; }
+      if (replaced.has(e)) continue;
+      if (timed.has(e) && f) {
+        const snapshot = {...e, illustrated: true};
+        this.schedule(() => { if (this.figs.get(f.key) === f) this.events([snapshot]); }, timed.get(e) * 1000);
+        continue;
+      }
+      if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; this.schedule(() => { if (this.figs.get(f.key) === f) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        playClip(a, atkClip(a)); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken') krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
+        const swing = atkClip(a); playClip(a, swing); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken' && !legendary(a)) krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
-        if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') { a.lunge = a.lungeT = 1.3; a.lungeK = .22; setTimeout(() => { if (this.figs.has(a.key) && this.figs.has(b.key)) gust(this, a, b, false); }, this.still ? 0 : 520); } else if (a.cid === 'tiamat') tideShot(this, a, b); else if (a.cid === 'apep') { if (a.froth) a.froth.up = .5; venomSpit(this, a, b); } else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
+        if (!this.still && legendary(a)) {
+          legendShot(this,a,b,swing,list,e,timed);
+        } else if (!this.still && finalRig(a)) {
+          finalShot(this,a,b,swing,list,e,timed);
+        } else if (!this.still && e.ranged && fourthRig(a)) {
+          fourthShot(this, a, b, swing, list, e, timed);
+        } else if (e.ranged) { a.lunge = a.lungeT = .34; a.lungeK = -.06; if (a.cid === 'ifrit') fireShot(this, a, b); else if (a.cid === 'pazuzu') { a.lunge = a.lungeT = 1.3; a.lungeK = .22; this.schedule(() => { if (this.figs.has(a.key) && this.figs.has(b.key)) gust(this, a, b, false); }, this.still ? 0 : 520); } else if (a.cid === 'tiamat') tideShot(this, a, b); else if (a.cid === 'apep') { if (a.froth) a.froth.up = .5; venomSpit(this, a, b); } else if (this.still || !startReach(a, b, false)) this.shot(a, b); } else if (BITE.has(a.cid) && !this.still) { a.bite = a.biteT = .8; a.bitHit = false; } else { a.lunge = a.lungeT = .42; a.lungeK = Math.min(.38, Math.max(.18, dist * .3)); }
+        if (a.cid === 'lamassu' && !e.ranged && a.acts?.cast) {
+          const result = list[list.indexOf(e) + 1];
+          if (result && result.u === e.b && ['crit', 'dmg', 'block'].includes(result.t)) {
+            lamassuImpact(this, a, b, swing, dist);
+            if (!this.still) alignImpact(list,e,swing==='attack2'||swing==='attack4'?8/30:6/30,timed);
+          }
+        }
+        if (!this.still && !e.ranged && secondRig(a)) {
+          const next = list[list.indexOf(e) + 1];
+          if (next?.u === e.b && ['dmg','crit','block'].includes(next.t)) {
+            const at = secondBlow(this, a, b, swing);
+            if (at) alignImpact(list,e,at,timed);
+          }
+        }
+        if (!this.still && !e.ranged && thirdRig(a)) {
+          const next = list[list.indexOf(e) + 1];
+          if (next?.u === e.b && ['dmg','crit','block'].includes(next.t)) {
+            const at = thirdBlow(this, a, b, swing);
+            if (at) alignImpact(list,e,at,timed);
+          }
+        }
       }
-      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, 'hit'); this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
         let lag = 0;
-        if (f.cid === 'lamassu' || f.cid === 'girtablilu') {
-          playClip(f, f.acts?.cast ? 'cast' : 'attack');
-          guardianGate(this, f, f.cid === 'lamassu');
+        if (this.still) {
+          this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
+        }
+        else if (legendary(f)) {
+          playClip(f,f.cid==='fafnir'?'breath':'cast');
+          legendCast(this,f,list,e,timed);
         }
         else if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
-        else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
-        else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
+        else if (f.cid === 'ifrit' && (e.main || tg[0])) { this.schedule(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
+        else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; this.schedule(() => { if (this.figs.get(f.key) === f && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
         else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'tiamat' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = tiamatCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'kraken' && f.acts?.cast) { playClip(f, 'cast'); lag = krakenCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'apep') { playClip(f, f.acts?.cast ? 'cast' : 'attack'); lag = apepCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
+        else if (f.cid === 'lamassu' && f.acts?.cast) { playClip(f, 'cast'); palaceGate(this, f); }
+        else if (f.cid === 'girtablilu' && !finalRig(f)) { playClip(f,'attack'); guardianGate(this,f,false); }
+        else if (secondRig(f)) {
+          playClip(f, 'cast');
+          const goal = f.unit ? cellPos(f.unit.c, f.unit.r) : f.g.position.clone();
+          lag = secondCast(this, f, tg, goal);
+        }
+        else if (thirdRig(f)) {
+          playClip(f, 'cast');
+          lag = thirdCast(this, f, tg);
+        }
+        else if (!this.still && finalRig(f)) {
+          playClip(f,'cast');
+          finalCast(this,f,list,e,timed);
+        }
+        else if (!this.still && fourthRig(f)) {
+          playClip(f, 'cast');
+          const goal = f.unit ? cellPos(f.unit.c, f.unit.r) : f.g.position.clone();
+          fourthCast(this, f, list, e, goal, timed, replaced);
+        }
         else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
@@ -469,18 +602,18 @@ export class Board {
       else if (e.t === 'shield' && f) this.ringFx(f, '#d7c27a');
       else if (e.t === 'cloud' && f) this.ringFx(f, '#7fd18a', 1.6);
       else if (e.t === 'spawn') this.pendingSpawn = true;
-      else if (e.t === 'breath' && a) { // rears back, then fire rolls out all round to every rival it reaches
+      else if (e.t === 'breath' && a && (this.still || !legendary(a))) { // rears back, then fire rolls out all round to every rival it reaches
         const rig = !this.still && a.acts?.breath, d0 = rig ? .38 : 0; // a rigged Fafnir plays its own rear-and-thrust clip; the fire comes as the neck drives forward
         if (rig) playClip(a, 'breath'); else a.rear = a.rearT = .8;
         const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean), lite = hit.length > 3; hit.forEach((v, i) => this.fireFx(a, v, lite ? 12 : 22, d0 + i * .04));
         // a much bigger breath (Will, Dec 13): a glow builds in his throat as he rears, the fire pours from his jaws, the targets flare and the view jolts
         if (!this.still && a.headB) this.throatFx(a, d0 + .1);
-        setTimeout(() => { this.shake = Math.max(this.shake || 0, .3); hit.forEach(v => { if (this.figs.has(v.key)) { this.flashFx(v, 'ab'); this.ringFx(v, '#ff9a3a', 1); } }); }, (d0 + .3) * 1000);
+        this.schedule(() => { this.shake = Math.max(this.shake || 0, .3); hit.forEach(v => { if (this.figs.has(v.key)) { this.flashFx(v, 'ab'); this.ringFx(v, '#ff9a3a', 1); } }); }, (d0 + .3) * 1000);
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, d0 + i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
-      else if (e.t === 'pulled' && f) { if (a) { if (this.still || !startReach(a, f, true)) this.armFx(a, f); playClip(a, 'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
-      else if (e.t === 'grab' && a && b) { if (this.still || !startReach(a, b, true)) this.armFx(a, b); playClip(a, 'attack'); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
+      else if (e.t === 'pulled' && f) { if (a && legendary(a) && !this.still) legendGrab(this,a,f); else if (a) { if (this.still || !startReach(a, f, true)) this.armFx(a, f); playClip(a, 'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
+      else if (e.t === 'grab' && a && b) { if (legendary(a)&&!this.still) legendGrab(this,a,b); else if (this.still || !startReach(a, b, true)) this.armFx(a, b); playClip(a, 'attack'); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
   // the whole view flashes a colour for a moment (Ifrit's fireball landing)
@@ -561,9 +694,17 @@ export class Board {
 
   frame() {
     const dt = Math.min(.05, this.clock.getDelta()); const T = this.clock.elapsedTime;
+    const rate = this.battle ? Math.min(4,this.playbackRate || 1) : 1;
+    const elapsed = dt * rate;
+    if (this.pendingFX?.length) {
+      const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
+      this.pendingFX=this.pendingFX.filter(x=>x.remaining>0);
+      for(const x of due)x.fn();
+    }
     if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt, this.R.domElement.height); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
     const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
+      const dt = elapsed;
       const u = f.unit;
       if (u && this.battle) { f.to = cellPos(u.c, u.r); }
       // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
@@ -610,10 +751,24 @@ export class Board {
       // have their own gesture, the rest hop and shake
       if (!this.battle) f.openT = false; // the Kraken opens each fight with a threat: arms thrashing in front of his face (Will, Dec 13)
       else if (!f.openT && f.acts?.taunt && f.cid === 'kraken' && !this.still) { f.openT = true; playClip(f, 'taunt'); }
+      if (!this.battle && !this.still && f.acts && !f.active && f.slot.zone === 'board') {
+        // Let a formation breathe between rounds, with independent, quiet gestures.
+        f.restIn = (f.restIn ?? (2.4 + f.bob % 5)) - dt;
+        if (f.restIn <= 0) {
+          f.restIn = 8 + Math.random() * 7;
+          if (f.acts.watch) playClip(f, 'watch');
+          else if (f.acts.salute) playClip(f, 'salute');
+        }
+      }
       if (u && this.battle && !f.dead && !this.still && u.alive) {
         const busy = f.walking || f.lunge > 0 || f.bite > 0 || f.rear > 0 || f.reach || u.stun > 0 || (f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .05);
         if (f.lastAct == null || busy) f.lastAct = T; f.tauntCd = (f.tauntCd ?? Math.random() * 1.5) - dt;
-        if (T - f.lastAct > 2.2 && f.tauntCd <= 0) { f.tauntCd = 3.5 + Math.random() * 2.5; if (f.acts?.taunt) playClip(f, 'taunt'); else f.taunt = f.tauntT = .8; }
+        if (T - f.lastAct > 2.2 && f.tauntCd <= 0 && !attacking(f)) {
+          f.tauntCd=4+Math.random()*2;
+          const choices=['watch','display','salute','taunt'].filter(n=>f.acts?.[n]);
+          f.gestures=(f.gestures??0)+1;
+          if(choices.length) playClip(f,choices[f.gestures%choices.length]);
+        }
       }
       if (f.taunt > 0) { f.taunt -= dt; const p = 1 - Math.max(0, f.taunt) / f.tauntT;
         f.body.position.y += .16 * Math.sin(Math.min(1, p / .4) * Math.PI) + .05 * Math.sin(Math.min(1, Math.max(0, (p - .45) / .3)) * Math.PI); f.body.rotation.y += Math.sin(p * 28) * .22 * (1 - p); }
@@ -635,10 +790,11 @@ export class Board {
       }
       v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
+      if (!this.still && f.acts) fourthAura(this, f, T);
       f.el.style.opacity = f.g.visible ? f.fade : 0;
     }
     for (let i = this.fx.length - 1; i >= 0; i--) {
-      const x = this.fx[i]; x.t += dt; const k = x.t / x.life;
+      const x = this.fx[i], dt = elapsed; x.t += dt; const k = Math.min(1,x.t / x.life);
       if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
       else if (x.kind === 'throat') { x.src.getWorldPosition(x.m.position); x.m.scale.setScalar(.4 + 1.6 * k * k); x.m.material.opacity = .25 + .75 * k; }
       else if (x.kind === 'fire') { if (x.src && k <= 0) { x.src.getWorldPosition(x.from); x.from.addScaledVector(x.dir, .22 * (x.a.size || 1)); } // until it leaves, it sits at his jaws
@@ -657,10 +813,11 @@ export class Board {
       else if (x.kind === 'gen') x.upd(x, k, dt);
       else if (x.kind === 'flash') { x.m.scale.setScalar(.6 + k * 1.2); x.m.material.opacity = .85 * (1 - k); }
       else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
-      if (k >= 1) { if (x.m) { this.S.remove(x.m); x.m.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } if (x.el) x.el.remove(); this.fx.splice(i, 1); }
+      if (k >= 1) { this.release(x); this.fx.splice(i,1); }
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
-    if (this.arena) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
+    if (this.observe && !this.still) this.observe(T);
+    if (this.arena && !this.still) { for (const f of this.arena.flames) f.scale.y = 1 + Math.sin(T * 9 + f.position.x) * .15; this.arena.update(T); }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
       const from = new THREE.Vector3(Math.sin(ang) * this.home.z * 1.15, 2.4, Math.cos(ang) * this.home.z * 1.15);

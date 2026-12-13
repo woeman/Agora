@@ -616,12 +616,13 @@ export const PHILOS = [
   philo: true, hpMul: .45, atkMul: .12, ab: {t: 'strike', name: line + ' … it fizzles', p: 8}}));
 for (const p of PHILOS) byId[p.id] = p;
 export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region === mode);
-// Meshy only (Will, Dec 13): only creatures with a Meshy model (bestiary/models/<id>.glb) are played; the hand-built
-// figures stay in the code and come back by turning MESHY_ONLY off, or one by one as their models are added to MODELLED.
+// Only rigged creatures enter live battles. The gallery also shows static models.
 // (the Node tests run the whole roster, so every creature's rules stay checked)
-export const MESHY_ONLY = !(typeof process !== 'undefined' && process.versions && process.versions.node);
+import {fullRoster} from './edition.js';
+export const MESHY_ONLY = !fullRoster && !(typeof process !== 'undefined' && process.versions && process.versions.node);
 export const MODELLED = new Set(['anzu', 'apep', 'bahamut', 'banshee', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'huma', 'humbaba', 'ifrit', 'jormungandr', 'karkadann', 'kraken', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mushussu', 'nasnas', 'pazuzu', 'peri', 'roc', 'shahmaran', 'simurgh', 'sleipnir', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
-export const playable = c => !MESHY_ONLY || MODELLED.has(c.id);
+import {RIGGED} from './roster.js';
+export const playable = c => !MESHY_ONLY || RIGGED.has(c.id);
 export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === mode && playable(c));
 // a region opens only when every shop cost has a modelled creature and at least 15 are modelled
 if (MESHY_ONLY) for (const m of MODES) if (m.ready) {

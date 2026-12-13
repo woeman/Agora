@@ -3,11 +3,58 @@ import assert from 'node:assert/strict';
 import * as R from '../bestiary/modes/js/agora/rules.js';
 import {LAYERS} from '../bestiary/modes/js/agora/layers.js';
 import {byId} from '../bestiary/js/data.js';
-import {portrait} from '../bestiary/modes/js/portraits.js';
+import {painting, PAINTINGS, portrait} from '../bestiary/modes/js/portraits.js';
 
 assert.equal(byId.girtablilu.name, 'Girtablilu');
 assert.match(portrait(byId.ifrit), /ifrit.webp/);
 assert.match(portrait(byId.medusa), /keeper/);
+import {fightRows} from '../bestiary/js/fight-stats.js';
+import {RIGGED} from '../bestiary/js/roster.js';
+import {framing} from '../bestiary/js/framing.js';
+import {fullRoster} from '../bestiary/js/edition.js';
+
+for (const [i,id] of PAINTINGS.entries()) {
+  assert.equal(RIGGED.has(id), true, id);
+  assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'));
+}
+assert.equal(painting(byId.medusa), portrait(byId.medusa));
+const battle = {t:2,units:[
+  {uid:2,side:'A',cid:'nasnas',dealt:15,alive:true},
+  {uid:1,side:'A',cid:'nasnas',dealt:9,alive:false},
+  {uid:3,side:'A',cid:'nasnas',clone:true,originUid:1,dealt:11},
+  {uid:4,side:'B',cid:'ifrit',dealt:55,shielded:90},
+]};
+const before = JSON.stringify(battle);
+assert.deepEqual(fightRows(battle).map(u=>[u.uid,u.dealt,u.dps]),[[1,20,10],[2,15,8]]);
+assert.equal(fightRows(battle,'B')[0].shielded,90);
+assert.equal(JSON.stringify(battle),before);
+assert.equal(fightRows({...battle,t:0})[0].dps,0);
+
+if (!fullRoster) for (const region of ['mideast','europe','africa','asia']) {
+  const g = R.newGame({region,layers:['scholarly'],quick:true,prototypeGame:true,seed:123});
+  const offer = g.pending[0];
+  assert.equal(offer.kind,'counsel');
+  assert.equal(offer.options.length,3);
+  for (const id of offer.options) assert.ok(RIGGED.has('ph-'+id));
+  R.answer(g,offer.options[0]);
+  const p = R.you(g);
+  assert.ok(p.counsel.includes(offer.options[0]));
+  for (const id of Object.keys(g.pool)) assert.ok(RIGGED.has(id) && !id.startsWith('ph-'));
+  R.autoTurn(g);
+  const f = R.startFight(g);
+  assert.ok(f.B.units.length);
+  for (const u of f.B.units) assert.ok(RIGGED.has(u.cid) && !u.cid.startsWith('ph-'));
+}
+for (const aspect of [.63,1,1.4,2.2,3.6]) for (const whole of [true,false]) {
+  const {home:[x,y,z],look:[,ty,tz]}=framing(aspect,38,whole,true);
+  const d=Math.hypot(y-ty,z-tz), sin=(y-ty)/d, cos=(z-tz)/d;
+  for (const [px,py,pz] of [[3.57,0,4],[-3.57,0,4],[-4.92,2,1.55],[3.49,1.66,whole?-3.5:.5]]) {
+    const half=(d-(py-ty)*sin-(pz-tz)*cos)*Math.tan(19*Math.PI/180);
+    assert.ok(Math.abs(px-x)<half*aspect);
+    assert.ok(Math.abs((py-ty)*cos-(pz-tz)*sin)<half);
+  }
+}
+
 function trial(reverse) {
   const g = R.newGame({region:'mideast',layers:[],seed:134}), p = R.you(g);
   assert.equal(p.bench[0].cid,'girtablilu');

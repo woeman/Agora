@@ -1,7 +1,7 @@
 // Applied once at import, before computing bounds or creating AnimationMixers.
 // Angles in degrees, relative to the GLB's own authored parent transforms.
 // The first aligns the whole silhouette, the second adjusts the gaze alone.
-import {Quaternion, Vector3, MathUtils} from 'three';
+import {Skeleton, Quaternion, Vector3, MathUtils} from 'three';
 
 const facing = {
   anzu: [0],
@@ -23,7 +23,7 @@ const facing = {
   karkadann: [-6, -10],
   kraken: [0],
   kusarikku: [0],
-  lamassu: [19, 65],
+  lamassu: [-37, 73],
   manticore: [-21, -41],
   marid: [-17],
   mushussu: [0],
@@ -143,4 +143,12 @@ export function prepareModel(id, gl) {
   if (fabric[id]) settleWind(gl, fabric[id]);
   sc.updateMatrixWorld(true);
   return sc;
+}
+
+// copy a model so a rigged one gets its own skeleton (a plain clone would still follow the original's bones)
+export function skinClone(src) {
+  const c = src.clone(true), bones = {};
+  c.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
+  return c;
 }

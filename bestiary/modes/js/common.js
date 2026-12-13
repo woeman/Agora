@@ -1,12 +1,11 @@
 // =====================================================================
 // AGORA · BESTIARY MODES — shared pieces for the sketch modes (Quest and Three Lanes).
-// Reuses the Bestiary's creatures (../../js/data.js), stand-in figures (../../js/figures.js) and stats
-// (../../js/sim.js). A creature shows its Meshy model from ../models/<id>.glb when one exists, and its
-// stand-in figure until then, exactly as the autochess floor does.
+// Quest and Three Lanes draw the same skinned creatures as the court.
 // =====================================================================
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {buildFigure} from '../../js/figures.js';
+import {RIGGED} from '../../js/roster.js';
+import {prepareModel, skinClone} from '../../js/pose.js';
 import {byId, CREATURES, KINDS, REALMS} from '../../js/data.js';
 import {statsOf} from '../../js/sim.js';
 export {THREE, byId, CREATURES, KINDS, REALMS, statsOf};
@@ -49,13 +48,6 @@ export function flicker(S, t) { S.traverse(o => { if (o.userData.flame) o.scale.
 
 // ------------------------------------------------------------------ figures
 const mat = c => new THREE.MeshStandardMaterial({color: new THREE.Color(c), roughness: .6, flatShading: true});
-// a plain stand-in for a creature that has no sculpted figure yet
-function plain(d) {
-  const g = new THREE.Group(), [a, b] = d.look || ['#888', '#ccc'];
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.22, .4, 4, 10), mat(a)); body.position.y = .45; g.add(body);
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 1), mat(b)); head.position.y = .92; g.add(head);
-  return g;
-}
 const loader = new GLTFLoader(), MODELS = {};
 // load ../models/<id>.glb once and hand a clone to every figure that asked for it
 function model(id, cb) {
@@ -63,7 +55,7 @@ function model(id, cb) {
   if (!m) {
     m = MODELS[id] = {state: 'loading', wait: []};
     loader.load('../models/' + id + '.glb', gl => {
-      const sc = gl.scene, box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+      const sc = prepareModel(id,gl), box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
       const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
       const wrap = new THREE.Group(); wrap.add(sc); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(f => f()); m.wait = [];
     }, undefined, () => { m.state = 'none'; m.wait = []; });
@@ -72,23 +64,22 @@ function model(id, cb) {
 }
 // A creature on a team-coloured base. Returns {g, body, mixer?}. `size` scales the creature, `color` the base ring.
 export function creatureFigure(id, {size = 1, color = YOU, base = true, shadows = true} = {}) {
-  const d = byId[id], g = new THREE.Group(), body = new THREE.Group(); body.position.y = base ? .07 : 0; body.scale.setScalar(size); g.add(body);
+  const g = new THREE.Group(), body = new THREE.Group(); body.position.y = base ? .07 : 0; body.scale.setScalar(size); g.add(body);
   if (base) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.4, .04, 6, 28), new THREE.MeshBasicMaterial({color})); ring.rotation.x = Math.PI / 2; ring.position.y = .06; g.add(ring);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .39, .05, 22), new THREE.MeshStandardMaterial({color: 0x1a1418, roughness: .6})); disc.position.y = .04; g.add(disc);
     g.userData.ring = ring;
   }
-  body.add(buildFigure(d) || plain(d));
+  // The base stays visible until the skinned model arrives.
   const F = {g, body, id};
   if (shadows) g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   model(id, () => {
-    const m = MODELS[id]; body.clear(); const s = m.scene.clone(true); s.traverse(o => { if (o.isMesh) o.castShadow = shadows; }); body.add(s);
-    if (m.clips && m.clips.length) { F.mixer = new THREE.AnimationMixer(s); F.mixer.clipAction(m.clips[0]).play(); }
+    const m = MODELS[id]; body.clear(); const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) o.castShadow = shadows; }); body.add(s);
+    if (m.clips && m.clips.length) { F.mixer = new THREE.AnimationMixer(s); F.mixer.clipAction(m.clips.find(a=>a.name==='idle') || m.clips[0]).play(); }
   });
   return F;
 }
-// ids of creatures that have a sculpted stand-in (they read best on a busy map)
-export const SCULPTED = CREATURES.filter(c => !!buildFigure({...c, look: c.look || ['#888', '#ccc']})).map(c => c.id);
+export const SCULPTED = CREATURES.filter(c => RIGGED.has(c.id)).map(c => c.id);
 
 // ------------------------------------------------------------------ powers, kept simple for real-time modes
 // Every Bestiary power falls into one of four families here: hurt (one target), burst (an area), mend (heal or

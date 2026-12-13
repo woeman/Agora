@@ -1,4 +1,4 @@
-import {portrait} from './portraits.js';
+import {painting} from './portraits.js';
 // =====================================================================
 // AGORA · BESTIARY · QUESTS — a sketch of a campaign mode in the spirit of tabletop wargames.
 // Pick a mission on the campaign map, spend renown on a warband from one region's creatures, set them on the
@@ -15,6 +15,7 @@ import {portrait} from './portraits.js';
 // =====================================================================
 import {THREE, byId, CREATURES, KINDS, REALMS, YOU, THEM, GOLD, clamp, rand, pickOne, makeRenderer, addLights, brazier, flicker,
   creatureFigure, powerOf, Overlay, FX, statsOf, isTouch} from './common.js';
+import {RIGGED} from '../../js/roster.js';
 import {MODES} from '../../js/data.js';
 
 const $ = s => document.querySelector(s);
@@ -34,25 +35,25 @@ export const QUESTS = [
     goals: ['The shrine must still stand when the third wave is beaten.', 'Foes come from the north and the flanks.'],
     zone: [3, 8], shrine: {c: 4, r: 2, hp: 2600},
     waves: [
-      [{at: 0, id: 'draugr', n: 3, from: 'top'}, {at: 4, id: 'harpy', n: 2, from: 'flanks'}],
-      [{at: 0, id: 'draugr', n: 3, from: 'top'}, {at: 2, id: 'banshee', n: 2, from: 'top'}, {at: 6, id: 'kelpie', n: 2, from: 'flanks'}],
-      [{at: 0, id: 'draugr', n: 4, from: 'top'}, {at: 3, id: 'banshee', n: 2, from: 'flanks'}, {at: 7, id: 'koschei', n: 1, from: 'top', elite: true}],
+      [{at: 0, id: 'ghoul', n: 3, from: 'top'}, {at: 4, id: 'peri', n: 2, from: 'flanks'}],
+      [{at: 0, id: 'ghoul', n: 3, from: 'top'}, {at: 2, id: 'ifrit', n: 2, from: 'top'}, {at: 6, id: 'nasnas', n: 2, from: 'flanks'}],
+      [{at: 0, id: 'ghoul', n: 4, from: 'top'}, {at: 3, id: 'ifrit', n: 2, from: 'flanks'}, {at: 7, id: 'whitediv', n: 1, from: 'top', elite: true}],
     ]},
   {id: 'road', name: 'The Pilgrim Road', place: 'The salt road', x: 50, y: 34, type: 'escort', renown: 11, slots: 5, hpMul: 1.05,
     lede: 'A pilgrim’s cart must cross the dunes to the oasis. Things in the sand would rather it did not.',
     goals: ['Bring the cart to the far end of the road.', 'It stops while a foe stands next to it. Clear them away.'],
     zone: [7, 10], cart: {hp: 2200, speed: .42, path: [[4, 10], [4, 7.5], [2, 5.5], [6, 3.5], [4, 1.5], [4, 0]]},
     waves: [
-      [{at: 2, id: 'jackal', n: 3, from: 'flanks'}, {at: 8, id: 'scarab', n: 2, from: 'top'}],
-      [{at: 0, id: 'mummy', n: 2, from: 'flanks'}, {at: 4, id: 'jackal', n: 3, from: 'flanks'}, {at: 9, id: 'adze', n: 2, from: 'top'}],
-      [{at: 0, id: 'sasabonsam', n: 2, from: 'flanks'}, {at: 4, id: 'mummy', n: 2, from: 'top'}, {at: 8, id: 'sobek', n: 1, from: 'top', elite: true}],
+      [{at: 2, id: 'girtablilu', n: 3, from: 'flanks'}, {at: 8, id: 'ghoul', n: 2, from: 'top'}],
+      [{at: 0, id: 'kusarikku', n: 2, from: 'flanks'}, {at: 4, id: 'girtablilu', n: 3, from: 'flanks'}, {at: 9, id: 'huma', n: 2, from: 'top'}],
+      [{at: 0, id: 'manticore', n: 2, from: 'flanks'}, {at: 4, id: 'kusarikku', n: 2, from: 'top'}, {at: 8, id: 'karkadann', n: 1, from: 'top', elite: true}],
     ]},
   {id: 'beast', name: 'The Beast of the Marsh', place: 'The black marsh', x: 77, y: 60, type: 'boss', renown: 14, slots: 6, hpMul: 1.1,
     lede: 'The many-headed thing in the marsh has woken. Cut it down before it grows too many heads.',
     goals: ['Defeat the beast.', 'Every 12 seconds it calls more of its brood. Every 15 it grows a head and hits harder.'],
-    zone: [7, 10], boss: {id: 'hydra', c: 4, r: 1, hpMul: 5.5, atkMul: 1},
+    zone: [7, 10], boss: {id: 'tiamat', c: 4, r: 1, hpMul: 5.5, atkMul: 1},
     waves: [
-      [{at: 0, id: 'draugr', n: 2, from: 'top'}],
+      [{at: 0, id: 'ghoul', n: 2, from: 'top'}],
     ]},
 ];
 // DRAGON HOOK. The Bestiary's dragon layer (a separate piece of work) unlocks each dragon with a quest. When it
@@ -100,6 +101,7 @@ function unitOf(cid, team, x, z, star = 1, mul = 1) {
 }
 
 export function newMission(qid, region, opts = {}) {
+  if (!REGIONS.some(m=>m.id === region)) region = 'mideast';
   const q = QUESTS.concat(DRAGON_QUESTS).find(x => x.id === qid);
   UID = 1;
   G = {q, region, t: 0, phase: 'muster', units: [], ev: [], wave: -1, waveT: 0, spawned: 0, queue: [], renown: q.renown, over: null,
@@ -112,7 +114,7 @@ export function newMission(qid, region, opts = {}) {
   }
   return G;
 }
-export const pool = region => CREATURES.filter(c => REALMS[c.realm] && REALMS[c.realm].region === region).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+export const pool = region => CREATURES.filter(c => RIGGED.has(c.id) && REALMS[c.realm] && REALMS[c.realm].region === region).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
 export const inZone = (c, r) => c >= 0 && c < COLS && r >= G.q.zone[0] && r <= G.q.zone[1] && !blocked(c, r);
 const blocked = (c, r) => (G.obj && tc(G.obj.x) === c && tr(G.obj.z) === r) || (G.q.cart && G.q.cart.path.some(p => p[0] === c && Math.round(p[1]) === r));
 export const allies = () => G.units.filter(u => u.team === 0 && u.alive);
@@ -251,7 +253,7 @@ function foeThink(u, dt) {
 }
 function bossThink(b, dt) {
   G.bossT += dt; G.headT += dt;
-  if (G.bossT >= 12) { G.bossT = 0; G.queue.push({id: pickOne(has(['draugr', 'harpy', 'kelpie'])), n: 1, from: 'flanks', at: G.waveT, i: Math.floor(rand(0, 2))}); emit({t: 'say', v: 'The beast calls its brood.'}); }
+  if (G.bossT >= 12) { G.bossT = 0; G.queue.push({id: pickOne(has(['ghoul', 'peri', 'nasnas'])), n: 1, from: 'flanks', at: G.waveT, i: Math.floor(rand(0, 2))}); emit({t: 'say', v: 'The beast calls its brood.'}); }
   if (G.headT >= 15) { G.headT = 0; b.heads++; b.atk = Math.round(b.atk * 1.08); emit({t: 'say', v: 'It grows another head.'}); }
   foeThink(b, dt);
 }
@@ -463,8 +465,8 @@ function hud() {
 function cards() {
   if (!G) return;
   const P = pool(G.region);
-  $('#cards').innerHTML = P.map(d => `<button type="button" class="card c${d.cost} ${pickCid === d.id ? 'sel' : ''} ${d.cost > G.renown ? 'poor' : ''}" data-c="${d.id}" title="${d.ab.name}: ${d.ab.txt.replace('{p}', d.ab.p)}">
-    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span>
+  $('#cards').innerHTML = P.map(d => `<button type="button" class="card c${d.cost} ${pickCid === d.id ? 'sel' : ''} ${d.cost > G.renown ? 'poor' : ''}" data-tier="${d.cost}" data-c="${d.id}" title="${d.ab.name}: ${d.ab.txt.replace('{p}', d.ab.p)}">
+    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span>
     <span class="cost">${d.cost}</span><span class="cn">${d.name}</span>
     <span class="ct">${d.kinds.map(k => `<i class="chip" style="--c:${KINDS[k].col}">${KINDS[k].name}</i>`).join('')}<i class="chip" style="--c:#cfc4b2">${d.range > 1 ? 'Range ' + d.range : 'Melee'}</i></span></button>`).join('');
 }
@@ -485,6 +487,7 @@ function banner(t, p) { $('#banT').textContent = t; $('#banP').textContent = p |
 // ============================================================ CAMPAIGN MAP AND BRIEFING
 let region = Q.get('region') || 'mideast', chosen = null;
 const REGIONS = MODES.filter(m => m.ready && pool(m.id).length >= 6);
+if (!REGIONS.some(m=>m.id === region)) region = 'mideast';
 function campaign() {
   const sv = load();
   $('#regions').innerHTML = '<span>Your warband from</span>' + REGIONS.map(m => `<button type="button" class="btn ${m.id === region ? 'on' : ''}" data-r="${m.id}" style="--mc:${m.col}">${m.name}</button>`).join('');

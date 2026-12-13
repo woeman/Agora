@@ -107,7 +107,7 @@ const AREAS = {
       add('scatter', 'flower', 40, 5.8, 14, .8, 1.3);
     }},
   mideast: { // Mesopotamia at golden dusk: a plaza before a blue glazed gate, walls, a ziggurat, the river and a canal (arena-mesopotamia.js)
-    sky: [0x34306a, 0xf6b070], fog: [0xe0a678, 22, 64], sun: [0xffb878, 2.6, -9, 6.5, 3], hemi: [0xffd8ae, 0x6a4a2c, 1.05], exposure: 1.08,
+    sky: [0x34306a, 0xf6b070], fog: [0xe0a678, 22, 64], sun: [0xffd398, 2.42, -7, 9, 5], hemi: [0xb7dbff, 0x926450, 1.12], exposure: 1.03,
     ground: [0xd2ae74, 0xb89262], hills: 1, dais: 0xc8a272, daisMap: mesoPaving, groundMap: mesoSand, light: 'brazier', glow: 0xffa050, motes: [0xffe0b0, 55, 'drift'],
     water: [{kind: 'river', col: 0x4c7f7c, axis: 'z', at: -11.2, w: 3}, {kind: 'river', col: 0x56867c, axis: 'x', at: 8.6, w: .9, span: [-12, 30], y: -.6}],
     paint: {bark: 0x6a5038, bark2: 0x7e6244, frond: 0x6a8c3c, frond2: 0x58783a, leaf: 0x5a7a3a, reed: 0xc4ac6a, reed2: 0xa88e56, rock: 0xc09a6a, rock2: 0xa8845a,

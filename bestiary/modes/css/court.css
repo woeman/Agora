@@ -50,7 +50,7 @@ body.has3d #setup .hero{min-height:0}
 #sel .meta,#sel .stats2,#sel p,#sel .fine{font:14px/1.35 var(--ui)}
 .dismiss{float:right;border:0;background:none;width:34px;height:34px;font:24px/1 var(--ui)}
 #floor{grid-area:floor;justify-self:center;align-self:center;touch-action:none;transition:none;overflow:hidden;box-shadow:0 10px 36px #020916a6;border-color:#e0bf7880}
-#game #floor.in3d{width:100%;height:clamp(288px,calc(100dvh - 440px),544px)!important;border-radius:6px;background:#041524}
+#game #floor.in3d{width:100%;height:clamp(308px,calc(100dvh - 412px),595px)!important;border-radius:6px;background:#041524}
 #floor.in3d #gl3{touch-action:none}#floor.shopping .foecap,#floor.shopping .hint{display:none}
 #floor .cap{color:white;background:#071525db;left:5px;bottom:5px;padding:4px 8px;font:600 12px var(--ui);border-radius:3px}
 #floor:not(.in3d).shopping{background-color:#12293c}
@@ -92,7 +92,7 @@ body #toast{pointer-events:none;top:calc(55px + env(safe-area-inset-top));bottom
  #game #tools [data-scout],#game #tools [data-bonds]{display:inline-flex}
  #tools .btn,#tools [data-report]{flex:1;font-size:13px;padding:5px 7px;min-height:36px}
  #tools [data-report]{flex-grow:2}
- #game #floor.in3d{height:clamp(215px,min(65vw,calc(100dvh - 464px)),417px)!important}
+ #game #floor.in3d{height:clamp(215px,min(76vw,calc(100dvh - 446px)),417px)!important}
  #game #sel{position:fixed;bottom:0;left:0;right:0;max-height:35dvh;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:9}
  #game #sel .meta,#game #sel p{font-size:13px;margin:3px 0}
  #tray{flex-wrap:nowrap;overflow:auto;padding:2px;min-height:0}#tray small{display:inline;font:12px var(--ui)}#tray .it{flex:none;width:36px;height:36px}
@@ -125,3 +125,7 @@ body #toast{pointer-events:none;top:calc(55px + env(safe-area-inset-top));bottom
 .offer.art{height:155px;margin:0 auto 12px;background:radial-gradient(ellipse,#25475b,transparent 70%)}
 .offer.art img{object-fit:contain}
 @media(max-width:600px){#coach{gap:4px;padding:4px 6px}#inspect{padding-inline:7px}}
+
+#strip button.chipx {font:inherit;min-width:34px;cursor:pointer}
+#strip button.chipx[aria-pressed=true] {border-color:#f3cb72;box-shadow:inset 0 -2px #edbc57}
+#strip button.chipx:focus-visible {outline:2px solid #85ece6}
