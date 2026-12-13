@@ -24,7 +24,8 @@ const today = O.dayNumber();
 const qDay = +Q.get('day') || 0, qTheme = Q.get('theme'), qTwist = Q.get('twist');
 const practice = !!(qDay && qDay !== today) || !!qTheme || !!qTwist;
 const P = O.puzzleFor(qDay || today, qTheme, qTwist);
-const KEY = 'agora-oracle-v1';
+import {fullRoster} from '../../../js/edition.js';
+const KEY = fullRoster ? 'agora-oracle-v1' : 'agora-oracle-rigs-v1';
 const store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 store.days = store.days || {}; store.solved = store.solved || 0; store.streak = store.streak || 0;
 const practiceRec = {tries: [], builds: []};
@@ -226,7 +227,9 @@ async function play(B, after) {
     end: w => [w === 'A' ? 'The Oracle is answered' : w === 'B' ? 'Defeat' : 'A draw', '']}, () => { after(); });
   if (!ok) playFlat(B, after);
 }
+import {startMeter} from '../../../js/fight-stats.js';
 function playFlat(B, after) {
+  const stopMeter = startMeter(B,{compact:true});
   const f = $('floor'), els = {};
   let h = '<div class="mid"></div>';
   for (const u of B.units) h += tokenHtml('b' + u.uid, u.cid, u.star, u.side, 'fighting', u.c, u.r, true);
@@ -256,6 +259,7 @@ function playFlat(B, after) {
       if (hp) hp.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; if (mp) mp.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%';
     }
     if (B.over || B.t > 60) {
+      stopMeter();
       if (!B.over) { B.over = true; B.winner = 'draw'; }
       banner(B.winner === 'A' ? 'The Oracle is answered' : B.winner === 'B' ? 'Defeat' : 'A draw'); setTimeout(after, 1100); return;
     }

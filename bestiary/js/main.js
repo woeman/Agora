@@ -2,7 +2,7 @@
 // AGORA · BESTIARY — the session: mode picker, shop, bench, floor, rounds and the rival's armies.
 // Rules of the fight live in sim.js; drawing lives in board.js.
 // =====================================================================
-import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, PHILOS, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, playable, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
+import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, playable, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
@@ -13,8 +13,7 @@ import {COMPONENTS, ITEMS, isComp, itemName, itemArt, itemStats, itemTxt, giveIt
 import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, flip} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-// card art: the ChatGPT pictures cut out of their grey ground (tools/cutout-refs.py), as small WebPs
-const CARD_ART = id => 'art/' + id + '.webp';
+import {painting} from '../modes/js/portraits.js';
 const ITEM_ART = a => '../art/items/' + a + '.jpg';
 // the picture of an item: one icon, or a full item's two components overlapping
 const itemIcon = id => { const a = itemArt(id); return `<span class="ii ${a.length > 1 ? 'full' : ''}">${a.map(x => `<img src="${ITEM_ART(x)}" alt="">`).join('')}</span>`; };
@@ -29,8 +28,8 @@ const spd = x => x.toFixed(2).replace(/0$/, '');
 const statStrip = (cid, star = 1, items) => { const s = liveStats(cid, star, items);
   return `<span class="cs"><span><small>HP</small>${s.hp}</span><span><small>ATK</small>${s.atk}</span><span class="wx"><small>SPD</small>${spd(s.as)}</span><span class="wx"><small>ARM</small>${s.arm}</span><span><small>RNG</small>${s.range}</span></span>`; };
 // one card: art on its homeland's colour, cost, name, stats, trait chips
-const cardHtml = (d, cls, attrs) => `<button type="button" class="card ${cardCls(d)} ${cls || ''}" ${attrs || ''} style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span>
+const cardHtml = (d, cls, attrs) => `<button type="button" data-tier="${d.cost}" class="card ${cardCls(d)} ${cls || ''}" ${attrs || ''} style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d, 'art/')}</span>
       <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
       ${statStrip(d.id)}
       <span class="ct">${chips(d)}</span>`;
@@ -38,6 +37,8 @@ const cardHtml = (d, cls, attrs) => `<button type="button" class="card ${cardCls
 const chips = d => traitsOf(d).map(k => `<i style="--c:${TRAITS[k].col}">${esc(TRAITS[k].name)}</i>`).join('');
 const cardCls = d => 'c' + Math.min(5, d.cost) + (d.dragon ? ' dragon' : '');
 const BEST_KEY = 'agora-bestiary-lobby-v1', PLACE = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+import {startMeter} from './fight-stats.js';
+let stopMeter;
 let S = null, board = null, KEY = 1, battle = null, speed = 1;
 
 // ------------------------------------------------------------------ start
@@ -79,12 +80,12 @@ function picker() {
 // "Your side" and "Their side" switch which half a tap fills. Fight starts the 3, 2, 1 with the champion cards and battle stats beside it.
 const SB_COLS = [3, 2, 4, 1, 5, 0, 6]; // the middle first, then outwards
 // for now the sandbox offers only the creatures with a Blender rig (Will, Dec 13); the gallery still shows every Meshy one.
-// The build lists them in models/rigged.json (any model with an idle clip), so a newly rigged beast appears here by itself.
-let RIGGED = new Set(['kraken', 'fafnir', 'whitediv', 'ifrit']);
-fetch('models/rigged.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(a => { if (Array.isArray(a) && a.length) { RIGGED = new Set(a); if (S && S.proto === 'sandbox' && S.phase === 'plan') sbPicker(); } }).catch(() => {});
-const sbRoster = () => [...MODES.map(m => [m.name, CREATURES.filter(c => playable(c) && RIGGED.has(c.id) && REALMS[c.realm] && REALMS[c.realm].region === m.id).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))]).filter(([, l]) => l.length), ['Philosophers', PHILOS]];
+// The build verifies a skinned mesh and idle clip before updating roster.js.
+import {RIGGED} from './roster.js';
+const sbRoster = () => [...MODES.map(m => [m.name, CREATURES.filter(c => playable(c) && RIGGED.has(c.id) && REALMS[c.realm] && REALMS[c.realm].region === m.id).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))]).filter(([, l]) => l.length)];
 const sbSideOf = r => r >= HALF ? 'A' : 'B';
 function sandbox(keep) {
+  stopMeter?.();
   document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode = 'mideast';
   S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), phase: 'plan', sel: null, log: [], proto: 'sandbox', items: [], itemSel: -1, startIn: 0, waiting: false,
@@ -99,8 +100,8 @@ const sbSave = () => ({side: S.side, A: S.sb.A.map(b => ({cid: b.u.cid, c: b.c, 
 // each champion in the strip shows its numbers too (Will: can't see their stats)
 const sbStats = d => { const s = liveStats(d.id, 1, []); return `<span class="sbs"><span>♥${s.hp}</span><span>⚔${s.atk}</span><span>${s.range > 1 ? '➶' + s.range : 'melee'}</span></span>`; };
 function sbPicker() {
-  const tile = d => `<button type="button" class="sbc ${d.philo ? 'ph' : cardCls(d)}" data-cid="${d.id}" title="${esc(d.name)}" style="--rc:${d.philo ? d.look[1] : REALMS[d.realm].col}">
-    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : `<img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()">`}</span>
+  const tile = d => `<button type="button" data-tier="${d.cost}" class="sbc ${d.philo ? 'ph' : cardCls(d)}" data-cid="${d.id}" title="${esc(d.name)}" style="--rc:${d.philo ? d.look[1] : REALMS[d.realm].col}">
+    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : painting(d, 'art/')}</span>
     <span class="cn">${esc(d.name)}</span>${d.philo ? '' : `<span class="cost">${d.cost}</span>`}${sbStats(d)}</button>`;
   $('#cards').innerHTML = `<div class="sbwrap">${sbRoster().map(([name, l]) => `<h5>${esc(name)}</h5><div class="sbg">${l.map(tile).join('')}</div>`).join('')}</div>`;
   $('#cards').querySelectorAll('.sbc').forEach(b => { b.onclick = () => sbAdd(b.dataset.cid); b.oncontextmenu = e => { e.preventDefault(); if (!byId[b.dataset.cid].philo) folio(b.dataset.cid); }; });
@@ -193,7 +194,7 @@ function panBuild() {
   const kinds = d => (d.kinds || []).map(k => KINDS[k] ? `<i style="--k:${KINDS[k].col}">${esc(KINDS[k].name)}</i>` : '').join('');
   $('#pcards .fbody').innerHTML = panUnits().map(u => { const d = byId[u.cid];
     return `<article class="pc ${u.side === 'A' ? 'you' : 'them'}" data-uid="${u.uid}">
-      <div class="pch"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : `<img src="${CARD_ART(d.id)}" alt="" onerror="this.remove()">`}</span>
+      <div class="pch"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : painting(d, 'art/')}</span>
         <div><h4>${esc(d.name)} <small>${d.philo ? 'Philosopher' : d.cost + '◉'} · ${u.side === 'A' ? 'your side' : 'their side'}</small></h4><div class="kn">${kinds(d)}</div>
         <div class="bar hp"><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div></div>
       <p><b>Special · ${esc(d.ab.name)}</b> ${esc(abText(d))} <small>Casts at ${u.maxMana} power.</small></p>
@@ -223,6 +224,7 @@ function panFocus(f) {
 }
 
 function start(mode) {
+  stopMeter?.();
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 4, lvl: START_LVL, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), board: [], phase: 'plan', sel: null, log: []};
   S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); playFor(mode); board.setArena(mode);
@@ -353,6 +355,7 @@ function fight() {
   const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r, items: b.u.items}));
   S.itemSel = -1; S.foe = opponent(); toast('You face ' + S.foe.name, 1800);
   battle = createBattle(mine, S.foe.army, S.seed + S.ri);
+  stopMeter = startMeter(battle,{base:'art/',compact:true});
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   draw();
 }
@@ -364,6 +367,7 @@ function tick(dt) {
     if (S.startIn <= 0) { el.textContent = 'Fight!'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show', 'go'); setTimeout(() => el.classList.remove('show', 'go'), 700); }
     else if (el.textContent !== String(n)) { el.textContent = n; el.classList.remove('show', 'go'); void el.offsetWidth; el.classList.add('show'); }
     board.events(battle.events.splice(0)); return; }
+  board.playbackRate = speed;
   let left = dt * speed; while (left > 0 && !battle.over) { const s = Math.min(.05, left); battle.step(s); left -= s; }
   if (battle.units.some(u => !board.figs.has('b' + u.uid))) board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   board.events(battle.events.splice(0)); statDraw(); if (S.proto) panDraw();
@@ -387,6 +391,7 @@ function statDraw() {
 }
 // a showcase fight ends once, with a result and a choice, instead of replaying on its own (Will, Dec 13)
 function protoOver() {
+  stopMeter?.();
   const w = battle.winner;
   $('#overT').textContent = w === 'draw' ? 'A draw' : w === 'A' ? 'Your side wins' : 'Their side wins';
   const left = side => battle.units.filter(u => u.alive && u.side === side && !u.clone).length;
@@ -395,6 +400,7 @@ function protoOver() {
   $('#overTip').textContent = top && top.dealt ? 'Most damage: ' + byId[top.cid].name + ', ' + Math.round(top.dealt) + '. Most blocked: ' + (b => byId[b.cid].name + ', ' + Math.round(b.blocked || 0))(battle.units.filter(u => !u.clone).sort((a, b) => (b.blocked || 0) - (a.blocked || 0))[0]) + '.' : ''; $('#bAgain').textContent = 'Fight again'; $('#bOtherMode').textContent = 'Change the teams'; $('#over').classList.add('show');
 }
 function endFight() {
+  stopMeter?.();
   const B = battle, won = B.winner === 'A', R = roundOf(S.ri), foe = S.foe, L = S.lobby;
   const surv = side => B.units.filter(u => u.alive && u.side === side);
   const flawless = B.units.filter(u => u.side === 'A' && !u.clone).every(u => u.alive), counts = traitCounts(S.board.map(b => b.u));
@@ -560,7 +566,7 @@ function dragonLore(d) {
 function folio(cid, u) {
   const d = byId[cid], star = u ? u.star : 1, items = u ? u.items || [] : [], st = liveStats(cid, star, items), mstate = board.hasModel(cid);
   const by = k => [1, 2, 3].map(n => statsOf(cid, n)[k]).join(' / ');
-  $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]};--rc:${REALMS[d.realm].col}"><img src="${CARD_ART(cid)}" alt="" onerror="this.remove()"></div>
+  $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]};--rc:${REALMS[d.realm].col}">${painting(d, 'art/')}</div>
     <div class="ftxt"><h2>${esc(d.name)}</h2>
     <p class="tr">${chips(d)} <span class="cost c${Math.min(5, d.cost)}">${d.cost}</span></p>
     ${d.dragon ? dragonLore(d) : `<p class="myth">${esc(d.myth)}</p>`}
@@ -584,7 +590,7 @@ function codex() {
     <p class="cxr" style="--c:${DRAGONKIN.col}"><b>Dragonkin</b> (${DRAGONKIN.th.join(', ')}): ${esc(DRAGONKIN.txt.join('; '))}</p>
     <h3>Dragons</h3><p>Dragons cost 6 to 10, take two places on the floor, count as 3 toward their homeland, and only one can take the floor at a time. Finish a dragon's quest to hatch it; from level ${DRAGON_LVL} it can then show in your shop.</p>
     ${dragonsOf(mode).map(d => `<p class="cxr" style="--c:${REALMS[d.realm].col}"><b>${esc(named(d))}</b> (${esc(REALMS[d.realm].name)}, ${d.cost} gold): ${esc(questLine(d))}${S && S.eggs && S.eggs[d.id] && S.eggs[d.id].done ? ' · hatched' : ''}</p>`).join('')}
-    <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" class="cxc ${cardCls(d)}" data-c="${d.id}" style="--rc:${REALMS[d.realm].col}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="${CARD_ART(d.id)}" alt="" loading="lazy" onerror="this.remove()"></span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
+    <h3>Creatures</h3><div class="cxg">${pool.map(d => `<button type="button" data-tier="${d.cost}" class="cxc ${cardCls(d)}" data-c="${d.id}" style="--rc:${REALMS[d.realm].col}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d, 'art/')}</span><span>${esc(d.name)}</span></button>`).join('')}</div>`;
   $('#cxBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => folio(b.dataset.c));
   $('#codex').classList.add('show'); cue('book');
 }

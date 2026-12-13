@@ -4,6 +4,8 @@
 // for everyone on the day (one seed), so results can be shared like a word game's.
 // Pure: no page, no storage. The page is oracle-view.js; the checks are in tools/test-agora-modes.mjs.
 // =====================================================================
+import {fullRoster} from '../../../js/edition.js';
+import {RIGGED} from '../../../js/roster.js';
 import {byId} from '../../../js/data.js';
 import {createBattle, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {placeArmy, flip} from '../../../js/lobby.js';
@@ -17,7 +19,7 @@ const DAY = 864e5;
 // foes: {cid, star, c, r, items}; rows 0-3 are the far side (row 0 the back, row 3 the front).
 // offers: the shelf. The first six are open from the start; the seventh and eighth open with progress.
 // riddle: the hint that shows after two misses. Written to point at the answer, not to name it.
-export const THEMES = [
+const archive = [
   {id: 'troy', name: 'The Siege of Troy', icon: '🐴',
     line: 'Bronze-clad guards hold the gate while archers rain arrows from the walls.',
     foes: [
@@ -104,6 +106,17 @@ export const THEMES = [
     offers: ['oni', 'kitsune', 'nue', 'tengu', 'kappa', 'jorogumo', 'baku', 'bakeneko'],
     riddle: 'The guardians hold the gate shoulder to shoulder. Tie them up in river and silk, and the gate opens.'},
 ];
+// Keep the other puzzles on file until their entire casts are rigged.
+const editions = {
+  cedar: {offers:['lamassu','ifrit','marid','girtablilu','peri','manticore','djinn','humbaba'],
+    riddle:'Send Peri over the line while a guardian buys Ifrit time.'},
+  whitediv: {riddle:'Give the two winged raiders a guard to meet in the back row.',replace:{shahmaran:'huma'},offers:['kusarikku','mushussu','lamassu','marid','ifrit','peri','simurgh','djinn']}
+};
+export const THEMES = fullRoster ? archive : archive.map(t => {
+  const patch = editions[t.id];
+  if (!patch) return t;
+  return {...t, ...patch, foes:t.foes.map(u=>({...u,cid:patch.replace?.[u.cid] || u.cid}))};
+}).filter(t=>t.foes.every(u=>RIGGED.has(u.cid)) && t.offers.every(id=>RIGGED.has(id)));
 export const THEME_BY = Object.fromEntries(THEMES.map(t => [t.id, t]));
 
 // --------------------------------------------------------------- the day's twist

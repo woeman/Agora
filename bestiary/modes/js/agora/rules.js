@@ -7,7 +7,8 @@
 // The fight itself is the Bestiary's own seeded sim (../../../js/sim.js); the layers (layers.js) change the
 // units as a fight starts and watch it as it runs.
 //
-// Prototype note: this mode uses the whole roster (every region's creatures), since it draws cards, not 3D models.
+import {fullRoster} from '../../../js/edition.js';
+import {RIGGED} from '../../../js/roster.js';
 // =====================================================================
 import {CREATURES, REALMS, KINDS, byId, MAXLVL, XPNEED, LVL_ODDS, placesOf} from '../../../js/data.js';
 import {COPIES, STAR_COPIES, left, take, give} from '../../../js/pool.js';
@@ -23,8 +24,18 @@ export const REGIONS = ['mideast', 'europe', 'africa', 'asia'];
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
 const pick = (R, a) => a[Math.floor(R() * a.length)];
 const shuffle = (R, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-export const regionPool = region => CREATURES.filter(c => REALMS[c.realm] && REALMS[c.realm].region === region && !c.dragon);
-export const regionDragons = region => CREATURES.filter(c => REALMS[c.realm] && REALMS[c.realm].region === region && c.dragon);
+const roster = fullRoster ? CREATURES : CREATURES.filter(c => RIGGED.has(c.id));
+const counsellors = fullRoster ? L.COUNSEL : L.COUNSEL.filter(c => RIGGED.has('ph-' + c.id));
+// Keep every stage of Odyssey playable while other regions are still being
+// rigged. Visitors bring their actual traits, names and shop prices with them.
+const shops = new Map(REGIONS.map(region => {
+  const native = roster.filter(c => REALMS[c.realm]?.region === region && !c.dragon);
+  const full = native.length >= 15 && [1,2,3,4,5].every(k=>native.some(c=>c.cost === k));
+  return [region, full || fullRoster ? native : roster.filter(c=>!c.dragon)];
+}));
+export const regionPool = region => shops.get(region);
+export const hasVisitors = region => regionPool(region).some(c=>REALMS[c.realm].region !== region);
+export const regionDragons = region => roster.filter(c => REALMS[c.realm] && REALMS[c.realm].region === region && c.dragon);
 export const fullCopies = cid => COPIES[byId[cid].cost];
 
 // ------------------------------------------------------------------ a new game
@@ -33,7 +44,7 @@ export function newGame(setup) {
   const on = {}; for (const k of setup.layers || []) on[k] = true;
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
-  const pool = {}; for (const c of CREATURES) pool[c.id] = COPIES[c.cost];
+  const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
   const startHp = setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
     law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: makeEggs2(home), fightNo: 0, startHp};
@@ -82,7 +93,7 @@ export function priceOf(G, cid) {
 export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : byId[u.cid].cost; return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
 export const rollCost = (G, p) => p.freeRolls > 0 ? 0 : G.law && G.law.id === 'conscription' ? 1 : ROLL;
 function marketTick(G) {
-  for (const c of CREATURES) { const n = left(G.pool, c.id); if (G.market.last[c.id] === n) G.market.idle[c.id] = (G.market.idle[c.id] || 0) + 1; else G.market.idle[c.id] = 0; G.market.last[c.id] = n; }
+  for (const c of roster) { const n = left(G.pool, c.id); if (G.market.last[c.id] === n) G.market.idle[c.id] = (G.market.idle[c.id] || 0) + 1; else G.market.idle[c.id] = 0; G.market.last[c.id] = n; }
 }
 
 // ------------------------------------------------------------------ the shop
@@ -212,7 +223,7 @@ export function startRound(G) {
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
     for (const p of rivals(G)) p.blessing = pick(R, shuffle(R, L.BLESSINGS).slice(0, 3)).id;
   }
-  if (G.on.scholarly && L.COUNSEL_ROUNDS.includes(rd.label)) offerCounsel(G);
+  if (G.on.scholarly && (G.setup.prototypeGame ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
   if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
@@ -240,9 +251,9 @@ export const regionName = r => ({mideast: 'the Middle East', europe: 'Europe and
 
 // ------------------------------------------------------------------ picks you answer (G.pending)
 function offerCounsel(G, extra) {
-  const me = you(G), taken = new Set(me.counsel), opts = shuffle(G.R, L.COUNSEL.filter(c => !taken.has(c.id))).slice(0, 3).map(c => c.id);
+  const me = you(G), taken = new Set(me.counsel), opts = shuffle(G.R, counsellors.filter(c => !taken.has(c.id))).slice(0, 3).map(c => c.id);
   G.pending.push({kind: 'counsel', options: opts, title: extra ? 'The Library: one more philosopher' : 'Choose your counsel'});
-  if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, L.COUNSEL.filter(c => !p.counsel.includes(c.id))).slice(0, 3); const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
+  if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, counsellors.filter(c => !p.counsel.includes(c.id))).slice(0, 3); const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
 }
 function offerRelics(G) {
   const me = you(G), opts = shuffle(G.R, L.RELICS.filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 3).map(r => r.id);
@@ -253,7 +264,7 @@ export function answer(G, choice) {
   const q = G.pending[0], me = you(G); if (!q) return false;
   switch (q.kind) {
     case 'blessing': me.blessing = choice; say(G, `You took ${L.BLESSING_BY[choice].name}’s blessing.`); break;
-    case 'counsel': if (!L.COUNSEL_BY[choice]) break; me.counsel.push(choice); say(G, `${L.COUNSEL_BY[choice].name} joins your counsel.`); break;
+    case 'counsel': if (!L.COUNSEL_BY[choice]) break; me.counsel.push(choice); me.observer = choice; say(G, `${L.COUNSEL_BY[choice].name} joins your counsel.`); break;
     case 'relic': { const best = me.board.slice().sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0]; me.relics.push({id: choice, uid: best ? best.uid : null, opens: G.round + 3}); say(G, `You took ${L.RELIC_BY[choice].name}.`); break; }
     case 'tile': me.tiles.push(q.options[choice]); say(G, `Your home tile: ${L.TERRAIN[q.options[choice].t].name} ${q.options[choice].n}.`); break;
     case 'carousel': {
@@ -715,6 +726,9 @@ export function restore(data) {
   if (v !== 1 || !Number.isInteger(cursor) || !Array.isArray(G?.players) ||
       ![4, PLAYERS].includes(G.players.length) || !G.setup || G.fight ||
       G.over || G.pending.length || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
+  if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster].some(u=>!RIGGED.has(u.cid)) ||
+      p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id))))
+    throw Error('Saved formation contains an unavailable rig');
   G.R = rng(cursor);
   if (G.senate) for (const entry of G.senate.prefs) entry.p = G.players[entry.p.id];
   if (G.carouselAfter) G.carouselAfter = G.carouselAfter.map(p => G.players[p.id]);

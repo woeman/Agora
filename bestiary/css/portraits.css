@@ -61,3 +61,62 @@ img[src$="/vritra.webp"]{--portrait-x:32%;--portrait-y:12%;--portrait-h:177%}
 img[src$="/whitediv.webp"]{--portrait-x:55%;--portrait-y:0%;--portrait-h:166%}
 img[src$="/yali.webp"]{--portrait-x:44%;--portrait-y:0%;--portrait-h:157%}
 img[src$="/zahhak.webp"]{--portrait-x:51%;--portrait-y:-2%;--portrait-h:197%}
+
+/* Keep the face in view on wide desktop cards and narrow phone cards.
+   Overscan the sheet edges to exclude the neighbouring painting. */
+.art:has(.painting),.fart:has(.painting),.pic:has(.painting){position:relative;overflow:hidden}
+.painting{
+  display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;
+  pointer-events:none;container-type:size;
+}
+.painting>i{
+  display:block;position:absolute;left:50%;top:50%;width:104%;aspect-ratio:1.5;
+  transform:translate(-50%,-50%);background-size:200% 200%;background-repeat:no-repeat
+}
+@supports(width:1cqh){
+  .painting>i{
+    width:max(104cqw,156cqh);
+    transform:translate(
+      clamp(calc(51cqw - 100%),calc(0% - var(--face-x)),-51cqw),
+      clamp(calc(51cqh - 100%),calc(-8cqh - var(--face-y)),-51cqh)
+    )
+  }
+}
+.painting::before{
+  content:"";position:absolute;inset:0;z-index:1;
+  background:linear-gradient(0deg,#02142770,transparent 23%),radial-gradient(ellipse at 50% 42%,transparent 48%,#02112344)
+}
+.offer.art:has(.painting){width:min(100%,350px);height:auto;aspect-ratio:1.6;border:1px solid #dbb47888;border-radius:10px 3px}
+/* A distinct silhouette for each high tier, even with colour turned off. */
+[data-tier="4"]{--metal:#d7a7ff;--alloy:#7646ad;--stone:#f8eaff;--crown:polygon(0 0,34% 16%,50% 66%,66% 16%,100% 0,73% 64%,50% 100%,27% 64%)}
+[data-tier="5"]{--metal:#ffd878;--alloy:#ba6221;--stone:#fff6c5}
+[data-tier]:not([data-tier="1"],[data-tier="2"],[data-tier="3"],[data-tier="4"],[data-tier="5"]){--metal:#ff9860;--alloy:#bc2921;--stone:#ffe997}
+:is(#shop,#cards,#heroes,.cxg) [data-tier]:not([data-tier="1"],[data-tier="2"],[data-tier="3"]){
+  border-color:var(--metal);background:linear-gradient(150deg,color-mix(in srgb,var(--alloy) 47%,#081424),#0a1524 75%);
+}
+:is(#shop,#cards,#heroes,.cxg) [data-tier]:not([data-tier="1"],[data-tier="2"],[data-tier="3"]) .art{
+  border-bottom:2px solid var(--metal);
+}
+[data-tier]:not([data-tier="1"],[data-tier="2"],[data-tier="3"]) .art::after{
+  content:"";pointer-events:none;position:absolute;z-index:2;left:50%;bottom:-1px;
+  width:32%;height:clamp(8px,1.5dvh,14px);transform:translateX(-50%) rotate(180deg);
+  clip-path:var(--crown,polygon(0 0,16% 11%,7% 74%,35% 38%,50% 100%,65% 38%,93% 74%,84% 11%,100% 0));
+  background:linear-gradient(105deg,var(--alloy),var(--stone) 28%,var(--metal) 49%,var(--alloy) 50%,var(--stone) 76%,var(--metal))
+}
+[data-tier] .painting::after{
+  content:"";position:absolute;z-index:2;inset:0;pointer-events:none;
+  box-shadow:inset 0 0 0 1px var(--metal,transparent),inset 0 -12px 18px -12px var(--alloy,transparent);
+  background:linear-gradient(115deg,transparent 40%,var(--stone,transparent) 50%,transparent 60%) no-repeat 100% 0 / 300% 100%;
+  opacity:.65
+}
+#shop .card[data-tier] .pr:not(.down,.up){
+  background:linear-gradient(155deg,var(--stone,#ffedb5),var(--metal,#ffd478));box-shadow:0 1px 5px #070514ad;
+}
+#shop .card[data-tier]:disabled{opacity:.78}
+#shop .card[data-tier]:disabled .pr{background:#253043;color:#f6e8ce;outline:1px solid #fae6bf88}
+#shop .card:focus-visible{outline:2px solid #ffefb2;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  [data-tier]:is(:focus-visible,:hover) .painting::after{transition:background-position .68s ease-out;background-position:0 0}
+  [data-tier] .painting{transition:scale .26s ease}
+  [data-tier]:not(:disabled):is(:focus-visible,:hover) .painting{scale:1.035}
+}

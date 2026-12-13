@@ -17,7 +17,7 @@ import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const Q = new URLSearchParams(location.search);
-import {portrait} from '../portraits.js';
+import {portrait, painting} from '../portraits.js';
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus'.split(' '));
 const ITEM_ART = a => '../../art/items/' + a + '.jpg';
 const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
@@ -77,10 +77,11 @@ const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""
 const counselPic = c => pic(HEADS.has(c.id) ? '../../art/h/' + c.id + '.webp' : null, initials(c.name));
 
 // ================================================================== the setup screen
-const SAVE = 'agora-modes-setup';
+import {fullRoster, saveSlot} from '../../../js/edition.js';
+const SAVE = fullRoster ? 'agora-modes-setup' : 'agora-rigs-setup';
 let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null; } catch { return null; } })() || {preset: 'classic', layers: [], region: 'mideast'};
 // your record in each mode: games, first places, best place and the furthest round, kept on this device
-const RECK = 'agora-modes-records';
+const RECK = fullRoster ? 'agora-modes-records' : 'agora-rigs-records';
 const records = (() => { try { return JSON.parse(localStorage.getItem(RECK)) || {}; } catch { return {}; } })();
 function recordGame(preset, place, round) {
   const r = records[preset] = records[preset] || {played: 0, firsts: 0, best: 9, far: 0};
@@ -90,11 +91,15 @@ function recordGame(preset, place, round) {
 }
 function presetFor(layers) { const k = [...layers].sort().join(); const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === k); return p ? p.id : 'custom'; }
 function drawSetup() {
+  $('setup').querySelector('h1').textContent = fullRoster ? 'Full roster' : 'The 3D prototype';
+  $('setup').querySelector('.lede').textContent = fullRoster ?
+    'The complete catalogue, including unfinished characters. This version has its own save.' :
+    'Every creature has a rigged 3D model. Start in Babylon, or visit a region with guest creatures while its own roster grows.';
   setup.preset = presetFor(setup.layers);
   $('presets').innerHTML = L.PRESETS.map(p => `<button class="preset ${setup.preset === p.id ? 'on' : ''}" data-p="${p.id}">${TUT ? `<span class="howq" data-h="${p.id}" role="button" aria-label="How to play ${esc(p.name)}">?</span>` : ''}<b>${esc(p.name)}</b><span>${esc(p.sub)}</span>${p.page ? `<div class="go-to">Opens its own page ›</div>` : `<div class="go-to">${p.layers.length ? p.layers.map(l => L.LAYER[l].icon).join(' ') : 'No layers'}</div>`}${records[p.id] ? `<div class="rec">${records[p.id].firsts ? `🏆 ${records[p.id].firsts} · ` : ''}best ${ordinal(records[p.id].best)} · ${records[p.id].played} played</div>` : ''}</button>`).join('');
   $('custom').textContent = setup.preset === 'custom' ? 'your own mix' : 'tick or untick any of them';
   $('layers').innerHTML = L.LAYERS.map(l => `<label class="layer ${setup.layers.includes(l.id) ? '' : 'off'}"><input type="checkbox" data-l="${l.id}" ${setup.layers.includes(l.id) ? 'checked' : ''}><span class="ic">${l.icon}</span><div><b>${esc(l.name)}</b><span>${esc(l.txt)}</span></div></label>`).join('');
-  $('regions').innerHTML = R.REGIONS.map(r => `<button class="btn ${setup.region === r ? 'on' : ''}" data-r="${r}">${esc(R.regionName(r).replace(/^the /, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('');
+  $('regions').innerHTML = R.REGIONS.map(r => `<button class="btn ${setup.region === r ? 'on' : ''}" data-r="${r}">${esc(R.regionName(r).replace(/^the /, '').replace(/^./, c => c.toUpperCase()))}${R.hasVisitors(r) ? ' · guests' : ''}</button>`).join('');
   localStorage.setItem(SAVE, JSON.stringify(setup));
   drawLearn();
   backdrop(setup.region);
@@ -114,7 +119,7 @@ $('learn') && ($('learn').onclick = e => {
 $('presets').onclick = e => {
   const h = e.target.closest('[data-h]'); if (h) { e.stopPropagation(); return howToFor(h.dataset.h); }
   const b = e.target.closest('[data-p]'); if (!b) return; const p = L.PRESETS.find(x => x.id === b.dataset.p);
-  if (p.page === 'oracle') { location.href = 'oracle.html'; return; }
+  if (p.page === 'oracle') { location.href = fullRoster ? 'oracle.html?roster=full' : 'oracle.html'; return; }
   if (p.page === 'parliament') { location.href = '../../parliament.html'; return; }
   setup.layers = p.layers.slice(); drawSetup();
 };
@@ -123,7 +128,7 @@ $('regions').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) re
 $('start').onclick = () => begin();
 $('menuBtn').onclick = () => { if (G && !busy && !G.pending.length) menu(); };
 
-const SLOT = 'agora-court-v1';
+const SLOT = saveSlot;
 let inspecting = false;
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
@@ -146,12 +151,12 @@ function begin(opts = {}) {
     return;
   }
   close();
-  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, relaxed: !!opts.relaxed});
+  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed});
   sel = null; busy = false; inspecting = false; previous = []; lastSave = null;
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
-  $('sub').textContent = G.setup.lesson ? 'Formation lesson' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  $('sub').textContent = G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? '3D prototype' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   playFor(G.region); scrollTo(0, 0); tipLvl = 0; next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
 }
@@ -203,7 +208,7 @@ function drawStrip() {
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">🧭 ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} ${esc(L.BLESSING_BY[me.blessing].name)}</span>`;
-  if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<span class="chipx" data-k="c:${id}" title="${esc(c.name)}">${HEADS.has(id) ? `<img src="../../art/h/${id}.webp" alt="">` : initials(c.name)}${fits ? '✦' : ''}</span>`; }
+  if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${HEADS.has(id) ? `<img src="../../art/h/${id}.webp" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
   if (G.on.mythic) for (const r of me.relics) h += `<span class="chipx" data-k="r:${r.id}">${RELIC_IC[r.id]}</span>`;
   if (G.on.terrestrial) {
@@ -217,7 +222,7 @@ $('strip').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || !G) return; const k = b.dataset.k, me = R.you(G);
   if (k === 'law') toast(G.law ? `${R.lawName(G.law).name}: ${R.lawName(G.law).txt}` : 'The senate first meets at 2-2.', 4000);
   else if (k === 'bless') toast(`${L.BLESSING_BY[me.blessing].name}: ${L.BLESSING_BY[me.blessing].txt}`, 4500);
-  else if (k.startsWith('c:')) { const c = L.COUNSEL_BY[k.slice(2)], fits = c.fit(me.board, R.ctxOf(G, me)); toast(`${c.name}. ${c.base} ${fits ? 'Your board fits: ' : 'If your board fits: '}${c.big}`, 6000); }
+  else if (k.startsWith('c:')) { me.observer=k.slice(2); drawStrip(); drawFloor(); persist(); const c = L.COUNSEL_BY[k.slice(2)], fits = c.fit(me.board, R.ctxOf(G, me)); toast(`${c.name}. ${c.base} ${fits ? 'Your board fits: ' : 'If your board fits: '}${c.big}`, 6000); }
   else if (k === 'sm') { const s = L.STATESMAN_BY[me.statesman]; toast(`${s.name} of ${s.from}. ${s.txt} ${s.move}: ${s.moveTxt}`, 6000); }
   else if (k.startsWith('r:')) { const r = L.RELIC_BY[k.slice(2)]; toast(`${r.name}: ${r.txt} Tap a creature, then give it the relic.`, 5000); }
   else if (k === 'dice') toast(G.raid ? `Last roll ${G.dice[0] + G.dice[1]}. Raiders hold every ${G.raid} until the next seven.` : `Last roll ${G.dice[0] + G.dice[1]}.`, 3500);
@@ -297,7 +302,7 @@ function drawFloor3d(me, f, selU) {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
-    t => t.zone !== 'board' ? '' : selAt && selAt.c === t.c && selAt.r === t.r ? 'sel' : selU != null && t.r >= HALF ? 'ok' : '');
+    t => t.zone !== 'board' ? '' : selAt && selAt.c === t.c && selAt.r === t.r ? 'sel' : selAt && t.r >= HALF && Math.max(Math.abs(t.r-selAt.r),Math.abs(t.c-selAt.c)) <= byId[selAt.cid].range ? 'reach' : selU != null && t.r >= HALF ? 'ok' : '', false, me.observer || me.counsel.at(-1));
 }
 function tap3d(e) {
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
@@ -362,8 +367,8 @@ function drawShop() {
     if (!cid) return `<div class="card empty"></div>`;
     const d = byId[cid], p = R.priceOf(G, cid), base = d.cost, n = owned.filter(u => u.cid === cid && u.star === 1).length;
     const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
-    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span>
+    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${esc(tr)}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
   }).join('');
@@ -395,7 +400,7 @@ function inspectOffer(index) {
   if (!d) return;
   const price = R.priceOf(G,cid), ab = d.ab || {}, stats = statsOf(cid,1);
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
-  modal('<div class="offer art">' + portrait(d) + '</div><h2>' + esc(d.name) + '</h2><p>' +
+  modal('<div class="offer art">' + painting(d) + '</div><h2>' + esc(d.name) + '</h2><p>' +
     esc(REALMS[d.realm].name) + ' · ' + d.kinds.map(k=>esc(KINDS[k].name)).join(' · ') +
     '</p><p>Health ' + stats.hp + ' · Attack ' + stats.atk + ' · Range ' + d.range + '</p><p><b>' + esc(ab.name || '') +
     '</b> ' + esc((ab.txt || '').replace('{p}',ab.p || '')) + '</p><p class="fine">' +
@@ -465,10 +470,10 @@ function next() {
   let h = `<h2>${esc(q.title)}</h2>`;
   switch (q.kind) {
     case 'blessing': h += `<p>One god of the ancient world watches over you all game.</p><div class="choices">${q.options.map(id => { const b = L.BLESSING_BY[id]; return card(id, `<span class="pic" style="border-color:${b.col}">${GOD_IC[id]}</span>`, b.name, b.pantheon, esc(b.txt)); }).join('')}</div>`; break;
-    case 'counsel': h += `<p>A philosopher joins your counsel. Each gives a small boon to any board, and a big one when your board fits their thinking.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
+    case 'counsel': h += `<p>Choose a philosopher to watch from the terrace. Their advice helps the whole team. Match their teaching for a stronger effect.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
     case 'relic': h += `<p>A relic of the myths. It stays with one creature, and you can move it between fights.</p><div class="choices">${q.options.map(id => { const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt)); }).join('')}</div>`; break;
     case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} times in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
-    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${portrait(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
+    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
   }
@@ -610,8 +615,8 @@ function fight() {
 // face off across the floor, idling, while the camera sways slowly round them. Only creatures with finished models.
 const SHOWCASE = {
   mideast: ['zahhak', 'simurgh', 'manticore', 'anzu', 'djinn', 'lamassu'],
-  europe: ['fafnir', 'kraken', 'fenrir', 'jormungandr', 'sleipnir', 'banshee'],
-  africa: ['apep', 'sphinx', 'ghoul', 'ifrit'],
+  europe: ['fafnir', 'kraken', 'marid', 'jormungandr', 'huma', 'garuda'],
+  africa: ['apep', 'karkadann', 'ghoul', 'ifrit'],
   asia: ['garuda', 'peri', 'huma', 'marid'],
 };
 let showFor = null;
@@ -632,11 +637,13 @@ async function armyBack() {
 }
 async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
-  const ok = await play3d(B, {region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
+  const ok = await play3d(B, {counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
     speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); }, banner}, done);
   if (!ok) playFlat(B, done);
 }
+import {startMeter, fightRows} from '../../../js/fight-stats.js';
 function playFlat(B, done) {
+  const stopMeter = startMeter(B,{compact:true});
   const f = $('floor'), els = {};
   f.classList.remove('shopping'); f.style.height = '';
   let h = '<div class="mid"></div>';
@@ -673,7 +680,7 @@ function playFlat(B, done) {
       const hp = el.querySelector('.hp i'), mp = el.querySelector('.mp i');
       if (hp) hp.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; if (mp) mp.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%';
     }
-    if (B.over) { setTimeout(done, auto ? 200 : 900); const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw'); return; }
+    if (B.over) { stopMeter(); setTimeout(done, auto ? 200 : 900); const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw'); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -705,16 +712,16 @@ function arrangeLesson(reverse) {
   sel = null; render();
 }
 function report(B, res, label) {
-  const team = B.units.filter(u => u.side === 'A' && !u.clone).map(u => ({
-    cid: u.cid, alive: !!u.alive, dealt: Math.round(u.dealt || 0),
-    taken: Math.round(u.taken || 0), aid: Math.round((u.healed || 0) + (u.shielded || 0))
-  })).sort((a,b) => b.dealt - a.dealt);
-  return {team, label, result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
+  const team = fightRows(B), rival = fightRows(B,'B');
+  return {team, rival, label, result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
 }
 function tableOf(r) {
-  const max = Math.max(1, ...r.team.map(u => u.dealt));
+  return breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
+}
+function breakdown(team) {
+  const max = Math.max(1, ...team.map(u => u.dealt));
   return '<table class="recap"><thead><tr><th>Creature</th><th>Dealt</th><th>Taken</th><th>Aid</th></tr></thead><tbody>' +
-    r.team.map(u => '<tr><th scope="row">' + esc(byId[u.cid].name) +
+    team.map(u => '<tr><th scope="row">' + esc(byId[u.cid].name) +
       '<small>' + (u.alive ? 'Survived' : 'Fell') + '</small></th><td><b>' + u.dealt +
       '</b><i style="width:' + (100*u.dealt/max) + '%"></i></td><td>' + u.taken + '</td><td>' + u.aid + '</td></tr>').join('') +
     '</tbody></table><p class="fine">Aid counts healing and shields granted.</p>';
@@ -864,13 +871,14 @@ document.addEventListener('keydown', e => {
 // ------------------------------------------------------------------ start
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();
+else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true});
 else if (qm === 'quick' || qm === 'practice') begin({layers: [], region: 'mideast', quick: qm === 'quick', relaxed: qm === 'practice'});
 else if (qm === 'resume') {
   const resume = saved();
   if (resume) begin({resume}); else { drawSetup(); toast('No saved game found.'); }
 } else if (qm || ql) {
   const p = L.PRESETS.find(p => p.id === qm);
-  if (p && p.page === 'oracle') location.replace('oracle.html');
+  if (p && p.page === 'oracle') location.replace(fullRoster ? 'oracle.html?roster=full' : 'oracle.html');
   else if (p && p.page === 'parliament') location.replace('../../parliament.html');
   else {
     const go = () => begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : p ? p.layers : setup.layers, region: R.REGIONS.includes(qr) ? qr : setup.region, seed: Q.get('seed') ? +Q.get('seed') : undefined});

@@ -197,7 +197,7 @@ function cast(B, u, t) {
     case 'chain': { let cur = t; const hit = new Set(); for (let i = 0; i < a.n && cur; i++) { hit.add(cur); emit(B, {t: 'bolt', a: (i ? [...hit][i - 1] : u).uid, b: cur.uid}); damage(B, u, cur, P, 'ab'); cur = E.filter(v => v.alive && !hit.has(v)).sort((x, y) => cheb(x, cur) - cheb(y, cur))[0]; } break; }
     case 'clone': {
       let spot = null; for (let dc = -1; dc <= 1 && !spot; dc++) for (let dr = -1; dr <= 1 && !spot; dr++) if (free(B, u.c + dc, u.r + dr)) spot = [u.c + dc, u.r + dr];
-      if (spot && !u.cloned) { u.cloned = true; const k = makeUnit({cid: u.cid, star: u.star, c: spot[0], r: spot[1]}, u.side); Object.assign(k, {clone: true, maxhp: u.maxhp, hp: Math.round(u.maxhp * a.p), arm: u.arm, steal: u.steal, dodge: u.dodge, venom: u.venom, dmgMul: u.dmgMul, asMul: u.asMul}); B.units.push(k); emit(B, {t: 'spawn', u: k.uid}); }
+      if (spot && !u.cloned) { u.cloned = true; const k = makeUnit({cid: u.cid, star: u.star, c: spot[0], r: spot[1]}, u.side); Object.assign(k, {clone: true, originUid: u.originUid ?? u.uid, maxhp: u.maxhp, hp: Math.round(u.maxhp * a.p), arm: u.arm, steal: u.steal, dodge: u.dodge, venom: u.venom, dmgMul: u.dmgMul, asMul: u.asMul}); B.units.push(k); emit(B, {t: 'spawn', u: k.uid}); }
       else damage(B, u, t, 160 * STAR.ab[u.star], 'ab');
       break;
     }

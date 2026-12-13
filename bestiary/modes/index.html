@@ -25,8 +25,8 @@
     <p>Gather creatures of myth. Choose who stands in front, who casts from safety and when to spend your gold.</p>
     <nav aria-label="Play">
       <a id="resume" class="gold" href="agora.html?mode=resume" hidden>Continue <small></small></a>
-      <a id="first" class="gold" href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
-      <a href="agora.html?mode=quick">Quick match <small>3 rivals · 32 health · Faster levelling</small></a>
+      <a id="first" class="gold" href="agora.html?mode=prototype">Play the 3D prototype <small>Babylon · Choose a philosopher</small></a>
+      <a href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
       <a href="agora.html?mode=classic&amp;region=mideast">Classic <small>7 rivals · Last keeper standing</small></a>
       <a href="agora.html?mode=practice">Practice <small>Extra gold · Play at your pace</small></a>
     </nav>
@@ -44,7 +44,7 @@
 <script type="module">
 import {restore, label} from './js/agora/rules.js';
 try {
-  const data = localStorage.getItem('agora-court-v1');
+  const data = localStorage.getItem('agora-court-rigs-v1');
   if (data) {
     const game = restore(data);
     const link = document.querySelector('#resume');

@@ -1,4 +1,4 @@
-import {portrait} from './portraits.js';
+import {painting} from './portraits.js';
 // =====================================================================
 // AGORA · BESTIARY · THREE LANES — a three-lane arena fought against bots, wholly in the browser.
 // Your Sanctum sits bottom left, the rival's top right. Three lanes join them (top, middle, bottom); a river runs
@@ -24,7 +24,7 @@ import {botIntent, makeAI, blank} from './lanes-bots.js';
 const $ = s => document.querySelector(s);
 const Q = new URLSearchParams(location.search);
 const STEP = 1 / 20, WAVE = 25;
-const HEROES = ['cyclops', 'minotaur', 'medusa', 'centaur', 'firebird', 'banshee', 'cerberus', 'griffin', 'koschei', 'anansi'].filter(id => byId[id]);
+const HEROES = ['ifrit','peri','humbaba','marid','kusarikku','lamassu','pazuzu','manticore','djinn','girtablilu'];
 const TEAMCOL = [YOU, THEM];
 
 // ============================================================ MAP
@@ -36,8 +36,8 @@ const LANES = [
 ];
 const BASES = [{x: -24, z: 24, fx: -27.5, fz: 27.5}, {x: 24, z: -24, fx: 27.5, fz: -27.5}];
 // camps on blue's side; red's are the mirror (x, z) → (z, x)
-const CAMPS = [{x: -15, z: 2, id: 'fenrir'}, {x: -2, z: 15, id: 'leshy'}, {x: -17, z: -11, id: 'kelpie'}];
-const ANCIENT = {x: 11, z: 11, id: 'hydra'};
+const CAMPS = [{x: -15, z: 2, id: 'ghoul'}, {x: -2, z: 15, id: 'mushussu'}, {x: -17, z: -11, id: 'nasnas'}];
+const ANCIENT = {x: 11, z: 11, id: 'kraken'};
 const XPN = [0, 0, 120, 290, 500, 750, 1050, 1400, 1800, 2250];
 
 function prep(pts) {
@@ -718,7 +718,7 @@ function roleOf(id) {
 }
 const fill = (txt, ab) => (txt || '').replace('{p}', Math.round(ab.p || 0)).replace('{n}', ab.n || 2);
 const chips = d => d.kinds.map(k => `<span class="chip" style="--c:${KINDS[k].col}">${KINDS[k].name}</span>`).join('');
-const PICK = {hero: Q.get('hero') && byId[Q.get('hero')] ? Q.get('hero') : 'medusa', size: +Q.get('size') === 5 ? 5 : 3, diff: Q.get('diff') === 'easy' ? 'easy' : 'normal'};
+const PICK = {hero: HEROES.includes(Q.get('hero')) ? Q.get('hero') : 'ifrit', size: +Q.get('size') === 5 ? 5 : 3, diff: Q.get('diff') === 'easy' ? 'easy' : 'normal'};
 function showDetail() {
   const d = byId[PICK.hero], k = d.kinds[0];
   $('#detail').innerHTML = `<h2>${d.name} <small>${roleOf(d.id)} · ${RANGE[d.range]}</small></h2><div>${chips(d)}</div>
@@ -727,7 +727,7 @@ function showDetail() {
     <div><b>${ULTS[k].name}</b><em>R · from level 4</em><br>${ULTS[k].txt}</div></div>`;
 }
 function buildPicker() {
-  $('#heroes').innerHTML = HEROES.map(id => { const d = byId[id]; return `<button type="button" class="hc" data-id="${id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span><span class="hn">${d.name.replace(' the Deathless', '')}</span><span class="hk">${chips(d)}</span></button>`; }).join('');
+  $('#heroes').innerHTML = HEROES.map(id => { const d = byId[id]; return `<button type="button" class="hc" data-id="${id}" data-tier="${d.cost}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span><span class="hn">${d.name.replace(' the Deathless', '')}</span><span class="hk">${chips(d)}</span></button>`; }).join('');
   const sel = () => { document.querySelectorAll('.hc').forEach(b => b.classList.toggle('on', b.dataset.id === PICK.hero)); showDetail(); };
   document.querySelectorAll('.hc').forEach(b => b.onclick = () => { PICK.hero = b.dataset.id; sel(); });
   for (const [id, keyName] of [['#optSize', 'size'], ['#optDiff', 'diff']]) {
@@ -774,7 +774,7 @@ function frame(now) {
   if (G) hud(now);
 }
 requestAnimationFrame(frame);
-if (Q.get('auto')) start({...PICK, hero: Q.get('hero') && byId[Q.get('hero')] ? Q.get('hero') : pickOne(HEROES), auto: true});
+if (Q.get('auto')) start({...PICK, hero: HEROES.includes(Q.get('hero')) ? Q.get('hero') : pickOne(HEROES), auto: true});
 
 // debug and test hooks
 window.__lanes = {
