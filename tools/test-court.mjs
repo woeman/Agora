@@ -127,3 +127,24 @@ for (const opts of [{},{quick:true},{relaxed:true},{layers:LAYERS.map(l=>l.id)}]
   console.log('Passed',JSON.stringify(opts),'round',game.round);
 }
 assert.throws(()=>R.restore('{"v":0}'));
+
+import {inspectUnit,gains,spending,ledger} from '../bestiary/modes/js/agora/inspector.js';
+import {attributes,metrics} from '../bestiary/js/attributes.js';
+import {COMPONENTS, giveItem} from '../bestiary/js/items.js';
+{
+  const g=R.newGame({region:'mideast',layers:['scholarly'],seed:23}), p=R.you(g);
+  p.gold=10;
+  const a={uid:901,cid:'ifrit',star:2,c:1,r:4,items:[]};
+  p.board.push(a);
+  const saved=R.snapshot(g), unit=inspectUnit(g,a);
+  assert.equal(unit.uid,-1);
+  assert.ok(gains(p.board,a.cid).every(x=>x.a===x.b));
+  assert.match(spending(g,1),/−1 interest/);
+  assert.match(ledger(g),/Victory/);
+  for (const it of Object.keys(COMPONENTS)) {
+    const after=inspectUnit(g,a,giveItem([it],it).items);
+    assert.doesNotMatch(JSON.stringify(metrics(after)),/NaN|undefined/);
+    assert.match(attributes(after,unit,true),/Magic ward/);
+  }
+  assert.deepEqual(R.snapshot(g),saved);
+}

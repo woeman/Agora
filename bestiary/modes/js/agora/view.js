@@ -6,10 +6,13 @@
 import * as R from './rules.js';
 import * as L from './layers.js';
 import {byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
-import {traitCounts, tierOf, statsOf, COLS, ROWS, HALF} from '../../../js/sim.js';
+import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d} from './fight3d.js';
+import {attributes, ability} from '../../../js/attributes.js';
+import {giveItem} from '../../../js/items.js';
+import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
@@ -382,7 +385,7 @@ $('floor').onclick = e => {
 };
 function tapUnit(uid) {
   const me = R.you(G);
-  if (sel && sel.type === 'item') { const r = change(() => R.giveItemTo(G, sel.idx, uid)); if (!r) toast('No room for that item.'); else if (typeof r === 'string') toast(`Forged: ${itemName(r)}.`); sel = null; render(); return; }
+  if (sel?.type === 'item') return equipPreview(uid,sel.idx);
   if (sel && sel.type === 'relic') { change(() => R.equipRelic(G, sel.id, uid)); toast(`${L.RELIC_BY[sel.id].name} is given.`); sel = null; render(); return; }
   sel = sel && sel.uid === uid ? null : {type: 'unit', uid}; render();
 }
@@ -398,17 +401,52 @@ $('bench').onclick = e => {
   if (busy || !G) return; const tok = e.target.closest('.u'); if (tok) return tapUnit(+tok.dataset.uid);
   const s = e.target.closest('.slot.drop'); if (s && sel) { change(() => R.toBench(G, sel.uid)); sel = null; render(); }
 };
+function equipPreview(uid,idx) {
+  const p=R.you(G), u=[...p.board,...p.bench].find(x=>x.uid===uid), it=p.tray[idx];
+  if (!u || !it) return;
+  const result=giveItem(u.items,it);
+  if (!result) return toast('All three slots are full. Choose another creature.');
+  const before=inspectUnit(G,u), after=inspectUnit(G,u,result.items);
+  modal(`<h2>${result.made?'Forge':'Equip'} · ${esc(byId[u.cid].name)}</h2>
+    ${result.made?'<p>'+esc(itemName(u.items.find(isComp)))+' + '+esc(itemName(it))+'</p>':''}
+    ${itemLine(result.made||it)}<div class="row"><button class="btn pri" data-equip>${result.made?'Forge and equip':'Equip'}</button><button class="btn" data-done>Cancel</button></div>
+    ${attributes(after,before,p.board.includes(u),true)}`, false);
+  $('box').onclick=e=>{
+    if (e.target.closest('[data-done]')) return close();
+    if (!e.target.closest('[data-equip]')) return;
+    const ok=change(()=>R.giveItemTo(G,idx,uid));
+    close();
+    if (ok) { sel={type:'unit',uid}; sfx('coin',.35); }
+    render();
+  };
+}
+function hideTip(){ $('itemTip').hidden=true; }
+function showTip(b) {
+  const tip=$('itemTip'), it=b && R.you(G).tray[+b.dataset.i];
+  if (!it || busy || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
+  const r=b.getBoundingClientRect();
+  tip.innerHTML=itemLine(it)+'<small>Choose a creature to preview equipment.</small>';
+  tip.hidden=false;
+  tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2))+'px';
+  tip.style.top=(r.top>tip.offsetHeight+10?r.top-tip.offsetHeight-7:r.bottom+7)+'px';
+}
+function pinnedTip(){ if (sel?.type==='item') showTip($('tray').querySelector('[data-i="'+sel.idx+'"]')); else hideTip(); }
+$('tray').onpointerover=$('tray').onfocusin=e=>showTip(e.target.closest('[data-i]'));
+$('tray').onpointerleave=$('tray').onfocusout=pinnedTip;
+window.addEventListener('resize',hideTip);
+document.addEventListener('scroll',hideTip,true);
 function drawTray() {
   const me = R.you(G);
-  $('tray').innerHTML = me.tray.length ? me.tray.map((it, i) => `<button class="it ${sel && sel.type === 'item' && sel.idx === i ? 'on' : ''}" data-i="${i}" title="${esc(itemName(it))}"><img src="${ITEM_ART(itemArt(it)[0])}" alt="${esc(itemName(it))}"></button>`).join('') + '<small>Tap an item, then a creature</small>' : '<small>Items you win land here.</small>';
+  $('tray').innerHTML = me.tray.length ? me.tray.map((it, i) => `<button class="it ${sel && sel.type === 'item' && sel.idx === i ? 'on' : ''}" data-i="${i}" aria-describedby="itemTip" aria-pressed="${sel?.type==='item' && sel.idx===i}"><img src="${ITEM_ART(itemArt(it)[0])}" alt="${esc(itemName(it))}"></button>`).join('') + '<small>Tap an item, then a creature</small>' : '<small>Items you win land here.</small>';
+  pinnedTip();
 }
-$('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || busy) return; const i = +b.dataset.i, it = R.you(G).tray[i]; sel = sel && sel.type === 'item' && sel.idx === i ? null : {type: 'item', idx: i}; if (sel) toast(`${itemName(it)}: ${itemTxt(it)}. Tap a creature to give it.`); render(); };
+$('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || busy) return; const i = +b.dataset.i; sel = sel && sel.type === 'item' && sel.idx === i ? null : {type: 'item', idx: i}; render(); };
 
 // ------------------------------------------------------------------ the shop
 function drawShop() {
   const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me);
   const next = rd.kind === 'carousel' ? 'Next round ›' : rd.kind === 'pve' ? 'Fight ›' : 'Fight ›';
-  $('shopbar').innerHTML = `<span class="gold" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b><span>gold</span></span><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
+  $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b><span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
     <button class="btn" data-a="roll" ${me.gold < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
     <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
     <button class="btn" data-a="lock" aria-pressed="${me.lock}" title="Keep this shop next round">${me.lock ? 'Unlock' : 'Lock'}</button>
@@ -418,7 +456,8 @@ function drawShop() {
   $('shop').innerHTML = me.shop.map((cid, i) => {
     if (!cid) return `<div class="card empty"></div>`;
     const d = byId[cid], p = R.priceOf(G, cid), base = d.cost, n = owned.filter(u => u.cid === cid && u.star === 1).length;
-    const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
+    const bonus=gains(me.board,cid).find(x=>x.up);
+    const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
     return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
@@ -427,6 +466,11 @@ function drawShop() {
 }
 $('shopbar').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b || busy || !G) return; const a = b.dataset.a;
+  if (a==='economy') {
+    modal(ledger(G),false);
+    $('box').onclick=e=>{ if(e.target.closest('[data-done]')) close(); };
+    return;
+  }
   if (a === 'roll') { change(() => R.roll(G)); sfx(pick3('whoosh'), .4); } if (a === 'xp') { change(() => R.buyXP(G)); sfx('levelup', .4); } if (a === 'lock') change(() => R.toggleLock(G)); if (a === 'wonders') return wondersModal();
   if (a === 'fight') return fight();
   render();
@@ -447,15 +491,18 @@ $('inspect').onclick = () => {
   if (busy || !G || G.setup.lesson) return;
   inspecting = !inspecting; sel = null; render();
 };
+$('shop').oncontextmenu=e=>{
+  const b=e.target.closest('[data-i]'); if (!b || busy) return;
+  e.preventDefault(); inspectOffer(+b.dataset.i);
+};
 function inspectOffer(index) {
   const me = R.you(G), cid = me.shop[index], d = byId[cid];
   if (!d) return;
-  const price = R.priceOf(G,cid), ab = d.ab || {}, stats = statsOf(cid,1);
+  const price = R.priceOf(G,cid), stats = inspectUnit(G,{cid,star:1,items:[]});
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
   modal('<div class="offer art">' + painting(d) + '</div><h2>' + esc(d.name) + '</h2><p>' +
     esc(REALMS[d.realm].name) + ' · ' + d.kinds.map(k=>esc(KINDS[k].name)).join(' · ') +
-    '</p><p>Health ' + stats.hp + ' · Attack ' + stats.atk + ' · Range ' + d.range + '</p><p><b>' + esc(ab.name || '') +
-    '</b> ' + esc((ab.txt || '').replace('{p}',ab.p || '')) + '</p><p class="fine">' +
+    '</p>'+ability(stats)+attributes(stats)+placement(me.board,cid)+'<p class="fine">'+spending(G,price)+' · '+
     (copies === 2 ? 'Recruit now to combine three copies.' : copies + ' of 3 copies owned.') +
     '</p><div class="row"><button class="btn pri" data-buy ' + (me.gold < price ? 'disabled' : '') +
     '>Recruit · ' + price + ' gold</button><button class="btn" data-done>Back</button></div>', false);
@@ -470,17 +517,18 @@ function drawSel() {
   const box = $('sel'), me = R.you(G);
   if (!sel || sel.type !== 'unit') { box.hidden = true; return; }
   const u = [...me.board, ...me.bench].find(x => x.uid === sel.uid); if (!u) { sel = null; box.hidden = true; return; }
-  const d = byId[u.cid], s = statsOf(u.cid, u.star), ab = d.ab || {};
+  const d = byId[u.cid], s = inspectUnit(G,u);
   const relics = G.on.mythic ? me.relics : [];
   box.hidden = false;
   box.innerHTML = `<button class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button><h3>${esc(d.name)} ${stars(u.star)}</h3>
     <div class="meta">Cost ${d.cost} · ${esc(REALMS[d.realm].name)} · ${esc(d.kinds.map(k => KINDS[k].name).join(', '))}${ROLES[d.role] ? ' · ' + esc(ROLES[d.role].name) : ''} · range ${d.range}</div>
-    <div class="stats2">Health ${s.hp} · Attack ${s.atk} · Power ${s.mana}</div>
-    ${ab.name ? `<p><b>${esc(ab.name)}.</b> ${esc((ab.txt || '').replace('{p}', ab.p || ''))}</p>` : ''}
-    ${u.items.length ? `<p>Items: ${u.items.map(it => esc(itemName(it))).join(', ')}</p>` : ''}
-    <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
+    <div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>
+    ${ability(s)}${u.items.map(itemLine).join('')}
+    ${attributes(s,null,me.board.includes(u),box.dataset.uid===String(u.uid) && box.querySelector('details')?.open)}
+        <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
     ${me.board.includes(u) ? `<button class="btn" data-a="bench">To the bench</button>` : `<span class="fine" style="margin:0">Tap a blue square to place it.</span>`}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div>`;
+  box.dataset.uid=String(u.uid);
 }
 $('sel').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b || busy || !sel) return; const a = b.dataset.a;
@@ -510,7 +558,7 @@ $('traits').onclick = e => {
 function drawLog() { $('log').innerHTML = G.log.slice().reverse().map(l => `<p><b>${l.r}</b>${esc(l.s)}</p>`).join(''); }
 
 // ================================================================== picks (blessing, counsel, relic, tile, carousel, statesman, senate)
-function modal(html, wide = true) { $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); }
+function modal(html, wide = true) { hideTip(); $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); $('box').scrollTop=0; $('box').querySelector('[data-done]')?.focus({preventScroll:true}); }
 function close() { $('modal').classList.remove('show'); }
 function next(forceChoice = false) {
   if (!G) return;
@@ -918,6 +966,7 @@ $('game').addEventListener('click', e => {
   }
 },true);
 document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
   if (e.key === 'Escape') { sel = null; inspecting = false; render(); }
   if (e.key === 'Enter' && e.target.closest('#bench .u')) e.target.click();
