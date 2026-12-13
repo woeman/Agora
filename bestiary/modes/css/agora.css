@@ -173,8 +173,8 @@ h1{font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center;margin:4px 
 .res{text-align:center}.res .big2{font:900 34px 'Cinzel',serif;color:var(--gold2)}
 
 /* the setup screen over its 3D backdrop: the first screen is the scene, the choices rise over it as you scroll */
-#setup .hero{min-height:calc(100vh - 150px);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:4px 0 8px}#setup .hero .regions{margin-top:auto}
-body.no3d #setup .hero{min-height:0;gap:22px;padding:18px 0 10px}
+#setup .hero{min-height:0;gap:22px;transition:min-height .9s ease;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:4px 0 8px}#setup .hero .regions{margin-top:auto}
+body.has3d #setup .hero{min-height:calc(100vh - 150px)}
 #setup h1{font-size:clamp(30px,7vw,52px);letter-spacing:.04em;text-shadow:0 2px 0 #3a2410,0 0 24px rgba(0,0,0,.9),0 0 60px rgba(226,183,102,.35);animation:rise 1.2s ease-out both}
 #setup .lede{text-shadow:0 1px 6px #000,0 0 18px #000;animation:rise 1.2s .25s ease-out both}
 #setup .regions{width:100%;max-width:640px;animation:rise 1.2s .45s ease-out both}
