@@ -65,3 +65,40 @@
   #shop .card .tr .sigil{top:22px;left:2px;width:28px;height:28px;padding:3px}
   #shopbar .btn{font-size:12px;padding-inline:4px}
 }
+
+/* Scouting, battle comparisons and recent fights */
+#box:has(.scout,.rundown,[data-standings]){padding-top:0;overflow-wrap:anywhere;overscroll-behavior:contain}
+#box .browse select{min-height:44px;font:600 15px system-ui,sans-serif;color:#ffdf9f;background:#091b2c;border:1px solid #c79559;border-radius:5px;padding:4px 8px}
+.scout,.rundown{font:14px/1.45 system-ui,sans-serif;text-align:left}
+.army{max-width:395px;margin:12px auto}
+.army-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:#030c16;
+  padding:4px;border-top:2px solid #76e1e0;border-radius:4px}
+.opposing .army-grid{border-top:0;border-bottom:2px solid #e39d8c}
+.army-grid>span{position:relative;aspect-ratio:1;display:block;background:#133146;border-radius:3px;overflow:hidden}
+.army-grid>span:nth-child(odd){background:#0f2638}
+.army-grid .occupied{outline:1px solid #cfa961;outline-offset:-1px}
+.army-grid img,.army-grid svg{width:100%;height:100%;object-fit:contain}
+.army-grid b{position:absolute;bottom:0;right:0;font-size:11px;letter-spacing:-1px;line-height:1;background:#091828c9;color:#ffde93;padding:1px}
+.army-caption{font-size:13px;color:#bacede;margin-top:5px}
+.army-names,.falls{padding:0;margin:6px 0;list-style:none}
+.army-names li,.falls li{display:flex;align-items:baseline;gap:10px;padding:6px 2px;border-bottom:1px solid #b5cada22}
+.army-names b,.army-bonds b,.falls time{color:#ffdd91;font-variant-numeric:tabular-nums;flex:none}
+.army-bonds{display:grid;gap:8px;margin:12px auto;max-width:395px}
+.army-bonds>div{display:flex;gap:9px;align-items:center;background:#081724ac;padding:8px;border-radius:5px}
+.army-bonds small{display:block;font-size:14px}
+.rundown{margin:10px 0 18px}
+.rundown summary,.rival-report summary{min-height:44px;cursor:pointer;padding:12px 4px;border-bottom:1px solid #ffd66c3b;color:#ffdf9c;font:600 15px system-ui,sans-serif}
+.falls b{margin-left:auto}
+.head-to-head{background:#091d2c;border:1px solid #aac4da47;border-radius:8px;padding:8px 14px}
+.head-to-head>div{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;gap:4px;padding:4px 0;font-variant-numeric:tabular-nums}
+.head-to-head>div>:first-child{color:#96f2ec;text-align:left}
+.head-to-head>div>:nth-child(3){color:#ffb9a8;text-align:right}
+.head-to-head i{grid-column:1/-1;height:5px;border-radius:6px;overflow:hidden;background:#d57665}
+.head-to-head em{height:100%;display:block;background:#62caca}
+@media(max-width:480px){
+  #box:has(.rundown,.scout,[data-standings]){padding-inline:10px}
+  .browse [data-standings],.browse [data-other],.browse [data-done]{padding-inline:7px;font-size:13px}
+  .recap{font-size:13px;table-layout:fixed}
+  .recap th:first-child{width:39%}
+  .recap th,.recap td{padding:7px 2px;overflow-wrap:anywhere}
+}
