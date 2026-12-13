@@ -1,0 +1,111 @@
+// =====================================================================
+// AGORA · MODES PROTOTYPE — fights on the Bestiary's own 3D floor, shared by the Agora modes page and the Oracle.
+// The same board, models, arenas and animations as the live Bestiary, loaded only when first needed. With no WebGL,
+// or with the Cards button (remembered), play3d() returns false and the page uses its flat card floor. ?flat=1 forces cards.
+// The page needs the #arena3d block (see agora.html) and css/fight3d.css.
+// =====================================================================
+import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
+musicBase('../');
+export {playFor, cue, toggleMusic, musicOn};
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+export const FLAT = 'agora-modes-flat';
+let B3 = null, b3fail = Q.get('flat') === '1' || localStorage.getItem(FLAT) === '1', skip = false, spd = () => 1, setSpd = null;
+export let b3on = false;
+export const tall = () => innerHeight > innerWidth;
+
+// ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
+const SFX = {}, sfxAt = {};
+export function sfx(n, vol = .5) {
+  if (!musicOn()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
+  const a = (SFX[n] = SFX[n] || new Audio('../../audio/sfx/' + n + '.mp3')).cloneNode(); a.volume = vol; a.play().catch(() => {});
+}
+export const pick3 = n => n + Math.floor(Math.random() * 3);
+
+export function flatOn() { return localStorage.getItem(FLAT) === '1'; }
+export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; } }
+
+export async function board3d() {
+  if (B3 || b3fail) return B3;
+  try {
+    const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
+    const [{Board}, {arenaArtPath}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
+    arenaArtPath('../'); // these pages are one folder deeper than the Bestiary
+    const b = new Board($('gl3'), $('ov3'), {base: '../'});
+    const run = b.frame.bind(b); b.frame = () => { if (b3on) run(); }; // draw only while the 3D floor is showing
+    b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
+    addEventListener('resize', () => { if (!b3on) return; if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
+    $('b3skip').onclick = () => { skip = true; };
+    $('b3flat').onclick = () => { setFlat(true); const t = $('toast'); if (t) { t.textContent = 'Fights will use the card floor. Switch back from the menu.'; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } };
+    $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
+    B3 = window.__b3 = b;
+  } catch (e) { console.warn('3D floor unavailable, using cards', e); b3fail = true; B3 = null; }
+  return B3;
+}
+// a close framing of the floor (the bench sits empty in a fight) under a slow sway of the view
+export function frameFight(b, k) {
+  b.fit(); const s = k || (tall() ? .84 : .8), d = b.home.clone().sub(b.look).multiplyScalar(s);
+  b.look.set(0, 0, .15); b.home.copy(b.look).add(d);
+  if (b.intro == null) { b.C.position.copy(b.home); b.C.lookAt(b.look); }
+}
+// the end of a fight: the view leans in on whoever is still standing
+function closeIn(b, B, w) {
+  const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')).map(u => b.byUid(u.uid)).filter(Boolean); if (!keep.length) return;
+  const cx = keep.reduce((t, f) => t + f.g.position.x, 0) / keep.length, cz = keep.reduce((t, f) => t + f.g.position.z, 0) / keep.length;
+  const L0 = b.look.clone(), H0 = b.home.clone(), L1 = L0.clone().set(cx * .6, 0, cz * .7), H1 = L1.clone().add(H0.clone().sub(L0).multiplyScalar(.72)); let t = 0, last = performance.now();
+  const go = now => { t = Math.min(1, t + (now - last) / 1300); last = now; const e = 1 - Math.pow(1 - t, 3); b.look.lerpVectors(L0, L1, e); b.home.lerpVectors(H0, H1, e); if (t < 1 && b3on) requestAnimationFrame(go); };
+  b.drift = .18; requestAnimationFrame(go);
+}
+export function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+export function show3d(how) { const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; }
+
+// a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
+export async function scene(region, list, drift = .3) {
+  const b = await board3d(); if (!b) return null;
+  if (!$('arena3d').classList.contains('bg')) { show3d('bg'); b.fit(); }
+  b.drift = drift; if (b.arenaMode !== region) b.setArena(region); playFor(region);
+  b.sync(list); frameFight(b, tall() ? .9 : .84); return b;
+}
+
+// play a battle on the 3D floor. o: {region, foe (name shown), you (label), auto, speed: () => n, setSpeed, timeLimit,
+// end: winner => [title, line] for the banner, banner(title, line)}. Resolves false when there is no 3D floor.
+export async function play3d(B, o, done) {
+  const b = await board3d(); if (!b) return false;
+  spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
+  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
+  b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = .07; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
+  b.sync(list(), B); frameFight(b);
+  $('h3t').textContent = o.foe || '';
+  let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false; // a beat to look at both sides before the first blow
+  sfx('horn', .45);
+  const frame = now => {
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
+    if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
+    while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
+    if (o.timeLimit && !B.over && B.t > o.timeLimit) { B.over = true; B.winner = 'draw'; }
+    if (B.units.some(u => !b.figs.has('b' + u.uid))) b.sync(list(), B);
+    const ev = B.events.splice(0);
+    for (const e of ev) {
+      if (e.t === 'zap') { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
+      else if (e.t === 'die') sfx('ko', .4);
+      else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
+      else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
+      else if (e.t === 'dmg') sfx(pick3('thud'), .14);
+    }
+    b.events(ev);
+    const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
+    $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
+    if (B.over) {
+      const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
+      if (o.banner) o.banner(t, p);
+      if (w === 'A') { cue('victory', true); sfx('rally', .5); } else sfx(pick3('thud'), .5);
+      if (!o.auto && !skip) closeIn(b, B, w);
+      setTimeout(() => { show3d(null); done(); }, o.auto || skip ? 300 : 1800); return;
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return true;
+}

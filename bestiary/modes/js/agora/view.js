@@ -9,8 +9,7 @@ import {byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/da
 import {traitCounts, tierOf, statsOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
-import {playFor, cue, resume, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
-musicBase('../');
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat} from './fight3d.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -28,13 +27,6 @@ const stars = s => '★'.repeat(s);
 let G = null, sel = null, busy = false, speed = +(localStorage.getItem('agora-modes-speed') || 1), auto = Q.get('auto') === '1';
 let toastT = 0;
 function toast(s, ms = 2400) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
-// ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
-const SFX = {}, sfxAt = {};
-function sfx(n, vol = .5) {
-  if (!musicOn()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
-  const a = (SFX[n] = SFX[n] || new Audio('../../audio/sfx/' + n + '.mp3')).cloneNode(); a.volume = vol; a.play().catch(() => {});
-}
-const pick3 = n => n + Math.floor(Math.random() * 3);
 function banner(t, p = '') { $('banT').textContent = t; $('banP').textContent = p; const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function sizeFloor() {
   const w = Math.min(innerWidth - 20, innerWidth > 820 ? 520 : 470), cs = Math.max(40, Math.min(66, Math.floor(w / 7)));
@@ -387,12 +379,12 @@ function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
   modal(`<h2>Menu</h2><p>Layers in play: ${on.length ? on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : 'none (Classic)'}.</p>
-    <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${localStorage.getItem(FLAT) === '1' ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
+    <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'snd') { toggleMusic(); return menu(); }
-    if (a === 'flat') { if (localStorage.getItem(FLAT) === '1') { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; } else { localStorage.setItem(FLAT, '1'); b3fail = true; } return menu(); }
+    if (a === 'flat') { setFlat(!flatOn()); return menu(); }
     if (a === 'again') { close(); return begin({layers: Object.keys(G.on), region: G.home}); }
     if (a === 'setup') { close(); G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'a prototype of the modes'; drawSetup(); return; }
     close();
@@ -427,46 +419,6 @@ function fight() {
     render(); next();
   });
 }
-// ------------------------------------------------------------------ the fight on the Bestiary's own 3D floor
-// The same board, models and animations as the live Bestiary, loaded only when the fight starts. With no WebGL, or with
-// the Cards button (remembered), the fight falls back to the flat card floor below. ?flat=1 forces the cards.
-const FLAT = 'agora-modes-flat';
-let B3 = null, b3on = false, b3fail = Q.get('flat') === '1' || localStorage.getItem(FLAT) === '1', b3skip = false;
-async function board3d() {
-  if (B3 || b3fail) return B3;
-  try {
-    const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
-    const [{Board}, {arenaArtPath}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
-    arenaArtPath('../'); // this page is one folder deeper than the Bestiary
-    const b = new Board($('gl3'), $('ov3'), {base: '../'});
-    const run = b.frame.bind(b); b.frame = () => { if (b3on) run(); }; // draw only while a fight is showing
-    b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
-    addEventListener('resize', () => { if (!b3on) return; if ($('arena3d').classList.contains('bg')) frameFight(b, innerHeight > innerWidth ? .9 : .84); else frameFight(b); });
-    $('b3skip').onclick = () => { b3skip = true; };
-    $('b3flat').onclick = () => { localStorage.setItem(FLAT, '1'); b3fail = true; toast('Fights will use the card floor. Clear it from the menu to go back.'); };
-    $('b3speed').onclick = () => { speed = speed >= 4 ? 1 : speed * 2; localStorage.setItem('agora-modes-speed', speed); $('b3speed').textContent = speed + '×'; };
-    B3 = window.__b3 = b;
-  } catch (e) { console.warn('3D floor unavailable, using cards', e); b3fail = true; B3 = null; }
-  return B3;
-}
-// a slow, close framing of the floor for a fight (the bench sits empty then) and a slow sway of the view
-function frameFight(b, k) {
-  b.fit(); const tall = innerHeight > innerWidth, s = k || (tall ? .84 : .8);
-  const lx = 0, lz = .15, d = b.home.clone().sub(b.look).multiplyScalar(s);
-  b.look.set(lx, 0, lz); b.home.copy(b.look).add(d);
-  if (b.intro == null) { b.C.position.copy(b.home); b.C.lookAt(b.look); }
-}
-// the end of a fight: the view leans in on whoever is still standing
-function closeIn(b, B, w) {
-  const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')); if (!keep.length) return;
-  const cx = keep.reduce((t, u) => t + b.byUid(u.uid)?.g.position.x || 0, 0) / keep.length, cz = keep.reduce((t, u) => t + (b.byUid(u.uid)?.g.position.z || 0), 0) / keep.length;
-  const L0 = b.look.clone(), H0 = b.home.clone(), L1 = L0.clone().set(cx * .6, 0, cz * .7), H1 = L1.clone().add(H0.clone().sub(L0).multiplyScalar(.72)); let t = 0, last = performance.now();
-  const go = now => { t = Math.min(1, t + (now - last) / 1300); last = now; const e = 1 - Math.pow(1 - t, 3); b.look.lerpVectors(L0, L1, e); b.home.lerpVectors(H0, H1, e); if (t < 1 && b3on) requestAnimationFrame(go); };
-  b.drift = .18; requestAnimationFrame(go);
-}
-function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
-function show3d(how) { const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; }
-
 // ------------------------------------------------------------------ the setup screen's backdrop
 // The home region you pick, in 3D behind the choices: the view sweeps in over its scenery and two lines of its creatures
 // face off across the floor, idling, while the camera sways slowly round them. Only creatures with finished models.
@@ -478,60 +430,22 @@ const SHOWCASE = {
 };
 let showFor = null;
 async function backdrop(region) {
-  if (G) return; const b = await board3d(); if (!b || G) return;
-  show3d('bg'); b.fit(); b.drift = .32;
-  if (showFor === region) return; showFor = region; playFor(region);
-  b.setArena(region);
+  if (G || showFor === region) return; showFor = region;
   const ids = SHOWCASE[region] || SHOWCASE.mideast, half = Math.ceil(ids.length / 2), cols = n => n >= 3 ? [1, 3, 5] : n === 2 ? [2, 4] : [3];
   const list = ids.map((cid, i) => { const A = i % 2 === 0, k = Math.floor(i / 2), cs = cols(A ? half : ids.length - half);
     return {key: 'show-' + region + i, cid, star: k === 0 ? 3 : k === 1 ? 2 : 1, side: A ? 'A' : 'B', zone: 'board', c: cs[k % cs.length], r: A ? HALF : HALF - 1}; });
-  b.sync(list); frameFight(b, innerHeight > innerWidth ? .9 : .84);
+  await scene(region, list, .32);
 }
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
 async function armyBack() {
-  if (!G || busy) return; const b = await board3d(); if (!b || !G || busy) return;
-  const me = R.you(G), region = G.region || G.home;
-  if (!$('arena3d').classList.contains('bg')) { show3d('bg'); b.fit(); }
-  b.drift = .26; if (b.arenaMode !== region) b.setArena(region); playFor(region); showFor = null;
-  b.sync(me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})));
-  frameFight(b, innerHeight > innerWidth ? .9 : .84);
+  if (!G || busy) return; showFor = null;
+  await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
 async function play(B, done) {
-  const b = await board3d();
-  if (!b) return playFlat(B, done);
-  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
-  b.setArena(G.region || G.home || 'mideast'); b3skip = false; show3d('fight'); b.drift = .07; showFor = null; $('b3speed').textContent = speed + '×';
-  b.sync(list(), B); frameFight(b);
-  const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null;
-  $('h3t').textContent = opp ? opp.name : 'Wild creatures';
-  let acc = 0, last = performance.now(), hold = auto ? 0 : 1.6, said = false; // a beat to look at both sides before the first blow
-  sfx('horn', .45);
-  const frame = now => {
-    const dt = Math.min(.1, (now - last) / 1000); last = now;
-    if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * speed * (auto ? 6 : 1);
-    if (b3skip) { while (!B.over) B.step(.05); acc = 0; }
-    while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
-    if (B.units.some(u => !b.figs.has('b' + u.uid))) b.sync(list(), B);
-    const ev = B.events.splice(0);
-    for (const e of ev) {
-      if (e.t === 'zap') { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
-      else if (e.t === 'die') sfx('ko', .4);
-      else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
-      else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
-      else if (e.t === 'dmg') sfx(pick3('thud'), .14);
-    }
-    b.events(ev);
-    const a = B.units.filter(u => u.alive && u.side === 'A').length, o = B.units.filter(u => u.alive && u.side !== 'A').length;
-    $('h3a').textContent = 'You ' + a; $('h3b').textContent = o + (opp ? ' ' + opp.name.split(' ')[0] : ' wild');
-    if (B.over) {
-      const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw');
-      if (w === 'A') { cue('victory', true); sfx('rally', .5); } else sfx(pick3('thud'), .5);
-      if (!auto && !b3skip) closeIn(b, B, w);
-      setTimeout(() => { show3d(null); done(); }, auto || b3skip ? 300 : 1600); return;
-    }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
+  const ok = await play3d(B, {region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
+    speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); }, banner}, done);
+  if (!ok) playFlat(B, done);
 }
 function playFlat(B, done) {
   const f = $('floor'), els = {};

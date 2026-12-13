@@ -6,6 +6,7 @@
 import * as O from './oracle.js';
 import {byId, REALMS, KINDS, ROLES} from '../../../js/data.js';
 import {statsOf} from '../../../js/sim.js';
+import {play3d, scene} from './fight3d.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -62,7 +63,7 @@ function spots() {
 const sig = () => spots().map(s => `${s.cid}${s.star}@${s.c}${s.r}`).sort().join(' ');
 
 // ------------------------------------------------------------------ drawing
-function render() { drawHead(); drawFloor(); drawTries(); drawBar(); drawShelf(); drawSel(); drawRiddle(); }
+function render() { backScene(); drawHead(); drawFloor(); drawTries(); drawBar(); drawShelf(); drawSel(); drawRiddle(); }
 function drawHead() {
   const date = O.dateOf(P.n).toLocaleDateString(undefined, {day: 'numeric', month: 'short', timeZone: 'UTC'});
   $('sub').textContent = practice ? `Practice · ${P.theme.name}` : `No. ${P.n} · ${date}`;
@@ -169,7 +170,7 @@ function fight() {
   if (rec.builds.includes(s)) return toast('You tried that exact build already. The Oracle answers the same way twice.');
   const B = O.battleFor(P, spots());
   sel = null; info = null; busy = true; playSpeed = 1.5;
-  banner(P.theme.name, `Try ${rec.tries.length + 1} of ${O.TRIES} · tap the floor to hurry`);
+  banner(P.theme.name, `Try ${rec.tries.length + 1} of ${O.TRIES}`);
   play(B, () => {
     busy = false; const v = O.verdict(B);
     rec.tries.push(v); rec.builds.push(s);
@@ -183,7 +184,19 @@ function fight() {
     else toast(v === 'draw' ? 'A draw: time ran out with both sides standing.' : `Not this time. ${O.TRIES - rec.tries.length} tries left.`, 2600);
   });
 }
-function play(B, after) {
+// the Oracle's board stands in 3D behind the page, in the region its creatures come from
+const themeRegion = (() => { const n = {}; for (const f of P.theme.foes) { const r = REALMS[byId[f.cid].realm]?.region; if (r) n[r] = (n[r] || 0) + 1; } return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'mideast'; })();
+function backScene() {
+  if (busy) return;
+  scene(themeRegion, [...P.theme.foes.map((f, i) => ({key: 'of' + i, cid: f.cid, star: f.star, side: 'B', zone: 'board', c: f.c, r: f.r})),
+    ...spots().map(s => ({key: 'om' + s.cid, cid: s.cid, star: s.star, side: 'A', zone: 'board', c: s.c, r: s.r}))], .28);
+}
+async function play(B, after) {
+  const ok = await play3d(B, {region: themeRegion, foe: P.theme.name, you: 'You', timeLimit: 60, banner,
+    end: w => [w === 'A' ? 'The Oracle is answered' : w === 'B' ? 'Defeat' : 'A draw', '']}, () => { after(); });
+  if (!ok) playFlat(B, after);
+}
+function playFlat(B, after) {
   const f = $('floor'), els = {};
   let h = '<div class="mid"></div>';
   for (const u of B.units) h += tokenHtml('b' + u.uid, u.cid, u.star, u.side, 'fighting', u.c, u.r, true);

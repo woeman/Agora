@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="css/modes.css">
 <link rel="stylesheet" href="css/agora.css">
 <link rel="stylesheet" href="css/oracle.css">
+<link rel="stylesheet" href="css/fight3d.css">
+<script type="importmap">{"imports": {"three": "../js/vendor/three.module.min.js", "three/addons/": "../js/vendor/addons/"}}</script>
 </head>
 <body>
 <header class="top">
@@ -37,6 +39,11 @@
 </main>
 
 <div class="modal" id="modal"><div class="box pan" id="box"></div></div>
+<!-- the fight and the backdrop, on the Bestiary's 3D floor (js/agora/fight3d.js) -->
+<div id="arena3d"><canvas id="gl3"></canvas><div id="ov3"></div><div id="cnt3"></div>
+  <div class="hud3"><span id="h3a" class="a"></span><span id="h3t"></span><span id="h3b" class="b"></span></div>
+  <div class="btn3"><button class="btn" id="b3speed" hidden>1×</button><button class="btn" id="b3skip">Skip</button><button class="btn" id="b3flat" title="Fight on the flat card floor instead">Cards</button></div>
+</div>
 <div id="banner"><div id="banT"></div><div id="banP"></div></div>
 <div id="toast"></div>
 

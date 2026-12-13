@@ -172,27 +172,6 @@ h1{font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center;margin:4px 
 .wonder.built{opacity:.7}.wonder.mine{border-color:var(--you)}
 .res{text-align:center}.res .big2{font:900 34px 'Cinzel',serif;color:var(--gold2)}
 
-/* ------------------------------------------------------------ the fight on the 3D floor (the Bestiary's own board) */
-#arena3d{position:fixed;inset:0;z-index:15;display:none;background:#07060a}
-#arena3d.on{display:block}
-#gl3{position:absolute;inset:0;width:100%;height:100%;display:block}
-#ov3{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#ov3 .tag{position:absolute;left:0;top:0;width:44px;margin-left:-22px;display:flex;flex-direction:column;align-items:center;gap:1px}
-#ov3 .tag .st{font-size:10px;color:var(--gold2,#f0d48a);line-height:1;text-shadow:0 1px 2px #000}
-#ov3 .tag .hp,#ov3 .tag .mp{width:100%;height:3.5px;background:rgba(0,0,0,.65);border-radius:2px;overflow:hidden}#ov3 .tag .mp{height:2px}
-#ov3 .tag .hp i,#ov3 .tag .mp i{display:block;height:100%;width:100%;transition:width .12s}
-#ov3 .tag.you .hp i{background:linear-gradient(90deg,#3fb0f0,#8fe0ff)}#ov3 .tag.them .hp i{background:linear-gradient(90deg,#e83a4e,#ff8a96)}
-#ov3 .tag .mp i{background:#c9a6ff}#ov3 .tag.sh .hp{box-shadow:0 0 0 1px #f0d48a}#ov3 .tag.stun .st::after{content:' ✶';color:#fff}
-#ov3 .num{position:absolute;left:0;top:0;font:700 14px 'Cinzel',serif;color:#ffd0c8;text-shadow:0 1px 3px #000;white-space:nowrap;transform-origin:center}
-#ov3 .num.ab{color:#ffb06a;font-size:16px}#ov3 .num.po{color:#8fe08a;font-size:12px}#ov3 .num.li{color:#cfe0ff}#ov3 .num.he{color:#8fffb0}#ov3 .num.mi{color:#ccc;font-style:italic;font-size:12px}
-#ov3 .num.cast{font:italic 600 15px 'Cormorant Garamond',serif;color:#f0d48a;margin-left:-40px}
-#ov3 .scrflash{position:absolute;inset:0;pointer-events:none;opacity:.55;transition:opacity .45s ease-out}
-.hud3{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:5px 14px;background:rgba(7,6,10,.78);border:1px solid var(--line);border-radius:6px;font:600 15px 'Cinzel',serif;white-space:nowrap}
-.hud3 .a{color:#8fe0ff}.hud3 .b{color:#ff8a96}.hud3 #h3t{font:italic 14px 'Cormorant Garamond',serif;color:var(--mut,#bbb)}
-.btn3{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:6px}
-#arena3d.bg{display:block;z-index:0}#arena3d.bg .hud3,#arena3d.bg .btn3,#arena3d.bg #ov3{display:none}
-#arena3d.bg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,6,10,.35) 0,rgba(7,6,10,0) 18%,rgba(7,6,10,0) 42%,rgba(7,6,10,.5) 66%,rgba(7,6,10,.82))}
-#setup{position:relative;z-index:1}
 /* the setup screen over its 3D backdrop: the first screen is the scene, the choices rise over it as you scroll */
 #setup .hero{min-height:calc(100vh - 150px);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:4px 0 8px}#setup .hero .regions{margin-top:auto}
 #setup h1{font-size:clamp(30px,7vw,52px);letter-spacing:.04em;text-shadow:0 2px 0 #3a2410,0 0 24px rgba(0,0,0,.9),0 0 60px rgba(226,183,102,.35);animation:rise 1.2s ease-out both}
@@ -207,11 +186,3 @@ h1{font:900 28px 'Cinzel',serif;color:var(--gold2);text-align:center;margin:4px 
 #setup .go .big{box-shadow:0 8px 30px rgba(0,0,0,.7),0 0 26px rgba(226,183,102,.45)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #setup .regions{flex-wrap:nowrap}#setup .regions button{flex:1 1 0;padding:6px 4px}
-#cnt3{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.6);font:900 clamp(44px,13vw,96px) 'Cinzel',serif;color:#f6dca0;opacity:0;pointer-events:none;
-  text-shadow:0 3px 0 #5a3410,0 0 30px rgba(255,180,80,.8),0 0 80px rgba(255,120,40,.5);letter-spacing:.06em}
-#cnt3.show{animation:cnt .9s cubic-bezier(.2,1.6,.4,1) forwards}
-@keyframes cnt{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}25%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.08)}}
-#arena3d.bg #cnt3{display:none}
-#game{position:relative;z-index:1}
-#game .bench,#game .shopbar,#game .traits,#game .logbox,#game .sel{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#game .bench{background:rgba(10,8,14,.55)}
