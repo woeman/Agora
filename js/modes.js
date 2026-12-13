@@ -28,6 +28,9 @@ const FORMS = {
     blurb: 'Five motions and one twist, the same for everyone today. Share the result. Gloat responsibly.'},
   council: {id: 'council', name: 'The Small Council', short: 'Council', players: 4, hp: 60, rounds: 0, xpRound: 3, tenetAt: [1, 5, 10],
     blurb: 'Four schools and a shorter fuse: the Assembly for a short sitting.'},
+  // a prototype (js/parliament.js): the Ten Motions played on facing benches, with spells for arguments
+  parliament: {id: 'parliament', name: 'Parliament', short: 'Parliament', players: 1, hp: 16, rounds: 7, xpRound: 2, tenetAt: [1, 4],
+    blurb: 'Take a side of the House. Your crowd comes from your benches and the crossbenches; nobody crosses the floor, and every argument is a spell.'},
 };
 
 // ---------------------------------------------------------------- shop levels
@@ -447,7 +450,7 @@ function showFormPick() {
   const box = $('formPick').querySelector('.fpbox'); const seats = n => `<div class="seats">${HOUSES.slice(0, n).map((h, i) => `<i style="--c:${i ? h.col : '#7fe0ff'}"></i>`).join('')}</div>`;
   const card = f => `<button type="button" class="fpc ${FP.form === f.id ? 'on' : ''}" data-f="${f.id}"><div class="fn">${esc(f.name)}${f.id !== 'motions' ? ' <span class="new">NEW</span>' : ''}</div>${seats(f.players)}<p>${esc(f.blurb)}</p></button>`;
   box.innerHTML = `<h2>Choose the form of the session</h2><p class="fpsub">Every form now has shop levels: study to widen your floor and to draw costlier thinkers.</p>
-    <div class="fpgrid">${['assembly', 'council', 'motions'].map(k => card(FORMS[k])).join('')}</div>
+    <div class="fpgrid">${['assembly', 'council', 'motions', 'parliament'].map(k => card(FORMS[k])).join('')}</div>
     <div class="fprow"><label><input type="checkbox" id="fpTen" ${FP.tenets ? 'checked' : ''}> Tenets</label><span class="tl">Three times a session, choose one of three tenets: a school to devote yourself to, small or great minds, a bigger floor, a richer treasury. They reward a different build each time.</span>
     <button type="button" class="pri go" id="fpGo">Begin</button></div>
     <div class="fprow"><label><input type="checkbox" id="fpHard" ${FP.hard ? 'checked' : ''}> Rigorous</label><span class="tl">Hard. Rivals bring bigger floors, more footnotes and the right recipes. Bring a plan.</span></div>`;

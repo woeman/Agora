@@ -8,7 +8,7 @@ function impact(v, col, big = 1) { const [x, y, z] = wpos(v, .65); burst(x, y, z
   if (big >= 1.3) fxAdd({k: 'crack', x: v.x, z: v.z, r: .7 * big, life: 3.5, col});
   if (G.ok) { gfx({k: 'shell', x, y, z, col, r: Math.min(.7, .32 + .22 * big), life: .3 + .06 * big, a: .85}); if (big >= 1.15) gfx({k: 'wave', x: v.x, y: v.fy || 0, z: v.z, col, r: 1.1 * big, life: .55}); light(x, y + .2, z + .35, col, 1.2 * big, 1.8 + big, .35); if (big >= 1.2) debris(v.x, .2, v.z, A_MARBLE[R.arena.m.floor].map(c => Math.round(c * 255)).reduce((s, c) => s + c.toString(16).padStart(2, '0'), '#'), Math.round(4 * big), 2.4); } }
 function lev(v, t) { if (v && !v.dead && ccOk(v)) v.lev = Math.max(v.lev || 0, t); }
-function beam(a, b, col, w = .22, life = .35) { fxAdd({k: 'beam', a, b, col, w, life}); }
+function beam(a, b, col, w = .22, life = .35) { if (B.parl && B.castBy && Math.hypot(a[0] - B.castBy.x, a[2] - B.castBy.z) < .7) { a = parlFrom(B.castBy); col = parlCol(B.castBy); } fxAdd({k: 'beam', a, b, col, w, life}); }
 function bolt(a, b, col, life = .3) { fxAdd({k: 'bolt', a, b, col, life}); if (G.ok) { const t = B.units.find(u => !u.dead && Math.hypot(u.x - b[0], u.z - b[2]) < .4); if (t) t.flash = 1; } }
 function ringAt(v, col, r1 = 1, life = .5) { fxAdd({k: 'ring', x: v.x, z: v.z, r0: .1, r1, col, life}); }
 function aura(v, col, n = 8) { const [x, y, z] = wpos(v, .3); for (let i = 0; i < n; i++) part({x: x + srr(-.3, .3), y: y + srr(0, .4), z: z + srr(-.1, .1), vy: srr(.8, 1.8), life: srr(.5, .9), col, k: 'glow', s: srr(.05, .1)}); }
