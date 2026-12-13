@@ -13,6 +13,19 @@
 <link rel="stylesheet" href="css/oracle.css">
 <link rel="stylesheet" href="css/fight3d.css">
 <script type="importmap">{"imports": {"three": "../js/vendor/three.module.min.js", "three/addons/": "../js/vendor/addons/"}}</script>
+<!-- fetch every module at once, not one level at a time: a cold preview host answers each one slowly -->
+<link rel="modulepreload" href="js/agora/oracle-view.js">
+<link rel="modulepreload" href="js/agora/oracle.js">
+<link rel="modulepreload" href="js/agora/fight3d.js">
+<link rel="modulepreload" href="../js/data.js">
+<link rel="modulepreload" href="../js/sim.js">
+<link rel="modulepreload" href="../js/items.js">
+<link rel="modulepreload" href="../js/lobby.js">
+<link rel="modulepreload" href="../js/pool.js">
+<link rel="modulepreload" href="../js/lines.js">
+<link rel="modulepreload" href="../js/dragons.js">
+<link rel="modulepreload" href="../js/dragon-words.js">
+<link rel="modulepreload" href="../js/music.js">
 </head>
 <body>
 <header class="top">

@@ -434,7 +434,7 @@ async function backdrop(region) {
   const ids = SHOWCASE[region] || SHOWCASE.mideast, half = Math.ceil(ids.length / 2), cols = n => n >= 3 ? [1, 3, 5] : n === 2 ? [2, 4] : [3];
   const list = ids.map((cid, i) => { const A = i % 2 === 0, k = Math.floor(i / 2), cs = cols(A ? half : ids.length - half);
     return {key: 'show-' + region + i, cid, star: k === 0 ? 3 : k === 1 ? 2 : 1, side: A ? 'A' : 'B', zone: 'board', c: cs[k % cs.length], r: A ? HALF : HALF - 1}; });
-  await scene(region, list, .32);
+  if (!(await scene(region, list, .32))) document.body.classList.add('no3d'); // no 3D here: the hero closes up round the title
 }
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
 async function armyBack() {
