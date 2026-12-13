@@ -28,6 +28,45 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
   }
   let seed=31415;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // Enamel finials on the bridge, a tiled runner and low riverside plantings.
+  // The centre remains below the bench in modes that put reserves in the scene.
+  for(const side of [-1,1]){
+    for(const z of [7.64,9.56]){
+      const x=side*1.36;
+      shape(disc,lapis,x,.337,z,.167,.056,.167);
+      shape(disc,gold,x,.379,z,.154,.027,.154);
+      shape(jewel,0xffb958,x,.503,z,.106,.185,.106);
+      shape(disc,gold,x,.632,z,.083,.033,.083);
+    }
+    shape(block,lapis,side*1.35,.223,8.6,.186,.038,1.62);
+    shape(block,gold,side*1.35,.25,8.6,.07,.017,1.62);
+    for(const x of [.44,1.13]) {
+      shape(block,lapis,side*x,-.309,6.04,.133,.016,2.8);
+      shape(block,gold,side*x,-.295,6.04,.029,.012,2.8);
+    }
+    for(let i=0;i<11;i++){
+      const z=4.79+i*.253;
+      shape(block,i%2?tile:lapis,.79*side,-.302,z,.138,.012,.138,0,.785);
+      shape(block,gold,.79*side,-.29,z,.065,.012,.065,0,.785);
+    }
+    for(let i=0;i<9;i++){
+      const z=7.82+.195*i;
+      shape(block,tile,.86*side,-.088,z,.142,.015,.142,0,.785);
+      shape(block,gold,.86*side,-.076,z,.067,.012,.067,0,.785);
+    }
+    for(let j=0;j<11;j++){
+      const z=7.18+.21*Math.cos(j*5), x=side*(1.92+j*.32);
+      shape(leaf,0x294f43,x,-.398,z,.31,.146,.233);
+      for(let k=0;k<6;k++){
+        const a=k*2.4+j;
+        motion={kind:'leaf',phase:a*.5+j*.34,weight:.36};
+        shape(leaf,[0x287652,0x609543,0x357153][k%3],x+.165*Math.cos(a),-.271+.047*Math.sin(a),
+          z+.165*Math.sin(a),.215,.044,.072,0,-a,.36+.24*Math.sin(a));
+      }
+      motion=null;
+      if(j%2)shape(jewel,j%3?0xe27d61:0xffbf69,x,-.118,z,.075,.128,.081);
+    }
+  }
   // The royal road. The stair noses and rosettes are part of the existing
   // instance batches so the procession adds no new draw calls.
   for(let i=0;i<5;i++){

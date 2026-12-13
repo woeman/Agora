@@ -36,8 +36,11 @@ export function showcase(cv,progress) {
   Object.assign(key.shadow.camera,{left:-1.65,right:1.65,top:1.65,bottom:-1.65});
   key.shadow.normalBias=.0035;
   const rim=new T.DirectionalLight(0x99dfff,1.66);rim.position.set(3,1.9,-4);
+  // A broad fill keeps gilt and dark robes legible against the lit skyline.
+  const fill=new T.DirectionalLight(0xffe8ce,1.08);
+  fill.position.set(2,1.25,4.4);scene.add(fill);
   const turn=new T.Group();
-  scene.add(turn,key,rim,new T.HemisphereLight(0xffedd3,0x715464,1.18));
+  scene.add(turn,key,rim,new T.HemisphereLight(0xfff2e4,0x95776d,1.42));
   for(const [r,h,y,color] of [[.94,.115,-.168,0x102731],[.921,.02,-.107,0xf2bd6d],
     [.9,.055,-.075,0x1e546c],[.862,.024,-.038,0xce9349],[.818,.029,-.014,0x153c4e]]) {
     const tier=new T.Mesh(new T.CylinderGeometry(r,r+.012,h,64),
@@ -85,7 +88,7 @@ export function showcase(cv,progress) {
       mixer.update(dt*rate);flameTick(dt*rate,renderer.domElement.height);
       if(now-lastProgress>65){tell();lastProgress=now}
     }
-    const dist=2.94*zoom/Math.min(1,camera.aspect*1.04), y=.51;
+    const dist=3.08*zoom/Math.min(1,camera.aspect*.94), y=.49;
     turn.rotation.y=yaw;
     camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
     camera.lookAt(0,y,0);
@@ -119,7 +122,14 @@ export function showcase(cv,progress) {
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
     clear();reset();clips=takes;
     model=new T.Group();model.add(rig);
-    model.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      o.castShadow=o.receiveShadow=true;
+      for(const m of [].concat(o.material)) {
+        // A painted metal texture needs a diffuse term without an HDR environment.
+        if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
+      }
+    });
     deepEyes(id,model);flameIt(id,model);
     turn.add(model);mixer=new T.AnimationMixer(model);
     choose(0);resize();
