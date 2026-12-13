@@ -143,7 +143,7 @@ function clipSet(f, root, clips) {
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
-  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = n === 'death'; } }
+  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
   f.mixer.addEventListener('finished', e => { if (f.dead) return; e.action.fadeOut(.15); f.walking = false; f.acts.idle.reset().fadeIn(.15).play(); });
 }

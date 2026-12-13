@@ -24,11 +24,12 @@ export function sfx(n, vol = .5) {
 export const pick3 = n => n + Math.floor(Math.random() * 3);
 
 export function flatOn() { return localStorage.getItem(FLAT) === '1'; }
-export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; } }
+export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; if (!B3) loading = null; } }
 
 let loading;
 export async function board3d() {
-  if (B3 || b3fail) return B3;
+  if (b3fail) return null;
+  if (B3) return B3;
   // Planning, setup and a fast first click may all request the same canvas.
   return loading || (loading = initialiseBoard());
 }

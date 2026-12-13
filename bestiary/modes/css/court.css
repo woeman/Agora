@@ -119,3 +119,9 @@ body #toast{pointer-events:none;top:calc(55px + env(safe-area-inset-top));bottom
 #shop .card .nm{overflow-wrap:anywhere;white-space:normal}
 #shop .art .keeper{height:auto;max-height:none;width:min(100%,160px);top:-10%;bottom:auto;mask-image:linear-gradient(to right,transparent,#000 9% 91%,transparent)}
 @media(max-width:600px){#shop .art .keeper{height:100%;width:auto;top:0}}
+
+#coach{gap:10px}#advice{flex:1}#inspect{flex:none;font-size:13px;min-height:34px}
+#inspect[aria-pressed=true]{color:#ffe1a1;border-color:#ffe1a1}
+.offer.art{height:155px;margin:0 auto 12px;background:radial-gradient(ellipse,#25475b,transparent 70%)}
+.offer.art img{object-fit:contain}
+@media(max-width:600px){#coach{gap:4px;padding:4px 6px}#inspect{padding-inline:7px}}

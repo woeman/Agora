@@ -90,6 +90,41 @@ function settleCloth(gl, weights) {
     }
   }
 }
+// Some wind variants store cloth as additive mesh shapes. Cap their
+// combined displacement and preserve the phase delay of the travelling wave.
+// Only the four named cloth channels are touched, never face or body morphs.
+const fabric = {
+  karkadann:.22, whitediv:.32, humbaba:.32, kusarikku:.34, ifrit:.39,
+  lamassu:.28, anzu:.40, garuda:.48, peri:.48, ghoul:.4, nasnas:.46,
+  zahhak:.44, marid:.44, djinn:.44
+};
+function settleWind(gl, gain) {
+  for (const clip of gl.animations) for (const tr of clip.tracks) {
+    if (!tr.name.endsWith('.morphTargetInfluences')) continue;
+    const node = gl.scene.getObjectByName(tr.name.slice(0,tr.name.lastIndexOf('.')));
+    const dict = node?.morphTargetDictionary;
+    if (!dict || dict['Ripple A'] == null) continue;
+    const count = tr.getValueSize(), n = tr.times.length;
+    if (count !== node.morphTargetInfluences.length || n < 3) continue;
+    const channels = ['Ripple A','Ripple B','Ripple C','Follow through'].map(k => dict[k]).filter(Number.isInteger);
+    const input = tr.values.slice(), loop = /^(idle|watch|walk)$/i.test(clip.name);
+    const strength = gain * (/^(idle|watch)$/i.test(clip.name) ? .65 : 1);
+    for (let i=0; i<n; i++) {
+      const lo = i ? i-1 : loop ? n-2 : 0, hi = i<n-1 ? i+1 : loop ? 1 : n-1;
+      let sum = 0;
+      for (const c of channels) {
+        const v = (input[lo*count+c] + 2*input[i*count+c] + input[hi*count+c]) * .25;
+        tr.values[i*count+c] = strength * v;
+        sum += Math.abs(v);
+      }
+      if (sum > 1) for (const c of channels) tr.values[i*count+c] /= sum;
+    }
+    if (loop) for (const c of channels) {
+      const last = (n-1)*count+c;
+      tr.values[c] = tr.values[last] = (tr.values[c] + tr.values[last]) * .5;
+    }
+  }
+}
 export function prepareModel(id, gl) {
   const sc = gl.scene;
   const [body = 0, head = 0] = facing[id] || [];
@@ -105,6 +140,7 @@ export function prepareModel(id, gl) {
     } else turnJoint(gl, joint, head);
   }
   if (cloth[id]) settleCloth(gl, cloth[id]);
+  if (fabric[id]) settleWind(gl, fabric[id]);
   sc.updateMatrixWorld(true);
   return sc;
 }

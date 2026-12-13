@@ -121,13 +121,14 @@ $('presets').onclick = e => {
 $('layers').onchange = e => { const id = e.target.dataset.l; if (!id) return; setup.layers = e.target.checked ? [...new Set([...setup.layers, id])] : setup.layers.filter(x => x !== id); drawSetup(); };
 $('regions').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; setup.region = b.dataset.r; drawSetup(); };
 $('start').onclick = () => begin();
-$('menuBtn').onclick = () => menu();
+$('menuBtn').onclick = () => { if (G && !busy && !G.pending.length) menu(); };
 
 const SLOT = 'agora-court-v1';
-let lastSave, previous = [], writing = true, saveFailed = false, comparison = null;
+let inspecting = false;
+let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
-  if (auto || busy || G.setup.lesson || !writing || G.pending.length) return;
+  if (auto || busy || G.setup.lesson || G.pending.length) return;
   try {
     const data = R.snapshot(G);
     if (data && data !== lastSave) { localStorage.setItem(SLOT, data); lastSave = data; }
@@ -146,7 +147,7 @@ function begin(opts = {}) {
   }
   close();
   G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, relaxed: !!opts.relaxed});
-  sel = null; busy = false; previous = []; lastSave = null; writing = true;
+  sel = null; busy = false; inspecting = false; previous = []; lastSave = null;
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
@@ -361,7 +362,7 @@ function drawShop() {
     if (!cid) return `<div class="card empty"></div>`;
     const d = byId[cid], p = R.priceOf(G, cid), base = d.cost, n = owned.filter(u => u.cid === cid && u.star === 1).length;
     const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
-    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${me.gold < p ? 'disabled' : ''}>
+    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${esc(tr)}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
@@ -375,9 +376,37 @@ $('shopbar').onclick = e => {
 };
 $('shop').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b || busy) return; const me = R.you(G), cid = me.shop[+b.dataset.i];
-  if (!change(() => R.buy(G, +b.dataset.i))) { sfx('wrong', .35); toast(me.bench.length >= R.BENCH ? 'Your bench is full. Sell one first.' : 'Not enough gold.'); return; }
-  sfx('buy', .45); if (G.setup.lesson) { arrangeLesson(false); return; } toast(`${byId[cid].name} joins your bench.`, 1400); render();
+  if (inspecting) return inspectOffer(+b.dataset.i);
+  recruit(+b.dataset.i, cid);
 };
+function recruit(index, cid) {
+  const me = R.you(G);
+  if (!change(() => R.buy(G, index))) { sfx('wrong', .35); toast(me.bench.length >= R.BENCH ? 'Your bench is full. Sell one first.' : 'Not enough gold.'); return; }
+  sfx('buy', .45); if (G.setup.lesson) { arrangeLesson(false); return; }
+  const joined = me.bench.some(u => u.cid === cid && u.star === 1);
+  toast(byId[cid].name + (joined ? ' joins your bench.' : ' upgraded.'), 1400); render();
+}
+$('inspect').onclick = () => {
+  if (busy || !G || G.setup.lesson) return;
+  inspecting = !inspecting; sel = null; render();
+};
+function inspectOffer(index) {
+  const me = R.you(G), cid = me.shop[index], d = byId[cid];
+  if (!d) return;
+  const price = R.priceOf(G,cid), ab = d.ab || {}, stats = statsOf(cid,1);
+  const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
+  modal('<div class="offer art">' + portrait(d) + '</div><h2>' + esc(d.name) + '</h2><p>' +
+    esc(REALMS[d.realm].name) + ' · ' + d.kinds.map(k=>esc(KINDS[k].name)).join(' · ') +
+    '</p><p>Health ' + stats.hp + ' · Attack ' + stats.atk + ' · Range ' + d.range + '</p><p><b>' + esc(ab.name || '') +
+    '</b> ' + esc((ab.txt || '').replace('{p}',ab.p || '')) + '</p><p class="fine">' +
+    (copies === 2 ? 'Recruit now to combine three copies.' : copies + ' of 3 copies owned.') +
+    '</p><div class="row"><button class="btn pri" data-buy ' + (me.gold < price ? 'disabled' : '') +
+    '>Recruit · ' + price + ' gold</button><button class="btn" data-done>Back</button></div>', false);
+  $('box').onclick = e => {
+    if (e.target.closest('[data-buy]')) { close(); inspecting = false; recruit(index,cid); render(); }
+    else if (e.target.closest('[data-done]')) close();
+  };
+}
 
 // ------------------------------------------------------------------ what is selected
 function drawSel() {
@@ -531,7 +560,7 @@ function menu() {
   };
 }
 function gameOver() {
-  if (!auto && !G.setup.lesson && writing) { try { localStorage.removeItem(SLOT); } catch {} }
+  if (!auto && !G.setup.lesson) { try { localStorage.removeItem(SLOT); } catch {} }
   const o = G.over, me = R.you(G), preset = G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
   const {r, newBest, first} = G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
   const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
@@ -553,6 +582,7 @@ function fight() {
   if (G.pending.length) return next();
   if (G.setup.lesson && !lessonReady()) return toast('Recruit Ifrit first.');
   previous = [];
+  inspecting = false;
   const reversed = G.setup.lesson && R.you(G).board.find(u => u.cid === 'ifrit').r === HALF;
   sel = null;
   const rd = roundOf(G.round), F = R.startFight(G);
@@ -595,7 +625,8 @@ async function backdrop(region) {
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
 async function armyBack() {
   if (!G || busy) return; showFor = null;
-  if (!planReady() && !flatOn()) { const b = await board3d(); if (b && G && !busy) drawFloor(); return; } // the 3D floor takes over as soon as it is ready
+  if (flatOn()) { show3d(null); return; }
+  if (!planReady()) { const b = await board3d(); if (b && G && !busy) drawFloor(); return; } // the 3D floor takes over as soon as it is ready
   if (planReady()) return;
   await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
@@ -747,7 +778,9 @@ function planning() {
     }
     $('shopbar').querySelector('[data-a=fight]').disabled = !ready;
   }
-  $('coach').textContent = hint;
+  $('advice').textContent = inspecting ? 'Choose a shop card to read its abilities before buying.' : hint;
+  $('inspect').hidden = !!G.setup.lesson;
+  $('inspect').setAttribute('aria-pressed', String(inspecting));
   for (const tok of $('bench').querySelectorAll('.u')) {
     const u = p.bench.find(x => x.uid === +tok.dataset.uid);
     tok.tabIndex = 0; tok.setAttribute('role','button'); tok.setAttribute('aria-label', byId[u.cid].name + ', bench, ' + u.star + ' star');
@@ -821,7 +854,7 @@ $('game').addEventListener('click', e => {
 },true);
 document.addEventListener('keydown', e => {
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
-  if (e.key === 'Escape') { sel = null; render(); }
+  if (e.key === 'Escape') { sel = null; inspecting = false; render(); }
   if (e.key === 'Enter' && e.target.closest('#bench .u')) e.target.click();
   if (e.key.toLowerCase() === 'z') undo();
   if (e.key.toLowerCase() === 'd') $('shopbar').querySelector('[data-a=roll]').click();
