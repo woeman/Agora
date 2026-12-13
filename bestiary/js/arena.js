@@ -168,6 +168,12 @@ export function buildArena(mode, onModel) {
   skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false}));
   sky.renderOrder = -1; root.add(sky);
+  const duskTint=new THREE.Color(0x848ac7);
+  let backdrop;
+  if(mode==='mideast') updates.push((t,night)=>{
+    sky.material.color.set(0xffffff).lerp(duskTint,night);
+    if(backdrop) backdrop.color.copy(sky.material.color);
+  });
 
   // ------------------------------------------------ the ground: rolling, flat under the floor, cut by a river where there is one
   // water: one sheet or several (a river and a canal); a river can be limited to a span along its length
@@ -211,7 +217,7 @@ export function buildArena(mode, onModel) {
   const hills = new THREE.Group(); root.add(hills);
   if (A.ground) tex(mode + '-backdrop.jpg', t => { t.repeat.set(4, 1); t.wrapT = THREE.ClampToEdgeWrapping;
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 44, 48, 1, true), new THREE.MeshBasicMaterial({map: t, side: THREE.BackSide, fog: false, depthWrite: false}));
-    ring.position.y = 3.2; ring.renderOrder = -1; root.add(ring); hills.visible = false; });
+    backdrop=ring.material; backdrop.color.copy(sky.material.color); ring.position.y = 3.2; ring.renderOrder = -1; root.add(ring); hills.visible = false; });
   // far mountains: a ring of peaks behind, faded by the fog
   if (A.mountains) {
     const mm = M(A.mountains[0], {fog: true}), snow = M(A.mountains[1]);
@@ -297,10 +303,10 @@ export function buildArena(mode, onModel) {
       heart.position.set(.016,.143,.052);
       flame.add(heart);root.add(flame);flames.push(flame);
     }
-    updates.push(t=>{
+    updates.push((t,night)=>{
       const {heat,stretch,lean}=burn(t,id);
       // Stone lanterns shelter the flame from strong gusts.
-      p.intensity=strength*(lamp ? .5+.5*heat : heat);
+      p.intensity=strength*(1+.5*night)*(lamp ? .5+.5*heat : heat);
       if (lamp) {
         lamp.material.color.setHex(0xffd890).multiplyScalar(.35+.65*heat);
       } else {
@@ -329,7 +335,7 @@ export function buildArena(mode, onModel) {
   // a Meshy scene for this region, if one has been added (models/arena/<region>.glb)
   if (onModel && mode !== 'hall') onModel('models/arena/' + mode + '.glb', root);
 
-  return {root, A, flames, lights, daisMap: A.daisMap ? A.daisMap() : arenaLook.codeTextures && CODE_TEXTURES[mode] ? CODE_TEXTURES[mode].dais() : null, update: t => updates.forEach(f => f(t))};
+  return {root, A, flames, lights, daisMap: A.daisMap ? A.daisMap() : arenaLook.codeTextures && CODE_TEXTURES[mode] ? CODE_TEXTURES[mode].dais() : null, update: (t,night=0) => updates.forEach(f => f(t,night))};
 }
 
 // ---------------------------------------------------------------------- set pieces

@@ -4,6 +4,7 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {gardenLight} from './court-light.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
 import {thirdRig,thirdCast,thirdBlow} from './bestiary-batch-three.js';
 import {secondRig,secondCast,secondBlow} from './bestiary-batch-two.js';
@@ -325,6 +326,8 @@ export class Board {
     this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2];
     this.sun.color.set(A.sun[0]); this.sun.intensity = A.sun[1]; this.sun.position.set(A.sun[2], A.sun[3], A.sun[4]);
     this.R.toneMappingExposure = A.exposure;
+    this.gardenLight=mode==='mideast'?gardenLight(this,A):null;
+    if(this.gardenLight) a.update(0,this.gardenLight(0));
     const dm = this.dais.material; if (this.daisMap) { this.daisMap.dispose(); this.daisMap = null; } dm.map = null; dm.color.set(A.dais); dm.needsUpdate = true;
     if (a.daisMap) { this.daisMap = dm.map = a.daisMap; a.daisMap.repeat.set(2.5, 2.5); }
     if (A.ground) arenaTexture(mode + '-stone.jpg', t => { if (this.arenaMode !== mode) return; t.repeat.set(3, 3); dm.map = t; dm.color.set(0xffffff); dm.needsUpdate = true; });
@@ -817,7 +820,7 @@ export class Board {
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.observe && !this.still) this.observe(T);
-    if (this.arena && !this.still) this.arena.update(T);
+    if (this.arena && !this.still) this.arena.update(T,this.gardenLight?.(T) || 0);
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
       const from = new THREE.Vector3(Math.sin(ang) * this.home.z * 1.15, 2.4, Math.cos(ang) * this.home.z * 1.15);

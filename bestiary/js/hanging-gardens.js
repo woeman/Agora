@@ -28,6 +28,28 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
   }
   let seed=31415;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // The royal road. The stair noses and rosettes are part of the existing
+  // instance batches so the procession adds no new draw calls.
+  for(let i=0;i<5;i++){
+    const y=.026+i*.065, z=-4.63-i*.30, half=1.63-i*.07;
+    shape(block,i%2?lapis:0x1c526d,0,y-.084,z,2*half,.166,.305);
+    shape(block,gold,0,y+.002,z+.132,2*half,.014,.023);
+    shape(block,0x792f39,0,y+.003,z,1.16,.018,.30);
+    for(const sign of [-1,1]){
+      shape(block,gold,sign*.56,y+.015,z,.035,.015,.30);
+      for(let k=0;k<4;k++) shape(block,k%2?gold:0x60caba,sign*(.68+.16*k),y+.02,z,.078,.018,.078,0,.785);
+    }
+  }
+  // Eight-pointed star of the evening on the neutral seam.
+  for(const x of [-3.55,0,3.55]){
+    const r=x===0?.14:.108;
+    shape(disc,gold,x,.073,0,r,.016,r);
+    shape(disc,lapis,x,.085,0,r*.84,.015,r*.84);
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4;
+      shape(jewel,j%2?0x73d4ce:gold,x+r*.42*Math.cos(a),.101,r*.42*Math.sin(a),r*.39,.014,r*.143,0,-a);
+    }
+  }
   for (const side of [-1,1]) {
     function box(col,x,y,z,w,h,d) {shape(block,col,x*side,y,z,w,h,d)}
     // Stepped terraces with a gold and turquoise running border.
@@ -47,6 +69,18 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
       box(lapis,1.98,-.003,z,3.94,.112,.21);
       box(gold,1.98,.058,z,3.94,.029,.036);
       box(lapis,4.49,0,z,1,.22,.21);
+    }
+    // Inset lapis panels beneath the spillways and scalloped gold lips.
+    for (const z of [-2.86,0,2.86]){
+      for(let i=-3;i<=3;i++){
+        box(i%2?0x34908c:0x194575,5.395,.957,z+i*.093,.545,.028,.084);
+        shape(disc,gold,side*4.84,.96,z+i*.099,.058,.031,.058);
+      }
+    }
+    for(let i=0;i<8;i++){
+      const z=i-3.5;
+      for(const k of [-1,1]) shape(block,0xf3cd85,side*3.584,.048,z+k*.147,.019,.018,.36,0,k*side*.32);
+      shape(jewel,tile,side*3.584,.059,z,.059,.025,.073);
     }
     // Twin lotus fountains flank the processional gate. Keep the highest
     // petal below a champion's shoulder and the pool clear of the back rank.
@@ -155,12 +189,12 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('flow',new T.Float32BufferAttribute(flow,3));geo.setIndex(indices);
-  const time={value:0};
+  const time={value:0}, moon={value:0};
   const water=new T.ShaderMaterial({
-    uniforms:{time},side:T.DoubleSide,
+    uniforms:{time,moon},side:T.DoubleSide,
     vertexShader:`attribute vec3 flow; varying vec3 f;
     void main(){f=flow;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 f; uniform float time;
+    fragmentShader:`varying vec3 f; uniform float time,moon;
     void main(){
       float u=f.x, z=f.y;
       vec3 white=vec3(.84,1.,.98);
@@ -186,6 +220,16 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
         float foam=1.-smoothstep(.05,.19,dist+.022*sin(z*88.+time*7.));
         col=mix(col,white,.78*foam+.32*crest*exp(-dist*2.3));
         col+=vec3(.47,.38,.21)*smoothstep(1.47,1.98,wave);
+      }
+      col*=mix(vec3(1.),vec3(.49,.69,.94),moon);
+      if(f.z<.5){
+        // Fragmented amber columns under the two braziers at each end.
+        float d=4.25-abs(z);
+        float w=.45+.55*sin(46.*d+3.*time+sin(42.*u-3.7*time));
+        float axis=u-.36+.08*sin(17.*d+2.*time)+.05*sin(58.*d-time);
+        float glint=exp(-d*1.28-32.*axis*axis)*w*w;
+        col+=vec3(1.,.46,.095)*(.49+1.21*moon)*glint;
+        col+=vec3(.32,.57,.91)*moon*pow(max(0.,sin(z*32.+u*18.-time*3.+sin(55.*u))),7.)*.19;
       }
       gl_FragColor=vec4(col,1.);
       #include <tonemapping_fragment>
@@ -215,8 +259,9 @@ export function gardens({root, updates, lights}, gateZ=-5.43) {
     color:0xe6fff9, size:.028, transparent:true, opacity:.76, depthWrite:false
   }));
   spray.frustumCulled=false;root.add(spray);
-  updates.push(t=>{
-    time.value=t;
+  updates.push((t,night=0)=>{
+    time.value=t; moon.value=night;
+    horizon.material.opacity=.39-.17*night;
     cloudMap.offset.x=-(t*.002)%1;
     mouths.forEach(([side,z],i)=>{
       for(let j=0;j<count;j++){
