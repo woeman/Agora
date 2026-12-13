@@ -147,6 +147,8 @@ function tex(name, use) {
   loader.load(ART + name, t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; cache[name] = t; ok(t); }, undefined, () => { cache[name] = null; });
 }
 export const arenaTexture = tex;
+// a page that lives deeper than bestiary/ (the modes prototype) points the paintings back up a level
+export const arenaArtPath = p => loader.setPath(p);
 
 export function buildArena(mode, onModel) {
   const A = AREAS[mode] || AREAS.hall, R = rand([...String(mode)].reduce((s, c) => s * 31 + c.charCodeAt(0), 7));

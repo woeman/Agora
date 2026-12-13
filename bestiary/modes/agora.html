@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <link rel="stylesheet" href="css/modes.css">
 <link rel="stylesheet" href="css/agora.css">
+<script type="importmap">{"imports": {"three": "../js/vendor/three.module.min.js", "three/addons/": "../js/vendor/addons/"}}</script>
 </head>
 <body>
 <header class="top">
@@ -21,16 +22,17 @@
 
 <!-- ============================================================ the setup screen -->
 <main id="setup">
-  <h1>Choose your game</h1>
-  <p class="lede">Pick a mode, or tick the layers you want, as in Civilization’s victory boxes. Seven computer rivals fill the lobby.</p>
+  <section class="hero">
+    <h1>Choose your game</h1>
+    <p class="lede">Pick a home region, a mode, and the layers you want, as in Civilization’s victory boxes. Seven rivals fill the lobby.</p>
+    <div class="regions" id="regions"></div>
+  </section>
   <h2 class="sec">Modes</h2>
   <div class="presets" id="presets"></div>
   <h2 class="sec">Layers <small id="custom"></small></h2>
   <div class="layers" id="layers"></div>
-  <h2 class="sec">Home region</h2>
-  <div class="regions" id="regions"></div>
   <div class="go"><button class="btn pri big" id="start">Begin</button></div>
-  <p class="fine">A prototype on its own branch, apart from the live game. Cards stand in for the 3D creatures. Rough edges are expected.</p>
+  <p class="fine">A prototype on its own branch, apart from the live game. Fights play on the Bestiary’s 3D floor; the shop and your floor use picture tokens. Rough edges are expected.</p>
 </main>
 
 <!-- ============================================================ the game -->
@@ -53,6 +55,12 @@
     </div>
   </div>
 </main>
+
+<!-- ============================================================ the fight, on the Bestiary's 3D floor -->
+<div id="arena3d"><canvas id="gl3"></canvas><div id="ov3"></div>
+  <div class="hud3"><span id="h3a" class="a"></span><span id="h3t"></span><span id="h3b" class="b"></span></div>
+  <div class="btn3"><button class="btn" id="b3speed">1×</button><button class="btn" id="b3skip">Skip</button><button class="btn" id="b3flat" title="Fight on the flat card floor instead">Cards</button></div>
+</div>
 
 <div class="modal" id="modal"><div class="box pan wide" id="box"></div></div>
 <div id="banner"><div id="banT"></div><div id="banP"></div></div>
