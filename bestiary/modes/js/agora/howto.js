@@ -6,6 +6,7 @@
 //   ORACLE_PAGES           the Oracle's own sheet
 // Pictures are the creatures' own portraits and the philosophers' heads already in the repo.
 // =====================================================================
+import {bondExample} from '../../../js/synergies.js';
 const C = id => '../art/' + id + '.webp';
 const H = id => '../../art/h/' + id + '.webp';
 
@@ -15,19 +16,21 @@ export const BASICS = [
     text: 'You and seven rivals each build an army of mythic creatures. Every round your army fights on its own. Lose a fight and you lose health.',
     after: 'The last player with health left wins the lobby.'},
   {img: C('huma'), title: 'Buy from the shop',
-    text: 'Tap a card in the shop to buy it. It goes to your bench. The number on the card is its price in gold.',
+    text: 'Tap a card to buy it for the gold shown. To read its abilities first, turn on Inspect and tap the card.',
     list: [['🔄', 'Roll', 'for 2 gold to see five new cards.'], ['🔒', 'Lock', 'keeps this shop for the next round.']]},
   {icon: '♟', title: 'Place them on the floor',
     dia: '<span class="at-cell">🦁</span><span class="at-arrow">→</span><span class="at-cell hot">▢</span>',
     text: 'Only creatures on the floor fight. Tap one on your bench, then tap a square on the floor.',
-    list: [['⬆', 'Your level', 'is how many creatures you can field. Buy 4 experience for 4 gold to level up.'], ['↩', 'Tap a creature again', 'to sell it or send it back to the bench.']]},
+    list: [['⬆', 'Your level', 'is how many creatures you can field. Buy 4 experience for 4 gold to level up.'], ['♟', 'Compare placements', 'on a bench creature to see which bonuses a swap would give or cost you.']]},
   {icon: '★', title: 'Three of a kind',
     dia: '<span class="at-cell">★</span><span class="at-cell">★</span><span class="at-cell">★</span><span class="at-arrow">→</span><span class="at-cell hot">★★</span>',
     text: 'Three copies of the same creature merge into one stronger two-star. Three two-stars make a three-star.',
     after: 'A card with a gold edge in the shop would complete a pair you already own.'},
-  {icon: '🔗', title: 'Synergies',
-    text: 'Creatures share realms, kinds and roles. Field enough of one and the whole group gets a bonus.',
-    list: [['👆', 'Tap a synergy', 'on the board or open Traits to see its bonuses and matching creatures.']]},
+  {title: 'Reading a synergy',
+    text: 'A shared realm, kind or role can unlock a bonus. Peri and Nasnas are both Assassins. Together they can deal double damage.',
+    dia: bondExample([{cid:'peri'},{cid:'nasnas'}], 'assassin'),
+    list: [['✓', 'Active · 2', 'means the first bonus is already working.'], ['↗', '2/4', 'means you have two of the four needed for the next bonus. A second Peri adds nothing to this count.']],
+    after: 'Open Traits and tap an emblem to see which creatures count.'},
   {icon: '⛁', title: 'Gold',
     list: [['⛁', '5 gold', 'every round, win or lose.'], ['🏦', 'Interest:', '1 more for every 10 you save, up to 5.'], ['🔥', 'Streaks:', 'win or lose two or more in a row for extra gold.'], ['💰', 'Selling', 'gives you back what you paid.']]},
   {icon: '⚔', title: 'The rounds',
@@ -36,12 +39,12 @@ export const BASICS = [
     text: 'Each region has dragons asleep in eggs. Meet an egg’s quest in your fights and it hatches. From level 7 its dragon can turn up in your shop.',
     after: 'A dragon takes two places, and only one can be on the floor.'},
   {icon: '▶', title: 'The fight plays itself',
-    text: 'When your floor is ready, tap Fight. Watch, speed it up, or skip to the end.',
-    list: [['👆', 'Tap the chips at the top', 'any time: the round, your law, your counsel. Each explains itself.'], ['☰', 'Menu', 'has sound, fight speed, and this guide again.']]},
+    text: 'Tap Fight when you’re ready. You can pause, change speed or skip to the end.',
+    list: [['♟', 'Rivals', 'shows other formations before a fight.'], ['◈', 'Traits', 'pauses the fight so you can compare both teams’ starting bonuses.'], ['↩', 'Recap', 'lets you review your last three fights.']]},
 ];
 // the same basics on one page, for the bigger modes
 const BASICS_SHORT = {icon: '📖', title: 'The basics',
-  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['🔗', 'Synergies:', 'creatures that share a realm, kind or role power each other up.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
+  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['◈', 'Traits', 'shows bonuses for shared realms, kinds and roles. Tap an emblem for details.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
   after: 'Classic’s guide teaches each of these slowly.'};
 
 // ------------------------------------------------------------------ a page for each layer
@@ -121,7 +124,7 @@ export const FIRST_STEPS = [
   {id: 'floor', title: 'Place it', text: 'Now tap a lit square on the floor. Only creatures on the floor fight.', doing: 'Tap a square'},
   {id: 'more', title: 'Fill your places', text: 'You can field as many creatures as your level. Place the rest of your bench, and buy more when you have the gold.', doing: 'Fill your floor'},
   {id: 'bar', title: 'Gold and level', text: 'Roll for 2 gold to see new cards. Buy experience for 4 gold to field more. Saving 10 or more pays interest.'},
-  {id: 'traits', title: 'Synergies', text: 'Creatures that share a realm, kind or role power each other up. Tap one to see how many you need.'},
+  {id: 'traits', title: 'Synergies', text: 'Open Traits and tap an emblem. Active means the bonus is working. The fraction shows progress towards the next bonus.'},
   {id: 'fight', title: 'Fight', text: 'Ready? The fight plays itself. Losing costs health; the last one standing wins.', doing: 'Tap Fight'},
 ];
 

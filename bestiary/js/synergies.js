@@ -48,11 +48,22 @@ export function bonds(board) {
   }).sort((a,b) => b.t-a.t || b.n-a.n || a.T.name.localeCompare(b.T.name));
 }
 
-export function bondButton({k,n,t,T,next}) {
+function bondFace({k,n,t,T,next}) {
+  return `${emblem(k)}<span>${T.name}<small>${t?'Active · '+T.th[t-1]:'Inactive'}</small></span>
+    <strong>${n}${next?'/'+next:' MAX'}</strong>`;
+}
+
+// The guide uses a real formation. Its illustration has no tap action.
+export function bondExample(board,k) {
+  const b=bonds(board).find(entry=>entry.k===k);
+  return b ? `<div class="bond bond-example${b.t?' lit':''}">${bondFace(b)}</div>` : '';
+}
+
+export function bondButton(entry) {
+  const {k,n,t,T,next}=entry;
   return `<button type="button" class="bond${t?' lit':''}" data-bond="${k}" aria-haspopup="dialog"
     aria-label="${T.name}, ${t?'active tier '+t:'inactive'}, ${n} counted, ${next?'next at '+next:'maximum tier'}">
-    ${emblem(k)}<span>${T.name}<small>${t?'Active · '+T.th[t-1]:'Inactive'}</small></span>
-    <strong>${n}${next?'/'+next:' MAX'}</strong></button>`;
+    ${bondFace(entry)}</button>`;
 }
 
 // The detail sheet is shared by the court, collection and sandbox.

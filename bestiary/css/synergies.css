@@ -69,3 +69,16 @@ body.court .modal:has(.bond-detail,.bond-list){padding:max(10px,env(safe-area-in
   #traits .bond .sigil{grid-row:span 2}
   #traits .bond strong{margin-left:0}
 }
+
+/* On small phones the example itself takes the place of the guide medal. */
+.at-page:has(.bond-example) .at-art{display:none}
+.at-page:has(.bond-example){padding:14px 18px}
+.at-dia .bond-example{width:100%;max-width:290px;cursor:default;pointer-events:none}
+.at-deck .at-x,.at-deck .at-b{min-height:44px;min-width:44px}
+@media(max-width:430px){
+  .at-deck .at-foot{gap:5px;padding-inline:10px}
+  .at-deck .at-b{padding-inline:10px}
+  .at-deck .at-dots{gap:3px}
+  .at-deck .at-dots i{width:6px;height:6px}
+  .at-deck .at-dots i.on{width:11px}
+}

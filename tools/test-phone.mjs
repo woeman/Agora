@@ -72,6 +72,19 @@ async function exercise(){
       find('[data-standings]').click();find('#box [data-done]').click();
       log.push(w+'x'+h);
     }
+    frame.width=320;frame.height=568;void frame.offsetWidth;
+    find('#menuBtn').click();find('#box [data-a=how]').click();
+    const example=find('.at-page .bond-example');
+    check(example && example.textContent.includes('Active · 2') && example.textContent.includes('2/4'),'guide example');
+    for(const page of d.querySelectorAll('.at-page')){
+      if(page.contains(example))break;
+      find('.at-deck [data-a=next]').click();
+    }
+    fits('.at-foot');fits('.bond-example');
+    check(rect('.bond-example .sigil').width>=34,'guide emblem');
+    check(example.closest('.at-page').scrollWidth<=frame.width,'wide guide');
+    find('.at-deck .at-x').click();
+    log.push('guide example');
     // Try a real card-floor fight at the narrowest width. Pausing, reading
     // both sides and skipping must still complete exactly one saved round.
     frame.width=320;frame.height=568;void frame.offsetWidth;
