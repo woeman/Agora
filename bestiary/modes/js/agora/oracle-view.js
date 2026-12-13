@@ -7,6 +7,8 @@ import * as O from './oracle.js';
 import {byId, REALMS, KINDS, ROLES} from '../../../js/data.js';
 import {statsOf} from '../../../js/sim.js';
 import {play3d, scene} from './fight3d.js';
+import './tutorial.js';
+import {ORACLE_PAGES} from './howto.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -257,6 +259,7 @@ function resultModal() {
 function moreModal() {
   const tw = O.TWISTS.map(t => `<li><b>${esc(t.name)}:</b> ${esc(t.txt)}</li>`).join('');
   modal(`<h2>How the Oracle works</h2>
+    <div class="row" style="margin:6px 0 4px"><button class="btn pri" data-a="how">❔ Show me how, step by step</button></div>
     <p>Each day brings one fixed board and one twist. You have a purse, a few places and a short shelf. Take creatures, tap again for two stars, move them by tapping one and then a square, and consult the Oracle. The fight goes the same way for everyone, so a build that won once always wins.</p>
     <p>You get ${O.TRIES} tries. After two misses the Oracle gives a riddle. Solving opens more of the shelf: a seventh creature at 3 solves and an eighth at 7.</p>
     <h3>The twists</h3><ul style="margin:4px 0 0;padding-left:18px">${tw}</ul>
@@ -266,9 +269,26 @@ function moreModal() {
   $('box').onclick = e => {
     const t = e.target.closest('[data-t]'); if (t) { location.search = `?theme=${t.dataset.t}&twist=calm`; return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'how') { close(); return teach(true); }
     if (b.dataset.a === 'today') location.search = ''; else close();
   };
 }
 
+// ------------------------------------------------------------------ the tutorial: the how-to sheet, then a short spotlight tour
+const T = window.AgoraTut, TUT = Q.get('tut') !== '0';
+if (Q.get('tut') === 'reset') T.reset();
+async function teach(again) {
+  if (!TUT || busy) return;
+  await T.deck(ORACLE_PAGES, {title: 'The Oracle · how to play', key: 'howto-oracle', done: 'Show me'});
+  if (done() && !again) return;
+  const n0 = Object.keys(pick).length;
+  T.coach([
+    {el: '#floor', title: 'Today’s board', text: 'The enemy stands at the top. Tap any of them to read what it does. Your creatures stand below the line.'},
+    {el: '#shelf', title: 'The shelf', text: 'Tap a creature to take it. Tap it again to make it two stars. Your purse is the gold shown above.', wait: () => Object.keys(pick).length > n0 || done(), doing: 'Take a creature'},
+    {el: '#tries', title: 'Six tries', text: 'Each number is one of your tries. Every build can be tried once, and after two misses the Oracle gives a riddle.', skipIf: () => !document.querySelector('#tries') || !document.querySelector('#tries').offsetHeight},
+    {el: () => document.querySelector('#bar [data-a="fight"]') || document.querySelector('#bar'), title: 'Consult the Oracle', text: 'When your build is ready, tap here to fight. The same build always ends the same way.', next: 'Play'},
+  ], {title: 'The Oracle', key: 'coach-oracle'});
+}
 render();
 if (done() && !practice) setTimeout(resultModal, 400);
+else if (TUT && !T.seen('howto-oracle')) setTimeout(() => teach(false), 700);

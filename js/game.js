@@ -22,9 +22,9 @@ async function startRound() {
   // a locked crowd carries over (bought slots stay empty); otherwise a fresh one. A fully bought locked crowd rolls fresh.
   if (S.form === 'parliament') S.side = defaultSide(); // in Parliament the side comes first: the crowd is drawn from your side of the House
   if (!(S.locked && S.shop && S.shop.some(Boolean))) { S.shop = rollShop(); S.locked = false; } S.side = defaultSide(); syncUnits(); layoutView(true); ui();
-  showBanner(m); music('shop'); sfx('reveal');
+  showBanner(m); music('shop'); sfx('reveal'); if (typeof parlTeach === 'function') parlTeach();
 }
-function startShop() { S.mode = 'shop'; ui(); layoutView(); saveRun(); maybeOfferTenet(); if (typeof fnMaybeOffer === 'function') fnMaybeOffer(); }
+function startShop() { S.mode = 'shop'; ui(); layoutView(); saveRun(); maybeOfferTenet(); if (typeof fnMaybeOffer === 'function') fnMaybeOffer(); if (typeof parlTeach === 'function') parlTeach(); }
 function resetFx() { PT.length = 0; FX.length = 0; NUMS.length = 0; PJ.length = 0; B.ev = []; B.on = false; B.cut = null; R.flashes = []; $('subs').innerHTML = ''; $('cutin').classList.remove('on'); }
 function defaultSide() { const m = motion(); let a = 0, n = 0; for (const x of S.army) { const st = m.st[x.id]; if (!st) continue; const w = x.loc === 'board' ? 2 : 1; if (st[0] === 'A') a += w; else n += w; } return n > a ? 'N' : 'A'; }
 function autoSide() { if (S.sideSet || S.form === 'parliament') return; const d = defaultSide(); if (d !== S.side) { S.side = d; setTimeout(() => toast(`Your champions lean ${sideName(d)}, so you argue ${sideName(d)}. Your rivals now argue ${sideName(d === 'A' ? 'N' : 'A')}.`), 60); setTimeout(flashRival, 30); } }

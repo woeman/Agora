@@ -10,6 +10,11 @@
 // a check of B.parl / parlOn(), so their simulation and presentation are untouched.
 // =====================================================================
 function parlOn() { return typeof S !== 'undefined' && S.form === 'parliament'; }
+// the first time the House sits, its how-to sheet (bestiary/modes/js/agora/tutorial.js and parl-howto.js); ?tut=0 turns it off
+function parlTeach() {
+  const T = window.AgoraTut; if (!parlOn() || !T || !window.AgoraParlHowto || /[?&]tut=0/.test(location.search) || T.seen('howto-parliament')) return;
+  setTimeout(() => !T.busy() && !T.seen('howto-parliament') && T.deck(window.AgoraParlHowto, {title: 'Parliament · how to play', key: 'howto-parliament', done: 'To the House'}), 500);
+}
 
 // spell colours by cost tier, the shop's cost colours (COSTC in ui.js) lifted a little so they read as light
 const PARL_TIERC = ['#ffffff', '#dfe6ee', '#3dff86', '#4a9bff', '#b85cff', '#ffc21a'];
