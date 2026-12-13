@@ -86,6 +86,7 @@ const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""
 const counselPic = c => pic(HEADS.has(c.id) ? '../../art/h/' + c.id + '.webp' : null, initials(c.name));
 
 // ================================================================== the setup screen
+import {RIGGED} from '../../../js/roster.js';
 import {fullRoster, saveSlot} from '../../../js/edition.js';
 const SAVE = fullRoster ? 'agora-modes-setup' : 'agora-rigs-setup';
 let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null; } catch { return null; } })() || {preset: 'classic', layers: [], region: 'mideast'};
@@ -574,7 +575,7 @@ function inspectOffer(index) {
     <p class="cost-line">${spending(G,price)} · ${copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
     <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
-    ${ability(stats)}${placement(me.board,cid)}${attributes(stats)}</section>`,false);
+    ${ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d)}</section>`,false);
   $('box').onclick = e => {
     if(e.target.closest('[data-prev]'))return step(-1);
     if(e.target.closest('[data-next]'))return step(1);
@@ -586,6 +587,9 @@ function inspectOffer(index) {
 }
 
 // ------------------------------------------------------------------ what is selected
+function galleryLink(d) {
+  return RIGGED.has(d.id)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html#'+d.id+'">View in 3D ↗</a>':'';
+}
 function traitTags(d) {
   return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>
     '<button type="button" data-bond="'+k+'" aria-haspopup="dialog">'+emblem(k)+TRAITS[k].name+'</button>').join('')+'</div>';
@@ -621,6 +625,7 @@ function drawSel() {
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
     <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
     ${me.board.includes(u) ? `<button class="btn" data-a="bench">To the bench</button>` : `<span class="fine" style="margin:0">Tap a blue square to place it.</span>`}
+    ${galleryLink(d)}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div>`;
   if(box.dataset.uid!==String(u.uid))box.scrollTop=0;
   box.dataset.uid=String(u.uid);

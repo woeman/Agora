@@ -64,3 +64,16 @@ assert.equal(sheetReport.split('class="occupied"').length-1,opening.length);
 assert.doesNotMatch(sheetReport,/undefined|NaN/);
 assert.equal(comparisonReport({team:[]}), '');
 console.log('Scouting and fight comparison passed.');
+
+import {comparison} from '../bestiary/js/compare.js';
+import {RIGGED} from '../bestiary/js/roster.js';
+const rigs=CREATURES.filter(d=>RIGGED.has(d.id));
+for(const [i,a] of rigs.entries()){
+  const b=rigs[(i+1)%rigs.length];
+  for(let star=1;star<=3;star++){
+    const html=comparison(a,b,star,4-star);
+    assert.ok(html.includes(a.name)&&html.includes(b.name));
+    assert.doesNotMatch(html,/undefined|NaN|\{p\}/);
+  }
+}
+console.log('Gallery comparisons:',rigs.length*3,'star and creature combinations.');
