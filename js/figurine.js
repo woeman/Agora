@@ -478,7 +478,7 @@ function buildArm(S, side, sk) { // side -1 right, +1 left
   const d = vnorm(vsub(H, E)), hs = S['h' + key] || handFor(S[key]);
   hand(mb, H, d, side, hs, S[key] || 'rest', sk);
   const pr = S['p' + key]; if (pr) prop(mb, pr, H, d, side, S);
-  return {mb, pivot: Sh}; }
+  return {mb, pivot: Sh, hp: H}; }
 // A hand with a palm, four fingers in three joints and an opposed thumb, curled to suit what it is doing.
 const HANDS = { // finger curls per joint [base, middle, tip] (radians); spread; thumb [out, curl]
   open: {f: [[.12, .18, .12], [.1, .15, .1], [.12, .18, .12], [.18, .22, .15]], sp: .1, th: [.75, .25]},
@@ -583,7 +583,7 @@ function figBuild(id, px) {
   const base = S.lotus ? .36 : 0, scale = (S.h || 1) * (S.lotus ? 1.14 : 1) / top;
   // a slimmer, more statuesque build: narrow the body, sleeves and props a touch about the centre line
   for (const m of [body, ...shells.map(s => s.mb)]) m.map(p => [p[0] * SLIM, p[1], p[2]]);
-  for (const a of arms) { a.mb.map(p => [p[0] * SLIM, p[1], p[2]]); a.pivot = [a.pivot[0] * SLIM, a.pivot[1], a.pivot[2]]; }
+  for (const a of arms) { a.mb.map(p => [p[0] * SLIM, p[1], p[2]]); a.pivot = [a.pivot[0] * SLIM, a.pivot[1], a.pivot[2]]; if (a.hp) a.hp = [a.hp[0] * SLIM, a.hp[1], a.hp[2]]; }
   const parts = [body, head, arms[0].mb, arms[1].mb, ...shells.map(s => s.mb)]; for (const m of parts) if (!m.n) m.normals();
   bakeAO(parts, {ground: S.lotus ? .36 : 0});
   const R = hd.H.R, ez = [R[2], R[5], R[8]];

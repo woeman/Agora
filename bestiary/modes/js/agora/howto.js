@@ -1,0 +1,139 @@
+// =====================================================================
+// AGORA · MODES PROTOTYPE — what the tutorial says. Pure data, so it reads like a rule book and Node can check it.
+//   howTo(layers, preset)  the pages of the how-to sheet for a mode, or for any mix of ticked layers
+//   LAYER_TIPS             the short card shown the first time each layer shows up in a game
+//   FIRST_STEPS            the guided first game (the page supplies where each step points and when it is done)
+//   ORACLE_PAGES           the Oracle's own sheet
+// Pictures are the creatures' own portraits and the philosophers' heads already in the repo.
+// =====================================================================
+const C = id => '../art/' + id + '.webp';
+const H = id => '../../art/h/' + id + '.webp';
+
+// ------------------------------------------------------------------ the basics every mode shares
+export const BASICS = [
+  {img: C('lamassu'), title: 'Last keeper standing',
+    text: 'You and seven rivals each build an army of mythic creatures. Every round your army fights on its own. Lose a fight and you lose health.',
+    after: 'The last player with health left wins the lobby.'},
+  {img: C('huma'), title: 'Buy from the shop',
+    text: 'Tap a card in the shop to buy it. It goes to your bench. The number on the card is its price in gold.',
+    list: [['🔄', 'Roll', 'for 2 gold to see five new cards.'], ['🔒', 'Lock', 'keeps this shop for the next round.']]},
+  {icon: '♟', title: 'Place them on the floor',
+    dia: '<span class="at-cell">🦁</span><span class="at-arrow">→</span><span class="at-cell hot">▢</span>',
+    text: 'Only creatures on the floor fight. Tap one on your bench, then tap a square on the floor.',
+    list: [['⬆', 'Your level', 'is how many creatures you can field. Buy 4 experience for 4 gold to level up.'], ['↩', 'Tap a creature again', 'to sell it or send it back to the bench.']]},
+  {icon: '★', title: 'Three of a kind',
+    dia: '<span class="at-cell">★</span><span class="at-cell">★</span><span class="at-cell">★</span><span class="at-arrow">→</span><span class="at-cell hot">★★</span>',
+    text: 'Three copies of the same creature merge into one stronger two-star. Three two-stars make a three-star.',
+    after: 'A card with a gold edge in the shop would complete a pair you already own.'},
+  {icon: '🔗', title: 'Synergies',
+    text: 'Creatures share realms, kinds and roles. Field enough of one and the whole group gets a bonus.',
+    list: [['👆', 'Tap a synergy', 'under the shop to read what it does and how many you need.']]},
+  {icon: '⛁', title: 'Gold',
+    list: [['⛁', '5 gold', 'every round, win or lose.'], ['🏦', 'Interest:', '1 more for every 10 you save, up to 5.'], ['🔥', 'Streaks:', 'win or lose two or more in a row for extra gold.'], ['💰', 'Selling', 'gives you back what you paid.']]},
+  {icon: '⚔', title: 'The rounds',
+    list: [['🐾', 'Wild creatures', 'fill the first three rounds and end each stage. Beat them for item parts.'], ['🧑‍🤝‍🧑', 'Rivals', 'most rounds: one of the seven, chosen as the fight opens.'], ['🎠', 'The carousel', 'mid-stage: everyone takes a creature carrying an item, lowest health first.'], ['🗡', 'Items:', 'tap one in your tray, then a creature. Two parts forge a full item.']]},
+  {img: C('fafnir'), title: 'Dragons',
+    text: 'Each region has dragons asleep in eggs. Meet an egg’s quest in your fights and it hatches. From level 7 its dragon can turn up in your shop.',
+    after: 'A dragon takes two places, and only one can be on the floor.'},
+  {icon: '▶', title: 'The fight plays itself',
+    text: 'When your floor is ready, tap Fight. Watch, speed it up, or skip to the end.',
+    list: [['👆', 'Tap the chips at the top', 'any time: the round, your law, your counsel. Each explains itself.'], ['☰', 'Menu', 'has sound, fight speed, and this guide again.']]},
+];
+// the same basics on one page, for the bigger modes
+const BASICS_SHORT = {icon: '📖', title: 'The basics',
+  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['🔗', 'Synergies:', 'creatures that share a realm, kind or role power each other up.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
+  after: 'Classic’s guide teaches each of these slowly.'};
+
+// ------------------------------------------------------------------ a page for each layer
+export const LAYER_PAGES = {
+  scholarly: {img: H('socrates'), title: 'Philosophers as counsel',
+    text: 'Three times a game, at rounds 2-1, 3-2 and 4-2, you choose one of three philosophers.',
+    list: [['✓', 'A small boon', 'for your whole side, always.'], ['✦', 'A big boon', 'when your floor fits their thinking. The card tells you what fits.'], ['👆', 'Their faces', 'sit in the strip at the top. Tap one to read it again.']]},
+  divine: {icon: '⚡', title: 'A god’s blessing',
+    text: 'Before the first round you pick one blessing from three ancient pantheons. It sets the big rule of your game.',
+    after: 'Creatures from the same culture as your god make the blessing stronger.'},
+  mythic: {icon: '🏺', title: 'Relics',
+    text: 'At the carousels of stages 2, 4 and 6 you are offered a relic of the myths: Mjolnir, the Golden Fleece, the Ring of Gyges and more.',
+    list: [['👆', 'Give it', 'by tapping a creature and choosing Give. It stays with that creature, and you can move it between fights.']]},
+  mercantile: {icon: '⚖', title: 'A market that moves',
+    text: 'Prices follow the whole lobby. A creature everyone buys gets dearer; one nobody wants gets cheaper.',
+    list: [['🔺', 'A red ring', 'on the price means dearer than usual; the usual price is struck through.'], ['🔻', 'A green ring', 'means a bargain. Buy low, sell high.']]},
+  caravans: {icon: '🐪', title: 'Trade routes',
+    text: 'Field two creatures from each end of a trade route, like the Royal Road or the Silk Road, and it pays 2 gold every round.',
+    list: [['👆', 'Tap the camel chip', 'under the shop to see the routes in your region and which realms they join.']]},
+  political: {icon: '🏛', title: 'The senate',
+    text: 'Once a stage the lobby votes on one law from three. A law changes everyone’s game until the next vote.',
+    list: [['🗳', 'Buy votes', 'with gold, or take a rival’s bribe to vote their way.'], ['👤', 'A statesman', 'takes your seat: extra votes and a special move once a stage.'], ['🏆', 'Win fights', 'and a greater statesman answers your call.']]},
+  monumental: {icon: '🗿', title: 'Wonders',
+    text: 'Each region has wonders. Lay gold on one, a little each round. The first player to finish it keeps its power for good.',
+    list: [['🏛', 'Tap Wonders', 'or the skyline above your floor to build.'], ['↩', 'Beaten to it?', 'You get half your stone back as gold.']]},
+  terrestrial: {icon: '🎲', title: 'Lands and dice',
+    text: 'You pick a home tile with a number. Two dice roll every round, and your tile pays when its number comes up.',
+    list: [['6', '6 and 8', 'come up most but pay least.'], ['2', '2 and 12', 'are rare and pay most.'], ['7', 'A seven', 'sends raiders to a number until the next seven.']]},
+  odyssey: {icon: '🧭', title: 'The Odyssey',
+    text: 'The long game. You start with 150 health, and every stage the lobby travels to a new region with its own shop, wonders and lands.',
+    after: 'Your creatures travel with you, so a build can mix the whole world.'},
+};
+
+const INTRO = {
+  classic: {img: C('manticore'), title: 'Classic', text: 'The quick game: creatures, synergies, items and dragons. No extra rules. The best place to start.'},
+  scholar: {img: H('plato'), title: 'Scholar', text: 'Classic, with philosophers joining your counsel three times a game. Each one rewards a different way of building.'},
+  pantheon: {img: C('simurgh'), title: 'Pantheon', text: 'Scholar, plus a god’s blessing from the start and mythic relics along the way. Big, flashy builds.'},
+  agora: {img: C('zahhak'), title: 'The Agora', text: 'Everything at once: philosophers, gods, relics, a moving market, trade routes, the senate, wonders, lands and dice, on a journey through every region.',
+    after: 'The long game. Each new rule is explained the first time it shows up, so you can just start.'},
+  custom: {icon: '✦', title: 'Your own mix', text: 'You ticked your own set of layers. Here is what each one adds.'},
+};
+
+// the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
+export function howTo(layers, preset) {
+  const id = INTRO[preset] ? preset : 'custom';
+  const pages = [INTRO[id]];
+  if (!layers.length) pages.push(...BASICS.slice(0, 8), BASICS[8]);
+  else pages.push(BASICS_SHORT, ...layers.map(l => LAYER_PAGES[l]).filter(Boolean));
+  if (layers.length) pages.push({icon: '▶', title: 'Ready', text: 'Pick your home region at the top of the setup screen, then tap Begin. A short card explains each new thing the first time it appears.'});
+  return pages;
+}
+
+// ------------------------------------------------------------------ first-time cards inside a game
+export const LAYER_TIPS = {
+  scholarly: {icon: '📜', title: 'Philosophers', text: 'Your counsel’s faces sit in the strip at the top. A ✦ means your floor fits their thinking and the big boon is on. Tap a face to read it.'},
+  divine: {icon: '⚡', title: 'Your blessing', text: 'Your god’s blessing is in the strip at the top. Creatures from the same culture make it stronger. Tap it to read it.'},
+  mythic: {icon: '🏺', title: 'A relic', text: 'Tap a creature, then Give, to hand it the relic. You can move it to another creature between fights.'},
+  mercantile: {icon: '⚖', title: 'The market moves', text: 'Prices follow demand. A struck-through number is the usual price. A red ring means dearer, a green ring a bargain.'},
+  caravans: {icon: '🐪', title: 'Trade routes', text: 'Field two creatures from each end of a route and it pays 2 gold a round. Tap the camel chip under the shop to see the routes.'},
+  political: {icon: '🏛', title: 'The senate', text: 'Once a stage the lobby votes on a law. Your law shows at the top; tap it to read it. A statesman gives you extra votes.'},
+  monumental: {icon: '🗿', title: 'Wonders', text: 'The skyline above your floor is this region’s wonders. Tap it to lay gold. The first to finish one keeps its power.'},
+  terrestrial: {icon: '🎲', title: 'Your lands', text: 'Your tile pays when its number is rolled. The dice and your tiles sit at the top. A seven sends raiders.'},
+  odyssey: {icon: '🧭', title: 'The journey', text: 'Every stage the lobby moves to a new region with its own shop. The compass chip at the top shows where you are.'},
+  carousel: {icon: '🎠', title: 'The carousel', text: 'No fight this round. Take one creature and the item it carries. The lowest health picks first.'},
+  items: {icon: '🗡', title: 'Items', text: 'You won item parts. Tap one in your tray under the bench, then tap a creature to give it. Two parts forge a full item.'},
+  pair: {icon: '★', title: 'Nearly a star', text: 'A gold-edged card in the shop would make your third copy. Three alike merge into a stronger two-star.'},
+  star: {icon: '★★', title: 'A two-star', text: 'Three copies merged into one stronger creature. Three two-stars make a three-star.'},
+  level: {icon: '⬆', title: 'A new place', text: 'You levelled up and can field one more creature. Fill the empty square before you fight.'},
+  loss: {icon: '♥', title: 'A loss', text: 'You lose health for each enemy still standing. Losses in a row pay streak gold, so a bad start can pay for a big turn later.'},
+  hatched: {icon: '🥚', title: 'An egg hatched', text: 'Its dragon can now turn up in your shop from level 7. A dragon takes two places, and only one fits on the floor.'},
+};
+
+// ------------------------------------------------------------------ the guided first game: words only; the page says where and when
+export const FIRST_STEPS = [
+  {id: 'shop', title: 'Buy a creature', text: 'This is the shop. The number on each card is its price. Tap any card to buy it.', doing: 'Tap a card'},
+  {id: 'bench', title: 'Your bench', text: 'Bought creatures wait here. Tap the one you bought.', doing: 'Tap it on the bench'},
+  {id: 'floor', title: 'Place it', text: 'Now tap a lit square on the floor. Only creatures on the floor fight.', doing: 'Tap a square'},
+  {id: 'more', title: 'Fill your places', text: 'You can field as many creatures as your level. Place the rest of your bench, and buy more when you have the gold.', doing: 'Fill your floor'},
+  {id: 'bar', title: 'Gold and level', text: 'Roll for 2 gold to see new cards. Buy experience for 4 gold to field more. Saving 10 or more pays interest.'},
+  {id: 'traits', title: 'Synergies', text: 'Creatures that share a realm, kind or role power each other up. Tap one to see how many you need.'},
+  {id: 'fight', title: 'Fight', text: 'Ready? The fight plays itself. Losing costs health; the last one standing wins.', doing: 'Tap Fight'},
+];
+
+// ------------------------------------------------------------------ the Oracle
+export const ORACLE_PAGES = [
+  {icon: '🔮', title: 'One puzzle a day', text: 'Every day the Oracle sets one fixed enemy board. It is the same for everyone, and the fight always goes the same way.'},
+  {icon: '📜', title: 'Read the board', text: 'At the top: today’s board, its twist (a rule for this fight only), your purse and how many places you have.',
+    list: [['👆', 'Tap an enemy', 'to see what it does.']]},
+  {img: C('lamassu'), title: 'Take from the shelf', text: 'Tap a creature on the shelf to take it. Tap it again to make it two stars for double the price.',
+    list: [['⛁', 'The purse', 'is all the gold you get.'], ['▢', 'Places', 'limit how many you can field.']]},
+  {icon: '♟', title: 'Arrange them', text: 'They stand where the Oracle puts them. To move one, tap it, then tap a square.',
+    after: 'Once you move one by hand, the whole layout stays as you left it.'},
+  {icon: '⚔', title: 'Consult the Oracle', text: 'Tap Consult to fight. You have six tries, and each build can be tried once.',
+    list: [['🗝', 'After two misses', 'the Oracle gives a riddle as a clue.'], ['🔓', 'Solves', 'open more of the shelf: a seventh creature at 3, an eighth at 7.']]},
+];

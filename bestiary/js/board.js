@@ -215,15 +215,15 @@ function aim(f, T, dt, still) {
 }
 
 export class Board {
-  constructor(canvas, overlay) {
-    this.cv = canvas; this.ov = overlay;
+  constructor(canvas, overlay, opts = {}) {
+    this.cv = canvas; this.ov = overlay; this.base = opts.base || ''; // base: where models/ sits, for a page in another folder
     this.R = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
     this.R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
-    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); this.clock = new THREE.Clock();
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor(); this.setArena('hall');
     const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
@@ -430,7 +430,7 @@ export class Board {
         else if (f.cid === 'kraken' && f.acts?.cast) { playClip(f, 'cast'); lag = krakenCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'apep') { playClip(f, f.acts?.cast ? 'cast' : 'attack'); lag = apepCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
         else if (f.cid === 'bahamut' && f.acts?.cast) { playClip(f, 'cast'); lag = bahamutCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
-        else { playClip(f, 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
+        else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
@@ -644,6 +644,10 @@ export class Board {
       this.shake -= dt; const a = this.still ? 0 : .07 * Math.max(0, this.shake) / .28;
       this.C.position.copy(this.home).add(v.set((Math.random() - .5) * a, (Math.random() - .5) * a, 0)); this.C.lookAt(this.look);
       if (this.shake <= 0) { this.C.position.copy(this.home); this.C.lookAt(this.look); }
+    }
+    if (this.drift && this.intro == null && !(this.shake > 0) && this.home && !this.still) { // an optional slow sway of the view (the modes prototype's fights)
+      const a = Math.sin(T * .13) * this.drift, dx = this.home.x - this.look.x, dz = this.home.z - this.look.z;
+      this.C.position.set(this.look.x + dx * Math.cos(a) + dz * Math.sin(a), this.home.y, this.look.z - dx * Math.sin(a) + dz * Math.cos(a)); this.C.lookAt(this.look);
     }
     this.R.render(this.S, this.C);
   }
