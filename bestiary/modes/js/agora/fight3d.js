@@ -73,9 +73,20 @@ async function initialiseBoard() {
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
     }
-    const run = b.frame.bind(b); b.frame = () => {
+    const run = b.frame.bind(b);
+    let frozen = false;
+    b.frame = () => {
       if (!b3on) return;
-      if (b.watch?.paused) { b.clock.getDelta(); return; }
+      if (b.watch?.paused) {
+        // Discard wall time without advancing the animation clock on resume.
+        const elapsed = b.clock.elapsedTime;
+        b.clock.getDelta();
+        b.clock.elapsedTime = elapsed;
+        if (!frozen) b.paintFrame();
+        frozen = true;
+        return;
+      }
+      frozen = false;
       run();
     }; // draw only while the 3D floor is showing
     b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
@@ -99,7 +110,11 @@ function compose(b,whole) {
 }
 export function frameFight(b, k) {
   b.fit();
-  if (!k) return compose(b,true);
+  if (!k) {
+    compose(b,true);
+    if (b.watch?.paused) b.paintFrame();
+    return;
+  }
   const s = k || (tall() ? .84 : .8), d = b.home.clone().sub(b.look).multiplyScalar(s);
   b.look.set(0, 0, .15); b.home.copy(b.look).add(d);
   if (b.intro == null) { b.C.position.copy(b.home); b.C.lookAt(b.look); }

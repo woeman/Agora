@@ -797,8 +797,6 @@ export class Board {
         f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
-      v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);
-      f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
       if (!this.still && f.acts) fourthAura(this, f, T);
       f.el.style.opacity = f.g.visible ? f.fade : 0;
     }
@@ -821,7 +819,6 @@ export class Board {
         P.needsUpdate = true; em.material.opacity = k < .15 ? k / .15 : 1 - sm((k - .15) / .85); }
       else if (x.kind === 'gen') x.upd(x, k, dt);
       else if (x.kind === 'flash') { x.m.scale.setScalar(.6 + k * 1.2); x.m.material.opacity = .85 * (1 - k); }
-      else if (x.kind === 'num') { v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C); x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`; x.el.style.opacity = 1 - k * k; }
       if (k >= 1) { this.release(x); this.fx.splice(i,1); }
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
@@ -842,7 +839,23 @@ export class Board {
       const a = Math.sin(T * .13) * this.drift, dx = this.home.x - this.look.x, dz = this.home.z - this.look.z;
       this.C.position.set(this.look.x + dx * Math.cos(a) + dz * Math.sin(a), this.home.y, this.look.z - dx * Math.sin(a) + dz * Math.cos(a)); this.C.lookAt(this.look);
     }
+    this.paintFrame(rect, v);
+  }
+
+  // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
+  // same pose and project its overlays with the freshly updated camera matrix.
+  paintFrame(rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3()) {
     this.R.render(this.S, this.C);
+    for (const f of this.figs.values()) {
+      v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);
+      f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
+    }
+    for (const x of this.fx) if (x.kind === 'num') {
+      const k = Math.min(1, x.t / x.life);
+      v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C);
+      x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`;
+      x.el.style.opacity = 1 - k * k;
+    }
   }
 }
 

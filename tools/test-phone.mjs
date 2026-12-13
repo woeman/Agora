@@ -98,6 +98,40 @@ async function exercise(){
     check(!!find('.watch-sheet [data-bond]'),'rival synergies');
     find('.watch-sheet [data-close]').click();
     check(pause.textContent==='Resume','manual pause changed');
+    // Use the game's camera and label projection with a stand-in renderer,
+    // so Chrome can catch a missing repaint even when GPU access is disabled.
+    const {Board}=await import('/bestiary/js/board.js');
+    const {frameFight}=await import('/bestiary/modes/js/agora/fight3d.js');
+    const {PerspectiveCamera,Vector3}=await import('three');
+    const fig={g:{position:new Vector3(-2,0,1.5)},size:1,el:{style:{}}};
+    const num={kind:'num',t:.2,life:.8,dx:2,f:fig,el:{style:{}}};
+    const arena=Object.create(Board.prototype);
+    let paints=0;
+    Object.assign(arena,{
+      C:new PerspectiveCamera(38,1),figs:new Map([[1,fig]]),fx:[num],watch:{paused:true},
+      cv:{getBoundingClientRect:()=>({width:frame.width*1,height:frame.height*1})},
+      R:{setSize(){},render(scene,camera){paints++;camera.updateMatrixWorld()}},
+      fit(){this.resize(+frame.width,+frame.height)}
+    });
+    const unit=find('#floor .u.A.fighting');
+    function square(){
+      const p=unit.getBoundingClientRect(),floor=rect('#floor');
+      return [(p.left-floor.left-1)/p.width,(p.top-floor.top-1)/p.height].map(n=>Math.round(n*10));
+    }
+    const start=square();
+    let previous='';
+    for(const [w,h] of [[320,568],[844,390],[320,568]]){
+      frame.width=w;frame.height=h;void frame.offsetWidth;
+      frame.contentWindow.dispatchEvent(new Event('resize'));
+      check(String(start)===String(square()),'card moved off its square during pause');
+      frameFight(arena);
+      const bar=fig.el.style.transform;
+      check(bar && bar!==previous && !bar.includes('NaN'),'stale 3D health bars');
+      check(num.el.style.transform && num.t===.2,'damage overlay moved in time');
+      previous=bar;
+    }
+    check(paints===3 && pause.textContent==='Resume','paused repaint');
+    log.push('paused rotation');
     find('.watch-controls [data-skip]').click();
     const report=await waitFor('[data-report]');
     check(JSON.parse(localStorage.getItem('agora-court-rigs-v1')).game.round===2,'round progress');
@@ -135,7 +169,7 @@ const server=createServer(async(req,res)=>{
     const path=new URL(req.url,'http://localhost').pathname;
     if(path==='/'){
       res.setHeader('Content-Type','text/html; charset=utf-8');
-      return res.end('<!doctype html><pre>Waiting</pre><iframe width="390" height="844"></iframe><script>('+exercise.toString()+')()</script>');
+      return res.end('<!doctype html><script type="importmap">{"imports":{"three":"/bestiary/js/vendor/three.module.min.js","three/addons/":"/bestiary/js/vendor/addons/"}}</script><pre>Waiting</pre><iframe width="390" height="844"></iframe><script>('+exercise.toString()+')()</script>');
     }
     if(!/^\/(bestiary|fonts|art|icons)\//.test(path) || !types[extname(path)])throw Error();
     res.setHeader('Content-Type',types[extname(path)]);
