@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Oracle · Agora daily puzzle · The Bestiary</title>
+<meta name="theme-color" content="#0b090d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon-32.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="stylesheet" href="css/modes.css">
+<link rel="stylesheet" href="css/agora.css">
+<link rel="stylesheet" href="css/oracle.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="agora.html">‹ Modes</a>
+  <div class="brand"><b>The Oracle</b><small id="sub">a daily puzzle</small></div>
+  <div class="stats" id="stats"></div>
+  <button class="btn" id="menuBtn">More</button>
+</header>
+
+<main id="oracle" class="oracle">
+  <section class="day pan" id="day"></section>
+  <div class="play">
+    <div class="left">
+      <div id="floor" class="floor"></div>
+      <div id="tries" class="tries"></div>
+    </div>
+    <div class="right">
+      <div id="bar" class="shopbar"></div>
+      <div id="shelf" class="shop shelf"></div>
+      <div id="sel" class="sel pan" hidden></div>
+      <div id="riddle" class="riddle pan" hidden></div>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="modal"><div class="box pan" id="box"></div></div>
+<div id="banner"><div id="banT"></div><div id="banP"></div></div>
+<div id="toast"></div>
+
+<script type="module" src="js/agora/oracle-view.js"></script>
+</body>
+</html>

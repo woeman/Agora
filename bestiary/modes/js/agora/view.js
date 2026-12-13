@@ -407,7 +407,7 @@ function fight() {
     const res = R.finishFight(G); busy = false;
     if (res) {
       const parts = [];
-      if (res.won) parts.push('Victory'); else if (res.lost) parts.push(`Defeat: −${res.dmg} health`); else parts.push(`A draw: −${res.dmg} health`);
+      if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.lastIncome) parts.push('+' + G.lastIncome.reduce((s, x) => s + x[1], 0) + ' gold');
       toast(parts.join(' · '), 3200);
