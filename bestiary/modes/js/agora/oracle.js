@@ -75,6 +75,34 @@ export const THEMES = [
       {cid: 'ninki', star: 1, c: 3, r: 2}, {cid: 'anansi', star: 1, c: 3, r: 0}],
     offers: ['abada', 'kholumolumo', 'popobawa', 'impundulu', 'tokoloshe', 'kishi', 'nandibear', 'hai-uri'],
     riddle: 'A web holds the clever, not the crooked horn that charges straight through it.'},
+  {id: 'hut', name: 'The Hut on Hen’s Legs', icon: '🛖',
+    line: 'The hut turns to face you, the water-horses wait at the ford, and the deathless king stands behind.',
+    foes: [
+      {cid: 'hut', star: 1, c: 3, r: 3}, {cid: 'kelpie', star: 2, c: 2, r: 3}, {cid: 'kelpie', star: 1, c: 4, r: 3},
+      {cid: 'koschei', star: 2, c: 3, r: 1}],
+    offers: ['fenrir', 'griffin', 'draugr', 'sleipnir', 'banshee', 'harpy', 'cyclops', 'centaur'],
+    riddle: 'The deathless king stands up once more. Unchain the wolf and bring the drowned dead, who drink back what they lose.'},
+  {id: 'labyrinth', name: 'The Labyrinth', icon: '🌀',
+    line: 'In the dark turns of the maze the bull-headed one charges, and every head you cut grows back.',
+    foes: [
+      {cid: 'minotaur', star: 2, c: 3, r: 3}, {cid: 'minotaur', star: 2, c: 2, r: 3}, {cid: 'hydra', star: 1, c: 3, r: 2},
+      {cid: 'harpy', star: 2, c: 1, r: 1}, {cid: 'harpy', star: 1, c: 5, r: 1}],
+    offers: ['mummy', 'jackal', 'ammit', 'sphinx', 'scarab', 'bennu', 'sobek', 'apep'],
+    riddle: 'The charge breaks one at a time. A rolling sun that shields its friends holds the turns of the maze.'},
+  {id: 'pit', name: 'The Pit of Diamonds', icon: '💎',
+    line: 'Deep under the hills the great snake coils on its diamonds, and lightning birds circle the cave mouth.',
+    foes: [
+      {cid: 'grootslang', star: 1, c: 3, r: 3}, {cid: 'kholumolumo', star: 1, c: 2, r: 3}, {cid: 'tokoloshe', star: 2, c: 4, r: 3},
+      {cid: 'impundulu', star: 1, c: 2, r: 1}, {cid: 'impundulu', star: 1, c: 4, r: 1}],
+    offers: ['abada', 'kishi', 'popobawa', 'arwe', 'nandibear', 'ijapa', 'aziza', 'buffalo'],
+    riddle: 'The snake swallows whoever is weak. Keep your host whole and strong, and it chokes on horn and hide.'},
+  {id: 'gate', name: 'The Dragon Gate', icon: '⛩',
+    line: 'Carp leap the falls to become dragons, and the gate’s guardians test everyone who climbs.',
+    foes: [
+      {cid: 'jiutou', star: 1, c: 3, r: 3}, {cid: 'haetae', star: 2, c: 2, r: 3}, {cid: 'pixiu', star: 1, c: 4, r: 3},
+      {cid: 'fenghuang', star: 1, c: 3, r: 2}],
+    offers: ['oni', 'kitsune', 'nue', 'tengu', 'kappa', 'jorogumo', 'baku', 'bakeneko'],
+    riddle: 'The guardians hold the gate shoulder to shoulder. Tie them up in river and silk, and the gate opens.'},
 ];
 export const THEME_BY = Object.fromEntries(THEMES.map(t => [t.id, t]));
 
