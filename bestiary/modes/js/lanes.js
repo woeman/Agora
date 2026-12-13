@@ -1,3 +1,4 @@
+import {portrait} from './portraits.js';
 // =====================================================================
 // AGORA · BESTIARY · THREE LANES — a three-lane arena fought against bots, wholly in the browser.
 // Your Sanctum sits bottom left, the rival's top right. Three lanes join them (top, middle, bottom); a river runs
@@ -726,7 +727,7 @@ function showDetail() {
     <div><b>${ULTS[k].name}</b><em>R · from level 4</em><br>${ULTS[k].txt}</div></div>`;
 }
 function buildPicker() {
-  $('#heroes').innerHTML = HEROES.map(id => { const d = byId[id]; return `<button type="button" class="hc" data-id="${id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.name[0]}</span><span class="hn">${d.name.replace(' the Deathless', '')}</span><span class="hk">${chips(d)}</span></button>`; }).join('');
+  $('#heroes').innerHTML = HEROES.map(id => { const d = byId[id]; return `<button type="button" class="hc" data-id="${id}"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span><span class="hn">${d.name.replace(' the Deathless', '')}</span><span class="hk">${chips(d)}</span></button>`; }).join('');
   const sel = () => { document.querySelectorAll('.hc').forEach(b => b.classList.toggle('on', b.dataset.id === PICK.hero)); showDetail(); };
   document.querySelectorAll('.hc').forEach(b => b.onclick = () => { PICK.hero = b.dataset.id; sel(); });
   for (const [id, keyName] of [['#optSize', 'size'], ['#optDiff', 'diff']]) {

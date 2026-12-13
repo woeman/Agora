@@ -34,12 +34,12 @@ export function newGame(setup) {
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
   const pool = {}; for (const c of CREATURES) pool[c.id] = COPIES[c.cost];
-  const startHp = on.odyssey ? L.ODYSSEY_HP : START_HP;
+  const startHp = setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
     law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: makeEggs2(home), fightNo: 0, startHp};
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);
   G.players = [player(G, 0, setup.name || 'You', '', false)];
-  for (let i = 1; i < PLAYERS; i++) {
+  for (let i = 1; i < (setup.quick ? 4 : PLAYERS); i++) {
     const w = RIVALS[order[(i - 1) % RIVALS.length]], p = player(G, i, w.name, w.title, true);
     p.style = w.style; p.lines = w.lines || []; p.kind = w.kind || pick(R, kinds); p.realm = homeRealm(G, w.home);
     G.players.push(p);
@@ -57,7 +57,7 @@ export function newGame(setup) {
 function makeEggs2(region) { const E = {}; for (const d of regionDragons(region)) E[d.id] = {n: 0, done: false}; return E; }
 function homeRealm(G, want) { const rs = Object.keys(REALMS).filter(k => REALMS[k].region === G.region); return rs.includes(want) ? want : pick(G.R, rs); }
 function player(G, id, name, title, bot) {
-  return {id, name, title, bot, hp: G.startHp, gold: bot ? 2 : 2, lvl: 3, xp: 0, streak: 0, wins: 0, pvpWins: 0, out: 0,
+  return {id, name, title, bot, hp: G.startHp, gold: (G.setup.quick ? 5 : 2) + (!bot && G.setup.relaxed ? 4 : 0), lvl: 3, xp: 0, streak: 0, wins: 0, pvpWins: 0, out: 0,
     board: [], bench: [], roster: [], shop: [], lock: false, tray: [], freeRolls: 0,
     counsel: [], blessing: null, relics: [], statesman: null, smUsed: -9, tiles: [], ore: 0, fish: 0, focus: null,
     spent: 0, spentLast: 0, backed: null, last: null, history: []};
@@ -639,19 +639,22 @@ function endRound(G, results) {
   const st = stageOf(G), me = you(G);
   botFights(G);
   // knock-outs: their creatures go back to the pool
-  const order = alive(G).length;
-  for (const p of G.players) if (p.hp <= 0 && !p.out) {
-    p.out = order; p.hp = 0;
+  let order = G.players.filter(p => !p.out).length;
+  // Lowest HP goes out first. Resolve simultaneous ties in seat order.
+  const fallen = G.players.filter(p => p.hp <= 0 && !p.out).sort((a,b) => a.hp - b.hp || b.id - a.id);
+  for (const p of fallen) {
+    p.out = order--; p.hp = 0;
     for (const u of [...p.roster, ...p.board, ...p.bench]) give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
     p.roster = []; if (p.bot) returnShop(G, p); say(G, p === me ? 'You are out.' : `${p.name} is out.`);
   }
-  if (me.hp <= 0) { G.over = {place: me.out, won: false}; return; }
+  if (me.hp <= 0) { G.over = {place: me.out, won: me.out === 1}; return; }
   if (!rivals(G).length) { me.out = 1; G.over = {place: 1, won: true}; say(G, 'You are the last keeper standing.'); return; }
   // income, experience and the rivals' turn at the shop
   for (const p of alive(G)) {
     const parts = incomeOf(G, p, results[p.id] === 'won' || p.last === 'won');
+    if (G.setup.relaxed && p === me) parts.push(['Practice', 2]);
     const gold = parts.reduce((s, x) => s + x[1], 0); p.gold += gold; if (p === me) G.lastIncome = parts;
-    addXP(p, 2 + (has(G, p, 'nalanda') ? 2 : 0) + (has(G, p, 'ziggurat') ? 2 : 0) + (has(G, p, 'library') && !G.on.scholarly ? 2 : 0)
+    addXP(p, (G.setup.quick ? 4 : 2) + (has(G, p, 'nalanda') ? 2 : 0) + (has(G, p, 'ziggurat') ? 2 : 0) + (has(G, p, 'library') && !G.on.scholarly ? 2 : 0)
       + (G.on.political && G.law && G.law.id === 'colonies' ? 1 : 0) + (G.on.political && p.statesman === 'augustus' ? 1 : 0) + (G.on.mythic && p.relics.some(r => r.id === 'sampo') ? 1 : 0));
     if (G.on.political && G.law && G.law.stages <= 0) { /* expired below */ }
   }
@@ -699,4 +702,21 @@ export function autoTurn(G) {
   autoPlace(G);
   for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.find(x => x.items.length < 3); if (u) giveItemTo(G, i, u.uid); }
   if (G.on.monumental && me.gold > 40) { const w = regionWonders(G).find(w => G.wonders[w.id].by == null); if (w) layStone(G, w.id, 4); }
+}
+
+// Checkpoint between decisions only. Preserve the random stream as well as
+// shared references so undo and reload cannot change the next roll.
+export function snapshot(G) {
+  if (G.fight || G.pending.length || G.over) return null;
+  return JSON.stringify({v: 1, cursor: G.R.state(), game: G});
+}
+export function restore(data) {
+  const {v, cursor, game: G} = JSON.parse(data);
+  if (v !== 1 || !Number.isInteger(cursor) || !Array.isArray(G?.players) ||
+      ![4, PLAYERS].includes(G.players.length) || !G.setup || G.fight ||
+      G.over || G.pending.length || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
+  G.R = rng(cursor);
+  if (G.senate) for (const entry of G.senate.prefs) entry.p = G.players[entry.p.id];
+  if (G.carouselAfter) G.carouselAfter = G.carouselAfter.map(p => G.players[p.id]);
+  return G;
 }

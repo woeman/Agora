@@ -29,11 +29,13 @@
 <link rel="modulepreload" href="../js/dragons.js">
 <link rel="modulepreload" href="../js/dragon-words.js">
 <link rel="modulepreload" href="../js/music.js">
+<link rel="stylesheet" href="css/court.css">
+<link rel="stylesheet" href="../css/portraits.css">
 </head>
 <body>
 <header class="top">
   <a class="back" href="index.html">‹ Modes</a>
-  <div class="brand"><b>Agora</b><small id="sub">every way to play</small></div>
+  <div class="brand"><b>Agora</b><small id="sub">Custom game</small></div>
   <div class="stats" id="stats"></div>
   <button class="btn" id="menuBtn" hidden>Menu</button>
 </header>
@@ -42,20 +44,22 @@
 <main id="setup">
   <section class="hero">
     <h1>Choose your game</h1>
-    <p class="lede">Pick a home region, a mode, and the layers you want, as in Civilization’s victory boxes. Seven rivals fill the lobby.</p>
+    <p class="lede">Choose your homeland and rules. Start with Classic or add new decisions to each round.</p>
     <div class="regions" id="regions"></div>
     <div id="learn"></div>
   </section>
   <h2 class="sec">Modes</h2>
   <div class="presets" id="presets"></div>
-  <h2 class="sec">Layers <small id="custom"></small></h2>
-  <div class="layers" id="layers"></div>
+  <details class="rules"><summary>Customise layers &nbsp; <small id="custom"></small></summary>
+  <div class="layers" id="layers"></div></details>
   <div class="go"><button class="btn pri big" id="start">Begin</button></div>
-  <p class="fine">Part of the live game. Your floor and every fight stand on the Bestiary’s 3D floor, and the creatures ChatGPT has rigged move with their own animations. Creatures without a model yet use stand-in figures, and some modes are still early.</p>
+  <p class="fine">Babylon has a complete cast in 3D. Other regions include sculpted stand-ins.</p>
 </main>
 
 <!-- ============================================================ the game -->
 <main id="game" hidden>
+  <div class="coach" id="coach"><span id="advice" aria-live="polite"></span><button class="btn" id="inspect" aria-pressed="false">Inspect</button></div>
+  <div class="tools" id="tools"></div>
   <section id="lobby" class="lobby"></section>
   <section id="strip" class="strip"></section>
   <div class="play">
@@ -81,9 +85,9 @@
   <div class="btn3"><button class="btn" id="b3speed">1×</button><button class="btn" id="b3skip">Skip</button><button class="btn" id="b3flat" title="Fight on the flat card floor instead">Cards</button></div>
 </div>
 
-<div class="modal" id="modal"><div class="box pan wide" id="box"></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Game options"><div class="box pan wide" id="box"></div></div>
 <div id="banner"><div id="banT"></div><div id="banP"></div></div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <script type="module" src="js/agora/view.js"></script>
 </body>

@@ -289,11 +289,32 @@ export function mesoScene(ctx) {
   });
 
   // banners on the gate towers: blue cloth with a gold edge, stirring in the evening wind
-  const flags = [];
-  for (const sx of [-1, 1]) { const pole = new THREE.Mesh(cyl(.03, .03, 1.8, 5), P.wood); pole.position.set(sx * 2.15, height(0, GZ) + 5.95, GZ + .3); root.add(pole);
-    const cloth = new THREE.Group(); cloth.position.set(sx * 2.15, height(0, GZ) + 6.55, GZ + .3); root.add(cloth);
-    const c = new THREE.Mesh(box(.7, .5, .02), P.glaze), e = new THREE.Mesh(box(.7, .06, .03), P.gold); c.position.x = .36; e.position.set(.36, -.25, 0); cloth.add(c, e); flags.push([cloth, sx]); }
-  updates.push(t => { for (const [c, sx] of flags) c.rotation.y = Math.PI / 2 + Math.sin(t * 1.7 + sx) * .35 + .4; });
+  // A common breeze travels from the fixed pole to the free edge. Both
+  // strips share a seam and a wave, with a slight sag under gravity.
+  const flags = [], still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const sx of [-1, 1]) {
+    const pole = new THREE.Mesh(cyl(.03, .03, 1.8, 5), P.wood);
+    pole.position.set(sx*2.15,height(0,GZ)+5.95,GZ+.3); root.add(pole);
+    const flag = new THREE.Group(); flag.position.copy(pole.position); flag.position.y += .85;
+    flag.rotation.y = .27; root.add(flag);
+    for (const [top, h, mat] of [[0,.44,P.glaze],[.44,.06,P.gold]]) {
+      const geo = new THREE.PlaneGeometry(.72,h,14,2);
+      const fabric = mat.clone(); fabric.side = THREE.DoubleSide;
+      const strip = new THREE.Mesh(geo,fabric); flag.add(strip);
+      flags.push({geo, top, h, sx});
+    }
+  }
+  function wind(t) {
+    for (const {geo, top, h, sx} of flags) {
+      const p = geo.attributes.position, uv = geo.attributes.uv;
+      for (let i=0; i<p.count; i++) {
+        const u = uv.getX(i), drop = top+h*(1-uv.getY(i)), phase = 6*u - t*2.1 + sx*.34;
+        p.setXYZ(i,.71*u,-drop - .082*u*u + .018*u*Math.sin(phase),.081*u*Math.sin(phase+drop*.6));
+      }
+      p.needsUpdate = true; geo.computeVertexNormals();
+    }
+  }
+  wind(0); if (!still) updates.push(wind);
 
   // beyond the gate: the ziggurat and the roofs of the inner city
   root.add(ziggurat(P, 1.5, height(1.5, -24) - .2, -24, 1));

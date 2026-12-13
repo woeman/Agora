@@ -1,0 +1,127 @@
+/* Babylon at dusk. Keep the court centred as the side columns fold away. */
+:root{--line:#dcba774d;--dim:#bfd1de;--ink:#fff3de;--gold2:#ffe0a1;--pan:linear-gradient(155deg,#142f42fa,#071323fc);--night:#071828ed;--ui:system-ui,sans-serif}
+html,body{background:#05111f}
+body::before{content:"";position:fixed;inset:0;background:linear-gradient(#05152759,#06112091 54%,#03101afa),url(../../art/babylon.jpg) center top/cover;pointer-events:none}
+body.has3d #setup .hero{min-height:0}
+#setup,#game{position:relative}
+#setup .hero{padding:20px;background:linear-gradient(100deg,#04111fde,#082035b3);border:1px solid var(--line);border-radius:6px}
+#setup .preset,#setup .layer{background:var(--night)}#setup .preset.on{background:#173b50}
+#setup .preset span,#setup .layer span:not(.ic),.fine{font:14px/1.4 var(--ui)}
+#setup .rules{margin-top:20px;background:var(--night);padding:15px}
+#setup summary{cursor:pointer;font:600 16px Cinzel,serif}#setup summary small{color:var(--dim)}
+.top{background:linear-gradient(#102838,#061423f5);border-bottom:1px solid var(--line);box-shadow:0 7px 22px #0004}
+.top .brand small,.top .stats,.btn,#game .pl,#game .pl b,#game .tr2,#game .chipx,.box .btn{font:600 14px/1.2 var(--ui);letter-spacing:0}
+.top .stats{margin-left:auto;color:#d7e6f0}.top .stats .funds{color:var(--gold2)}
+.btn{background:#112a40;border-color:#557082;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.pri{background:linear-gradient(175deg,#ffeaac,#dfa855)!important;box-shadow:inset 0 0 0 2px #6334093b}
+.btn:disabled{opacity:.56}.btn[aria-pressed=true]{border-color:#ffdb95;color:var(--gold2)}
+:focus-visible{outline:3px solid #8cf7ff;outline-offset:2px}
+[hidden]{display:none!important}
+#game{
+  display:grid;
+  grid-template-columns:minmax(176px,1fr) minmax(0,3.8fr) minmax(164px,1fr);
+  grid-template-areas:
+    "strip strip strip"
+    "info coach scores"
+    "info floor scores"
+    "items bench scores"
+    "tools controls controls"
+    "market market market"
+    "log log log";
+  gap:9px 13px;max-width:1340px;padding:calc(67px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));align-items:start
+}
+#game .play,#game .left,#game .right{display:contents}
+#strip{grid-area:strip;flex-wrap:nowrap;overflow:auto;margin:0;scrollbar-width:thin}
+#strip .chipx{flex:none;display:flex;align-items:center;min-height:32px;background:var(--night);padding:5px 11px}
+#strip .round{color:var(--gold2);border-color:#e5b66c99}
+#sky{grid-area:sky}#sky:empty{display:none}
+#game:has(#sky:not(:empty):not([hidden])){grid-template-areas:"strip strip strip" "sky sky sky" "info coach scores" "info floor scores" "items bench scores" "tools controls controls" "market market market" "log log log"}
+#coach{grid-area:coach;align-self:stretch;display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;font:500 15px/1.3 var(--ui);color:#fff2d3;background:linear-gradient(90deg,#071a2aad,#0b2032f5,#071a2aad);border-block:1px solid var(--line);padding:6px 12px}
+#lobby,#traits,#tray,#tools{padding:12px;background:var(--night);border:1px solid var(--line);border-radius:5px;margin:0}
+#lobby{grid-area:scores;display:flex;flex-direction:column;gap:6px;align-self:stretch}
+#lobby:before,#traits:before,#tray:before{font:600 13px Cinzel,serif;color:var(--gold2);letter-spacing:.09em;display:block;width:100%;margin-bottom:4px}
+#lobby:before{content:'Standings'}#traits:before{content:'Team traits'}#tray:before{content:'Inventory'}
+#lobby .pl,.overview .pl{padding:7px 9px 6px;min-height:40px}
+#lobby .me{background:#163e56}.pl .hpb{margin-top:5px}
+#traits{grid-area:info;align-content:start;max-height:38vh;overflow:auto;scrollbar-width:thin}
+#traits .tr2{display:block;width:100%;padding:7px;border-left:3px solid var(--c)}#traits small{float:right;font:600 13px var(--ui)}
+#sel{grid-area:info;position:relative;z-index:3;padding:12px;max-height:45vh;overflow:auto;scrollbar-width:thin}
+#sel:not([hidden])+#traits{display:none}
+#sel .meta,#sel .stats2,#sel p,#sel .fine{font:14px/1.35 var(--ui)}
+.dismiss{float:right;border:0;background:none;width:34px;height:34px;font:24px/1 var(--ui)}
+#floor{grid-area:floor;justify-self:center;align-self:center;touch-action:none;transition:none;overflow:hidden;box-shadow:0 10px 36px #020916a6;border-color:#e0bf7880}
+#game #floor.in3d{width:100%;height:clamp(288px,calc(100dvh - 440px),544px)!important;border-radius:6px;background:#041524}
+#floor.in3d #gl3{touch-action:none}#floor.shopping .foecap,#floor.shopping .hint{display:none}
+#floor .cap{color:white;background:#071525db;left:5px;bottom:5px;padding:4px 8px;font:600 12px var(--ui);border-radius:3px}
+#floor:not(.in3d).shopping{background-color:#12293c}
+#bench{grid-area:bench;display:grid;align-self:center;gap:5px;grid-template-columns:repeat(9,minmax(0,1fr));background:var(--night);padding:4px 8px;margin:0;touch-action:none}
+#bench .slot{width:100%;max-width:clamp(42px,6.5vh,68px);justify-self:center;border:1px solid #627887;background:radial-gradient(#061427,#11283b)}
+#bench .slot:has(.u){border-color:#e0bd77;cursor:grab}
+#tray{grid-area:items;gap:5px;padding:8px}#tray .it{width:39px;height:39px}#tray small{display:none}
+#tray:before{margin:0;font-size:11px}
+#tools{grid-area:tools;display:flex;gap:4px;padding:0;border:0;flex-wrap:wrap;background:none}
+#tools .btn{flex:1;white-space:nowrap;padding:6px}#tools [data-report]{flex-basis:100%;color:var(--gold2)}
+#tools [data-scout],#tools [data-bonds]{display:none}
+#shopbar{grid-area:controls;gap:7px;align-self:stretch}
+#shopbar .gold,#shopbar .lv{display:none}
+#shopbar .btn{flex:1;min-height:44px;font-size:15px}#shopbar .fight{flex:1.65;font:700 18px Cinzel,serif}
+#shop{grid-area:market;gap:8px}
+#shop .card{background:linear-gradient(150deg,#19394d,#081422 70%);padding-bottom:9px;border-bottom:3px solid var(--cc,#536b75)}
+#shop .card:not(:disabled):hover,#shop .target{border-color:#ffda8e;box-shadow:0 0 0 2px #f9c460,inset 0 0 20px #ffda8e2e}
+#shop .card:disabled{opacity:.68}
+#shop .art{width:100%;height:clamp(68px,10dvh,124px);background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--a) 48%,#294a5b),#0c1d31 80%);border-bottom:1px solid var(--line)}
+#shop .art img{filter:drop-shadow(0 3px 5px #0007)}
+#shop .pr{top:6px;right:6px;background:#ffde8b;color:#24201c;min-width:25px;text-align:center;font:800 15px var(--ui);padding:3px}
+#shop .nm,#shop .tr,#shop .origin{padding:0 9px;width:100%;font:500 13px/1.3 var(--ui)}
+#shop .nm{font:600 17px/1.35 Georgia,serif;margin-top:5px}#shop .tr{color:#a8dbed}#shop .origin{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shop .pair .tr{color:var(--gold2)}#shop .empty{opacity:.45;border-style:dashed}
+.logbox{grid-area:log}
+#game.lesson #lobby,#game.lesson #traits,#game.lesson #tray,#game.lesson .logbox,#game.lesson #shopbar .btn:not(.fight){display:none}
+#game.lesson{max-width:960px;grid-template-columns:1fr 1fr;grid-template-areas:"strip strip" "coach coach" "floor floor" "bench bench" "tools controls" "market market"}
+#game.lesson #tools{align-self:center;font:600 15px var(--ui)}
+.overview{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}.overview .pl b,.overview .pl{font:600 14px var(--ui)}
+.carried{pointer-events:none;position:fixed;top:0;left:0;width:56px;height:56px;z-index:50;filter:drop-shadow(0 5px 10px #000)}.carried .disc{position:absolute;inset:0;overflow:hidden;border:2px solid #ffdc9e;border-radius:50%;background:#12364c}.carried img{width:100%;height:100%;object-fit:contain}
+.recap{width:100%;border-collapse:collapse;font:14px var(--ui);text-align:left}
+.recap th,.recap td{border-bottom:1px solid var(--line);padding:8px 5px}.recap thead,.compare b{color:var(--gold2)}
+.recap small{display:block;font-weight:400;color:var(--dim)}.recap i{display:block;height:3px;background:#58b9c3}
+body #toast{pointer-events:none;top:calc(55px + env(safe-area-inset-top));bottom:auto;font:600 14px var(--ui)}
+@media(max-width:960px){
+ #game,#game:has(#sky:not(:empty):not([hidden])){max-width:700px;padding:calc(59px + env(safe-area-inset-top)) 9px calc(16px + env(safe-area-inset-bottom));gap:6px;grid-template-columns:100%;grid-template-areas:"strip" "sky" "coach" "floor" "bench" "items" "tools" "controls" "market" "info" "log"}
+ #game.lesson{grid-template-columns:1fr 1fr;grid-template-areas:"strip strip" "coach coach" "floor floor" "bench bench" "tools controls" "market market"}
+ #game #lobby,#game #traits,#tray:before{display:none}
+ #game #tools [data-scout],#game #tools [data-bonds]{display:inline-flex}
+ #tools .btn,#tools [data-report]{flex:1;font-size:13px;padding:5px 7px;min-height:36px}
+ #tools [data-report]{flex-grow:2}
+ #game #floor.in3d{height:clamp(215px,min(65vw,calc(100dvh - 464px)),417px)!important}
+ #game #sel{position:fixed;bottom:0;left:0;right:0;max-height:35dvh;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:9}
+ #game #sel .meta,#game #sel p{font-size:13px;margin:3px 0}
+ #tray{flex-wrap:nowrap;overflow:auto;padding:2px;min-height:0}#tray small{display:inline;font:12px var(--ui)}#tray .it{flex:none;width:36px;height:36px}
+ #shop .origin{display:none}
+ #shop .nm,#shop .tr{padding:0 4px}#shop .nm{font-size:15px}
+}
+@media(max-width:590px){
+ .top{gap:6px}.top .brand{display:none}.top .stats{font-size:13px;gap:8px}
+ .top .back,.top .btn{font:600 13px var(--ui);padding:7px;min-height:36px}
+ #game #strip .chipx{font-size:12px;min-height:28px}#strip{margin-bottom:-6px}
+ #coach{padding:6px;font-size:13px;min-height:44px}
+ #bench{gap:2px;padding:3px}#bench .slot{min-height:35px}
+ #shopbar{gap:4px}#shopbar .btn{font:600 13px var(--ui);padding:5px;flex:1 0 auto;min-height:42px}
+ #shopbar .fight{flex:1.3 0 auto;font:700 15px var(--ui)}
+ #shop{gap:4px}#shop .card{padding-bottom:4px;min-height:100px;text-align:center}
+ #shop .art{height:clamp(49px,15vw,80px)}#shop .pr{top:1px;right:1px;min-width:16px;font-size:12px;padding:1px 3px}
+ #shop .nm,#shop .tr{padding:0 1px;overflow-wrap:anywhere;white-space:normal;font:600 clamp(10px,2.93vw,14px)/1.2 var(--ui)}
+ #shop .tr{margin-top:3px;font-size:11px;font-weight:400}
+ #game.lesson #tools{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+#shop .card .nm,#shop .card .tr,#shop .card .origin{text-align:center}
+#shop .card .nm{overflow-wrap:anywhere;white-space:normal}
+#shop .art .keeper{height:auto;max-height:none;width:min(100%,160px);top:-10%;bottom:auto;mask-image:linear-gradient(to right,transparent,#000 9% 91%,transparent)}
+@media(max-width:600px){#shop .art .keeper{height:100%;width:auto;top:0}}
+
+#coach{gap:10px}#advice{flex:1}#inspect{flex:none;font-size:13px;min-height:34px}
+#inspect[aria-pressed=true]{color:#ffe1a1;border-color:#ffe1a1}
+.offer.art{height:155px;margin:0 auto 12px;background:radial-gradient(ellipse,#25475b,transparent 70%)}
+.offer.art img{object-fit:contain}
+@media(max-width:600px){#coach{gap:4px;padding:4px 6px}#inspect{padding-inline:7px}}

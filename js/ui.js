@@ -288,13 +288,13 @@ function initUI() {
   $('cxClose').onclick = closeCodex; $('codex').onclick = e => { if (e.target.id === 'codex') closeCodex(); };
   for (const b of document.querySelectorAll('#codex .tabs button')) b.onclick = () => { CX.tab = b.dataset.tab; renderCodex(); };
   // wipe: the saved session and the profile (discoveries, records) go; settings stay
-  { const row = $('bHow') && $('bHow').parentElement; if (row && !$('bWipe')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'bWipe'; b.className = 'quiet'; b.textContent = 'Wipe progress'; row.appendChild(b); }
+  { const row = $('bHow') && $('bHow').parentElement; if (row && !$('bWipe')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'bWipe'; b.className = 'quiet'; b.textContent = 'Wipe progress'; const more = document.createElement('details'); more.innerHTML = '<summary>Saved data</summary>'; more.appendChild(b); row.appendChild(more); }
     $('bWipe').onclick = () => { $('wipe').classList.add('show'); $('wpNo').focus(); };
     $('wpNo').onclick = () => $('wipe').classList.remove('show'); $('wipe').onclick = e => { if (e.target.id === 'wipe') $('wipe').classList.remove('show'); };
     $('wpYes').onclick = () => { clearRun(); store.del('profile'); store.del('degrees'); store.del('daily'); if (typeof degTitle === 'function') degTitle(); if (typeof dailyTitle === 'function') dailyTitle(); Object.assign(PROFILE, migrateProfile(null)); try { const st = store.get('settings') || {}; delete st.guided; delete st.lastForm; delete st.lastTenets; delete st.lastHard; store.set('settings', st); } catch (e) {}
       $('wipe').classList.remove('show'); $('bCont').hidden = true; toast('Wiped. Tabula rasa.'); }; }
   // the title opens on a choice of game; the philosophers' menu shows once chosen (and stays chosen for this visit)
-  if ($('bPhil')) { $('bPhil').onclick = () => { unlock(); $('title').classList.add('phil'); const f = $('bCont').hidden ? $('bNew') : $('bCont'); f && f.focus(); }; $('bMyth').onclick = () => { location.href = 'bestiary/'; }; $('bFork').onclick = () => { $('title').classList.remove('phil'); $('thow').hidden = true; $('bPhil').focus(); }; }
+  if ($('bPhil')) { $('bPhil').onclick = () => { unlock(); $('title').classList.add('phil'); const f = $('bCont').hidden ? $('bNew') : $('bCont'); f && f.focus(); }; $('bMyth').onclick = () => { location.href = 'bestiary/modes/'; }; $('bFork').onclick = () => { $('title').classList.remove('phil'); $('thow').hidden = true; $('bPhil').focus(); }; }
   $('bNew').onclick = () => { unlock(); newRun(); }; if ($('bDaily')) $('bDaily').onclick = () => { unlock(); dailyStart(); }; if ($('bDeg')) $('bDeg').onclick = () => { unlock(); degShow(); }; $('bCont').onclick = () => { unlock(); continueRun(); };
   $('bMenu').onclick = () => $('menu').classList.toggle('show');
   $('mSettings').onclick = () => openSettings(); initSettings(); initFolio();

@@ -265,3 +265,12 @@ body.sandbox #cards:hover .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 
 .sbs{display:flex;justify-content:center;gap:5px;font:600 9px/1.2 system-ui,sans-serif;color:var(--dim);padding:1px 2px 0}.sbs span{white-space:nowrap}
 
 .scrflash{position:absolute;inset:0;pointer-events:none;opacity:.55;transition:opacity .45s ease-out}
+
+@media(max-width:760px){
+ #top{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;padding-inline:8px;background:#071624ed}
+ #top .tb{display:flex;gap:4px}#top .tb>*{padding:6px 7px;min-height:34px;font:600 12px system-ui}
+ #top .stats{grid-column:1/-1;grid-row:2;justify-content:space-evenly;gap:5px}
+ #top .brand span{display:none}#top .brand small{font:600 12px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20vw}
+ #ladder{top:calc(75px + env(safe-area-inset-top))}#say{top:calc(115px + env(safe-area-inset-top))}
+}
+@media(max-width:480px){#top .brand{display:none}#top .tb{grid-column:2/-1;justify-content:flex-end}#top .tb>*{padding-inline:4px}}
