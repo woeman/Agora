@@ -108,6 +108,15 @@ export function framePlan(b, whole = false) {
   b.R.setSize(r.width, r.height, false); b.C.aspect = r.width / r.height; b.C.updateProjectionMatrix();
   compose(b,whole);
 }
+export function celebrate(uid,star) {
+  if (!planReady() || B3.still || B3.battle) return;
+  B3.observe?.react?.('upgrade',B3.clock.elapsedTime);
+  const f=B3.figs.get('my'+uid);
+  if (!f) return; // Bench promotions are drawn in the tray.
+  B3.ringFx(f,'#67e3db',.74);
+  B3.ringFx(f,'#ffd588',1.09,.15);
+  B3.num(f,'★'.repeat(star),'cast');
+}
 export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; }
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
@@ -151,6 +160,7 @@ export async function play3d(B, o, done) {
     $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     if (B.over) {
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
+      if (!skip && !b.still && w!=='draw') b.observe?.react?.(w==='A'?'win':'loss',b.clock.elapsedTime);
       if (o.banner) o.banner(t, p);
       if (w === 'A') { cue('victory', true); sfx('rally', .5); } else sfx(pick3('thud'), .5);
       if (!o.auto && !skip && !b.still) closeIn(b, B, w);

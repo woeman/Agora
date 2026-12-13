@@ -9,7 +9,7 @@ import {byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/da
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate} from './fight3d.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {giveItem} from '../../../js/items.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
@@ -482,10 +482,21 @@ $('shop').onclick = e => {
 };
 function recruit(index, cid) {
   const me = R.you(G);
+  const was=new Map([...me.bench,...me.board].map(u=>[u.uid,u.star]));
   if (!change(() => R.buy(G, index))) { sfx('wrong', .35); toast(me.bench.length >= R.BENCH ? 'Your bench is full. Sell one first.' : 'Not enough gold.'); return; }
   sfx('buy', .45); if (G.setup.lesson) { arrangeLesson(false); return; }
-  const joined = me.bench.some(u => u.cid === cid && u.star === 1);
-  toast(byId[cid].name + (joined ? ' joins your bench.' : ' upgraded.'), 1400); render();
+  const promoted=[...me.bench,...me.board].find(u=>u.cid===cid && u.star>(was.get(u.uid)||1));
+  render();
+  if (!promoted) return toast(byId[cid].name+' joins your bench.',1400);
+  celebrate(promoted.uid,promoted.star);
+  const tokenEl=document.querySelector('.u[data-uid="'+promoted.uid+'"]');
+  if (tokenEl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    tokenEl.animate?.([
+      {transform:'scale(.94)'},{transform:'scale(1.09)',filter:'drop-shadow(0 0 9px #ffd77a)'},{transform:'scale(1)'}
+    ],{duration:680,easing:'ease-out'});
+  }
+  sfx('levelup',.5);
+  toast(byId[cid].name+' rose to '+stars(promoted.star)+'.',1800);
 }
 $('inspect').onclick = () => {
   if (busy || !G || G.setup.lesson) return;
