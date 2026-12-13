@@ -20,9 +20,9 @@ const Q = new URLSearchParams(location.search);
 const ART = new Set('airavata ammit anzu apep bahamut banshee bennu djinn draugr fafnir falak fenrir garuda ghoul girtablilu huma humbaba ifrit jackal jormungandr karkadann kinnara kraken kusarikku lamassu makara manticore marid mummy mushussu naga nasnas pazuzu peri rakshasa roc scarab shahmaran simurgh sleipnir sobek sphinx tiamat vetala vritra whitediv yali zahhak'.split(' '));
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus'.split(' '));
 const ITEM_ART = a => '../../art/items/' + a + '.jpg';
-const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦'};
+const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
 const GOD_IC = {zeus: '⚡', odin: '🐦‍⬛', ra: '☀', ishtar: '✶', marduk: '🌊', dagda: '🍲'};
-const SM_IC = {solon: '⚖', cicero: '🗣', hammurabi: '𒀭', cyrus: '🏺', pericles: '🏛', cleopatra: '👑', ashoka: '☸'};
+const SM_IC = {solon: '⚖', cicero: '🗣', hammurabi: '𒀭', cyrus: '🏺', pericles: '🏛', cleopatra: '👑', ashoka: '☸', themistocles: '⛵', hatshepsut: '☥', augustus: '🦅'};
 const initials = n => n.replace(/^(The|Great) /, '').split(/[\s-]+/).slice(0, 2).map(w => w[0]).join('');
 const costCls = c => 'c' + Math.min(6, c);
 const stars = s => '★'.repeat(s);
@@ -211,6 +211,10 @@ const SHAPES = {
   statue: 'M30 50 V42 H50 V50 Z M36 42 L34 20 L40 12 L46 20 L44 42 Z M46 22 L56 6 L58 8 L48 24 Z',
   hall: 'M6 50 V26 L40 8 L74 26 V50 Z M34 50 V36 H46 V50 Z',
   castle: 'M12 50 V32 H68 V50 Z M18 32 L40 22 L62 32 Z M24 24 V18 H56 V24 Z M28 18 L40 10 L52 18 Z',
+  ziggurat: 'M4 50 H76 V42 H68 V34 H60 V26 H50 V18 H30 V26 H20 V34 H12 V42 H4 Z',
+  tower: 'M28 50 L32 24 H48 L52 50 Z M33 24 V16 H47 V24 Z M36 16 V8 H44 V16 Z M38 8 L40 3 L42 8 Z',
+  stones: 'M6 50 V22 H14 V50 Z M22 50 V22 H30 V50 Z M4 22 V16 H32 V22 Z M44 50 V24 H52 V50 Z M60 50 V24 H68 V50 Z M42 24 V18 H70 V24 Z M34 50 V36 H40 V50 Z M72 50 V34 H78 V50 Z',
+  ranks: 'M6 36 V27 H12 V36 Z M7 27 V22 H11 V27 Z M16 36 V27 H22 V36 Z M17 27 V22 H21 V27 Z M26 36 V27 H32 V36 Z M27 27 V22 H31 V27 Z M36 36 V27 H42 V36 Z M37 27 V22 H41 V27 Z M46 36 V27 H52 V36 Z M47 27 V22 H51 V27 Z M56 36 V27 H62 V36 Z M57 27 V22 H61 V27 Z M66 36 V27 H72 V36 Z M67 27 V22 H71 V27 Z M2 50 V41 H8 V50 Z M3 41 V36 H7 V41 Z M12 50 V41 H18 V50 Z M13 41 V36 H17 V41 Z M22 50 V41 H28 V50 Z M23 41 V36 H27 V41 Z M32 50 V41 H38 V50 Z M33 41 V36 H37 V41 Z M42 50 V41 H48 V50 Z M43 41 V36 H47 V41 Z M52 50 V41 H58 V50 Z M53 41 V36 H57 V41 Z M62 50 V41 H68 V50 Z M63 41 V36 H67 V41 Z M72 50 V41 H78 V50 Z M73 41 V36 H77 V41 Z',
 };
 function drawSky() {
   const sky = $('sky');
@@ -223,9 +227,10 @@ function drawSky() {
     svg += `<clipPath id="wc${i}"><rect x="0" y="${50 - 50 * f}" width="80" height="${60}"/></clipPath>`;
   });
   svg += `</defs>`;
+  const gap = 300 / ws.length, sc = Math.min(1, (gap - 4) / 80), x0 = (gap - 80 * sc) / 2;
   ws.forEach((w, i) => {
-    const W = G.wonders[w.id], x = 15 + i * 95, col = W.by === me.id ? '#8fe0ff' : W.by != null ? '#ff8a96' : '#e2b766';
-    svg += `<g transform="translate(${x},4)"><path d="${SHAPES[w.shape]}" fill="rgba(255,240,210,.06)" stroke="rgba(226,183,102,.35)" stroke-width="1"/>
+    const W = G.wonders[w.id], x = x0 + i * gap, col = W.by === me.id ? '#8fe0ff' : W.by != null ? '#ff8a96' : '#e2b766';
+    svg += `<g transform="translate(${x},${4 + 50 * (1 - sc)}) scale(${sc})"><path d="${SHAPES[w.shape]}" fill="rgba(255,240,210,.06)" stroke="rgba(226,183,102,.35)" stroke-width="1"/>
       <path d="${SHAPES[w.shape]}" fill="${col}" opacity="${W.by != null ? .95 : .55}" clip-path="url(#wc${i})"/></g>`;
   });
   sky.innerHTML = svg + `</svg><span class="lbl">Wonders · tap to build</span>`;

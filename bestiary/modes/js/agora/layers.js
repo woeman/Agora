@@ -118,6 +118,11 @@ export const RELICS = [
   {id: 'tripod', name: 'The Pythia’s Tripod', from: 'Greek', txt: 'The oracle’s seat: one free shop roll every round, and reroll the dice once a stage for your own lands.'},
   {id: 'tablet', name: 'The Tablet of Destinies', from: 'Mesopotamian', txt: 'The holder’s power fills 40% faster.'},
   {id: 'pandora', name: 'Pandora’s Box', from: 'Greek', txt: 'Opens after three rounds: a great gift, or now and then a curse.'},
+  {id: 'gungnir', name: 'Gungnir', from: 'Norse', txt: 'Odin’s spear, which never misses: the holder attacks 20% faster and deals 15% more.'},
+  {id: 'cauldron', name: 'The Cauldron of the Dagda', from: 'Irish', txt: 'No company leaves it hungry: the holder and every creature beside it heal 2% of their health a second.'},
+  {id: 'sampo', name: 'The Sampo', from: 'Finnish', txt: 'The mill that grinds out plenty: +1 gold and +1 experience every round.'},
+  {id: 'eye', name: 'The Eye of Horus', from: 'Egyptian', txt: 'The holder starts each fight with full power, ready to cast at once.'},
+  {id: 'medusa', name: 'The Head of Medusa', from: 'Greek', txt: 'As the fight opens, the nearest enemy is turned to stone for 3 seconds.'},
 ];
 export const RELIC_BY = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
@@ -165,6 +170,11 @@ export const LAWS = [
   {id: 'embargo', name: 'The Embargo', txt: 'Trade routes pay nothing.'},
   {id: 'pax', name: 'The Peace', txt: 'Lost fights cost half the health.'},
   {id: 'conscription', name: 'Conscription', txt: 'Shop rolls cost 1 gold.'},
+  {id: 'sumptuary', name: 'The Sumptuary Law', txt: 'Creatures that cost 4 or 5 cost 1 more gold.'},
+  {id: 'colonies', name: 'The Colonies', txt: 'Every player gains 1 more experience each round.'},
+  {id: 'triumph', name: 'The Triumph', txt: 'A won fight pays 2 more gold.'},
+  {id: 'ostracism', name: 'Ostracism', txt: 'The player with the most health earns 2 less gold each round.'},
+  {id: 'phalanx', name: 'The Phalanx Decree', txt: 'Creatures standing beside another gain 12 armour.'},
 ];
 export const LAW_BY = Object.fromEntries(LAWS.map(l => [l.id, l]));
 
@@ -178,6 +188,10 @@ export const STATESMEN = [
     move: 'Set in stone', moveTxt: 'Once a stage: the law you back, if it passes, lasts a second stage.'},
   {id: 'cyrus', name: 'Cyrus', from: 'Persia', tier: 1, votes: 1, txt: '+1 vote. Buying votes costs 1 gold, not 2.',
     move: 'The Cylinder', moveTxt: 'Once a stage: every player who backed your law gives you 1 gold.'},
+  {id: 'themistocles', name: 'Themistocles', from: 'Athens', tier: 1, votes: 1, txt: '+1 vote. +1 gold every round.',
+    move: 'The silver of Laurium', moveTxt: 'Once a stage: take 6 gold from the mines.'},
+  {id: 'hatshepsut', name: 'Hatshepsut', from: 'Thebes', tier: 1, votes: 1, txt: '+1 vote. Your creatures of the Nile gain 12% health.',
+    move: 'The voyage to Punt', moveTxt: 'Once a stage: the ships come home with two item components.'},
   // unlocked by the statesman's quest: win four fights against rivals
   {id: 'pericles', name: 'Pericles', from: 'Athens', tier: 2, votes: 3, txt: '+3 votes. +3 gold at every senate.',
     move: 'The Funeral Oration', moveTxt: 'Once a stage: your votes count triple this senate.'},
@@ -185,6 +199,8 @@ export const STATESMEN = [
     move: 'An alliance', moveTxt: 'Once a stage: name the law yourself from the whole book.'},
   {id: 'ashoka', name: 'Ashoka', from: 'Pataliputra', tier: 2, votes: 2, txt: '+2 votes. Heal 4 health at every senate.',
     move: 'The Edicts', moveTxt: 'Once a stage: every player heals 6; you heal 12.'},
+  {id: 'augustus', name: 'Augustus', from: 'Rome', tier: 2, votes: 2, txt: '+2 votes. +1 experience every round.',
+    move: 'First citizen', moveTxt: 'Once a stage: the law you back passes, whatever the count.'},
 ];
 export const STATESMAN_BY = Object.fromEntries(STATESMEN.map(s => [s.id, s]));
 export const STATESMAN_QUEST = 4; // rival fights to win for a greater statesman
@@ -204,6 +220,10 @@ export const WONDERS = [
   {id: 'greatwall', region: 'asia', name: 'The Great Wall', shape: 'walls', cost: 24, txt: 'Your creatures gain 25 armour.'},
   {id: 'nalanda', region: 'asia', name: 'Nalanda', shape: 'hall', cost: 20, txt: '+2 experience every round.'},
   {id: 'himeji', region: 'asia', name: 'Himeji Castle', shape: 'castle', cost: 22, txt: 'Guardians gain 30% health, and the rest 10%.'},
+  {id: 'ziggurat', region: 'mideast', name: 'The Ziggurat of Ur', shape: 'ziggurat', cost: 20, txt: '+2 experience every round.'},
+  {id: 'pharos', region: 'africa', name: 'The Pharos of Alexandria', shape: 'tower', cost: 22, txt: 'Your creatures attack 10% faster, and see the hidden.'},
+  {id: 'stonehenge', region: 'europe', name: 'Stonehenge', shape: 'stones', cost: 20, txt: 'Your creatures’ power fills 20% faster.'},
+  {id: 'terracotta', region: 'asia', name: 'The Terracotta Army', shape: 'ranks', cost: 22, txt: 'Your creatures gain 12% health and 10 armour.'},
 ];
 export const WONDER_BY = Object.fromEntries(WONDERS.map(w => [w.id, w]));
 

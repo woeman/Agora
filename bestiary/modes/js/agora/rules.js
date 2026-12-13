@@ -76,6 +76,7 @@ export function priceOf(G, cid) {
   if (G.on.mercantile) p += L.marketDelta(left(G.pool, cid), fullCopies(cid), d.cost, G.market.idle[cid] || 0);
   if (G.law && G.law.id === 'levy' && d.kinds[0] === G.law.who) p += 1;
   if (G.law && G.law.id === 'patron' && d.realm === G.law.who) p -= 1;
+  if (G.law && G.law.id === 'sumptuary' && d.cost >= 4) p += 1;
   return Math.max(1, p);
 }
 export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : byId[u.cid].cost; return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
@@ -292,6 +293,8 @@ function botLawScore(G, p, x) {
     case 'dole': return 2; case 'austerity': return p.gold >= 30 ? -3 : 1; case 'levy': return -my(x.who) + .5;
     case 'patron': return rl(x.who) * 1.2; case 'walls': return my('guardian') - 1; case 'games': return p.hp > 50 ? 1.5 : -2;
     case 'poorlaw': return p.hp < 40 ? 3 : -.5; case 'embargo': return -.5; case 'pax': return p.hp < 50 ? 2.5 : -1; case 'conscription': return 1;
+    case 'sumptuary': return -units.filter(u => byId[u.cid].cost >= 4).length + 1; case 'colonies': return 1.5; case 'triumph': return p.streak > 0 ? 2 : 0;
+    case 'ostracism': return p.hp === Math.max(...alive(G).map(x => x.hp)) ? -2 : 1; case 'phalanx': return .5;
   }
   return 0;
 }
@@ -326,6 +329,8 @@ function senateClose(G, choice) {
     if (move === 'cicero') { keepOld = true; me.gold += 3; }
     if (move === 'solon') cancel = true;
     if (move === 'hammurabi') twoStages = true;
+    if (move === 'themistocles') me.gold += 6;
+    if (move === 'hatshepsut') me.tray.push(randomComponent(G.R), randomComponent(G.R));
     if (move === 'ashoka') { for (const p of alive(G)) p.hp = Math.min(G.startHp, p.hp + (p === me ? 12 : 6)); }
     const smv = sm ? sm.votes : 0;
     if (lawIdx != null && S.laws[lawIdx]) { tally[lawIdx] += (1 + smv + bought * (me.statesman === 'cicero' ? 2 : 1)) * mult; backers[lawIdx].push(me.id); }
@@ -338,7 +343,8 @@ function senateClose(G, choice) {
   if (keepOld && G.law) { G.law.stages = 1; say(G, `The senate is talked out. ${lawName(G.law).name} stands.`); G.senate = null; return; }
   if (cancel) { G.law = null; say(G, 'The senate sits, and lifts every law: none is in force this stage.'); G.senate = null; return; }
   const top = Math.max(...tally), win = tally.map((v, i) => [v, i]).filter(([v]) => v === top).map(([, i]) => i);
-  const w = lawIdx != null && win.includes(lawIdx) && me.statesman === 'pericles' ? lawIdx : pick(G.R, win);
+  const first = choice && choice.move && me.statesman === 'augustus' && lawIdx != null && me.smUsed === G.round;
+  const w = first ? lawIdx : lawIdx != null && win.includes(lawIdx) && me.statesman === 'pericles' ? lawIdx : pick(G.R, win);
   G.law = {...S.laws[w], by: backers[w], votes: tally[w], of: tally.reduce((a, b) => a + b, 0), stages: twoStages && w === lawIdx ? 2 : 1};
   say(G, `The senate passed ${lawName(G.law).name}, ${tally[w]} votes of ${G.law.of}.`);
   if (lawIdx === w && me.statesman === 'solon') me.gold += 2;
@@ -461,6 +467,10 @@ export function applyLayers(G, B, side, p, specs) {
     if (r.id === 'aegis') h.shield += Math.round(h.maxhp * .45);
     if (r.id === 'pomegranate') h.revive = Math.max(h.revive || 0, .5);
     if (r.id === 'tablet') h.manaMul *= 1.4;
+    if (r.id === 'gungnir') { h.asMul *= 1.2; h.dmgMul *= 1.15; }
+    if (r.id === 'cauldron') mine.filter(u => cheb(u, h) <= 1).forEach(u => u.regen += .02);
+    if (r.id === 'eye') h.mana = h.maxMana;
+    if (r.id === 'medusa') { const v = foes.slice().sort((a, b) => cheb(a, h) - cheb(b, h))[0]; if (v) v.stun = Math.max(v.stun, 3); }
   }
   // Monumental
   if (G.on.monumental) {
@@ -472,13 +482,18 @@ export function applyLayers(G, B, side, p, specs) {
     if (has(G, p, 'heorot')) mine.forEach(u => hpMul(u, 1.15));
     if (has(G, p, 'greatwall')) mine.forEach(u => u.arm += 25);
     if (has(G, p, 'himeji')) mine.forEach(u => hpMul(u, u.d.kinds[0] === 'guardian' ? 1.3 : 1.1));
+    if (has(G, p, 'pharos')) { mine.forEach(u => u.asMul *= 1.1); foes.forEach(u => { u.hidden = false; u.gyges = 0; }); }
+    if (has(G, p, 'stonehenge')) mine.forEach(u => u.manaMul *= 1.2);
+    if (has(G, p, 'terracotta')) mine.forEach(u => { hpMul(u, 1.12); u.arm += 10; });
   }
   // Political: the law in force
   if (G.on.political && G.law) {
     if (G.law.id === 'walls') mine.filter(u => u.d.kinds[0] === 'guardian').forEach(u => u.arm += 25);
     if (G.law.id === 'games') mine.forEach(u => u.dmgMul *= 1.15);
+    if (G.law.id === 'phalanx') mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) u.arm += 12; });
     if (p.statesman === 'hammurabi' && G.law.by.includes(p.id)) mine.filter(u => u.d.realm === 'mesopotamia').forEach(u => hpMul(u, 1.15));
   }
+  if (G.on.political && p.statesman === 'hatshepsut') mine.filter(u => u.d.realm === 'nile').forEach(u => hpMul(u, 1.12));
   // Terrestrial: fish feed the sea creatures
   if (G.on.terrestrial && p.fish) { mine.filter(u => L.SEA.has(u.cid)).forEach(u => hpMul(u, 1 + .1 * p.fish)); }
 }
@@ -604,6 +619,10 @@ export function incomeOf(G, p, won) {
   const interest = G.on.political && G.law && G.law.id === 'austerity' ? 0 : Math.min(5, Math.floor(p.gold / 10)); if (interest) parts.push(['Interest', interest]);
   const s = Math.abs(p.streak), streak = s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0; if (streak) parts.push([p.streak > 0 ? 'Win streak' : 'Loss streak', streak]);
   if (won) parts.push(['Win', 1]);
+  if (won && G.on.political && G.law && G.law.id === 'triumph') parts.push(['Triumph', 2]);
+  if (G.on.political && G.law && G.law.id === 'ostracism' && p.hp === Math.max(...alive(G).map(x => x.hp))) parts.push(['Ostracism', -2]);
+  if (G.on.political && p.statesman === 'themistocles') parts.push(['Themistocles', 1]);
+  if (G.on.mythic && p.relics.some(r => r.id === 'sampo')) parts.push(['The Sampo', 1]);
   const ctx = ctxOf(G, p);
   if (G.on.scholarly && p.counsel.includes('smith')) parts.push(['Adam Smith', ctx.routes > 0 ? 3 : 1]);
   if (G.on.scholarly && p.counsel.includes('keynes')) { const k = Math.floor(p.spentLast * (p.streak <= -2 ? .5 : .25)); if (k) parts.push(['Keynes', k]); }
@@ -632,7 +651,8 @@ function endRound(G, results) {
   for (const p of alive(G)) {
     const parts = incomeOf(G, p, results[p.id] === 'won' || p.last === 'won');
     const gold = parts.reduce((s, x) => s + x[1], 0); p.gold += gold; if (p === me) G.lastIncome = parts;
-    addXP(p, 2 + (has(G, p, 'nalanda') ? 2 : 0) + (has(G, p, 'library') && !G.on.scholarly ? 2 : 0));
+    addXP(p, 2 + (has(G, p, 'nalanda') ? 2 : 0) + (has(G, p, 'ziggurat') ? 2 : 0) + (has(G, p, 'library') && !G.on.scholarly ? 2 : 0)
+      + (G.on.political && G.law && G.law.id === 'colonies' ? 1 : 0) + (G.on.political && p.statesman === 'augustus' ? 1 : 0) + (G.on.mythic && p.relics.some(r => r.id === 'sampo') ? 1 : 0));
     if (G.on.political && G.law && G.law.stages <= 0) { /* expired below */ }
   }
   if (G.law) { if (roundOf(G.round + 1).step === 2 && roundOf(G.round + 1).stage >= 3) G.law.stages--; if (G.law.stages <= 0 && G.on.political) { G.lawPrev = G.law; } }
