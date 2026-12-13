@@ -65,6 +65,11 @@ async function exercise(){
       find('[data-offer]').click();
       check(find('.browse strong').textContent.includes('2 of'),'lost offer');
       find('#box [data-done]').click();find('#inspect').click();
+      if(w<=960)find('[data-scout]').click();
+      find((w<=960?'#box ':'#lobby ')+'[data-pid="1"]').click();
+      fits('.army-grid');fits('#box');
+      find('[data-other]').click();fits('.army-grid');
+      find('[data-standings]').click();find('#box [data-done]').click();
       log.push(w+'x'+h);
     }
     result.textContent='PASS '+log.join(' ');

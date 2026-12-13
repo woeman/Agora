@@ -16,6 +16,7 @@ import {giveItem} from '../../../js/items.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
 import {bonds, bondButton, bondDetail, emblem} from '../../../js/synergies.js';
 import {previewMove, describeChanges, moveOptions, changeList, tierChanges, canField} from './formation.js';
+import {openingOf, scoutBody, comparisonReport} from './scout.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
@@ -748,9 +749,19 @@ function wondersModal() {
     if (e.target.closest('[data-a="close"]')) { close(); render(); }
   };
 }
+function standings(){
+  modal('<h2>Standings</h2><p class="fine">Choose a keeper to scout their formation.</p><div class="lobby overview">' +
+    $('lobby').innerHTML + '</div><button class="btn pri" data-done>Back</button>', false);
+  $('box').onclick = e => {
+    const target=e.target.closest('[data-pid]');
+    if(target) showPlayer(G.players[+target.dataset.pid]);
+    else if(e.target.closest('[data-done]')) close();
+  };
+}
 function showPlayer(p) {
-  if (busy) return;
-  const units = p.bot ? p.roster.slice().sort((a, b) => byId[b.cid].cost - byId[a.cid].cost) : [...p.board, ...p.bench];
+  if (busy || !p) return;
+  const army=R.armyOf(G,p);
+  const reserves=p.bot?p.roster.filter(u=>!army.some(x=>x.uid0===u.uid)):p.bench;
   let h = `<h2>${esc(p.bot ? p.name : 'You')}</h2>${p.title ? `<p><i>${esc(p.title)}</i></p>` : ''}<p>Health ${Math.max(0, p.hp)} · level ${p.lvl} · ${p.bot ? `${p.gold} gold · ` : ''}${p.streak > 1 ? `won ${p.streak} in a row` : p.streak < -1 ? `lost ${-p.streak} in a row` : ''}</p>`;
   const bits = [];
   if (G.on.divine && p.blessing) bits.push(`${GOD_IC[p.blessing]} ${L.BLESSING_BY[p.blessing].name}`);
@@ -759,9 +770,16 @@ function showPlayer(p) {
   if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => RELIC_IC[r.id] + ' ' + L.RELIC_BY[r.id].name).join(', '));
   if (G.on.monumental) { const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', ')); }
   if (bits.length) h += `<p>${bits.map(esc).join(' · ')}</p>`;
-  h += `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${units.map(u => `<div style="position:relative;width:52px;height:52px">${token(u, p.bot ? 'B' : 'A').replace('class="u', 'style="position:absolute;inset:0;width:auto;height:auto" class="u')}</div>`).join('')}</div>`;
-  h += `<div class="row"><button class="btn pri" data-a="close">Close</button></div>`;
-  modal(h, false); $('box').onclick = e => { if (e.target.closest('[data-a="close"]')) close(); };
+  const live=G.players.filter(x=>x.hp>0);
+  const tabs='<div class="browse"><button class="btn" data-standings>Standings</button>'+
+    '<button class="btn" data-other>Next keeper</button><button class="btn" data-done>Close</button></div>';
+  h += p.hp<=0 ? '<p class="fine">Eliminated</p>' : scoutBody(army,reserves,p.bot);
+  modal(tabs+h,false);
+  $('box').onclick=e=>{
+    if(e.target.closest('[data-standings]'))return standings();
+    if(e.target.closest('[data-other]'))return showPlayer(live[(live.indexOf(p)+1)%live.length]);
+    if(e.target.closest('[data-done]'))close();
+  };
 }
 function menu() {
   if (!G) return;
@@ -780,20 +798,20 @@ function menu() {
     close();
   };
 }
-function gameOver() {
+function gameOver(returning=false) {
   if (!previewOnly && !auto && !G.setup.lesson) { try { localStorage.removeItem(SLOT); } catch {} }
   const o = G.over, me = R.you(G), preset = G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
   const {r, newBest, first} = G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
   const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
   const syn = Object.keys(n).filter(k => TRAITS[k] && tierOf(k, n[k])).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]).slice(0, 3);
   const best = me.board.slice().sort((a, b) => b.star - a.star || byId[b.cid].cost - byId[a.cid].cost)[0];
-  sfx(o.won ? 'levelup' : 'wrong', .5);
+  if (!returning) sfx(o.won ? 'levelup' : 'wrong', .5);
   modal(`<div class="res"><div class="big2 ${o.won ? 'win' : ''}">${o.won ? 'First place' : ordinal(o.place) + ' place'}</div>${newBest ? '<div class="newbest">New best in this mode</div>' : ''}<p class="lede">${o.won ? 'The last keeper standing. The lobby is yours.' : 'Your creatures are spent.'}</p>
     <div class="sum"><span><b>${R.label(G)}</b>reached</span><span><b>${me.pvpWins}</b>rival wins</span><span><b>${me.lvl}</b>level</span></div>
     ${best ? `<p class="star-of">Star of the run: <b>${esc(byId[best.cid].name)} ${stars(best.star)}</b>${syn.length ? ` · ${syn.map(k => esc(TRAITS[k].name)).join(', ')}` : ''}</p>` : ''}
     <p class="fine">${esc((L.PRESETS.find(x => x.id === preset) || {name: G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : 'Your own mix'}).name)}: ${r.played} played${r.firsts ? `, ${r.firsts} won` : ''}, best ${ordinal(r.best)}.${first ? ' Your first game in this mode.' : ''}</p>
-    <div class="row"><button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Change the setup</button></div></div>`, false);
-  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; close(); if (b.dataset.a === 'again') restart(); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'Custom game'; scrollTo(0, 0); drawSetup(); } };
+    <div class="row">${G.report?'<button class="btn" data-a="review">Review battles</button>':''}<button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Change the setup</button></div></div>`, false);
+  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if(b.dataset.a==='review')return recap(); close(); if (b.dataset.a === 'again') restart(); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'Custom game'; scrollTo(0, 0); drawSetup(); } };
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 100 / 10) === 1 ? 0 : n % 10] || 'th');
 
@@ -810,15 +828,18 @@ function fight() {
   if (!F) { banner(rd.label, 'The carousel turns'); render(); return next(); }
   const opp = F.opp != null ? G.players[F.opp] : null;
   banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
+  const opening=openingOf(F.B);
   busy = true; drawLobby(); play(F.B, () => {
     const res = R.finishFight(G); busy = false;
     if (res) {
-      G.report = report(F.B, res, rd.label);
+      // Bound the extra save data, and accept a pre-history save with just G.report.
+      if(G.report)G.olderReports=[G.report,...(G.olderReports||[])].slice(0,2);
+      G.report = report(F.B, res, rd.label, opening);
       if (G.setup.lesson) return lessonResult(reversed);
       const parts = [];
       if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
-      if (G.lastIncome) parts.push('+' + G.lastIncome.reduce((s, x) => s + x[1], 0) + ' gold');
+      if (G.report.gold) parts.push('+' + G.report.gold + ' gold');
       toast(parts.join(' · '), 3200);
       if (res.lost) setTimeout(() => tipOnce('loss'), 3400);
       if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
@@ -927,13 +948,13 @@ function arrangeLesson(reverse) {
   }
   sel = null; render();
 }
-function report(B, res, label) {
+function report(B, res, label, opening) {
   const team = fightRows(B), rival = fightRows(B,'B');
-  const income=(G.lastIncome||[]).reduce((n,part)=>n+part[1],0);
-  return {team, rival, label, duration:B.t, gold:income+(res.gold||0), loot:res.loot||[], result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
+  const income=G.over?0:(G.lastIncome||[]).reduce((n,part)=>n+part[1],0);
+  return {team, rival, label, opening, opponent:res.opp, duration:B.t, gold:income+(res.gold||0), loot:res.loot||[], result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
 }
 function tableOf(r) {
-  return battleStory(r)+breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
+  return battleStory(r)+comparisonReport(r)+breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
 }
 function battleStory(r) {
   if(!r.duration || !r.team.length) return '';
@@ -981,12 +1002,21 @@ function lessonResult(reverse) {
   comparison = {front, dealt};
   $('box').onclick = e => { if (e.target.closest('[data-swap]')) lesson(!reverse); };
 }
-function recap() {
-  const r = G.report;
+function recap(at=0) {
+  const recent=[G.report,...(G.olderReports||[])], r=recent[at];
   if (!r) return;
-  modal('<h2>' + r.label + ' · ' + r.result + '</h2><p>' + (r.loss ? r.loss + ' health lost.' : 'No health lost.') +
-    '</p>' + tableOf(r) + '<button class="btn pri" data-return data-done>Back to planning</button>', false);
-  $('box').onclick = e => { if (e.target.closest('[data-return]')) close(); };
+  const opponent=r.opponent===null?'Wild creatures':G.players[r.opponent]?.name;
+  const select=recent.length>1?'<select aria-label="Select battle" data-round>'+
+    recent.map((entry,i)=>`<option value="${i}" ${i===at?'selected':''}>${esc(entry.label)} · ${esc(entry.result)}</option>`).join('')+'</select>':'';
+  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(G.over?'Results':'Back')+'</button></div>'+
+    '<h2>'+esc(r.label)+' · '+esc(r.result)+'</h2><p>'+(opponent?esc(opponent)+' · ':'')+(r.loss?r.loss+' health lost.':'No health lost.')+
+    '</p>'+tableOf(r),false);
+  const selector=$('box').querySelector('[data-round]');
+  if(selector)selector.onchange=e=>recap(+e.target.value);
+  $('box').onclick = e => {
+    if(!e.target.closest('[data-done]'))return;
+    if(G.over)gameOver(true);else close();
+  };
 }
 function advice(p) {
   if (sel?.type === 'item' || sel?.type === 'relic') return 'Choose a creature to equip it. Tap the item again to cancel.';
@@ -1046,16 +1076,7 @@ $('tools').onclick = e => {
   if (b.hasAttribute('data-report')) recap();
   if (b.hasAttribute('data-switch')) arrangeLesson(R.you(G).board.some(u => u.cid === 'ifrit' && u.r !== HALF));
   if (b.hasAttribute('data-bonds')) return teamSheet();
-  if (b.hasAttribute('data-scout')) {
-    const id = 'lobby';
-    modal('<h2>Standings</h2><div class="lobby overview">' +
-      $(id).innerHTML + '</div><button class="btn pri" data-return>Back</button>', false);
-    $('box').onclick = ev => {
-      const target = ev.target.closest('[data-pid]');
-      if (target) $(id).onclick({target});
-      else if (ev.target.closest('[data-return]')) close();
-    };
-  }
+  if (b.hasAttribute('data-scout')) return standings();
 };
 // Pointer capture keeps a drag alive across the bench / canvas boundary.
 let drag = null, suppress = false;

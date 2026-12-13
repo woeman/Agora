@@ -44,3 +44,23 @@ for(const u of p.bench){
 assert.ok(swaps && blocked);
 assert.equal(R.snapshot(g),save);
 console.log('Placement previews:',swaps,'legal and',blocked,'blocked.');
+
+import {scoutBody,comparisonReport,openingOf} from '../bestiary/modes/js/agora/scout.js';
+import {fightRows} from '../bestiary/js/fight-stats.js';
+for(const player of g.players){
+  const army=R.armyOf(g,player);
+  const html=scoutBody(army,[],player.bot);
+  assert.equal(html.split('class="occupied"').length-1,army.length);
+  assert.doesNotMatch(html,/undefined|NaN/);
+}
+assert.equal(R.snapshot(g),save);
+const match=R.startFight(g), opening=openingOf(match.B);
+const firstFrame=JSON.stringify(opening);
+R.finishFight(g);
+assert.equal(JSON.stringify(opening),firstFrame);
+const sheetReport=comparisonReport({opening,team:fightRows(match.B),rival:fightRows(match.B,'B')});
+assert.match(sheetReport,/Opening formations/);
+assert.equal(sheetReport.split('class="occupied"').length-1,opening.length);
+assert.doesNotMatch(sheetReport,/undefined|NaN/);
+assert.equal(comparisonReport({team:[]}), '');
+console.log('Scouting and fight comparison passed.');
