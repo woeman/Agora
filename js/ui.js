@@ -147,7 +147,7 @@ function ascendCard(d, star) {
   if (star >= 3 && !RM) flash('#ffd870', .1, .4);
 }
 function showVs(m) { const el = $('vs'); const mine = S.side, theirs = S.side === 'A' ? 'N' : 'A';
-  el.innerHTML = `<div class="vi"><div class="sides"><div class="${mine === 'A' ? 'a' : 'n'}">${sideName(mine)}<span class="you">you</span></div><i>against</i><div class="${theirs === 'A' ? 'a' : 'n'}">${sideName(theirs)}<span class="them">rivals</span></div></div><div class="q">${esc(m.q)}</div>${typeof arenaOf === 'function' && ARENAS[m.id] ? `<div class="ar">${esc(arenaOf(m).name)}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="vi">${typeof parlOn === 'function' && parlOn() ? '<div class="order">Order! Order!</div>' : ''}<div class="sides"><div class="${mine === 'A' ? 'a' : 'n'}">${sideName(mine)}<span class="you">you</span></div><i>against</i><div class="${theirs === 'A' ? 'a' : 'n'}">${sideName(theirs)}<span class="them">rivals</span></div></div><div class="q">${esc(m.q)}</div>${typeof arenaOf === 'function' && ARENAS[m.id] ? `<div class="ar">${esc(arenaOf(m).name)}</div>` : ''}</div>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(showVs.h); showVs.h = setTimeout(() => el.classList.remove('on'), 1950); }
 function say(text) { // optional read-aloud through the browser's own voices
   if (!CFG.voice || !S.sound || typeof speechSynthesis === 'undefined') return; try { speechSynthesis.cancel(); const v = new SpeechSynthesisUtterance(text); v.rate = 1.02; v.volume = CFG.master * CFG.sfx; speechSynthesis.speak(v); } catch (e) {} }

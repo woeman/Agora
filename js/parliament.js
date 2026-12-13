@@ -48,6 +48,17 @@ function parlDrawChamber(g) {
     g.lineWidth = 1; for (let c = 0; c <= COLS; c++) { const x = cellX(c) - .5; poly([[x, top, zf], [x, top, zb]], null, 'rgba(8,30,18,.6)'); }
     poly([[-W, top, zf], [W, top, zf]], null, 'rgba(190,255,210,.3)');
   }
+  // the far benches' tall green backs and the oak panelling behind the back row; the near side's backs face the camera and are left off
+  for (let k = 0; k < HALF; k++) {
+    const z = -(PARL_FRONT + k * PARL_STEP) - .3, top = k * PARL_RISE + .02, h = .3;
+    poly([[-W, top, z], [W, top, z], [W, top + h, z], [-W, top + h, z]], k % 2 ? '#24573a' : '#215236', 'rgba(170,240,190,.25)');
+    g.lineWidth = 1; for (let c = 0; c <= COLS; c++) { const x = cellX(c) - .5; poly([[x, top, z], [x, top + h, z]], null, 'rgba(8,30,18,.55)'); }
+    poly([[-W, top + h, z], [W, top + h, z]], null, 'rgba(232,192,96,.55)');
+  }
+  { const z = -(PARL_FRONT + (HALF - 1) * PARL_STEP) - .34, y0 = (HALF - 1) * PARL_RISE + .32, H = 1.05;
+    poly([[-W - .2, y0, z], [W + .2, y0, z], [W + .2, y0 + H, z], [-W - .2, y0 + H, z]], '#3a2616', 'rgba(255,215,140,.3)');
+    for (let i = -4; i <= 4; i++) { const x = i * .9; poly([[x - .38, y0 + .12, z], [x + .38, y0 + .12, z], [x + .38, y0 + H - .14, z], [x - .38, y0 + H - .14, z]], 'rgba(70,44,24,.9)', 'rgba(255,215,140,.22)'); }
+    poly([[-W - .2, y0 + H, z], [W + .2, y0 + H, z]], null, 'rgba(232,192,96,.7)'); }
   // the dispatch-box brass and a mace on the table
   const m0 = proj(-.7, .05, 0), m1 = proj(.7, .05, 0); g.strokeStyle = '#e8c060'; g.lineWidth = 3; g.beginPath(); g.moveTo(m0[0], m0[1]); g.lineTo(m1[0], m1[1]); g.stroke();
 }
