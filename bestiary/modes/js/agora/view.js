@@ -35,12 +35,13 @@ if (Q.get('tut') === 'reset') T.reset();
 let guided = false;
 const tipOK = () => TUT && G && !busy && !T.busy() && !$('modal').classList.contains('show');
 function tipOnce(k) { if (!tipOK() || T.seen('tip-' + k) || !LAYER_TIPS[k]) return; T.tip('tip-' + k, {kicker: 'New', ...LAYER_TIPS[k]}); }
-const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political', carousel: 'carousel'};
-let tipLvl = 0;
+const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political'}; // the carousel explains itself in its own pick
+let tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
 function tipsNow() { // what the floor shows right now that the player has never been told about
   if (!tipOK()) return;
   const me = R.you(G);
-  for (const k of ['mercantile', 'caravans', 'monumental', 'odyssey']) if (G.on[k]) tipOnce(k);
+  while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + k)) { tipOnce(k); return; } }
+  if (tipRound !== G.round) { const k = ['mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + k)); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
   if ([...me.board, ...me.bench].some(u => u.star >= 2)) tipOnce('star');
@@ -375,7 +376,7 @@ function next() {
     R.answer(G, choice); render(); next(); afterPick(q.kind);
   };
 }
-function afterPick(kind) { const k = PICK_TIP[kind]; if (k) setTimeout(() => tipOnce(k), 450); }
+function afterPick(kind) { const k = PICK_TIP[kind]; if (k && !owed.includes(k)) owed.push(k); setTimeout(tipsNow, 450); }
 function senateModal(q) {
   const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, ready = sm && R.moveReady(G);
   let pick = null, buy = 0;
