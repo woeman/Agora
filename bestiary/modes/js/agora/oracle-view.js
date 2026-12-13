@@ -142,6 +142,8 @@ $('floor').onclick = e => {
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (cell && sel) {
     const c = +cell.dataset.c, r = +cell.dataset.r, here = spots().find(s => s.c === c && s.r === r), mine = spots().find(s => s.cid === sel);
+    // once you place anything by hand, the whole layout is yours: every creature keeps its square when you add, drop or star up others
+    for (const s of spots()) if (!moved[s.cid]) moved[s.cid] = {c: s.c, r: s.r};
     if (here && mine && here.cid !== sel) moved[here.cid] = {c: mine.c, r: mine.r};
     moved[sel] = {c, r}; sel = null; render(); return;
   }
