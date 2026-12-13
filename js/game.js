@@ -20,31 +20,32 @@ async function startRound() {
   const m = motion(); S.mode = 'intro'; S.sel = null; S.sideSet = false; resetFx();
   await prepArena(m); buildArena(m); preloadSplash(m);
   // a locked crowd carries over (bought slots stay empty); otherwise a fresh one. A fully bought locked crowd rolls fresh.
+  if (S.form === 'parliament') S.side = defaultSide(); // in Parliament the side comes first: the crowd is drawn from your side of the House
   if (!(S.locked && S.shop && S.shop.some(Boolean))) { S.shop = rollShop(); S.locked = false; } S.side = defaultSide(); syncUnits(); layoutView(true); ui();
-  showBanner(m); music('shop'); sfx('reveal');
+  showBanner(m); music('shop'); sfx('reveal'); if (typeof parlTeach === 'function') parlTeach();
 }
-function startShop() { S.mode = 'shop'; ui(); layoutView(); saveRun(); maybeOfferTenet(); if (typeof fnMaybeOffer === 'function') fnMaybeOffer(); }
+function startShop() { S.mode = 'shop'; ui(); layoutView(); saveRun(); maybeOfferTenet(); if (typeof fnMaybeOffer === 'function') fnMaybeOffer(); if (typeof parlTeach === 'function') parlTeach(); }
 function resetFx() { PT.length = 0; FX.length = 0; NUMS.length = 0; PJ.length = 0; B.ev = []; B.on = false; B.cut = null; R.flashes = []; $('subs').innerHTML = ''; $('cutin').classList.remove('on'); }
 function defaultSide() { const m = motion(); let a = 0, n = 0; for (const x of S.army) { const st = m.st[x.id]; if (!st) continue; const w = x.loc === 'board' ? 2 : 1; if (st[0] === 'A') a += w; else n += w; } return n > a ? 'N' : 'A'; }
-function autoSide() { if (S.sideSet) return; const d = defaultSide(); if (d !== S.side) { S.side = d; setTimeout(() => toast(`Your champions lean ${sideName(d)}, so you argue ${sideName(d)}. Your rivals now argue ${sideName(d === 'A' ? 'N' : 'A')}.`), 60); setTimeout(flashRival, 30); } }
-function setSide(sd) { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.side === sd) return; S.side = sd; S.sideSet = true; sfx('rally'); syncUnits(); ui(); flashRival(); }
+function autoSide() { if (S.sideSet || S.form === 'parliament') return; const d = defaultSide(); if (d !== S.side) { S.side = d; setTimeout(() => toast(`Your champions lean ${sideName(d)}, so you argue ${sideName(d)}. Your rivals now argue ${sideName(d === 'A' ? 'N' : 'A')}.`), 60); setTimeout(flashRival, 30); } }
+function setSide(sd) { if (S.mode !== 'shop' && S.mode !== 'intro') return; if (S.side === sd) return; S.side = sd; S.sideSet = true; if (S.form === 'parliament' && S.shop) S.shop = parlFilterShop(S.shop, motion(), sd); /* crossing the floor: the crowd follows you */ sfx('rally'); syncUnits(); ui(); flashRival(); }
 function flashRival() { for (const u of B.units) if (u.team === 1) { u.flash = 1; fxAdd({k: 'ring', x: u.x, z: u.z, r0: .1, r1: .7, col: '#ff6a7a', life: .5}); } }
 
 // ---------------------------------------------------------------- shop & pool
 // the pool is shared by every school in a lobby; the odds of each cost follow your level (LVL_ODDS in modes.js)
 function poolLeft(id) { return POOL[CHM[id].c] - (allUsed()[id] || 0); }
-function rollShop() { return rollCrowd(S, motion(), allUsed(), S.form === 'daily' && typeof dailyRng === 'function' ? dailyRng() : rnd); }
+function rollShop() { const sh = rollCrowd(S, motion(), allUsed(), S.form === 'daily' && typeof dailyRng === 'function' ? dailyRng() : rnd); return S.form === 'parliament' ? parlFilterShop(sh, motion(), S.side) : sh; }
 // thinkers who held a view on the motion (either side) turn up a little more often; the weight is side-blind on purpose
 const RELEVANT_W = 1.5;
 function pickRelevant(ids, m) { if (!m) return pick(ids); const w = ids.map(id => m.st[id] ? RELEVANT_W : 1), tot = w.reduce((a, b) => a + b, 0); let r = rnd() * tot; for (let i = 0; i < ids.length; i++) { r -= w[i]; if (r < 0) return ids[i]; } return ids[ids.length - 1]; }
 const onBoard = () => S.army.filter(a => a.loc === 'board');
 function freeBench() { for (let i = 0; i < BENCHN; i++) if (!S.army.some(a => a.loc === 'bench' && a.c === i)) return i; return -1; }
 function buy(i) {
-  if (S.mode !== 'shop' && S.mode !== 'intro') return; const id = S.shop[i]; if (!id) return; const d = CHM[id];
-  if (S.gold < d.c) { toast(`${d.short} costs ${d.c} obol${d.c > 1 ? 's' : ''}. Thinking is free; thinkers are not.`); sfx('wrong'); return; }
+  if (S.mode !== 'shop' && S.mode !== 'intro') return; const id = S.shop[i]; if (!id) return; const d = CHM[id], pc = typeof shopPrice === 'function' ? shopPrice(id) : d.c;
+  if (S.gold < pc) { toast(`${d.short} costs ${pc} obol${pc > 1 ? 's' : ''}.${pc > d.c ? ' Crossbenchers drive a harder bargain.' : ' Thinking is free; thinkers are not.'}`); sfx('wrong'); return; }
   const three = S.army.filter(a => a.id === id && a.star === 1).length >= 2; const c = freeBench();
   if (c < 0 && !three) { toast('Bench full. Even the waiting room has a waiting list.'); sfx('wrong'); return; }
-  S.gold -= d.c; S.shop[i] = null; sfx('buy'); hapt('recruit');
+  S.gold -= pc; S.shop[i] = null; sfx('buy'); hapt('recruit');
   if (c >= 0) S.army.push({id, star: 1, loc: 'bench', c, r: 0}); else S.army.push({id, star: 1, loc: 'bench', c: -1, r: 0});
   combine(); autoSide(); syncUnits(); ui(); saveRun();
 }
@@ -233,10 +234,11 @@ function overShop(x, y) { const r = $('shop').getBoundingClientRect(); return x 
 function animUnits(dt, sdt) {
   for (const u of B.units) {
     if (IN.drag && IN.drag.u === u && IN.drag.moved) continue;
-    const baseY = u.bench ? BENCHY : 0;
+    const seat = !u.bench && (S.mode === 'battle' || S.mode === 'result') && typeof parlOn === 'function' && parlOn() ? parlSeat(u) : null; // Parliament: members keep their bench seats
+    const baseY = u.bench ? BENCHY : seat ? seat.fy : 0;
     const simOwned = B.on && S.mode === 'battle' && !u.bench; // the simulation sets x/z during a battle
     if (u.mv) { const t = ease(clamp(u.mv.t, 0, 1)); if (!simOwned) { u.x = lerp(cellX(u.mv.c0), cellX(u.mv.c1), t); u.z = lerp(cellZ(u.mv.r0), cellZ(u.mv.r1), t); } u.fy = baseY + Math.sin(Math.PI * t) * (u.mv.hop || .12); }
-    else { const tx = u.bench ? benchX(u.ref ? u.ref.c : u.c) : cellX(u.c), tz = u.bench ? BENCHZ : cellZ(u.r); if (!simOwned) { u.x = lerp(u.x, tx, Math.min(1, dt * 14)); u.z = lerp(u.z, tz, Math.min(1, dt * 14)); } u.fy = lerp(u.fy || 0, baseY, Math.min(1, dt * 12)); }
+    else { const tx = u.bench ? benchX(u.ref ? u.ref.c : u.c) : seat ? seat.x : cellX(u.c), tz = u.bench ? BENCHZ : seat ? seat.z : cellZ(u.r); if (!simOwned) { u.x = lerp(u.x, tx, Math.min(1, dt * 14)); u.z = lerp(u.z, tz, Math.min(1, dt * 14)); } u.fy = lerp(u.fy || 0, baseY, Math.min(1, dt * 12)); }
     u.lev = Math.max(0, (u.lev || 0) - sdt); u.float3 = lerp(u.float3 || 0, u.lev > 0 ? .32 + Math.sin(R.t * 3 + u.ph) * .05 : 0, Math.min(1, dt * 6));
     u.lunge = Math.max(0, u.lunge - sdt * 4); u.rec = Math.max(0, u.rec - sdt * 6); u.flash = Math.max(0, u.flash - dt * 4.5); u.sq = Math.max(0, (u.sq || 0) - sdt * 5);
     if (u.dead) { if (u.dieT != null && u.dieT < 1) { u.dieT += sdt * (typeof skModel === 'function' && skModel(u.id, G.main) ? .45 : 1.25); if (rnd() < .8) { const [x, y, z] = wpos(u, rr(.2, 1.1)); part({x: x + rr(-.35, .35), y, z: z - .2, vy: rr(.6, 1.6), vx: rr(-.3, .3), life: rr(.6, 1.1), col: rnd() < .5 ? FACTIONS[u.d.f].col : '#ffc070', k: 'ember', s: rr(.025, .05), ph: rnd() * 6}); } } continue; }
@@ -341,6 +343,7 @@ function render() {
   const wt = c => c.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
   wt(g); g.imageSmoothingQuality = 'high'; if (A.arch) { const M = A.archM; g.drawImage(A.arch, M.x, M.y, M.w, M.h); } g.drawImage(A.floor, 0, 0, R.W, R.H);
   arenaMid(g, A);
+  if (typeof parlOn === 'function' && parlOn() && (S.mode === 'battle' || S.mode === 'result')) parlDrawChamber(g); // Parliament: the benches and the floor of the House
   drawBraziers(g);
   if (S.mode === 'shop' || S.mode === 'intro') drawPlanning(g);
   bloomed(g, wt, c => drawFx(c, 'ground'), .7); if (typeof duelDrawGround === 'function') { wt(g); duelDrawGround(g); }

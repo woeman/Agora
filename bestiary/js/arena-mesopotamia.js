@@ -10,6 +10,14 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
+// the lamassu is rigged now, and a plain clone would still follow the first statue's bones; give the copy its own
+function cloneRig(src) {
+  const c = src.clone(true), bones = {};
+  c.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new THREE.Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
+  return c;
+}
+
 const mx = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
@@ -275,7 +283,7 @@ export function mesoScene(ctx) {
   onModel?.('models/lamassu.glb', root, scene => {
     const bb = new THREE.Box3().setFromObject(scene), size = bb.getSize(new THREE.Vector3()), k = 1.95 / size.y;
     scene.traverse(o => { if (o.isMesh) { o.material = P.stoneStatue; o.castShadow = true; o.receiveShadow = true; } });
-    for (const sx of [-1, 1]) { const s = sx < 0 ? scene : scene.clone(); const holder = new THREE.Group(); holder.add(s);
+    for (const sx of [-1, 1]) { const s = sx < 0 ? scene : cloneRig(scene); const holder = new THREE.Group(); holder.add(s);
       s.scale.setScalar(k); s.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
       holder.position.set(sx * 2.5, .19, SZ); root.add(holder); }
   });
