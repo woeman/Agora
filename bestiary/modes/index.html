@@ -8,9 +8,12 @@
 <link rel="icon" href="../../icons/favicon-32.png">
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <link rel="preload" as="image" href="../art/babylon.jpg">
+<link rel="stylesheet" href="../css/stone.css">
 <link rel="stylesheet" href="css/gate.css">
+<script type="module" src="../js/gate-motion.js"></script>
 </head>
 <body>
+<div class="gateway" aria-hidden="true"></div>
 <header><a href="../../">‹ &nbsp; Agora</a><a href="../gallery.html">Creature gallery &nbsp; ›</a></header>
 <main>
   <section>
@@ -21,18 +24,19 @@
       </svg>
       Babylon
     </div>
-    <h1>The Bestiary</h1>
-    <p>Gather creatures of myth. Choose who stands in front, who casts from safety and when to spend your gold.</p>
+    <h1>Game Modes</h1>
+    <p>Choose your battle beneath the Ishtar Gate.</p>
     <nav aria-label="Play">
-      <a id="resume" class="gold" href="agora.html?mode=resume" hidden>Continue <small></small></a>
-      <a id="first" class="gold" href="agora.html?mode=prototype">Quick Play <small>3D prototype · 3 rivals · Babylon</small></a>
-      <a href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
-      <a href="agora.html?mode=quick">Quick Classic <small>3 rivals · No counsel</small></a>
-      <a href="agora.html?mode=classic&amp;region=mideast">Classic <small>7 rivals · Last keeper standing</small></a>
-      <a href="agora.html?mode=practice">Practice <small>Extra gold · Play at your pace</small></a>
+      <a id="resume" class="stone sun" href="agora.html?mode=resume" hidden>Continue <small></small></a>
+      <a id="first" class="stone sun" href="agora.html?mode=prototype">Quick Play <small>3D prototype · 3 rivals · Babylon</small></a>
+      <a class="stone" href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
+      <a class="stone" href="agora.html?mode=quick">Quick Classic <small>3 rivals · No counsel</small></a>
+      <a class="stone" href="agora.html?mode=classic&amp;region=mideast">Classic <small>7 rivals · Last keeper standing</small></a>
+      <a class="stone" href="agora.html?mode=practice">Practice <small>Extra gold · Play at your pace</small></a>
     </nav>
-  </section>
-  <aside><h2>Beyond the gate</h2>
+    <details id="more">
+      <summary>More modes <small>Puzzles, quests &amp; custom games</small></summary>
+      <aside>
     <a href="oracle.html">The Oracle <small>Daily puzzle</small></a>
     <a href="quest.html">Quests <small>Follow a hero</small></a>
     <a href="lanes.html">Three Lanes <small>Split your forces</small></a>
@@ -41,10 +45,14 @@
     <a href="agora.html?mode=agora&amp;region=mideast">Grand game <small>All layers</small></a>
     <a href="agora.html">Custom game <small>Choose rules</small></a>
     <a href="../">Regions &amp; sandbox <small>Original board</small></a>
-  </aside>
+      </aside>
+    </details>
+  </section>
 </main>
 <script type="module">
 import {restore, label} from './js/agora/rules.js';
+const more=document.querySelector('#more');
+more.ontoggle=()=>{ if(more.open) more.scrollIntoView({block:'nearest'}); };
 try {
   const data = localStorage.getItem('agora-court-rigs-v1');
   if (data) {
@@ -52,7 +60,7 @@ try {
     const link = document.querySelector('#resume');
     link.hidden = false;
     link.querySelector('small').textContent = 'Round ' + label(game) + ' · ' + game.players[0].hp + ' health';
-    document.querySelector('#first').classList.remove('gold');
+    document.querySelector('#first').classList.remove('sun');
   }
 } catch { /* No usable save on this device. */ }
 </script>
