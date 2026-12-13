@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {CREATURES, REALMS, KINDS, ROLES, MODES, MODELLED, byId, vellumLink} from './data.js';
 import {buildFigure, eyeColour} from './figures.js';
-import {placeholder} from './board.js';
+import {placeholder, CLIP_SWAP} from './board.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
 
@@ -76,10 +76,10 @@ function loadModel(id) {
     const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); ok({scene: wrap, clips: gl.animations});
   }, undefined, () => ok(null))));
 }
-function put(obj, clips) {
+function put(obj, clips, id) {
   if (shown) { turn.remove(shown); if (shown.userData.fig) shown.traverse(o => o.geometry?.dispose()); } // a model is kept for next time; a figure is rebuilt
   mixer = null; shown = obj; obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); turn.add(obj);
-  if (clips && clips.length) { mixer = new THREE.AnimationMixer(obj); mixer.clipAction(clips.find(c => c.name === 'idle') || clips[0]).play(); } // a rigged model idles
+  if (clips && clips.length) { mixer = new THREE.AnimationMixer(obj); const nm = (id && CLIP_SWAP[id]?.idle) || 'idle'; mixer.clipAction(clips.find(c => c.name === nm) || clips[0]).play(); } // a rigged model idles
 }
 function figureOf(d) { const g = buildFigure(d) || placeholder(d); const s = new THREE.Group(); s.add(g); s.scale.setScalar(1.05); s.userData.fig = true; return s; }
 
@@ -113,7 +113,7 @@ function show(i) {
   if (has[d.id] !== false) loadModel(d.id).then(m => {
     has[d.id] = !!m; markOne(d.id);
     if (my !== token) return;
-    if (m) { put(m.scene, m.clips); badge('model'); } // one creature at a time, so the loaded scene itself is shown (no clone, which would unbind a skinned model) else badge('fig');
+    if (m) { put(m.scene, m.clips, d.id); badge('model'); } // one creature at a time, so the loaded scene itself is shown (no clone, which would unbind a skinned model) else badge('fig');
   });
 }
 // keep the chosen creature in view in the list, scrolling only the list (never the page)

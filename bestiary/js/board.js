@@ -132,8 +132,12 @@ function jewelTick(f, dt) {
   const pulse = Math.pow(Math.max(0, Math.sin(J.ph * 1.7)), 10) + .5 * Math.pow(Math.max(0, Math.sin(J.ph * 4.3 + 1)), 16), u = Math.min(1, J.up);
   J.halo.material.opacity = .18 + .55 * pulse + .7 * u; J.halo.scale.setScalar(1 + .8 * pulse + 2.2 * u); J.core.material.opacity = .45 + .5 * Math.max(pulse, u);
 }
+// a few of ChatGPT's rigged moves don't suit the board, so those creatures play a calmer clip of their own in that slot (Dec 13 review):
+// Mušḫuššu's idle and taunt swing it round on the spot, Garuda's taunt flies off the floor, Falak's crawl smears its tail
+export const CLIP_SWAP = {mushussu: {idle: 'watch', taunt: 'salute'}, garuda: {taunt: 'salute'}, falak: {walk: null}};
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
+  const sw = CLIP_SWAP[f.cid]; if (sw) for (const k in sw) { const src = sw[k]; if (src && by[src]) { by[k] = by[src]; delete by[src]; } else if (!src) delete by[k]; }
   const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; f.jewelB = named.jewel || null; if (f.jewelB) jewel(f);
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
