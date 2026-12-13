@@ -32,12 +32,16 @@
 <link rel="stylesheet" href="css/court.css">
 <link rel="stylesheet" href="../css/portraits.css">
 <link rel="stylesheet" href="../css/battle.css">
+<link rel="stylesheet" href="../css/stone.css">
 </head>
-<body>
+<body class="court">
+<div class="dusk" aria-hidden="true"></div>
 <header class="top">
   <a class="back" href="index.html">‹ Modes</a>
   <div class="brand"><b>Agora</b><small id="sub">Custom game</small></div>
+  <section id="strip" class="strip" aria-label="Round and bonuses"></section>
   <div class="stats" id="stats"></div>
+  <button class="btn" id="expand" hidden aria-pressed="false" aria-label="Expand board" title="Expand board"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   <button class="btn" id="menuBtn" hidden>Menu</button>
 </header>
 
@@ -54,30 +58,28 @@
   <details class="rules"><summary>Customise layers &nbsp; <small id="custom"></small></summary>
   <div class="layers" id="layers"></div></details>
   <div class="go"><button class="btn pri big" id="start">Begin</button></div>
-  <p class="fine">Babylon has a complete cast in 3D. Other regions include sculpted stand-ins.</p>
+  <p class="fine">Babylon is the home court. You can also explore the other regions.</p>
 </main>
 
 <!-- ============================================================ the game -->
 <main id="game" hidden>
-  <div class="coach" id="coach"><span id="advice" aria-live="polite"></span><button class="btn" id="inspect" aria-pressed="false">Inspect</button></div>
-  <div class="tools" id="tools"></div>
-  <section id="lobby" class="lobby"></section>
-  <section id="strip" class="strip"></section>
-  <div class="play">
-    <div class="left">
-      <div id="sky" class="sky"></div>
-      <div id="floor" class="floor"></div>
-      <div id="bench" class="bench"></div>
-      <div id="tray" class="tray"></div>
-    </div>
-    <div class="right">
-      <div id="shopbar" class="shopbar"></div>
-      <div id="shop" class="shop"></div>
-      <div id="sel" class="sel pan" hidden></div>
-      <div id="traits" class="traits"></div>
-      <details class="logbox pan"><summary>What happened</summary><div id="log"></div></details>
-    </div>
+  <div id="sky" class="sky"></div>
+  <div class="court-stage">
+    <div id="floor" class="floor"></div>
+    <div id="bench" class="bench" aria-label="Reserves"></div>
+    <div id="tray" class="tray" aria-label="Inventory"></div>
+    <section id="council" aria-label="Choose your philosopher" hidden></section>
+    <div id="sel" class="sel pan" hidden></div>
+    <div id="traits" class="traits"></div>
+    <section id="lobby" class="lobby"></section>
+    <div class="tools" id="tools"></div>
   </div>
+  <div class="exchange">
+    <div class="coach" id="coach"><span id="advice" aria-live="polite"></span><button class="btn" id="inspect" aria-pressed="false">Inspect</button></div>
+    <div id="shopbar" class="shopbar"></div>
+  </div>
+  <div id="shop" class="shop"></div>
+  <details class="logbox pan"><summary>What happened</summary><div id="log"></div></details>
 </main>
 
 <!-- ============================================================ the fight, on the Bestiary's 3D floor -->
@@ -91,5 +93,6 @@
 <div id="toast" role="status"></div>
 
 <script type="module" src="js/agora/view.js"></script>
+<script type="module" src="../js/garden-motion.js"></script>
 </body>
 </html>

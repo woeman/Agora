@@ -176,12 +176,12 @@ function pfInstall() {
 }
 function pfOfferUpdate() {
   if (!UPD.ready || UPD.shown) return;
-  if (S.mode === 'battle') { setTimeout(pfOfferUpdate, 4000); return; } // wait for the debate to end
+  if (typeof S !== 'undefined' && S.mode === 'battle') { setTimeout(pfOfferUpdate, 4000); return; } // wait for the debate to end
   UPD.shown = true;
   const t = document.createElement('div'); t.id = 'updt';
   t.innerHTML = '<span>A new version of Agora is ready.</span><button type="button" class="pri" id="bUpd">Restart to update</button><button type="button" id="bUpdLater">Later</button>';
   document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('show'));
-  document.getElementById('bUpd').onclick = () => { if (S.mode === 'shop' || S.mode === 'intro') saveRun(); UPD.asked = true; const w = UPD.reg && UPD.reg.waiting; if (w) w.postMessage('skip-waiting'); else location.reload(); };
+  document.getElementById('bUpd').onclick = () => { if (typeof S !== 'undefined' && (S.mode === 'shop' || S.mode === 'intro')) saveRun(); UPD.asked = true; const w = UPD.reg && UPD.reg.waiting; if (w) w.postMessage('skip-waiting'); else location.reload(); };
   document.getElementById('bUpdLater').onclick = () => t.classList.remove('show');
 }
 // the build's version, small on the title screen, so it is easy to see whether an update has arrived

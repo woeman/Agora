@@ -717,15 +717,24 @@ export function autoTurn(G) {
 
 // Checkpoint between decisions only. Preserve the random stream as well as
 // shared references so undo and reload cannot change the next roll.
+// The first adviser is part of shopping. Preserve that offer across undo
+// and reload, but keep every other unanswered decision out of saves.
+export function openingCounsel(G) {
+  const q = G.pending[0];
+  return !!(G.setup.prototypeGame && G.round === 1 && G.on.scholarly &&
+    G.pending.length === 1 && q.kind === 'counsel' &&
+    !you(G).counsel.length && Array.isArray(q.options) && q.options.length &&
+    q.options.every(id => counsellors.some(c => c.id === id)));
+}
 export function snapshot(G) {
-  if (G.fight || G.pending.length || G.over) return null;
+  if (G.fight || (G.pending.length && !openingCounsel(G)) || G.over) return null;
   return JSON.stringify({v: 1, cursor: G.R.state(), game: G});
 }
 export function restore(data) {
   const {v, cursor, game: G} = JSON.parse(data);
   if (v !== 1 || !Number.isInteger(cursor) || !Array.isArray(G?.players) ||
       ![4, PLAYERS].includes(G.players.length) || !G.setup || G.fight ||
-      G.over || G.pending.length || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
+      G.over || (G.pending.length && !openingCounsel(G)) || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
   if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster].some(u=>!RIGGED.has(u.cid)) ||
       p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id))))
     throw Error('Saved formation contains an unavailable rig');
