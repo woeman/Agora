@@ -11,6 +11,7 @@ assert.match(portrait(byId.medusa), /keeper/);
 import {fightRows} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';
 import {framing} from '../bestiary/js/framing.js';
+import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
 for (const [i,id] of PAINTINGS.entries()) {
@@ -54,6 +55,20 @@ if (!fullRoster) for (const region of ['mideast','europe','africa','asia']) {
   const f = R.startFight(g);
   assert.ok(f.B.units.length);
   for (const u of f.B.units) assert.ok(RIGGED.has(u.cid) && !u.cid.startsWith('ph-'));
+}
+// Sources must be independent and continuous across a hidden-tab resume.
+for (let i=0;i<15;i++) {
+  const first=burn(0,i);
+  assert.notDeepEqual(first,burn(0,i+1));
+  let prev=first;
+  for (let frame=1;frame<=300;frame++) {
+    const now=burn(frame/30,i);
+    assert.ok(now.heat>.65 && now.heat<1.35);
+    assert.ok(now.stretch>.6 && now.stretch<1.4 && Math.abs(now.lean)<.45);
+    assert.ok(Math.abs(now.heat-prev.heat)<.18);
+    prev=now;
+  }
+  assert.deepEqual(burn(0,i),first);
 }
 for (const aspect of [.63,1,1.4,2.2,3.6]) for (const whole of [true,false]) {
   const {home:[x,y,z],look:[,ty,tz]}=framing(aspect,38,whole,true);

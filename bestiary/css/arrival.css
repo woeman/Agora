@@ -52,11 +52,17 @@ dialog .stone{width:100%;margin-top:14px}
 #updt .pri{background:#ffdf98;color:#2a1c11}
 @media(max-aspect-ratio:1/1){
   body{align-items:end}
-  .dusk{--crop:78%}
+  .dusk{--crop:55.5%}
   .dusk::after{background:linear-gradient(0deg,#040e1ceb,#071628ba 41%,transparent 87%)}
   header{right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
   main{--width:min(89vw,430px);margin:0 auto;padding:calc(72px + env(safe-area-inset-top)) 0 calc(6svh + env(safe-area-inset-bottom))}
   nav{margin:4svh auto 8px;gap:10px}
+}
+@media(max-aspect-ratio:4/5) and (min-height:650px){
+  main{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-start;padding-top:max(12svh,73px);padding-bottom:max(3svh,env(safe-area-inset-bottom))}
+  .seal{margin:0 auto}
+  nav{margin-top:auto;padding-top:24px}
+  .dusk::after{background:linear-gradient(#060b2054,#0e143694 23%,transparent 44%,transparent 55%,#0312249e 79%,#04101dd9)}
 }
 @media(max-height:565px) and (orientation:landscape){
   main{--width:clamp(238px,34vw,310px);padding:12px 0}

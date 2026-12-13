@@ -6,6 +6,7 @@
 // A Meshy scene can be added later: drop models/arena/<region>.glb in and it is placed round the floor too.
 // =====================================================================
 import * as THREE from 'three';
+import {burn} from './firelight.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ROWS} from './sim.js';
 import {mesoKinds, mesoMaterials, mesoScene, mesoSand, mesoPaving, MESO_TALL, MESO_LOW} from './arena-mesopotamia.js';
@@ -275,7 +276,7 @@ export function buildArena(mode, onModel) {
     const p = new THREE.PointLight(A.glow, mode === 'hall' ? 6 : 4.5, 7, 1.6); p.position.set(x, 1.4, z); root.add(p); lights.push(p);
     const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
     const wood = M(0x4a3424), bronze = M(0x8a6a3a, {metalness: .5, roughness: .45}), clay = M(0xa8784a);
-    let fy = 1.3;
+    let fy = 1.3, lamp;
     if (A.light === 'tripod') { for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(G.cyl(.025, .03, 1.25, 4), bronze); const a = i / 3 * Math.PI * 2; l.position.set(Math.cos(a) * .14, .58, Math.sin(a) * .14); l.rotation.set(Math.sin(a) * .22, 0, -Math.cos(a) * .22); g.add(l); }
       const bowl = new THREE.Mesh(G.cyl(.24, .1, .16, 10), bronze); bowl.position.y = 1.18; g.add(bowl); fy = 1.38; }
     else if (A.light === 'firebowl') { const post = new THREE.Mesh(G.cyl(.08, .12, 1, 6), wood); post.position.y = .5; g.add(post); const bowl = new THREE.Mesh(G.cyl(.26, .12, .2, 8), M(0x3a3028)); bowl.position.y = 1.08; g.add(bowl); fy = 1.32; }
@@ -283,9 +284,32 @@ export function buildArena(mode, onModel) {
       const bowl = new THREE.Mesh(G.cyl(.3, .16, .2, 10), bronze); bowl.position.y = .68; g.add(bowl); fy = .92; }
     else if (A.light === 'torch') { const post = new THREE.Mesh(G.cyl(.05, .07, 1.2, 6), wood); post.position.y = .6; g.add(post); const cup = new THREE.Mesh(G.cyl(.14, .08, .18, 8), clay); cup.position.y = 1.24; g.add(cup); fy = 1.45; }
     else if (A.light === 'lantern') { for (const [geo, y] of [[G.box(.36, .1, .36), .05], [G.cyl(.07, .09, .6, 6), .4], [G.box(.4, .3, .4), .85], [G.cone(.36, .24, 4), 1.12]]) { const m = new THREE.Mesh(geo, P.stone); m.position.y = y; if (y > 1) m.rotation.y = Math.PI / 4; g.add(m); }
-      const lamp = new THREE.Mesh(G.box(.26, .2, .42), new THREE.MeshBasicMaterial({color: 0xffd890})); lamp.position.y = .85; g.add(lamp); p.position.y = .9; fy = null; }
+      lamp = new THREE.Mesh(G.box(.26, .2, .42), new THREE.MeshBasicMaterial({color: 0xffd890})); lamp.position.y = .85; g.add(lamp); p.position.y = .9; fy = null; }
     else { const b = new THREE.Mesh(G.cyl(.18, .24, 1.1, 8), M(0x3a2c22)); b.position.y = .55; g.add(b); }
-    if (fy) { const f = new THREE.Mesh(G.cone(.16, .4, 7), new THREE.MeshBasicMaterial({color: 0xffb35a})); f.position.set(x, fy, z); root.add(f); flames.push(f); }
+    const id=lights.length, strength=mode==='mideast'?3.75:p.intensity;
+    let flame;
+    if (fy) {
+      // Pivot at the wick so the base never lifts away from the bowl.
+      flame=new THREE.Mesh(G.cone(.15,.43,9).clone().translate(0,.215,0),
+        new THREE.MeshBasicMaterial({color:0xffad45}));
+      flame.position.set(x,fy-.2,z);
+      const heart=new THREE.Mesh(G.cone(.099,.31,8),new THREE.MeshBasicMaterial({color:0xffefac}));
+      heart.position.set(.016,.143,.052);
+      flame.add(heart);root.add(flame);flames.push(flame);
+    }
+    updates.push(t=>{
+      const {heat,stretch,lean}=burn(t,id);
+      // Stone lanterns shelter the flame from strong gusts.
+      p.intensity=strength*(lamp ? .5+.5*heat : heat);
+      if (lamp) {
+        lamp.material.color.setHex(0xffd890).multiplyScalar(.35+.65*heat);
+      } else {
+        flame.scale.set(.92+.08*heat,stretch,1);
+        flame.rotation.z=lean;flame.rotation.x=.28*lean;
+        flame.material.color.setRGB(1,.22+.24*heat,.025+.045*heat);
+        p.position.set(x-.21*lean,fy-.2+.23*stretch,z+.06*lean);
+      }
+    });
   }
 
   // ------------------------------------------------ drifting motes: fireflies, dust, petals
