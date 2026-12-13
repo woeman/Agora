@@ -58,10 +58,21 @@
     <p id="gMyth"></p>
     <div id="gAbility"></div>
     <div class="tier"><span>Star level</span><div id="stars" role="group" aria-label="Star level"></div></div>
+    <button type="button" id="compare" class="stone" aria-haspopup="dialog">Compare creatures</button>
     <div id="gStats"></div>
     <div id="gBonds"></div>
   </article>
 </main>
+<dialog id="comparison" aria-labelledby="compare-title">
+  <div class="compare-menu">
+    <div class="compare-heading"><h2 id="compare-title">Compare</h2><button type="button" id="stopCompare" autofocus>Close</button></div>
+    <div class="compare-fields">
+      <select id="first" aria-label="First creature"></select><select id="firstStar" aria-label="First creature star level"></select>
+      <select id="second" aria-label="Second creature"></select><select id="secondStar" aria-label="Second creature star level"></select>
+    </div>
+  </div>
+  <div id="comparisonBody"></div>
+</dialog>
 <script type="module" src="js/gallery.js"></script>
 </body>
 </html>

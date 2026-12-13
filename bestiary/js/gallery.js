@@ -1,5 +1,6 @@
 import {CREATURES,REALMS,TRAITS,traitsOf,vellumLink} from './data.js';
 import {emblem} from './synergies.js';
+import {comparison} from './compare.js';
 import {RIGGED} from './roster.js';
 import {previewFormation} from './sim.js';
 import {ability,attributes} from './attributes.js';
@@ -53,9 +54,49 @@ function info(d){
   stats();
   $('gBonds').innerHTML=traitsOf(d).filter(k=>TRAITS[k]).map(k=>{
     const b=TRAITS[k];
-    return `<details><summary>${emblem(k)}<span>${b.name}<small>${b.th.join(' / ')}</small></span></summary>${b.th.map((n,i)=>'<p><b>'+n+'</b> · '+b.txt[i]+'</p>').join('')}</details>`;
+    const peers=creatures.filter(x=>x.id!==d.id && traitsOf(x).includes(k));
+    const peeks=peers.length?'<div class="peers">'+peers.map(x=>'<button type="button" data-peer="'+x.id+'">'+x.name+'</button>').join('')+'</div>':'';
+    return `<details><summary>${emblem(k)}<span>${b.name}<small>${b.th.join(' / ')}</small></span></summary>${b.th.map((n,i)=>'<p><b>'+n+'</b> · '+b.txt[i]+'</p>').join('')}${peeks}</details>`;
   }).join('');
 }
+// The table only reads the sim. Keep one model loaded and resume its clip
+// from the same frame if it was playing before comparison.
+let resumeClip=false;
+for(const select of [$('first'),$('second')]){
+  for(const d of creatures)select.add(new Option(d.name,d.id));
+}
+for(const select of [$('firstStar'),$('secondStar')]){
+  for(const n of [1,2,3])select.add(new Option('★'.repeat(n),n));
+}
+function compareNow(){
+  const a=creatures.find(x=>x.id===$('first').value);
+  const b=creatures.find(x=>x.id===$('second').value);
+  $('comparisonBody').innerHTML=comparison(a,b,+$('firstStar').value,+$('secondStar').value);
+}
+$('comparison').onchange=compareNow;
+$('compare').onclick=()=>{
+  if(!active)return;
+  const candidate=group.find(d=>d!==active && d.realm===active.realm)||
+    group.find(d=>d!==active)||creatures.find(d=>d!==active)||active;
+  $('first').value=active.id;
+  $('second').value=candidate.id;
+  $('firstStar').value=$('secondStar').value=star;
+  resumeClip=playing;play(false);
+  compareNow();$('comparison').showModal();$('comparison').scrollTop=0;
+};
+$('stopCompare').onclick=()=>$('comparison').close();
+$('comparison').onclose=()=>{if(resumeClip && !$('clips').disabled)play(true);resumeClip=false};
+$('gBonds').onclick=e=>{
+  const button=e.target.closest('[data-peer]');
+  if(!button)return;
+  const d=creatures.find(x=>x.id===button.dataset.peer);
+  if(!group.includes(d)){
+    $('gRealm').value=$('price').value=$('search').value='';
+    filter();
+  }
+  show(d);
+  if(innerWidth<=960)$('gStage').scrollIntoView({block:'start'});
+};
 function reveal(button){
   const pane=$('gList'), a=pane.getBoundingClientRect(), b=button.getBoundingClientRect();
   if (b.top<a.top) pane.scrollTop-=a.top-b.top+4;
@@ -93,7 +134,8 @@ async function show(d){
     $('poster').hidden=true;$('gGl').style.visibility='visible';
     $('clips').disabled=$('reset').disabled=false;
     $('status').textContent='';
-    play(!reducedMotion());
+    if($('comparison').open)resumeClip=!reducedMotion();
+    else play(!reducedMotion());
   } catch {
     if(signal.aborted)return;
     $('status').textContent=viewer?'Model unavailable. ':'3D unavailable on this device.';
@@ -134,7 +176,7 @@ for(const cost of new Set(creatures.map(c=>c.cost))) $('price').add(new Option(c
 $('gRealm').onchange=$('price').onchange=$('search').oninput=filter;
 $('gPrev').onclick=()=>step(-1);$('gNext').onclick=()=>step(1);
 window.addEventListener('keydown',e=>{
-  if(e.target.closest('input,select')||e.altKey||e.metaKey||e.ctrlKey)return;
+  if($('comparison').open||e.target.closest('input,select')||e.altKey||e.metaKey||e.ctrlKey)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
 });
 filter();

@@ -72,7 +72,29 @@ async function exercise(){
       find('[data-standings]').click();find('#box [data-done]').click();
       log.push(w+'x'+h);
     }
-    result.textContent='PASS '+log.join(' ');
+    const galleryLoaded=new Promise(resolve=>frame.onload=resolve);
+    frame.src='/bestiary/gallery.html#lamassu';
+    await galleryLoaded;
+    const gd=frame.contentDocument;
+    await gd.fonts.ready;
+    const q=s=>gd.querySelector(s);
+    check(q('#gName').textContent==='Lamassu','gallery deep link');
+    for(const [w,h] of [[320,568],[390,844],[844,390],[1280,800]]){
+      frame.width=w;frame.height=h;void frame.offsetWidth;
+      q('#compare').click();
+      check(q('#comparison').open,'comparison missing');
+      q('#second').value='ifrit';q('#secondStar').value=3;
+      q('#secondStar').dispatchEvent(new Event('change',{bubbles:true}));
+      const dialog=q('#comparison');
+      check(dialog.scrollWidth<=dialog.clientWidth+1,'comparison clipped at '+w);
+      check(q('#comparisonBody').textContent.includes('Ifrit · ★★★'),'star comparison');
+      q('#stopCompare').click();
+      check(q('#gBonds .sigil').getBoundingClientRect().width>=34,'gallery emblems');
+    }
+    q('#gBonds summary').click();
+    q('#gBonds [data-peer]').click();
+    check(q('#gName').textContent!=='Lamassu','peer navigation');
+    result.textContent='PASS '+log.join(' ')+' and gallery comparisons';
   }catch(err){result.textContent='FAIL '+log.join(' ')+' '+err.message+' '+err.stack}
 }
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};

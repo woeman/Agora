@@ -66,3 +66,41 @@ body{height:100dvh;display:flex;flex-direction:column}
  #clips{padding:7px 10px;gap:3px 7px}
 }
 @media(max-width:380px){h1{letter-spacing:.02em}.filters select{padding-inline:2px}}
+
+#compare{width:100%;min-height:44px;margin-top:12px;font:600 15px system-ui,sans-serif}
+.peers{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.peers button,#stars button{min-height:44px}
+#stars button{min-width:44px}
+#comparison{box-sizing:border-box;color:#fff1d2;background:linear-gradient(150deg,#172f43,#061522);
+  border:1px solid #d2ac69;border-radius:10px;padding:0 16px 14px;width:min(620px,96vw);
+  max-width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#comparison::backdrop{background:#020a13d6;backdrop-filter:blur(5px)}
+body:has(#comparison[open]){overflow:hidden}
+.compare-menu{position:sticky;top:0;padding:10px 0;z-index:3;background:#142c40;border-bottom:1px solid #b89255}
+.compare-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#compare-title{font-size:20px}
+.compare-fields{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:6px}
+.compare-fields select,#stopCompare{min-height:44px;border-color:#7a98a8;background:#071b2a;font:600 16px system-ui,sans-serif}
+#stopCompare{color:#ffe09d;padding-inline:14px}
+.compare-grid{border-collapse:collapse;table-layout:fixed;width:100%;text-align:center;margin-top:12px;font:14px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.compare-grid .art{width:100%;max-width:145px;aspect-ratio:1.3;margin:0 auto 8px;border:1px solid #cfab6844;border-radius:4px}
+.compare-grid th,.compare-grid td{padding:8px 4px;border-bottom:1px solid #a7c4d730;overflow-wrap:anywhere}
+.compare-grid th:first-child{width:35%;text-align:left;color:#cddeed;font-weight:500}
+.compare-grid th small{display:block;color:#ffdf98;letter-spacing:1px}
+.compare-grid thead th{vertical-align:bottom}
+.compare-grid td{color:#bed0e0}
+.compare-grid .diff td{background:#264a513d;color:#ffedc9;font-weight:650}
+#comparisonBody{font-size:15px;overflow-wrap:anywhere}
+#comparisonBody h3{margin-bottom:5px;color:#ffe1a9;font:600 16px/1.4 system-ui,sans-serif}
+#comparisonBody p{margin:6px 0;color:#d1e5ef}
+#comparisonBody .compare-note{font-size:13px;margin-top:10px}
+.shared{display:flex;gap:6px 14px;flex-wrap:wrap}.shared span{display:flex;align-items:center;gap:6px}
+@media(max-width:400px){
+  #comparison{padding-inline:9px}
+  #stars button{padding-inline:4px}
+  #gTop{flex-wrap:wrap}
+}
+@media(max-height:520px){
+  .compare-menu{position:static}
+}
