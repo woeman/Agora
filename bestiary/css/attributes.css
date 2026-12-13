@@ -1,0 +1,8 @@
+.attributes{margin:9px 0;color:#ebf1f1;font:13px/1.45 system-ui,sans-serif;text-align:left;border-block:1px solid #caa56559;font-variant-numeric:tabular-nums}
+.attributes summary{cursor:pointer;min-height:36px;box-sizing:border-box;padding:8px 4px;color:#ffdb93;font-weight:650}
+.attributes summary:is(:hover,:focus-visible){background:#d2a25320;color:#fff3c7}
+.attributes dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:1px 12px;margin:0 0 8px}
+.attributes dl div,.ledger>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1px 4px;padding:5px 3px;border-bottom:1px solid #d6cda41a}
+.attributes dt{color:#c4d7e2}.attributes dd{margin:0;font-weight:650}.attributes dd small{color:#aebdc7}
+.attributes .delta,.ledger .delta{color:#a6eed4;background:linear-gradient(90deg,#2f967729,#348e6712)}
+.attributes p,#game #sel .attributes p{font:12px/1.45 system-ui,sans-serif;color:#b3ccd8;margin:6px 0}

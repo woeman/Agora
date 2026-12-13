@@ -28,9 +28,16 @@ export function statsOf(cid, star) {
 }
 
 let UID = 1;
-function makeUnit(spec, side) {
+// Planning must never consume an ID or a draw from a live battle.
+export function previewFormation(specs, field = true) {
+  const B = {units: specs.map((s,i) => makeUnit(s,'A',-1-i)), side:{A:{},B:{}}, events:[], R:rng(1), t:0};
+  if (field) applySynergies(B,'A');
+  return B;
+}
+
+function makeUnit(spec, side, uid = UID++) {
   const d = byId[spec.cid], s = statsOf(spec.cid, spec.star);
-  const u = {uid: UID++, cid: spec.cid, side, star: spec.star, c: spec.c, r: spec.r, d,
+  const u = {uid, cid: spec.cid, side, star: spec.star, c: spec.c, r: spec.r, d,
     hp: s.hp, maxhp: s.hp, atk: s.atk, as: s.as, arm: s.arm, range: s.range, maxMana: s.mana, mana: 0,
     cd: .3 + (spec.c % 3) * .08, moveCd: 0, stun: 0, shield: 0, dodge: 0, steal: 0, venom: 0, revive: d.revive || 0, revived: false,
     atkMul: 1, asMul: 1, dmgMul: 1, buffs: [], poison: [], taunt: null, tauntT: 0, miss: 0, missT: 0, weak: 0, weakT: 0,
