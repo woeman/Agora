@@ -108,6 +108,7 @@ function skDrive(u, F, now) {
   const edge = (k, v) => { const was = s['_' + k] || 0; s['_' + k] = v; return v > was + .05; };
   const argued = (u.exp || 0) !== (s._exp ?? (u.exp || 0)); s._exp = u.exp || 0; // a duellist making a point (argue() counts them)
   const lunge = edge('lunge', u.lunge || 0) || argued, rec = edge('rec', u.rec || 0), cast = edge('cast', u.castT || 0), lev = edge('lev', u.lev || 0);
+  if (u.dead && u.slump) { if (!s.frozen) { skPlay(s, 'idle', true, now); s.rate = 1e-4; s.c0 = 0; s.ts = now; s.frozen = true; } return s; } // Parliament: the persuaded sit still
   if (u.dead) { if (s.clip !== 'fall' && s.clip !== 'flop') skPlay(s, F.clips.flop && (u.uid || 0) % 3 === 1 ? 'flop' : 'fall', false, now); return s; } // one in three goes down like a landed salmon
   if (!battle) { s.bowed = false;
     // the winners dance on the result screen; between debates a thinker now and then vibes for a few seconds
@@ -123,6 +124,7 @@ function skDrive(u, F, now) {
   if (cast) { skPlay(s, 'cast', false, now); s.keep = now + Math.min(dur('cast'), 2.2); return s; }
   if (rec && now - s.lastHit > 1.4 && (u.rec || 0) > .5) { s.lastHit = now; skPlay(s, 'hit', false, now); s.keep = now + Math.min(dur('hit'), 1.1); return s; }
   // close-range thinkers throw a punch (a Meshy strike clip, where the model has one); the rest keep gesturing
+  if (lunge && parlOn() && now - (s.lastStrike || -9) > 1.1) { const c = {thrust: 'point', push: 'cast', palm: 'cast', point: 'point'}[parlPose(u)]; if (F.clips[c]) { s.lastStrike = s.engaged = now; skPlay(s, c, false, now); s.keep = now + Math.min(dur(c), 1.1) - SK_FADE; return s; } }
   if (lunge && u.rng <= 1 && F.clips.strike && now - (s.lastStrike || -9) > .9) { s.lastStrike = s.engaged = now; skPlay(s, 'strike', false, now); s.keep = now + Math.min(dur('strike'), 1.25) - SK_FADE; return s; }
   if (lunge) s.engaged = now;
   const talking = s.engaged && now - s.engaged < 3;
@@ -160,14 +162,15 @@ function drawSkinned(u) {
   const m = skModel(u.id); if (!m) return false;
   const p = figPose(u), sc = (u.bench ? .86 : 1) * STAGE_SCALE[(u.star || 1) - 1], ak = ascK(u), dg = DIG();
   // the clips carry the body; figPose's lean and recoil would double it, so only position, facing and ascension are kept
-  const yaw = p.yaw, pitch = u.dead ? 0 : p.pitch * .25;
+  const yaw = p.yaw, pitch = u.dead ? (u.slump ? p.pitch * .9 : 0) : p.pitch * .25;
   skPose(m, u, R.t);
   const fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255), sel = S.sel === u || IN.hover === u;
-  const o = {flash: Math.min(1, u.flash || 0) * (dg ? .22 : .85), dis: u.dead ? clamp((u.dieT - .7) / .3, 0, 1) : 0, edge: fc, spec: .2,
+  const o = {flash: Math.min(1, u.flash || 0) * (dg ? .22 : .85), dis: u.dead && !u.slump ? clamp((u.dieT - .7) / .3, 0, 1) : 0, edge: fc, spec: .2,
     ghost: u.banish > 0 ? .25 : (u.alpha ?? 1) < 1 ? .15 : 0,
     tint: u.charm > 0 ? [1, .3, .55] : (u.empty > 0 || u.mananull > 0) ? [.05, .03, .08] : [0, 0, 0], tintK: u.charm > 0 ? .25 : (u.empty > 0 || u.mananull > 0) ? .3 : 0,
     glow: (sel ? .3 : 0) + (u.castT > 0 ? .4 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0) + (u.conv && S.mode === 'battle' ? .06 : 0) + (u.star === 3 ? .07 + .05 * Math.sin(R.t * 3) : 0) + ak * .9,
     glowCol: sel ? [1, 1, 1] : u.castT > 0 ? fc : ak > 0 || u.star === 3 ? [1, .85, .4] : u.side ? (u.side === 'A' ? [1, .8, .4] : [.85, .9, 1]) : fc};
+  if (u.slump) { o.tint = [.05, .05, .07]; o.tintK = .4 * parlSlump(u); o.glow = 0; }
   skDraw(m, skMatrix(m, p.x, p.y, p.z, yaw, pitch, p.roll, sc), o);
   return true; }
 // the close-up viewer: a bow, then the champion idles and makes a point every few seconds

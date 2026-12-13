@@ -516,6 +516,7 @@ body.gd-noinfo #info{display:none!important}
 <script src="js/degrees.js"></script>
 <script src="js/barks.js"></script>
 <script src="js/game.js"></script>
+<script src="js/parliament.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/mobile.js"></script>
 <script src="js/title.js"></script>
@@ -536,6 +537,7 @@ body.gd-noinfo #info{display:none!important}
     // a quiet arena behind the title, so the canvas is never empty
     const m = MOTM.state; await prepArena(m); buildArena(m);
     showTitle(); requestAnimationFrame(frame);
+    if (new URLSearchParams(location.search).get('form') === 'parliament') newRun({form: 'parliament', tenets: true}); // /parliament.html
     window.__agora = {S, B, R, simBattleSync, restartRound: startRound, newRun, fight, buy, setSide, startShop, nextRound, rivalTeam, syncUnits, autoFill, motion};
   };
   boot();

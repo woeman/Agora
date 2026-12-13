@@ -1,0 +1,235 @@
+// =====================================================================
+// AGORA · MODES PROTOTYPE — the layers. Pure data and small rule helpers, no DOM, so Node can test them.
+//
+// A game is the Bestiary's lobby (you and seven computer rivals, one shared pool) with any of these layers
+// switched on, like the victory boxes on Civilization's setup screen. Each preset is just a set of ticked boxes.
+// Effects run in rules.js: a layer touches gold and the shop between fights, or the units as a fight starts
+// (applyLayers), or the fight while it runs (tickLayers).
+// =====================================================================
+import {byId, REALMS} from '../../../js/data.js';
+
+// ------------------------------------------------------------------ the boxes on the setup screen
+export const LAYERS = [
+  {id: 'scholarly',  name: 'Scholarly',   icon: '📜', line: 'Philosophers as counsel',
+    txt: 'Three times a game (rounds 2-1, 3-2 and 4-2), pick one of three philosophers. Each gives your whole side a small boon, and a big one when your board fits their thinking.'},
+  {id: 'divine',     name: 'Divine',      icon: '⚡', line: 'A god’s blessing',
+    txt: 'Before the first round, pick one blessing from three ancient pantheons. It sets the big rule of your game, and creatures from the same culture make it stronger.'},
+  {id: 'mythic',     name: 'Mythic',      icon: '🏺', line: 'Relics',
+    txt: 'Mythic relics that stay with a creature all game: Mjolnir, the Golden Fleece, the Ring of Gyges, Pandora’s box. One is offered at the carousels of stages 2, 4 and 6.'},
+  {id: 'mercantile', name: 'Mercantile',  icon: '⚖', line: 'A market that moves',
+    txt: 'Prices follow demand. When the lobby buys a creature up, it costs more; when no one wants it, it gets cheaper. Sell high.'},
+  {id: 'caravans',   name: 'Caravans',    icon: '🐪', line: 'Trade routes',
+    txt: 'Field two creatures from each end of a trade route (the Royal Road, the Silk Road…) and the route pays gold every round.'},
+  {id: 'political',  name: 'Political',   icon: '🏛', line: 'The senate and statesmen',
+    txt: 'Every stage the lobby votes on a law from three. Buy votes, take bribes, and seat a statesman with extra votes and one special move. Win fights to unlock a greater statesman.'},
+  {id: 'monumental', name: 'Monumental',  icon: '🗿', line: 'Wonders',
+    txt: 'Each region has wonders. Chip gold into one over several rounds; the first player to finish it keeps its power for good, and it rises behind your floor.'},
+  {id: 'terrestrial', name: 'Terrestrial', icon: '🎲', line: 'Lands and dice',
+    txt: 'Pick a home tile: coast, desert, river, mountain or forest, each with a number. Two dice roll every round; your tile pays when its number comes up. A seven brings a raid.'},
+  {id: 'odyssey',    name: 'Odyssey',     icon: '🧭', line: 'A journey through the regions',
+    txt: 'The long game: 150 health, and every stage moves to a new region, with its own shop, wonders and lands. Your creatures travel with you.'},
+];
+export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
+
+// the presets: a name for a set of ticked boxes. 'oracle' and 'parliament' open their own screens.
+export const PRESETS = [
+  {id: 'classic',  name: 'Classic',  sub: 'Creatures, synergies, items and dragons. The quick game.', layers: []},
+  {id: 'scholar',  name: 'Scholar',  sub: 'Classic, with philosophers as counsel.', layers: ['scholarly']},
+  {id: 'pantheon', name: 'Pantheon', sub: 'Scholar, plus a god’s blessing and mythic relics. Big, flashy builds.', layers: ['scholarly', 'divine', 'mythic']},
+  {id: 'agora',    name: 'The Agora', sub: 'Everything: markets, trade, the senate, wonders, lands and dice, on a journey through every region.',
+    layers: ['scholarly', 'divine', 'mythic', 'mercantile', 'caravans', 'political', 'monumental', 'terrestrial', 'odyssey']},
+  {id: 'oracle',   name: 'The Oracle', sub: 'Today’s puzzle: one fixed enemy board, a twist, six tries. The same for everyone.', page: 'oracle'},
+  {id: 'parliament', name: 'Parliament', sub: 'The philosophers take their seats on facing benches and fire their arguments across the floor.', page: 'parliament'},
+];
+
+// ------------------------------------------------------------------ helpers over a side's units
+const countBy = (units, f) => { const n = {}; const seen = new Set(); for (const u of units) { if (seen.has(u.cid)) continue; seen.add(u.cid); const k = f(byId[u.cid]); if (k) n[k] = (n[k] || 0) + 1; } return n; };
+export const realmCount = (units, realm) => countBy(units, d => d.realm)[realm] || 0;
+export const kindCount = (units, kind) => countBy(units, d => d.kinds[0])[kind] || 0;
+export const FIRE = new Set(['hydra', 'chimera', 'firebird', 'apep', 'scarab', 'adze', 'aziza', 'djinn', 'ifrit', 'qilin', 'kitsune', 'zmey', 'fafnir', 'mushussu', 'fenghuang', 'bennu', 'simurgh', 'impundulu', 'long', 'tiamat']);
+export const SEA = new Set(['kraken', 'jormungandr', 'kelpie', 'bahamut', 'marid', 'makara', 'mamiwata', 'mamlambo', 'inkanyamba', 'kappa', 'naga', 'sobek', 'tiamat', 'ninki']);
+
+// ------------------------------------------------------------------ Scholarly: philosophers as counsel
+// Each has a small boon for anyone (base) and a big one when the board fits (fit(units) -> true). art: ../../art/h/<id>.webp
+// Effects are applied by rules.js through the keys in fx/big: see applyCounsel there.
+export const COUNSEL = [
+  {id: 'heraclitus', name: 'Heraclitus', school: 'Everything flows', base: 'Your creatures’ attacks burn for 12 a second over 3 seconds.',
+    big: 'Burn is tripled with three or more fire creatures (Ifrit, Djinn, Firebird, Mushussu…).', fit: u => u.filter(x => FIRE.has(x.cid)).length >= 3},
+  {id: 'suntzu', name: 'Sun Tzu', school: 'The art of war', base: 'Your front row strikes first and attacks 15% faster for the first 5 seconds.',
+    big: 'With two or more Chinese and Korean creatures, the front row also hits 25% harder all fight.', fit: u => realmCount(u, 'china') >= 2},
+  {id: 'diogenes', name: 'Diogenes', school: 'Want nothing', base: 'Your creatures gain 4% health and attack.',
+    big: 'Field fewer creatures than your level allows: +15% health and attack for each empty place (up to four).', fit: (u, ctx) => ctx && ctx.empty > 0},
+  {id: 'marcus', name: 'Marcus Aurelius', school: 'The inner citadel', stoic: true, base: 'Your creatures gain 12 armour. A Stoic: raids on your lands pass you by.',
+    big: 'With two or more Guardians, every creature gains 4 armour a second as the fight goes on (up to 60).', fit: u => kindCount(u, 'guardian') >= 2},
+  {id: 'epictetus', name: 'Epictetus', school: 'What is in our power', stoic: true, base: 'Your creatures take 8% less from powers. A Stoic: raids on your lands pass you by.',
+    big: 'With two or more Deathless, those that rise come back at full health.', fit: u => kindCount(u, 'deathless') >= 2},
+  {id: 'plato', name: 'Plato', school: 'The Forms', base: 'Your creatures gain 6% health.',
+    big: 'Creatures of your largest realm (three or more) gain 8% health and damage for every other member of that realm.', fit: u => Math.max(0, ...Object.values(countBy(u, d => d.realm))) >= 3},
+  {id: 'laozi', name: 'Laozi', school: 'The way that yields', base: 'Your creatures heal 1% of their health a second.',
+    big: 'With two or more Chinese and Korean or Japanese creatures, they heal 3% a second.', fit: u => realmCount(u, 'china') + realmCount(u, 'japan') >= 2},
+  {id: 'socrates', name: 'Socrates', school: 'Know that you do not know', base: 'Rivals start every fight with their power emptied.',
+    big: 'With two or more Tricksters, the rival front row is also stunned for 1.5 seconds as the fight opens.', fit: u => kindCount(u, 'trickster') >= 2},
+  {id: 'aristotle', name: 'Aristotle', school: 'The golden mean', base: 'Your creatures gain 5% attack speed.',
+    big: 'With four or more different kinds and none fielded more than twice, everything gains 15% health, attack and speed.', fit: u => { const k = countBy(u, d => d.kinds[0]); return Object.keys(k).length >= 4 && Math.max(...Object.values(k)) <= 2; }},
+  {id: 'hobbes', name: 'Hobbes', school: 'Leviathan', base: 'Your costliest creature gains 20% health.',
+    big: 'With a dragon or a five on the floor, it gains 60% health and 25% damage, and its allies 10 armour.', fit: u => u.some(x => byId[x.cid].cost >= 5)},
+  {id: 'nietzsche', name: 'Nietzsche', school: 'Become who you are', base: 'Creatures below half health deal 15% more.',
+    big: 'Your two- and three-star creatures deal 25% more all fight.', fit: u => u.filter(x => x.star >= 2).length >= 3},
+  {id: 'descartes', name: 'Descartes', school: 'Doubt until certain', base: 'Your first creature to fall each fight rises at 40% health.',
+    big: 'With two or more Hexers or Sorcerers, your first two to fall rise, at 40%.', fit: u => u.filter(x => ['hexer', 'sorcerer'].includes(byId[x.cid].role)).length >= 2},
+  {id: 'smith', name: 'Adam Smith', school: 'The wealth of nations', econ: true, base: '+1 gold of interest each round.',
+    big: 'Holding a trade route: +3 gold each round instead.', fit: (u, ctx) => ctx && ctx.routes > 0},
+  {id: 'keynes', name: 'Keynes', school: 'Spend in the slump', econ: true, base: 'Get back 25% of the gold you spent last round.',
+    big: 'On a losing streak of two or more, get back 50%.', fit: (u, ctx) => ctx && ctx.streak <= -2},
+  {id: 'confucius', name: 'Confucius', school: 'Ritual and order', base: 'Creatures beside an ally gain 8 armour.',
+    big: 'On a win streak of two or more, they gain 25 armour and 10% damage.', fit: (u, ctx) => ctx && ctx.streak >= 2},
+  {id: 'epicurus', name: 'Epicurus', school: 'A quiet pleasure', base: 'Heal 2 health after every fight you win.',
+    big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
+];
+export const COUNSEL_BY = Object.fromEntries(COUNSEL.map(c => [c.id, c]));
+export const COUNSEL_ROUNDS = ['2-1', '3-2', '4-2'];
+
+// ------------------------------------------------------------------ Divine: one blessing, from ancient pantheons only
+// (Living faiths are left out on purpose. Norse, Greek, Egyptian, Mesopotamian and Celtic myth are told as old stories.)
+export const BLESSINGS = [
+  {id: 'zeus', name: 'Zeus', pantheon: 'Greek', realms: ['olympus'], col: '#ffe680',
+    txt: 'Every 3 seconds lightning strikes the strongest rival for 110. Each Olympian creature adds 35.'},
+  {id: 'odin', name: 'Odin', pantheon: 'Norse', realms: ['norse'], col: '#9fd4ff',
+    txt: 'When one of your creatures falls, the rest gain 8% damage and attack speed. Each Norse creature adds 3%.'},
+  {id: 'ra', name: 'Ra', pantheon: 'Egyptian', realms: ['nile'], col: '#ffc24a',
+    txt: 'For the first 5 seconds of each fight your creatures heal 4% of their health a second. Each Nile creature adds a second.'},
+  {id: 'ishtar', name: 'Ishtar', pantheon: 'Mesopotamian', realms: ['mesopotamia'], col: '#ff9fd0',
+    txt: 'Your creatures start each fight shielded for 12% of their health; Mesopotamian creatures for 30%.'},
+  {id: 'marduk', name: 'Marduk', pantheon: 'Babylonian', realms: ['mesopotamia'], col: '#7fd0ff',
+    txt: 'Slayer of Tiamat: your creatures deal 30% more to fives and dragons. Mesopotamian creatures attack 10% faster.'},
+  {id: 'dagda', name: 'The Dagda', pantheon: 'Irish', realms: ['wild'], col: '#9fe09a',
+    txt: 'The cauldron that never empties: heal 2 health after every fight, and your creatures heal 1% a second. Wildwood creatures double both.'},
+];
+export const BLESSING_BY = Object.fromEntries(BLESSINGS.map(b => [b.id, b]));
+
+// ------------------------------------------------------------------ Mythic: relics, rarer than items, kept all game
+export const RELICS = [
+  {id: 'mjolnir', name: 'Mjolnir', from: 'Norse', txt: 'Every attack also strikes a creature beside the target for 50%.'},
+  {id: 'fleece', name: 'The Golden Fleece', from: 'Greek', txt: '+30% health, and every creature of the holder’s realm deals 10% more.'},
+  {id: 'gyges', name: 'The Ring of Gyges', from: 'Greek', txt: 'The holder cannot be seen for the first 4 seconds of each fight.'},
+  {id: 'aegis', name: 'The Aegis', from: 'Greek', txt: 'The holder starts each fight shielded for 45% of its health.'},
+  {id: 'pomegranate', name: 'Persephone’s Pomegranate', from: 'Greek', txt: 'The holder rises once each fight at 50% health.'},
+  {id: 'draupnir', name: 'Draupnir', from: 'Norse', txt: 'The ring that drips gold: +2 gold every round.'},
+  {id: 'tripod', name: 'The Pythia’s Tripod', from: 'Greek', txt: 'The oracle’s seat: one free shop roll every round, and reroll the dice once a stage for your own lands.'},
+  {id: 'tablet', name: 'The Tablet of Destinies', from: 'Mesopotamian', txt: 'The holder’s power fills 40% faster.'},
+  {id: 'pandora', name: 'Pandora’s Box', from: 'Greek', txt: 'Opens after three rounds: a great gift, or now and then a curse.'},
+];
+export const RELIC_BY = Object.fromEntries(RELICS.map(r => [r.id, r]));
+
+// ------------------------------------------------------------------ Mercantile: prices move with demand
+// COPIES is the full stock of one creature in the pool. Scarce creatures cost more; untouched ones get cheaper.
+export function marketDelta(left, full, cost, idle) {
+  if (cost >= 6) return 0;                       // dragons keep their price
+  const share = full ? left / full : 1;
+  if (share < .3) return 2;
+  if (share < .6) return 1;
+  if (idle >= 3 && cost >= 2 && share >= .95) return -1;
+  return 0;
+}
+
+// ------------------------------------------------------------------ Caravans: trade routes between realms
+export const ROUTES = [
+  {id: 'royal', name: 'The Royal Road', a: 'persia', b: 'mesopotamia'},
+  {id: 'incense', name: 'The Incense Road', a: 'arabia', b: 'persia'},
+  {id: 'euphrates', name: 'The Euphrates Barges', a: 'mesopotamia', b: 'arabia'},
+  {id: 'silk', name: 'The Silk Road', a: 'china', b: 'persia'},
+  {id: 'monsoon', name: 'The Monsoon Sea', a: 'india', b: 'arabia'},
+  {id: 'tang', name: 'The Envoys’ Sea', a: 'china', b: 'japan'},
+  {id: 'grand', name: 'The Grand Trunk', a: 'india', b: 'china'},
+  {id: 'amber', name: 'The Amber Road', a: 'norse', b: 'olympus'},
+  {id: 'varangian', name: 'The Varangian Way', a: 'norse', b: 'wild'},
+  {id: 'tin', name: 'The Tin Road', a: 'olympus', b: 'wild'},
+  {id: 'sahara', name: 'The Salt Road', a: 'west', b: 'nile'},
+  {id: 'cataracts', name: 'The Cataracts', a: 'nile', b: 'central'},
+  {id: 'gold', name: 'The Zambezi Gold Road', a: 'south', b: 'central'},
+  {id: 'red', name: 'The Red Sea Ports', a: 'nile', b: 'arabia'},
+];
+export const ROUTE_GOLD = 2;
+export const routesHeld = units => ROUTES.filter(r => realmCount(units, r.a) >= 2 && realmCount(units, r.b) >= 2);
+
+// ------------------------------------------------------------------ Political: laws and statesmen
+// A law lasts until the next senate. who: the thing it names (a kind or a realm), drawn when it is offered.
+export const LAWS = [
+  {id: 'dole', name: 'The Grain Dole', txt: 'Every player gets 2 more gold each round.'},
+  {id: 'austerity', name: 'Austerity', txt: 'No one earns interest.'},
+  {id: 'levy', name: 'A Levy on {who}', who: 'kind', txt: '{who} cost 1 more gold.'},
+  {id: 'patron', name: 'Patronage of {who}', who: 'realm', txt: '{who} creatures cost 1 less gold.'},
+  {id: 'walls', name: 'The Walls Decree', txt: 'Every Guardian gains 25 armour.'},
+  {id: 'games', name: 'Games in the Arena', txt: 'All creatures deal 15% more, and a lost fight costs 2 more health.'},
+  {id: 'poorlaw', name: 'The Poor Law', txt: 'The player with the least health gets 4 more gold each round.'},
+  {id: 'embargo', name: 'The Embargo', txt: 'Trade routes pay nothing.'},
+  {id: 'pax', name: 'The Peace', txt: 'Lost fights cost half the health.'},
+  {id: 'conscription', name: 'Conscription', txt: 'Shop rolls cost 1 gold.'},
+];
+export const LAW_BY = Object.fromEntries(LAWS.map(l => [l.id, l]));
+
+export const STATESMEN = [
+  // seated at the first senate (one of two offered)
+  {id: 'solon', name: 'Solon', from: 'Athens', tier: 1, votes: 1, txt: '+1 vote. +2 gold whenever the law you backed passes.',
+    move: 'Shake off burdens', moveTxt: 'Once a stage: end the law in force at once.'},
+  {id: 'cicero', name: 'Cicero', from: 'Rome', tier: 1, votes: 1, txt: '+1 vote. Votes you buy count double.',
+    move: 'Filibuster', moveTxt: 'Once a stage: the vote is talked out and the old law stands, and you take 3 gold.'},
+  {id: 'hammurabi', name: 'Hammurabi', from: 'Babylon', tier: 1, votes: 2, txt: '+2 votes. While a law you backed stands, your Mesopotamian creatures gain 15% health.',
+    move: 'Set in stone', moveTxt: 'Once a stage: the law you back, if it passes, lasts a second stage.'},
+  {id: 'cyrus', name: 'Cyrus', from: 'Persia', tier: 1, votes: 1, txt: '+1 vote. Buying votes costs 1 gold, not 2.',
+    move: 'The Cylinder', moveTxt: 'Once a stage: every player who backed your law gives you 1 gold.'},
+  // unlocked by the statesman's quest: win four fights against rivals
+  {id: 'pericles', name: 'Pericles', from: 'Athens', tier: 2, votes: 3, txt: '+3 votes. +3 gold at every senate.',
+    move: 'The Funeral Oration', moveTxt: 'Once a stage: your votes count triple this senate.'},
+  {id: 'cleopatra', name: 'Cleopatra', from: 'Alexandria', tier: 2, votes: 2, txt: '+2 votes. Rivals offer you twice the bribes.',
+    move: 'An alliance', moveTxt: 'Once a stage: name the law yourself from the whole book.'},
+  {id: 'ashoka', name: 'Ashoka', from: 'Pataliputra', tier: 2, votes: 2, txt: '+2 votes. Heal 4 health at every senate.',
+    move: 'The Edicts', moveTxt: 'Once a stage: every player heals 6; you heal 12.'},
+];
+export const STATESMAN_BY = Object.fromEntries(STATESMEN.map(s => [s.id, s]));
+export const STATESMAN_QUEST = 4; // rival fights to win for a greater statesman
+
+// ------------------------------------------------------------------ Monumental: wonders, one finisher per lobby
+// shape: how it rises behind the floor (drawn in view.js). cost in stone (1 gold lays 1 stone).
+export const WONDERS = [
+  {id: 'gardens', region: 'mideast', name: 'The Hanging Gardens', shape: 'terraces', cost: 22, txt: 'Your creatures heal 1.5% of their health a second.'},
+  {id: 'ishtargate', region: 'mideast', name: 'The Ishtar Gate', shape: 'gate', cost: 20, txt: 'Your creatures gain 20 armour.'},
+  {id: 'persepolis', region: 'mideast', name: 'Persepolis', shape: 'columns', cost: 24, txt: '+1 gold every round, and your creatures attack 8% faster.'},
+  {id: 'pyramids', region: 'africa', name: 'The Pyramids', shape: 'pyramid', cost: 24, txt: 'The first of your creatures to fall each fight rises at 40% health.'},
+  {id: 'library', region: 'africa', name: 'The Library of Alexandria', shape: 'columns', cost: 22, txt: 'Pick another philosopher at once (+2 experience a round without counsel).'},
+  {id: 'zimbabwe', region: 'africa', name: 'Great Zimbabwe', shape: 'walls', cost: 20, txt: '+2 gold every round.'},
+  {id: 'parthenon', region: 'europe', name: 'The Parthenon', shape: 'columns', cost: 22, txt: 'Your creatures deal 12% more.'},
+  {id: 'colossus', region: 'europe', name: 'The Colossus of Rhodes', shape: 'statue', cost: 20, txt: '+2 gold every round.'},
+  {id: 'heorot', region: 'europe', name: 'The Hall of Heorot', shape: 'hall', cost: 22, txt: 'Your creatures gain 15% health.'},
+  {id: 'greatwall', region: 'asia', name: 'The Great Wall', shape: 'walls', cost: 24, txt: 'Your creatures gain 25 armour.'},
+  {id: 'nalanda', region: 'asia', name: 'Nalanda', shape: 'hall', cost: 20, txt: '+2 experience every round.'},
+  {id: 'himeji', region: 'asia', name: 'Himeji Castle', shape: 'castle', cost: 22, txt: 'Guardians gain 30% health, and the rest 10%.'},
+];
+export const WONDER_BY = Object.fromEntries(WONDERS.map(w => [w.id, w]));
+
+// ------------------------------------------------------------------ Terrestrial: lands and dice
+export const TERRAIN = {
+  coast:    {name: 'Coast', yields: 'fish', col: '#4aa8d8', icon: '🐟', txt: 'Fish: +2 health a yield, and sea creatures gain 10% health next fight.'},
+  desert:   {name: 'Desert', yields: 'ore', col: '#d8b060', icon: '⛏', txt: 'Ore: every two forge a random item component.'},
+  river:    {name: 'River', yields: 'grain', col: '#7fc46a', icon: '🌾', txt: 'Grain: +2 gold a yield.'},
+  mountain: {name: 'Mountains', yields: 'stone', col: '#a8a0a0', icon: '⛰', txt: 'Stone: +3 toward a wonder a yield (or +1 gold without wonders).'},
+  forest:   {name: 'Forest', yields: 'timber', col: '#3f8a4a', icon: '🌲', txt: 'Timber: +1 experience a yield.'},
+};
+// how many yields a number pays when it comes up: rare numbers pay more, as the dots on a Catan number
+export const PAYS = {2: 3, 3: 2, 4: 2, 5: 1, 6: 1, 8: 1, 9: 1, 10: 2, 11: 2, 12: 3};
+export const ODDS36 = n => 6 - Math.abs(7 - n); // ways out of 36
+export function tileOffer(R, n = 4) {
+  const ts = Object.keys(TERRAIN), nums = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12], out = [], used = new Set();
+  while (out.length < n) { const t = ts[Math.floor(R() * ts.length)], k = nums[Math.floor(R() * nums.length)]; if (used.has(t + k)) continue; used.add(t + k); out.push({t, n: k}); }
+  return out;
+}
+
+// ------------------------------------------------------------------ Odyssey: regions in turn
+export const ODYSSEY_HP = 150;
+export const REGION_ORDER = ['mideast', 'europe', 'africa', 'asia'];
+export function regionFor(stage, home) {
+  const order = [home, ...REGION_ORDER.filter(r => r !== home)];
+  return order[Math.max(0, stage - 1) % order.length];
+}
+
+export const realmName = k => (REALMS[k] || {}).name || k;

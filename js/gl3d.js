@@ -176,7 +176,7 @@ async function buildFig(id, f, C) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   let top = 0; for (let i = 1; i < F.head.p.length; i += 3) top = Math.max(top, F.head.p[i]);
-  Object.assign(f, {tex, body: upMesh(F.body, C), head: upMesh(F.head, C), shells: F.shells.map(s => ({m: upMesh(s.mb, C), back: s.back})), arms: F.arms.map(a => ({m: upMesh(a.mb, C), pivot: a.pivot})),
+  Object.assign(f, {tex, body: upMesh(F.body, C), head: upMesh(F.head, C), shells: F.shells.map(s => ({m: upMesh(s.mb, C), back: s.back})), arms: F.arms.map(a => ({m: upMesh(a.mb, C), pivot: a.pivot, hp: a.hp})),
     neck: F.neck, hairCol: F.hairCol, base: F.base, scale: F.scale, top: top - F.base, pose: FIGSPEC[id], hyaw: F.hyaw, hpitch: F.hpitch, ready: true});
 }
 function preloadFigs(ids) { for (const id of ids) fig(id); }
@@ -226,8 +226,8 @@ function glRender(view) {
   for (const {l, k} of live) { const p = l.follow && !l.follow.dead ? [l.follow.x, (l.follow.fy || 0) + .8, l.follow.z] : l.obj ? [l.obj.x, l.obj.y, l.obj.z] : [l.x, l.y, l.z]; const fl = l.flicker ? .7 + .3 * Math.sin(R.t * 30 + n) : 1; LP.set([p[0], p[1], p[2], l.rad], n * 4); LC.set([...l.col, k * 1.6 * fl], n * 4); n++; }
   gl.uniform4fv(U.uLP, LP); gl.uniform4fv(U.uLC, LC); gl.uniform1i(U.uNL, n);
   gl.uniform1f(U.uImpact, G.impact > 0 ? 1 : 0); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
-  const list = B.units.filter(u => (!u.dead || (u.dieT ?? 1) < 1) && (skModel(u.id) || fig(u.id)));
-  for (const u of list) drawPedestal(u);
+  const list = B.units.filter(u => (!u.dead || u.slump || (u.dieT ?? 1) < 1) && (skModel(u.id) || fig(u.id)));
+  for (const u of list) if (!(parlOn() && !u.bench && S.mode !== 'shop' && S.mode !== 'intro')) drawPedestal(u); // in the chamber the members stand on the benches
   for (const u of list) if (!drawSkinned(u)) drawFigure(u);
   for (const p of G.debris) drawPiece(p);
   drawEfx();
@@ -276,7 +276,8 @@ function figPose(u) { // world position and orientation of the figure
   if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); const m = dg ? .035 : u.rng <= 1 ? .34 : .1; x += u.lx * k * m; z += u.lz * k * m; pitch += k * (dg ? .06 : u.rng <= 1 ? .22 : .08); }
   if (u.rec > 0) { const m = dg ? .2 : 1; x += u.rx * u.rec * .14 * m; z += u.rz * u.rec * .14 * m; pitch -= u.rec * .2 * m; roll += (u.rx > 0 ? -1 : 1) * u.rec * .1 * (dg ? 0 : 1); }
   if (u.stun > 0 && !u.dead) { roll += dg ? .03 : Math.sin(R.t * 9 + u.ph) * .06; } // in a duel a stunned thinker simply falters
-  if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); y += k * (dg ? .03 : .2); pitch -= k * (dg ? .05 : .08); }
+  if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); y += k * (dg ? .03 : parlOn() ? .06 : .2); pitch -= k * (dg ? .05 : .08); }
+  if (u.slump) { const k = parlSlump(u); y -= k * .2; pitch += k * .32; roll += k * (u.ph % 1 > .5 ? .08 : -.08); } // persuaded: sits down on the bench, head bowed
   const bob = S.mode === 'battle' && !u.bench && !u.dead ? Math.sin(R.t * 2 + u.ph) * .012 : 0;
   const ak = u.ascAt ? ascK(u) : 0; if (ak) { y += ak * .45; yaw += ak * ak * 2.4; }
   return {x, y: y + bob, z, yaw, pitch, roll};
@@ -290,13 +291,14 @@ function figAnim(u, f) { // head [yaw, pitch, roll] and per-arm [pitch, roll] fo
   const rh = k => ['gesture', 'point', 'orb', 'quill', 'mudra'].includes(sp[k]) ? Math.sin(t * .9 + (k === 'L' ? 2 : 0)) * .06 : 0;
   const out = {h: [glance + Math.sin(t * .7) * .04, Math.sin(t * .5) * .04 - br * .02, Math.sin(t * .33) * .03], a: [[Math.sin(t * 1.6) * .02 + rh('R'), br * .02], [Math.sin(t * 1.6 + 1) * .02 + rh('L'), -br * .02]],
     sw: RM || Q() === QUALITY.low ? null : [t, .0035 + (u.lunge > 0 || u.rec > 0 ? .004 : 0), .009 * br, 0]};
-  if (u.dead) { out.sw = null; return out; }
+  if (u.dead) { out.sw = null; if (u.slump) { const k = parlSlump(u); out.h[1] += k * .45; out.a[0][0] += k * .25; out.a[1][0] += k * .25; out.a[0][1] += k * .12; out.a[1][1] -= k * .12; } return out; }
   const act = ['gesture', 'point', 'raise', 'fist', 'orb', 'staff', 'sword', 'lantern'], strike = act.includes(sp.R) ? 0 : act.includes(sp.L) ? 1 : 0;
   if (u.lunge > 0) { const k = Math.sin(Math.PI * (1 - u.lunge)); out.a[strike][0] -= k * (dg ? .55 : 1.15); out.a[strike][1] += (strike ? 1 : -1) * k * (dg ? .1 : .25); out.h[1] += k * (dg ? .05 : .12); } // a duellist makes a point with an open hand
   if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) * (dg ? .55 : 1); out.a[0][0] -= k * .95; out.a[0][1] -= k * .7; out.a[1][0] -= k * .95; out.a[1][1] += k * .7; out.h[1] -= k * .3; }
   if (u.rec > 0) { const m = dg ? .3 : 1; out.h[1] -= u.rec * .35 * m; out.a[0][0] += u.rec * .3 * m; out.a[1][0] += u.rec * .3 * m; }
   if (u.stun > 0) out.h[2] += dg ? -.08 : Math.sin(t * 8) * .2;
   if (u.lev > 0) { const k = Math.min(1, u.lev); out.a[0][1] -= k * .5; out.a[1][1] += k * .5; out.h[1] -= k * .15; }
+  if (parlOn() && !u.bench) parlAnim(u, f, out);
   return out; }
 function drawFigure(u) {
   const f = fig(u.id); if (!f) return; const gl = G.gl, U = G.u; gl.uniform1f(U.uMode, 2); gl.bindTexture(gl.TEXTURE_2D, f.tex);
@@ -304,10 +306,11 @@ function drawFigure(u) {
   const M = M4.mul(M4.trs(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, sc * (1 + q * .14), sc * (1 - q * .26), sc * (1 + q * .1)), M4T(0, -f.base, 0));
   const fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255);
   const sel = S.sel === u || IN.hover === u;
-  const o = {flash: Math.min(1, u.flash || 0) * (DIG() ? .22 : .85), dis: u.dead ? clamp(u.dieT, 0, 1) : 0, edge: fc, spec: .2,
+  const o = {flash: Math.min(1, u.flash || 0) * (DIG() ? .22 : .85), dis: u.dead && !u.slump ? clamp(u.dieT, 0, 1) : 0, edge: fc, spec: .2,
     ghost: u.banish > 0 ? .25 : (u.alpha ?? 1) < 1 ? .15 : 0,
     tint: u.charm > 0 ? [1, .3, .55] : (u.empty > 0 || u.mananull > 0) ? [.05, .03, .08] : [0, 0, 0], tintK: u.charm > 0 ? .25 : (u.empty > 0 || u.mananull > 0) ? .3 : 0,
     glow: (sel ? .3 : 0) + (u.castT > 0 ? .5 * Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)) : 0) + (u.conv && S.mode === 'battle' ? .06 : 0) + (u.star === 3 ? .07 + .05 * Math.sin(R.t * 3) : 0) + ak * .9, glowCol: sel ? [1, 1, 1] : u.castT > 0 ? fc : ak > 0 || u.star === 3 ? [1, .85, .4] : u.side ? (u.side === 'A' ? [1, .8, .4] : [.85, .9, 1]) : fc};
+  if (u.slump) { const k = parlSlump(u); o.tint = [.05, .05, .07]; o.tintK = .4 * k; o.glow = 0; }
   const A = figAnim(u, f);
   drawFigParts(f, M, A, o);
   // afterimages while leaping or dashing
