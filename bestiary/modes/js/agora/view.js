@@ -10,6 +10,9 @@ import {traitCounts, tierOf, statsOf, COLS, ROWS, HALF} from '../../../js/sim.js
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat} from './fight3d.js';
+import './tutorial.js';
+import './parl-howto.js';
+import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -26,6 +29,30 @@ const stars = s => '★'.repeat(s);
 
 let G = null, sel = null, busy = false, speed = +(localStorage.getItem('agora-modes-speed') || 1), auto = Q.get('auto') === '1';
 let toastT = 0;
+// ------------------------------------------------------------------ the tutorial: how-to sheets, the guided first game, first-time tips
+const T = window.AgoraTut, TUT = !auto && Q.get('tut') !== '0';
+if (Q.get('tut') === 'reset') T.reset();
+let guided = false;
+const tipOK = () => TUT && G && !busy && !T.busy() && !$('modal').classList.contains('show');
+function tipOnce(k) { if (!tipOK() || T.seen('tip-' + k) || !LAYER_TIPS[k]) return; T.tip('tip-' + k, {kicker: 'New', ...LAYER_TIPS[k]}); }
+const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political', carousel: 'carousel'};
+let tipLvl = 0;
+function tipsNow() { // what the floor shows right now that the player has never been told about
+  if (!tipOK()) return;
+  const me = R.you(G);
+  for (const k of ['mercantile', 'caravans', 'monumental', 'odyssey']) if (G.on[k]) tipOnce(k);
+  if (me.tray.length) tipOnce('items');
+  if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
+  if ([...me.board, ...me.bench].some(u => u.star >= 2)) tipOnce('star');
+  if (tipLvl && me.lvl > tipLvl) tipOnce('level'); tipLvl = me.lvl;
+}
+function howToFor(id) { // id: a preset, or null for the game in play
+  if (id === 'oracle') return T.deck(ORACLE_PAGES, {title: 'The Oracle · how to play'});
+  if (id === 'parliament') return T.deck(window.AgoraParlHowto, {title: 'Parliament · how to play'});
+  const layers = id ? L.PRESETS.find(p => p.id === id).layers : G ? Object.keys(G.on).filter(k => G.on[k]) : setup.layers;
+  const p = id || presetFor(layers);
+  return T.deck(howTo(layers, p), {title: 'How to play · ' + ((L.PRESETS.find(x => x.id === p) || {}).name || 'your mix'), key: 'howto-' + p, done: G ? 'Back to the game' : 'Got it'});
+}
 function toast(s, ms = 2400) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function banner(t, p = '') { $('banT').textContent = t; $('banP').textContent = p; const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function sizeFloor() {
@@ -54,14 +81,28 @@ let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null
 function presetFor(layers) { const k = [...layers].sort().join(); const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === k); return p ? p.id : 'custom'; }
 function drawSetup() {
   setup.preset = presetFor(setup.layers);
-  $('presets').innerHTML = L.PRESETS.map(p => `<button class="preset ${setup.preset === p.id ? 'on' : ''}" data-p="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.sub)}</span>${p.page ? `<div class="go-to">Opens its own page ›</div>` : `<div class="go-to">${p.layers.length ? p.layers.map(l => L.LAYER[l].icon).join(' ') : 'No layers'}</div>`}</button>`).join('');
+  $('presets').innerHTML = L.PRESETS.map(p => `<button class="preset ${setup.preset === p.id ? 'on' : ''}" data-p="${p.id}">${TUT ? `<span class="howq" data-h="${p.id}" role="button" aria-label="How to play ${esc(p.name)}">?</span>` : ''}<b>${esc(p.name)}</b><span>${esc(p.sub)}</span>${p.page ? `<div class="go-to">Opens its own page ›</div>` : `<div class="go-to">${p.layers.length ? p.layers.map(l => L.LAYER[l].icon).join(' ') : 'No layers'}</div>`}</button>`).join('');
   $('custom').textContent = setup.preset === 'custom' ? 'your own mix' : 'tick or untick any of them';
   $('layers').innerHTML = L.LAYERS.map(l => `<label class="layer ${setup.layers.includes(l.id) ? '' : 'off'}"><input type="checkbox" data-l="${l.id}" ${setup.layers.includes(l.id) ? 'checked' : ''}><span class="ic">${l.icon}</span><div><b>${esc(l.name)}</b><span>${esc(l.txt)}</span></div></label>`).join('');
   $('regions').innerHTML = R.REGIONS.map(r => `<button class="btn ${setup.region === r ? 'on' : ''}" data-r="${r}">${esc(R.regionName(r).replace(/^the /, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('');
   localStorage.setItem(SAVE, JSON.stringify(setup));
+  drawLearn();
   backdrop(setup.region);
 }
+function drawLearn() {
+  const box = $('learn'); if (!box) return;
+  if (!TUT) { box.innerHTML = ''; return; }
+  box.innerHTML = T.seen('first') ? `<div class="learn small"><button class="lnk" data-t="how">❔ How to play</button><button class="lnk" data-t="guide">▶ Replay the guided game</button></div>`
+    : `<div class="learn"><div class="lt"><b>New to Agora?</b><span>A short guided game teaches the shop, the floor and the fight in about two minutes.</span></div>
+       <div class="lb"><button class="btn pri" data-t="guide">▶ Play the guided game</button><button class="btn" data-t="how">❔ How to play</button></div></div>`;
+}
+$('learn') && ($('learn').onclick = e => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  if (b.dataset.t === 'how') howToFor(setup.preset === 'custom' ? null : setup.preset);
+  else { guided = true; begin({layers: [], region: setup.region}); }
+});
 $('presets').onclick = e => {
+  const h = e.target.closest('[data-h]'); if (h) { e.stopPropagation(); return howToFor(h.dataset.h); }
   const b = e.target.closest('[data-p]'); if (!b) return; const p = L.PRESETS.find(x => x.id === b.dataset.p);
   if (p.page === 'oracle') { location.href = 'oracle.html'; return; }
   if (p.page === 'parliament') { location.href = '../../parliament.html'; return; }
@@ -69,7 +110,11 @@ $('presets').onclick = e => {
 };
 $('layers').onchange = e => { const id = e.target.dataset.l; if (!id) return; setup.layers = e.target.checked ? [...new Set([...setup.layers, id])] : setup.layers.filter(x => x !== id); drawSetup(); };
 $('regions').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; setup.region = b.dataset.r; drawSetup(); };
-$('start').onclick = () => begin();
+$('start').onclick = async () => {
+  const p = presetFor(setup.layers);
+  if (TUT && !T.seen('howto-' + p)) await howToFor(p === 'custom' ? null : p);
+  begin();
+};
 $('menuBtn').onclick = () => menu();
 
 function begin(opts = {}) {
@@ -79,11 +124,29 @@ function begin(opts = {}) {
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
   const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === [...layers].sort().join());
   $('sub').textContent = (p ? p.name : 'Your own mix') + ' · ' + R.regionName(region).replace(/^the /, '');
-  playFor(region); scrollTo(0, 0); render(); next();
+  playFor(region); scrollTo(0, 0); tipLvl = 0; render(); next();
+  if (guided && TUT) { guided = false; setTimeout(guide, 500); }
+}
+// the guided first game: a spotlight walks through one shop turn and into the first fight
+function guide() {
+  if (!G) return;
+  const me = () => R.you(G), owned = () => me().board.length + me().bench.length, start = owned();
+  const at = {
+    shop: {el: '#shop', wait: () => owned() > start},
+    bench: {el: '#bench', wait: () => sel && sel.type === 'unit', skipIf: () => !me().bench.length},
+    floor: {el: '#floor', wait: () => me().board.length >= 1, skipIf: () => me().board.length >= 1},
+    more: {el: () => document.querySelector('#bench .u') ? '#bench' : '#floor', wait: () => !me().bench.length || R.places(me()) >= me().lvl, skipIf: () => !me().bench.length || R.places(me()) >= me().lvl},
+    bar: {el: '#shopbar'},
+    traits: {el: '#traits'},
+    fight: {el: () => document.querySelector('[data-a="fight"]'), wait: () => busy || G.round > 1, delay: 0},
+  };
+  const steps = FIRST_STEPS.map(s => ({...s, ...at[s.id], el: typeof at[s.id].el === 'function' ? at[s.id].el : at[s.id].el}));
+  steps.forEach(s => { if (typeof s.el === 'function') { const f = s.el; s.el = () => { const v = f(); return typeof v === 'string' ? document.querySelector(v) : v; }; } });
+  T.coach(steps, {title: 'Your first turn', key: 'first'}).then(() => drawLearn());
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); }
+function render() { if (!G) return; armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); setTimeout(tipsNow, 600); }
 function drawStats() {
   const me = R.you(G), need = XPNEED[me.lvl];
   $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span><span>⛁ <b>${me.gold}</b></span>`;
@@ -309,9 +372,10 @@ function next() {
   modal(h);
   $('box').onclick = e => {
     const b = e.target.closest('[data-i]'); if (!b) return; const v = b.dataset.i, choice = q.kind === 'tile' || q.kind === 'carousel' ? +v : v;
-    R.answer(G, choice); render(); next();
+    R.answer(G, choice); render(); next(); afterPick(q.kind);
   };
 }
+function afterPick(kind) { const k = PICK_TIP[kind]; if (k) setTimeout(() => tipOnce(k), 450); }
 function senateModal(q) {
   const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, ready = sm && R.moveReady(G);
   let pick = null, buy = 0;
@@ -336,7 +400,7 @@ function senateModal(q) {
     if (a === 'vote' || a === 'bribe' || a === 'abstain') {
       R.answer(G, a === 'abstain' ? {law: null, move} : {law: pick, buy, bribe: a === 'bribe', move, pick: move && cleo ? cleo : null});
       const g = G.log[G.log.length - 1]; if (g) toast(g.s, 3500);
-      render(); next();
+      render(); next(); afterPick('senate');
     }
   };
 }
@@ -379,12 +443,14 @@ function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
   modal(`<h2>Menu</h2><p>Layers in play: ${on.length ? on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : 'none (Classic)'}.</p>
-    <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
+    <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'snd') { toggleMusic(); return menu(); }
     if (a === 'flat') { setFlat(!flatOn()); return menu(); }
+    if (a === 'how') { close(); return howToFor(null); }
+    if (a === 'guide') { close(); guided = true; return begin({layers: [], region: G.home}); }
     if (a === 'again') { close(); return begin({layers: Object.keys(G.on), region: G.home}); }
     if (a === 'setup') { close(); G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'a prototype of the modes'; drawSetup(); return; }
     close();
@@ -415,6 +481,8 @@ function fight() {
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.lastIncome) parts.push('+' + G.lastIncome.reduce((s, x) => s + x[1], 0) + ' gold');
       toast(parts.join(' · '), 3200);
+      if (res.lost) setTimeout(() => tipOnce('loss'), 3400);
+      if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
     }
     render(); next();
   });
