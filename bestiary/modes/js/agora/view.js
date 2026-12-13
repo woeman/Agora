@@ -336,7 +336,12 @@ $('sky').onclick = () => { if (G && G.on.monumental && !busy) wondersModal(); };
 // ------------------------------------------------------------------ the floor in the shop
 // While shopping only your half shows, under a thin strip for the far side; the fight opens the whole floor.
 const TOP = 24;
-function cellXY(c, r, shop) { return `transform:translate(${c * CS}px,${shop ? TOP + (r - HALF) * CS : r * CS}px)`; }
+// A combat token is exactly one cell wide and tall. Relative translations
+// keep it on the same square through rotation, even with the clock stopped.
+function fightPosition(c, r) { return `translate(${c * 100}%,${r * 100}%)`; }
+function cellXY(c, r, shop) {
+  return shop ? `transform:translate(${c * CS}px,${TOP + (r - HALF) * CS}px)` : 'transform:' + fightPosition(c, r);
+}
 let cursor=null;
 function tileGuide(uid,target=null) {
   const p=R.you(G), u=[...p.board,...p.bench].find(x=>x.uid===uid);
@@ -929,7 +934,7 @@ function playFlat(B, done) {
     }
     for (const u of B.units) {
       const el = els[u.uid]; if (!el) continue;
-      el.style.transform = `translate(${u.c * CS}px,${u.r * CS}px)`;
+      el.style.transform = fightPosition(u.c, u.r);
       el.classList.toggle('dead', !u.alive); el.classList.toggle('stun', u.stun > 0); el.classList.toggle('hidden-u', !!u.hidden);
       const hp = el.querySelector('.hp i'), mp = el.querySelector('.mp i');
       if (hp) hp.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; if (mp) mp.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%';
