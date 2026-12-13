@@ -9,7 +9,7 @@ import {applyItems} from './items.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
-export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function rng(seed) { let s = seed >>> 0; const next = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; next.state = () => s; return next; }
 
 // how many distinct creatures of each trait a side has on the floor, and the tier reached (0 = none).
 // A dragon counts as 3 toward its homeland.

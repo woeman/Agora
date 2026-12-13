@@ -53,3 +53,10 @@ a{color:var(--gold2)}kbd{font:600 10px 'Cinzel',serif;opacity:.55;margin-left:4p
 .art{display:block;position:relative;background:radial-gradient(circle at 50% 38%,var(--b) 0,var(--a) 45%,#0b090d 100%);overflow:hidden}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
 .chip{font:600 9px 'Cinzel',serif;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:2px;padding:0 3px;white-space:nowrap}
+
+.keeper,.crest{display:block;position:absolute;inset:0;margin:auto;width:auto;height:100%;max-width:100%;aspect-ratio:1;pointer-events:none}
+.keeper{background:url(../../art/keepers.jpg) var(--x) var(--y)/300% 300% no-repeat;clip-path:inset(1.5% round 5%)}
+.crest{display:grid;place-items:center;color:#ffe3ab}.crest svg{width:70%;max-height:100%;filter:drop-shadow(0 3px 5px #102035)}
+.pic:has(.keeper,.crest),.disc:has(.keeper,.crest),.hc .art{position:relative;overflow:hidden}
+.hc .art img{object-fit:contain}
+@media (prefers-reduced-motion:reduce){.btn,.hc,.card,.modal{transition:none!important}}

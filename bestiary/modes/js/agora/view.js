@@ -17,7 +17,7 @@ import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const Q = new URLSearchParams(location.search);
-const ART = new Set('airavata ammit anzu apep bahamut banshee bennu djinn draugr fafnir falak fenrir garuda ghoul girtablilu huma humbaba ifrit jackal jormungandr karkadann kinnara kraken kusarikku lamassu makara manticore marid mummy mushussu naga nasnas pazuzu peri rakshasa roc scarab shahmaran simurgh sleipnir sobek sphinx tiamat vetala vritra whitediv yali zahhak'.split(' '));
+import {portrait} from '../portraits.js';
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus'.split(' '));
 const ITEM_ART = a => '../../art/items/' + a + '.jpg';
 const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
@@ -33,7 +33,7 @@ let toastT = 0;
 const T = window.AgoraTut, TUT = !auto && Q.get('tut') !== '0';
 if (Q.get('tut') === 'reset') T.reset();
 let guided = false;
-const tipOK = () => TUT && G && !busy && !T.busy() && !$('modal').classList.contains('show');
+const tipOK = () => TUT && G && !G.setup.lesson && Object.keys(G.on).length && !busy && !T.busy() && !$('modal').classList.contains('show');
 function tipOnce(k) { if (!tipOK() || T.seen('tip-' + k) || !LAYER_TIPS[k]) return; T.tip('tip-' + k, {kicker: 'New', ...LAYER_TIPS[k]}); }
 const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political'}; // the carousel explains itself in its own pick
 let tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
@@ -57,7 +57,7 @@ function howToFor(id) { // id: a preset, or null for the game in play
 function toast(s, ms = 2400) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function banner(t, p = '') { $('banT').textContent = t; $('banP').textContent = p; const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function sizeFloor() {
-  const w = Math.min(innerWidth - 20, innerWidth > 820 ? 520 : 470), cs = Math.max(40, Math.min(66, Math.floor(w / 7)));
+  const w = Math.min(innerWidth - 20, innerWidth > 820 ? 520 : 470), cs = Math.max(30, Math.min(66, Math.floor((w - 2) / 7)));
   document.documentElement.style.setProperty('--cs', cs + 'px'); return cs;
 }
 let CS = sizeFloor();
@@ -66,7 +66,7 @@ addEventListener('resize', () => { CS = sizeFloor(); if (G && !busy) drawFloor()
 // ------------------------------------------------------------------ creature pictures
 function disc(cid, side) {
   const d = byId[cid], [a, b] = d.look || ['#555', '#999'];
-  return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${ART.has(cid) ? `<img src="../art/${cid}.webp" alt="" loading="lazy">` : `<span class="ini">${esc(initials(d.name))}</span>`}</div>`;
+  return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${portrait(d)}</div>`;
 }
 function token(u, side, extra = '') {
   const items = (u.items || []).map(it => `<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
@@ -78,7 +78,7 @@ const counselPic = c => pic(HEADS.has(c.id) ? '../../art/h/' + c.id + '.webp' : 
 
 // ================================================================== the setup screen
 const SAVE = 'agora-modes-setup';
-let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null; } catch { return null; } })() || {preset: 'scholar', layers: ['scholarly'], region: 'mideast'};
+let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null; } catch { return null; } })() || {preset: 'classic', layers: [], region: 'mideast'};
 // your record in each mode: games, first places, best place and the furthest round, kept on this device
 const RECK = 'agora-modes-records';
 const records = (() => { try { return JSON.parse(localStorage.getItem(RECK)) || {}; } catch { return {}; } })();
@@ -120,22 +120,51 @@ $('presets').onclick = e => {
 };
 $('layers').onchange = e => { const id = e.target.dataset.l; if (!id) return; setup.layers = e.target.checked ? [...new Set([...setup.layers, id])] : setup.layers.filter(x => x !== id); drawSetup(); };
 $('regions').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; setup.region = b.dataset.r; drawSetup(); };
-$('start').onclick = async () => {
-  const p = presetFor(setup.layers);
-  if (TUT && !T.seen('howto-' + p)) await howToFor(p === 'custom' ? null : p);
-  begin();
-};
+$('start').onclick = () => begin();
 $('menuBtn').onclick = () => menu();
 
+const SLOT = 'agora-court-v1';
+let lastSave, previous = [], writing = true, saveFailed = false, comparison = null;
+function saved() { try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
+function persist() {
+  if (auto || busy || G.setup.lesson || !writing || G.pending.length) return;
+  try {
+    const data = R.snapshot(G);
+    if (data && data !== lastSave) { localStorage.setItem(SLOT, data); lastSave = data; }
+  } catch { if (!saveFailed) toast('Saving is unavailable on this device.'); saveFailed = true; }
+}
 function begin(opts = {}) {
   const layers = opts.layers || setup.layers, region = opts.region || setup.region;
-  G = R.newGame({layers, region, seed: opts.seed});
-  sel = null; busy = false;
+  const existing = !opts.resume && !opts.lesson && !auto && !opts.confirmed && saved();
+  if (existing) {
+    modal('<h2>Game in progress</h2><p>Round ' + R.label(existing) + ' is saved on this device. Starting a new game replaces it.</p><div class="row"><button class="btn pri" data-resume>Continue</button><button class="btn" data-new>Start new game</button><a class="btn" href="index.html">Modes</a></div>', false);
+    $('box').onclick = e => {
+      if (e.target.closest('[data-resume]')) { guided = false; begin({resume: existing}); }
+      else if (e.target.closest('[data-new]')) begin({...opts, confirmed: true});
+    };
+    return;
+  }
+  close();
+  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, relaxed: !!opts.relaxed});
+  sel = null; busy = false; previous = []; lastSave = null; writing = true;
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
-  const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === [...layers].sort().join());
-  $('sub').textContent = (p ? p.name : 'Your own mix') + ' · ' + R.regionName(region).replace(/^the /, '');
-  playFor(region); scrollTo(0, 0); tipLvl = 0; render(); next();
+  $('game').classList.toggle('lesson', !!G.setup.lesson);
+  const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
+  $('sub').textContent = G.setup.lesson ? 'Formation lesson' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  playFor(G.region); scrollTo(0, 0); tipLvl = 0; next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
+}
+function change(fn) {
+  const before = R.snapshot(G), result = fn();
+  if (before && before !== R.snapshot(G)) {
+    previous.push(before);
+    if (previous.length > 15) previous.shift();
+  }
+  return result;
+}
+function undo() {
+  if (!previous.length || busy || G.pending.length) return;
+  G = R.restore(previous.pop()); sel = null; render();
 }
 // the guided first game: a spotlight walks through one shop turn and into the first fight
 function guide() {
@@ -156,14 +185,14 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); setTimeout(tipsNow, 600); }
+function render() { if (!G) return; armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 function drawStats() {
   const me = R.you(G), need = XPNEED[me.lvl];
-  $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span><span>⛁ <b>${me.gold}</b></span>`;
+  $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span><span class="funds"><b>${me.gold}</b> gold</span>`;
 }
 function drawLobby() {
   const fighting = G.fight && G.fight.opp;
-  $('lobby').innerHTML = G.players.map(p => `<button class="pl ${p.bot ? '' : 'me'} ${p.hp <= 0 ? 'out' : ''} ${fighting === p.id ? 'foe' : ''}" data-pid="${p.id}"><span class="n">${Math.max(0, p.hp)}</span><b>${esc(p.bot ? p.name.split(' ')[0] : 'You')}</b><div class="hpb"><i style="width:${Math.max(0, p.hp) / G.startHp * 100}%"></i></div></button>`).join('');
+  $('lobby').innerHTML = G.players.slice().sort((a,b) => b.hp - a.hp || a.id - b.id).map(p => `<button class="pl ${p.bot ? '' : 'me'} ${p.hp <= 0 ? 'out' : ''} ${fighting === p.id ? 'foe' : ''}" data-pid="${p.id}"><span class="n">${Math.max(0, p.hp)}</span><b>${esc(p.bot ? p.name.split(' ')[0] : 'You')}</b><div class="hpb"><i style="width:${Math.max(0, p.hp) / G.startHp * 100}%"></i></div></button>`).join('');
 }
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
 function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">🏛 No law yet</span>`; return `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>`; }
@@ -273,26 +302,30 @@ function tap3d(e) {
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
   if (!s || s.zone !== 'board') return;
   const u = me.board.find(x => x.c === s.c && x.r === s.r);
-  if (u) return tapUnit(u.uid);
+  if (u) return destination(u);
   if (s.r < HALF) { if (sel) { sel = null; render(); } return; }
   if (sel && sel.type === 'unit') placeAt(sel.uid, s.c, s.r); else if (sel) { sel = null; render(); }
 }
+function destination(u) {
+  if (sel?.type === 'unit' && sel.uid !== u.uid) return placeAt(sel.uid, u.c, u.r);
+  return tapUnit(u.uid);
+}
 function placeAt(uid, c, r) {
   const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === uid);
-  if (!R.place(G, uid, c, r)) { toast(u && byId[u.cid].dragon && me.board.some(x => byId[x.cid].dragon && x !== u) ? 'Only one dragon on the floor.' : `Level ${me.lvl}: you can field ${me.lvl} places. Buy experience to field more.`); return; }
+  if (!change(() => R.place(G, uid, c, r))) { toast(u && byId[u.cid].dragon && me.board.some(x => byId[x.cid].dragon && x !== u) ? 'Only one dragon on the floor.' : `Level ${me.lvl}: you can field ${me.lvl} places. Buy experience to field more.`); return; }
   sfx(pick3('thud'), .25); sel = null; render();
 }
 $('floor').onclick = e => {
   if (busy || !G) return;
   if (e.target.id === 'gl3') return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
-  if (tok) return tapUnit(+tok.dataset.uid);
+  if (tok) return destination(R.you(G).board.find(u => u.uid === +tok.dataset.uid));
   if (cell && sel && sel.type === 'unit') placeAt(sel.uid, +cell.dataset.c, +cell.dataset.r);
 };
 function tapUnit(uid) {
   const me = R.you(G);
-  if (sel && sel.type === 'item') { const r = R.giveItemTo(G, sel.idx, uid); if (!r) toast('No room for that item.'); else if (typeof r === 'string') toast(`Forged: ${itemName(r)}.`); sel = null; render(); return; }
-  if (sel && sel.type === 'relic') { R.equipRelic(G, sel.id, uid); toast(`${L.RELIC_BY[sel.id].name} is given.`); sel = null; render(); return; }
+  if (sel && sel.type === 'item') { const r = change(() => R.giveItemTo(G, sel.idx, uid)); if (!r) toast('No room for that item.'); else if (typeof r === 'string') toast(`Forged: ${itemName(r)}.`); sel = null; render(); return; }
+  if (sel && sel.type === 'relic') { change(() => R.equipRelic(G, sel.id, uid)); toast(`${L.RELIC_BY[sel.id].name} is given.`); sel = null; render(); return; }
   sel = sel && sel.uid === uid ? null : {type: 'unit', uid}; render();
 }
 
@@ -305,7 +338,7 @@ function drawBench() {
 }
 $('bench').onclick = e => {
   if (busy || !G) return; const tok = e.target.closest('.u'); if (tok) return tapUnit(+tok.dataset.uid);
-  const s = e.target.closest('.slot.drop'); if (s && sel) { R.toBench(G, sel.uid); sel = null; render(); }
+  const s = e.target.closest('.slot.drop'); if (s && sel) { change(() => R.toBench(G, sel.uid)); sel = null; render(); }
 };
 function drawTray() {
   const me = R.you(G);
@@ -316,34 +349,34 @@ $('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || bus
 // ------------------------------------------------------------------ the shop
 function drawShop() {
   const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me);
-  const next = rd.kind === 'carousel' ? 'Next round ›' : rd.kind === 'pve' ? 'Fight the wild ›' : 'Fight ›';
+  const next = rd.kind === 'carousel' ? 'Next round ›' : rd.kind === 'pve' ? 'Fight ›' : 'Fight ›';
   $('shopbar').innerHTML = `<span class="gold">⛁ ${me.gold}</span><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
-    <button class="btn" data-a="roll" ${me.gold < rc ? 'disabled' : ''}>Roll ${rc ? '⛁' + rc : 'free'}</button>
-    <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP ⛁4</button>
-    <button class="btn" data-a="lock">${me.lock ? '🔒' : '🔓'}</button>
+    <button class="btn" data-a="roll" ${me.gold < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
+    <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
+    <button class="btn" data-a="lock" aria-pressed="${me.lock}" title="Keep this shop next round">${me.lock ? 'Unlock' : 'Lock'}</button>
     ${G.on.monumental ? `<button class="btn" data-a="wonders">🏛 Wonders</button>` : ''}
     <button class="btn pri fight" data-a="fight">${next}</button>`;
   const owned = [...me.board, ...me.bench];
   $('shop').innerHTML = me.shop.map((cid, i) => {
     if (!cid) return `<div class="card empty"></div>`;
     const d = byId[cid], p = R.priceOf(G, cid), base = d.cost, n = owned.filter(u => u.cid === cid && u.star === 1).length;
-    const tr = [REALMS[d.realm].name, KINDS[d.kinds[0]].name, ROLES[d.role] ? ROLES[d.role].name : ''].filter(Boolean).join(' · ');
-    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-i="${i}" ${me.gold < p ? 'disabled' : ''}>
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${ART.has(cid) ? `<img src="../art/${cid}.webp" alt="" loading="lazy">` : `<span class="ini">${esc(initials(d.name))}</span>`}</span>
+    const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
+    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${me.gold < p ? 'disabled' : ''}>
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
-      <span class="nm">${esc(d.name)}</span><span class="tr">${esc(tr)}</span></button>`;
+      <span class="nm">${esc(d.name)}</span><span class="tr">${esc(tr)}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
   }).join('');
 }
 $('shopbar').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b || busy || !G) return; const a = b.dataset.a;
-  if (a === 'roll') { R.roll(G); sfx(pick3('whoosh'), .4); } if (a === 'xp') { R.buyXP(G); sfx('levelup', .4); } if (a === 'lock') R.toggleLock(G); if (a === 'wonders') return wondersModal();
+  if (a === 'roll') { change(() => R.roll(G)); sfx(pick3('whoosh'), .4); } if (a === 'xp') { change(() => R.buyXP(G)); sfx('levelup', .4); } if (a === 'lock') change(() => R.toggleLock(G)); if (a === 'wonders') return wondersModal();
   if (a === 'fight') return fight();
   render();
 };
 $('shop').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b || busy) return; const me = R.you(G), cid = me.shop[+b.dataset.i];
-  if (!R.buy(G, +b.dataset.i)) { sfx('wrong', .35); toast(me.bench.length >= R.BENCH ? 'Your bench is full. Sell one first.' : 'Not enough gold.'); return; }
-  sfx('buy', .45); toast(`${byId[cid].name} joins your bench.`, 1400); render();
+  if (!change(() => R.buy(G, +b.dataset.i))) { sfx('wrong', .35); toast(me.bench.length >= R.BENCH ? 'Your bench is full. Sell one first.' : 'Not enough gold.'); return; }
+  sfx('buy', .45); if (G.setup.lesson) { arrangeLesson(false); return; } toast(`${byId[cid].name} joins your bench.`, 1400); render();
 };
 
 // ------------------------------------------------------------------ what is selected
@@ -354,7 +387,7 @@ function drawSel() {
   const d = byId[u.cid], s = statsOf(u.cid, u.star), ab = d.ab || {};
   const relics = G.on.mythic ? me.relics : [];
   box.hidden = false;
-  box.innerHTML = `<h3>${esc(d.name)} ${stars(u.star)}</h3>
+  box.innerHTML = `<button class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button><h3>${esc(d.name)} ${stars(u.star)}</h3>
     <div class="meta">Cost ${d.cost} · ${esc(REALMS[d.realm].name)} · ${esc(d.kinds.map(k => KINDS[k].name).join(', '))}${ROLES[d.role] ? ' · ' + esc(ROLES[d.role].name) : ''} · range ${d.range}</div>
     <div class="stats2">Health ${s.hp} · Attack ${s.atk} · Power ${s.mana}</div>
     ${ab.name ? `<p><b>${esc(ab.name)}.</b> ${esc((ab.txt || '').replace('{p}', ab.p || ''))}</p>` : ''}
@@ -365,9 +398,10 @@ function drawSel() {
 }
 $('sel').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b || busy || !sel) return; const a = b.dataset.a;
-  if (a === 'sell') { const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === sel.uid); const v = R.sellValue(G, u); R.sell(G, sel.uid); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
-  if (a === 'bench') { if (!R.toBench(G, sel.uid)) toast('Your bench is full.'); sel = null; }
-  if (a === 'relic') { R.equipRelic(G, b.dataset.id, sel.uid); toast(`${L.RELIC_BY[b.dataset.id].name} is given.`); }
+  if (a === 'dismiss') sel = null;
+  if (a === 'sell') { const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === sel.uid); const v = R.sellValue(G, u); change(() => R.sell(G, sel.uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
+  if (a === 'bench') { if (!change(() => R.toBench(G, sel.uid))) toast('Your bench is full.'); sel = null; }
+  if (a === 'relic') { change(() => R.equipRelic(G, b.dataset.id, sel.uid)); toast(`${L.RELIC_BY[b.dataset.id].name} is given.`); }
   render();
 };
 
@@ -405,7 +439,7 @@ function next() {
     case 'counsel': h += `<p>A philosopher joins your counsel. Each gives a small boon to any board, and a big one when your board fits their thinking.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
     case 'relic': h += `<p>A relic of the myths. It stays with one creature, and you can move it between fights.</p><div class="choices">${q.options.map(id => { const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt)); }).join('')}</div>`; break;
     case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} times in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
-    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${ART.has(o.cid) ? `<img src="../art/${o.cid}.webp" alt="">` : esc(initials(d.name))}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
+    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${portrait(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
   }
@@ -488,16 +522,17 @@ function menu() {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'snd') { toggleMusic(); return menu(); }
-    if (a === 'flat') { setFlat(!flatOn()); return menu(); }
+    if (a === 'flat') { setFlat(!flatOn()); render(); return menu(); }
     if (a === 'how') { close(); return howToFor(null); }
     if (a === 'guide') { close(); guided = true; return begin({layers: [], region: G.home}); }
-    if (a === 'again') { close(); return begin({layers: Object.keys(G.on), region: G.home}); }
-    if (a === 'setup') { close(); G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'a prototype of the modes'; drawSetup(); return; }
+    if (a === 'again') { close(); return restart(); }
+    if (a === 'setup') { close(); G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'Custom game'; drawSetup(); return; }
     close();
   };
 }
 function gameOver() {
-  const o = G.over, me = R.you(G), preset = presetFor(Object.keys(G.on));
+  if (!auto && !G.setup.lesson && writing) { try { localStorage.removeItem(SLOT); } catch {} }
+  const o = G.over, me = R.you(G), preset = G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
   const {r, newBest, first} = G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
   const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
   const syn = Object.keys(n).filter(k => TRAITS[k] && tierOf(k, n[k])).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]).slice(0, 3);
@@ -506,15 +541,19 @@ function gameOver() {
   modal(`<div class="res"><div class="big2 ${o.won ? 'win' : ''}">${o.won ? 'First place' : ordinal(o.place) + ' place'}</div>${newBest ? '<div class="newbest">New best in this mode</div>' : ''}<p class="lede">${o.won ? 'The last keeper standing. The lobby is yours.' : 'Your creatures are spent.'}</p>
     <div class="sum"><span><b>${R.label(G)}</b>reached</span><span><b>${me.pvpWins}</b>rival wins</span><span><b>${me.lvl}</b>level</span></div>
     ${best ? `<p class="star-of">Star of the run: <b>${esc(byId[best.cid].name)} ${stars(best.star)}</b>${syn.length ? ` · ${syn.map(k => esc(TRAITS[k].name)).join(', ')}` : ''}</p>` : ''}
-    <p class="fine">${esc((L.PRESETS.find(x => x.id === preset) || {name: 'Your own mix'}).name)}: ${r.played} played${r.firsts ? `, ${r.firsts} won` : ''}, best ${ordinal(r.best)}.${first ? ' Your first game in this mode.' : ''}</p>
+    <p class="fine">${esc((L.PRESETS.find(x => x.id === preset) || {name: G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : 'Your own mix'}).name)}: ${r.played} played${r.firsts ? `, ${r.firsts} won` : ''}, best ${ordinal(r.best)}.${first ? ' Your first game in this mode.' : ''}</p>
     <div class="row"><button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Change the setup</button></div></div>`, false);
-  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; close(); if (b.dataset.a === 'again') begin({layers: Object.keys(G.on), region: G.home}); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'a prototype of the modes'; scrollTo(0, 0); drawSetup(); } };
+  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; close(); if (b.dataset.a === 'again') restart(); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'Custom game'; scrollTo(0, 0); drawSetup(); } };
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 100 / 10) === 1 ? 0 : n % 10] || 'th');
 
 // ================================================================== the fight
 function fight() {
-  if (busy || G.pending.length) return next();
+  if (busy) return;
+  if (G.pending.length) return next();
+  if (G.setup.lesson && !lessonReady()) return toast('Recruit Ifrit first.');
+  previous = [];
+  const reversed = G.setup.lesson && R.you(G).board.find(u => u.cid === 'ifrit').r === HALF;
   sel = null;
   const rd = roundOf(G.round), F = R.startFight(G);
   if (!F) { banner(rd.label, 'The carousel turns'); render(); return next(); }
@@ -523,6 +562,8 @@ function fight() {
   busy = true; drawLobby(); play(F.B, () => {
     const res = R.finishFight(G); busy = false;
     if (res) {
+      G.report = report(F.B, res, rd.label);
+      if (G.setup.lesson) return lessonResult(reversed);
       const parts = [];
       if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
@@ -610,14 +651,196 @@ function playFlat(B, done) {
 // ------------------------------------------------------------------ playing itself (?auto=1), for screenshots and checks
 function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render(); setTimeout(() => fight(), 300); }
 
+// The lesson uses the real shop, formation rules and simulator. Both trials
+// start from the same seed, down to the opponents and ability rolls.
+function restart() {
+  if (G.setup.lesson) return lesson();
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, relaxed: G.setup.relaxed});
+}
+function lesson(reverse = null) {
+  if (reverse === null) comparison = null;
+  begin({region: 'mideast', layers: [], seed: 134, lesson: true});
+  if (reverse !== null) {
+    R.buy(G, R.you(G).shop.indexOf('ifrit'));
+    arrangeLesson(reverse);
+  }
+}
+function lessonReady() { return R.you(G).board.length === 2; }
+function arrangeLesson(reverse) {
+  const p = R.you(G);
+  for (const u of [...p.board, ...p.bench]) {
+    R.place(G, u.uid, 3, (u.cid === 'ifrit') === reverse ? HALF : ROWS - 1);
+  }
+  sel = null; render();
+}
+function report(B, res, label) {
+  const team = B.units.filter(u => u.side === 'A' && !u.clone).map(u => ({
+    cid: u.cid, alive: !!u.alive, dealt: Math.round(u.dealt || 0),
+    taken: Math.round(u.taken || 0), aid: Math.round((u.healed || 0) + (u.shielded || 0))
+  })).sort((a,b) => b.dealt - a.dealt);
+  return {team, label, result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
+}
+function tableOf(r) {
+  const max = Math.max(1, ...r.team.map(u => u.dealt));
+  return '<table class="recap"><thead><tr><th>Creature</th><th>Dealt</th><th>Taken</th><th>Aid</th></tr></thead><tbody>' +
+    r.team.map(u => '<tr><th scope="row">' + esc(byId[u.cid].name) +
+      '<small>' + (u.alive ? 'Survived' : 'Fell') + '</small></th><td><b>' + u.dealt +
+      '</b><i style="width:' + (100*u.dealt/max) + '%"></i></td><td>' + u.taken + '</td><td>' + u.aid + '</td></tr>').join('') +
+    '</tbody></table><p class="fine">Aid counts healing and shields granted.</p>';
+}
+function lessonResult(reverse) {
+  const r = G.report, front = reverse ? 'Ifrit' : 'Girtablilu';
+  const other = comparison && comparison.front !== front ? comparison : null;
+  const dealt = r.team.find(u => u.cid === 'ifrit')?.dealt || 0;
+  modal('<h2>' + r.result + ' · ' + front + ' in front</h2><p>' +
+    (reverse ? 'Ifrit came into reach early. Put your guardian between him and the enemy to buy time for his spell.' :
+    'Girtablilu met the first attack. From the back row Ifrit could keep casting.') + '</p>' +
+    (other ? '<p class="compare">Ifrit dealt <b>' + dealt + '</b> damage this time, compared with <b>' + other.dealt +
+    '</b> with ' + other.front + ' in front. Only the formation changed.</p>' : '') +
+    tableOf(r) + '<div class="row"><button class="btn ' + (other ? '' : 'pri') + '" data-swap>Try ' +
+    (reverse ? 'Girtablilu' : 'Ifrit') + ' in front</button><a class="btn ' + (other ? 'pri' : '') +
+    '" href="agora.html?mode=quick">Quick match</a><a class="btn" href="index.html">Modes</a></div>', false);
+  comparison = {front, dealt};
+  $('box').onclick = e => { if (e.target.closest('[data-swap]')) lesson(!reverse); };
+}
+function recap() {
+  const r = G.report;
+  if (!r) return;
+  modal('<h2>' + r.label + ' · ' + r.result + '</h2><p>' + (r.loss ? r.loss + ' health lost.' : 'No health lost.') +
+    '</p>' + tableOf(r) + '<button class="btn pri" data-return>Back to planning</button>', false);
+  $('box').onclick = e => { if (e.target.closest('[data-return]')) close(); };
+}
+function advice(p) {
+  if (sel?.type === 'item' || sel?.type === 'relic') return 'Choose a creature to equip it. Tap the item again to cancel.';
+  if (sel) {
+    const u = [...p.board, ...p.bench].find(x => x.uid === sel.uid);
+    const d = byId[u.cid];
+    return d.name + ' · ' + (d.range === 1 ? 'Try the front row.' : d.range > 2 ? 'Keep behind your front line.' : 'Try a middle row.') + ' Tap a tile to move or swap.';
+  }
+  if (roundOf(G.round).kind === 'carousel') return 'No fight this round. Finish shopping, then advance.';
+  if (!p.board.length && p.bench.length) return 'Drag ' + byId[p.bench[0].cid].name + ' onto the board, or tap Fill to place your reserves.';
+  if (!p.board.length) return 'Recruit a creature from the shop before you fight.';
+  if (p.bench.length && R.places(p) < p.lvl && p.bench.some(u => !byId[u.cid].dragon || (p.lvl - R.places(p) >= 2 && !p.board.some(x => byId[x.cid].dragon)))) return 'Space on the board. Field another creature from your bench.';
+  if (p.shop.some(cid => cid && p.gold >= R.priceOf(G,cid) && [...p.bench,...p.board].filter(u => u.cid === cid && u.star === 1).length >= 2)) return 'A third copy is in the shop. Recruit it to upgrade immediately.';
+  if (G.round <= 3 && p.tray.length) return 'Tap an item, then a creature to equip it. Fight when ready.';
+  if (p.lock) return 'Shop locked. These offers will stay for the next round.';
+  if (G.report?.loss) return 'Lost ' + G.report.loss + ' health. Check the recap before moving your front line.';
+  return 'Ready when you are. Three matching creatures combine into a stronger one.';
+}
+function planning() {
+  const p = R.you(G);
+  let hint = advice(p);
+  const tools = $('tools');
+  tools.innerHTML = '<button class="btn" data-fill>Fill</button><button class="btn" data-undo ' +
+    (previous.length ? '' : 'disabled') + '>Undo</button>' + (G.report ? '<button class="btn" data-report>' + G.report.result + ' · Recap</button>' : '') +
+    '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds>Traits</button>';
+  if (G.setup.lesson) {
+    const ready = lessonReady();
+    const reverse = ready && p.board.some(u => u.cid === 'ifrit' && u.r === HALF);
+    hint = ready ? (reverse ? 'Ifrit leads. Fight to see how long he can cast under pressure.' :
+      'Girtablilu guards the front. Fight, then try reversing the rows.') :
+      'Recruit Ifrit for 2 gold. He will join Girtablilu, your guardian.';
+    tools.innerHTML = ready ? '<button class="btn" data-switch>Swap rows</button>' : '<span>Step 1 of 2 · Recruit</span>';
+    for (const el of $('shop').querySelectorAll('button')) {
+      el.disabled = ready || p.shop[+el.dataset.i] !== 'ifrit';
+      el.classList.toggle('target', !el.disabled);
+    }
+    $('shopbar').querySelector('[data-a=fight]').disabled = !ready;
+  }
+  $('coach').textContent = hint;
+  for (const tok of $('bench').querySelectorAll('.u')) {
+    const u = p.bench.find(x => x.uid === +tok.dataset.uid);
+    tok.tabIndex = 0; tok.setAttribute('role','button'); tok.setAttribute('aria-label', byId[u.cid].name + ', bench, ' + u.star + ' star');
+  }
+  if (G.setup.lesson) return;
+  const fill = tools.querySelector('[data-fill]');
+  fill.disabled = !p.bench.length || R.places(p) >= p.lvl;
+  fill.title = 'Fill empty places, keeping your current formation';
+}
+$('tools').onclick = e => {
+  if (!G || busy) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-undo')) undo();
+  if (b.hasAttribute('data-fill')) { change(() => R.autoPlace(G)); sel = null; render(); }
+  if (b.hasAttribute('data-report')) recap();
+  if (b.hasAttribute('data-switch')) arrangeLesson(R.you(G).board.some(u => u.cid === 'ifrit' && u.r !== HALF));
+  if (b.hasAttribute('data-scout') || b.hasAttribute('data-bonds')) {
+    const lobby = b.hasAttribute('data-scout'), id = lobby ? 'lobby' : 'traits';
+    modal('<h2>' + (lobby ? 'Standings' : 'Team traits') + '</h2><div class="' + id + ' overview">' +
+      $(id).innerHTML + '</div><button class="btn pri" data-return>Back</button>', false);
+    $('box').onclick = ev => {
+      const target = ev.target.closest('[data-pid],[data-route],[data-k]');
+      if (target) $(id).onclick({target});
+      else if (ev.target.closest('[data-return]')) close();
+    };
+  }
+};
+// Pointer capture keeps a drag alive across the bench / canvas boundary.
+let drag = null, suppress = false;
+const locked = () => !G || busy || G.setup.lesson || $('modal').classList.contains('show') || T?.busy();
+$('game').addEventListener('pointerdown', e => {
+  if (locked() || !e.isPrimary || e.button !== 0 || !e.target.closest('#floor,#bench')) return;
+  const pos = e.target.id === 'gl3' && pick3d(e.clientX,e.clientY);
+  const uid = +(e.target.closest('.u')?.dataset.uid || 0) || (pos && R.you(G).board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
+  if (uid && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY};
+});
+$('game').addEventListener('dragstart', e => e.preventDefault());
+window.addEventListener('pointermove', e => {
+  if (!drag || !e.isPrimary) return;
+  if (!drag.el && Math.hypot(e.clientX-drag.x,e.clientY-drag.y) > 8) {
+    if (locked()) { drag = null; return; }
+    sel = {type:'unit',uid:drag.uid}; drawFloor();
+    const u = [...R.you(G).board,...R.you(G).bench].find(u => u.uid === drag.uid);
+    drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid); document.body.append(drag.el);
+    $('game').setPointerCapture(e.pointerId);
+  }
+  if (drag.el) drag.el.style.transform = 'translate(' + (e.clientX-28) + 'px,' + (e.clientY-55) + 'px)';
+});
+function endDrag(e) {
+  if (!e.isPrimary) return;
+  const d = drag; drag = null; if (!d?.el) return;
+  d.el.remove(); suppress = true; setTimeout(() => { suppress = false; }, 0);
+  if (locked()) return;
+  if (e.type === 'pointerup') {
+    const el = document.elementFromPoint(e.clientX,e.clientY);
+    if (el?.closest('#bench')) change(() => R.toBench(G,d.uid));
+    else if (el?.closest('#floor')) {
+      const t = pick3d(e.clientX,e.clientY) || el.closest('.cell')?.dataset ||
+        R.you(G).board.find(u => u.uid === +el.closest('.u')?.dataset.uid);
+      if (t && +t.r >= HALF && (!t.zone || t.zone === 'board')) return placeAt(d.uid,+t.c,+t.r);
+    }
+  }
+  sel = null; render();
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+$('game').addEventListener('click', e => {
+  if (suppress || busy || (G?.setup.lesson && e.target.closest('#floor,#bench,#tray,#sel'))) {
+    e.preventDefault(); e.stopPropagation();
+  }
+},true);
+document.addEventListener('keydown', e => {
+  if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
+  if (e.key === 'Escape') { sel = null; render(); }
+  if (e.key === 'Enter' && e.target.closest('#bench .u')) e.target.click();
+  if (e.key.toLowerCase() === 'z') undo();
+  if (e.key.toLowerCase() === 'd') $('shopbar').querySelector('[data-a=roll]').click();
+  if (e.key.toLowerCase() === 'f') $('shopbar').querySelector('[data-a=xp]').click();
+});
+
 // ------------------------------------------------------------------ start
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
-if (qm || ql) {
+if (qm === 'lesson') lesson();
+else if (qm === 'quick' || qm === 'practice') begin({layers: [], region: 'mideast', quick: qm === 'quick', relaxed: qm === 'practice'});
+else if (qm === 'resume') {
+  const resume = saved();
+  if (resume) begin({resume}); else { drawSetup(); toast('No saved game found.'); }
+} else if (qm || ql) {
   const p = L.PRESETS.find(p => p.id === qm);
   if (p && p.page === 'oracle') location.replace('oracle.html');
   else if (p && p.page === 'parliament') location.replace('../../parliament.html');
   else {
     const go = () => begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : p ? p.layers : setup.layers, region: R.REGIONS.includes(qr) ? qr : setup.region, seed: Q.get('seed') ? +Q.get('seed') : undefined});
-    if (TUT && p && ql == null && !T.seen('howto-' + p.id)) { drawSetup(); howToFor(p.id).then(go); } else go(); // a link straight to a mode (the front page's full sample) still opens with its how-to, once
+    go();
   }
 } else drawSetup();

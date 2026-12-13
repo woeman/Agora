@@ -26,13 +26,21 @@ export const pick3 = n => n + Math.floor(Math.random() * 3);
 export function flatOn() { return localStorage.getItem(FLAT) === '1'; }
 export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; } }
 
+let loading;
 export async function board3d() {
   if (B3 || b3fail) return B3;
+  // Planning, setup and a fast first click may all request the same canvas.
+  return loading || (loading = initialiseBoard());
+}
+async function initialiseBoard() {
   try {
     const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
     const [{Board}, {arenaArtPath, arenaLook}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../'});
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
+    }
     const run = b.frame.bind(b); b.frame = () => { if (b3on) run(); }; // draw only while the 3D floor is showing
     b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });

@@ -1,0 +1,110 @@
+// Applied once at import, before computing bounds or creating AnimationMixers.
+// Angles in degrees, relative to the GLB's own authored parent transforms.
+// The first aligns the whole silhouette, the second adjusts the gaze alone.
+import {Quaternion, Vector3, MathUtils} from 'three';
+
+const facing = {
+  anzu: [0],
+  apep: [15],
+  bahamut: [2],
+  banshee: [-23],
+  djinn: [16, 9],
+  draugr: [-20],
+  fafnir: [17],
+  falak: [16],
+  fenrir: [0],
+  garuda: [-29, -17],
+  ghoul: [20, -6],
+  girtablilu: [-35, 42],
+  huma: [10, 44],
+  humbaba: [0],
+  ifrit: [-25, 8],
+  jormungandr: [-12],
+  karkadann: [-6, -10],
+  kraken: [0],
+  kusarikku: [0],
+  lamassu: [19, 65],
+  manticore: [-21, -41],
+  marid: [-17],
+  mushussu: [0],
+  nasnas: [-10, 5],
+  pazuzu: [0],
+  peri: [-5, -25],
+  roc: [-18, -59],
+  shahmaran: [-12],
+  simurgh: [-12, -54],
+  sleipnir: [-57],
+  sphinx: [0],
+  tiamat: [34],
+  whitediv: [-12],
+  zahhak: [-12],
+};
+
+function turnJoint(gl, bone, degrees) {
+  // World vertical expressed in the joint parent's bind space. Local Y
+  // often points along a limb in a Blender armature.
+  const axis = new Vector3(0,1,0).applyQuaternion(bone.parent.getWorldQuaternion(new Quaternion()).invert());
+  const delta = new Quaternion().setFromAxisAngle(axis, MathUtils.degToRad(degrees));
+  bone.quaternion.premultiply(delta);
+  const q = new Quaternion();
+  for (const clip of gl.animations) for (const track of clip.tracks) {
+    if (track.name !== bone.name + '.quaternion' || track.getValueSize() !== 4) continue;
+    for (let i = 0; i < track.values.length; i += 4)
+      q.fromArray(track.values,i).premultiply(delta).normalize().toArray(track.values,i);
+  }
+}
+
+// A hem attached to the spine should follow its parent. Limit secondary
+// movement relative to the bind pose; never scale a skinned garment.
+const cloth = {
+  ghoul: {drape: .52}, humbaba: {drape: .60}, kusarikku: {drape: .48},
+  nasnas: {veil0: .22, veil1: .31, veil2: .4}
+};
+function settleCloth(gl, weights) {
+  const q = new Quaternion(), other = new Quaternion();
+  for (const clip of gl.animations) for (const track of clip.tracks) {
+    const [name, prop] = track.name.split('.');
+    const weight = weights[name];
+    if (!weight) continue;
+    const bone = gl.scene.getObjectByName(name);
+    if (!bone?.isBone) continue;
+    const values = track.values, input = values.slice(), size = track.getValueSize();
+    const loop = /^(idle|walk|watch)$/i.test(clip.name);
+    if (prop === 'position' && size === 3) {
+      // All four rigs hang from a moving parent. Pin the seam to it.
+      for (let i = 0; i < values.length; i += 3) bone.position.toArray(values, i);
+    }
+    if (prop !== 'quaternion' || size !== 4) continue;
+    for (let i = 0; i < values.length; i += 4) {
+      const prev = i ? i-4 : loop ? values.length-8 : 0;
+      const next = i+4 < values.length ? i+4 : loop ? 4 : i;
+      q.fromArray(input,i).slerp(other.fromArray(input,prev),.25).slerp(other.fromArray(input,next),.2);
+      const angle = q.angleTo(bone.quaternion);
+      const amount = Math.min(weight, MathUtils.degToRad(9) / Math.max(angle,.001));
+      q.slerp(bone.quaternion,1-amount).normalize().toArray(values,i);
+    }
+    if (loop && values.length >= 8) {
+      const end = values.length-4;
+      q.fromArray(values,0).slerp(other.fromArray(values,end),.5).toArray(values,0);
+      q.toArray(values,end);
+    }
+  }
+}
+export function prepareModel(id, gl) {
+  const sc = gl.scene;
+  const [body = 0, head = 0] = facing[id] || [];
+  sc.rotateY(MathUtils.degToRad(body));
+  sc.updateMatrixWorld(true);
+  const joint = head && sc.getObjectByName('head');
+  if (joint?.isBone) {
+    // Share a large turn across the neck rather than twisting one seam.
+    const neck = joint.parent;
+    if (Math.abs(head) >= 22 && neck?.isBone && /^neck/.test(neck.name)) {
+      turnJoint(gl, neck, head * .4);
+      turnJoint(gl, joint, head * .6);
+    } else turnJoint(gl, joint, head);
+  }
+  if (cloth[id]) settleCloth(gl, cloth[id]);
+  sc.updateMatrixWorld(true);
+  return sc;
+}

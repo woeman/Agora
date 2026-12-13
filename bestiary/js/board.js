@@ -21,7 +21,8 @@ const PODIUMS = [['sphinx', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahha
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const MODEL_SCALE = {apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
-const MODEL_YAW = {apep: .34}; // Apep's head sat turned to one side of the body; this squares her face to the front, so she faces her foe dead on (Will, Dec 13)
+import {prepareModel} from './pose.js';
+import {paving, guardianGate} from './court.js';
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
@@ -236,18 +237,27 @@ export class Board {
     this.hemi = new THREE.HemisphereLight(0xffe7c2, 0x1a1420, .9); this.S.add(this.hemi);
     const k = this.sun = new THREE.DirectionalLight(0xffe2b0, 2.2); k.position.set(-4, 10, 6); k.castShadow = true;
     k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); k.shadow.bias = -.0008; this.S.add(k);
-    const rim = new THREE.DirectionalLight(0x8fb4ff, .7); rim.position.set(5, 4, -8); this.S.add(rim);
+    const rim = new THREE.DirectionalLight(0x9ad7ff, 1.18); rim.position.set(5, 4, -8); this.S.add(rim);
+    const fill = new THREE.DirectionalLight(0xfff2d8, .56);
+    fill.position.set(2, 3, 6); this.S.add(fill);
     // the corner lights and everything round the floor come with the setting (arena.js)
   }
   floor() {
     const dais = new THREE.Mesh(new THREE.BoxGeometry(COLS + 1, .35, ROWS + 1.3), new THREE.MeshStandardMaterial({color: 0x2a2228, roughness: .9}));
     dais.position.y = -.2; dais.receiveShadow = true; this.S.add(dais); this.dais = dais;
     const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); ground.rotation.x = -Math.PI / 2; ground.position.y = -.38; ground.receiveShadow = true; this.S.add(ground); this.disc = ground;
-    const tg = new THREE.BoxGeometry(.94, .08, .94);
+    const tg = new THREE.BoxGeometry(.966, .08, .966), map = paving();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const mine = r >= HALF, light = (r + c) % 2 === 0;
-      const m = new THREE.MeshStandardMaterial({color: mine ? (light ? 0xd8cdb8 : 0xbcae96) : (light ? 0xa89a92 : 0x8f8079), roughness: .55, metalness: .05});
+      const m = new THREE.MeshStandardMaterial({map, color: mine ? (light ? 0x95aeb1 : 0x819a9f) : (light ? 0xb29b90 : 0x9c8b84), roughness: .76, metalness: .08});
       const t = new THREE.Mesh(tg, m); t.position.copy(cellPos(c, r)); t.position.y = 0; t.receiveShadow = true; t.userData = {zone: 'board', c, r, base: m.color.clone()}; this.S.add(t); this.tiles.push(t);
+    }
+    const brass = new THREE.MeshStandardMaterial({color: 0xdca858, metalness:.34, roughness:.54});
+    for (const side of [-1,1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(.052,.04,ROWS+.42), brass);
+      edge.position.set(side*(COLS/2+.15),-.003,0); this.S.add(edge);
+      const end = new THREE.Mesh(new THREE.BoxGeometry(COLS+.35,.04,.052), brass);
+      end.position.set(0,-.003,side*(ROWS/2+.18)); this.S.add(end);
     }
     const line = new THREE.Mesh(new THREE.BoxGeometry(COLS + .6, .1, .06), new THREE.MeshBasicMaterial({color: GOLD})); line.position.set(0, .02, 0); this.S.add(line);
     const bench = new THREE.Mesh(new THREE.BoxGeometry(BENCH + .4, .2, 1.1), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); bench.position.set(0, -.1, ROWS / 2 + 1.35); bench.receiveShadow = true; this.S.add(bench);
@@ -338,7 +348,11 @@ export class Board {
       if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); } // philosophers too: Agora's own rigged 3D characters, ph-<id>.glb (Will, Dec 13)
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
-      f.g.rotation.y = f.yaw = u.side === 'A' ? Math.PI : 0; f.el.classList.toggle('bench', u.zone === 'bench');
+      // Face the player in formation view. Combat turns the same model toward its target.
+      if (!battle || f.yaw == null || !f.inBattle) {
+        f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : 0;
+      }
+      f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
   }
@@ -369,6 +383,11 @@ export class Board {
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
     // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
     const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
+    if (u.star > 1) {
+      const colour = u.star === 3 ? 0xffd472 : 0xbde4ff;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(.402,.019,5,36), new THREE.MeshStandardMaterial({color:colour, emissive:colour, emissiveIntensity:.32, metalness:.4}));
+      rim.rotation.x = Math.PI/2; rim.position.y = .069; g.add(rim);
+    }
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
     body.add(buildFigure(d) || placeholder(d)); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.S.add(g);
@@ -385,7 +404,7 @@ export class Board {
     if (!m) {
       m = this.models[id] = {state: 'loading', wait: []};
       this.loader.load('models/' + id + '.glb', gl => {
-        const sc = gl.scene; sc.rotation.y = MODEL_YAW[id] || 0; sc.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+        const sc = prepareModel(id, gl); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
@@ -426,7 +445,11 @@ export class Board {
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
         let lag = 0;
-        if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
+        if (f.cid === 'lamassu' || f.cid === 'girtablilu') {
+          playClip(f, f.acts?.cast ? 'cast' : 'attack');
+          guardianGate(this, f, f.cid === 'lamassu');
+        }
+        else if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) { setTimeout(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
         else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; setTimeout(() => { if (this.figs.has(f.key) && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
         else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }

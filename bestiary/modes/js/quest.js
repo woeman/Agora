@@ -1,3 +1,4 @@
+import {portrait} from './portraits.js';
 // =====================================================================
 // AGORA · BESTIARY · QUESTS — a sketch of a campaign mode in the spirit of tabletop wargames.
 // Pick a mission on the campaign map, spend renown on a warband from one region's creatures, set them on the
@@ -463,7 +464,7 @@ function cards() {
   if (!G) return;
   const P = pool(G.region);
   $('#cards').innerHTML = P.map(d => `<button type="button" class="card c${d.cost} ${pickCid === d.id ? 'sel' : ''} ${d.cost > G.renown ? 'poor' : ''}" data-c="${d.id}" title="${d.ab.name}: ${d.ab.txt.replace('{p}', d.ab.p)}">
-    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}"><img src="../art/${d.id}.png" alt="" loading="lazy" onerror="this.remove()"></span>
+    <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span>
     <span class="cost">${d.cost}</span><span class="cn">${d.name}</span>
     <span class="ct">${d.kinds.map(k => `<i class="chip" style="--c:${KINDS[k].col}">${KINDS[k].name}</i>`).join('')}<i class="chip" style="--c:#cfc4b2">${d.range > 1 ? 'Range ' + d.range : 'Melee'}</i></span></button>`).join('');
 }
@@ -482,7 +483,7 @@ let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; el.c
 function banner(t, p) { $('#banT').textContent = t; $('#banP').textContent = p || ''; const b = $('#banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 // ============================================================ CAMPAIGN MAP AND BRIEFING
-let region = Q.get('region') || 'europe', chosen = null;
+let region = Q.get('region') || 'mideast', chosen = null;
 const REGIONS = MODES.filter(m => m.ready && pool(m.id).length >= 6);
 function campaign() {
   const sv = load();

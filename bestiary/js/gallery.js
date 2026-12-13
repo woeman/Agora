@@ -5,6 +5,7 @@
 // there is one, else a quick HEAD request per creature, so new models show up here with nothing else to change.
 // =====================================================================
 import * as THREE from 'three';
+import {prepareModel} from './pose.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {CREATURES, REALMS, KINDS, ROLES, MODES, MODELLED, byId, vellumLink} from './data.js';
 import {buildFigure, eyeColour} from './figures.js';
@@ -37,7 +38,7 @@ dais.position.y = -.06; dais.receiveShadow = true; S.add(dais);
 const band = new THREE.Mesh(new THREE.TorusGeometry(.84, .014, 6, 64), new THREE.MeshBasicMaterial({color: 0xe2b766})); band.rotation.x = Math.PI / 2; band.position.y = .002; S.add(band);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({color: 0x100c12, roughness: 1})); floor.rotation.x = -Math.PI / 2; floor.position.y = -.12; floor.receiveShadow = true; S.add(floor);
 const turn = new THREE.Group(); S.add(turn); // the creature sits in here and turns
-let shown = null, mixer = null, yaw = .5, tilt = .32, dist = 3.1, spinWait = 0;
+let shown = null, mixer = null, yaw = 0, tilt = .18, dist = 3.1;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function resize() {
@@ -51,7 +52,7 @@ const clock = new THREE.Clock();
 (function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, clock.getDelta());
-  if (spinWait > 0) spinWait -= dt; else if (!still) yaw += dt * .35;
+  if (!drag && yaw) yaw *= still ? 0 : Math.exp(-dt * 5);
   turn.rotation.y = yaw;
   if (mixer) mixer.update(dt);
   if (!still) flameTick(dt, R.domElement.height);
@@ -61,9 +62,9 @@ const clock = new THREE.Clock();
 
 // drag (mouse or touch) to turn; the wheel moves in and out
 let drag = null;
-cv.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, yaw, tilt}; cv.setPointerCapture(e.pointerId); spinWait = 1e9; });
+cv.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, yaw, tilt}; cv.setPointerCapture(e.pointerId);  });
 cv.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * .012; tilt = Math.max(-.05, Math.min(1.1, drag.tilt + (e.clientY - drag.y) * .006)); });
-const up = () => { if (drag) { drag = null; spinWait = 2.5; } };
+const up = () => { if (drag) { drag = null; } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(1.6, Math.min(6, dist * (1 + Math.sign(e.deltaY) * .08))); }, {passive: false});
 
@@ -71,7 +72,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(1.6, Mat
 const loader = new GLTFLoader(), models = {};
 function loadModel(id) {
   return models[id] || (models[id] = new Promise(ok => loader.load('models/' + id + '.glb', gl => {
-    const sc = gl.scene, box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    const sc = prepareModel(id, gl), box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     const k = 1.15 / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
     const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); ok({scene: wrap, clips: gl.animations});
   }, undefined, () => ok(null))));
@@ -106,7 +107,7 @@ let token = 0;
 function show(i) {
   if (!list.length) return;
   cur = (i + list.length) % list.length; const d = list[cur], my = ++token;
-  info(d); history.replaceState(null, '', '#' + d.id);
+  yaw = 0; info(d); history.replaceState(null, '', '#' + d.id);
   document.querySelectorAll('#gList .gi').forEach(b => b.classList.toggle('on', b.dataset.id === d.id));
   reveal($('#gList .gi.on'));
   put(figureOf(d)); badge(has[d.id] === false ? 'fig' : has[d.id] ? 'wait' : 'fig');

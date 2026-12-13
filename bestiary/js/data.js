@@ -283,8 +283,8 @@ export const CREATURES = [
     ab: {name: 'River Pull', type: 'drain', p: 300, txt: 'Drags at its target’s life: {p} damage, and it heals as much.'},
     look: ['#2a4a3a', '#7affc8'], meshy: 'a giant river serpent with a horse-like head, glowing green body, rising from dark water'},
   // ------------------------------------------------------------- The Middle East · Mesopotamia
-  {id: 'girtablilu', name: 'Scorpion Man', cost: 1, realm: 'mesopotamia', kinds: ['guardian'], range: 1, vellum: 'mesopotamian',
-    myth: 'Half man and half scorpion, the girtablilu guarded the mountain gate where the sun rises, and let Gilgamesh pass on his search for eternal life.',
+  {id: 'girtablilu', name: 'Girtablilu', cost: 1, realm: 'mesopotamia', kinds: ['guardian'], range: 1, vellum: 'mesopotamian',
+    myth: 'Girtablilu, the scorpion-man, guarded the mountain gate where the sun rises, and let Gilgamesh pass on his search for eternal life.',
     ab: {name: 'Sun Gate', type: 'taunt', p: 220, r: 2, dur: 3, txt: 'Bars the gate: shields itself for {p}, and nearby rivals must attack it for 3 seconds.'},
     look: ['#6a4a2a', '#e8c070'], meshy: 'a warrior with a bearded human upper body and a giant scorpion lower body, raised stinger tail, bronze helmet'},
   {id: 'anzu', name: 'Anzu', cost: 2, realm: 'mesopotamia', kinds: ['winged'], range: 2, vellum: 'mesopotamian',
@@ -626,7 +626,7 @@ export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === m
 // a region opens only when every shop cost has a modelled creature and at least 15 are modelled
 if (MESHY_ONLY) for (const m of MODES) if (m.ready) {
   const all = CREATURES.filter(c => REALMS[c.realm].region === m.id), p = all.filter(playable), shop = p.filter(c => !c.dragon);
-  if (p.length < 15 || [1, 2, 3, 4, 5].some(k => !shop.some(c => c.cost === k))) { m.ready = false; m.wait = `${p.length} of ${all.length} have Meshy models`; }
+  if (p.length < 15 || [1, 2, 3, 4, 5].some(k => !shop.some(c => c.cost === k))) { m.ready = false; m.wait = 'More creatures coming soon'; }
 }
 // what the ordinary shop, the carousel and the wild rounds draw from: everything but the dragons
 export const shopPoolOf = mode => poolOf(mode).filter(c => !c.dragon);

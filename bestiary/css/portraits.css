@@ -1,0 +1,63 @@
+/* Frame the transparent cut-outs around their features, not the centre
+   of the source square. X is the focus, Y the top of the crop, H the
+   scale, all in percent. Portraits in circular tokens stay full length. */
+:is(#shop,#cards,.card,.sbc,.cxc) .art img[src$=".webp"]{
+  position:absolute;inset:0 auto auto 48.5%;
+  height:var(--portrait-h,160%);width:auto;max-width:none;
+  aspect-ratio:1;object-fit:contain;object-position:center;
+  transform:translate(calc(0% - var(--portrait-x,50%)),calc(0% - var(--portrait-y,0%)));
+  pointer-events:none
+}
+@media(max-width:600px){
+  :is(#shop,#cards,.card,.sbc,.cxc) .art img[src$=".webp"]{height:calc(var(--portrait-h,160%) * .89)}
+  :is(#shop,#cards) .card .art{min-height:52px}
+  #cards .card .cn{overflow-wrap:anywhere;text-align:center;white-space:normal;font:600 clamp(10px,2.85vw,13px)/1.15 system-ui;padding-inline:1px}
+}
+img[src$="/airavata.webp"]{--portrait-x:40%;--portrait-y:0%;--portrait-h:180%}
+img[src$="/ammit.webp"]{--portrait-x:29%;--portrait-y:18%;--portrait-h:192%}
+img[src$="/anzu.webp"]{--portrait-x:43%;--portrait-y:17%;--portrait-h:180%}
+img[src$="/apep.webp"]{--portrait-x:25%;--portrait-y:4%;--portrait-h:200%}
+img[src$="/bahamut.webp"]{--portrait-x:44%;--portrait-y:-3%;--portrait-h:145%}
+img[src$="/banshee.webp"]{--portrait-x:45%;--portrait-y:-4%;--portrait-h:213%}
+img[src$="/bennu.webp"]{--portrait-x:46%;--portrait-y:1%;--portrait-h:168%}
+img[src$="/djinn.webp"]{--portrait-x:50%;--portrait-y:-2%;--portrait-h:214%}
+img[src$="/draugr.webp"]{--portrait-x:61%;--portrait-y:-2%;--portrait-h:221%}
+img[src$="/fafnir.webp"]{--portrait-x:37%;--portrait-y:-3%;--portrait-h:175%}
+img[src$="/falak.webp"]{--portrait-x:26%;--portrait-y:3%;--portrait-h:202%}
+img[src$="/fenrir.webp"]{--portrait-x:24%;--portrait-y:11%;--portrait-h:190%}
+img[src$="/garuda.webp"]{--portrait-x:48%;--portrait-y:0%;--portrait-h:166%}
+img[src$="/ghoul.webp"]{--portrait-x:46%;--portrait-y:-2%;--portrait-h:220%}
+img[src$="/girtablilu.webp"]{--portrait-x:46%;--portrait-y:-1%;--portrait-h:194%}
+img[src$="/huma.webp"]{--portrait-x:43%;--portrait-y:2%;--portrait-h:160%}
+img[src$="/humbaba.webp"]{--portrait-x:47%;--portrait-y:0%;--portrait-h:185%}
+img[src$="/ifrit.webp"]{--portrait-x:52%;--portrait-y:-1%;--portrait-h:195%}
+img[src$="/jackal.webp"]{--portrait-x:54%;--portrait-y:-2%;--portrait-h:205%}
+img[src$="/jormungandr.webp"]{--portrait-x:26%;--portrait-y:2%;--portrait-h:204%}
+img[src$="/karkadann.webp"]{--portrait-x:26%;--portrait-y:11%;--portrait-h:127%}
+img[src$="/kinnara.webp"]{--portrait-x:51%;--portrait-y:0%;--portrait-h:185%}
+img[src$="/kraken.webp"]{--portrait-x:50%;--portrait-y:-3%;--portrait-h:137%}
+img[src$="/kusarikku.webp"]{--portrait-x:50%;--portrait-y:-2%;--portrait-h:203%}
+img[src$="/lamassu.webp"]{--portrait-x:32%;--portrait-y:0%;--portrait-h:156%}
+img[src$="/makara.webp"]{--portrait-x:35%;--portrait-y:18%;--portrait-h:153%}
+img[src$="/manticore.webp"]{--portrait-x:31%;--portrait-y:0%;--portrait-h:167%}
+img[src$="/marid.webp"]{--portrait-x:46%;--portrait-y:-1%;--portrait-h:188%}
+img[src$="/mummy.webp"]{--portrait-x:44%;--portrait-y:0%;--portrait-h:200%}
+img[src$="/mushussu.webp"]{--portrait-x:24%;--portrait-y:0%;--portrait-h:180%}
+img[src$="/naga.webp"]{--portrait-x:49%;--portrait-y:0%;--portrait-h:175%}
+img[src$="/nasnas.webp"]{--portrait-x:54%;--portrait-y:-1%;--portrait-h:219%}
+img[src$="/pazuzu.webp"]{--portrait-x:50%;--portrait-y:0%;--portrait-h:178%}
+img[src$="/peri.webp"]{--portrait-x:50%;--portrait-y:-1%;--portrait-h:198%}
+img[src$="/rakshasa.webp"]{--portrait-x:50%;--portrait-y:0%;--portrait-h:171%}
+img[src$="/roc.webp"]{--portrait-x:46%;--portrait-y:0%;--portrait-h:159%}
+img[src$="/scarab.webp"]{--portrait-x:51%;--portrait-y:10%;--portrait-h:130%}
+img[src$="/shahmaran.webp"]{--portrait-x:47%;--portrait-y:-1%;--portrait-h:214%}
+img[src$="/simurgh.webp"]{--portrait-x:46%;--portrait-y:1%;--portrait-h:158%}
+img[src$="/sleipnir.webp"]{--portrait-x:23%;--portrait-y:12%;--portrait-h:184%}
+img[src$="/sobek.webp"]{--portrait-x:27%;--portrait-y:13%;--portrait-h:132%}
+img[src$="/sphinx.webp"]{--portrait-x:32%;--portrait-y:4%;--portrait-h:163%}
+img[src$="/tiamat.webp"]{--portrait-x:41%;--portrait-y:0%;--portrait-h:170%}
+img[src$="/vetala.webp"]{--portrait-x:43%;--portrait-y:-2%;--portrait-h:194%}
+img[src$="/vritra.webp"]{--portrait-x:32%;--portrait-y:12%;--portrait-h:177%}
+img[src$="/whitediv.webp"]{--portrait-x:55%;--portrait-y:0%;--portrait-h:166%}
+img[src$="/yali.webp"]{--portrait-x:44%;--portrait-y:0%;--portrait-h:157%}
+img[src$="/zahhak.webp"]{--portrait-x:51%;--portrait-y:-2%;--portrait-h:197%}
