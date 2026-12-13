@@ -277,7 +277,7 @@ function figPose(u) { // world position and orientation of the figure
   if (u.rec > 0) { const m = dg ? .2 : 1; x += u.rx * u.rec * .14 * m; z += u.rz * u.rec * .14 * m; pitch -= u.rec * .2 * m; roll += (u.rx > 0 ? -1 : 1) * u.rec * .1 * (dg ? 0 : 1); }
   if (u.stun > 0 && !u.dead) { roll += dg ? .03 : Math.sin(R.t * 9 + u.ph) * .06; } // in a duel a stunned thinker simply falters
   if (u.castT > 0) { const k = Math.sin(Math.PI * clamp(u.castT / .5, 0, 1)); y += k * (dg ? .03 : parlOn() ? .06 : .2); pitch -= k * (dg ? .05 : .08); }
-  if (u.slump) { const k = parlSlump(u); y -= k * .2; pitch += k * .32; roll += k * (u.ph % 1 > .5 ? .08 : -.08); } // persuaded: sits down on the bench, head bowed
+  if (u.slump) { const k = parlSlump(u); y -= k * .24; pitch += k * .2; roll += k * (u.ph % 1 > .5 ? .04 : -.04); } // persuaded: sits down on the bench, head bowed
   const bob = S.mode === 'battle' && !u.bench && !u.dead ? Math.sin(R.t * 2 + u.ph) * .012 : 0;
   const ak = u.ascAt ? ascK(u) : 0; if (ak) { y += ak * .45; yaw += ak * ak * 2.4; }
   return {x, y: y + bob, z, yaw, pitch, roll};

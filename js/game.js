@@ -41,11 +41,11 @@ function pickRelevant(ids, m) { if (!m) return pick(ids); const w = ids.map(id =
 const onBoard = () => S.army.filter(a => a.loc === 'board');
 function freeBench() { for (let i = 0; i < BENCHN; i++) if (!S.army.some(a => a.loc === 'bench' && a.c === i)) return i; return -1; }
 function buy(i) {
-  if (S.mode !== 'shop' && S.mode !== 'intro') return; const id = S.shop[i]; if (!id) return; const d = CHM[id];
-  if (S.gold < d.c) { toast(`${d.short} costs ${d.c} obol${d.c > 1 ? 's' : ''}. Thinking is free; thinkers are not.`); sfx('wrong'); return; }
+  if (S.mode !== 'shop' && S.mode !== 'intro') return; const id = S.shop[i]; if (!id) return; const d = CHM[id], pc = typeof shopPrice === 'function' ? shopPrice(id) : d.c;
+  if (S.gold < pc) { toast(`${d.short} costs ${pc} obol${pc > 1 ? 's' : ''}.${pc > d.c ? ' Crossbenchers drive a harder bargain.' : ' Thinking is free; thinkers are not.'}`); sfx('wrong'); return; }
   const three = S.army.filter(a => a.id === id && a.star === 1).length >= 2; const c = freeBench();
   if (c < 0 && !three) { toast('Bench full. Even the waiting room has a waiting list.'); sfx('wrong'); return; }
-  S.gold -= d.c; S.shop[i] = null; sfx('buy'); hapt('recruit');
+  S.gold -= pc; S.shop[i] = null; sfx('buy'); hapt('recruit');
   if (c >= 0) S.army.push({id, star: 1, loc: 'bench', c, r: 0}); else S.army.push({id, star: 1, loc: 'bench', c: -1, r: 0});
   combine(); autoSide(); syncUnits(); ui(); saveRun();
 }

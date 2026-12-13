@@ -62,6 +62,10 @@ function parlFilterShop(shop, m, side, r = rnd) {
     if (!ids.length) return id; const mine = ids.filter(x => m.st[x]); const pool = mine.length && r() < .6 ? mine : ids; return pool[Math.floor(r() * pool.length)]; });
 }
 
+// a crossbencher (no recorded view on this motion) is harder to whip: they cost one obol more to bring in
+function parlCross(id) { const m = typeof motion === 'function' ? motion() : null; return parlOn() && !!m && !m.st[id]; }
+function shopPrice(id) { const c = CHM[id].c; return parlCross(id) ? c + 1 : c; }
+
 // ---------------------------------------------------------------- casting: the pose, and the hand the spell leaves
 // four ways of casting, one per thinker (by a hash of the id): a one-hand thrust, a two-hand push, a raised palm, a point
 const PARL_POSES = ['thrust', 'push', 'palm', 'point'];

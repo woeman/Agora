@@ -108,7 +108,7 @@ function skDrive(u, F, now) {
   const edge = (k, v) => { const was = s['_' + k] || 0; s['_' + k] = v; return v > was + .05; };
   const argued = (u.exp || 0) !== (s._exp ?? (u.exp || 0)); s._exp = u.exp || 0; // a duellist making a point (argue() counts them)
   const lunge = edge('lunge', u.lunge || 0) || argued, rec = edge('rec', u.rec || 0), cast = edge('cast', u.castT || 0), lev = edge('lev', u.lev || 0);
-  if (u.dead && u.slump) { if (!s.frozen) { skPlay(s, 'idle', true, now); s.rate = 1e-4; s.c0 = 0; s.ts = now; s.frozen = true; } return s; } // Parliament: the persuaded sit still
+  if (u.dead && u.slump) { if (!s.frozen) { skPlay(s, 'idle', true, now); s.rate = .3; s.c0 = 0; s.ts = now; s.frozen = true; } return s; } // Parliament: the persuaded sit back, breathing slowly (a still frame read as a statue frozen mid-tilt)
   if (u.dead) { if (s.clip !== 'fall' && s.clip !== 'flop') skPlay(s, F.clips.flop && (u.uid || 0) % 3 === 1 ? 'flop' : 'fall', false, now); return s; } // one in three goes down like a landed salmon
   if (!battle) { s.bowed = false;
     // the winners dance on the result screen; between debates a thinker now and then vibes for a few seconds
@@ -162,7 +162,7 @@ function drawSkinned(u) {
   const m = skModel(u.id); if (!m) return false;
   const p = figPose(u), sc = (u.bench ? .86 : 1) * STAGE_SCALE[(u.star || 1) - 1], ak = ascK(u), dg = DIG();
   // the clips carry the body; figPose's lean and recoil would double it, so only position, facing and ascension are kept
-  const yaw = p.yaw, pitch = u.dead ? (u.slump ? p.pitch * .9 : 0) : p.pitch * .25;
+  const yaw = p.yaw, pitch = u.dead ? (u.slump ? p.pitch * .45 : 0) : p.pitch * .25;
   skPose(m, u, R.t);
   const fc = hex2rgb(FACTIONS[u.d.f].col).map(v => v / 255), sel = S.sel === u || IN.hover === u;
   const o = {flash: Math.min(1, u.flash || 0) * (dg ? .22 : .85), dis: u.dead && !u.slump ? clamp((u.dieT - .7) / .3, 0, 1) : 0, edge: fc, spec: .2,
