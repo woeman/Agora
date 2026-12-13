@@ -22,3 +22,25 @@ assert.match(sheet,/In the shop<\/b> Humbaba/);
 assert.match(sheet,/Tiamat ×3/);
 assert.equal((sheet.match(/aria-current/g)||[]).length,1);
 console.log('Thirty distinct emblems, tiers, duplicates, dragons and recruiting sources passed.');
+
+import * as R from '../bestiary/modes/js/agora/rules.js';
+import {destinations,tierChanges,moveOptions} from '../bestiary/modes/js/agora/formation.js';
+const g=R.newGame({region:'mideast',seed:145,quick:true,layers:[]}), p=R.you(g);
+p.lvl=5;
+p.board=['tiamat','girtablilu','lamassu','ifrit'].map((cid,c)=>({cid,c,r:4,items:[],uid:g.uid++,star:1}));
+p.bench=['zahhak','ifrit','marid','anzu'].map(cid=>({cid,items:[],uid:g.uid++,star:1}));
+const save=R.snapshot(g);
+let swaps=0,blocked=0;
+for(const u of p.bench){
+  assert.doesNotMatch(moveOptions(g,u.uid),/undefined|NaN/);
+  for(const option of destinations(g,u.uid)){
+    const copy=R.restore(save), allowed=R.place(copy,u.uid,option.c,option.r);
+    assert.equal(allowed,!option.reason);
+    if(!allowed){blocked++;continue}
+    assert.deepEqual(option.changes,tierChanges(p.board,R.you(copy).board));
+    swaps++;
+  }
+}
+assert.ok(swaps && blocked);
+assert.equal(R.snapshot(g),save);
+console.log('Placement previews:',swaps,'legal and',blocked,'blocked.');
