@@ -22,3 +22,46 @@
 .ledger.fighter .split{display:flex;gap:0;flex-wrap:nowrap;height:5px;padding:0;background:#637281;border-radius:6px;overflow:hidden}
 .ledger.fighter i{height:100%;background:#bce9e1}.ledger.fighter i+i{background:#e5af62}
 #box .battle-story p{margin:6px 0;font:14px/1.45 var(--ui)}
+
+/* Recruitment and placement decisions stay usable without a hover or drag. */
+#box:has(.shop-look,.moves){padding-top:0;overscroll-behavior:contain}
+.browse{position:sticky;top:0;z-index:2;display:flex;gap:5px;align-items:center;justify-content:space-between;
+  padding:7px 0;margin:0 0 10px;background:#10283a;border-bottom:1px solid #d3aa6366;font:600 14px system-ui,sans-serif}
+.browse .btn,.shop-look .btn,.moves button,#sel .btn{min-height:44px}
+.browse :is([data-next],[data-prev]){min-width:44px;font:26px Georgia;line-height:1}
+.shop-look [data-buy],.compare-moves{width:100%;margin:6px 0}
+.shop-look h2{text-align:center}.shop-look .bond-tags{justify-content:center}
+.shop-look,.moves{font:15px/1.42 system-ui,sans-serif;color:#e9f2fc}
+.shop-look .cost-line{color:#ffdf9d;text-align:center;margin:8px 0}
+.moves button{display:grid;gap:6px;width:100%;padding:11px;margin:8px 0;text-align:left;background:#0b1e2f;border:1px solid #9eacb97a;border-radius:6px}
+.moves button:disabled{opacity:.76}
+.moves button:enabled:hover,.moves button:focus-visible{border-color:#ffe1a0;background:#15394d}
+.moves button strong{color:#ffdb95}
+.shift{display:flex;align-items:center;gap:6px;font:600 14px/1.3 system-ui,sans-serif}
+.shift b{margin-left:auto;font-variant-numeric:tabular-nums}
+.shift.rise{color:#8bf7cb}.shift.fall{color:#ffb6a1}
+.steady,.withdraw{color:#c9deed;font:14px/1.45 system-ui,sans-serif}
+.withdraw{display:grid;gap:5px;margin:10px 0}
+#sel .shift{flex-wrap:wrap}
+#sel .shift .sigil{width:30px;height:30px;padding:4px}
+#sel .dismiss{height:44px;width:44px}
+#shop .card .tr:has(.sigil){color:#afffe2;font-weight:600;overflow:visible}
+#shop .card .tr .sigil{position:absolute;left:3px;top:3px;width:32px;height:32px;padding:4px;box-shadow:0 0 0 1px #08161f,0 1px 6px #0009}
+#shop .card:disabled{opacity:1}
+#shop .card:disabled .art{opacity:.47}
+#shop .card:disabled .pr{background:#4d2530;border:1px solid #d69480;color:#ffe3ce}
+#shop .card:disabled .nm{color:#ccd5dc}
+@media(max-width:600px){
+  #game #sel{max-height:40dvh}
+  #shop .card .nm{font-size:clamp(12px,3.15vw,14px);line-height:1.22}
+  #shop .card .tr{font-size:12px}
+  #shopbar .btn{min-height:44px}
+  #shopbar{flex-wrap:wrap}
+  #shopbar .btn{flex:1 1 auto}
+  #shopbar .fight{flex-grow:1.35}
+}
+@media(max-width:370px){
+  #box:has(.moves,.shop-look){padding-inline:10px}
+  #shop .card .tr .sigil{top:22px;left:2px;width:28px;height:28px;padding:3px}
+  #shopbar .btn{font-size:12px;padding-inline:4px}
+}

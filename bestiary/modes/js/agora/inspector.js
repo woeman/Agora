@@ -18,13 +18,13 @@ export function gains(board,cid) {
   const now = traitCounts(board), next = traitCounts([...board,{cid}]);
   return traitsOf(byId[cid]).filter(k=>TRAITS[k]).map(k=>{
     const a = now[k]||0, b = next[k], tier = tierOf(k,b), T = TRAITS[k];
-    return {T,a,b,tier,up:tier>tierOf(k,a)};
+    return {k,T,a,b,tier,up:tier>tierOf(k,a)};
   });
 }
 export function placement(board,cid) {
   const list = gains(board,cid);
   if (!list.some(x=>x.a!==x.b)) return '<p>Already fielded. Duplicates do not add trait counts.</p>';
-  return '<div class="ledger"><b>If added to the board</b>'+list.map(({T,a,b,tier,up})=>
+  return '<div class="ledger"><b>If fielded alongside this team</b>'+list.map(({T,a,b,tier,up})=>
     `<div class="${up?'delta':''}"><span>${T.name} · ${a} → ${b}</span><b>${up?'Activates':T.th[tier]?'Next at '+T.th[tier]:'Max'}</b></div>${up?'<small>'+T.txt[tier-1]+'</small>':''}`
   ).join('')+'</div>';
 }

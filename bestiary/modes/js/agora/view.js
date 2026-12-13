@@ -15,6 +15,7 @@ import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
 import {bonds, bondButton, bondDetail, emblem} from '../../../js/synergies.js';
+import {previewMove, describeChanges, moveOptions, changeList, tierChanges, canField} from './formation.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
@@ -362,9 +363,10 @@ function previewTile(target) {
   const hint=$('floor').querySelector('.aim-note');
   if(!hint) return;
   if(!target){hint.textContent='';return}
-  const {c,r}=target, {u,there,reason}=R.placementAt(G,sel.uid,c,r);
+  const {c,r}=target, {there,reason,changes}=previewMove(G,sel.uid,c,r);
+  const u=[...R.you(G).board,...R.you(G).bench].find(u=>u.uid===sel.uid);
   const row=r===HALF?'Front':r===ROWS-1?'Back':'Middle';
-  hint.textContent=reason || `${String.fromCharCode(65+c)}${r-HALF+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}`;
+  hint.textContent=reason || `${String.fromCharCode(65+c)}${r-HALF+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}${changes.length?' · '+describeChanges(changes):''}`;
 }
 function tileAt(el,x,y) {
   if(!el?.closest('#floor')) return null;
@@ -416,10 +418,11 @@ function destination(u) {
   return tapUnit(u.uid);
 }
 function placeAt(uid, c, r) {
-  const {reason}=R.placementAt(G,uid,c,r);
+  const {reason,changes}=previewMove(G,uid,c,r);
   if(reason) {render();return toast(reason)}
   if(!change(()=>R.place(G,uid,c,r))) return;
   sfx(pick3('thud'), .25); sel = null; render();
+  if(changes.length)toast(describeChanges(changes));
 }
 $('floor').onclick = e => {
   if (busy || !G) return;
@@ -506,7 +509,7 @@ function drawShop() {
     return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
-      <span class="nm">${esc(d.name)}</span><span class="tr">${esc(tr)}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
+      <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
   }).join('');
 }
 $('shopbar').onclick = e => {
@@ -552,17 +555,30 @@ $('shop').oncontextmenu=e=>{
   e.preventDefault(); inspectOffer(+b.dataset.i);
 };
 function inspectOffer(index) {
+  const available=R.you(G).shop.flatMap((cid,i)=>cid?[i]:[]);
   const me = R.you(G), cid = me.shop[index], d = byId[cid];
   if (!d) return;
   const price = R.priceOf(G,cid), stats = inspectUnit(G,{cid,star:1,items:[]});
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
-  modal('<div class="offer art">' + painting(d) + '</div><h2>' + esc(d.name) + '</h2><p>' +
-    esc(REALMS[d.realm].name) + ' · ' + d.kinds.map(k=>esc(KINDS[k].name)).join(' · ') +
-    '</p>'+ability(stats)+attributes(stats)+placement(me.board,cid)+'<p class="fine">'+spending(G,price)+' · '+
-    (copies === 2 ? 'Recruit now to combine three copies.' : copies + ' of 3 copies owned.') +
-    '</p><div class="row"><button class="btn pri" data-buy ' + (me.gold < price ? 'disabled' : '') +
-    '>Recruit · ' + price + ' gold</button><button class="btn" data-done>Back</button></div>', false);
+  const blocked=me.bench.length>=R.BENCH && copies<2;
+  const siblings=available.length>1;
+  const step=dir=>inspectOffer(available[(available.indexOf(index)+dir+available.length)%available.length]);
+  modal(`<section class="shop-look">
+    <div class="browse">${siblings?'<button class="btn" data-prev aria-label="Previous offer">‹</button>':''}
+      <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
+      ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
+      <button class="btn" data-done>Back</button></div>
+    <div class="offer art">${painting(d)}</div><h2>${esc(d.name)}</h2>
+    ${traitTags(d)}
+    <p class="cost-line">${spending(G,price)} · ${copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
+    ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
+    <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
+    ${ability(stats)}${placement(me.board,cid)}${attributes(stats)}</section>`,false);
   $('box').onclick = e => {
+    if(e.target.closest('[data-prev]'))return step(-1);
+    if(e.target.closest('[data-next]'))return step(1);
+    const bond=e.target.closest('[data-bond]');
+    if(bond)return teamSheet(bond.dataset.bond,()=>inspectOffer(index));
     if (e.target.closest('[data-buy]')) { close(); inspecting = false; recruit(index,cid); render(); }
     else if (e.target.closest('[data-done]')) close();
   };
@@ -573,19 +589,36 @@ function traitTags(d) {
   return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>
     '<button type="button" data-bond="'+k+'" aria-haspopup="dialog">'+emblem(k)+TRAITS[k].name+'</button>').join('')+'</div>';
 }
+function fieldChoices(uid) {
+  const html=moveOptions(G,uid);
+  if(!html)return;
+  modal('<div class="browse"><button class="btn" data-done>Cancel</button></div>'+html,false);
+  $('box').onclick=e=>{
+    if(e.target.closest('[data-done]'))return close();
+    const b=e.target.closest('[data-move]');
+    if(!b||b.disabled)return;
+    const [c,r]=b.dataset.move.split(',').map(Number);
+    close();placeAt(uid,c,r);
+  };
+}
 function drawSel() {
   const box = $('sel'), me = R.you(G);
   if (!sel || sel.type !== 'unit') { box.hidden = true; return; }
   const u = [...me.board, ...me.bench].find(x => x.uid === sel.uid); if (!u) { sel = null; box.hidden = true; return; }
   const d = byId[u.cid], s = inspectUnit(G,u);
   const relics = G.on.mythic ? me.relics : [];
+  const field=me.board.includes(u);
+  const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   box.hidden = false;
   box.innerHTML = `<button class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button><h3>${esc(d.name)} ${stars(u.star)}</h3>
-    <div class="meta">Cost ${d.cost} · range ${d.range}</div>${traitTags(d)}
+    <div class="meta">Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
+    ${field?'':'<button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>'}
+    ${traitTags(d)}
     <div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>
     ${ability(s)}${u.items.map(itemLine).join('')}
     ${attributes(s,null,me.board.includes(u),box.dataset.uid===String(u.uid) && box.querySelector('details')?.open)}
-        <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
+    ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
+    <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
     ${me.board.includes(u) ? `<button class="btn" data-a="bench">To the bench</button>` : `<span class="fine" style="margin:0">Tap a blue square to place it.</span>`}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div>`;
   if(box.dataset.uid!==String(u.uid))box.scrollTop=0;
@@ -595,6 +628,7 @@ $('sel').onclick = e => {
   const bond=e.target.closest('[data-bond]');
   if(bond && !busy)return teamSheet(bond.dataset.bond);
   const b = e.target.closest('[data-a]'); if (!b || busy || !sel) return; const a = b.dataset.a;
+  if (a === 'moves') return fieldChoices(sel.uid);
   if (a === 'dismiss') sel = null;
   if (a === 'sell') { const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === sel.uid); const v = R.sellValue(G, u); change(() => R.sell(G, sel.uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
   if (a === 'bench') { if (!change(() => R.toBench(G, sel.uid))) toast('Your bench is full.'); sel = null; }
@@ -613,15 +647,16 @@ function drawTraits() {
   }
   $('traits').innerHTML = h || '<span class="fine" style="margin:0">Field creatures to see their synergies.</span>';
 }
-function teamSheet(key=null) {
+function teamSheet(key=null,returnTo=null) {
   const p=R.you(G);
-  const back='<div class="bond-back">'+(key?'<button class="btn" data-list>All traits</button>':'')+
+  const back='<div class="bond-back">'+(returnTo?'<button class="btn" data-offer>Back to offer</button>':key?'<button class="btn" data-list>All traits</button>':'')+
     '<button class="btn pri" data-done>Close</button></div>';
   const list = $('traits').innerHTML;
   modal(back+(key ? bondDetail(key,p.board,p.bench,p.shop,[...R.regionPool(G.region),...R.regionDragons(G.region)]) :
     '<h2>Team synergies</h2><p class="bond-tip">Tap an emblem to see the bonuses and which creatures count.</p><div class="bond-list">'+list+'</div>'),false);
   $('box').onclick = e => {
     if(e.target.closest('[data-done]'))return close();
+    if(e.target.closest('[data-offer]'))return returnTo();
     if(e.target.closest('[data-list]'))return teamSheet();
     $('traits').onclick(e);
   };
@@ -1000,7 +1035,7 @@ function planning() {
   }
   if (G.setup.lesson) return;
   const fill = tools.querySelector('[data-fill]');
-  fill.disabled = !p.bench.length || R.places(p) >= p.lvl;
+  fill.disabled = !p.bench.some(u=>canField(G,u));
   fill.title = 'Fill empty places, keeping your current formation';
 }
 $('tools').onclick = e => {

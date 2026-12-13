@@ -52,6 +52,19 @@ async function exercise(){
       check(!find('.modal.show'),'return failed');
       if(w<=960 && h>=740)check(rect('#traits .bond').height>=44,'hidden strip at '+w);
       check(rect('#bench').bottom<=rect('#tools').top+1 || rect('#bench').right<=rect('#tools').left+1,'overlap at '+w);
+      find('#bench .u').click();
+      find('[data-a=moves]').click();
+      fits('.moves');fits('#box');
+      check(find('[data-move]:enabled'),'no placement choices');
+      find('#box [data-done]').click();
+      find('#sel [data-a=dismiss]').click();
+      find('#inspect').click();find('#shop [data-i]').click();
+      fits('.shop-look');fits('#box');
+      find('.browse [data-next]').click();
+      find('.shop-look [data-bond]').click();
+      find('[data-offer]').click();
+      check(find('.browse strong').textContent.includes('2 of'),'lost offer');
+      find('#box [data-done]').click();find('#inspect').click();
       log.push(w+'x'+h);
     }
     result.textContent='PASS '+log.join(' ');
