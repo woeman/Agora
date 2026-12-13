@@ -3,21 +3,12 @@
 // A plaza before a blue glazed city gate at golden dusk, in the manner of Babylon's Ishtar Gate: rows of gold bulls
 // and dragons on blue brick, stepped mudbrick walls, an Ur-style ziggurat beyond, flat-roofed houses, a market stall,
 // a reed house (mudhif) and boats on the river, a canal with a little bridge in front, date palms, birds and smoke.
-// Everything is built in code from simple shapes and small drawn textures, so it costs no downloads. The two lamassu
-// statues by the gate reuse the game's own lamassu model, turned to stone.
+// The two fountains at the gate share their water and trim with the canals.
 // Static set pieces are merged into one mesh per material, so the whole city is a few dozen draw calls.
 // =====================================================================
 import {gardens} from './hanging-gardens.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-
-// the lamassu is rigged now, and a plain clone would still follow the first statue's bones; give the copy its own
-function cloneRig(src) {
-  const c = src.clone(true), bones = {};
-  c.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new THREE.Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
-  return c;
-}
 
 const mx = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -75,7 +66,6 @@ export function mesoMaterials(P) {
   P.white = M(0xf0e6cc, {roughness: .5});
   P.dark = M(0x1c140e, {roughness: 1});
   P.road = M(0xd0ae80, {roughness: .95, map: bricks(8, 4, {base: 232, joint: 110, vary: 30, seed: 6}, [1, 4]), flatShading: false});
-  P.stoneStatue = M(0xd8c4a0, {roughness: .92, flatShading: false});
   return P;
 }
 
@@ -259,9 +249,9 @@ function bridge(P, x, y, z, len, w) { const g = new THREE.Group(); g.position.se
 // ---------------------------------------------------------------------- the whole scene
 // ctx: {root, P, height, add, updates, flames, lights, onModel, R, inWater}
 export function mesoScene(ctx) {
-  gardens(ctx);
-  const {root, P, height, add, updates, onModel} = ctx;
-  const GZ = -7.05, SZ = GZ + 1.62;
+  const {root, P, height, add, updates} = ctx;
+  const GZ = -7.05;
+  gardens(ctx,GZ+1.62);
 
   // the plaza: the processional way of baked brick from the camera, over the canal, past the floor to the gate
   const road = (z0, z1, w) => { const len = z1 - z0, geo = box(w, .08, len), m = new THREE.Mesh(geo, P.road.clone());
@@ -278,17 +268,6 @@ export function mesoScene(ctx) {
   for (const [a, c] of segs) { const m = (a + c) / 2; wall(wb, P, a, c, height(m, WZ) - .35, WZ, 2.75); }
   for (const tx of [-8.4, -5.6, 5.6, 9.2, 12.8, 16.4, 20]) tower(wb, P, tx, height(tx, WZ) - .4, WZ, 1.55, 3.65);
   wb.into(root);
-
-  // the lamassu by the gate: the game's own model, turned to stone, on brick plinths (it loads once and is copied)
-  const plinths = builder(); for (const sx of [-1, 1]) { plinths.add(P.mud2, box(1.1, .55, 1.62), mx(sx * 2.5, -.1, SZ)); plinths.add(P.gold, box(1.14, .06, 1.66), mx(sx * 2.5, .16, SZ)); }
-  plinths.into(root);
-  onModel?.('models/lamassu.glb', root, scene => {
-    const bb = new THREE.Box3().setFromObject(scene), size = bb.getSize(new THREE.Vector3()), k = 1.95 / size.y;
-    scene.traverse(o => { if (o.isMesh) { o.material = P.stoneStatue; o.castShadow = true; o.receiveShadow = true; } });
-    for (const sx of [-1, 1]) { const s = sx < 0 ? scene : cloneRig(scene); const holder = new THREE.Group(); holder.add(s);
-      s.scale.setScalar(k); s.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
-      holder.position.set(sx * 2.5, .19, SZ); root.add(holder); }
-  });
 
   // banners on the gate towers: blue cloth with a gold edge, stirring in the evening wind
   // A common breeze travels from the fixed pole to the free edge. Both

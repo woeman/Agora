@@ -4,7 +4,7 @@ import * as T from 'three';
 import {eveningClouds} from './clouds.js';
 
 const gold = 0xeeb460, lapis = 0x14376c, tile = 0x136c82, shade = 0x112338;
-export function gardens({root, updates, lights}) {
+export function gardens({root, updates, lights}, gateZ=-5.43) {
   const batches = new Map(), dummy = new T.Object3D();
   const block = new T.BoxGeometry(), disc = new T.CylinderGeometry(1,1,1,12);
   const jewel = new T.OctahedronGeometry(), leaf = new T.SphereGeometry(1,6,4);
@@ -48,6 +48,36 @@ export function gardens({root, updates, lights}) {
       box(gold,1.98,.058,z,3.94,.029,.036);
       box(lapis,4.49,0,z,1,.22,.21);
     }
+    // Twin lotus fountains flank the processional gate. Keep the highest
+    // petal below a champion's shoulder and the pool clear of the back rank.
+    const cx=side*2.5;
+    for (const [col,y,r,h] of [
+      [lapis,-.2,.81,.41],[gold,.015,.82,.05],[tile,.072,.75,.073],
+      [lapis,.137,.78,.085],[gold,.19,.79,.038],[0x2699a2,.213,.707,.02],
+      [lapis,.41,.163,.38],[gold,.565,.24,.062],[tile,.65,.332,.12],
+      [lapis,.733,.387,.054],[gold,.778,.404,.042],[0x60d1cb,.805,.357,.016]
+    ]) shape(disc,col,cx,y,gateZ,r,h,r);
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6, dx=Math.cos(a), dz=Math.sin(a);
+      shape(jewel,j%2?gold:0x58ccce,cx+.758*dx,.12,gateZ+.758*dz,.058,.071,.069,0,-a);
+      shape(jewel,j%2?gold:0xfce09d,cx+.133*dx,.922,gateZ+.133*dz,.069,.184,.058,0,-a,-.81);
+      if(j%2)continue;
+      // Narrow ribbons pour over six lips into the lower basin.
+      const ribbon=[];
+      for(let k=0;k<=6;k++){
+        const p=k/6, r=.35+.25*p, h=.815+.115*p-.7*p*p;
+        const x=cx+r*dx, z=gateZ+r*dz, w=.057-p*.018;
+        ribbon.push([[x+w*dz,h,z-w*dx],[x-w*dz,h,z+w*dx],.76+.97*p*p,1]);
+      }
+      strip(ribbon);
+      for(let n=0;n<4;n++){
+        motion={kind:'foam',phase:j*2+n*3+side};
+        shape(leaf,n%2?0xd8fff4:0x72e7dc,cx+.593*dx+.041*Math.sin(n*5),.24,
+          gateZ+.593*dz+.041*Math.cos(n*5),.058,.031,.047);
+      }
+      motion=null;
+    }
+    shape(jewel,0x64efdf,cx,1.03,gateZ,.108,.21,.108);
     strip([-4.27,4.27].map(z=>[[side*4,-.024,z],[side*4.99,-.024,z],z,0]));
     for (const z of [-2.86,0,2.86]){
       box(lapis,5.38,.73,z,1.03,.45,1.1);

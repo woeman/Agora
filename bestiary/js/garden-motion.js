@@ -31,9 +31,11 @@ function scenery(canvas, art, court) {
   haze.addColorStop(0,'#f5fffaab');haze.addColorStop(1,'#fff5df00');
   m.fillStyle=haze;m.fillRect(0,0,80,80);
   const surface=new Path2D('M 661 753 L 817 705 L 1301 713 L 1303 737 L 1253 742 L 1253 769 L 1518 795 L 1506 855 L 1242 915 L 1241 941 L 638 941 L 480 800 Z');
-  const sky=new Path2D('M 426 0 H 1050 V 215 L 916 371 L 735 403 L 422 378 Z');
+  const sky=c.createLinearGradient(412,0,1060,0);
+  sky.addColorStop(0,'#0000');sky.addColorStop(.23,'#000');
+  sky.addColorStop(.73,'#000');sky.addColorStop(1,'#0000');
   function atmosphere(t) {
-    c.save();c.clip(sky);
+    c.save();
     // Soften the far ends of both cloud decks before they reach the palms.
     const left=390, width=720;
     for (let i=0;i<2;i++){
@@ -42,6 +44,9 @@ function scenery(canvas, art, court) {
       for (let j=-1;j<1;j++)
         c.drawImage(clouds,left+drift+width*j,i?201:32,width,i?155:205);
     }
+    // This is the first pass, so feathering can only affect the clouds.
+    c.globalCompositeOperation='destination-in';
+    c.globalAlpha=1; c.fillStyle=sky; c.fillRect(0,0,W,H);
     c.restore();
   }
   function ripple(x,y,r,opacity,phase) {
