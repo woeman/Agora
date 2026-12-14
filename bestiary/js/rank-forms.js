@@ -20,6 +20,7 @@ const finishes = {
     motif:'gate', colour:0xffd17b, light:3.5
   },
   karkadann: {
+    ranks:[["The Wanderer",53,57],["The Iron Steppe",54,57],["The Mountain Breaker",51,55]],
     motif:'dust', colour:0xffac48, light:3.4
   },
   peri: {

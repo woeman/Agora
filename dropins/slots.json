@@ -220,6 +220,27 @@
   ],
   "implementationExceptions": [
     {
+      "branch": "chatgpt/karkadann-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Will requested three distinct ranks for Karkadann in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/main.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/rank-finish.js",
+        "bestiary/js/showcase.js",
+        "tools/test-rank-evolutions.mjs",
+        "bestiary/ranks/karkadann-1.glb",
+        "bestiary/ranks/karkadann-1-painting.webp",
+        "bestiary/ranks/karkadann-2.glb",
+        "bestiary/ranks/karkadann-2-painting.webp",
+        "bestiary/ranks/karkadann-3.glb",
+        "bestiary/ranks/karkadann-3-painting.webp",
+        "dropins/slots.json"
+      ]
+    },
+    {
       "branch": "chatgpt/mobile-sapphire-2026-12-14",
       "pullRequest": 156,
       "requestedBy": "Will",
