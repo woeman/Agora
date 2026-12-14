@@ -180,7 +180,8 @@ async function exercise(){
 // assets. Observe swaps on the board only inside this disposable test page.
 async function trial(){
   const fallback=new URLSearchParams(location.search).has('stills');
-  const finish=msg=>{document.body.replaceChildren(Object.assign(document.createElement('pre'),{textContent:msg}))};
+  const finish=msg=>fetch('/trial-result',{method:'POST',body:msg});
+  window.addEventListener('error',e=>finish('FAIL '+e.message),{once:true});
   function check(condition,message){if(!condition)throw Error(message)}
   try{
     localStorage.setItem('agora-quality','low');
@@ -228,9 +229,17 @@ async function trial(){
   }catch(e){finish('FAIL '+e.message+' '+e.stack)}
 }
 const types={'.glb':'model/gltf-binary','.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};
+let receiveTrial;
 const server=createServer(async(req,res)=>{
   try{
     const path=new URL(req.url,'http://localhost').pathname;
+    if(path==='/trial-result' && req.method==='POST'){
+      let message='';
+      for await(const chunk of req)message+=chunk;
+      res.end();
+      receiveTrial?.(message);
+      return;
+    }
     if(path==='/bestiary/index.html' && new URL(req.url,'http://localhost').searchParams.get('trial')==='girtablilu'){
       const html=await readFile(new URL('../bestiary/index.html',import.meta.url),'utf8');
       res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -258,14 +267,23 @@ try{
   assert.match(result||'',/^PASS /);
   for(const stills of [true,false]){
     const url='http://127.0.0.1:'+server.address().port+'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
-    const {stdout}=await promisify(execFile)(process.env.CHROME_BIN||'google-chrome',[
+    // Unlike layout checks, actual image decoding and the GPU process run
+    // on real time. Wait for the page to finish before closing its browser.
+    const result=new Promise(resolve=>{receiveTrial=resolve});
+    const browser=execFile(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-background-networking','--user-data-dir='+profile,'--disable-dev-shm-usage',
-      stills?'--disable-webgl':'--use-angle=swiftshader',stills?'--window-size=390,844':'--window-size=800,600',
-      '--virtual-time-budget=15000','--dump-dom',url
+      stills?'--disable-webgl':'--use-angle=swiftshader',stills?'--window-size=390,844':'--window-size=800,600',url
     ],{timeout:60000,maxBuffer:2000000});
-    const message=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
-    console.log('Girtablilu trial:',message);
-    assert.match(message||'',/^PASS /);
+    const exit=new Promise(resolve=>browser.once('close',code=>resolve('FAIL browser closed '+code)));
+    try{
+      const message=await Promise.race([result,exit]);
+      console.log('Girtablilu trial:',message);
+      assert.match(message,/^PASS /);
+    }finally{
+      receiveTrial=null;
+      browser.kill();
+      await exit;
+    }
   }
 }finally{
   server.close();
