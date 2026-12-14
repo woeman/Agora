@@ -282,7 +282,8 @@
         "bestiary/js/sun-gate.js",
         "bestiary/js/sun-metal.js",
         "dropins/slots.json"
-      ]
+      ],
+      "pullRequest": 161
     }
   ]
 }
