@@ -23,6 +23,7 @@ const finishes = {
     motif:'dust', colour:0xffac48, light:3.4
   },
   peri: {
+    ranks:[["Morning Dew",58,25],["The Perfumed Garden",59,24],["The Last Spring",59,25]],
     motif:'petals', colour:0xffb2d7, light:3.1
   },
   kraken: {
