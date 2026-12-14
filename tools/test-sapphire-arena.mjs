@@ -85,6 +85,7 @@ globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 const T = await import('three');
 const {Board} = await import('../bestiary/js/board.js');
 const {planningFraming, framing} = await import('../bestiary/js/framing.js');
+const {createCameraChoices, MATCH_VIEWS, matchCameraPose} = await import('../bestiary/js/camera-views.js');
 const {reducedMotion} = await import('../bestiary/js/display.js');
 const R = await import('../bestiary/modes/js/agora/rules.js');
 let wallTime = 0;
@@ -145,13 +146,13 @@ assert.equal(b.arena, first, 'unchanged environment should reuse its scene');
 // Project real tile centres, use Board.pick, then independently raycast the
 // scenery to catch a decorative mesh obscuring an otherwise pickable square.
 let tileChecks = 0;
-function checkPlanningTiles(board, width, height, tactical) {
+function checkPlanningTiles(board, width, height, tactical, selectedPose = null) {
   Object.assign(board.cv.rect, {width, height});
-  const pose = tactical ? planningFraming(width / height) : framing(width / height, 38, false, false);
+  const pose = selectedPose || (tactical ? planningFraming(width / height) : framing(width / height, 38, false, false));
   board.C = tactical ? new T.OrthographicCamera(pose.left, pose.right, pose.top, pose.bottom, .1, 80) : new T.PerspectiveCamera(38, width / height, .1, 80);
   board.C.position.fromArray(pose.home); board.C.lookAt(...pose.look); board.C.updateMatrixWorld(true);
   board.S.updateMatrixWorld(true);
-  for (const tile of board.tiles.filter(tile => tile.userData.r >= 4)) {
+  for (const tile of board.tiles.filter(tile => selectedPose || tile.userData.r >= 4)) {
     const centre = tile.position.clone(); centre.y = .04; centre.project(board.C);
     assert(Math.abs(centre.x) < 1 && Math.abs(centre.y) < 1, 'legal tile outside the planning view');
     const picked = board.pick((centre.x + 1) * width / 2, (1 - centre.y) * height / 2);
@@ -169,7 +170,15 @@ function checkPlanningTiles(board, width, height, tactical) {
   }
 }
 for (const size of [[320,260,true],[390,342,true],[430,375,true],[844,300,false],[1280,480,false]]) checkPlanningTiles(b, ...size);
-console.log('PASS', tileChecks, 'planning tile centres: real picking, on-screen projection and no opaque scenery obstruction');
+const views = createCameraChoices(); views.enter('combat');
+for (const [width,height] of [[390,844],[1280,720]]) for (let i=0;i<MATCH_VIEWS.length;i++) {
+  views.index=i; views.rotating=true;
+  for (const turn of [Math.PI/.4,3*Math.PI/.4]) {
+    views.turn=turn;
+    checkPlanningTiles(b,width,height,false,matchCameraPose(width/height,38,views));
+  }
+}
+console.log('PASS', tileChecks, 'tile centres: real picking, projection and no opaque scenery obstruction in planning and bounded match views');
 
 function phaseWeight(arena) {
   let value;
@@ -213,6 +222,12 @@ assert.equal(defaultDisposals.get(b.defaultTile) || 0, 0);
 const retiredVersion = first.tileMap.version;
 firstPaint.fire('load');
 assert.equal(first.tileMap.version, retiredVersion, 'retired custom texture callback mutated its disposed map');
+for (const suffix of ['court-ivory.webp', 'court-lapis.webp', 'court-silver.webp']) {
+  const image = pendingImages.slice(0, requestBeforeRegional).find(request => request.src?.endsWith(suffix));
+  assert(image, 'missing dedicated material request: ' + suffix);
+  image.fire('load');
+  assert.equal(first.tileMap.version, retiredVersion, 'retired material repainted the disposed arena: ' + suffix);
+}
 const enamelImage = requestedSince(requestBeforeRegional, 'art/paving.jpg');
 const regionalDais = requestedSince(requestBeforeRegional, 'mideast-stone.jpg');
 const lateModel = b.modelLoads.at(-1); assert(lateModel);
@@ -284,7 +299,7 @@ console.log('PASS environment defaults, query/local preference precedence, Oracl
 // Run the real showcase module with a CPU renderer. Drive its actual event
 // handlers so visibility/resume and reduced-motion texture invalidation cannot
 // pass merely because a test repeats the wrapper's implementation.
-const nodes = Object.fromEntries(['court','scene','overlays','explore','tactical','motion','hint','loading'].map(id => [id, element(id === 'court' ? 'canvas' : 'div')]));
+const nodes = Object.fromEntries(['court','scene','overlays','view','orbit','reset','tactical','motion','hint','loading'].map(id => [id, element(id === 'court' ? 'canvas' : 'div')]));
 document.getElementById = id => nodes[id];
 localStorage.setItem('agora-calm', '1');
 globalThis.sapphireBoardFixture = (canvas, overlay) => newBoard(canvas, overlay);
@@ -293,10 +308,18 @@ await import(previewURL);
 const preview = window.__sapphireScene; assert(preview, nodes.loading.innerHTML || 'preview failed to initialize');
 const pb = preview.board, pe = pb.arena.root.userData.sapphireEffects;
 assert(pb.still); assert.equal(nodes.motion.textContent, 'Animate court');
+assert(!preview.rotating && nodes.orbit.disabled, 'reduced motion must start without automatic rotation');
+nodes.orbit.onclick(); assert(!preview.rotating);
 const stillTime = pe.time, initialPaints = pb.R.paints;
 requestedSince(previewRequest, 'sapphire-stone.webp').fire('load'); advance(pb);
 assert(pb.R.paints > initialPaints, 'paused preview did not repaint its newly loaded texture');
 assert.equal(pe.time, stillTime);
+for (const suffix of ['court-ivory.webp', 'court-lapis.webp', 'court-silver.webp']) {
+  const before = pb.R.paints;
+  requestedSince(previewRequest, suffix).fire('load'); advance(pb);
+  assert(pb.R.paints > before, 'paused preview did not repaint its late decorative material: ' + suffix);
+  assert.equal(pe.time, stillTime, 'a material download resumed the atmosphere');
+}
 nodes.motion.onclick(); advance(pb, 1 / 60, 10);
 assert(!pb.still && pe.time > stillTime);
 nodes.motion.onclick();
@@ -304,7 +327,7 @@ const pausedTime = pe.time, pausedClock = pb.clock.elapsedTime;
 advance(pb, .5, 3); assert.equal(pe.time, pausedTime); assert.equal(pb.clock.elapsedTime, pausedClock);
 nodes.tactical.onclick(); assert.equal(pb.arenaPhase, 'planning'); assert(pb.C.isOrthographicCamera);
 assert.equal(pe.time, pausedTime, 'paused view switch rewound the atmosphere');
-nodes.explore.onclick(); assert.equal(pb.arenaPhase, 'preview'); assert(pb.C.isPerspectiveCamera);
+nodes.view.onclick(); assert.equal(pb.arenaPhase, 'preview'); assert(pb.C.isPerspectiveCamera);
 const yaw = preview.camera.yaw, distance = preview.camera.distance, beforeInput = pb.R.paints;
 nodes.court.fire('pointerdown', {pointerId: 1, clientX: 100, clientY: 120});
 nodes.court.fire('pointermove', {pointerId: 1, clientX: 140, clientY: 130});
@@ -315,6 +338,25 @@ assert(preview.camera.distance < distance, 'spreading two fingers did not zoom i
 nodes.court.fire('pointerup', {pointerId: 1}); nodes.court.fire('pointerup', {pointerId: 2});
 const key = nodes.court.fire('keydown', {key: 'ArrowRight'});
 assert(key.defaultPrevented); assert(pb.R.paints > beforeInput); assert.equal(pe.time, pausedTime);
+localStorage.removeItem('agora-calm');
+nodes.reset.onclick(); assert(!preview.rotating);
+const staticYaw=preview.camera.yaw;
+nodes.motion.onclick(); advance(pb,1/60,8);
+assert.equal(preview.camera.yaw,staticYaw,'atmosphere animation silently started camera rotation');
+assert(pe.time>pausedTime);
+nodes.motion.onclick();
+const frozenAtmosphere=pe.time, frozenClock=pb.clock.elapsedTime;
+nodes.orbit.onclick(); assert(preview.rotating); advance(pb,1/60,8);
+assert.notEqual(preview.camera.yaw,staticYaw,'camera cannot rotate a frozen atmosphere');
+assert.equal(pe.time,frozenAtmosphere); assert.equal(pb.clock.elapsedTime,frozenClock);
+nodes.court.fire('pointerdown',{pointerId:9,clientX:100,clientY:100});
+assert(!preview.rotating,'manual gesture did not stop automatic rotation');
+nodes.court.fire('lostpointercapture',{pointerId:9});
+nodes.view.onclick(); assert.equal(preview.preset,'left');
+const savedCamera={...preview.camera}; preview.pose(); assert.deepEqual(preview.camera,savedCamera);
+nodes.reset.onclick(); assert.equal(preview.preset,'left'); assert(!preview.rotating);
+nodes.tactical.onclick(); assert.equal(preview.preset,'board'); assert(nodes.orbit.disabled);
+nodes.view.onclick(); assert.equal(preview.preset,'court');
 nodes.motion.onclick(); advance(pb);
 document.hidden = true; document.fire('visibilitychange');
 const hiddenClock = pb.clock.elapsedTime, hiddenTime = pe.time, hiddenPaints = pb.R.paints;
@@ -324,7 +366,7 @@ document.hidden = false; document.fire('visibilitychange'); advance(pb);
 assert(pe.time > hiddenTime && pe.time - hiddenTime < .05, 'hidden-tab resume jumped ahead in visual time');
 assert(!pb.still && pb.R.paints > hiddenPaints);
 assert(pb.C.projectionMatrix.elements.every(Number.isFinite) && pb.C.matrixWorld.elements.every(Number.isFinite));
-console.log('PASS actual preview handlers: paused texture repaint, animation toggle, paused view changes, drag/pinch/keyboard and hidden-tab resume');
+console.log('PASS actual preview handlers: paused texture repaint, independent atmosphere/rotation, presets/reset, reduced motion, drag/pinch/keyboard and hidden-tab resume');
 
 b.arena.dispose(); pb.arena.dispose();
 console.log('PASS Sapphire arena CPU suite;', tileChecks, 'projected tile/picking/opaque-occlusion checks. Browser rendering remains a separate gate.');
