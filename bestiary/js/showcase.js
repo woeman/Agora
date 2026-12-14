@@ -2,7 +2,6 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareModel,CLIP_SWAP} from './pose.js';
 import {deepEyes} from './deep-eyes.js';
-import {regalia} from './regalia.js';
 import {flameIt,flameTick} from './flames.js';
 import {graphics} from './display.js';
 
@@ -131,7 +130,7 @@ export function showcase(cv,progress) {
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    deepEyes(id,model);flameIt(id,model);regalia(id,model);
+    deepEyes(id,model);flameIt(id,model);
     turn.add(model);mixer=new T.AnimationMixer(model);
     choose(0);resize();
     return clips.map(c=>c.name);
