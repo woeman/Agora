@@ -78,7 +78,7 @@ body.court{--top:54px;--gap:clamp(5px,.9vh,11px);--rim:1px solid #bba07177}
 #traits .tr2{display:block;width:100%;padding:8px 6px;border-left:3px solid var(--c)}
 #traits small{float:right;font:600 13px var(--ui)}
 #sel{position:relative;z-index:3}
-#sel:not([hidden])+#traits,#game.choosing #traits,#game:has(#sel:not([hidden])) #council{display:none}
+#game.choosing #traits{display:none}
 #sel .meta,#sel .stats2,#sel p,#sel .fine{font:14px/1.35 var(--ui)}
 .dismiss{float:right;border:0;background:none;width:34px;height:34px;font:24px/1 var(--ui)}
 #council{text-align:center}
@@ -172,7 +172,6 @@ body #toast{pointer-events:none;top:calc(55px + env(safe-area-inset-top));bottom
   #game #tools .outcome{display:none}
   #game #sel{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;max-height:35dvh;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:9}
   #game #sel .meta,#game #sel p,#game #sel .stats2{font-size:13px;margin:3px 0}
-  #game:has(#sel:not([hidden])) #council{display:grid}
   #council{display:grid;grid-template-columns:minmax(140px,185px) minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px}
   #council h3{display:none}
   #council .btn{margin:0;width:auto;max-width:118px;white-space:normal}

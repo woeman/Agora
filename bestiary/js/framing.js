@@ -21,3 +21,18 @@ export function framing(aspect, fov, whole, guest) {
   if(guest){fit(-4.92,2,1.55);fit(-4.9,.2,1.97)}
   return {look:[x,y,z],home:[x,y+distance*sin,z+distance*cos]};
 }
+
+// Phone placement uses a separate orthographic camera. Every friendly row
+// keeps the same horizontal size; a tall model or the adviser terrace must
+// not push the tiles farther away. Leave room above the first row for heads
+// and below the final row for the floor edge. Short canvases fit that same
+// envelope instead of cropping a legal destination.
+export function planningFraming(aspect) {
+  const angle = 1.2, distance = 12, look = [0, .55, 2.25];
+  const height = Math.max(4.8, 7.42 / aspect), width = height * aspect;
+  return {
+    left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2,
+    look,
+    home: [0, look[1] + distance * Math.sin(angle), look[2] + distance * Math.cos(angle)]
+  };
+}

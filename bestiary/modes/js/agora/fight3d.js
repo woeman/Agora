@@ -5,7 +5,7 @@
 // The page needs the #arena3d block (see agora.html) and css/fight3d.css.
 // =====================================================================
 import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
-import {framing} from '../../../js/framing.js';
+import {framing, planningFraming} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
 musicBase('../');
 export {playFor, cue, toggleMusic, musicOn};
@@ -67,9 +67,11 @@ export async function board3d() {
 async function initialiseBoard() {
   try {
     const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
-    const [{Board}, {arenaArtPath, arenaLook}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js')]);
+    const [{Board}, {arenaArtPath, arenaLook}, {OrthographicCamera}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js'), import('three')]);
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
+    b.perspectiveCamera = b.C;
+    b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
     }
@@ -89,7 +91,13 @@ async function initialiseBoard() {
       frozen = false;
       run();
     }; // draw only while the 3D floor is showing
-    b.fit = () => { const r = $('arena3d').getBoundingClientRect(); if (r.width) b.resize(r.width, r.height); };
+    b.fit = () => {
+      // Every full-screen fit uses Board.resize, which needs a perspective
+      // field of view. scene() can call fit directly after phone planning.
+      b.C = b.perspectiveCamera;
+      const r = $('arena3d').getBoundingClientRect();
+      if (r.width && r.height) b.resize(r.width, r.height);
+    };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
     $('b3skip').onclick = () => { skip = true; };
     $('b3flat').onclick = () => { setFlat(true); const t = $('toast'); if (t) { t.textContent = 'Fights will use the card floor. Switch back from the menu.'; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } };
@@ -104,11 +112,18 @@ async function initialiseBoard() {
 // a close framing of the floor (the bench sits empty in a fight) under a slow sway of the view
 function compose(b,whole) {
   const pose=framing(b.C.aspect,b.C.fov,whole,!!b.terrace?.visible);
+  poseCamera(b,pose);
+}
+function poseCamera(b,pose) {
   b.look ??= b.C.position.clone(); b.home ??= b.C.position.clone();
   b.look.fromArray(pose.look); b.home.fromArray(pose.home);
   b.C.position.copy(b.home); b.C.lookAt(b.look);
+  b.C.updateMatrixWorld();
 }
 export function frameFight(b, k) {
+  // Restore the original camera before Board.resize reads its field of view.
+  // The Oracle, background scenes and full-screen fights retain perspective.
+  if (b.perspectiveCamera) b.C = b.perspectiveCamera;
   b.fit();
   if (!k) {
     compose(b,true);
@@ -157,12 +172,24 @@ function lightTiles(b, hi) {
     if (h === 'reach') c.lerp({r:.055,g:.88,b:.65},.62); else if (h === 'ok') c.lerp(BLUE, .5); else if (h === 'sel') c.lerp(GOLDC, .7);
     t.material.emissive && t.material.emissive.setRGB(h === 'ok' ? .05 : h === 'sel' ? .12 : 0, h === 'reach' ? .19 : h === 'ok' ? .14 : h === 'sel' ? .09 : 0, h === 'ok' ? .26 : 0); }
 }
-// look down on your own half (rows 4 to 7) from in front, a little above, so all seven columns fit;
+// Look down on your own half (rows 4 to 7). Phone placement has a stable,
+// steeper view with equal-sized rows; desktop keeps its scenic perspective.
 // whole: the full floor, both sides (the Oracle plans against a board it can see)
 export function framePlan(b, whole = false) {
   const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
-  b.R.setSize(r.width, r.height, false); b.C.aspect = r.width / r.height; b.C.updateProjectionMatrix();
-  compose(b,whole);
+  const tactical = !whole && innerWidth <= 600 && b.placementCamera;
+  b.C = tactical ? b.placementCamera : b.perspectiveCamera || b.C;
+  b.R.setSize(r.width, r.height, false);
+  b.C.aspect = r.width / r.height;
+  if (tactical) {
+    const pose = planningFraming(b.C.aspect);
+    for (const key of ['left', 'right', 'top', 'bottom']) b.C[key] = pose[key];
+    b.C.updateProjectionMatrix();
+    poseCamera(b,pose);
+  } else {
+    b.C.updateProjectionMatrix();
+    compose(b,whole);
+  }
 }
 export function celebrate(uid,star) {
   if (!planReady() || B3.still || B3.battle) return;

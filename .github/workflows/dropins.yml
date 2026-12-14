@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Test the drop-in policy
+        run: node tools/test-dropins-policy.mjs
       - name: Check the drop-in files
         id: check
         env:

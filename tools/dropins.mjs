@@ -248,6 +248,11 @@ function check(args) {
   const aiBranch = (conf.aiBranches || ['chatgpt/', 'grok/', 'gemini/']).some(p => branch.startsWith(p));
   const homes = conf.slots.map(s => s.home.replace(/\/$/, '') + '/');
   const allowed = [...homes, 'incoming/', ...(conf.allowAlso || [])];
+  // Will may request an implementation batch. Its reviewed scope is exact:
+  // neither branch prefixes nor path prefixes grant an implementation exception.
+  const exception = (conf.implementationExceptions || []).find(e => e.branch === branch);
+  const exceptionPaths = new Set(exception?.files || []);
+  const exceptionFiles = [];
   const problems = [], notes = [];
   let files;
   if (all) files = conf.slots.flatMap(s => walk(s.home)).map(file => ({status: 'A', file}));
@@ -262,8 +267,10 @@ function check(args) {
     const s = slotFor(conf, file);
     if (!s) {
       if (file.startsWith('incoming/') && !isReadme(file)) problems.push({file, errs: [`"${path.dirname(file)}/" isn't a drop-in folder. The folders are listed in AI-GUIDE.md`]});
-      else if (aiBranch && !allowed.some(a => file.startsWith(a)) && !isReadme(file))
-        problems.push({file, errs: ['AI helpers may only add files to the drop-in folders in AI-GUIDE.md. Take this change out of the branch (the app code, data and other folders are left to Claude)']});
+      else if (aiBranch && !allowed.some(a => file.startsWith(a)) && !isReadme(file)) {
+        if (exceptionPaths.has(file)) exceptionFiles.push(file);
+        else problems.push({file, errs: ['This AI branch may only change drop-in files or exact files in a scoped implementation exception requested by Will (see AI-GUIDE.md). This file is outside that scope.']});
+      }
       continue;
     }
     if (isReadme(file)) { if (aiBranch) problems.push({file, errs: ['please leave the folder READMEs as they are']}); continue; }
@@ -296,7 +303,9 @@ function check(args) {
   }
   const lines = [];
   lines.push(`# ${conf.app} drop-in check`, '');
-  if (!n && !problems.length) lines.push('No drop-in files changed, so there was nothing to check.');
+  if (!n && !problems.length) lines.push(exceptionFiles.length
+    ? 'No asset drop-ins changed. The implementation files below match the scoped exception. ✅'
+    : 'No drop-in files changed, so there was nothing to check.');
   else if (!problems.length) lines.push(`All ${n} drop-in file${n === 1 ? '' : 's'} passed. ✅`);
   else {
     lines.push(`**${problems.length} file${problems.length === 1 ? '' : 's'} need${problems.length === 1 ? 's' : ''} fixing** before this can go in. ❌`, '');
@@ -304,6 +313,14 @@ function check(args) {
     lines.push('', '**Message to paste back to the AI that made these files:**', '', '```text',
       `The ${conf.app} drop-in check failed. Fix these files on the same branch and save again (rules: AI-GUIDE.md in ${conf.repo}):`,
       ...problems.flatMap(p => [p.file + ':', ...p.errs.map(e => '  - ' + e)]), '```');
+  }
+  if (exceptionFiles.length) {
+    lines.push('', '## Scoped implementation exception', '',
+      `Branch: \`${branch}\` · requested by ${exception.requestedBy || 'the maintainer'}`,
+      exception.pullRequest ? `Review: https://github.com/${conf.repo}/pull/${exception.pullRequest}` : '',
+      exception.reason || '', '',
+      'This records the implementation scope; it does not approve merging or publishing.', '',
+      ...exceptionFiles.map(file => `- \`${file}\``));
   }
   if (notes.length) { lines.push('', 'Notes (not errors):'); for (const x of notes) for (const w of x.warns) lines.push(`- \`${x.file}\`: ${w}`); }
   const report = lines.join('\n');
