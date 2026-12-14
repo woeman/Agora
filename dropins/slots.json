@@ -246,6 +246,27 @@
       ]
     },
     {
+      "branch": "chatgpt/kraken-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Will requested three distinct ranks for Kraken in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/main.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/rank-finish.js",
+        "bestiary/js/showcase.js",
+        "tools/test-rank-evolutions.mjs",
+        "bestiary/ranks/kraken-1.glb",
+        "bestiary/ranks/kraken-1-painting.webp",
+        "bestiary/ranks/kraken-2.glb",
+        "bestiary/ranks/kraken-2-painting.webp",
+        "bestiary/ranks/kraken-3.glb",
+        "bestiary/ranks/kraken-3-painting.webp",
+        "dropins/slots.json"
+      ]
+    },
+    {
       "branch": "chatgpt/sapphire-arena-2026-12-15",
       "requestedBy": "Will",
       "reason": "Construct one living 3D Sapphire Night fantasy arena, requested on 2026-12-15, with game integration and an explorable review scene. Prepare the completed implementation for review before publication.",

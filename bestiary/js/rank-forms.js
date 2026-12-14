@@ -26,6 +26,7 @@ const finishes = {
     motif:'petals', colour:0xffb2d7, light:3.1
   },
   kraken: {
+    ranks:[["The Deep",56,54],["The Sunken Fleet",54,54],["The Abyssal King",55,54]],
     motif:'tide', colour:0x4ae8ff, light:4.6
   }
 };
