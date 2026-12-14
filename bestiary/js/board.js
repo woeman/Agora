@@ -4,7 +4,6 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
-import {cueGate, gateFrame} from './sun-gate.js';
 import {gardenLight} from './court-light.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
 import {thirdRig,thirdCast,thirdBlow} from './bestiary-batch-three.js';
@@ -145,7 +144,6 @@ function clipSet(f, root, clips) {
   const sw = CLIP_SWAP[f.cid]; if (sw) for (const k in sw) { const src = sw[k]; if (src && by[src]) { by[k] = by[src]; delete by[src]; } else if (!src) delete by[k]; }
   const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; f.jewelB = named.jewel || null; if (f.jewelB) jewel(f);
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
-  if (f.cid === 'girtablilu' && named.gateTip && named.gateJaw0 && named.gateJaw1) f.gateTips = named;
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
   for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
@@ -465,30 +463,21 @@ export class Board {
     return f;
   }
   // load models/<id>.glb once; every figure of that creature swaps its placeholder for the model when it arrives
-  model(id, f, fallback = false) {
-    const key = id === 'girtablilu' && f.star && !fallback ? 'ranks/' + id + '-' + f.star : id;
-    f.modelKey = key;
-    let m = this.models[key];
+  model(id, f) {
+    let m = this.models[id];
     if (!m) {
-      m = this.models[key] = {state: 'loading', wait: []};
-      this.loader.load('models/' + key + '.glb', gl => {
+      m = this.models[id] = {state: 'loading', wait: []};
+      this.loader.load('models/' + id + '.glb', gl => {
         const sc = prepareModel(id, gl); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
-      }, undefined, () => {
-        m.state = 'none';
-        if (key !== id) for (const w of m.wait) {
-          if (this.figs.get(w.key) === w) this.model(id, w, true);
-        }
-        m.wait = [];
-      });
+      }, undefined, () => { m.state = 'none'; m.wait = []; });
     }
-    if (m.state === 'none' && key !== id) return this.model(id, f, true);
     if (f.podium) { if (m.state === 'loading') m.wait.push(f); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
   }
   swap(f) {
-    const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    const m = this.models[f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
@@ -500,14 +489,7 @@ export class Board {
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
   }
-  hasModel(id) {
-    if (id === 'girtablilu') {
-      const states = [1,2,3].map(rank => this.models['ranks/' + id + '-' + rank]?.state);
-      if (states.includes('ok')) return 'ok';
-      if (states.includes('loading')) return 'loading';
-    }
-    return this.models[id]?.state || 'unknown';
-  }
+  hasModel(id) { return this.models[id] ? this.models[id].state : 'unknown'; }
 
   // ------------------------------------------------------------------ the fight
   // Run the movement studio's impact cues on the board's clock. They pause
@@ -542,15 +524,7 @@ export class Board {
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; this.schedule(() => { if (this.figs.get(f.key) === f) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
-        const swing = atkClip(a);
-        if (a.gateTips && !this.still && !e.ranged) {
-          // An evaded attack still has a wind-up, but no contact flash.
-          const contact = cueGate(this, a, b, swing, playClip, !['miss','dodge'].includes(list[list.indexOf(e)+1]?.t));
-          alignImpact(list, e, contact, timed);
-          a.lastAct = this.clock.elapsedTime;
-          continue;
-        }
-        playClip(a, swing); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken' && !legendary(a)) krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
+        const swing = atkClip(a); playClip(a, swing); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken' && !legendary(a)) krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
         if (!this.still && legendary(a)) {
           legendShot(this,a,b,swing,list,e,timed);
@@ -588,9 +562,6 @@ export class Board {
         let lag = 0;
         if (this.still) {
           this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
-        }
-        else if (f.gateTips) {
-          cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
         }
         else if (legendary(f)) {
           playClip(f,f.cid==='fafnir'?'breath':'cast');
@@ -816,7 +787,6 @@ export class Board {
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
-      if (f.gateStrike && !this.still) gateFrame(f);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
         const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
