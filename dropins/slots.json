@@ -284,6 +284,27 @@
         "dropins/slots.json"
       ],
       "pullRequest": 161
+    },
+    {
+      "branch": "chatgpt/humbaba-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Will requested three distinct ranks for Humbaba in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/main.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/rank-finish.js",
+        "bestiary/js/showcase.js",
+        "tools/test-rank-evolutions.mjs",
+        "bestiary/ranks/humbaba-1.glb",
+        "bestiary/ranks/humbaba-1-painting.webp",
+        "bestiary/ranks/humbaba-2.glb",
+        "bestiary/ranks/humbaba-2-painting.webp",
+        "bestiary/ranks/humbaba-3.glb",
+        "bestiary/ranks/humbaba-3-painting.webp",
+        "dropins/slots.json"
+      ]
     }
   ]
 }

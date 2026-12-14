@@ -11,6 +11,7 @@ const forms = new Map([
 // the corresponding three models and their paintings are registered.
 const finishes = {
   humbaba: {
+    ranks:[["Outer Grove",48,40],["The Forest Wakes",50,31],["The Cedar God",51,37]],
     motif:'cedar', colour:0x68ffae, light:4.4
   },
   pazuzu: {
