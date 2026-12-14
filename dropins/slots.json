@@ -248,6 +248,7 @@
     {
       "branch": "chatgpt/kraken-evolution-2026-12-15",
       "requestedBy": "Will",
+      "pullRequest": 168,
       "reason": "Will requested three distinct ranks for Kraken in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
       "files": [
         "bestiary/js/board.js",
