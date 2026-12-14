@@ -4,6 +4,7 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {cueGate, gateFrame} from './sun-gate.js';
 import {gardenLight} from './court-light.js';
@@ -32,7 +33,7 @@ import {buildSapphireArena} from './arena-sapphire.js';
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {girtablilu: .95, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
@@ -531,7 +532,9 @@ export class Board {
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
-        const sc = prepareModel(id, gl); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+        const sc = prepareModel(id, gl);
+        if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
+        const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
@@ -549,6 +552,7 @@ export class Board {
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
       f.mixer.update(0); // a posed first frame, including reduced motion
