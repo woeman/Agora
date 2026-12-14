@@ -1,0 +1,330 @@
+// Run with node tools/test-sapphire-arena.mjs on Node 24.
+// Exercise production Three geometry, Board, themes and preview event handlers
+// without a GPU. Canvas drawing/image decode are stand-ins; shader compilation,
+// CSS layout and native browser touch delivery belong to the browser checks.
+import {registerHooks} from 'node:module';
+import assert from 'node:assert/strict';
+
+const base = new URL('../bestiary/', import.meta.url);
+const previewURL = new URL('js/sapphire-preview.js', base).href;
+registerHooks({
+  resolve(name, context, next) {
+    // Only replace the preview's WebGL constructor. The fixture still uses
+    // the actual Board prototype, scene builders, materials and frame method.
+    if (name === './board.js' && context.parentURL === previewURL) {
+      return {url: 'sapphire-test:board', shortCircuit: true};
+    }
+    const file = name === 'three' ? 'three.module.min.js' : name.startsWith('three/addons/') ? name.slice(6) : null;
+    if (file) return {url: new URL('js/vendor/' + file, base).href, shortCircuit: true};
+    return next(name, context);
+  },
+  load(url, context, next) {
+    if (url === 'sapphire-test:board') return {format: 'module', shortCircuit: true,
+      source: 'export class Board { constructor(canvas, overlay) { return globalThis.sapphireBoardFixture(canvas, overlay); } }'};
+    return next(url, context);
+  },
+});
+
+function events(object = {}) {
+  const listeners = new Map();
+  object.addEventListener = (type, listener) => {
+    if (!listeners.has(type)) listeners.set(type, new Set());
+    listeners.get(type).add(listener);
+  };
+  object.removeEventListener = (type, listener) => listeners.get(type)?.delete(listener);
+  object.fire = (type, detail = {}) => {
+    const event = {type, target: object, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...detail};
+    for (const listener of listeners.get(type) || []) listener.call(object, event);
+    return event;
+  };
+  return object;
+}
+function context2d() {
+  const gradient = () => ({addColorStop() {}});
+  return new Proxy({
+    createImageData: (width, height) => ({data: new Uint8ClampedArray(width * height * 4), width, height}),
+    createRadialGradient: gradient, createLinearGradient: gradient,
+    measureText: text => ({width: String(text).length * 8}),
+  }, {get: (target, key) => key in target ? target[key] : () => {}});
+}
+const pendingImages = [];
+function element(tag = 'div') {
+  const attributes = new Map(), rect = {left: 0, top: 0, width: 390, height: 342};
+  const object = events({dataset: {}, style: {}, hidden: false, textContent: '', childElementCount: 0,
+    rect, width: 390, height: 342, clientWidth: 390, clientHeight: 342,
+    appendChild() {}, remove() {}, setPointerCapture() {},
+    classList: {add() {}, remove() {}, toggle() {}},
+    setAttribute: (name, value) => attributes.set(name, String(value)),
+    getAttribute: name => attributes.get(name) ?? null,
+    removeAttribute: name => attributes.delete(name),
+    getBoundingClientRect: () => ({...rect, x: rect.left, y: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height}),
+  });
+  if (tag === 'canvas') {
+    const ctx = context2d(); object.getContext = () => ctx;
+  }
+  if (tag === 'img') Object.defineProperty(object, 'src', {
+    get() { return object.url; },
+    set(url) { object.url = url; pendingImages.push(object); },
+  });
+  return object;
+}
+const storage = new Map([['agora-quality', 'low']]);
+globalThis.localStorage = {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: key => storage.delete(key),
+};
+globalThis.location = new URL('https://agora.example/bestiary/modes/agora.html');
+globalThis.history = {state: null, replaceState(_state, _title, url) { globalThis.location = new URL(url); }};
+globalThis.document = events({hidden: false, documentElement: element(), body: element(),
+  createElement: element, createElementNS: (_namespace, name) => element(name), getElementById: () => null});
+globalThis.window = globalThis;
+globalThis.matchMedia = () => ({matches: false});
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+const T = await import('three');
+const {Board} = await import('../bestiary/js/board.js');
+const {planningFraming, framing} = await import('../bestiary/js/framing.js');
+const {reducedMotion} = await import('../bestiary/js/display.js');
+const R = await import('../bestiary/modes/js/agora/rules.js');
+let wallTime = 0;
+function newBoard(canvas = element('canvas'), overlay = element()) {
+  const board = Object.create(Board.prototype), modelLoads = [];
+  Object.assign(board, {
+    cv: canvas, ov: overlay, base: '../', still: reducedMotion(),
+    S: new T.Scene(), C: new T.PerspectiveCamera(38, 1, .1, 80),
+    tiles: [], benchTiles: [], figs: new Map(), models: {}, fx: [], ray: new T.Raycaster(),
+    clock: {elapsedTime: 0, previous: wallTime, getDelta() {
+      const dt = wallTime - this.previous; this.previous = wallTime; this.elapsedTime += dt; return dt;
+    }},
+    R: {domElement: canvas, paints: 0, toneMappingExposure: 1,
+      capabilities: {getMaxAnisotropy: () => 4}, getPixelRatio: () => 1,
+      setSize(width, height) { canvas.width = width; canvas.height = height; },
+      render(scene, camera) { this.paints++; scene.updateMatrixWorld(true); camera.updateMatrixWorld(true); }},
+    loader: {load(url, next, _progress, error) { modelLoads.push({url, next, error}); }},
+    modelLoads, podiums() {},
+  });
+  board.light(); board.floor();
+  return board;
+}
+function advance(board, seconds = 1 / 60, frames = 1) {
+  for (let i = 0; i < frames; i++) { wallTime += seconds; board.frame(); }
+}
+function requestedSince(index, suffix) {
+  const image = pendingImages.slice(index).find(image => image.url.endsWith(suffix));
+  assert(image, 'expected request for ' + suffix); return image;
+}
+function resourcesOf(arena) {
+  const resources = new Set([arena.tileMap, arena.daisMap].filter(Boolean));
+  arena.root.traverse(object => {
+    if (object.geometry) resources.add(object.geometry);
+    for (const material of [].concat(object.material || [])) {
+      resources.add(material);
+      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
+      for (const uniform of Object.values(material.uniforms || {})) if (uniform?.value?.isTexture) resources.add(uniform.value);
+    }
+  });
+  return resources;
+}
+function trackDisposals(resources) {
+  const counts = new Map();
+  for (const resource of resources) resource.addEventListener('dispose', () => counts.set(resource, (counts.get(resource) || 0) + 1));
+  return counts;
+}
+const b = newBoard(), tilePositions = b.tiles.map(tile => tile.position.toArray());
+const defaultDisposals = trackDisposals([b.defaultTile]);
+const firstRequest = pendingImages.length;
+b.setArena('mideast', 'sapphire-night');
+const first = b.arena, firstPaint = requestedSince(firstRequest, 'sapphire-stone.webp');
+assert(b.tiles.every(tile => tile.material.map === first.tileMap));
+assert.equal(b.dais.material.map, first.daisMap);
+assert.equal(b.gardenLight, null);
+b.setArena('mideast', 'sapphire-night');
+assert.equal(b.arena, first, 'unchanged environment should reuse its scene');
+
+// Project real tile centres, use Board.pick, then independently raycast the
+// scenery to catch a decorative mesh obscuring an otherwise pickable square.
+let tileChecks = 0;
+function checkPlanningTiles(board, width, height, tactical) {
+  Object.assign(board.cv.rect, {width, height});
+  const pose = tactical ? planningFraming(width / height) : framing(width / height, 38, false, false);
+  board.C = tactical ? new T.OrthographicCamera(pose.left, pose.right, pose.top, pose.bottom, .1, 80) : new T.PerspectiveCamera(38, width / height, .1, 80);
+  board.C.position.fromArray(pose.home); board.C.lookAt(...pose.look); board.C.updateMatrixWorld(true);
+  board.S.updateMatrixWorld(true);
+  for (const tile of board.tiles.filter(tile => tile.userData.r >= 4)) {
+    const centre = tile.position.clone(); centre.y = .04; centre.project(board.C);
+    assert(Math.abs(centre.x) < 1 && Math.abs(centre.y) < 1, 'legal tile outside the planning view');
+    const picked = board.pick((centre.x + 1) * width / 2, (1 - centre.y) * height / 2);
+    assert.equal(picked?.c, tile.userData.c); assert.equal(picked?.r, tile.userData.r);
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(centre.x, centre.y), board.C);
+    const hit = ray.intersectObject(tile)[0]; assert(hit);
+    const blockers = ray.intersectObject(board.arena.root, true).filter(intersection => {
+      if (intersection.distance >= hit.distance - .001) return false;
+      for (let object = intersection.object; object; object = object.parent) if (!object.visible) return false;
+      const material = Array.isArray(intersection.object.material) ? intersection.object.material[intersection.face.materialIndex] : intersection.object.material;
+      return material && !material.transparent && material.opacity > .98;
+    });
+    assert.equal(blockers.length, 0, `scenery covers tile ${tile.userData.c},${tile.userData.r} at ${width}×${height}: ${blockers.map(hit => hit.object.name).join(', ')}`);
+    tileChecks++;
+  }
+}
+for (const size of [[320,260,true],[390,342,true],[430,375,true],[844,300,false],[1280,480,false]]) checkPlanningTiles(b, ...size);
+console.log('PASS', tileChecks, 'planning tile centres: real picking, on-screen projection and no opaque scenery obstruction');
+
+function phaseWeight(arena) {
+  let value;
+  arena.root.traverse(object => {
+    for (const material of [].concat(object.material || [])) if (material.uniforms?.uPhase) value = material.uniforms.uPhase.value;
+  });
+  assert.equal(typeof value, 'number'); return value;
+}
+const effects = first.root.userData.sapphireEffects;
+const weights = [];
+for (const phase of ['planning', 'combat', 'preview']) {
+  b.setArenaPhase(phase); assert.equal(first.phase, phase); assert.equal(effects.phase, phase);
+  weights.push(phaseWeight(first)); assert.equal(b.arena, first);
+}
+assert(weights[0] < weights[1] && weights[1] <= weights[2], 'planning must keep atmosphere quieter than combat/exploration');
+const time0 = effects.time;
+let flames;
+first.root.traverse(object => { if (object.geometry?.attributes.aHeat) flames = object.geometry.attributes.aHeat; });
+assert(flames, 'animated fire geometry missing');
+const heat0 = [...flames.array];
+advance(b, 1 / 60, 20);
+assert(effects.time > time0); assert.notDeepEqual([...flames.array], heat0, 'live flame state did not change');
+const frozen = {time: effects.time, heat: [...flames.array], sun: b.sun.intensity, arenaTime: b.arenaTime};
+b.still = true; advance(b, .25, 4);
+assert.equal(effects.time, frozen.time); assert.deepEqual([...flames.array], frozen.heat);
+assert.equal(b.sun.intensity, frozen.sun); assert.equal(b.arenaTime, frozen.arenaTime);
+b.setArenaPhase('planning');
+assert.equal(effects.time, frozen.time, 'changing phase while paused must not rewind the visible atmosphere');
+assert.deepEqual([...flames.array], frozen.heat);
+b.still = false; advance(b);
+assert(effects.time > frozen.time, 'explicit resume should animate a previously still scene');
+console.log('PASS atmosphere phase hierarchy, live fire, reduced motion, paused phase continuity and resume');
+
+const owned = resourcesOf(first), disposed = trackDisposals(owned);
+const requestBeforeRegional = pendingImages.length;
+b.setArena('mideast');
+assert.equal(b.arenaTheme, null); assert.equal(typeof b.gardenLight, 'function');
+assert.equal(b.S.getObjectById(first.root.id), undefined);
+for (const resource of owned) assert.equal(disposed.get(resource), 1, `custom ${resource.type || 'texture'} disposed more or less than once`);
+assert.equal(defaultDisposals.get(b.defaultTile) || 0, 0);
+const retiredVersion = first.tileMap.version;
+firstPaint.fire('load');
+assert.equal(first.tileMap.version, retiredVersion, 'retired custom texture callback mutated its disposed map');
+const enamelImage = requestedSince(requestBeforeRegional, 'art/paving.jpg');
+const regionalDais = requestedSince(requestBeforeRegional, 'mideast-stone.jpg');
+const lateModel = b.modelLoads.at(-1); assert(lateModel);
+const secondRequest = pendingImages.length;
+b.setArena('mideast', 'sapphire-night');
+const second = b.arena;
+enamelImage.fire('load'); regionalDais.fire('load');
+assert(b.tiles.every(tile => tile.material.map === second.tileMap), 'late Babylon paving replaced custom tiles');
+assert.equal(b.dais.material.map, second.daisMap, 'late regional stone replaced the custom dais');
+const staleModel = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial({map: new T.Texture()}));
+const modelDisposals = trackDisposals([staleModel.geometry, staleModel.material, staleModel.material.map]);
+lateModel.next({scene: staleModel});
+assert([...modelDisposals.values()].every(count => count === 1) && modelDisposals.size === 3, 'stale model was not released');
+requestedSince(secondRequest, 'sapphire-stone.webp').fire('error');
+assert.equal(typeof second.tileMap.image.getContext, 'function', 'missing painting should retain the procedural material');
+const enamel = b.enamel, enamelDisposals = trackDisposals([enamel]);
+b.setArena('mideast');
+assert(b.tiles.every(tile => tile.material.map === enamel), 'regional paving did not restore');
+b.setArena('europe');
+assert(b.tiles.every(tile => tile.material.map === b.defaultTile));
+assert.equal(b.gardenLight, null);
+assert.equal(b.sun.intensity, b.arena.A.sun[1], 'custom light modulation survived a regional switch');
+assert.equal(enamelDisposals.get(enamel) || 0, 0); assert.equal(defaultDisposals.get(b.defaultTile) || 0, 0);
+assert.deepEqual(b.tiles.map(tile => tile.position.toArray()), tilePositions, 'environment switching moved a playable tile');
+console.log('PASS', owned.size, 'resources released once; stale custom/regional/model loads, missing-paint fallback and retained default textures');
+
+// Exercise both graphics budgets against the same usable tile envelope.
+const lowParticles = second.root.userData.sapphireEffects.particles;
+localStorage.setItem('agora-quality', 'high');
+b.setArena('mideast', 'sapphire-night');
+assert(b.arena.root.userData.sapphireEffects.particles > lowParticles, 'low quality did not reduce particles');
+checkPlanningTiles(b, 390, 342, true); checkPlanningTiles(b, 844, 300, false);
+localStorage.setItem('agora-quality', 'low');
+console.log('PASS normal and low graphics budgets preserve planning visibility and picking');
+
+let themeCase = 0;
+async function themeContext(path, preference = null) {
+  globalThis.location = new URL(path, 'https://agora.example/bestiary/modes/');
+  if (preference) localStorage.setItem('agora-arena-environment', preference);
+  else localStorage.removeItem('agora-arena-environment');
+  return import(new URL('modes/js/arena-theme.js?case=' + themeCase++, base).href);
+}
+let theme = await themeContext('agora.html');
+assert.equal(theme.arenaThemeFor('mideast'), 'sapphire-night');
+assert.equal(theme.arenaThemeFor('europe'), null);
+theme.applyArenaPresentation('mideast'); assert.equal(document.documentElement.dataset.arenaTheme, 'sapphire-night');
+theme.applyArenaPresentation('asia'); assert.equal(document.documentElement.dataset.arenaTheme, 'regional');
+theme = await themeContext('oracle.html', 'sapphire-night'); assert.equal(theme.arenaThemeFor('mideast'), null);
+theme = await themeContext('oracle.html?arena=sapphire-night'); assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
+theme = await themeContext('agora.html?arena=regional', 'sapphire-night'); assert.equal(theme.arenaThemeFor('mideast'), null);
+theme = await themeContext('agora.html?arena=sapphire-night&region=europe', 'regional');
+assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
+theme.setArenaPreference('regional');
+assert.equal(location.searchParams.get('arena'), 'regional'); assert.equal(location.searchParams.get('region'), 'europe');
+assert.equal(localStorage.getItem('agora-arena-environment'), 'regional');
+
+const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame: true, layers: ['scholarly']});
+R.answer(game, game.pending[0].options[0]);
+const checkpoint = R.snapshot(game); assert(checkpoint);
+const control = R.restore(checkpoint);
+for (const choice of ['sapphire-night', 'regional', 'sapphire-night']) {
+  theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region)); advance(b, .1, 3);
+  assert.equal(R.snapshot(game), checkpoint, 'environment preference changed the match');
+}
+R.roll(game); R.roll(control);
+assert.equal(R.snapshot(game), R.snapshot(control), 'visual work changed the seeded shop/pool/currency state');
+console.log('PASS environment defaults, query/local preference precedence, Oracle isolation and seeded game independence');
+
+// Run the real showcase module with a CPU renderer. Drive its actual event
+// handlers so visibility/resume and reduced-motion texture invalidation cannot
+// pass merely because a test repeats the wrapper's implementation.
+const nodes = Object.fromEntries(['court','scene','overlays','explore','tactical','motion','hint','loading'].map(id => [id, element(id === 'court' ? 'canvas' : 'div')]));
+document.getElementById = id => nodes[id];
+localStorage.setItem('agora-calm', '1');
+globalThis.sapphireBoardFixture = (canvas, overlay) => newBoard(canvas, overlay);
+const previewRequest = pendingImages.length;
+await import(previewURL);
+const preview = window.__sapphireScene; assert(preview, nodes.loading.innerHTML || 'preview failed to initialize');
+const pb = preview.board, pe = pb.arena.root.userData.sapphireEffects;
+assert(pb.still); assert.equal(nodes.motion.textContent, 'Animate court');
+const stillTime = pe.time, initialPaints = pb.R.paints;
+requestedSince(previewRequest, 'sapphire-stone.webp').fire('load'); advance(pb);
+assert(pb.R.paints > initialPaints, 'paused preview did not repaint its newly loaded texture');
+assert.equal(pe.time, stillTime);
+nodes.motion.onclick(); advance(pb, 1 / 60, 10);
+assert(!pb.still && pe.time > stillTime);
+nodes.motion.onclick();
+const pausedTime = pe.time, pausedClock = pb.clock.elapsedTime;
+advance(pb, .5, 3); assert.equal(pe.time, pausedTime); assert.equal(pb.clock.elapsedTime, pausedClock);
+nodes.tactical.onclick(); assert.equal(pb.arenaPhase, 'planning'); assert(pb.C.isOrthographicCamera);
+assert.equal(pe.time, pausedTime, 'paused view switch rewound the atmosphere');
+nodes.explore.onclick(); assert.equal(pb.arenaPhase, 'preview'); assert(pb.C.isPerspectiveCamera);
+const yaw = preview.camera.yaw, distance = preview.camera.distance, beforeInput = pb.R.paints;
+nodes.court.fire('pointerdown', {pointerId: 1, clientX: 100, clientY: 120});
+nodes.court.fire('pointermove', {pointerId: 1, clientX: 140, clientY: 130});
+assert.notEqual(preview.camera.yaw, yaw, 'drag did not orbit');
+nodes.court.fire('pointerdown', {pointerId: 2, clientX: 200, clientY: 130});
+nodes.court.fire('pointermove', {pointerId: 2, clientX: 250, clientY: 130});
+assert(preview.camera.distance < distance, 'spreading two fingers did not zoom in');
+nodes.court.fire('pointerup', {pointerId: 1}); nodes.court.fire('pointerup', {pointerId: 2});
+const key = nodes.court.fire('keydown', {key: 'ArrowRight'});
+assert(key.defaultPrevented); assert(pb.R.paints > beforeInput); assert.equal(pe.time, pausedTime);
+nodes.motion.onclick(); advance(pb);
+document.hidden = true; document.fire('visibilitychange');
+const hiddenClock = pb.clock.elapsedTime, hiddenTime = pe.time, hiddenPaints = pb.R.paints;
+advance(pb, 60);
+assert.equal(pb.clock.elapsedTime, hiddenClock); assert.equal(pe.time, hiddenTime); assert.equal(pb.R.paints, hiddenPaints);
+document.hidden = false; document.fire('visibilitychange'); advance(pb);
+assert(pe.time > hiddenTime && pe.time - hiddenTime < .05, 'hidden-tab resume jumped ahead in visual time');
+assert(!pb.still && pb.R.paints > hiddenPaints);
+assert(pb.C.projectionMatrix.elements.every(Number.isFinite) && pb.C.matrixWorld.elements.every(Number.isFinite));
+console.log('PASS actual preview handlers: paused texture repaint, animation toggle, paused view changes, drag/pinch/keyboard and hidden-tab resume');
+
+b.arena.dispose(); pb.arena.dispose();
+console.log('PASS Sapphire arena CPU suite;', tileChecks, 'projected tile/picking/opaque-occlusion checks. Browser rendering remains a separate gate.');

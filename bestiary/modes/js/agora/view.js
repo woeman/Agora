@@ -10,6 +10,7 @@ import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles} from './fight3d.js';
+import {applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
@@ -206,7 +207,7 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
+function render() { if (!G) return; applyArenaPresentation(G.region || G.home); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 let preview = null, expanded = false;
 function watching(me) {
   if (R.openingCounsel(G)) {
@@ -834,13 +835,19 @@ function showPlayer(p) {
 function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
+  const sapphire = arenaThemeFor(G.region || G.home) === 'sapphire-night';
   modal(`<h2>Menu</h2><p>Layers in play: ${on.length ? on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : 'none (Classic)'}.</p>
+    <fieldset class="arena-choice"><legend>Environment</legend><div class="row">
+      <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire}">Sapphire Night</button>
+      <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
+    </div><p class="fine">${sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
     <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'snd') { toggleMusic(); return menu(); }
     if (a === 'flat') { setFlat(!flatOn()); render(); return menu(); }
+    if (a === 'arena') { setArenaPreference(b.dataset.arena); render(); return menu(); }
     if (a === 'how') { close(); return howToFor(null); }
     if (a === 'guide') { close(); guided = true; return begin({layers: [], region: G.home}); }
     if (a === 'again') { close(); return restart(); }
@@ -908,7 +915,9 @@ const SHOWCASE = {
 };
 let showFor = null;
 async function backdrop(region) {
-  if (G || showFor === region) return; showFor = region;
+  if (G) return;
+  const theme = applyArenaPresentation(region), key = region + ':' + (theme || 'regional');
+  if (showFor === key) return; showFor = key;
   const ids = SHOWCASE[region] || SHOWCASE.mideast, half = Math.ceil(ids.length / 2), cols = n => n >= 3 ? [1, 3, 5] : n === 2 ? [2, 4] : [3];
   const list = ids.map((cid, i) => { const A = i % 2 === 0, k = Math.floor(i / 2), cs = cols(A ? half : ids.length - half);
     return {key: 'show-' + region + i, cid, star: k === 0 ? 3 : k === 1 ? 2 : 1, side: A ? 'A' : 'B', zone: 'board', c: cs[k % cs.length], r: A ? HALF : HALF - 1}; });

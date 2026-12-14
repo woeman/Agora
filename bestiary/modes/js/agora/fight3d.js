@@ -7,6 +7,7 @@
 import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
 import {framing, planningFraming} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
+import {applyArenaPresentation} from '../arena-theme.js';
 musicBase('../');
 export {playFor, cue, toggleMusic, musicOn};
 
@@ -16,6 +17,12 @@ export const FLAT = 'agora-modes-flat';
 let B3 = null, b3fail = Q.get('flat') === '1' || localStorage.getItem(FLAT) === '1', skip = false, spd = () => 1, setSpd = null;
 export let b3on = false;
 export const tall = () => innerHeight > innerWidth;
+
+function setSceneArena(board, region, phase) {
+  const theme = applyArenaPresentation(region);
+  board.setArena(region, theme);
+  board.setArenaPhase(phase);
+}
 
 // ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
 // A short struck partial, a falling pair on a shield, a rising fifth on revival.
@@ -154,7 +161,7 @@ export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
 export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   const b = B3; if (!b || !planReady()) return null; planWhole = whole;
   if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
-  b3on = true; b.drift = 0; b.intro = null; if (b.arenaMode !== region) { b.setArena(region); b.intro = null; } playFor(region);
+  b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
   b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); return b;
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
@@ -204,9 +211,10 @@ export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; }
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
 export async function scene(region, list, drift = .3) {
+  applyArenaPresentation(region);
   const b = await board3d(); if (!b) return null;
   if (!$('arena3d').classList.contains('bg')) { show3d('bg'); b.fit(); }
-  b.drift = drift; if (b.arenaMode !== region) b.setArena(region); playFor(region);
+  b.drift = drift; setSceneArena(b,region,'preview'); playFor(region);
   b.seat(null); b.sync(list); frameFight(b, tall() ? .9 : .84); return b;
 }
 
@@ -216,7 +224,7 @@ export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
-  b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); b.setArena(o.region || 'mideast'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
+  b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});

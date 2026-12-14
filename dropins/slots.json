@@ -244,6 +244,31 @@
         "tools/test-phone.mjs",
         "tools/test-planning-camera.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/sapphire-arena-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Construct one living 3D Sapphire Night fantasy arena, requested on 2026-12-15, with game integration and an explorable review scene. Prepare the completed implementation for review before publication.",
+      "files": [
+        ".github/workflows/pages.yml",
+        "AI-GUIDE.md",
+        "dropins/slots.json",
+        "bestiary/art/arena/README.md",
+        "bestiary/art/arena/sapphire-stone.webp",
+        "bestiary/docs/SAPPHIRE_ARENA.md",
+        "bestiary/js/arena-sapphire.js",
+        "bestiary/js/arena-sapphire-fx.js",
+        "bestiary/js/sapphire-materials.js",
+        "bestiary/js/sapphire-preview.js",
+        "bestiary/js/board.js",
+        "bestiary/js/garden-motion.js",
+        "bestiary/modes/css/sapphire.css",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/modes/js/arena-theme.js",
+        "bestiary/sapphire-arena.html",
+        "tools/test-sapphire-arena.mjs"
+      ]
     }
   ]
 }
