@@ -176,10 +176,67 @@ async function exercise(){
     result.textContent='PASS '+log.join(' ')+' and gallery comparisons';
   }catch(err){result.textContent='FAIL '+log.join(' ')+' '+err.message+' '+err.stack}
 }
-const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};
+// Exercise both entry paths with the page's real markup, app modules and
+// assets. Observe swaps on the board only inside this disposable test page.
+async function trial(){
+  const fallback=new URLSearchParams(location.search).has('stills');
+  const finish=msg=>{document.body.replaceChildren(Object.assign(document.createElement('pre'),{textContent:msg}))};
+  function check(condition,message){if(!condition)throw Error(message)}
+  try{
+    localStorage.setItem('agora-quality','low');
+    localStorage.setItem('agora-bestiary-music-v1','off');
+    const {Board}=await import('./js/board.js');
+    const swap=Board.prototype.swap;
+    let board;
+    Board.prototype.swap=function(f){board=this;return swap.call(this,f)};
+    await import('./js/main.js');
+    if(fallback){
+      const turn=document.querySelector('.gate-study button');
+      check(turn,'missing WebGL guidance');
+      for(const side of ['court','rear']){
+        const images=Array.from(document.querySelectorAll('.gate-study img'));
+        check(images.length===3,'missing a star rank');
+        await Promise.all(images.map(image=>image.decode()));
+        check(images.every((im,i)=>im.src.endsWith((i+1)+'-'+side+'.webp')),side);
+        check(document.querySelector('.gate-study').scrollWidth<=innerWidth+1,'clipped stills');
+        turn.click();
+      }
+      return finish('PASS all three ranks, front and back without WebGL');
+    }
+    for(let i=0;i<240;i++){
+      if(board?.figs.size===6 && Array.from(board.figs.values()).every(f=>f.mixer))break;
+      await new Promise(r=>setTimeout(r,50));
+    }
+    check(board?.figs.size===6,'missing figures');
+    const line=()=>Array.from(board.figs.values()).filter(f=>f.cid==='girtablilu').sort((a,b)=>a.star-b.star);
+    const inspect=()=>{
+      check(line().length===3,'missing a scorpion');
+      line().forEach((f,i)=>{
+        const key=i?'ranks/girtablilu-'+(i+1):'girtablilu';
+        check(f.star===i+1 && f.modelKey===key && f.gateTips?.gateTip && f.acts?.attack4,'missing rig '+key);
+      });
+      board.frame();
+      const gl=board.R.getContext();
+      check(!gl.isContextLost() && gl.getError()===gl.NO_ERROR,'graphics error');
+      check(board.R.info.render.triangles>140000,'empty board');
+    };
+    inspect();
+    document.getElementById('bFight').click();
+    inspect();
+    check(line().every(f=>f.inBattle),'Fight lost the lineup');
+    finish('PASS WebGL planning and combat, three ranks, '+board.R.info.render.triangles+' triangles');
+  }catch(e){finish('FAIL '+e.message+' '+e.stack)}
+}
+const types={'.glb':'model/gltf-binary','.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};
 const server=createServer(async(req,res)=>{
   try{
     const path=new URL(req.url,'http://localhost').pathname;
+    if(path==='/bestiary/index.html' && new URL(req.url,'http://localhost').searchParams.get('trial')==='girtablilu'){
+      const html=await readFile(new URL('../bestiary/index.html',import.meta.url),'utf8');
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end(html.replace('<script type="module" src="js/main.js"></script>',
+        '<script type="module">('+trial.toString()+')()</script>'));
+    }
     if(path==='/'){
       res.setHeader('Content-Type','text/html; charset=utf-8');
       return res.end('<!doctype html><script type="importmap">{"imports":{"three":"/bestiary/js/vendor/three.module.min.js","three/addons/":"/bestiary/js/vendor/addons/"}}</script><pre>Waiting</pre><iframe width="390" height="844"></iframe><script>('+exercise.toString()+')()</script>');
@@ -199,6 +256,17 @@ try{
   const result=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
   console.log('Court layout:',result);
   assert.match(result||'',/^PASS /);
+  for(const stills of [true,false]){
+    const url='http://127.0.0.1:'+server.address().port+'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
+    const {stdout}=await promisify(execFile)(process.env.CHROME_BIN||'google-chrome',[
+      '--headless','--disable-background-networking','--user-data-dir='+profile,'--disable-dev-shm-usage',
+      stills?'--disable-webgl':'--use-angle=swiftshader',stills?'--window-size=390,844':'--window-size=800,600',
+      '--virtual-time-budget=15000','--dump-dom',url
+    ],{timeout:60000,maxBuffer:2000000});
+    const message=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
+    console.log('Girtablilu trial:',message);
+    assert.match(message||'',/^PASS /);
+  }
 }finally{
   server.close();
   await rm(profile,{recursive:true,force:true,maxRetries:3});
