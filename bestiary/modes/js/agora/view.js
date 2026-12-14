@@ -9,7 +9,7 @@ import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../.
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard} from './fight3d.js';
 import {applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
@@ -383,7 +383,7 @@ function previewTile(target) {
   hint.textContent=reason || `${String.fromCharCode(65+c)}${r-HALF+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}${changes.length?' · '+describeChanges(changes):''}`;
 }
 function tileAt(el,x,y) {
-  if(!el?.closest('#floor')) return null;
+  if(cameraLooking() || !el?.closest('#floor')) return null;
   const t=pick3d(x,y) || el.closest('.cell')?.dataset ||
     R.you(G).board.find(u=>u.uid===+el.closest('.u')?.dataset.uid);
   return t && (!t.zone || t.zone==='board')?{c:+t.c,r:+t.r}:null;
@@ -420,6 +420,7 @@ function drawFloor3d(me, f, selU) {
     tileGuide(selU), false, watching(me));
 }
 function tap3d(e) {
+  if (cameraLooking()) return;
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
   if (!s || s.zone !== 'board') return;
   const u = me.board.find(x => x.c === s.c && x.r === s.r);
@@ -432,6 +433,9 @@ function destination(u) {
   return tapUnit(u.uid);
 }
 function placeAt(uid, c, r) {
+  // A destination from a scenic view must never become a placement. Restore
+  // the stable board first, then let the player choose the square afresh.
+  if (cameraLooking()) { returnToBoard(); render(); return toast('Board view restored. Choose a square.'); }
   const {reason,changes}=previewMove(G,uid,c,r);
   if(reason) {render();return toast(reason)}
   if(!change(()=>R.place(G,uid,c,r))) return;
@@ -439,13 +443,15 @@ function placeAt(uid, c, r) {
   if(changes.length)toast(describeChanges(changes));
 }
 $('floor').onclick = e => {
-  if (busy || !G) return;
+  if (busy || !G || cameraLooking() || e.target.closest('[data-camera-action]')) return;
   if (e.target.id === 'gl3') return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (tok) return destination(R.you(G).board.find(u => u.uid === +tok.dataset.uid));
   if (cell && sel && sel.type === 'unit') placeAt(sel.uid, +cell.dataset.c, +cell.dataset.r);
 };
+$('floor').addEventListener('camera-viewchange', () => { if (G && !busy) planning(); });
 function tapUnit(uid) {
+  returnToBoard();
   const me = R.you(G);
   if (sel?.type === 'item') return equipPreview(uid,sel.idx);
   if (sel && sel.type === 'relic') { change(() => R.equipRelic(G, sel.id, uid)); toast(`${L.RELIC_BY[sel.id].name} is given.`); sel = null; render(); return; }
@@ -927,7 +933,7 @@ async function backdrop(region) {
 async function armyBack() {
   if (!G || busy) return; showFor = null;
   if (flatOn()) { show3d(null); return; }
-  if (!planReady()) { const b = await board3d(); if (b && G && !busy) drawFloor(); return; } // the 3D floor takes over as soon as it is ready
+  if (!planReady()) { const b = await board3d(); if (b && G && !busy) { drawFloor(); planning(); } return; } // the 3D floor takes over as soon as it is ready
   if (planReady()) return;
   await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
@@ -1111,7 +1117,8 @@ function planning() {
   const tools = $('tools');
   tools.innerHTML = '<button class="btn" data-fill>Fill</button><button class="btn" data-undo ' +
     (previous.length ? '' : 'disabled') + '>Undo</button>' + (G.report ? '<button class="btn" data-report><span class="outcome">' + G.report.result + ' ·&nbsp;</span>Recap</button>' : '') +
-    '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds aria-haspopup="dialog">Traits</button>';
+    '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds aria-haspopup="dialog">Traits</button>' +
+    (planReady() ? '<button class="btn" id="planningView" type="button" data-camera-view aria-label="Change camera view, currently '+cameraViewLabel()+'" title="Change view · '+cameraViewLabel()+'">View</button>' : '');
   if (G.setup.lesson) {
     const ready = lessonReady();
     const reverse = ready && p.board.some(u => u.cid === 'ifrit' && u.r === HALF);
@@ -1126,6 +1133,7 @@ function planning() {
     $('shopbar').querySelector('[data-a=fight]').disabled = !ready;
   }
   if (R.openingCounsel(G) && !sel) hint = 'Choose your adviser and recruit from the shop.';
+  if (cameraLooking()) hint = 'Looking around. Return to board, or choose a reserve to place.';
   $('advice').textContent = inspecting ? 'Choose a shop card to read its abilities before buying.' : hint;
   $('inspect').hidden = !!G.setup.lesson;
   $('inspect').setAttribute('aria-pressed', String(inspecting));
@@ -1141,8 +1149,13 @@ function planning() {
 $('tools').onclick = e => {
   if (!G || busy) return;
   const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-camera-view')) {
+    if (drag) return;
+    sel = null; cursor = null; cycleCameraView(); render();
+    $('planningView')?.focus(); return;
+  }
   if (b.hasAttribute('data-undo')) undo();
-  if (b.hasAttribute('data-fill')) { change(() => R.autoPlace(G)); sel = null; render(); }
+  if (b.hasAttribute('data-fill')) { returnToBoard(); change(() => R.autoPlace(G)); sel = null; render(); }
   if (b.hasAttribute('data-report')) recap();
   if (b.hasAttribute('data-switch')) arrangeLesson(R.you(G).board.some(u => u.cid === 'ifrit' && u.r !== HALF));
   if (b.hasAttribute('data-bonds')) return teamSheet();
@@ -1153,6 +1166,11 @@ let drag = null, suppress = false;
 const locked = () => !G || busy || G.setup.lesson || $('modal').classList.contains('show') || T?.busy();
 $('game').addEventListener('pointerdown', e => {
   if (locked() || !e.isPrimary || e.button !== 0 || !e.target.closest('#floor,#bench')) return;
+  if (e.target.closest('[data-camera-action]')) return;
+  if (cameraLooking()) {
+    if (e.target.closest('#floor')) return;
+    returnToBoard();
+  }
   const pos = e.target.id === 'gl3' && pick3d(e.clientX,e.clientY);
   const uid = +(e.target.closest('.u')?.dataset.uid || 0) || (pos && R.you(G).board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
   if (uid && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY,
@@ -1183,6 +1201,7 @@ function endDrag(e) {
   const d = drag; drag = null; if (!d?.el) return;
   d.el.remove(); suppress = true; setTimeout(() => { suppress = false; }, 0);
   if (locked()) return;
+  if (cameraLooking()) { returnToBoard(); sel = null; render(); return; }
   if (e.type === 'pointerup') {
     const el = document.elementFromPoint(e.clientX,e.clientY);
     if (el?.closest('#bench')) change(() => R.toBench(G,d.uid));
@@ -1204,9 +1223,9 @@ $('game').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
-  if (e.key === 'Escape') { sel = null; inspecting = false; render(); }
+  if (e.key === 'Escape') { returnToBoard(); sel = null; inspecting = false; render(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#bench .u,#bench .slot.drop')) {e.preventDefault();return e.target.click()}
-  if(sel?.type==='unit' && !e.target.closest('button,summary,a')) {
+  if(!cameraLooking() && sel?.type==='unit' && !e.target.closest('button,summary,a')) {
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
     if(dir) {
       e.preventDefault();
