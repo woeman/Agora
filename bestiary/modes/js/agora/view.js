@@ -26,6 +26,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const Q = new URLSearchParams(location.search);
 import {portrait, painting} from '../portraits.js';
+import {shopPainting, bindShopArtFallback} from '../shop-art.js';
+bindShopArtFallback();
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus'.split(' '));
 const ITEM_ART = a => '../../art/items/' + a + '.jpg';
 const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
@@ -229,6 +231,7 @@ function drawCouncil() {
   box.hidden = !R.openingCounsel(G);
   if (box.hidden) { box.innerHTML = ''; return; }
   const me = R.you(G), active = watching(me), c = L.COUNSEL_BY[active];
+  const expandedBonus = box.dataset.counsel === active && box.querySelector('.counsel-more')?.open;
   const portraits = G.pending[0].options.map(id => {
     const opt = L.COUNSEL_BY[id];
     return `<button type="button" data-preview="${id}" title="${esc(opt.name)}" aria-label="Preview ${esc(opt.name)}" aria-pressed="${id === active}">${counselPic(opt)}</button>`;
@@ -236,8 +239,9 @@ function drawCouncil() {
   const fits = c.fit(me.board,R.ctxOf(G,me));
   box.innerHTML = `<h3>Choose counsel</h3><div class="faces">${portraits}</div>
     <div class="teaching" aria-live="polite"><b>${esc(c.name)}</b>
-      <p>${esc(c.base)}</p><p class="${fits ? 'fits' : ''}">${esc(c.big)}</p></div>
+      <p>${esc(c.base)}</p><details class="counsel-more" ${expandedBonus ? 'open' : ''}><summary>Full bonus</summary><p class="${fits ? 'fits' : ''}">${esc(c.big)}</p></details></div>
     <button type="button" class="btn" data-invite>Invite ${esc(c.name)}</button>`;
+  box.dataset.counsel = active;
 }
 $('council').onclick = e => {
   if (busy || !G || !R.openingCounsel(G)) return;
@@ -450,8 +454,10 @@ function tapUnit(uid) {
 function drawBench() {
   const me = R.you(G), selU = sel && sel.type === 'unit' ? sel.uid : null, onBoard = selU != null && me.board.some(u => u.uid === selU);
   let h = '';
-  for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}" data-i="${i}">${u ? token(u, '', u.uid === selU ? 'sel' : '') : ''}</div>`; }
+  for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}" data-i="${i}" ${!u && onBoard ? 'role="button" tabindex="0" aria-label="Move selected creature to reserves"' : ''}>${u ? token(u, '', u.uid === selU ? 'sel' : '') : ''}</div>`; }
   $('bench').innerHTML = h;
+  $('bench').dataset.count = `${me.bench.length}/${R.BENCH}`;
+  $('bench').setAttribute('aria-label', `Reserves, ${me.bench.length} of ${R.BENCH} occupied. Swipe sideways for more reserves.`);
 }
 $('bench').onclick = e => {
   if (busy || !G) return; const tok = e.target.closest('.u'); if (tok) return tapUnit(+tok.dataset.uid);
@@ -515,7 +521,7 @@ function drawShop() {
     const bonus=gains(me.board,cid).find(x=>x.up);
     const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
     return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span>
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${shopPainting(d)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
   }).join('');
@@ -576,7 +582,7 @@ function inspectOffer(index) {
       <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
       ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
       <button class="btn" data-done>Back</button></div>
-    <div class="offer art">${painting(d)}</div><h2>${esc(d.name)}</h2>
+    <div class="offer art">${shopPainting(d)}</div><h2>${esc(d.name)}</h2>
     ${traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
@@ -616,36 +622,65 @@ function drawSel() {
   const box = $('sel'), me = R.you(G);
   if (!sel || sel.type !== 'unit') { box.hidden = true; return; }
   const u = [...me.board, ...me.bench].find(x => x.uid === sel.uid); if (!u) { sel = null; box.hidden = true; return; }
+  const d = byId[u.cid], field = me.board.includes(u);
+  box.hidden = false;
+  box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
+    <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button></div>
+    <p class="selection-hint">${field ? 'Tap a lit tile to move or swap.' : 'Tap a lit tile to place your reserve.'}</p>
+    <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
+    <button type="button" class="btn" data-a="moves" aria-label="Compare placements" aria-haspopup="dialog">Place</button>
+    ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}</div>`;
+  box.dataset.uid = String(u.uid);
+}
+function showUnitDetails(uid) {
+  const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === uid);
+  if (!u) return;
   const d = byId[u.cid], s = inspectUnit(G,u);
   const relics = G.on.mythic ? me.relics : [];
   const field=me.board.includes(u);
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
-  box.hidden = false;
-  box.innerHTML = `<button class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button><h3>${esc(d.name)} ${stars(u.star)}</h3>
+  modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
+    <h2>${esc(d.name)} ${stars(u.star)}</h2>
     <div class="meta">Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
-    ${field?'':'<button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>'}
+    <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
     ${traitTags(d)}
     <div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>
     ${ability(s)}${u.items.map(itemLine).join('')}
-    ${attributes(s,null,me.board.includes(u),box.dataset.uid===String(u.uid) && box.querySelector('details')?.open)}
+    ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
     <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
-    ${me.board.includes(u) ? `<button class="btn" data-a="bench">To the bench</button>` : `<span class="fine" style="margin:0">Tap a blue square to place it.</span>`}
+    ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
     ${galleryLink(d)}
-    ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div>`;
-  if(box.dataset.uid!==String(u.uid))box.scrollTop=0;
-  box.dataset.uid=String(u.uid);
+    ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div></section>`, false);
+  $('box').onclick = e => {
+    if (e.target.closest('[data-done]')) {
+      close(); $('sel').querySelector('[data-a=details]')?.focus({preventScroll:true}); return;
+    }
+    const bond = e.target.closest('[data-bond]');
+    if (bond) return teamSheet(bond.dataset.bond, () => showUnitDetails(uid), 'Back to creature');
+    const b = e.target.closest('[data-a]');
+    if (!b || busy) return;
+    const action = b.dataset.a;
+    close();
+    unitAction(action, uid, b.dataset.id);
+    if (action === 'relic') showUnitDetails(uid);
+  };
+}
+function unitAction(a, uid, relicId) {
+  const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === uid);
+  if (!u || busy) return;
+  if (a === 'details') return showUnitDetails(uid);
+  if (a === 'moves') return fieldChoices(uid);
+  if (a === 'dismiss') sel = null;
+  if (a === 'sell') { const v = R.sellValue(G, u); change(() => R.sell(G, uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
+  if (a === 'bench') { if (!change(() => R.toBench(G, uid))) toast('Your bench is full.'); sel = null; }
+  if (a === 'relic') { change(() => R.equipRelic(G, relicId, uid)); toast(`${L.RELIC_BY[relicId].name} is given.`); }
+  render();
 }
 $('sel').onclick = e => {
-  const bond=e.target.closest('[data-bond]');
-  if(bond && !busy)return teamSheet(bond.dataset.bond);
-  const b = e.target.closest('[data-a]'); if (!b || busy || !sel) return; const a = b.dataset.a;
-  if (a === 'moves') return fieldChoices(sel.uid);
-  if (a === 'dismiss') sel = null;
-  if (a === 'sell') { const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === sel.uid); const v = R.sellValue(G, u); change(() => R.sell(G, sel.uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
-  if (a === 'bench') { if (!change(() => R.toBench(G, sel.uid))) toast('Your bench is full.'); sel = null; }
-  if (a === 'relic') { change(() => R.equipRelic(G, b.dataset.id, sel.uid)); toast(`${L.RELIC_BY[b.dataset.id].name} is given.`); }
-  render();
+  const b = e.target.closest('[data-a]');
+  if (!b || busy || sel?.type !== 'unit') return;
+  unitAction(b.dataset.a, sel.uid, b.dataset.id);
 };
 
 // ------------------------------------------------------------------ synergies, routes
@@ -659,9 +694,9 @@ function drawTraits() {
   }
   $('traits').innerHTML = h || '<span class="fine" style="margin:0">Field creatures to see their synergies.</span>';
 }
-function teamSheet(key=null,returnTo=null) {
+function teamSheet(key=null,returnTo=null,returnLabel='Back to offer') {
   const p=R.you(G);
-  const back='<div class="bond-back">'+(returnTo?'<button class="btn" data-offer>Back to offer</button>':key?'<button class="btn" data-list>All traits</button>':'')+
+  const back='<div class="bond-back">'+(returnTo?'<button class="btn" data-offer>'+esc(returnLabel)+'</button>':key?'<button class="btn" data-list>All traits</button>':'')+
     '<button class="btn pri" data-done>Close</button></div>';
   const list = $('traits').innerHTML;
   modal(back+(key ? bondDetail(key,p.board,p.bench,p.shop,[...R.regionPool(G.region),...R.regionDragons(G.region)]) :
@@ -1107,7 +1142,8 @@ $('game').addEventListener('pointerdown', e => {
   if (locked() || !e.isPrimary || e.button !== 0 || !e.target.closest('#floor,#bench')) return;
   const pos = e.target.id === 'gl3' && pick3d(e.clientX,e.clientY);
   const uid = +(e.target.closest('.u')?.dataset.uid || 0) || (pos && R.you(G).board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
-  if (uid && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY};
+  if (uid && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY,
+    scrollBench: e.pointerType === 'touch' && !!e.target.closest('#bench') && $('bench').scrollWidth > $('bench').clientWidth + 1};
 });
 $('game').addEventListener('dragstart', e => e.preventDefault());
 window.addEventListener('pointermove', e => {
@@ -1118,6 +1154,9 @@ window.addEventListener('pointermove', e => {
   }
   if (!drag.el && Math.hypot(e.clientX-drag.x,e.clientY-drag.y) > 8) {
     if (locked()) { drag = null; return; }
+    // A sideways swipe browses the reserve rail; lift vertically to drag a
+    // creature to the board. Do not capture a native horizontal scroll.
+    if (drag.scrollBench && Math.abs(e.clientX-drag.x) > Math.abs(e.clientY-drag.y) * 1.15) { drag = null; return; }
     sel = {type:'unit',uid:drag.uid}; drawFloor();
     const u = [...R.you(G).board,...R.you(G).bench].find(u => u.uid === drag.uid);
     drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid); document.body.append(drag.el);
@@ -1153,7 +1192,7 @@ document.addEventListener('keydown', e => {
   if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
   if (e.key === 'Escape') { sel = null; inspecting = false; render(); }
-  if (e.key === 'Enter' && e.target.closest('#bench .u')) {e.preventDefault();return e.target.click()}
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#bench .u,#bench .slot.drop')) {e.preventDefault();return e.target.click()}
   if(sel?.type==='unit' && !e.target.closest('button,summary,a')) {
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
     if(dir) {

@@ -1,0 +1,411 @@
+/* Sapphire Night: the play screen's mineral face and silver setting.
+   Keep texture away from labels, and keep the board still when selecting. */
+body.court:has(#game:not([hidden])) {
+  --top:48px;
+  --gap:5px;
+  --ink:#eef0ed;
+  --dim:#b8c8d9;
+  --gold:#bdcddc;
+  --gold2:#e5e9e4;
+  --line:#95aec449;
+  --rim:1px solid #8cacc36e;
+  --pan:linear-gradient(160deg,#15283bf7,#080f1dfc 75%);
+  --bronze:linear-gradient(150deg,#566977,#d7e2e2 24%,#728c9e 41%,#394959 65%,#b9c8d6 84%,#435461);
+}
+
+body.court:has(#game:not([hidden])) .top {
+  border-bottom-color:#a3b4c25c;
+  background:linear-gradient(170deg,#17283bfa,#090f1df7 72%);
+  box-shadow:0 4px 14px #01050c80,inset 0 -1px #07101e;
+}
+body.court:has(#game:not([hidden])) .top .back {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  color:#c6d5df;
+}
+body.court:has(#game:not([hidden])) .top .stats b {
+  color:#eef2f0;
+  font-variant-numeric:tabular-nums;
+}
+body.court:has(#game:not([hidden])) .dusk::after {
+  background:linear-gradient(#061425a6,#091225b3 54%,#030713f2);
+}
+
+/* Existing chisel geometry keeps the hit rectangle intact. The reflected
+   edge, quiet veins and inset rule supply depth without moving the type. */
+body.court:has(#game:not([hidden])) .btn {
+  --face:radial-gradient(ellipse at 18% -65%,#b3d8df70 0 18%,transparent 49%),
+    radial-gradient(ellipse at 92% 145%,#5886b27d 0 18%,transparent 59%),
+    linear-gradient(164deg,#20354eeb,#0d1c30f5 45%,#1a3450ef 78%,#101f32f7);
+  --edge:#a7c7d74d;
+  --shine:#bddde363;
+  --cut:#030812;
+  --text:#edf0e9;
+  --ink-shadow:#03070e;
+  min-height:44px;
+  color:var(--text);
+  font:600 14px/1.15 var(--ui);
+  letter-spacing:0;
+  background:var(--bronze);
+}
+body.court:has(#game:not([hidden])) .btn::before {
+  background-blend-mode:screen,screen,normal,multiply;
+  box-shadow:inset 0 1px 1px var(--shine),inset 0 -3px 2px var(--cut),inset 0 0 14px #01061365;
+}
+body.court:has(#game:not([hidden])) .btn::after {
+  inset:4px 5px;
+  border-color:var(--edge);
+  background:linear-gradient(90deg,transparent,#d2efed6b,transparent) 50% 0/42% 1px no-repeat;
+}
+body.court:has(#game:not([hidden])) .btn:is(.pri,[aria-pressed=true]) {
+  --face:radial-gradient(ellipse at 25% -20%,#bfdae47a,transparent 48%),
+    radial-gradient(ellipse at 78% 130%,#789cdd57,transparent 57%),
+    linear-gradient(166deg,#3d719fed,#224c79f5 50%,#376786ec 80%,#193953);
+  --edge:#b8d9e9a3;
+  --shine:#dfefefa1;
+  --cut:#071224;
+  --text:#fcf5dc;
+  --ink-shadow:#071326;
+  color:var(--text)!important;
+  background:var(--bronze)!important;
+  box-shadow:none;
+}
+body.court:has(#game:not([hidden])) .btn:focus-visible {
+  --edge:#dffff8;
+  outline:0;
+  box-shadow:inset 0 0 0 3px #b6f2ed;
+  filter:brightness(1.16);
+}
+@media(hover:hover) {
+  body.court:has(#game:not([hidden])) .btn:enabled:hover {
+    --edge:#daebebba;
+    filter:brightness(1.15);
+  }
+}
+body.court:has(#game:not([hidden])) .btn:disabled {
+  opacity:.48;
+  filter:saturate(.2);
+}
+
+#game :is(#lobby,#traits,#tray,#council) {
+  border-color:#87a4bb62;
+  background:linear-gradient(155deg,#18293ce8,#091222f2 76%);
+  box-shadow:inset 0 0 0 3px #050b1580,inset 0 1px #c1dae11c;
+}
+#game #floor {
+  border-color:#a5b9c28c;
+  box-shadow:0 6px 20px #02050db3,inset 0 0 0 1px #e0f0f31c;
+}
+#game #bench {
+  background:linear-gradient(175deg,#182739,#09111f 54%,#15283a);
+  border-color:#91a8bc70;
+}
+#game #bench .slot {
+  border-color:#8ca6bb87;
+  background:radial-gradient(ellipse at 48% 25%,#1f3a4e,#08111e 80%);
+  box-shadow:inset 0 2px 5px #000b,0 1px #cce0e344;
+}
+#game #bench .slot:has(.u) {border-color:#c2d6df}
+#game #bench .slot:focus-visible {outline:3px solid #b6f2ed;outline-offset:-2px}
+body.court:has(#game:not([hidden])) #strip .chipx,#game .logbox {border-color:#8ca7bb4d}
+#game #shop .card {
+  background:linear-gradient(160deg,#1b3149,#0a1424 74%);
+  border-radius:3px;
+  box-shadow:inset 0 0 0 1px #b7d1e11c;
+}
+#game #shop .card:not(:disabled):hover,#game #shop .target {
+  border-color:#c2e5e8;
+  box-shadow:0 0 0 2px #a6d4df,inset 0 0 14px #b4dceb24;
+}
+#game #shop .pair {box-shadow:0 0 0 2px #e4d5a5}
+#game #shop .pr {
+  color:#171a21;
+  background:linear-gradient(150deg,#f0e8c4,#c9b988);
+  border:1px solid #fcf0c170;
+  border-radius:2px;
+  text-shadow:none;
+  font-variant-numeric:tabular-nums;
+}
+#game #shop .nm {color:#f3eee2}
+#game #shop .tr {color:#b9d3e8}
+#game #shop .pair .tr {color:#f4ddab}
+#game #shop .art {border-bottom-color:#95b4c44a}
+
+/* The new paintings remain independent from price, rank and live labels.
+   Reset the legacy square-WebP crop only for these deliberate portraits. */
+.shop-painting {
+  position:absolute;
+  inset:0;
+  display:block;
+  overflow:hidden;
+  pointer-events:none;
+}
+#shop .art img.shop-painting-image {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  aspect-ratio:auto;
+  object-fit:cover;
+  object-position:var(--shop-face-x,50%) var(--shop-face-y,25%);
+  transform:scale(var(--shop-zoom,1));
+  transform-origin:var(--shop-face-x,50%) var(--shop-face-y,25%);
+}
+.offer.art:has(.shop-painting) {
+  width:min(100%,450px);
+  height:auto;
+  aspect-ratio:3/2;
+  border:1px solid #8ca7bb66;
+  border-radius:3px;
+}
+.offer.art img.shop-painting-image {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  aspect-ratio:auto;
+  object-fit:contain;
+  transform:none;
+}
+
+/* One stable contextual row: advice or selection, never both. Selection
+   changes do not steal height from the board or obscure the reserve rail. */
+#game .exchange {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(400px,1.35fr);
+  grid-template-rows:52px;
+  gap:8px;
+}
+#game .exchange > :is(#coach,#sel.compact-selection) {
+  grid-column:1;
+  grid-row:1;
+  height:52px;
+  min-height:52px;
+}
+#game .exchange:has(> #sel.compact-selection:not([hidden])) > #coach {display:none}
+#game .exchange > #shopbar {grid-column:2;grid-row:1}
+#game #coach {padding:2px 4px;gap:7px;font-size:13px;line-height:1.25}
+#game #inspect {min-height:44px;padding-inline:10px;font-size:13px}
+#game #sel.compact-selection {
+  position:static;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  width:auto;
+  max-height:none;
+  overflow:hidden;
+  padding:3px 5px;
+  margin:0;
+  border:1px solid #90aec270;
+  border-radius:3px;
+  background:linear-gradient(160deg,#1a3047f7,#0a1526fa);
+  box-shadow:inset 0 1px #d7e6e122;
+}
+#sel.compact-selection .selection-head {display:contents}
+#sel.compact-selection h3 {
+  order:0;
+  flex:1 1 auto;
+  margin:0;
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font:600 14px/1.2 var(--ui);
+  color:#f2ecd9;
+}
+#sel.compact-selection h3 .selection-stars {color:#eed59c;font-size:12px}
+#sel.compact-selection .selection-hint {display:none}
+#sel.compact-selection .selection-actions {
+  order:1;
+  display:flex;
+  align-items:center;
+  gap:4px;
+  flex:none;
+}
+#game #sel.compact-selection .selection-actions .btn {
+  min-width:44px;
+  min-height:44px;
+  padding:4px 8px;
+  font:600 12px/1.15 var(--ui);
+}
+#sel.compact-selection .dismiss {
+  order:2;
+  flex:none;
+  float:none;
+  width:44px;
+  height:44px;
+  color:#c3d5e1;
+}
+.unit-look {font:15px/1.45 var(--ui);color:#e9f2fc}
+.unit-look .row .btn {min-height:44px}
+.unit-look .browse {flex-wrap:wrap}
+.unit-look .browse [data-done] {margin-left:auto}
+
+#council .counsel-more {margin-top:3px;text-align:left}
+#council .counsel-more summary {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:44px;
+  color:#bcd8e9;
+  cursor:pointer;
+  font:600 12px/1.25 var(--ui);
+  text-decoration:underline;
+  text-decoration-color:#9db8c566;
+  text-underline-offset:3px;
+}
+#council .counsel-more summary::after {content:'+';font:16px/1 var(--ui)}
+#council .counsel-more[open] summary::after {content:'−'}
+#council .counsel-more summary::-webkit-details-marker {display:none}
+#council .counsel-more p {margin:2px 0 7px;font-size:13px;line-height:1.35}
+#council .faces button {border-color:#afc9d6;min-width:44px;min-height:44px}
+#council .faces button[aria-pressed=true] {box-shadow:0 0 0 2px #c6e9eb,0 0 12px #85bdcd52}
+#council .faces button:focus-visible {outline:3px solid #dffff8;outline-offset:2px}
+
+@media(max-width:960px) {
+  #game .exchange {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:52px 44px;
+    gap:4px;
+  }
+  #game .exchange > #shopbar {grid-column:1;grid-row:2}
+  #game .exchange:has([data-a=wonders]) {grid-template-rows:52px auto}
+  #game #shopbar .btn {min-height:44px}
+  #game #tools .btn {min-height:44px}
+  #game #bench {
+    display:grid;
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:46px;
+    justify-content:start;
+    align-self:stretch;
+    align-items:center;
+    gap:4px;
+    height:62px;
+    min-height:62px;
+    padding:3px 4px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    touch-action:pan-x;
+    overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;
+    scrollbar-width:thin;
+    scrollbar-color:#8ba9bf #091321;
+    scroll-padding-inline:4px;
+  }
+  #game #bench .slot {
+    width:46px;
+    height:46px;
+    min-width:46px;
+    scroll-snap-align:start;
+    touch-action:pan-x;
+  }
+  #game #bench .u {touch-action:pan-x}
+  #game #bench::-webkit-scrollbar {height:6px}
+  #game #bench::-webkit-scrollbar-thumb {background:#8ba9bf;border-radius:3px}
+  #game #council {
+    grid-template-columns:148px minmax(0,1fr) auto;
+    padding:6px 8px;
+    overflow:visible;
+  }
+  #council .teaching p {font-size:13px;line-height:1.3;margin:3px 0 0}
+  #council .btn {min-height:44px}
+  #council .faces {gap:5px;padding:3px}
+  #game #tray .it {width:44px;height:44px}
+}
+
+@media(max-width:600px) {
+  body.court:has(#game:not([hidden])) {--top:48px;--gap:4px}
+  body.court:has(#game:not([hidden])) .top {
+    gap:4px;
+    padding:calc(2px + env(safe-area-inset-top)) 6px 2px;
+  }
+  body.court:has(#game:not([hidden])) .top :is(.back,.btn) {
+    min-height:44px;
+    padding-inline:7px;
+    font:600 12px/1.2 var(--ui);
+  }
+  body.court:has(#game:not([hidden])) .top .stats {gap:5px;font-size:12px}
+  body.court:has(#game:not([hidden])) .top .stats b {font-size:14px}
+  #strip .chipx {min-height:44px;font-size:12px;padding:3px 5px}
+  #strip .round {font-size:13px}
+  #strip .round:before {content:none}
+  #strip .chipx img {width:28px;height:28px}
+  #game:not(.lesson) .court-stage {
+    grid-template-areas:"floor" "bench" "items" "tools";
+    grid-template-rows:minmax(260px,1fr) auto auto auto;
+    min-height:min-content;
+  }
+  #game.choosing .court-stage {
+    grid-template-areas:"info" "floor" "bench" "items" "tools";
+    grid-template-rows:auto minmax(260px,1fr) auto auto auto;
+    min-height:min-content;
+  }
+  #game.lesson .court-stage {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"floor" "bench" "tools";
+    grid-template-rows:minmax(260px,1fr) auto auto;
+  }
+  #game #tools {gap:4px}
+  #game #tools .btn {min-width:44px;min-height:44px;padding:4px 6px;font-size:12px}
+  #game #council {
+    grid-template:"faces text" auto "button text" auto / 148px minmax(0,1fr);
+    gap:3px 8px;
+    padding:6px;
+  }
+  #council .teaching b {font-size:17px}
+  #council .teaching p {font-size:12px;line-height:1.3}
+  #council .faces {justify-content:space-between;padding:3px 1px}
+  #council .faces button {width:44px;height:44px}
+  #council .btn {width:100%;min-height:44px;font-size:12px}
+  #council .counsel-more {margin-top:0}
+  #council .counsel-more summary {min-height:44px;font-size:12px}
+  #game #shopbar {
+    display:grid;
+    grid-template-columns:48px minmax(50px,1fr) minmax(65px,1.3fr) minmax(44px,.85fr) minmax(64px,1.2fr);
+    gap:4px;
+  }
+  #game #shopbar .gold {gap:3px;min-width:0;padding:2px;color:#f1d89a}
+  #game #shopbar .gold b {font-size:18px}
+  #game #shopbar .gold i {width:15px;height:15px}
+  #game #shopbar .gold i:before {font-size:11px}
+  #game #shopbar .btn {min-height:44px;padding:4px;font:600 12px/1.1 var(--ui)}
+  #game #shopbar .fight {font:700 13px/1.1 var(--ui)}
+  #game #shopbar:has([data-a=wonders]) {grid-template-columns:repeat(5,minmax(0,1fr))}
+  #game #shopbar:has([data-a=wonders]) .fight {grid-column:1/-1}
+  #game #shop {gap:4px}
+  #game #shop .card {min-height:106px;padding-bottom:4px}
+  #game #shop .art {height:clamp(56px,16vw,70px)}
+  #game #shop .nm {padding-inline:2px;font:600 clamp(12px,3.15vw,14px)/1.2 var(--ui)}
+  #game #shop .tr {padding-inline:2px;font:500 12px/1.2 var(--ui);margin-top:3px}
+  #game #shop .pr {min-width:20px;min-height:21px;top:2px;right:2px;padding:2px 3px;font-size:12px}
+  #game .logbox {padding:3px 8px;font:13px/1.3 var(--ui)}
+  #game .logbox summary {min-height:24px;display:flex;align-items:center;font:600 12px/1.2 var(--ui)}
+  #game #sel.compact-selection {padding-inline:4px;gap:4px}
+  #sel.compact-selection h3 {font-size:13px}
+  #game #sel.compact-selection .selection-actions .btn {padding-inline:7px;font-size:12px}
+  #game #coach {font-size:12px}
+}
+
+/* Preserve the recently enlarged synergy rail. It uses a separate row only
+   on taller phones; the full Traits sheet remains available at every size. */
+@media(max-width:600px) and (min-height:740px) {
+  #game:not(.lesson,.choosing):has(#traits .bond) .court-stage {
+    grid-template-areas:"floor" "bonds" "bench" "items" "tools";
+    grid-template-rows:minmax(280px,1fr) auto auto auto auto;
+  }
+}
+@media(max-width:360px) {
+  #sel.compact-selection .selection-actions [data-a=bench] {display:none}
+  #game #tools .btn {padding-inline:4px}
+  #game #council {grid-template-columns:140px minmax(0,1fr);gap:3px 6px}
+  #game #shop .tr {font-size:11px}
+}
+@media(prefers-reduced-motion:reduce) {
+  body.court:has(#game:not([hidden])) .btn {transition:none;translate:none!important}
+  #game #bench {scroll-behavior:auto;scroll-snap-type:none}
+}

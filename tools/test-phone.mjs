@@ -52,7 +52,18 @@ async function exercise(){
       check(!find('.modal.show'),'return failed');
       if(w<=960 && h>=740)check(rect('#traits .bond').height>=44,'hidden strip at '+w);
       check(rect('#bench').bottom<=rect('#tools').top+1 || rect('#bench').right<=rect('#tools').left+1,'overlap at '+w);
+      const beforeSelection=rect('#floor');
       find('#bench .u').click();
+      const afterSelection=rect('#floor');
+      check(beforeSelection.top===afterSelection.top && beforeSelection.height===afterSelection.height,'selection shifted board at '+w);
+      check(rect('#sel').height===52 && !find('#coach').getClientRects().length,'selection did not replace advice at '+w);
+      find('#sel [data-a=details]').click();
+      fits('.unit-look');fits('#box');
+      find('.unit-look [data-bond]').click();
+      find('#box [data-offer]').click();
+      check(!!find('.unit-look'),'creature details return at '+w);
+      find('.unit-look [data-done]').click();
+      if(w<=960)check(rect('#bench .slot').width>=44 && rect('#bench .slot').height>=44,'small reserve target at '+w);
       find('[data-a=moves]').click();
       fits('.moves');fits('#box');
       check(find('[data-move]:enabled'),'no placement choices');
