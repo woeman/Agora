@@ -274,6 +274,7 @@
     {
       "branch": "chatgpt/pazuzu-evolution-2026-12-15",
       "requestedBy": "Will",
+      "pullRequest": 164,
       "reason": "Will requested three distinct ranks for Pazuzu in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
       "files": [
         "bestiary/js/board.js",
