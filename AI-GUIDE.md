@@ -79,7 +79,7 @@ then asked on 2026-12-15 to resolve the Drop-ins rejection and prepare the chang
 entry for `chatgpt/mobile-sapphire-2026-12-14` covers that implementation and the policy, guide and regression
 tests needed to resolve this check. Final approval to merge and publish remains a separate step.
 
-**Sapphire Night arena — 2026-12-15.** Will requested construction of one living, three-dimensional
+**PR #160 — Sapphire Night arena, 2026-12-15.** Will requested construction of one living, three-dimensional
 fantasy arena. The entry for `chatgpt/sapphire-arena-2026-12-15` covers that environment, its material,
 game integration, explorable preview, documentation and verification. It does not authorize unrelated
 changes or additional arenas. The completed pull request is prepared for review before publication.
