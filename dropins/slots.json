@@ -270,6 +270,19 @@
         "tools/test-sapphire-arena.mjs"
       ],
       "pullRequest": 160
+    },
+    {
+      "branch": "chatgpt/girtablilu-solar-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Fit the revised Girtablilu tail and three armour colours to the battlefield. Add lighting limited to these models, the matching visual scale and contact positions, and the three-star solar effect for review.",
+      "files": [
+        "bestiary/ranks/girtablilu-2.glb",
+        "bestiary/ranks/girtablilu-3.glb",
+        "bestiary/js/board.js",
+        "bestiary/js/sun-gate.js",
+        "bestiary/js/sun-metal.js",
+        "dropins/slots.json"
+      ]
     }
   ]
 }
