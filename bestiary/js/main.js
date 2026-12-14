@@ -237,7 +237,7 @@ function panBuild() {
   const kinds = d => (d.kinds || []).map(k => KINDS[k] ? `<i style="--k:${KINDS[k].col}">${esc(KINDS[k].name)}</i>` : '').join('');
   $('#pcards .fbody').innerHTML = panUnits().map(u => { const d = byId[u.cid];
     return `<article class="pc ${u.side === 'A' ? 'you' : 'them'}" data-uid="${u.uid}">
-      <div class="pch"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : painting(d, 'art/')}</span>
+      <div class="pch"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : painting(d, 'art/', u.star)}</span>
         <div><h4>${sbName(u)} <small>${d.philo ? 'Philosopher' : d.cost + '◉'} · ${u.side === 'A' ? 'your side' : 'their side'}</small></h4><div class="kn">${kinds(d)}</div>
         <div class="bar hp"><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div></div>
       <p><b>Special · ${esc(d.ab.name)}</b> ${esc(abText(d))} <small>Casts at ${u.maxMana} power.</small></p>
@@ -606,7 +606,7 @@ function dragonLore(d) {
 function folio(cid, u) {
   const d = byId[cid], star = u ? u.star : 1, items = u ? u.items || [] : [], st = liveStats(cid, star, items), mstate = board.hasModel(cid);
   const by = k => [1, 2, 3].map(n => statsOf(cid, n)[k]).join(' / ');
-  $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]};--rc:${REALMS[d.realm].col}">${painting(d, 'art/')}</div>
+  $('#fBody').innerHTML = `<div class="fart" style="--a:${d.look[0]};--b:${d.look[1]};--rc:${REALMS[d.realm].col}">${painting(d, 'art/', star)}</div>
     <div class="ftxt"><h2>${esc(d.name)}</h2>
     <p class="tr">${chips(d)} <span class="cost c${Math.min(5, d.cost)}">${d.cost}</span></p>
     ${d.dragon ? dragonLore(d) : `<p class="myth">${esc(d.myth)}</p>`}

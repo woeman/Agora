@@ -173,7 +173,17 @@ async function exercise(){
     q('#gBonds summary').click();
     q('#gBonds [data-peer]').click();
     check(q('#gName').textContent!=='Lamassu','peer navigation');
-    result.textContent='PASS '+log.join(' ')+' and gallery comparisons';
+    log.push('gallery comparisons');
+    localStorage.removeItem('agora-court-rigs-v1');
+    const fresh=new Promise(resolve=>frame.onload=resolve);
+    frame.src='/bestiary/modes/agora.html?mode=classic&region=mideast&seed=14&flat=1&tut=0';
+    await fresh;
+    const classic=s=>frame.contentDocument.querySelector(s);
+    check(classic('#bench img.rank-face')?.src.includes('girtablilu-1-'),'Classic starter');
+    for(const rank of [1,2])classic('#shop [data-rank="'+rank+'"]').closest('button').click();
+    check(classic('#bench img.rank-face')?.src.includes('girtablilu-2-'),'Classic upgraded reserve');
+    log.push('Classic rank art');
+    result.textContent='PASS '+log.join(' ');
   }catch(err){result.textContent='FAIL '+log.join(' ')+' '+err.message+' '+err.stack}
 }
 // Exercise both entry paths with the page's real markup, app modules and
@@ -228,6 +238,60 @@ async function trial(){
     finish('PASS WebGL planning and combat, three ranks, '+board.R.info.render.triangles+' triangles');
   }catch(e){finish('FAIL '+e.message+' '+e.stack)}
 }
+// Drive the real Quick Play page from an isolated origin. The chosen game
+// naturally offers a one-star starter plus two matching one-gold recruits.
+async function quickPlay(){
+  const done=msg=>fetch('/trial-result',{method:'POST',body:msg});
+  const frame=document.querySelector('iframe');
+  const one=s=>frame.contentDocument.querySelector(s);
+  const win=()=>frame.contentWindow;
+  const check=(v,msg)=>{if(!v)throw Error(msg)};
+  async function visit(src){
+    const load=new Promise(resolve=>frame.onload=resolve);
+    frame.src=src;
+    await load;
+  }
+  async function waitFor(test,what){
+    for(let i=0;i<280;i++){
+      if(test())return;
+      await new Promise(r=>setTimeout(r,50));
+    }
+    throw Error('Missing '+what);
+  }
+  try{
+    localStorage.removeItem('agora-court-rigs-v1');
+    localStorage.removeItem('agora-modes-flat');
+    localStorage.removeItem('agora-calm');
+    localStorage.setItem('agora-quality','low');
+    localStorage.setItem('agora-bestiary-music-v1','off');
+    await visit('/bestiary/modes/agora.html?mode=prototype&seed=50&tut=0');
+    check(one('#bench img.rank-face')?.src.includes('girtablilu-1-'),'starter');
+    one('[data-invite]').click();
+    one('[data-fill]').click();
+    const player=()=>Array.from(win().__b3?.figs.values()||[]).find(f=>f.cid==='girtablilu' && f.side==='A');
+    await waitFor(()=>player()?.gateTips?.gateTip && player().star===1,'starter rig');
+    const offer=n=>one('#shop [data-rank="'+n+'"]')?.closest('button');
+    check(offer(1),'one-star offer');offer(1).click();
+    check(offer(2),'promotion preview');offer(2).click();
+    await waitFor(()=>player()?.modelKey==='ranks/girtablilu-2' && player().gateTips?.gateTip,'two-star upgrade');
+    one('[data-a=fight]').click();
+    await waitFor(()=>player()?.inBattle && player().star===2 && player().acts?.cast,'promoted fighter');
+    await visit('/bestiary/gallery.html?star=3#girtablilu');
+    const ready=n=>!one('#clips').disabled && one('#stars [aria-pressed=true]')?.value===String(n);
+    await waitFor(()=>ready(3),'three-star gallery');
+    check(one('#gMeta').textContent.includes('Eater of the Sun'),'three-star caption');
+    const take=one('#take');
+    take.value=take.querySelector('[data-clip=cast]').value;
+    take.dispatchEvent(new (win().Event)('change'));
+    one('#play').click();
+    one('#stars button[value="1"]').click();
+    one('#stars button[value="2"]').click();
+    await waitFor(()=>ready(2),'rapid rank change');
+    check(take.selectedOptions[0].dataset.clip==='cast' && one('#play').textContent==='Play','lost paused stinger pose');
+    check(win().performance.getEntriesByType('resource').some(e=>e.name.endsWith('ranks/girtablilu-2.glb')),'rank-specific GLB');
+    done('PASS Quick Play starter, two recruits, promoted rig in combat, Gallery rank changes');
+  }catch(e){done('FAIL '+e.message+' '+e.stack)}
+}
 const types={'.glb':'model/gltf-binary','.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};
 let receiveTrial;
 const server=createServer(async(req,res)=>{
@@ -245,6 +309,10 @@ const server=createServer(async(req,res)=>{
       res.setHeader('Content-Type','text/html; charset=utf-8');
       return res.end(html.replace('<script type="module" src="js/main.js"></script>',
         '<script type="module">('+trial.toString()+')()</script>'));
+    }
+    if(path==='/quick-check'){
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end('<!doctype html><iframe width="960" height="640"></iframe><script>('+quickPlay.toString()+')()</script>');
     }
     if(path==='/'){
       res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -265,8 +333,10 @@ try{
   const result=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
   console.log('Court layout:',result);
   assert.match(result||'',/^PASS /);
-  for(const stills of [true,false]){
-    const url='http://127.0.0.1:'+server.address().port+'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
+  for(const mode of ['stills','trial','quick']){
+    const stills=mode==='stills';
+    const path=mode==='quick'?'/quick-check':'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
+    const url='http://127.0.0.1:'+server.address().port+path;
     // Unlike layout checks, actual image decoding and the GPU process run
     // on real time. Wait for the page to finish before closing its browser.
     const result=new Promise(resolve=>{receiveTrial=resolve});

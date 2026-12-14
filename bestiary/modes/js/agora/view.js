@@ -25,6 +25,7 @@ import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const Q = new URLSearchParams(location.search);
+import {rankForm,promotionStar} from '../../../js/rank-forms.js';
 import {portrait, painting} from '../portraits.js';
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus'.split(' '));
 const ITEM_ART = a => '../../art/items/' + a + '.jpg';
@@ -74,14 +75,14 @@ let CS = sizeFloor();
 addEventListener('resize', () => { CS = sizeFloor(); if (G && !busy) drawFloor(); });
 
 // ------------------------------------------------------------------ creature pictures
-function disc(cid, side) {
+function disc(cid, star) {
   const d = byId[cid], [a, b] = d.look || ['#555', '#999'];
-  return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${portrait(d)}</div>`;
+  return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${portrait(d, undefined, star)}</div>`;
 }
 function token(u, side, extra = '') {
   const items = (u.items || []).map(it => `<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
   const relic = G && G.on.mythic && R.you(G).relics.find(r => r.uid === u.uid);
-  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}</div>`;
+  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}</div>`;
 }
 const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""></span>` : `<span class="pic">${esc(fallback)}</span>`;
 const counselPic = c => pic(HEADS.has(c.id) ? '../../art/h/' + c.id + '.webp' : null, initials(c.name));
@@ -513,9 +514,10 @@ function drawShop() {
     if (!cid) return `<div class="card empty"></div>`;
     const d = byId[cid], p = R.priceOf(G, cid), base = d.cost, n = owned.filter(u => u.cid === cid && u.star === 1).length;
     const bonus=gains(me.board,cid).find(x=>x.up);
-    const tr = n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
+    const rank = promotionStar(owned,cid);
+    const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
     return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d)}</span>
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d,undefined,rank)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
   }).join('');
@@ -568,6 +570,7 @@ function inspectOffer(index) {
   if (!d) return;
   const price = R.priceOf(G,cid), stats = inspectUnit(G,{cid,star:1,items:[]});
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
+  const rank=promotionStar([...me.bench,...me.board],cid);
   const blocked=me.bench.length>=R.BENCH && copies<2;
   const siblings=available.length>1;
   const step=dir=>inspectOffer(available[(available.indexOf(index)+dir+available.length)%available.length]);
@@ -576,12 +579,12 @@ function inspectOffer(index) {
       <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
       ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
       <button class="btn" data-done>Back</button></div>
-    <div class="offer art">${painting(d)}</div><h2>${esc(d.name)}</h2>
+    <div class="offer art">${painting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>
     ${traitTags(d)}
-    <p class="cost-line">${spending(G,price)} · ${copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
+    <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+rankForm(cid,rank).title+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
     <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
-    ${ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d)}</section>`,false);
+    ${ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d,rank)}</section>`,false);
   $('box').onclick = e => {
     if(e.target.closest('[data-prev]'))return step(-1);
     if(e.target.closest('[data-next]'))return step(1);
@@ -593,8 +596,9 @@ function inspectOffer(index) {
 }
 
 // ------------------------------------------------------------------ what is selected
-function galleryLink(d) {
-  return RIGGED.has(d.id)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html#'+d.id+'">View in 3D ↗</a>':'';
+function galleryLink(d,star=1) {
+  const query=rankForm(d.id,star) && star>1 ? '?star='+star : '';
+  return RIGGED.has(d.id)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html'+query+'#'+d.id+'">View in 3D ↗</a>':'';
 }
 function traitTags(d) {
   return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>
@@ -616,13 +620,13 @@ function drawSel() {
   const box = $('sel'), me = R.you(G);
   if (!sel || sel.type !== 'unit') { box.hidden = true; return; }
   const u = [...me.board, ...me.bench].find(x => x.uid === sel.uid); if (!u) { sel = null; box.hidden = true; return; }
-  const d = byId[u.cid], s = inspectUnit(G,u);
+  const d = byId[u.cid], s = inspectUnit(G,u), form=rankForm(u.cid,u.star);
   const relics = G.on.mythic ? me.relics : [];
   const field=me.board.includes(u);
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   box.hidden = false;
   box.innerHTML = `<button class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button><h3>${esc(d.name)} ${stars(u.star)}</h3>
-    <div class="meta">Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
+    <div class="meta">${form ? form.title+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     ${field?'':'<button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>'}
     ${traitTags(d)}
     <div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>
@@ -631,7 +635,7 @@ function drawSel() {
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
     <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
     ${me.board.includes(u) ? `<button class="btn" data-a="bench">To the bench</button>` : `<span class="fine" style="margin:0">Tap a blue square to place it.</span>`}
-    ${galleryLink(d)}
+    ${galleryLink(d,u.star)}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div>`;
   if(box.dataset.uid!==String(u.uid))box.scrollTop=0;
   box.dataset.uid=String(u.uid);
@@ -697,7 +701,7 @@ function next(forceChoice = false) {
     case 'counsel': h += `<p>Choose a philosopher to watch from the terrace. Their advice helps the whole team. Match their teaching for a stronger effect.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
     case 'relic': h += `<p>A relic of the myths. It stays with one creature, and you can move it between fights.</p><div class="choices">${q.options.map(id => { const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt)); }).join('')}</div>`; break;
     case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} times in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
-    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
+    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d,undefined,rank)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
   }
@@ -1120,7 +1124,7 @@ window.addEventListener('pointermove', e => {
     if (locked()) { drag = null; return; }
     sel = {type:'unit',uid:drag.uid}; drawFloor();
     const u = [...R.you(G).board,...R.you(G).bench].find(u => u.uid === drag.uid);
-    drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid); document.body.append(drag.el);
+    drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid,u.star); document.body.append(drag.el);
     $('game').setPointerCapture(e.pointerId);
   }
   if (drag.el) previewTile(tileAt(document.elementFromPoint(e.clientX,e.clientY),e.clientX,e.clientY));
@@ -1172,7 +1176,8 @@ document.addEventListener('keydown', e => {
 // ------------------------------------------------------------------ start
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();
-else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true});
+else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,
+  seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 else if (qm === 'quick' || qm === 'practice') begin({layers: [], region: 'mideast', quick: qm === 'quick', relaxed: qm === 'practice'});
 else if (qm === 'resume') {
   const resume = saved();

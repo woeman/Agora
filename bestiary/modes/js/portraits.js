@@ -1,7 +1,11 @@
+import {rankForm} from '../../js/rank-forms.js';
+
 // The same portrait source across the draft, roster, Oracle and Quests.
 const ART = new Set('airavata ammit anzu apep bahamut banshee bennu djinn draugr fafnir falak fenrir garuda ghoul girtablilu huma humbaba ifrit jackal jormungandr karkadann kinnara kraken kusarikku lamassu makara manticore marid mummy mushussu naga nasnas pazuzu peri rakshasa roc scarab shahmaran simurgh sleipnir sobek sphinx tiamat vetala vritra whitediv yali zahhak'.split(' '));
 const atlas = ['cyclops','minotaur','medusa','centaur','firebird','cerberus','griffin','koschei','anansi'];
-export function portrait(d, base = '../art/') {
+export function portrait(d, base = '../art/', star = 1) {
+  const form=rankForm(d.id,star);
+  if(form) return `<img class="rank-face" src="${form.image}" style="--x:${form.x}%;--y:${form.y}%" alt="" loading="lazy">`;
   if (ART.has(d.id)) return '<img src="' + base + d.id + '.webp" alt="" loading="lazy">';
   const i = atlas.indexOf(d.id);
   if (i >= 0) return '<span aria-hidden="true" class="keeper" style="--x:' + i%3*50 + '%;--y:' + Math.floor(i/3)*50 + '%"></span>';
@@ -26,7 +30,9 @@ const focus = {
   garuda:[48,28], kraken:[55,43], apep:[42,30], jormungandr:[37,25],
   fafnir:[47,41], tiamat:[46,34], zahhak:[52,28], falak:[39,34], karkadann:[43,52],
 };
-export function painting(d, base = '../art/') {
+export function painting(d, base = '../art/', star = 1) {
+  const form=rankForm(d.id,star);
+  if(form) return `<span class="painting" aria-hidden="true" data-rank="${form.star}" style="--face-x:${form.x}%;--face-y:${form.y}%"><i style="background-image:url('${form.image}');background-size:cover"></i></span>`;
   const i = PAINTINGS.indexOf(d.id);
   if (i < 0) return portrait(d, base);
   const [x,y] = focus[d.id] || [50,35];
