@@ -1,0 +1,39 @@
+.gate-study {
+  height:100%; overflow:auto; padding:clamp(16px,3vh,38px) 4vw;
+  display:flex; flex-direction:column; align-items:center; gap:1rem;
+  background:radial-gradient(ellipse at 50% 36%,#202638,#0d111c 64%,#070912);
+  text-align:center; color:#f4e0ba;
+}
+.gate-study header {margin-top:auto}
+.gate-study header p {font:600 11px Cinzel,serif; letter-spacing:.22em; margin:0; color:var(--gold)}
+.gate-study h1 {font:500 clamp(36px,5vw,68px)/1.2 Cinzel,serif; margin:.12em 0 0}
+.gate-study section {
+  width:min(100%,1160px,165vh); display:grid; grid-template-columns:repeat(3,1fr);
+  border-block:1px solid var(--line); padding-block:1em;
+}
+.gate-study figure {margin:0}
+.gate-study figure + figure {border-left:1px solid var(--line)}
+.gate-study img {width:96%; height:auto; display:block; margin:auto; filter:drop-shadow(0 8px 9px #0008)}
+.gate-study figcaption {font-size:clamp(20px,2vw,30px); line-height:1.14; font-weight:600}
+.gate-study figcaption span {display:block; color:#d09563; font:16px Georgia,serif; letter-spacing:.12em}
+.gate-study figure:nth-child(2) span {color:#cfdef4}
+.gate-study figure:last-child span {color:#f8c45b}
+.gate-study footer {margin-bottom:auto}
+.gate-study footer p {font:15px/1.5 Georgia,serif; max-width:56ch; margin:1rem auto; color:#dbd6d1}
+.gate-study footer nav {display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+.gate-study a,.gate-study button {
+  min-height:44px; padding:.7rem 1.1rem; border:1px solid #a18048; border-radius:4px;
+  background:linear-gradient(#38313a,#161624); box-shadow:inset 0 0 0 3px #110e18;
+  color:var(--gold2); text-decoration:none; font:600 13px Cinzel,Georgia,serif;
+}
+.gate-study a:hover,.gate-study button:hover {border-color:var(--gold2); color:white}
+.gate-study :focus-visible {outline:2px solid white; outline-offset:3px}
+@media(max-width:620px) {
+  .gate-study {gap:12px}
+  .gate-study section {grid-template-columns:1fr; padding:0}
+  .gate-study figure {display:flex; align-items:center; text-align:left; gap:6vw}
+  .gate-study figure + figure {border:0; border-top:1px solid var(--line)}
+  .gate-study img {width:min(38vw,17vh); margin:0 0 0 3vw}
+  .gate-study figcaption {font-size:clamp(18px,5.7vw,24px)}
+  .gate-study footer p {font-size:14px}
+}
