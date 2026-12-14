@@ -288,6 +288,7 @@
     {
       "branch": "chatgpt/peri-evolution-2026-12-15",
       "requestedBy": "Will",
+      "pullRequest": 167,
       "reason": "Will requested three distinct ranks for Peri in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
       "files": [
         "bestiary/js/board.js",
