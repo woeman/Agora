@@ -174,6 +174,53 @@ async function exercise(){
     q('#gBonds [data-peer]').click();
     check(q('#gName').textContent!=='Lamassu','peer navigation');
     log.push('gallery comparisons');
+    check(q('#gChronicles').offsetHeight>=44,'chronicles entry unavailable');
+    q('#gList [data-id=pazuzu]').click();
+    q('#stars button[value="2"]').click();
+    check(!q('#gTale').hidden && q('#gTale').href.endsWith('#pazuzu/2'),'rank-aware story link');
+    const textReady=new Promise(resolve=>frame.onload=resolve);
+    frame.src=q('#gTale').href;
+    await textReady;
+    const book=frame.contentDocument, page=s=>book.querySelector(s);
+    await book.fonts.ready;
+    check(page('#plate-name').textContent==='The Sirocco','wrong linked painting');
+    check(page('#model').href.endsWith('star=2#pazuzu'),'3D return link');
+    const names=['girtablilu','pazuzu','humbaba'];
+    for (const [i,name] of names.entries()) {
+      // Synchronous render, also used on back/forward and the next-story link.
+      frame.contentWindow.history.replaceState(null,'','#'+name);
+      frame.contentWindow.dispatchEvent(new Event('hashchange'));
+      check(page('#champion').textContent.toLowerCase()===name,'wrong chronicle '+name);
+      check(book.querySelectorAll('#story p').length===5 && page('#relic').textContent.length>100,'incomplete tale');
+      for(const [w,h] of [[320,568],[390,844],[768,1024],[844,390],[960,640],[1280,800],[1440,900]]) {
+        frame.width=w;frame.height=h;void frame.offsetWidth;
+        check(book.documentElement.scrollWidth<=w+1,'chronicle overflow '+name+' '+w);
+        for(const selector of ['#champion','#canvas','.actions','#volumes','#read','#story']){
+          const item=page(selector).getBoundingClientRect();
+          check(item.width>0 && item.left>=-1 && item.right<=w+1,'story bounds '+selector+' '+w);
+        }
+        check(page('#read').offsetHeight>=44,'small read button');
+      }
+      for (const n of [1,2,3]) {
+        page('figure button[value="'+n+'"]').click();
+        check(page('#plate').src.endsWith(name+'-'+n+'.webp') && page('#caption').textContent.length>68,'missing artwork '+name+' '+n);
+      }
+      page('#canvas').click();
+      check(page('#lightbox').open && page('#enlarged').src===page('#plate').src,'painting modal');
+      page('#forward').click();
+      check(page('#enlarged').src.endsWith(name+'-1.webp'),'next artwork');
+      page('#lightbox .close').click();
+      page('[data-origins]').click();
+      check(page('#history').open && book.querySelectorAll('#citations li').length===[2,3,3][i],'origins');
+      page('#history .close').click();
+    }
+    page('#read').click();
+    check(page('#reader').getBoundingClientRect().top<2,'read link');
+    page('#paper').click(); page('#larger').click();
+    check(page('#reader').classList.contains('light') && page('#story').textContent.includes('The hum continues.'),'reader');
+    page('#return').click();
+    localStorage.removeItem('agora-reading-v1');
+    log.push('chronicles, nine ranks and origins');
     localStorage.removeItem('agora-court-rigs-v1');
     const fresh=new Promise(resolve=>frame.onload=resolve);
     frame.src='/bestiary/modes/agora.html?mode=classic&region=mideast&seed=14&flat=1&tut=0';

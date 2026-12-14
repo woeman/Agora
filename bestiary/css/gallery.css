@@ -104,3 +104,21 @@ body:has(#comparison[open]){overflow:hidden}
 @media(max-height:520px){
   .compare-menu{position:static}
 }
+
+/* The illustrated edition stays reachable even without WebGL. */
+#gChronicles{display:flex;flex:none;align-items:center;justify-content:center;gap:12px;
+  min-height:46px;background:radial-gradient(ellipse at 50% 110%,#58382273,transparent 64%),#101319;
+  color:#edca88;text-decoration:none;border-bottom:1px solid #b79152a6}
+#gChronicles:before,#gChronicles:after{content:"";width:clamp(0px,11vw,160px);height:1px;background:linear-gradient(90deg,transparent,#b08c56)}
+#gChronicles:after{transform:rotate(180deg)}
+#gChronicles b{font:600 16px Cinzel,Georgia,serif;letter-spacing:.1em}
+#gChronicles span{font:italic 500 19px 'Cormorant Garamond',Georgia,serif;color:#eadfc9}
+#gChronicles i{font:26px Georgia,serif}
+#gChronicles:hover,#gTale:hover{color:#fff3cc;background-color:#271c13}
+#gTale{display:flex;align-items:center;min-height:44px;font:italic 500 20px/1.2 'Cormorant Garamond',Georgia,serif;padding:7px 0;text-decoration:none;border-block:1px solid #d1a56150;margin-top:6px}
+@media(max-width:550px){
+  #gChronicles{gap:9px}
+  #gChronicles:before,#gChronicles:after{display:none}
+  #gChronicles b{font-size:14px}
+  #gChronicles span{font-size:17px}
+}
