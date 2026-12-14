@@ -238,7 +238,7 @@ async function exercise(){
     await fresh;
     const classic=s=>frame.contentDocument.querySelector(s);
     check(classic('#bench img.rank-face')?.src.includes('girtablilu-1-'),'Classic starter');
-    for(const rank of [1,2])classic('#shop [data-rank="'+rank+'"]').closest('button').click();
+    for(const rank of [1,2])classic('#shop button[title^="Girtablilu ·"] [data-rank="'+rank+'"]').closest('button').click();
     check(classic('#bench img.rank-face')?.src.includes('girtablilu-2-'),'Classic upgraded reserve');
     log.push('Classic rank art');
     result.textContent='PASS '+log.join(' ');
@@ -328,7 +328,7 @@ async function quickPlay(){
     one('[data-fill]').click();
     const player=()=>Array.from(win().__b3?.figs.values()||[]).find(f=>f.cid==='girtablilu' && f.side==='A');
     await waitFor(()=>player()?.gateTips?.gateTip && player().star===1,'starter rig');
-    const offer=n=>one('#shop [data-rank="'+n+'"]')?.closest('button');
+    const offer=n=>one('#shop button[title^="Girtablilu ·"] [data-rank="'+n+'"]')?.closest('button');
     check(offer(1),'one-star offer');offer(1).click();
     check(offer(2),'promotion preview');offer(2).click();
     await waitFor(()=>player()?.modelKey==='ranks/girtablilu-2' && player().gateTips?.gateTip,'two-star upgrade');

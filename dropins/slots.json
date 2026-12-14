@@ -264,7 +264,8 @@
         "bestiary/ranks/lamassu-2-painting.webp",
         "bestiary/ranks/lamassu-3.glb",
         "bestiary/ranks/lamassu-3-painting.webp",
-        "dropins/slots.json"
+        "dropins/slots.json",
+        "tools/test-phone.mjs"
       ]
     },
     {
