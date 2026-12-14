@@ -11,7 +11,7 @@
     body{font:16px Georgia,serif;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
     canvas:focus-visible{outline:2px solid #d4e7ff;outline-offset:-3px}
     #scene{position:fixed;inset:0}#overlays{position:absolute;inset:0;pointer-events:none}
-    #scene[data-view=tactical]{top:110px;bottom:122px}
+    #scene[data-view=tactical]{top:110px;bottom:171px}
     .mast{position:fixed;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;padding:24px max(22px,env(safe-area-inset-right)) 40px max(22px,env(safe-area-inset-left));background:linear-gradient(#061020d9,transparent);pointer-events:none;z-index:2}
     h1{font:500 clamp(24px,4vw,43px)/1.1 Cinzel,Georgia,serif;letter-spacing:.06em;margin:0;text-shadow:0 2px 12px #020913}
     .eyebrow{font:11px system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#a6bbd2;margin:0 0 9px}
@@ -22,24 +22,28 @@
     button[aria-pressed=true]{background:linear-gradient(#506781e8,#203956f2);border-color:#d3deea;color:#fff7e8}
     :is(a,button):focus-visible{outline:2px solid #e0eeff;outline-offset:3px}
     .foot{position:fixed;inset:auto 0 0;padding:35px 18px max(19px,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,#061020e6);z-index:2;pointer-events:none}
-    .controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:auto}
+    .controls{display:flex;justify-content:center;gap:8px;flex-wrap:nowrap;pointer-events:auto}
+    .controls button{min-width:44px}button:disabled{opacity:.5;cursor:default}
+    .motion-row{margin-top:7px;pointer-events:auto}.motion-row button{font-size:11px;padding:8px 16px}
     .help{font:12px/1.5 system-ui,sans-serif;letter-spacing:.02em;color:#c2cfdd;margin:12px 0 0;text-shadow:0 1px 6px #001}
     #loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:18px 24px;text-align:center;max-width:80vw;background:#0c192de8;border:1px solid #9badc166;font:15px/1.6 Georgia,serif;z-index:3}
     #loading[hidden]{display:none}#loading a{text-decoration:underline}
-    @media(max-width:600px){.mast{padding-top:max(18px,env(safe-area-inset-top));gap:14px}.eyebrow{font-size:9px}.link{font-size:11px;padding:12px}h1{font-size:25px;letter-spacing:.02em}.foot{padding-inline:10px}.controls{gap:6px}button{padding:10px 13px;font-size:12px}.help{font-size:11px}#scene[data-view=tactical]{top:94px;bottom:116px}}
-    @media(max-height:480px){.mast{padding-top:12px}h1{font-size:24px}.eyebrow{margin-bottom:4px}.foot{padding-top:15px;padding-bottom:10px}.help{margin-top:6px}#scene[data-view=tactical]{top:76px;bottom:82px}}
+    @media(max-width:600px){.mast{padding-top:max(18px,env(safe-area-inset-top));gap:14px}.eyebrow{font-size:9px}.link{font-size:11px;padding:12px}h1{font-size:25px;letter-spacing:.02em}.foot{padding-inline:10px}.controls{gap:6px}.controls button{padding:10px 8px;font-size:11px}.help{font-size:11px}#scene[data-view=tactical]{top:94px;bottom:167px}}
+    @media(max-height:480px){.mast{padding-top:12px}h1{font-size:24px}.eyebrow{margin-bottom:4px}.foot{padding-top:15px;padding-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:4px 8px}.controls{justify-content:end}.motion-row{margin:0}.help{margin-top:2px;grid-column:1/-1}#scene[data-view=tactical]{top:76px;bottom:82px}}
   </style>
+  <link rel="stylesheet" href="modes/css/sapphire-regalia.css">
   <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
 </head>
-<body>
+<body class="sapphire-showcase">
   <div id="scene"><canvas id="court" tabindex="0" aria-label="Sapphire Night three-dimensional arena. Drag to look around; use arrow keys to orbit and plus or minus to zoom."></canvas><div id="overlays"></div></div>
-  <header class="mast"><div><p class="eyebrow">Agora · A living court</p><h1>Sapphire Night</h1></div><a class="link" href="modes/agora.html?arena=sapphire-night">Play Agora</a></header>
+  <header class="mast"><div><p class="eyebrow">Agora · A living court</p><h1>Sapphire Night</h1></div><a class="link btn" href="modes/agora.html?arena=sapphire-night">Play Agora</a></header>
   <div id="loading" role="status">Opening the moonlit court…</div>
   <footer class="foot"><div class="controls" role="group" aria-label="Arena views">
-    <button id="explore" type="button" aria-pressed="true">Explore</button>
-    <button id="tactical" type="button" aria-pressed="false">Board view</button>
-    <button id="motion" type="button">Pause motion</button>
-  </div><p class="help" id="hint">Drag to look around · pinch or scroll to move closer</p></footer>
+    <button class="btn" id="view" type="button">View: Court</button>
+    <button class="btn" id="orbit" type="button" aria-pressed="false">Rotate</button>
+    <button class="btn" id="reset" type="button">Reset</button>
+    <button class="btn" id="tactical" type="button" aria-pressed="false">Board</button>
+  </div><div class="motion-row"><button class="btn" id="motion" type="button">Pause atmosphere</button></div><p class="help" id="hint" role="status">Grand court · drag to look, pinch or scroll to zoom</p></footer>
   <script type="module" src="js/sapphire-preview.js"></script>
 </body>
 </html>
