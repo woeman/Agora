@@ -222,6 +222,7 @@
     {
       "branch": "chatgpt/karkadann-evolution-2026-12-15",
       "requestedBy": "Will",
+      "pullRequest": 166,
       "reason": "Will requested three distinct ranks for Karkadann in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
       "files": [
         "bestiary/js/board.js",
