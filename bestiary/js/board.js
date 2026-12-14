@@ -31,7 +31,7 @@ import {buildArena, arenaTexture} from './arena.js';
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {girtablilu: .95, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';

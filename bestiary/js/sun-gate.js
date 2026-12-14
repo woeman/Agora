@@ -7,12 +7,12 @@ const tips = [['gateJaw0'], ['gateJaw1'], ['gateJaw0', 'gateJaw1'], ['gateJaw1']
 const smooth = x => T.MathUtils.smoothstep(x, 0, 1);
 const V = T.Vector3;
 
-// Horizontal reach and yaw of the contact socket in each fitted model.
+// Horizontal reach, yaw and height of the contact socket in each fitted model.
 // For the double clamp the centre between the two tips is the aim point.
 const reach = [
-  [[.700,.185], [.734,.401], [.674,.297], [.724,.379], [.570,.174]],
-  [[.665,.205], [.699,.396], [.640,.304], [.682,.356], [.530,.169]],
-  [[.637,.223], [.671,.389], [.613,.309], [.648,.332], [.500,.162]]
+  [[.680,.194,.294], [.709,.371,.312], [.659,.284,.294], [.700,.349,.335], [.587,.157,.471]],
+  [[.646,.213,.306], [.674,.366,.321], [.625,.291,.302], [.659,.327,.346], [.546,.153,.449]],
+  [[.618,.230,.315], [.647,.360,.329], [.598,.297,.309], [.627,.304,.353], [.515,.146,.429]]
 ];
 
 // Sample the opponent once late in the wind-up. The same broad chest, narrow waist or
@@ -83,7 +83,8 @@ export function gateFrame(f) {
   }
   const yaw = f.g.rotation.y, co = Math.cos(yaw), si = Math.sin(yaw);
   const x = s.dx * co - s.dz * si, z = s.dx * si + s.dz * co;
-  const wind = smooth(s.action.time / (s.at - .13)) * (1 - smooth((t + .13) / .095));
+  // The cast already pulls the torso back over planted feet. Only add wind-up to the claws.
+  const wind = s.big ? 0 : smooth(s.action.time / (s.at - .13)) * (1 - smooth((t + .13) / .095));
   const travel = weight * s.step - wind * .044;
   f.body.position.x += x * travel;
   f.body.position.z += z * travel;
@@ -159,12 +160,12 @@ function star(group) {
 export function gateStrike(B,f,target,clip) {
   const k=names.indexOf(clip);
   if (B.still || k<0 || !f.gateTips) return;
-  const [length,angle] = reach[f.modelKey === f.cid ? 0 : f.star - 1][k];
+  const [length,angle,height] = reach[f.modelKey === f.cid ? 0 : f.star - 1][k];
   const big = k===4, at=contacts[k], action=f.acts[clip], nodes=tips[k].map(n=>f.gateTips[n]);
   const near=target && target.g.position.distanceTo(f.g.position)<=1.94;
   f.faceT=at+.09;
   f.lunge=0;
-  f.gateStrike={action,at,target:near?target:null,reach:length*f.size,high:(big ? .5 : .37)*f.size,
+  f.gateStrike={action,at,target:near?target:null,reach:length*f.size,high:height*f.size,
     angle,big,steer:0,pitch:0,radius:.19,step:big ? .095:.04,
     dx:Math.sin(f.yaw),dz:Math.cos(f.yaw),direction:new V()};
   const m = new T.Group();
