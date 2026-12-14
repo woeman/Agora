@@ -145,13 +145,14 @@ async function animate(container) {
   }
   function sync() {
     cancelAnimationFrame(frame);
-    canvas.hidden=quietMotion()||reduced.matches||document.hidden||!!arena?.classList.contains('on');
+    canvas.hidden=quietMotion()||reduced.matches||document.hidden||!!arena?.classList.contains('on')||document.documentElement.dataset.arenaTheme==='sapphire-night';
     water?.show(!canvas.hidden);
     if(!canvas.hidden){last=performance.now();resize();frame=requestAnimationFrame(tick)}
   }
   container.append(canvas);
   new ResizeObserver(resize).observe(container);
   if(arena)new MutationObserver(sync).observe(arena,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-arena-theme']});
   document.addEventListener('visibilitychange',sync);
   reduced.addEventListener('change',sync);window.addEventListener('motionchange',sync);
   window.addEventListener('pageshow',sync);

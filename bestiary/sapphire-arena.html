@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-arena-theme="sapphire-night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1427">
+  <title>Sapphire Night · Agora</title>
+  <link rel="stylesheet" href="../fonts/fonts.css">
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;height:100%;background:#091222;color:#e9e4d9}
+    body{font:16px Georgia,serif;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+    canvas:focus-visible{outline:2px solid #d4e7ff;outline-offset:-3px}
+    #scene{position:fixed;inset:0}#overlays{position:absolute;inset:0;pointer-events:none}
+    #scene[data-view=tactical]{top:110px;bottom:122px}
+    .mast{position:fixed;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;padding:24px max(22px,env(safe-area-inset-right)) 40px max(22px,env(safe-area-inset-left));background:linear-gradient(#061020d9,transparent);pointer-events:none;z-index:2}
+    h1{font:500 clamp(24px,4vw,43px)/1.1 Cinzel,Georgia,serif;letter-spacing:.06em;margin:0;text-shadow:0 2px 12px #020913}
+    .eyebrow{font:11px system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#a6bbd2;margin:0 0 9px}
+    a,button{color:inherit;text-decoration:none;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+    .link,button{min-height:44px;border:1px solid #8c9db3;border-radius:3px;background:linear-gradient(145deg,#a8c2d91a,transparent 45%),linear-gradient(#263952e6,#0b192ce6);box-shadow:inset 0 0 0 3px #07122588,inset 0 1px #dbe9f655,0 3px 12px #02071377;cursor:pointer}
+    .link{padding:12px 17px;font:13px Cinzel,Georgia,serif;white-space:nowrap}
+    button{font:13px Cinzel,Georgia,serif;padding:10px 17px;letter-spacing:.025em}
+    button[aria-pressed=true]{background:linear-gradient(#506781e8,#203956f2);border-color:#d3deea;color:#fff7e8}
+    :is(a,button):focus-visible{outline:2px solid #e0eeff;outline-offset:3px}
+    .foot{position:fixed;inset:auto 0 0;padding:35px 18px max(19px,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,#061020e6);z-index:2;pointer-events:none}
+    .controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:auto}
+    .help{font:12px/1.5 system-ui,sans-serif;letter-spacing:.02em;color:#c2cfdd;margin:12px 0 0;text-shadow:0 1px 6px #001}
+    #loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:18px 24px;text-align:center;max-width:80vw;background:#0c192de8;border:1px solid #9badc166;font:15px/1.6 Georgia,serif;z-index:3}
+    #loading[hidden]{display:none}#loading a{text-decoration:underline}
+    @media(max-width:600px){.mast{padding-top:max(18px,env(safe-area-inset-top));gap:14px}.eyebrow{font-size:9px}.link{font-size:11px;padding:12px}h1{font-size:25px;letter-spacing:.02em}.foot{padding-inline:10px}.controls{gap:6px}button{padding:10px 13px;font-size:12px}.help{font-size:11px}#scene[data-view=tactical]{top:94px;bottom:116px}}
+    @media(max-height:480px){.mast{padding-top:12px}h1{font-size:24px}.eyebrow{margin-bottom:4px}.foot{padding-top:15px;padding-bottom:10px}.help{margin-top:6px}#scene[data-view=tactical]{top:76px;bottom:82px}}
+  </style>
+  <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js","three/addons/":"./js/vendor/addons/"}}</script>
+</head>
+<body>
+  <div id="scene"><canvas id="court" tabindex="0" aria-label="Sapphire Night three-dimensional arena. Drag to look around; use arrow keys to orbit and plus or minus to zoom."></canvas><div id="overlays"></div></div>
+  <header class="mast"><div><p class="eyebrow">Agora · A living court</p><h1>Sapphire Night</h1></div><a class="link" href="modes/agora.html?arena=sapphire-night">Play Agora</a></header>
+  <div id="loading" role="status">Opening the moonlit court…</div>
+  <footer class="foot"><div class="controls" role="group" aria-label="Arena views">
+    <button id="explore" type="button" aria-pressed="true">Explore</button>
+    <button id="tactical" type="button" aria-pressed="false">Board view</button>
+    <button id="motion" type="button">Pause motion</button>
+  </div><p class="help" id="hint">Drag to look around · pinch or scroll to move closer</p></footer>
+  <script type="module" src="js/sapphire-preview.js"></script>
+</body>
+</html>

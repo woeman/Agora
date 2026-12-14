@@ -26,6 +26,7 @@ jobs:
           node-version: 22
       - run: node tools/test.js
       - run: node tools/test-bestiary.mjs
+      - run: node tools/test-sapphire-arena.mjs
       - run: node tools/build-web.js www
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

@@ -1,5 +1,27 @@
 /* Sapphire Night: the play screen's mineral face and silver setting.
    Keep texture away from labels, and keep the board still when selecting. */
+html[data-arena-theme="sapphire-night"] body.court .dusk {
+  background:radial-gradient(ellipse at 18% 15%,#29456770,transparent 58%),
+    radial-gradient(ellipse at 86% 52%,#29294570,transparent 65%),
+    linear-gradient(165deg,#0c172c,#050b16 68%,#030710);
+}
+html[data-arena-theme="sapphire-night"] body.court .dusk canvas {display:none}
+html[data-arena-theme="sapphire-night"] body.court .dusk::after {
+  background:linear-gradient(#08122566,#101b3073 50%,#020611e8);
+}
+.arena-choice {
+  min-width:0;
+  margin:14px 0 18px;
+  padding:10px 12px 8px;
+  border:1px solid #819eb05c;
+  background:linear-gradient(150deg,#172a3f80,#080f1b70);
+}
+.arena-choice legend {padding:0 7px;color:#d2dfe6;font:600 15px/1.3 var(--ui)}
+.arena-choice .row {gap:8px}
+.arena-choice .btn {flex:1 1 145px;min-height:44px}
+.arena-choice p {margin:10px 0 3px;line-height:1.5}
+.arena-choice a {display:inline-block;min-height:44px;align-content:center;color:#c4def1;text-underline-offset:3px}
+
 body.court:has(#game:not([hidden])) {
   --top:48px;
   --gap:5px;

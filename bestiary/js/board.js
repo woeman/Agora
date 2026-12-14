@@ -26,6 +26,7 @@ import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
 import {buildArena, arenaTexture} from './arena.js';
+import {buildSapphireArena} from './arena-sapphire.js';
 
 // the starting screen's champions: [id, x, z, scale], in an arc behind the floor, the biggest in the middle
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
@@ -38,6 +39,22 @@ import {paving, guardianGate} from './court.js';
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
+
+// Regional arenas share geometry and materials within one scene. Release
+// each asset once, including the dais map held outside the arena's root.
+function disposeArenaAssets(root, maps = [], retained = []) {
+  const geometries = new Set(), materials = new Set(), textures = new Set(maps.filter(Boolean));
+  root.traverse(o => {
+    if (o.geometry) geometries.add(o.geometry);
+    for (const material of [].concat(o.material || [])) materials.add(material);
+  });
+  for (const material of materials) {
+    for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    material.dispose();
+  }
+  for (const geometry of geometries) geometry.dispose();
+  for (const texture of textures) if (!retained.includes(texture)) texture.dispose();
+}
 
 // Motion for creatures that can't animate themselves: the 3D models (rigs.js) and the snake-bodied figures.
 // Each mesh's material gets a vertex-shader pass that works in the creature's own fitted space: legs step in a walk
@@ -292,53 +309,93 @@ export class Board {
       const m = new THREE.MeshStandardMaterial({map, color: mine ? (light ? 0x95aeb1 : 0x819a9f) : (light ? 0xb29b90 : 0x9c8b84), roughness: .76, metalness: .08});
       const t = new THREE.Mesh(tg, m); t.position.copy(cellPos(c, r)); t.position.y = 0; t.receiveShadow = true; t.userData = {zone: 'board', c, r, base: m.color.clone(), original:m.color.clone()}; this.S.add(t); this.tiles.push(t);
     }
-    const brass = new THREE.MeshStandardMaterial({color: 0xdca858, metalness:.34, roughness:.54});
+    const brass = this.floorTrim = new THREE.MeshStandardMaterial({color: 0xdca858, metalness:.34, roughness:.54});
     for (const side of [-1,1]) {
       const edge = new THREE.Mesh(new THREE.BoxGeometry(.052,.04,ROWS+.42), brass);
       edge.position.set(side*(COLS/2+.15),-.003,0); this.S.add(edge);
       const end = new THREE.Mesh(new THREE.BoxGeometry(COLS+.35,.04,.052), brass);
       end.position.set(0,-.003,side*(ROWS/2+.18)); this.S.add(end);
     }
-    const line = new THREE.Mesh(new THREE.BoxGeometry(COLS + .6, .1, .06), new THREE.MeshBasicMaterial({color: GOLD})); line.position.set(0, .02, 0); this.S.add(line);
+    const line = this.midline = new THREE.Mesh(new THREE.BoxGeometry(COLS + .6, .1, .06), new THREE.MeshBasicMaterial({color: GOLD})); line.position.set(0, .02, 0); this.S.add(line);
     const bench = new THREE.Mesh(new THREE.BoxGeometry(BENCH + .4, .2, 1.1), new THREE.MeshStandardMaterial({color: 0x3a2c22, roughness: .8})); bench.position.set(0, -.1, ROWS / 2 + 1.35); bench.receiveShadow = true; this.S.add(bench);
     for (let i = 0; i < BENCH; i++) { const m = new THREE.MeshStandardMaterial({color: 0x5a4636, roughness: .7}); const t = new THREE.Mesh(new THREE.CylinderGeometry(.4, .42, .06, 20), m); t.position.copy(benchPos(i)); t.position.y = .03; t.userData = {zone: 'bench', i, base: m.color.clone()}; this.S.add(t); this.benchTiles.push(t); }
   }
   // ------------------------------------------------------------------ the setting round the floor
   // Each region has its own ground, sky, light, trees and ruins; the hall is the dark room the picker sits over.
   // When a region starts the camera sweeps in low over the scenery, then settles on the floor.
-  setArena(mode) {
-    if (this.arenaMode === mode) return; this.arenaMode = mode;
-    if (this.arena) { this.S.remove(this.arena.root); this.arena.root.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); }
-    const a = this.arena = buildArena(mode, (url, root, use) => this.loader.load(url, g => { if (this.arena?.root !== root) return;
-      g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); use ? use(g.scene) : root.add(g.scene); }, undefined, () => {}));
+  setArena(mode, theme = null) {
+    theme = theme === 'sapphire-night' ? theme : null;
+    if (this.arenaMode === mode && this.arenaTheme === theme) return;
+    this.arenaMode = mode; this.arenaTheme = theme; this.arenaTime = 0;
+    this.gardenLight = null;
+    if (this.arena) {
+      const old = this.arena;
+      this.S.remove(old.root);
+      // Custom arenas own their detached tile/dais maps as well as scenery.
+      if (old.dispose) old.dispose();
+      else disposeArenaAssets(old.root, [old.daisMap, this.daisMap], [this.defaultTile, this.enamel]);
+    }
+    this.daisMap = null;
+    const a = this.arena = theme ? buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base}) :
+      buildArena(mode, (url, root, use) => this.loader.load(url, g => {
+        if (this.arena?.root !== root) { disposeArenaAssets(g.scene); return; }
+        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        use ? use(g.scene) : root.add(g.scene);
+      }, undefined, () => {}));
     const A = a.A; this.S.add(a.root);
-    a.update(0); // place the water, embers and birds even with reduced motion
-    const babylon = mode === 'mideast';
-    if (babylon && !this.enamel) new THREE.TextureLoader().load(this.base+'art/paving.jpg',map=>{
-      map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=Math.min(4,this.R.capabilities.getMaxAnisotropy());
-      this.enamel=map;
-      if (this.arenaMode === 'mideast') for (const t of this.tiles) t.material.map=map;
-    });
-    for(const t of this.tiles){
-      const {r,c,base,original}=t.userData;
-      t.material.map=babylon && this.enamel || this.defaultTile;
-      if(babylon) base.set(r>=HALF?0xbce1ee:0xffd9c9).multiplyScalar((r+c)%2?.76:.97);
+    const babylon = mode === 'mideast' && !theme;
+    if (babylon && !this.enamel && !this.enamelLoading) {
+      this.enamelLoading = true;
+      new THREE.TextureLoader().load(this.base+'art/paving.jpg', map => {
+        this.enamelLoading = false;
+        map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = Math.min(4,this.R.capabilities.getMaxAnisotropy());
+        this.enamel = map;
+        if (this.arenaMode === 'mideast' && !this.arenaTheme) for (const t of this.tiles) {
+          t.material.map = map; t.material.needsUpdate = true;
+        }
+      }, undefined, () => { this.enamelLoading = false; });
+    }
+    for (const t of this.tiles) {
+      const {r,c,base,original} = t.userData;
+      t.material.map = a.tileMap || (babylon && this.enamel) || this.defaultTile;
+      if (a.tileColors) base.set(a.tileColors[(r >= HALF ? 0 : 2) + ((r+c)%2)]);
+      else if (babylon) base.set(r >= HALF ? 0xbce1ee : 0xffd9c9).multiplyScalar((r+c)%2 ? .76 : .97);
       else base.copy(original);
       t.material.color.copy(base);
-      t.material.roughness=babylon?.54:.76;
+      t.material.roughness = a.tileRoughness ?? (babylon ? .54 : .76);
+      t.material.metalness = a.tileMetalness ?? .08;
+      t.material.needsUpdate = true;
     }
+    this.floorTrim.color.set(theme ? 0x9db8cd : 0xdca858);
+    this.midline.material.color.set(theme ? 0xbacbd9 : GOLD);
     this.S.background = new THREE.Color(A.fog[0]); this.S.fog = new THREE.Fog(A.fog[0], A.fog[1], A.fog[2]);
     this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2];
     this.sun.color.set(A.sun[0]); this.sun.intensity = A.sun[1]; this.sun.position.set(A.sun[2], A.sun[3], A.sun[4]);
     this.R.toneMappingExposure = A.exposure;
-    this.gardenLight=mode==='mideast'?gardenLight(this,A):null;
-    if(this.gardenLight) a.update(0,this.gardenLight(0));
-    const dm = this.dais.material; if (this.daisMap) { this.daisMap.dispose(); this.daisMap = null; } dm.map = null; dm.color.set(A.dais); dm.needsUpdate = true;
-    if (a.daisMap) { this.daisMap = dm.map = a.daisMap; a.daisMap.repeat.set(2.5, 2.5); }
-    if (A.ground) arenaTexture(mode + '-stone.jpg', t => { if (this.arenaMode !== mode) return; t.repeat.set(3, 3); dm.map = t; dm.color.set(0xffffff); dm.needsUpdate = true; });
+    this.gardenLight = babylon ? gardenLight(this,A) : null;
+    const dm = this.dais.material;
+    dm.map = this.daisMap = a.daisMap || null; dm.color.set(A.dais); dm.needsUpdate = true;
+    if (a.daisMap && !theme) a.daisMap.repeat.set(2.5,2.5);
+    if (A.ground && !theme) arenaTexture(mode + '-stone.jpg', map => {
+      // Region alone is insufficient: a late Babylon image must not paint
+      // over Sapphire, or an older visit to the same region.
+      if (this.arena !== a) { map.dispose(); return; }
+      map.repeat.set(3,3); dm.map = this.daisMap = map; dm.color.set(0xffffff); dm.needsUpdate = true;
+    });
     this.disc.visible = !A.ground;
-    this.intro = A.ground && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : null;
-    this.podiums(mode === 'hall');
+    this.intro = A.ground && !this.still ? 0 : null;
+    this.podiums(mode === 'hall' && !theme);
+    a.setPhase?.(this.arenaPhase || 'preview');
+    a.lighting?.(this,0);
+    a.update(0,this.gardenLight?.(0) || 0); // visible water and fire even with reduced motion
+  }
+  setArenaPhase(phase) {
+    if (this.arenaPhase === phase) return;
+    this.arenaPhase = phase;
+    this.arena?.setPhase?.(phase);
+    const time = this.arenaTime ?? 0;
+    this.arena?.lighting?.(this,time);
+    this.arena?.update(time,this.gardenLight?.(time) || 0);
   }
   // ------------------------------------------------------------------ the starting screen's podiums
   // Meshy champions on stone podiums behind the floor while the picker is up, turning slowly (Will, Dec 13)
@@ -855,7 +912,11 @@ export class Board {
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.observe && !this.still) this.observe(T);
-    if (this.arena && !this.still) this.arena.update(T,this.gardenLight?.(T) || 0);
+    if (this.arena && !this.still) {
+      this.arenaTime = T;
+      this.arena.lighting?.(this,T);
+      this.arena.update(T,this.gardenLight?.(T) || 0);
+    }
     if (this.intro != null && this.home) { // the sweep in: from low over the scenery, round and up to the floor
       this.intro += dt; const k = Math.min(1, this.intro / 2.6), e = 1 - Math.pow(1 - k, 3), ang = (1 - e) * .55;
       const from = new THREE.Vector3(Math.sin(ang) * this.home.z * 1.15, 2.4, Math.cos(ang) * this.home.z * 1.15);
