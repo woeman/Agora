@@ -16,6 +16,7 @@ import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {deepEyes} from './deep-eyes.js';
+import {regalia} from './regalia.js';
 import {flameIt, flameTick} from './flames.js';
 import {krakenPool, krakenPoolTick, krakenDrips} from './kraken-pool.js';
 import {looks, lookTick} from './beast-looks.js';
@@ -470,7 +471,7 @@ export class Board {
       this.loader.load('models/' + id + '.glb', gl => {
         const sc = prepareModel(id, gl); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); regalia(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => { m.state = 'none'; m.wait = []; });
     }
     if (f.podium) { if (m.state === 'loading') m.wait.push(f); return; }
@@ -484,6 +485,8 @@ export class Board {
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
+    // Slithering and gloss replace the shared material on these instances.
+    if (SLITHER.has(f.cid)) regalia(f.cid, s);
     if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
