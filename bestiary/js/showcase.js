@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareModel,CLIP_SWAP} from './pose.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt,flameTick} from './flames.js';
+import {finishRank} from './rank-finish.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {graphics} from './display.js';
 
@@ -14,7 +15,7 @@ function dispose(root) {
     if(o.geometry && !o.isSprite) assets.add(o.geometry);
     if(o.skeleton) assets.add(o.skeleton);
     for(const m of [].concat(o.material||[])) {
-      if(!o.isSprite) for(const value of Object.values(m)) if(value?.isTexture) assets.add(value);
+      if(!o.isSprite) for(const value of Object.values(m)) if(value?.isTexture && value!==m.envMap) assets.add(value);
       assets.add(m);
     }
   });
@@ -108,12 +109,23 @@ export function showcase(cv,progress) {
     mixer.update(0);dirty=true;tell();
   }
   async function load(id,signal,star=1,keepCamera=false){
-    const file=modelFile(rankForm(id,star)?.key || id);
-    const res=await fetch(file,{signal});
-    if(!res.ok)throw Error('Model unavailable');
-    const gl=await loader.parseAsync(await res.arrayBuffer(),file.slice(0,file.lastIndexOf('/')+1));
+    const form=rankForm(id,star);
+    async function read(key) {
+      const file=modelFile(key);
+      const res=await fetch(file,{signal});
+      if(!res.ok)throw Error('Model unavailable');
+      return loader.parseAsync(await res.arrayBuffer(),file.slice(0,file.lastIndexOf('/')+1));
+    }
+    let gl, fallback=false;
+    try { gl=await read(form?.key || id); }
+    catch (error) {
+      if(signal.aborted || !form || form.key===id) throw error;
+      fallback=true;
+      gl=await read(id);
+    }
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl);
+    if (!fallback) finishRank(rig,form);
     const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
     const k=1.15/Math.max(size.y,size.x*.75,size.z*.75);
     rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);

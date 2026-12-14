@@ -4,6 +4,7 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {finishRank,rankCast} from './rank-finish.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {cueGate, gateFrame} from './sun-gate.js';
@@ -420,7 +421,7 @@ export class Board {
   // a creature's fitted model, loaded once and shared with the figures
   seat(id) { seat(this,id); }
   loadModel(id, cb) {
-    const m = this.models[id];
+    const m = this.models[rankForm(id)?.key || id];
     if (m && m.state === 'ok') return cb(m);
     if (!m) { this.model(id, {podium: cb}); return; }
     if (m.state === 'loading') m.wait.push({podium: cb});
@@ -523,8 +524,7 @@ export class Board {
 
     return f;
   }
-  // The normal drop-in is also the one-star model. Only request an ascended
-  // model when it first appears, sharing it between both sides of the board.
+  // Keep the original drop-in available if any rank download fails.
   model(id, f, fallback = false) {
     const key = fallback ? id : (rankForm(id, f.star)?.key || id);
     f.modelKey = key;
@@ -534,19 +534,20 @@ export class Board {
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl);
         if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
+        else if (!fallback) finishRank(sc, rankForm(id,f.star));
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
-          if (this.figs.get(w.key) === w) this.model(id, w, true);
+          if (w.podium || this.figs.get(w.key) === w) this.model(id, w, true);
         }
         m.wait = [];
       });
     }
     if (m.state === 'none' && key !== id) return this.model(id, f, true);
-    if (f.podium) { if (m.state === 'loading') m.wait.push(f); return; }
+    if (f.podium) { if (m.state === 'loading') m.wait.push(f); else if (m.state === 'ok') f.podium(m); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
   }
   swap(f) {
@@ -582,6 +583,7 @@ export class Board {
   release(x) {
     if (x.m) {
       this.S.remove(x.m);
+      if (x.m.isInstancedMesh) x.m.dispose();
       x.m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     }
     x.el?.remove();
@@ -647,6 +649,7 @@ export class Board {
       else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
+        rankCast(this, f, rankForm(f.cid,f.star));
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
         let lag = 0;
         if (this.still) {

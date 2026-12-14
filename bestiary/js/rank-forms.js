@@ -7,10 +7,36 @@ const forms = new Map([
     ['Eater of the Sun',  50, 25]
   ]]
 ]);
+// Each champion can ship independently. The profile only activates once
+// the corresponding three models and their paintings are registered.
+const finishes = {
+  humbaba: {
+    motif:'cedar', colour:0x68ffae, light:4.4
+  },
+  pazuzu: {
+    motif:'gale', colour:0xcc7dff, light:4.1
+  },
+  lamassu: {
+    motif:'gate', colour:0xffd17b, light:3.5
+  },
+  karkadann: {
+    motif:'dust', colour:0xffac48, light:3.4
+  },
+  peri: {
+    motif:'petals', colour:0xffb2d7, light:3.1
+  },
+  kraken: {
+    motif:'tide', colour:0x4ae8ff, light:4.6
+  }
+};
+for(const [id,finish] of Object.entries(finishes)) {
+  if(finish.ranks) forms.set(id,finish.ranks);
+}
 for(const [id, ranks] of forms) {
   forms.set(id,ranks.map(([title,x,y],i)=>({
     title,x,y,star:i+1,
-    key:i ? 'ranks/'+id+'-'+(i+1) : id,
+    finish:finishes[id],
+    key:(i || finishes[id]) ? 'ranks/'+id+'-'+(i+1) : id,
     image:new URL('../ranks/'+id+'-'+(i+1)+'-painting.webp',import.meta.url).href
   })));
 }

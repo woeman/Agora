@@ -71,6 +71,12 @@ function info(d){
     const link=document.createElement('a');link.href=vellumLink(d);
     link.target='_blank';link.rel='noopener';link.textContent='Read the myth ↗';$('gMyth').append(link);
   }
+  if(rankForm(d.id)){
+    const link=document.createElement('a');
+    link.href='./?trial='+d.id;
+    link.textContent='Try all three ranks on the board';
+    $('gMyth').append(link);
+  }
   if(d.id==='girtablilu'){
     const link=document.createElement('a');
     link.href='modes/agora.html?mode=prototype&seed=50';
@@ -146,7 +152,7 @@ async function show(d,switchRank=false){
   }
   if(switchRank)stats();else info(d);
   const form=rankForm(d.id,star);
-  if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · Melee';
+  if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · '+(d.range===1?'Melee':d.range===2?'Reach':'Ranged');
   const url=new URL(location.href);
   url.hash=d.id;
   if(star>1)url.searchParams.set('star',star);else url.searchParams.delete('star');
