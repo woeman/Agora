@@ -17,6 +17,7 @@ const finishes = {
     motif:'gale', colour:0xcc7dff, light:4.1
   },
   lamassu: {
+    ranks:[["The Threshold",59,34],["The Royal Gate",59,33],["The Eternal Palace",63,32]],
     motif:'gate', colour:0xffd17b, light:3.5
   },
   karkadann: {
