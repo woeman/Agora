@@ -8,13 +8,15 @@ import {reducedMotion} from './display.js';
 import {rankForm} from './rank-forms.js';
 import {painting} from '../modes/js/portraits.js';
 
+import {entries} from './mesopotamia.js';
+
 const $=id=>document.getElementById(id);
 const creatures=CREATURES.filter(c=>RIGGED.has(c.id)).sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));
 const tones=['','#becaca','#75d69c','#7bbef8','#e1a4fa','#ffd475'];
 const motion=import('./showcase.js').then(({showcase})=>showcase($('gGl'),progress)).catch(()=>null);
 let viewer,request,active,playing=false,star=1,held=null;
 const initialStar=Number(new URLSearchParams(location.search).get('star'));
-if(rankForm(location.hash.slice(1),initialStar))star=initialStar;
+if([1,2,3].includes(initialStar))star=initialStar;
 let group=creatures;
 function progress(time,duration){
   $('scrub').value=Math.round(time/duration*1000);
@@ -37,6 +39,14 @@ function clipLabel(name){
   return (clipNames[base]||base)+(name.slice(base.length)?' '+name.slice(base.length):'');
 }
 function stats(){
+  const page=entries.find(e=>e.id===active.id);
+  const tale=$('gTale');
+  tale.hidden=!page;
+  $('gChronicles').href=page?'chronicles.html#'+page.id+'/'+star:'chronicles.html';
+  if(page){
+    tale.href=$('gChronicles').href;
+    tale.textContent='Read '+page.title+' ›';
+  }
   const u=previewFormation([{cid:active.id,star,c:0,r:0,items:[]}],false).units[0];
   $('gAbility').innerHTML=ability(u);
   const old=$('gStats').querySelector('details');
@@ -139,7 +149,7 @@ async function show(d,switchRank=false){
   if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · Melee';
   const url=new URL(location.href);
   url.hash=d.id;
-  if(form && star>1)url.searchParams.set('star',star);else url.searchParams.delete('star');
+  if(star>1)url.searchParams.set('star',star);else url.searchParams.delete('star');
   history.replaceState(null,'',url);
   request?.abort();
   request=new AbortController();
