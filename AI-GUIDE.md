@@ -84,6 +84,16 @@ fantasy arena. The entry for `chatgpt/sapphire-arena-2026-12-15` covers that env
 game integration, explorable preview, documentation and verification. It does not authorize unrelated
 changes or additional arenas. The completed pull request is prepared for review before publication.
 
+**PR #162 — Sapphire depth, cameras and regalia, 2026-12-15.** Will requested a more complex
+water landscape and backdrop for alternate camera angles, refined two-star podiums, animated three-star
+podium effects, and more pronounced dark fantasy buttons. The exact scope for
+`chatgpt/sapphire-depth-camera-2026-12-15` covers those changes and their documentation and checks.
+This is a new review batch; publication follows approval of its completed pull request.
+Will expanded the same open review on 2026-12-15 with a detailed art pass: original jewelled button
+and shop frames, dedicated palace materials, matching interface panels, carved celestial architecture,
+and refined water and podium effects. Its exact file list includes those assets and implementation.
+The revision also incorporates the already approved Girtablilu solar work from main.
+
 ## 2. Where everything goes
 
 | What | Save to | Format and size | Who |

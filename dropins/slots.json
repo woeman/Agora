@@ -290,8 +290,47 @@
         "bestiary/ranks/pazuzu-2-painting.webp",
         "bestiary/ranks/pazuzu-3.glb",
         "bestiary/ranks/pazuzu-3-painting.webp",
-        "dropins/slots.json"
+        "dropins/slots.json",
+        "tools/test-phone.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/sapphire-depth-camera-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Build the requested richer arena waterways and backdrop, alternate camera controls, two- and three-star podiums, and dark fantasy UI. Will additionally requested the detailed jewelled interface and celestial court art pass on 2026-12-15, including original frame/material assets, carved architecture, refined water, and matching panels. Preserve the approved Girtablilu solar integration. Prepare the completed revision for review before publication.",
+      "files": [
+        ".github/workflows/pages.yml",
+        "AI-GUIDE.md",
+        "bestiary/art/arena/court-ivory.webp",
+        "bestiary/art/arena/court-lapis.webp",
+        "bestiary/art/arena/court-silver.webp",
+        "bestiary/art/ui/reliquary-card.webp",
+        "bestiary/art/ui/ruby-regalia.webp",
+        "bestiary/art/ui/sapphire-regalia.webp",
+        "bestiary/docs/SAPPHIRE_ARENA.md",
+        "bestiary/docs/SAPPHIRE_ART.md",
+        "bestiary/js/arena-sapphire-fx.js",
+        "bestiary/js/arena-sapphire.js",
+        "bestiary/js/board.js",
+        "bestiary/js/camera-views.js",
+        "bestiary/js/rank-podium.js",
+        "bestiary/js/sapphire-landscape.js",
+        "bestiary/js/sapphire-materials.js",
+        "bestiary/js/sapphire-ornaments.js",
+        "bestiary/js/sapphire-preview.js",
+        "bestiary/modes/agora.html",
+        "bestiary/modes/css/sapphire-regalia.css",
+        "bestiary/modes/css/sapphire.css",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/sapphire-arena.html",
+        "dropins/slots.json",
+        "tools/test-camera-views.mjs",
+        "tools/test-rank-podium.mjs",
+        "tools/test-sapphire-arena.mjs",
+        "tools/test-sapphire-landscape.mjs"
+      ],
+      "pullRequest": 162
     },
     {
       "branch": "chatgpt/girtablilu-solar-2026-12-15",

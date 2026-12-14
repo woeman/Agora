@@ -7,6 +7,10 @@ import {promisify} from 'node:util';
 import {tmpdir} from 'node:os';
 import {join,extname} from 'node:path';
 import assert from 'node:assert/strict';
+import {rankForm} from '../bestiary/js/rank-forms.js';
+import {CREATURES} from '../bestiary/js/data.js';
+
+const evolutions=CREATURES.map(c=>c.id).filter(id=>rankForm(id)?.finish);
 
 async function exercise(){
   const result=document.querySelector('pre'), frame=document.querySelector('iframe');
@@ -238,7 +242,7 @@ async function exercise(){
     await fresh;
     const classic=s=>frame.contentDocument.querySelector(s);
     check(classic('#bench img.rank-face')?.src.includes('girtablilu-1-'),'Classic starter');
-    for(const rank of [1,2])classic('#shop [data-rank="'+rank+'"]').closest('button').click();
+    for(const rank of [1,2])classic('#shop button[title^="Girtablilu ·"] [data-rank="'+rank+'"]').closest('button').click();
     check(classic('#bench img.rank-face')?.src.includes('girtablilu-2-'),'Classic upgraded reserve');
     log.push('Classic rank art');
     result.textContent='PASS '+log.join(' ');
@@ -247,7 +251,8 @@ async function exercise(){
 // Exercise both entry paths with the page's real markup, app modules and
 // assets. Observe swaps on the board only inside this disposable test page.
 async function trial(){
-  const fallback=new URLSearchParams(location.search).has('stills');
+  const query=new URLSearchParams(location.search);
+  const fallback=query.has('stills'), id=query.get('trial');
   const finish=msg=>fetch('/trial-result',{method:'POST',body:msg});
   window.addEventListener('error',e=>finish('FAIL '+e.message),{once:true});
   function check(condition,message){if(!condition)throw Error(message)}
@@ -277,7 +282,56 @@ async function trial(){
       await new Promise(r=>setTimeout(r,50));
     }
     check(board?.figs.size===6,'missing figures');
-    const line=()=>Array.from(board.figs.values()).filter(f=>f.cid==='girtablilu').sort((a,b)=>a.star-b.star);
+    const line=()=>Array.from(board.figs.values()).filter(f=>f.cid===id).sort((a,b)=>a.star-b.star);
+    // Read back the actual court twice at a fixed pose. Hiding just the
+    // painted body leaves the plinth in place, so an empty rig cannot pass.
+    function visiblePixels() {
+      const {R,S,C}=board, gl=R.getContext(), w=gl.drawingBufferWidth, h=gl.drawingBufferHeight;
+      function capture(){
+        const frame=new Uint8Array(w*h*4);
+        R.render(S,C);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,frame);
+        return frame;
+      }
+      const full=capture();
+      return line().map(f=>{
+        let without;
+        f.body.visible=false;
+        try{without=capture()}finally{f.body.visible=true}
+        let bright=0;
+        for(let i=0;i<full.length;i+=4){
+          const light=Math.max(full[i],full[i+1],full[i+2]);
+          const delta=Math.abs(full[i]-without[i])+Math.abs(full[i+1]-without[i+1])+Math.abs(full[i+2]-without[i+2]);
+          if(light>70 && delta>45)bright++;
+        }
+        check(bright>=24,'body too dark or hidden '+f.modelKey+' ('+bright+' pixels)');
+        return bright;
+      });
+    }
+    if(id!=='girtablilu'){
+      const {rankForm}=await import('./js/rank-forms.js');
+      check(innerWidth===390,'expected a phone viewport');
+      const paints=[1,2,3].map(star=>rankForm(id,star).image);
+      await Promise.all(paints.map(src=>{const image=new Image();image.src=src;return image.decode()}));
+      board.intro=null;
+      window.dispatchEvent(new Event('resize'));
+      function inspectRank(combat){
+        check(line().length===3,id+' missing ranks');
+        line().forEach((f,i)=>{
+          check(f.star===i+1 && f.modelKey==='ranks/'+id+'-'+(i+1),'rank fallback '+f.modelKey);
+          check(f.mixer && f.acts?.idle && !!f.inBattle===combat,'missing animation '+f.modelKey);
+        });
+        board.frame();
+        const counts=visiblePixels(),gl=board.R.getContext();
+        check(!gl.isContextLost() && gl.getError()===gl.NO_ERROR,'graphics error '+id);
+        return counts.join('/');
+      }
+      const planning=inspectRank(false);
+      document.getElementById('bFight').click();
+      window.dispatchEvent(new Event('resize'));
+      const fight=inspectRank(true);
+      return finish('PASS '+id+' '+innerWidth+'px WebGL, visible pixels by rank in planning '+planning+', combat '+fight+', three paintings');
+    }
     const inspect=()=>{
       check(line().length===3,'missing a scorpion');
       line().forEach((f,i)=>{
@@ -328,7 +382,7 @@ async function quickPlay(){
     one('[data-fill]').click();
     const player=()=>Array.from(win().__b3?.figs.values()||[]).find(f=>f.cid==='girtablilu' && f.side==='A');
     await waitFor(()=>player()?.gateTips?.gateTip && player().star===1,'starter rig');
-    const offer=n=>one('#shop [data-rank="'+n+'"]')?.closest('button');
+    const offer=n=>one('#shop button[title^="Girtablilu ·"] [data-rank="'+n+'"]')?.closest('button');
     check(offer(1),'one-star offer');offer(1).click();
     check(offer(2),'promotion preview');offer(2).click();
     await waitFor(()=>player()?.modelKey==='ranks/girtablilu-2' && player().gateTips?.gateTip,'two-star upgrade');
@@ -362,11 +416,17 @@ const server=createServer(async(req,res)=>{
       receiveTrial?.(message);
       return;
     }
-    if(path==='/bestiary/index.html' && new URL(req.url,'http://localhost').searchParams.get('trial')==='girtablilu'){
+    if(path==='/bestiary/index.html' && rankForm(new URL(req.url,'http://localhost').searchParams.get('trial'))){
       const html=await readFile(new URL('../bestiary/index.html',import.meta.url),'utf8');
       res.setHeader('Content-Type','text/html; charset=utf-8');
       return res.end(html.replace('<script type="module" src="js/main.js"></script>',
         '<script type="module">('+trial.toString()+')()</script>'));
+    }
+    if(path==='/rank-check'){
+      const champion=new URL(req.url,'http://localhost').searchParams.get('id');
+      if(!evolutions.includes(champion))throw Error('unknown champion');
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end('<!doctype html><iframe width="390" height="844" src="/bestiary/index.html?trial='+encodeURIComponent(champion)+'"></iframe>');
     }
     if(path==='/quick-check'){
       res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -391,21 +451,23 @@ try{
   const result=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
   console.log('Court layout:',result);
   assert.match(result||'',/^PASS /);
-  for(const mode of ['stills','trial','quick']){
+  for(const mode of ['stills','trial','quick',...evolutions]){
     const stills=mode==='stills';
-    const path=mode==='quick'?'/quick-check':'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
+    const champion=evolutions.includes(mode)?mode:'girtablilu';
+    const path=evolutions.includes(mode)?'/rank-check?id='+encodeURIComponent(champion):
+      mode==='quick'?'/quick-check':'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
     const url='http://127.0.0.1:'+server.address().port+path;
     // Unlike layout checks, actual image decoding and the GPU process run
     // on real time. Wait for the page to finish before closing its browser.
     const result=new Promise(resolve=>{receiveTrial=resolve});
     const browser=execFile(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-background-networking','--user-data-dir='+profile,'--disable-dev-shm-usage',
-      stills?'--disable-webgl':'--use-angle=swiftshader',stills?'--window-size=390,844':'--window-size=800,600',url
+      stills?'--disable-webgl':'--use-angle=swiftshader',stills?'--window-size=390,844':evolutions.includes(mode)?'--window-size=540,980':'--window-size=800,600',url
     ],{timeout:60000,maxBuffer:2000000});
     const exit=new Promise(resolve=>browser.once('close',code=>resolve('FAIL browser closed '+code)));
     try{
       const message=await Promise.race([result,exit]);
-      console.log('Girtablilu trial:',message);
+      console.log(champion+' trial:',message);
       assert.match(message,/^PASS /);
     }finally{
       receiveTrial=null;

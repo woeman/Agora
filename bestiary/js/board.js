@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {finishRank,rankCast} from './rank-finish.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
+import {createRankPodium} from './rank-podium.js';
 import {cueGate, gateFrame} from './sun-gate.js';
 import {gardenLight} from './court-light.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
@@ -465,13 +466,14 @@ export class Board {
     }
     this.battle = battle || null;
     const keep = new Set(list.map(u => u.key));
-    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
+    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
       if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
+      if (!f.rankAura && u.star > 1) this.rankPodium(f); // power returns after a combat death/reset
       // Face the player in formation view. Combat turns the same model toward its target.
       if (!battle || f.yaw == null || !f.inBattle) {
         f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : 0;
@@ -508,11 +510,6 @@ export class Board {
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
     // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
     const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
-    if (u.star > 1) {
-      const colour = u.star === 3 ? 0xffd472 : 0xbde4ff;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(.402,.019,5,36), new THREE.MeshStandardMaterial({color:colour, emissive:colour, emissiveIntensity:.32, metalness:.4}));
-      rim.rotation.x = Math.PI/2; rim.position.y = .069; g.add(rim);
-    }
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
     if (fullRoster && !RIGGED.has(d.id)) body.add(buildFigure(d) || placeholder(d));
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -521,8 +518,12 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
-
+    this.rankPodium(f);
     return f;
+  }
+  rankPodium(f) {
+    f.rankAura?.dispose();
+    f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   // Keep the original drop-in available if any rank download fails.
   model(id, f, fallback = false) {
@@ -563,6 +564,7 @@ export class Board {
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
+    this.rankPodium(f); // retire the placeholder's rank resources on model replacement
   }
   hasModel(id) {
     if (rankForm(id)) {
@@ -692,7 +694,7 @@ export class Board {
         }
         else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
-      else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; this.hellFx(f); }
+      else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -894,6 +896,13 @@ export class Board {
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
       if (!this.still && f.acts) fourthAura(this, f, T);
+      if (f.rankAura) {
+        if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
+        else {
+          f.rankAura.group.visible = f.g.visible;
+          f.rankAura.update(T, !this.still, this.battle ? (attacking(f) ? .34 : .64) : f.slot?.zone === 'bench' ? .72 : 1, this.R.domElement.height);
+        }
+      }
       f.el.style.opacity = f.g.visible ? f.fade : 0;
     }
     for (let i = this.fx.length - 1; i >= 0; i--) {
