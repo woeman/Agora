@@ -272,6 +272,27 @@
       "pullRequest": 160
     },
     {
+      "branch": "chatgpt/pazuzu-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Will requested three distinct ranks for Pazuzu in the six-champion evolution pass, including rig, art, battlefield lighting, casting and Gallery integration for review.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/main.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/rank-finish.js",
+        "bestiary/js/showcase.js",
+        "tools/test-rank-evolutions.mjs",
+        "bestiary/ranks/pazuzu-1.glb",
+        "bestiary/ranks/pazuzu-1-painting.webp",
+        "bestiary/ranks/pazuzu-2.glb",
+        "bestiary/ranks/pazuzu-2-painting.webp",
+        "bestiary/ranks/pazuzu-3.glb",
+        "bestiary/ranks/pazuzu-3-painting.webp",
+        "dropins/slots.json"
+      ]
+    },
+    {
       "branch": "chatgpt/girtablilu-solar-2026-12-15",
       "requestedBy": "Will",
       "reason": "Fit the revised Girtablilu tail and three armour colours to the battlefield. Add lighting limited to these models, the matching visual scale and contact positions, and the three-star solar effect for review.",

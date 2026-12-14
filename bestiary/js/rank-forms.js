@@ -14,6 +14,7 @@ const finishes = {
     motif:'cedar', colour:0x68ffae, light:4.4
   },
   pazuzu: {
+    ranks:[["Moonlit Vigil",46,29],["The Sirocco",50,41],["King of the Winds",50,34]],
     motif:'gale', colour:0xcc7dff, light:4.1
   },
   lamassu: {
