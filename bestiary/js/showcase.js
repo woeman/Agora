@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareModel,CLIP_SWAP} from './pose.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt,flameTick} from './flames.js';
+import {rankForm,modelFile} from './rank-forms.js';
 import {graphics} from './display.js';
 
 // Geometry and textures belong to a single GLTF load. Sprite maps for eyes
@@ -106,10 +107,11 @@ export function showcase(cv,progress) {
     mixer.stopAllAction();action=mixer.clipAction(clips[i]).reset().play();
     mixer.update(0);dirty=true;tell();
   }
-  async function load(id,signal){
-    const res=await fetch('models/'+id+'.glb',{signal});
+  async function load(id,signal,star=1,keepCamera=false){
+    const file=modelFile(rankForm(id,star)?.key || id);
+    const res=await fetch(file,{signal});
     if(!res.ok)throw Error('Model unavailable');
-    const gl=await loader.parseAsync(await res.arrayBuffer(),'models/');
+    const gl=await loader.parseAsync(await res.arrayBuffer(),file.slice(0,file.lastIndexOf('/')+1));
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl);
     const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
@@ -120,7 +122,7 @@ export function showcase(cv,progress) {
     const takes=gl.animations.filter(c=>c.duration>0 && CLIP_SWAP[id]?.[c.name]!==null);
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
-    clear();reset();clips=takes;
+    clear();if(!keepCamera)reset();clips=takes;
     model=new T.Group();model.add(rig);
     model.traverse(o=>{
       if(!o.isMesh)return;

@@ -82,6 +82,11 @@ img[src$="/zahhak.webp"]{--portrait-x:51%;--portrait-y:-2%;--portrait-h:197%}
     )
   }
 }
+/* Small reserve tokens and meter rows need a tighter crop than a shop offer. */
+:is(.disc,.meter-art) img.rank-face {
+  width:100%;height:100%;object-fit:cover;object-position:var(--x) var(--y);
+  transform:scale(1.65);transform-origin:var(--x) 6%;
+}
 .painting::before{
   content:"";position:absolute;inset:0;z-index:1;
   background:linear-gradient(0deg,#02142770,transparent 23%),radial-gradient(ellipse at 50% 42%,transparent 48%,#02112344)

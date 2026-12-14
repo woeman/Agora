@@ -55,7 +55,7 @@ export function startMeter(B, {base, compact = false, you = 'You', foe = 'Rival'
       if (!el) {
         el = document.createElement('li');
         const d = byId[u.cid];
-        el.innerHTML = '<div class="meter-art">' + portrait(d, base) + '</div><span>' + d.name +
+        el.innerHTML = '<div class="meter-art">' + portrait(d, base, u.star) + '</div><span>' + d.name +
           ' <small>' + '★'.repeat(u.star) + '</small></span><b></b><i><em></em></i>';
         nodes.set(u.uid,el);
       }
