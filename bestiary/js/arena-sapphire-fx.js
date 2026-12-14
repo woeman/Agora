@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {burn} from './firelight.js';
+import {sapphirePoolGeometry} from './sapphire-landscape.js';
 
 const TAU = Math.PI * 2;
 const fract = n => n - Math.floor(n);
@@ -28,7 +29,7 @@ function seeded(seed=48371) {
   return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 }
 
-export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,channelX=4.2,
+export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,channelX=4.2,landscape=null,
   channelWidth=.72,moonPosition=[-11,16,-30],
   braziers=[[-4.65,.85,-3.65],[4.65,.85,-3.65],[-4.65,.85,3.65],[4.65,.85,3.65],[-3,1.9,-6.2],[3,1.9,-6.2]],
   fountains=[{x:-2.45,z:-5.3},{x:2.45,z:-5.3}],
@@ -62,32 +63,51 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
   }
   const diagnostics=root.userData.sapphireEffects={time:0,phase:'planning',cloudCover:0,waterSurfaces:0,
     spillways:spillways.length,fountains:fountains.length,flames:braziers.length,cloudLayers:lite?2:3,
-    mistRibbons:lite?4:7,particles:0,lite,still};
+    mistRibbons:lite?4:7,particles:0,landscapeRoutes:landscape?.routes.filter(r=>!r.existing).length||0,
+    landscapePools:landscape?.pools.length||0,lite,still};
 
   // One draw call carries every stream and pool. The moving normals and broken
   // moon path are deliberately quieter than the pale stone and selection marks.
   const waterParts=[];
-  function waterPart(geometry,flow=0,round=0) {
-    addAttribute(geometry,'aFlow',flow);addAttribute(geometry,'aRound',round);waterParts.push(geometry);
+  function waterPart(geometry,flow=0,round=0,speed=1) {
+    const count=geometry.attributes.position.count;
+    addAttribute(geometry,'aFlow',flow);addAttribute(geometry,'aRound',round);addAttribute(geometry,'aSpeed',speed);
+    if(!geometry.attributes.aTravel){
+      const travel=new Float32Array(count);for(let i=0;i<count;i++)travel[i]=geometry.attributes.uv.getY(i);
+      geometry.setAttribute('aTravel',new T.BufferAttribute(travel,1));
+    }
+    if(!geometry.attributes.aDirection){
+      const direction=new Float32Array(count*2);for(let i=0;i<count;i++)direction[i*2+1]=1;
+      geometry.setAttribute('aDirection',new T.BufferAttribute(direction,2));
+    }
+    waterParts.push(geometry);
   }
   for(const side of [-1,1]) {
     const g=new T.PlaneGeometry(channelWidth,8.44,2,lite?24:48);
     g.rotateX(-Math.PI/2).translate(side*channelX,waterY,0);waterPart(g);diagnostics.waterSurfaces++;
   }
   const lip=new T.PlaneGeometry(7.2,.18,lite?24:42,1);lip.rotateX(-Math.PI/2).translate(0,waterY,4.25);waterPart(lip);diagnostics.waterSurfaces++;
-  function ribbon(points,width,flow=1) {
-    const positions=[],uv=[],indices=[];
+  function ribbon(points,width,flow=1,speed=1) {
+    const positions=[],uv=[],indices=[],travel=[],direction=[],across=flow===3?(lite?2:4):1;
+    let distance=0;
     points.forEach((p,i)=>{
       const previous=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
       const dx=next[0]-previous[0],dz=next[2]-previous[2],l=Math.hypot(dx,dz)||1;
       const sx=Math.abs(dx)+Math.abs(dz)<.0001 ? 1 : -dz/l, sz=Math.abs(dx)+Math.abs(dz)<.0001 ? 0 : dx/l;
-      const w=width*(.86+.14*Math.sin(i/Math.max(1,points.length-1)*Math.PI))*.5;
-      positions.push(p[0]-sx*w,p[1],p[2]-sz*w,p[0]+sx*w,p[1],p[2]+sz*w);
-      uv.push(0,i/(points.length-1),1,i/(points.length-1));
-      if(i){const n=i*2;indices.push(n-2,n-1,n,n,n-1,n+1);}
+      const w=(p[3]??width)*(flow===3?1:.86+.14*Math.sin(i/Math.max(1,points.length-1)*Math.PI))*.5;
+      if(i)distance+=Math.hypot(p[0]-previous[0],p[1]-previous[1],p[2]-previous[2]);
+      for(let k=0;k<=across;k++){
+        const u=k/across,offset=(u*2-1)*w;
+        positions.push(p[0]+sx*offset,p[1],p[2]+sz*offset);uv.push(u,i/(points.length-1));
+        travel.push(p[4]??distance);direction.push(p[5]??dx/l,p[6]??dz/l);
+        if(i&&k){const n=i*(across+1)+k,previousRow=n-(across+1);indices.push(previousRow-1,previousRow,n-1,n-1,previousRow,n);}
+      }
     });
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();waterPart(g,flow);
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('aTravel',new T.Float32BufferAttribute(travel,1));
+    g.setAttribute('aDirection',new T.Float32BufferAttribute(direction,2));
+    g.setIndex(indices);g.computeVertexNormals();waterPart(g,flow,0,speed);
+    g.userData.sampleCount=points.length;g.userData.verticesPerSample=across+1;return g;
   }
   for(const s of spillways) {
     const points=[];
@@ -114,51 +134,93 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
       waterPart(new T.TubeGeometry(new T.CatmullRomCurve3(points),lite?10:16,.014,4,false),2);
     }
   }
+  if(landscape){
+    for(const pool of landscape.pools){waterPart(sapphirePoolGeometry(pool,{lite}),0,1,.5);diagnostics.waterSurfaces++;}
+    for(const route of landscape.routes){
+      if(route.existing)continue;
+      const g=ribbon(route.samples.map(p=>[p.x,p.y,p.z,p.width,p.along,p.tx,p.tz]),route.width,route.kind==='cascade'?1:3,route.speed);
+      g.userData.routeId=route.id;
+      diagnostics.waterSurfaces++;
+    }
+  }
+  let offset=0;const flowRoutes=[];
+  for(const g of waterParts){
+    if(g.userData.routeId)flowRoutes.push({id:g.userData.routeId,offset,count:g.attributes.position.count,
+      samples:g.userData.sampleCount,verticesPerSample:g.userData.verticesPerSample});
+    offset+=g.attributes.position.count;
+  }
   const waterGeometry=mergeGeometries(waterParts,false);waterParts.forEach(g=>g.dispose());
   const waterMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
     uniforms:{uTime:time,uCover:moonCover,uMoon:{value:moon.clone().normalize()}},
     vertexShader:`
-      uniform float uTime;attribute float aFlow;attribute float aRound;
-      varying vec3 vWorld;varying vec2 vUv;varying float vFlow;varying float vRound;
-      void main(){vec3 p=position;vUv=uv;vFlow=aFlow;vRound=aRound;
+      uniform float uTime;attribute float aFlow;attribute float aRound;attribute float aTravel;attribute vec2 aDirection;attribute float aSpeed;
+      varying vec3 vWorld;varying vec2 vUv;varying float vFlow;varying float vRound;varying float vTravel;varying vec2 vDirection;varying float vSpeed;
+      void main(){vec3 p=position;vUv=uv;vFlow=aFlow;vRound=aRound;vTravel=aTravel;vDirection=aDirection;vSpeed=aSpeed;
         if(aFlow<.5)p.y+=.009*sin(p.z*8.1-uTime*1.75)+.006*sin(p.x*15.+p.z*3.1+uTime*.91);
+        else if(aFlow>2.5)p.y+=.010*sin(aTravel*6.4-uTime*2.4*aSpeed)+.006*sin(uv.x*11.+aTravel*3.2-uTime*aSpeed);
         else {float wave=sin(uv.y*28.-uTime*6.1+position.z)*.008;p.z+=wave;p.x+=wave*.45;}
         vec4 world=modelMatrix*vec4(p,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
     fragmentShader:`
       uniform float uTime;uniform float uCover;uniform vec3 uMoon;
-      varying vec3 vWorld;varying vec2 vUv;varying float vFlow;varying float vRound;
+      varying vec3 vWorld;varying vec2 vUv;varying float vFlow;varying float vRound;varying float vTravel;varying vec2 vDirection;varying float vSpeed;
       ${GLSL_NOISE}
-      void main(){float falling=step(.5,vFlow),t=uTime;
+      void main(){float falling=step(.5,vFlow)*(1.-step(2.5,vFlow)),river=step(2.5,vFlow),t=uTime;
         vec2 q=vWorld.xz;
-        float flow=sin(q.y*11.-t*2.4+sin(q.x*13.+t)*1.8);
-        float facets=cloudNoise(q*7.+vec2(t*.19,-t*.31));
-        vec3 N=normalize(vec3(.11*cos(q.x*15.+q.y*3.1+t*.91),1.,.10*cos(q.y*8.1-t*1.75)));
+        float flow=mix(sin(q.y*11.-t*2.4+sin(q.x*13.+t)*1.8),sin(vTravel*9.-t*4.8*vSpeed+sin(vUv.x*8.+t*.6)*1.3),river);
+        vec2 drift=mix(vec2(t*.19,-t*.31),-vDirection*t*.40*vSpeed,river);
+        float facets=cloudNoise(q*7.+drift);
+        float alongWave=.075*cos(vTravel*6.4-t*2.4*vSpeed);
+        vec2 ripple=mix(vec2(.11*cos(q.x*15.+q.y*3.1+t*.91),.10*cos(q.y*8.1-t*1.75)),vDirection*alongWave+vec2(-vDirection.y,vDirection.x)*.065*cos(vUv.x*11.+vTravel*3.2-t*vSpeed),river);
+        vec3 N=normalize(vec3(ripple.x,1.,ripple.y));
         vec3 V=normalize(cameraPosition-vWorld);float fresnel=pow(1.-max(0.,dot(N,V)),3.);
         float moonPath=pow(max(0.,dot(reflect(-uMoon,N),V)),72.)*(.4+.6*facets)*(1.-.65*uCover);
-        vec3 deep=vec3(.035,.105,.17),silver=vec3(.46,.64,.81);
-        vec3 col=mix(deep,silver,.20+.22*fresnel+.14*facets)+moonPath*vec3(.72,.84,1.);
+        vec3 deep=vec3(.013,.052,.076),silver=vec3(.20,.37,.45);
+        vec3 col=mix(deep,silver,.16+.23*fresnel+.14*facets)+moonPath*vec3(.40,.64,.81);
         float broken=smoothstep(.75,.97,flow*.17+facets)*.32;
         float edge=vRound>.5?1.-length((vUv-.5)*2.):min(vUv.x,1.-vUv.x)*2.;
-        float foam=(1.-smoothstep(.015,.16,edge))*(.04+.17*noise2(q*23.+t*.23));
-        col+=(broken+foam)*vec3(.58,.76,.88);
+        float foam=(1.-smoothstep(.015,.16,edge))*(.025+.095*noise2(q*23.+t*.23));
+        col+=(broken*.62+foam)*vec3(.36,.56,.65);
+        float poolRipples=pow(max(0.,sin(length((vUv-.5)*2.)*43.-t*2.6)),14.)*(1.-smoothstep(.15,1.,length((vUv-.5)*2.)))*vRound;
+        col+=poolRipples*vec3(.035,.065,.08);
         // Warm braziers leave slender broken trails in the cold water.
         float lantern=exp(-pow((abs(q.y)-3.65)/.9,2.))*exp(-pow((abs(q.x)-4.2)/.38,2.));
         col+=lantern*(.035+.13*max(0.,flow)) *vec3(1.,.48,.16);
-        float stream=vFlow>1.5?vUv.x:vUv.y;
-        float across=vFlow>1.5?vUv.y:vUv.x;
+        float tube=step(1.5,vFlow)*(1.-river);
+        float stream=mix(vUv.y,vUv.x,tube);
+        float across=mix(vUv.x,vUv.y,tube);
         float strands=.5+.5*sin(across*31.+sin(stream*18.-t*4.)*1.4);
         float rushing=.5+.5*sin(stream*44.-t*9.2+across*14.);
         float beads=.68+.32*sin(stream*83.-t*14.3+across*21.);
         // Work in linear light: cool glass, with small silver highlights. A
         // bright opaque base would turn each falling ribbon into a white rail.
-        vec3 streamCol=vec3(.025,.075,.145)+vec3(.14,.23,.32)*pow(strands,5.)
-          +vec3(.035,.060,.085)*rushing;
+        vec3 streamCol=vec3(.012,.043,.070)+vec3(.095,.19,.26)*pow(strands,5.)
+          +vec3(.025,.050,.066)*rushing;
         col=mix(col,streamCol,falling);
         float feather=smoothstep(0.,.08,across)*(1.-smoothstep(.92,1.,across));
-        float alpha=mix(.94,(.25+.44*pow(strands,2.))*beads*feather,falling);
+        float alpha=mix(mix(.91,.82,river),(.36+.39*pow(strands,2.))*beads*feather,falling);
         gl_FragColor=vec4(col,alpha);${COLOR_OUT}
       }`});
-  const water=new T.Mesh(waterGeometry,waterMaterial);water.name='sapphire-water';water.renderOrder=1;group.add(water);
+  const water=new T.Mesh(waterGeometry,waterMaterial);water.name='sapphire-water';water.renderOrder=1;
+  water.userData.flowRoutes=flowRoutes;group.add(water);
+
+  // Thin expanding wakes originate at real cascade landings. They share one
+  // instanced pass and remain below the court, rather than becoming a white fog.
+  if(landscape?.impacts.length){
+    const wakeGeometry=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),seeds=new Float32Array(landscape.impacts.length);
+    wakeGeometry.setAttribute('aSeed',new T.InstancedBufferAttribute(seeds,1));
+    const wakeMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{uTime:time},vertexShader:`attribute float aSeed;varying vec2 vUv;varying float vSeed;
+        void main(){vUv=uv;vSeed=aSeed;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader:`uniform float uTime;varying vec2 vUv;varying float vSeed;${GLSL_NOISE}
+        void main(){vec2 p=(vUv-.5)*2.;float r=length(p),angle=atan(p.y,p.x);
+          float broken=.35+.65*noise2(vec2(angle*2.4+vSeed,r*8.-uTime*.5));
+          float ring=pow(max(0.,sin(r*29.-uTime*3.6+vSeed)),9.);
+          float alpha=ring*broken*(1.-smoothstep(.08,.96,r))*smoothstep(0.,.07,r)*.34;
+          gl_FragColor=vec4(vec3(.25,.44,.51),alpha);${COLOR_OUT}}`});
+    const wakes=new T.InstancedMesh(wakeGeometry,wakeMaterial,landscape.impacts.length),placement=new T.Object3D();
+    landscape.impacts.forEach((p,i)=>{placement.position.set(p.x,p.y+.015,p.z);placement.scale.set(p.radius,1,p.radius*.8);placement.updateMatrix();wakes.setMatrixAt(i,placement.matrix);seeds[i]=p.seed;});
+    wakes.name='sapphire-cascade-wakes';wakes.renderOrder=2;group.add(wakes);
+  }
 
   // The flame is three intersecting, wind-bent tongues per brazier. Every wick
   // stays anchored to its bowl; one burn value also controls its nearby light.
@@ -223,6 +285,9 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
   const fogParts=[],fogLocations=[[-5.1,0,0,0,8.8,1.45],[5.1,0,0,0,8.8,1.45],
     [0,0,-8,Math.PI/2,14,2.5],[-7.5,0,-4,0,9,2.5],[7.5,0,-4,0,9,2.5],
     [-4.8,0,3.7,Math.PI/2,2.2,.8],[4.8,0,3.7,Math.PI/2,2.2,.8]].slice(0,lite?4:7);
+  if(landscape)fogLocations.push(...[[-11.1,-.4,-8,0,6.2,1.45],[11.1,-.4,-8,0,6.2,1.45],
+    [0,2.1,-15.1,Math.PI/2,4.4,1.5],[.4,-1.3,12.1,Math.PI/2,6,.65]].slice(0,lite?2:4));
+  diagnostics.mistRibbons=fogLocations.length;
   fogLocations.forEach(([x,y,z,rot,w,h],i)=>{
     const g=new T.PlaneGeometry(w,h,lite?5:10,3).translate(0,h*.5,0);
     // Plane normal points inward from the bank; a loose curved edge prevents a flat curtain.
@@ -253,9 +318,12 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
   const mist=new T.Mesh(fogGeo,fogMat);mist.name='sapphire-climbing-mist';mist.renderOrder=4;group.add(mist);
 
   // Spray, wake droplets and lifted embers share a small, soft point pass.
-  const sprayCount=lite?70:150,emberCount=lite?24:48,total=sprayCount+emberCount;
+  const spraySources=[...spillways.map(f=>({x:f.toX,y:waterY+.035,z:f.z,inner:0,spread:.36,height:.30})),
+    ...fountains.map(f=>({x:f.x,y:.135,z:f.z,inner:.59,spread:.18,height:.21})),
+    ...(landscape?.impacts||[]).map(f=>({x:f.x,y:f.y,z:f.z,inner:0,spread:.42,height:.47}))];
+  const sprayCount=(lite?70:150)+(landscape?(lite?48:84):0),emberCount=lite?24:48,total=sprayCount+emberCount;
   const particlePositions=new Float32Array(total*3),particleColors=new Float32Array(total*3),particleFade=new Float32Array(total);
-  const particleSeeds=Array.from({length:total},(_,i)=>({phase:rnd(),speed:.6+rnd()*.7,rnd:rnd(),angle:rnd()*TAU,source:i<sprayCount?i%(spillways.length+fountains.length):i%braziers.length}));
+  const particleSeeds=Array.from({length:total},(_,i)=>({phase:rnd(),speed:.6+rnd()*.7,rnd:rnd(),angle:rnd()*TAU,source:i<sprayCount?i%spraySources.length:i%braziers.length}));
   const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(particlePositions,3));pg.setAttribute('color',new T.BufferAttribute(particleColors,3));pg.setAttribute('aFade',new T.BufferAttribute(particleFade,1));
   for(let i=0;i<total;i++){const warm=i>=sprayCount;particleColors.set(warm?[1.,.55,.20]:[.59,.77,.91],i*3);}
   const pm=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
@@ -315,9 +383,9 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
     for(let i=0;i<total;i++){
       const s=particleSeeds[i],age=fract(at*s.speed*.45+s.phase);let x,y,z,fade;
       if(i<sprayCount){
-        if(s.source<spillways.length){const f=spillways[s.source],r=age*(.17+.19*s.rnd);x=f.toX+Math.cos(s.angle)*r;z=f.z+Math.sin(s.angle)*r;y=waterY+.035+Math.sin(age*Math.PI)*(.12+.18*s.rnd);}
-        else {const f=fountains[s.source-spillways.length],r=.59+age*.18;x=f.x+Math.cos(s.angle)*r;z=f.z+Math.sin(s.angle)*r;y=.135+Math.sin(age*Math.PI)*(.09+.12*s.rnd);}
-        fade=Math.sin(age*Math.PI)*.40;
+        const f=spraySources[s.source],r=f.inner+age*f.spread*(.55+.45*s.rnd);
+        x=f.x+Math.cos(s.angle)*r;z=f.z+Math.sin(s.angle)*r;y=f.y+Math.sin(age*Math.PI)*f.height*(.45+.55*s.rnd);
+        fade=Math.sin(age*Math.PI)*.36;
       }else{const b=braziers[s.source];x=b[0]+Math.sin(at*.65+s.angle)*age*.24;z=b[2]+Math.cos(s.angle+at*.3)*age*.19;y=b[1]+.20+age*(.75+s.rnd*.8);fade=(1-age)*smooth(0,.1,age)*.62;}
       const k=i*3;particlePositions[k]=x;particlePositions[k+1]=y;particlePositions[k+2]=z;particleFade[i]=fade;
     }

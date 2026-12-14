@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {sapphireMaterials} from './sapphire-materials.js';
 import {createSapphireEffects} from './arena-sapphire-fx.js';
+import {sapphireWaterLayout, buildSapphireLandscape} from './sapphire-landscape.js';
 
 const TAU = Math.PI * 2;
 const MOON = [-3, 14, -32];
@@ -365,28 +366,21 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
     box('citadel', x, baseY + h, z, .65, .11, .87);
   }
 
+  const waterLayout = sapphireWaterLayout({lite});
+  buildSapphireLandscape({root, materials: P, geometry, put, arch, layout: waterLayout, lite});
+
   // One instanced draw per geometry/material pair, regardless of stone count.
   let instanceCount = 0;
   for (const {g, m, items, name} of batches.values()) {
     const mesh = new T.InstancedMesh(g, m, items.length);
-    mesh.name = 'sapphire-' + name; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.name = 'sapphire-' + name;
+    // Submerged rock, moss and thin reeds do not need another shadow draw.
+    mesh.castShadow = ![P.wetRock, P.moss, P.reed].includes(m); mesh.receiveShadow = true;
     items.forEach((item, i) => mesh.setMatrixAt(i, item.matrix));
     const animated = items.flatMap((item, i) => item.wind ? [{...item, index: i}] : []);
     if (animated.length) { mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); moving.push([mesh, animated]); }
     mesh.computeBoundingSphere(); root.add(mesh); instanceCount += items.length;
   }
-
-  // The landscape beneath the terraces is gently undulating, keeping the
-  // flat grid visually anchored instead of suspended above an empty void.
-  const groundGeo = new T.PlaneGeometry(115, 115, lite ? 22 : 34, lite ? 22 : 34);
-  groundGeo.rotateX(-Math.PI / 2);
-  const gp = groundGeo.attributes.position;
-  for (let i = 0; i < gp.count; i++) {
-    const x = gp.getX(i), z = gp.getZ(i), outside = Math.max(0, Math.min(1, (Math.hypot(x, z) - 8) / 12));
-    gp.setY(i, -.94 + outside * (.7 * Math.sin(x * .23) * Math.cos(z * .17) + .3 * Math.sin(z * .5 + x * .1)));
-  }
-  groundGeo.computeVertexNormals();
-  const ground = new T.Mesh(groundGeo, P.earth); ground.name = 'sapphire-landscape'; ground.receiveShadow = true; root.add(ground);
 
   const sky = new T.Mesh(new T.SphereGeometry(68, 24, 16), new T.ShaderMaterial({
     uniforms: {zenith: {value: new T.Color(0x101735)}, horizon: {value: new T.Color(0x6a7099)}},
@@ -398,7 +392,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   const moon = new T.Mesh(new T.SphereGeometry(3.3, lite ? 20 : 32, lite ? 12 : 20), P.moon);
   moon.name = 'sapphire-moon'; moon.position.fromArray(MOON); moon.rotation.y = .5; root.add(moon);
 
-  const fx = createSapphireEffects({root, lite, still, moonPosition:MOON});
+  const fx = createSapphireEffects({root, lite, still, moonPosition:MOON, landscape: waterLayout});
   root.userData.sapphireArchitecture = {instances: instanceCount, batches: batches.size,
     fountains: 2, spillways: 6, braziers: braziers.length, mountainRanges: ranges.length,
     terrainBoundCitadel: true, moon: moon.position.toArray()};

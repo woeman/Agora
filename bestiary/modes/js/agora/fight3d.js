@@ -8,17 +8,21 @@ import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.j
 import {framing, planningFraming} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
 import {applyArenaPresentation} from '../arena-theme.js';
+import {createCameraChoices, matchCameraPose} from '../../../js/camera-views.js';
+import {reducedMotion} from '../../../js/display.js';
 musicBase('../');
 export {playFor, cue, toggleMusic, musicOn};
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
+const GAME_CAMERAS = /\/agora\.html$/.test(location.pathname);
 export const FLAT = 'agora-modes-flat';
 let B3 = null, b3fail = Q.get('flat') === '1' || localStorage.getItem(FLAT) === '1', skip = false, spd = () => 1, setSpd = null;
 export let b3on = false;
 export const tall = () => innerHeight > innerWidth;
 
 function setSceneArena(board, region, phase) {
+  board.cameraChoices?.enter(phase);
   const theme = applyArenaPresentation(region);
   board.setArena(region, theme);
   board.setArenaPhase(phase);
@@ -79,6 +83,15 @@ async function initialiseBoard() {
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
+    b.cameraChoices = GAME_CAMERAS ? createCameraChoices() : null;
+    const onTick = b.onTick;
+    b.onTick = dt => {
+      onTick?.call(b,dt);
+      const choices = b.cameraChoices;
+      if (!choices?.rotating || choices.phase === 'preview') return;
+      if (b.still || reducedMotion()) { choices.toggle(true); syncCameraControls(); return; }
+      if (choices.tick(dt)) poseChoice(b);
+    };
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
     }
@@ -113,6 +126,7 @@ async function initialiseBoard() {
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
     b.benchTiles.forEach(t => { t.visible = false; });
     B3 = window.__b3 = b;
+    if (GAME_CAMERAS) mountBattleCamera();
   } catch (e) { console.warn('3D floor unavailable, using cards', e); b3fail = true; B3 = null; }
   return B3;
 }
@@ -127,14 +141,92 @@ function poseCamera(b,pose) {
   b.C.position.copy(b.home); b.C.lookAt(b.look);
   b.C.updateMatrixWorld();
 }
+function poseChoice(b) {
+  b.intro = null; b.drift = 0;
+  poseCamera(b,matchCameraPose(b.C.aspect,b.C.fov,b.cameraChoices,!!b.terrace?.visible));
+}
+export const cameraLooking = () => !!planHost && !!B3?.cameraChoices?.looking;
+export const cameraViewLabel = () => B3?.cameraChoices?.view.label || 'Board';
+function repaintCamera(b) {
+  b.arena?.lighting?.(b,b.arenaTime ?? 0);
+  b.paintFrame();
+}
+function changedCamera() {
+  const b = B3;
+  if (!b?.cameraChoices || !b3on) return;
+  b.intro = null; b.drift = 0;
+  if (planHost) framePlan(b,planWhole); else frameFight(b);
+  syncCameraControls(); repaintCamera(b);
+  planHost?.dispatchEvent(new Event('camera-viewchange'));
+}
+export function cycleCameraView() {
+  if (!B3?.cameraChoices || !b3on) return;
+  B3.cameraChoices.next(); changedCamera();
+}
+export function returnToBoard() {
+  const choices = B3?.cameraChoices;
+  if (!choices || (!choices.index && !choices.rotating)) return false;
+  choices.reset(); changedCamera(); return true;
+}
+function rotateCamera() {
+  B3?.cameraChoices?.toggle(B3.still || reducedMotion()); changedCamera();
+}
+function mountBattleCamera() {
+  if ($('battleCamera')) return;
+  const panel = document.createElement('div');
+  panel.id = 'battleCamera'; panel.className = 'battle-camera';
+  panel.setAttribute('role','group'); panel.setAttribute('aria-label','Battle camera');
+  panel.innerHTML = '<button class="btn" id="battleView" type="button" data-camera-action="view">View: Board</button><button class="btn" id="battleOrbit" type="button" data-camera-action="orbit" aria-pressed="false">Rotate</button><button class="btn" id="battleReset" type="button" data-camera-action="reset">Reset</button>';
+  panel.onclick = cameraClick; $('arena3d').append(panel); syncCameraControls();
+}
+function cameraClick(e) {
+  const action = e.target.closest('[data-camera-action]')?.dataset.cameraAction;
+  if (!action) return;
+  e.preventDefault(); e.stopPropagation();
+  if (action === 'view') cycleCameraView();
+  else if (action === 'orbit') rotateCamera();
+  else {
+    // Reset also cancels a victory close-in when already on the Board preset.
+    B3.cameraChoices.reset(); changedCamera();
+    if (planHost) $('planningView')?.focus();
+  }
+}
+function syncCameraControls() {
+  const choices = B3?.cameraChoices; if (!choices) return;
+  const looking = cameraLooking(), quiet = B3.still || reducedMotion();
+  planHost?.classList.toggle('camera-looking',looking);
+  let panel = $('cameraLook');
+  if (looking && !panel) {
+    panel = document.createElement('div'); panel.id = 'cameraLook'; panel.className = 'camera-look';
+    panel.setAttribute('role','group'); panel.setAttribute('aria-label','Looking around');
+    panel.innerHTML = '<span class="camera-status" role="status"></span><button class="btn" id="planningOrbit" type="button" data-camera-action="orbit" aria-pressed="false">Rotate</button><button class="btn" id="planningReset" type="button" data-camera-action="reset">Return to board</button>';
+    panel.onclick = cameraClick; planHost.append(panel);
+  }
+  if (panel) {
+    panel.hidden = !looking;
+    panel.querySelector('.camera-status').textContent = 'Looking around · ' + choices.view.label;
+  }
+  const battle = $('battleCamera'); if (battle) battle.hidden = choices.phase !== 'combat' || !b3on;
+  const view = $('battleView'); if (view) view.textContent = 'View: ' + choices.view.label;
+  for (const button of document.querySelectorAll('[data-camera-action="orbit"]')) {
+    button.disabled = quiet;
+    button.setAttribute('aria-pressed',String(choices.rotating));
+    button.title = quiet ? 'Rotation is off with reduced motion' : 'Slowly rotate the camera';
+  }
+  for (const button of document.querySelectorAll('[data-camera-view],#battleView')) {
+    button.setAttribute('aria-label','Change camera view, currently ' + choices.view.label);
+    button.title = 'Change view · ' + choices.view.label;
+  }
+}
 export function frameFight(b, k) {
   // Restore the original camera before Board.resize reads its field of view.
   // The Oracle, background scenes and full-screen fights retain perspective.
   if (b.perspectiveCamera) b.C = b.perspectiveCamera;
   b.fit();
   if (!k) {
-    compose(b,true);
-    if (b.watch?.paused) b.paintFrame();
+    if (b.cameraChoices && (b.cameraChoices.index || b.cameraChoices.rotating)) poseChoice(b);
+    else compose(b,true);
+    if (b.watch?.paused) repaintCamera(b);
     return;
   }
   const s = k || (tall() ? .84 : .8), d = b.home.clone().sub(b.look).multiplyScalar(s);
@@ -143,26 +235,33 @@ export function frameFight(b, k) {
 }
 // the end of a fight: the view leans in on whoever is still standing
 function closeIn(b, B, w) {
+  const choices = b.cameraChoices, revision = choices?.revision;
+  if (choices && (choices.index || choices.rotating)) return;
   const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')).map(u => b.byUid(u.uid)).filter(Boolean); if (!keep.length) return;
   const cx = keep.reduce((t, f) => t + f.g.position.x, 0) / keep.length, cz = keep.reduce((t, f) => t + f.g.position.z, 0) / keep.length;
   const L0 = b.look.clone(), H0 = b.home.clone(), L1 = L0.clone().set(cx * .6, 0, cz * .7), H1 = L1.clone().add(H0.clone().sub(L0).multiplyScalar(.72)); let t = 0, last = performance.now();
-  const go = now => { t = Math.min(1, t + (now - last) / 1300); last = now; const e = 1 - Math.pow(1 - t, 3); b.look.lerpVectors(L0, L1, e); b.home.lerpVectors(H0, H1, e); if (t < 1 && b3on) requestAnimationFrame(go); };
+  const go = now => {
+    if (!b3on || (choices && (choices.phase !== 'combat' || choices.revision !== revision))) return;
+    t = Math.min(1, t + (now - last) / 1300); last = now;
+    const e = 1 - Math.pow(1 - t, 3); b.look.lerpVectors(L0, L1, e); b.home.lerpVectors(H0, H1, e);
+    if (t < 1) requestAnimationFrame(go);
+  };
   b.drift = .18; requestAnimationFrame(go);
 }
 export function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
-export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; }
+export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; syncCameraControls(); }
 
 // ------------------------------------------------------------------ planning on the 3D floor (Will, Dec 13: 3D models in the shop, not picture tokens)
 // While you shop, the 3D canvas moves into the page's own floor box: your half of the floor in the region, your creatures
 // standing on it as models. Taps go through pick3d(); the fight moves the canvas back to the full-screen arena.
 let planHost = null, planWhole = false;
-function home3d() { const a = $('arena3d'), g = $('gl3'); if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); } planHost = null; }
+function home3d() { const a = $('arena3d'), g = $('gl3'); if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); } planHost?.classList.remove('camera-looking'); $('cameraLook')?.remove(); planHost = null; }
 export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
 export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   const b = B3; if (!b || !planReady()) return null; planWhole = whole;
   if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
-  b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); return b;
+  b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
@@ -184,7 +283,8 @@ function lightTiles(b, hi) {
 // whole: the full floor, both sides (the Oracle plans against a board it can see)
 export function framePlan(b, whole = false) {
   const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
-  const tactical = !whole && innerWidth <= 600 && b.placementCamera;
+  const looking = b.cameraChoices?.looking;
+  const tactical = !looking && !whole && innerWidth <= 600 && b.placementCamera;
   b.C = tactical ? b.placementCamera : b.perspectiveCamera || b.C;
   b.R.setSize(r.width, r.height, false);
   b.C.aspect = r.width / r.height;
@@ -195,7 +295,7 @@ export function framePlan(b, whole = false) {
     poseCamera(b,pose);
   } else {
     b.C.updateProjectionMatrix();
-    compose(b,whole);
+    if (looking) poseChoice(b); else compose(b,whole);
   }
 }
 export function celebrate(uid,star) {
@@ -207,7 +307,7 @@ export function celebrate(uid,star) {
   B3.ringFx(f,'#ffd588',1.09,.15);
   B3.num(f,'★'.repeat(star),'cast');
 }
-export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; }
+export function pick3d(x, y) { return planHost && B3 && !cameraLooking() ? B3.pick(x, y) : null; }
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
 export async function scene(region, list, drift = .3) {
@@ -225,7 +325,7 @@ export async function play3d(B, o, done) {
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
-  b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
+  b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
   $('h3t').textContent = o.foe || '';

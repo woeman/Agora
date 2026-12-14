@@ -431,3 +431,32 @@ body.court:has(#game:not([hidden])) #strip .chipx,#game .logbox {border-color:#8
   body.court:has(#game:not([hidden])) .btn {transition:none;translate:none!important}
   #game #bench {scroll-behavior:auto;scroll-snap-type:none}
 }
+
+/* Camera actions share the existing toolbar height. Scenic planning views
+   use an explicit Look state, so their overlay never covers a live drop. */
+#game:not(.lesson) #tools {flex-wrap:nowrap}
+#game #tools [data-camera-view] {flex:1;min-width:44px}
+.camera-look,.battle-camera {display:flex;align-items:center;justify-content:center;gap:6px;z-index:4}
+.camera-look {position:absolute;inset:auto 8px 8px;padding:7px;flex-wrap:wrap;background:#081321eb;border:1px solid #adc3da66;border-radius:4px}
+.camera-look[hidden],.battle-camera[hidden] {display:none}
+.camera-look .camera-status {flex:1 0 100%;text-align:center;color:#dce7ee;font:600 12px/1.2 var(--ui)}
+.camera-look .btn,.battle-camera .btn {min-height:44px;min-width:44px;padding:6px 12px;font:600 12px/1.2 var(--ui);white-space:nowrap}
+.camera-look .btn[aria-pressed=true],.battle-camera .btn[aria-pressed=true] {outline:2px solid #cfedff;outline-offset:-4px}
+#floor.camera-looking :is(.hint,.cap,.foecap,.aim-note) {display:none}
+#floor.camera-looking #gl3 {cursor:default}
+.battle-camera {position:absolute;bottom:calc(64px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px)}
+#arena3d.bg .battle-camera {display:none}
+/* Camera and playback live together at the foot of a fight. The upper
+   statistics sheet keeps its own space, including when it is expanded. */
+@media(min-width:768px) {
+  .battle-camera {left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));transform:none}
+}
+@media(max-width:767px) {
+  body.court:has(#arena3d.on) .meter ol {max-height:min(54dvh,calc(100dvh - 320px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+}
+@media(max-width:767px) and (max-height:460px) {
+  body.court:has(#arena3d.on) .meter ol {max-height:calc(100dvh - 240px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
+@media(max-width:360px) {
+  .camera-look .btn,.battle-camera .btn {padding-inline:8px}
+}

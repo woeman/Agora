@@ -1,0 +1,114 @@
+/* Dark fantasy regalia: the existing live controls, cut from weathered gems
+   and set in engraved metal. Decoration never changes the hit rectangle. */
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn {
+  --regalia-rim:linear-gradient(154deg,#323747 0%,#c0c5cf 13%,#616674 20%,#242b3c 40%,#8a91a1 58%,#d7d0c4 78%,#555969 87%,#202638 100%);
+  --regalia-face:linear-gradient(164deg,#222d4580,#080e1dd9 48%,#24365075 78%,#080c19c9);
+  --regalia-glint:#b5d8ed55;
+  --regalia-rule:#a7b9c478;
+  --regalia-haze:#587eb64d;
+  --regalia-engraving:#060b16c9;
+  --chisel:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px));
+  display:inline-flex;align-items:center;justify-content:center;
+  position:relative;isolation:isolate;clip-path:var(--chisel);
+  border:none;border-radius:0;touch-action:manipulation;
+  min-height:44px;
+  color:#f2eadb;
+  background:var(--regalia-rim)!important;
+  font-family:Cinzel,Georgia,serif;
+  font-weight:700;
+  letter-spacing:.018em;
+  text-shadow:0 2px 2px #010308,0 0 6px #030611;
+  box-shadow:inset 0 1px #f0e6d570,inset 0 -2px #02050b;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::before {
+  content:"";position:absolute;z-index:-2;pointer-events:none;clip-path:inherit;
+  inset:2px;
+  background:
+    linear-gradient(118deg,transparent 0 12%,#d4e3ef1c 12.5% 13%,transparent 13.5% 78%,#a5c6ed22 78.5% 79%,transparent 79.5%),
+    radial-gradient(ellipse at 50% 125%,var(--regalia-haze),transparent 67%),
+    linear-gradient(180deg,#dbeafa29,transparent 13% 70%,#0009),
+    var(--regalia-face),
+    url(../../art/arena/sapphire-stone.webp) 46% 38%/210px auto;
+  background-blend-mode:normal;
+  box-shadow:inset 0 2px 1px var(--regalia-glint),inset 2px 0 2px #d7ddec20,inset -2px 0 3px #0009,inset 0 -4px 3px #02040bd9,inset 0 0 10px #0008;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::after {
+  content:"";position:absolute;z-index:-1;pointer-events:none;clip-path:inherit;
+  inset:5px 6px 6px;
+  border:1px solid var(--regalia-rule);
+  background:
+    linear-gradient(45deg,transparent 36%,#d9d2bfaa 37% 47%,var(--regalia-engraving) 48% 59%,transparent 60%) left center/6px 11px no-repeat,
+    linear-gradient(225deg,transparent 36%,#d9d2bfaa 37% 47%,var(--regalia-engraving) 48% 59%,transparent 60%) right center/6px 11px no-repeat,
+    linear-gradient(90deg,transparent,#dbe3e9a8,transparent) top center/34% 1px no-repeat,
+    linear-gradient(90deg,transparent,#b8d3db44,transparent) bottom center/48% 1px no-repeat;
+  box-shadow:0 1px 1px #0009,inset 0 1px #0008;
+}
+
+/* The primary action is a bloodstone seal with rose-bronze mounts. Active
+   toggles stay lapis, so an enabled option cannot look like the next round. */
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn.pri {
+  --regalia-rim:linear-gradient(150deg,#704e45,#e3c9a3 17%,#967368 28%,#4a2b36 49%,#c8a188 70%,#edcda3 82%,#70424b);
+  --regalia-face:linear-gradient(155deg,#973f54a6,#3d112de3 48%,#7b314aab 79%,#240a20e0);
+  --regalia-glint:#ffb7b271;
+  --regalia-rule:#e2bda17d;
+  --regalia-haze:#d85e5a66;
+  color:#fff0d3!important;
+  letter-spacing:.045em;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn[aria-pressed=true]:not(.pri) {
+  --regalia-face:linear-gradient(155deg,#31526e91,#132a46c9 52%,#39606f88 82%,#0d1d32cf);
+  --regalia-rule:#d2eee8bd;
+  --regalia-glint:#d1f3ea80;
+  --regalia-haze:#7cc1c86b;
+  color:#fff3d9!important;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) [data-a=xp] {
+  --regalia-face:linear-gradient(160deg,#44345e98,#1a1427e0 54%,#47345b96 80%,#100e1bce);
+  --regalia-haze:#9c83bd54;
+  --regalia-rule:#b4a4c481;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) [data-a=lock]:not([aria-pressed=true]) {
+  --regalia-face:linear-gradient(162deg,#223e3eaa,#09161ce5 52%,#26423c85 82%,#07111cd9);
+  --regalia-haze:#6da8a04a;
+  --regalia-rule:#92b7ae79;
+}
+
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:disabled {
+  opacity:.52;
+  filter:saturate(.22);
+  --regalia-glint:#6b71792e;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:focus-visible {
+  --regalia-rule:#effff4;
+  box-shadow:inset 0 0 0 3px #d4fff0;
+  outline:0;
+}
+@media(hover:hover) {
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:enabled:hover {
+    --regalia-rule:#f0e6cfb0;
+    filter:brightness(1.15);
+  }
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:enabled:active {
+  --regalia-glint:#020410;
+  filter:brightness(.9);
+}
+
+/* The ornament sits inside the current layout; compact controls retain their
+   44px height and the board receives exactly the same space. */
+html[data-arena-theme="sapphire-night"] #game #tools .btn,
+html[data-arena-theme="sapphire-night"] #game #inspect {
+  font-family:Cinzel,Georgia,serif;
+  font-weight:700;
+  font-size:12px;
+}
+html[data-arena-theme="sapphire-night"] #game #shopbar .btn {
+  font-family:Cinzel,Georgia,serif;
+  font-weight:700;
+  font-size:13px;
+}
+@media(max-width:600px) {
+  html[data-arena-theme="sapphire-night"] #game #tools .btn {font-size:11px;letter-spacing:0}
+  html[data-arena-theme="sapphire-night"] #game #shopbar .btn {font-size:12px;letter-spacing:0}
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .top .btn {font-family:Cinzel,Georgia,serif;font-weight:700}
+}
