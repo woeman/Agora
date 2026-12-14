@@ -106,6 +106,11 @@ export function sapphirePoolGeometry(pool, {lite = false, height = 0, scale = 1}
 
 export function buildSapphireLandscape({root, materials: P, geometry, put, arch, layout, lite = false}) {
   const rnd = random(), routes = layout.routes.filter(r => ['stream', 'outlet'].includes(r.kind));
+  const bronze = P.bronze ? 'bronze' : 'tarnish', opal = P.opal ? 'opal' : 'gem';
+  // FX consumes a bounded selection of real stones touching the wet edge.
+  // These contacts decorate the surveyed river; they never alter its samples.
+  const contacts = layout.contacts = [];
+  const ivySites = [[-6.66, -7.87, 1.49], [6.66, -7.87, 1.49]];
   function segmentsFor(list) {
     return list.flatMap(r => {
       const points = r.samples.filter((_, i) => i % (lite ? 3 : 4) === 0);
@@ -207,11 +212,25 @@ export function buildSapphireLandscape({root, materials: P, geometry, put, arch,
       if (pool.formal) {
         stoneBetween('stoneShade', a, b, .23, .32, -.055);
         stoneBetween(i % 4 ? 'stone' : 'tarnish', a, b, .27, .055, .13);
+        if (i % 2 === 0) {
+          const outward = p => ({x: pool.position[0] + (p.x - pool.position[0]) * 1.10,
+            y: p.y, z: pool.position[2] + (p.z - pool.position[2]) * 1.10});
+          const aa = outward(a), bb = outward(b);
+          stoneBetween('lapis', aa, bb, .025, .105, -.018);
+          stoneBetween(bronze, aa, bb, .030, .018, .046);
+          if (i % 6 === 0) put('gem', opal, (aa.x + bb.x) / 2,
+            pool.position[1] + .071, (aa.z + bb.z) / 2, .040, .027, .040);
+        }
       } else {
         const size = .25 + rnd() * .26;
         put('weatheredRock', i % 3 ? 'wetRock' : 'weatheredStone', x, pool.position[1] - .045, z,
           size, .17 + rnd() * .09, size * .8, rnd() * .4, rnd() * TAU, rnd() * .2);
       }
+    }
+    if (pool.formal && pool.id.endsWith('-upper')) {
+      const side = Math.sign(pool.position[0]);
+      ivySites.push([pool.position[0] + side * pool.radii[0] * 1.11,
+        pool.position[2], pool.position[1] + .145]);
     }
   }
   const bedGeometry = mergeGeometries(beds, false); beds.forEach(g => g.dispose());
@@ -271,6 +290,11 @@ export function buildSapphireLandscape({root, materials: P, geometry, put, arch,
         const groundY = height(x, z), size = .19 + rnd() * .28;
         put('weatheredRock', rnd() > .38 ? 'wetRock' : 'weatheredStone', x, groundY + .08, z,
           size * 1.4, size * .66, size, rnd() * .5, rnd() * TAU, rnd() * .35); bankRocks++;
+        if (route.kind === 'stream' && contacts.length < (lite ? 8 : 16) &&
+            i % (every * 2) === 0 && side === (Math.round(i / every) % 4 === 0 ? -1 : 1) &&
+            offset < p.width / 2 + size * 1.08 && groundY + .08 - size * .80 < p.y + .05) {
+          contacts.push({x, y: p.y, z, radius: size * .90, tx: p.tx, tz: p.tz, kind: 'rock'});
+        }
         if (rnd() > .42) {
           put('weatheredRock', 'moss', x + side * .05, groundY + size * .48, z, size * .9, .055, size * .8, 0, rnd() * TAU);
         }
@@ -297,10 +321,18 @@ export function buildSapphireLandscape({root, materials: P, geometry, put, arch,
     for (const side of [-1, 1]) {
       const x = p.x + p.tx * side * .49, z = p.z + p.tz * side * .49;
       box('stoneShade', x, deckY + .105, z, span + .05, .15, .14, yaw);
+      const faceX = p.x + p.tx * side * .57, faceZ = p.z + p.tz * side * .57;
+      box('lapis', faceX, deckY + .105, faceZ, span - .13, .061, .025, yaw);
+      for (const along of [-.32, 0, .32]) {
+        box(bronze, faceX + acrossX * span * along, deckY + .106,
+          faceZ + acrossZ * span * along, .035, .105, .033, yaw);
+      }
       for (const edge of [-1, 1]) {
         const bx = p.x + acrossX * edge * (span / 2 + .23) + p.tx * side * .49;
         const bz = p.z + acrossZ * edge * (span / 2 + .23) + p.tz * side * .49;
         box('stone', bx, deckY + .10, bz, .24, .28, .24);
+        if (side === 1 && edge === -1)
+          ivySites.push([bx + p.tx * .13, bz + p.tz * .13, deckY + .24]);
       }
     }
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
@@ -324,6 +356,7 @@ export function buildSapphireLandscape({root, materials: P, geometry, put, arch,
         const z2 = z - 2.25, y2 = height(x, z2);
         put('tapered', 'stoneShade', x, y2 + .3 + h / 2, z2, .24, h, .24);
         put(ruinArch, 'weatheredStone', x, y + h + .39, z - 1.125, 1, 1, 1, 0, Math.PI / 2);
+        ivySites.push([x + side * .22, z + .36, y + h + .42]);
       }
       put('column', 'stoneShade', x + side * .7, y + .18, z + .9, .22, 1.7, .22, Math.PI / 2, .3 * side, .14);
     }
@@ -337,10 +370,25 @@ export function buildSapphireLandscape({root, materials: P, geometry, put, arch,
     for (let i = 0; i < (lite ? 7 : 12); i++) {
       const x = side * (8.2 + rnd() * 5.0), z = 5.8 + rnd() * 3.6, y = height(x, z);
       box(i % 3 ? 'weatheredStone' : 'stoneShade', x, y + .08, z, .5 + rnd(), .16 + rnd() * .12, .4 + rnd() * .5, rnd() * .6);
+      if (i % 3 === 0) {
+        box('lapis', x + .11, y + .195, z + .03, .29, .022, .19, .20);
+        box(bronze, x + .11, y + .21, z + .03, .33, .011, .025, .20);
+      }
+    }
+  }
+  // Ivy hangs from sheltered outer masonry. The moving leaves share the same
+  // material and geometry batches as the existing planting.
+  for (const [index, [x, z, top]] of ivySites.entries()) {
+    if (lite && index >= 6) continue;
+    box('cypress', x, top - .27, z, .018, .56, .018);
+    for (let j = 0; j < 3; j++) {
+      put('leaf', j % 2 ? 'leaf' : 'moss', x + (j % 2 ? .046 : -.046),
+        top - .14 - j * .16, z + .035, .075, .105, .030, .10, j * .40, j % 2 ? -.36 : .36, .025);
     }
   }
   const diagnostics = {waterRoutes: layout.routes.length, activeRoutes: layout.routes.filter(r => !r.existing).length,
     pools: layout.pools.length, cascades: layout.impacts.length, aqueductSpans, bridges, bankRocks, reeds,
+    wetRockContacts: contacts.length,
     routeGraph: layout.routes.map(r => ({id: r.id, from: r.from, to: r.to, drop: r.drop, samples: r.samples.length})),
     nodes: layout.nodes.map(n => ({id: n.id, position: [...n.position]}))};
   root.userData.sapphireLandscape = diagnostics;

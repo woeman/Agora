@@ -4,6 +4,7 @@ import * as T from 'three';
 import {sapphireMaterials} from './sapphire-materials.js';
 import {createSapphireEffects} from './arena-sapphire-fx.js';
 import {sapphireWaterLayout, buildSapphireLandscape} from './sapphire-landscape.js';
+import {buildSapphireOrnaments} from './sapphire-ornaments.js';
 
 const TAU = Math.PI * 2;
 const MOON = [-3, 14, -32];
@@ -29,30 +30,57 @@ function mountainRange({width, depth, z, peaks, seed, low, high, lite, material,
   function height(x, worldZ) {
     const crestZ = z + Math.sin(x * .13 + seed) * 1.7
       + (landscapeNoise(x * .18, 0, seed) - .5) * 2.2;
-    const shoulder = Math.exp(-Math.pow(Math.abs((worldZ - crestZ) / (depth * .31)), 1.68));
+    const shoulder = Math.exp(-Math.pow(Math.abs((worldZ - crestZ) / (depth * .31)), 1.42));
     let summit = 1.2;
     for (const [px, ph, pw] of peaks) summit = Math.max(summit, ph * Math.exp(-Math.pow((x - px) / pw, 2)));
-    const erosion = .72 + landscapeNoise(x * .23, worldZ * .12, seed) * .37
-      + landscapeNoise(x * .66, worldZ * .39, seed + 9) * .13;
-    const ridges = Math.abs(landscapeNoise(x * .58, worldZ * .31, seed + 22) - .5) * 1.1;
-    return -1.15 + Math.max(0, summit * erosion - ridges) * shoulder;
+    const erosion = .65 + landscapeNoise(x * .27, worldZ * .19, seed) * .42
+      + landscapeNoise(x * .69, worldZ * .47, seed + 9) * .17;
+    // Broken spines and narrow gullies give the skyline rock faces instead of
+    // smooth conical shoulders. The original vertex count is unchanged.
+    const fault = Math.pow(Math.abs(landscapeNoise(x * .43, worldZ * .35, seed + 22) - .5) * 2, 1.3);
+    const channel = Math.max(0, landscapeNoise(x * .72, worldZ * .56, seed + 31) - .49) * 3.4;
+    const massif = Math.max(0, summit * erosion - fault * 1.5 - channel) * shoulder;
+    const strata = Math.floor((massif + Math.sin(x * .23) * .10) / .48) * .48;
+    return -1.15 + massif * .76 + Math.max(0, strata) * .24;
   }
-  const g = new T.PlaneGeometry(width, depth, lite ? 66 : 104, lite ? 18 : 28);
+  const columns = lite ? 66 : 104, rows = lite ? 18 : 28;
+  const g = new T.PlaneGeometry(width, depth, columns, rows);
   g.rotateX(-Math.PI / 2); g.translate(0, 0, z);
-  const p = g.attributes.position, colors = new Float32Array(p.count * 3);
+  const p = g.attributes.position, uv = g.attributes.uv, colors = new Float32Array(p.count * 3);
   const shade = new T.Color(low), light = new T.Color(high), c = new T.Color();
+  const slate = new T.Color(0x76808a), basalt = new T.Color(0x283343);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), worldZ = p.getZ(i), y = height(x, worldZ);
     p.setY(i, y);
     const worn = landscapeNoise(x * .41, worldZ * .45, seed + 43);
     const exposure = Math.min(1, Math.max(0, y / 17 + worn * .30));
+    const dx = (height(x + .23, worldZ) - height(x - .23, worldZ)) / .46;
+    const dz = (height(x, worldZ + .23) - height(x, worldZ - .23)) / .46;
+    const steep = 1 - 1 / Math.sqrt(1 + dx * dx + dz * dz);
+    const seam = Math.pow(Math.max(0, Math.sin(y * 2.7 + x * .16 + worldZ * .13)), 6);
     c.copy(shade).lerp(light, exposure);
-    c.multiplyScalar(.94 + landscapeNoise(x * .9, worldZ * .9, seed + 7) * .12);
+    c.lerp(slate, steep * .26 + seam * .17);
+    c.lerp(basalt, Math.max(0, .48 - worn) * .46);
+    c.multiplyScalar(.78 + landscapeNoise(x * .83, worldZ * .87, seed + 7) * .34);
     colors.set([c.r, c.g, c.b], i * 3);
+    uv.setXY(i, (x + width / 2) / 4, (worldZ - z + depth / 2) / 4);
   }
   g.setAttribute('color', new T.BufferAttribute(colors, 3)); g.computeVertexNormals();
   const mesh = new T.Mesh(g, material); mesh.name = name; mesh.receiveShadow = true;
-  return {mesh, height};
+  // Props and stratum patches use the rendered triangles, not an analytical
+  // height that can diverge on a coarse ridge. This prevents suspended shelves
+  // and city foundations when a low camera looks along a mountain flank.
+  function surfaceHeight(x, worldZ) {
+    const u = (x + width / 2) / width * columns, v = (worldZ - z + depth / 2) / depth * rows;
+    if (u < 0 || v < 0 || u > columns || v > rows) return height(x, worldZ);
+    const ix = Math.min(columns - 1, Math.floor(u)), iz = Math.min(rows - 1, Math.floor(v));
+    const fu = u - ix, fv = v - iz, a = iz * (columns + 1) + ix;
+    const ha = p.getY(a), hb = p.getY(a + columns + 1), hc = p.getY(a + columns + 2), hd = p.getY(a + 1);
+    return fu + fv <= 1
+      ? ha + (hd - ha) * fu + (hb - ha) * fv
+      : hb * (1 - fu) + hc * (fu + fv - 1) + hd * (1 - fv);
+  }
+  return {mesh, height: surfaceHeight};
 }
 
 // An open stone arch, with an intrados rather than a dark painted rectangle.
@@ -110,7 +138,8 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
     disk('silver', x, baseY + .23, z, radius * 1.33, .05);
     disk('stone', x, baseY + .31, z, radius * 1.2, .12);
     disk('lapis', x, baseY + .40, z, radius * 1.04, .055);
-    put('tapered', 'stone', x, baseY + .37 + height / 2, z, radius, height, radius);
+    put('tapered', P.carvedStone ? 'carvedStone' : 'stone',
+      x, baseY + .37 + height / 2, z, radius, height, radius);
     const flutes = lite ? 7 : 10;
     for (let k = 0; k < flutes; k++) {
       const a = k * TAU / flutes;
@@ -223,12 +252,6 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   for (const x of [-2.325, 2.325]) column(x, -7.55, 2.00, .34, .72);
   put(mainArch, 'stonePale', 0, 3.39, -7.55);
   put(mainInlay, 'silver', 0, 3.38, -7.20);
-  for (let i = 1; i < 12; i++) {
-    const a = Math.PI * i / 12;
-    put('gem', i % 3 ? 'tarnish' : 'lapis', Math.cos(a) * 2.20,
-      3.39 + Math.sin(a) * 1.80, -7.197, .046, .10, .026, 0, 0, a - Math.PI / 2);
-  }
-  put('gem', 'gem', 0, 5.18, -7.18, .14, .23, .07);
   for (const side of [-1, 1]) {
     const x = side * 4.62;
     column(x, -7.55, 2.55, .37, .72);
@@ -239,8 +262,6 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
     // The shallow wing wall carries a band of geometric inlay, not lettering.
     box('stoneShade', side * 5.05, 1.10, -8.09, 3.35, .8, .45);
     box('stonePale', side * 5.05, 1.54, -8.09, 3.5, .09, .59);
-    for (let i = 0; i < 8; i++) put('gem', 'tarnish', side * (3.6 + .4 * i),
-      1.15, -7.85, .10, .10, .025, 0, 0, Math.PI / 4);
   }
 
   // Asymmetric broken colonnades give the court a long history and a readable
@@ -368,6 +389,8 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
 
   const waterLayout = sapphireWaterLayout({lite});
   buildSapphireLandscape({root, materials: P, geometry, put, arch, layout: waterLayout, lite});
+  buildSapphireOrnaments({root, materials: P, geometry, put, arch, ranges,
+    layout: waterLayout, lite});
 
   // One instanced draw per geometry/material pair, regardless of stone count.
   let instanceCount = 0;

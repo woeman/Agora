@@ -222,6 +222,12 @@ assert.equal(defaultDisposals.get(b.defaultTile) || 0, 0);
 const retiredVersion = first.tileMap.version;
 firstPaint.fire('load');
 assert.equal(first.tileMap.version, retiredVersion, 'retired custom texture callback mutated its disposed map');
+for (const suffix of ['court-ivory.webp', 'court-lapis.webp', 'court-silver.webp']) {
+  const image = pendingImages.slice(0, requestBeforeRegional).find(request => request.src?.endsWith(suffix));
+  assert(image, 'missing dedicated material request: ' + suffix);
+  image.fire('load');
+  assert.equal(first.tileMap.version, retiredVersion, 'retired material repainted the disposed arena: ' + suffix);
+}
 const enamelImage = requestedSince(requestBeforeRegional, 'art/paving.jpg');
 const regionalDais = requestedSince(requestBeforeRegional, 'mideast-stone.jpg');
 const lateModel = b.modelLoads.at(-1); assert(lateModel);
@@ -308,6 +314,12 @@ const stillTime = pe.time, initialPaints = pb.R.paints;
 requestedSince(previewRequest, 'sapphire-stone.webp').fire('load'); advance(pb);
 assert(pb.R.paints > initialPaints, 'paused preview did not repaint its newly loaded texture');
 assert.equal(pe.time, stillTime);
+for (const suffix of ['court-ivory.webp', 'court-lapis.webp', 'court-silver.webp']) {
+  const before = pb.R.paints;
+  requestedSince(previewRequest, suffix).fire('load'); advance(pb);
+  assert(pb.R.paints > before, 'paused preview did not repaint its late decorative material: ' + suffix);
+  assert.equal(pe.time, stillTime, 'a material download resumed the atmosphere');
+}
 nodes.motion.onclick(); advance(pb, 1 / 60, 10);
 assert(!pb.still && pe.time > stillTime);
 nodes.motion.onclick();

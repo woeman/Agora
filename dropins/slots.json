@@ -274,11 +274,18 @@
     {
       "branch": "chatgpt/sapphire-depth-camera-2026-12-15",
       "requestedBy": "Will",
-      "reason": "Build the requested richer arena waterways and backdrop, alternate camera controls, two- and three-star podium treatments, and stronger dark fantasy buttons. Prepare this completed new batch for review before publication.",
+      "reason": "Build the requested richer arena waterways and backdrop, alternate camera controls, two- and three-star podiums, and dark fantasy UI. Will additionally requested the detailed jewelled interface and celestial court art pass on 2026-12-15, including original frame/material assets, carved architecture, refined water, and matching panels. Preserve the approved Girtablilu solar integration. Prepare the completed revision for review before publication.",
       "files": [
         ".github/workflows/pages.yml",
         "AI-GUIDE.md",
+        "bestiary/art/arena/court-ivory.webp",
+        "bestiary/art/arena/court-lapis.webp",
+        "bestiary/art/arena/court-silver.webp",
+        "bestiary/art/ui/reliquary-card.webp",
+        "bestiary/art/ui/ruby-regalia.webp",
+        "bestiary/art/ui/sapphire-regalia.webp",
         "bestiary/docs/SAPPHIRE_ARENA.md",
+        "bestiary/docs/SAPPHIRE_ART.md",
         "bestiary/js/arena-sapphire-fx.js",
         "bestiary/js/arena-sapphire.js",
         "bestiary/js/board.js",
@@ -286,6 +293,7 @@
         "bestiary/js/rank-podium.js",
         "bestiary/js/sapphire-landscape.js",
         "bestiary/js/sapphire-materials.js",
+        "bestiary/js/sapphire-ornaments.js",
         "bestiary/js/sapphire-preview.js",
         "bestiary/modes/agora.html",
         "bestiary/modes/css/sapphire-regalia.css",
@@ -300,6 +308,20 @@
         "tools/test-sapphire-landscape.mjs"
       ],
       "pullRequest": 162
+    },
+    {
+      "branch": "chatgpt/girtablilu-solar-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Fit the revised Girtablilu tail and three armour colours to the battlefield. Add lighting limited to these models, the matching visual scale and contact positions, and the three-star solar effect for review.",
+      "files": [
+        "bestiary/ranks/girtablilu-2.glb",
+        "bestiary/ranks/girtablilu-3.glb",
+        "bestiary/js/board.js",
+        "bestiary/js/sun-gate.js",
+        "bestiary/js/sun-metal.js",
+        "dropins/slots.json"
+      ],
+      "pullRequest": 161
     }
   ]
 }

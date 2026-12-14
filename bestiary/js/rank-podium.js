@@ -18,8 +18,8 @@ function phaseOf(seed) {
   return n*.019;
 }
 
-// One solid draw contains the stepped setting, metalwork and cut gems. Vertex
-// colours give the metal a worn surface; the gems use a smoother, lit finish.
+// One solid draw contains the stepped setting, metalwork and cut gems. Inset
+// dark enamel, a braided lip and small raised palmettes survive a still render.
 function setting(star, p, lite) {
   const parts=[], segments=lite?24:48;
   function part(geometry, colour, gem=0) {
@@ -28,7 +28,7 @@ function setting(star, p, lite) {
     const pos=geometry.attributes.position, rgb=new Float32Array(pos.count*3), mask=new Float32Array(pos.count);
     const c=new T.Color(colour);
     for (let i=0;i<pos.count;i++) {
-      const wear=gem?1:.91+.09*Math.sin(pos.getX(i)*49+pos.getZ(i)*37+pos.getY(i)*51)**2;
+      const wear=gem>0?1:.88+.12*Math.sin(pos.getX(i)*49+pos.getZ(i)*37+pos.getY(i)*51)**2;
       rgb.set([c.r*wear,c.g*wear,c.b*wear],i*3);mask[i]=gem;
     }
     geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
@@ -37,23 +37,57 @@ function setting(star, p, lite) {
   const outline=star===2?
     [[.369,.075],[.369,.107],[.384,.107],[.384,.126],[.410,.126],[.424,.108],[.424,.086],[.410,.075],[.369,.075]]:
     [[.367,.071],[.367,.115],[.379,.115],[.379,.141],[.414,.141],[.437,.120],[.445,.103],[.445,.080],[.431,.071],[.367,.071]];
-  part(new T.LatheGeometry(outline.map(([x,y])=>new T.Vector2(x,y)),segments),star===2?0x92969a:p.stone);
-  for (const [r,y,tube] of star===2?[[.414,.123,.008],[.421,.089,.004]]:[[.416,.143,.008],[.439,.088,.006]]) {
+  part(new T.LatheGeometry(outline.map(([x,y])=>new T.Vector2(x,y)),segments),star===2?0x8b939b:p.stone,star===2?0:-1);
+  for (const [r,y,tube] of star===2?[[.414,.123,.006],[.421,.089,.004],[.375,.109,.0025]]:[[.416,.143,.007],[.439,.088,.005],[.379,.121,.003]]) {
     const ring=new T.TorusGeometry(r,tube,5,segments);ring.rotateX(Math.PI/2);ring.translate(0,y,0);
-    part(ring,star===2?0xc8c9c2:p.edge);
+    part(ring,star===2?0xcbd0cc:p.edge);
+  }
+  const rim=star===2?.425:.446,lower=star===2?.092:.088,upper=star===2?.111:.118;
+  part(new T.LatheGeometry([[rim,lower],[rim,upper],[rim+.0015,upper],[rim+.0015,lower]].map(([x,y])=>new T.Vector2(x,y)),segments),star===2?0x283b43:p.stone,-1);
+
+  // Two fine silver cords cross around the outer lip. They are geometry in the
+  // same merged mesh, rather than another glow plane or draw call.
+  const braidRadius=star===2?.418:.437,braidY=star===2?.120:.130,braidTurns=lite?12:20;
+  for(const phase of [0,Math.PI]){
+    const points=[],n=lite?48:96;
+    for(let i=0;i<=n;i++){
+      const a=i*TAU/n,r=braidRadius+.0023*Math.sin(a*braidTurns+phase),y=braidY+.0023*Math.cos(a*braidTurns+phase);
+      points.push(new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+    }
+    const cord=new T.TubeGeometry(new T.CatmullRomCurve3(points,false),n,.0018,3,false);
+    part(cord,star===2?(phase?0x919eaa:0xe0e0d1):(phase?p.metal:p.edge));
+  }
+  // Short diagonal cuts sit on the dark enamel band; brighter beads punctuate
+  // it at a coarser rhythm, which remains legible at phone scale.
+  const engraving=lite?16:28;
+  for(let i=0;i<engraving;i++){
+    const a=i*TAU/engraving,y=(lower+upper)/2;
+    const cut=new T.BoxGeometry(.011,.003,.0026);
+    cut.rotateZ(i%2?.54:-.54);cut.rotateY(Math.PI/2-a);cut.translate(Math.cos(a)*(rim+.002),y,Math.sin(a)*(rim+.002));
+    part(cut,star===2?0x819aab:p.metal);
+    if(i%2===0){
+      const bead=new T.OctahedronGeometry(star===2?.0035:.0045,0);
+      bead.translate(Math.cos(a)*(rim+.002),lower+.0025,Math.sin(a)*(rim+.002));part(bead,star===2?0xc4ceca:p.edge);
+    }
   }
   const jewelColour=star===2?0xb7c9ce:p.gem;
   for (let i=0;i<star;i++) {
     const angle=star===2?Math.PI/2+(i?1:-1)*.88:Math.PI/2+i*TAU/3;
-    const r=star===2?.398:.407, y=star===2?.133:.153;
+    const r=star===2?.398:.407, y=star===2?.133:.157;
     const socket=new T.OctahedronGeometry(1,0);
     socket.scale(star===2?.037:.045,.014,star===2?.045:.047);
     socket.rotateY(-angle);socket.translate(Math.cos(angle)*r,y,Math.sin(angle)*r);
     part(socket,star===2?0xe0ddd0:p.metal);
-    const gem=new T.OctahedronGeometry(1,0);
-    gem.scale(star===2?.025:.034,star===2?.019:.028,star===2?.031:.035);
+    const gem=new T.IcosahedronGeometry(1,0);
+    gem.scale(star===2?.025:.032,star===2?.019:.029,star===2?.031:.036);
     gem.rotateY(-angle);gem.translate(Math.cos(angle)*r,y+.009,Math.sin(angle)*r);
-    part(gem,jewelColour,1);
+    part(gem,jewelColour,star===2?2:1);
+    for(const sign of [-1,1]){
+      const prong=new T.BoxGeometry(.004,star===2?.019:.026,.005);
+      const tangent=star===2?.027:.033;
+      prong.rotateY(-angle);prong.translate(Math.cos(angle)*r-Math.sin(angle)*tangent*sign,y+.008,Math.sin(angle)*r+Math.cos(angle)*tangent*sign);
+      part(prong,star===2?0xd7d8cd:p.edge);
+    }
   }
   // Three stars keep a small crown silhouette even with all motion disabled.
   // Its inner edge leaves the existing cost inlay at r=.345 completely exposed.
@@ -61,23 +95,46 @@ function setting(star, p, lite) {
   for (let i=0;i<ornaments;i++) {
     const a=i*TAU/ornaments, r=star===2?.414:.426;
     const tooth=new T.OctahedronGeometry(1,0);
-    tooth.scale(star===2?.008:.012,star===2?.005:(i%2?.014:.025),star===2?.010:.012);
+    tooth.scale(star===2?.008:.012,star===2?.005:(i%2?.014:.023),star===2?.010:.012);
     tooth.rotateY(-a);tooth.translate(Math.cos(a)*r,star===2?.132:.150,Math.sin(a)*r);
     part(tooth,star===2?0xb4b8b9:p.metal);
   }
+  const leafShape=new T.Shape();leafShape.moveTo(-.014,0);leafShape.lineTo(-.016,.014);
+  leafShape.lineTo(-.006,.027);leafShape.lineTo(0,.048);leafShape.lineTo(.006,.027);
+  leafShape.lineTo(.016,.014);leafShape.lineTo(.014,0);leafShape.lineTo(0,.007);leafShape.closePath();
+  const leaf=new T.ExtrudeGeometry(leafShape,{depth:.003,bevelEnabled:false,curveSegments:1,steps:1});
+  const leaves=star===2?4:6;
+  for(let i=0;i<leaves;i++){
+    const a=i*TAU/leaves+(star===2?Math.PI/4:0),r=star===2?.414:.431,scale=star===2?.33:(i%2?.63:1);
+    const petal=leaf.clone();petal.scale(star===2?.65:1,scale,1);
+    petal.rotateY(Math.PI/2-a);petal.translate(Math.cos(a)*r,star===2?.126:.144,Math.sin(a)*r);
+    part(petal,star===2?0xc5cecb:p.edge);
+  }
+  leaf.dispose();
   const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
   const glow={value:star===2?.18:.36};
-  const material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.63,roughness:.47});
+  const material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.68,roughness:.43});
   material.onBeforeCompile=shader=>{
     shader.uniforms.uRankJewel=glow;
-    shader.vertexShader='attribute float aGem; varying float vRankGem;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvRankGem = aGem;');
-    shader.fragmentShader='varying float vRankGem; uniform float uRankJewel;\n'+shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .19, vRankGem);')
-      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .22, vRankGem);')
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vRankGem * uRankJewel;');
+    shader.vertexShader='attribute float aGem; varying float vRankGem; varying vec3 vRankPoint;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvRankGem = aGem; vRankPoint = position;');
+    shader.fragmentShader='varying float vRankGem; varying vec3 vRankPoint; uniform float uRankJewel;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.20,step(.5,vRankGem));
+        roughnessFactor=mix(roughnessFactor,.81,1.-step(-.5,vRankGem));`)
+      .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+        metalnessFactor=mix(metalnessFactor,.18,step(.5,vRankGem));
+        metalnessFactor=mix(metalnessFactor,.06,1.-step(-.5,vRankGem));`)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float rankJewel=step(.5,vRankGem),rankOpal=step(1.5,vRankGem);
+        float rankAngle=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+        float inclusion=.5+.5*sin(dot(vRankPoint,vec3(57.,83.,39.))+normal.x*4.+normal.z*3.);
+        vec3 opal=mix(vec3(.28,.56,.54),vec3(.56,.37,.64),inclusion);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.79+opal*(.13+.15*rankAngle),rankOpal);
+        totalEmissiveRadiance+=diffuseColor.rgb*rankJewel*uRankJewel;
+        totalEmissiveRadiance+=opal*rankOpal*rankAngle*.08;`);
   };
-  material.customProgramCacheKey=()=> 'rank-podium-jewels-v1';
+  material.customProgramCacheKey=()=> 'rank-podium-jewels-v2';
   const mesh=new T.Mesh(geometry,material);mesh.name='Rank '+star+' carved setting';mesh.receiveShadow=true;
   return {mesh,glow};
 }
@@ -100,12 +157,15 @@ const flowFragment=`
       heat=.33+.28*cuts;
     }else{
       if(uMotion<.5)discard;
-      float edge=abs(vUv.x-.5)*2.;
+      float centre=.5+.085*vUv.y*sin(vUv.y*8.-uTime*3.8+vSeed);
+      float edge=abs(vUv.x-centre)*2.;
       float life=pow(max(0.,sin(vUv.y*3.1415926)),.58);
       float grain=.78+.15*sin(vUv.y*21.-uTime*6.+vSeed)+.07*cos(vUv.y*43.+uTime*3.7+vSeed);
-      alpha=pow(max(0.,1.-edge*edge),1.45)*life*grain;
+      float tapered=uStyle<1.5?edge/(1.-vUv.y*.62):edge;
+      alpha=pow(max(0.,1.-tapered*tapered),1.45)*life*grain;
       alpha*=uStyle>1.5?(uStyle>3.5?.60:.84):.97;
-      heat=clamp((1.-edge)*(.91-.40*vUv.y)+.10*grain,0.,1.);
+      float filament=pow(max(0.,1.-edge),9.)*(.7+.3*sin(vUv.y*28.-uTime*4.6+vSeed));
+      heat=clamp((1.-edge)*(.87-.39*vUv.y)+.10*grain+.13*filament,0.,1.);
     }
     alpha*=uIntensity;
     if(alpha<.008)discard;
@@ -130,7 +190,7 @@ function flowingTrim(star,p,lite) {
     for(let i=0;i<n;i++){const a=first+i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
     return first;
   }
-  const trace=strip(traceSteps,0,0), radius=star===2?.398:.440, width=star===2?.0018:.0035, height=star===2?.128:.151;
+  const trace=strip(traceSteps,0,0), radius=star===2?.398:.440, width=star===2?.0027:.0035, height=star===2?.128:.151;
   for(let i=0;i<=traceSteps;i++)for(let j=0;j<2;j++){
     const angle=i*TAU/traceSteps,r=radius+(j?width:-width),v=trace+i*2+j;
     positions.set([r*Math.cos(angle),height,r*Math.sin(angle)],v*3);uv.set([i/traceSteps,j],v*2);
@@ -244,7 +304,7 @@ export function createRankPodium({root,star,cid,lite=false,still=false,seed=0}) 
       diagnostics.motion=!!motion;diagnostics.intensity=intensity;
       flow.uniforms.uMotion.value=motion?1:0;
       // A static jewel setting remains rich when particles and wisps are off.
-      solid.glow.value=star===2?.18:(motion?.34:.45);
+      solid.glow.value=(star===2?.20:(motion?.34:.45))*(.72+.28*intensity);
       flow.uniforms.uIntensity.value=intensity;
       if(sparks){sparks.mesh.visible=!!motion;sparks.uniforms.uIntensity.value=intensity;sparks.uniforms.uViewport.value=Math.max(1,viewportHeight||800);}
       if(!motion)return;

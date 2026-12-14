@@ -1,114 +1,356 @@
-/* Dark fantasy regalia: the existing live controls, cut from weathered gems
-   and set in engraved metal. Decoration never changes the hit rectangle. */
+/* Sapphire regalia. Painted, nine-sliced settings carry the ornament; the
+   controls and labels remain native. No decorative layer receives a tap. */
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) {
+  --regalia-panel:linear-gradient(145deg,#182337c2,#070c17e6 76%),url(../../art/arena/sapphire-stone.webp) 46% 35%/360px auto;
+  --regalia-metal:#9ba7a6;
+  --regalia-ivory:#f2e8d5;
+  --regalia-etch:#a8b5b445;
+  --regalia-rosette:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23aeb9b4' stroke-width='.8' opacity='.38'%3E%3Cpath d='m32 8 5 16 15-12-12 15 16 5-16 5 12 15-15-12-5 16-5-16-15 12 12-15-16-5 16-5-12-15 15 12Z'/%3E%3Ccircle cx='32' cy='32' r='7'/%3E%3Ccircle cx='32' cy='32' r='24' stroke-dasharray='1 4'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* The image supplies the real carved silver, opal and lapis. Nine-slicing
+   preserves its corners on narrow phone controls and broad desktop ones. */
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn {
-  --regalia-rim:linear-gradient(154deg,#323747 0%,#c0c5cf 13%,#616674 20%,#242b3c 40%,#8a91a1 58%,#d7d0c4 78%,#555969 87%,#202638 100%);
-  --regalia-face:linear-gradient(164deg,#222d4580,#080e1dd9 48%,#24365075 78%,#080c19c9);
-  --regalia-glint:#b5d8ed55;
-  --regalia-rule:#a7b9c478;
-  --regalia-haze:#587eb64d;
-  --regalia-engraving:#060b16c9;
-  --chisel:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px));
+  --regalia-art:url(../../art/ui/sapphire-regalia.webp);
+  --regalia-slice:82 132;
+  --regalia-width:10px 15px;
+  --regalia-hue:0deg;
+  --regalia-light:1;
+  --regalia-saturation:.94;
+  --regalia-rule:#d4e6df32;
+  --regalia-glint:#dcebe455;
+  --regalia-haze:#5d94bd16;
   display:inline-flex;align-items:center;justify-content:center;
-  position:relative;isolation:isolate;clip-path:var(--chisel);
-  border:none;border-radius:0;touch-action:manipulation;
-  min-height:44px;
-  color:#f2eadb;
-  background:var(--regalia-rim)!important;
-  font-family:Cinzel,Georgia,serif;
-  font-weight:700;
-  letter-spacing:.018em;
-  text-shadow:0 2px 2px #010308,0 0 6px #030611;
-  box-shadow:inset 0 1px #f0e6d570,inset 0 -2px #02050b;
+  position:relative;isolation:isolate;
+  min-height:44px;min-width:44px;
+  border:0;border-radius:5px;clip-path:none;
+  background:transparent!important;
+  color:var(--regalia-ivory);
+  font-family:Cinzel,Georgia,serif;font-weight:700;
+  letter-spacing:.015em;line-height:1.15;
+  text-shadow:0 1px #07090f,0 2px 3px #02040d,0 0 6px #030611;
+  box-shadow:none;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:filter .16s,color .16s;
+  filter:drop-shadow(0 2px 1px #02050bb3);
 }
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::before {
-  content:"";position:absolute;z-index:-2;pointer-events:none;clip-path:inherit;
-  inset:2px;
+  content:"";position:absolute;z-index:-2;inset:0;
+  pointer-events:none;clip-path:none;border-radius:5px;
+  border:8px solid transparent;
+  border-image-source:var(--regalia-art);
+  border-image-slice:var(--regalia-slice) fill;
+  border-image-width:var(--regalia-width);
+  border-image-repeat:stretch;
   background:
-    linear-gradient(118deg,transparent 0 12%,#d4e3ef1c 12.5% 13%,transparent 13.5% 78%,#a5c6ed22 78.5% 79%,transparent 79.5%),
-    radial-gradient(ellipse at 50% 125%,var(--regalia-haze),transparent 67%),
-    linear-gradient(180deg,#dbeafa29,transparent 13% 70%,#0009),
-    var(--regalia-face),
-    url(../../art/arena/sapphire-stone.webp) 46% 38%/210px auto;
-  background-blend-mode:normal;
-  box-shadow:inset 0 2px 1px var(--regalia-glint),inset 2px 0 2px #d7ddec20,inset -2px 0 3px #0009,inset 0 -4px 3px #02040bd9,inset 0 0 10px #0008;
+    radial-gradient(ellipse at 50% 110%,#4879a266,transparent 68%),
+    linear-gradient(160deg,#16283b65,#060c1b80),
+    url(../../art/arena/sapphire-stone.webp) 45% 38%/160px auto;
+  background-origin:padding-box;background-clip:padding-box;
+  box-shadow:none;
+  filter:hue-rotate(var(--regalia-hue)) saturate(var(--regalia-saturation)) brightness(var(--regalia-light));
+  transition:filter .16s,translate .12s;
 }
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::after {
-  content:"";position:absolute;z-index:-1;pointer-events:none;clip-path:inherit;
-  inset:5px 6px 6px;
-  border:1px solid var(--regalia-rule);
+  content:"";position:absolute;z-index:-1;
+  pointer-events:none;clip-path:none;
+  inset:10px 14px;border:1px solid var(--regalia-rule);border-radius:2px;
   background:
-    linear-gradient(45deg,transparent 36%,#d9d2bfaa 37% 47%,var(--regalia-engraving) 48% 59%,transparent 60%) left center/6px 11px no-repeat,
-    linear-gradient(225deg,transparent 36%,#d9d2bfaa 37% 47%,var(--regalia-engraving) 48% 59%,transparent 60%) right center/6px 11px no-repeat,
-    linear-gradient(90deg,transparent,#dbe3e9a8,transparent) top center/34% 1px no-repeat,
-    linear-gradient(90deg,transparent,#b8d3db44,transparent) bottom center/48% 1px no-repeat;
-  box-shadow:0 1px 1px #0009,inset 0 1px #0008;
+    linear-gradient(90deg,transparent,var(--regalia-glint),transparent) top center/37% 1px no-repeat,
+    radial-gradient(ellipse at 50% 125%,var(--regalia-haze),transparent 70%);
+  box-shadow:0 1px 1px #02040b6b,inset 0 1px #02050b80;
+  transition:border-color .16s,box-shadow .16s;
 }
 
-/* The primary action is a bloodstone seal with rose-bronze mounts. Active
-   toggles stay lapis, so an enabled option cannot look like the next round. */
+/* The main seal is ruby set in rose bronze. Utility gems remain subordinate
+   and the enabled Lock state has its own luminous inlay and native label. */
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn.pri {
-  --regalia-rim:linear-gradient(150deg,#704e45,#e3c9a3 17%,#967368 28%,#4a2b36 49%,#c8a188 70%,#edcda3 82%,#70424b);
-  --regalia-face:linear-gradient(155deg,#973f54a6,#3d112de3 48%,#7b314aab 79%,#240a20e0);
-  --regalia-glint:#ffb7b271;
-  --regalia-rule:#e2bda17d;
-  --regalia-haze:#d85e5a66;
-  color:#fff0d3!important;
+  --regalia-art:url(../../art/ui/ruby-regalia.webp);
+  --regalia-saturation:1.03;
+  --regalia-rule:#efd1a35c;
+  --regalia-glint:#ffe5bf70;
+  --regalia-haze:#e66f641e;
+  color:#fff1d7!important;
   letter-spacing:.045em;
-}
-html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn[aria-pressed=true]:not(.pri) {
-  --regalia-face:linear-gradient(155deg,#31526e91,#132a46c9 52%,#39606f88 82%,#0d1d32cf);
-  --regalia-rule:#d2eee8bd;
-  --regalia-glint:#d1f3ea80;
-  --regalia-haze:#7cc1c86b;
-  color:#fff3d9!important;
+  filter:drop-shadow(0 2px 2px #09020b) drop-shadow(0 0 5px #9a2f3826);
 }
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) [data-a=xp] {
-  --regalia-face:linear-gradient(160deg,#44345e98,#1a1427e0 54%,#47345b96 80%,#100e1bce);
-  --regalia-haze:#9c83bd54;
-  --regalia-rule:#b4a4c481;
+  --regalia-hue:37deg;
+  --regalia-saturation:.83;
+  --regalia-haze:#b192d81c;
+  --regalia-rule:#d6c2eb48;
 }
-html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) [data-a=lock]:not([aria-pressed=true]) {
-  --regalia-face:linear-gradient(162deg,#223e3eaa,#09161ce5 52%,#26423c85 82%,#07111cd9);
-  --regalia-haze:#6da8a04a;
-  --regalia-rule:#92b7ae79;
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) [data-a=lock] {
+  --regalia-hue:-51deg;
+  --regalia-saturation:.68;
+  --regalia-haze:#8fb8a91a;
+  --regalia-rule:#beded14d;
 }
-
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn[aria-pressed=true]:not(.pri) {
+  --regalia-light:1.16;
+  --regalia-rule:#d3f5dcba;
+  --regalia-glint:#eefff4cf;
+  --regalia-haze:#a8e0cd29;
+  color:#fff8df!important;
+}
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn[aria-pressed=true]:not(.pri)::after {
+  box-shadow:inset 0 0 0 1px #16352b,0 0 5px #c7f3dc2e;
+}
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:disabled {
-  opacity:.52;
-  filter:saturate(.22);
-  --regalia-glint:#6b71792e;
+  --regalia-saturation:.2;
+  --regalia-light:.57;
+  --regalia-glint:#a6b0b422;
+  --regalia-rule:#71818e2b;
+  opacity:1;filter:none;color:#aab1bc;cursor:default;
 }
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:focus-visible {
-  --regalia-rule:#effff4;
-  box-shadow:inset 0 0 0 3px #d4fff0;
-  outline:0;
+  --regalia-rule:#e7fff4;
+  --regalia-glint:#f5ffe5;
+  outline:2px solid #ddf4df;outline-offset:1px;
+  box-shadow:0 0 0 3px #07131a;
+  filter:drop-shadow(0 1px 3px #bcdaca33);
 }
 @media(hover:hover) {
   html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:enabled:hover {
-    --regalia-rule:#f0e6cfb0;
-    filter:brightness(1.15);
+    --regalia-light:1.13;
+    --regalia-rule:#e8debf9e;
+    --regalia-glint:#fff1d6bc;
+    filter:drop-shadow(0 2px 3px #020509bd);
   }
 }
 html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:enabled:active {
-  --regalia-glint:#020410;
-  filter:brightness(.9);
+  --regalia-light:.9;
+  --regalia-glint:#050914;
+  translate:none;
+  filter:drop-shadow(0 1px 1px #02050b);
 }
+html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn:enabled:active::before {translate:0 1px}
 
-/* The ornament sits inside the current layout; compact controls retain their
-   44px height and the board receives exactly the same space. */
-html[data-arena-theme="sapphire-night"] #game #tools .btn,
-html[data-arena-theme="sapphire-night"] #game #inspect {
-  font-family:Cinzel,Georgia,serif;
-  font-weight:700;
-  font-size:12px;
+/* One material language joins the court furniture. The existing dimensions,
+   grids, scrolling rails and contextual row are intentionally unchanged. */
+html[data-arena-theme="sapphire-night"] #game :is(#lobby,#traits,#tray,#council,#bench,.logbox,#sel.compact-selection) {
+  position:relative;isolation:isolate;
+  border-color:#87918e7d;border-radius:3px;
+  background:var(--regalia-panel);
+  box-shadow:0 2px 4px #02050b66,inset 0 1px #d5c8a647,inset 0 0 0 3px #030813ad,inset 0 0 0 4px #8d9b9d26;
 }
-html[data-arena-theme="sapphire-night"] #game #shopbar .btn {
+html[data-arena-theme="sapphire-night"] #game :is(#lobby,#traits,#tray,#council,#bench,.logbox)::after {
+  content:"";position:absolute;inset:4px;z-index:-1;
+  pointer-events:none;border-radius:1px;
+  background:
+    linear-gradient(#c9c7ad90,#6f818238) top left/12px 1px no-repeat,
+    linear-gradient(#c9c7ad90,#6f818238) top right/12px 1px no-repeat,
+    linear-gradient(#c9c7ad90,#6f818238) bottom left/12px 1px no-repeat,
+    linear-gradient(#c9c7ad90,#6f818238) bottom right/12px 1px no-repeat,
+    linear-gradient(90deg,#c9c7ad90,#6f818238) top left/1px 12px no-repeat,
+    linear-gradient(90deg,#c9c7ad90,#6f818238) top right/1px 12px no-repeat,
+    linear-gradient(90deg,#c9c7ad90,#6f818238) bottom left/1px 12px no-repeat,
+    linear-gradient(90deg,#c9c7ad90,#6f818238) bottom right/1px 12px no-repeat;
+}
+html[data-arena-theme="sapphire-night"] #game :is(#lobby,#traits)::before,
+html[data-arena-theme="sapphire-night"] #game #council h3 {
+  color:#e8dcc5;
+  border-bottom-color:#b7b79a42;
+  text-shadow:0 1px #02050b;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .top {
+  background:
+    linear-gradient(90deg,#03081773,#10182740 48%,#03081773),
+    linear-gradient(#0a1424c9,#080e1be8),
+    url(../../art/arena/sapphire-stone.webp) center 30%/430px auto;
+  border-bottom-color:#92999896;
+  box-shadow:0 3px 9px #02050b99,inset 0 -2px #040813,inset 0 -3px #c3c8b139;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .top .stats {color:#c9d4de}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .top .stats b {color:#f5e8cc;text-shadow:0 1px 2px #020509}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) #strip .chipx {
+  border-color:#8b9b9b85;
+  background:linear-gradient(160deg,#1e314647,#050b14a8);
+  box-shadow:inset 0 1px #c7c9ad38,inset 0 -2px #02040aa8;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) #strip .round {
+  color:#e9dec5;border-radius:3px;
+  background:var(--regalia-rosette) center/40px no-repeat,linear-gradient(160deg,#26384b36,#050b1499);
   font-family:Cinzel,Georgia,serif;
-  font-weight:700;
-  font-size:13px;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) #strip .chipx:has(img) {
+  border-radius:50%;
+  background:conic-gradient(from 12deg,#1b2b3a,#7d8d8b,#1c2936 26%,#728c94 49%,#152536 70%,#7b7973 89%,#1b2b3a);
+  box-shadow:inset 0 0 0 2px #050b16,0 1px 4px #01040abb;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) #strip .chipx img {
+  border-radius:50%;box-shadow:0 0 0 1px #d0c3a8a1,0 0 0 3px #07111e;
+}
+html[data-arena-theme="sapphire-night"] #council .faces button {
+  position:relative;border-color:#c5bfa1;
+  box-shadow:0 1px 5px #02040bc9,inset 0 0 0 2px #172738,0 0 0 1px #526777;
+}
+html[data-arena-theme="sapphire-night"] #council .faces button::after {
+  content:"";position:absolute;inset:2px;border:1px solid #d8dfc85e;border-radius:50%;pointer-events:none;
+  box-shadow:inset 0 -3px 3px #02060b73;
+}
+html[data-arena-theme="sapphire-night"] #council .faces button[aria-pressed=true] {
+  box-shadow:0 0 0 2px #d6ddc2,0 0 0 3px #273e4b,0 0 12px #9fbaca59;
+}
+html[data-arena-theme="sapphire-night"] #council .teaching b {color:#e9e1cd;text-shadow:0 1px #030711}
+html[data-arena-theme="sapphire-night"] #council .teaching p {color:#d8e0e1}
+
+/* Enamel plaques and silver-mounted trait medallions. Keep the enlarged
+   emblem and original text sizes; ornament must not cost recognition. */
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond {
+  position:relative;isolation:isolate;
+  border-color:#7c8b8f9c;border-radius:3px;
+  background:
+    linear-gradient(115deg,#2b3b4c7d,#0a1220da 75%),
+    url(../../art/arena/sapphire-stone.webp) 35% 40%/220px auto;
+  box-shadow:inset 0 1px #d5caae36,inset 0 -2px #03060cb3,0 1px 2px #01040980;
+  color:#e9ebde;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond::after {
+  content:"";position:absolute;inset:3px;z-index:-1;pointer-events:none;
+  border:1px solid #8fa3ad29;border-radius:1px;
+  background:var(--regalia-rosette) right -6px center/42px no-repeat;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond.lit {
+  border-color:#a7b9aaad;
+  background:
+    linear-gradient(110deg,#243e4894,#0d1b27d9 80%),
+    url(../../art/arena/sapphire-stone.webp) 35% 40%/220px auto;
+  box-shadow:inset 0 1px #e8dfbb55,inset 0 -2px #03070dd9,inset 3px 0 #adbfab38;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond .sigil {
+  color:#faf0d2;
+  background:radial-gradient(ellipse at 38% 25%,#385568,#0b1827 65%,#030a13);
+  box-shadow:0 0 0 1px #16202c,0 1px 1px #c1c2a76b,inset 0 0 0 1px #dddfba66,inset 0 -3px 5px #02050a9c;
+}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond strong {color:#ebd6aa;text-shadow:0 1px 2px #02050b}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond.lit small {color:#b6dfcd}
+html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .bond:is(:hover,:focus-visible) {border-color:#efe0b8;box-shadow:inset 0 0 0 1px #e7e5c164,0 0 5px #b3c7c426}
+
+/* The reserve is a carved tray. Empty sockets carry quiet star engraving;
+   occupied sockets keep the creature, rank and selection ring unobstructed. */
+html[data-arena-theme="sapphire-night"] #game #bench .slot {
+  border-color:#a9b0a780;
+  background:radial-gradient(ellipse at 50% 20%,#263e51,#07101d 74%);
+  box-shadow:inset 0 3px 5px #010309e6,inset 0 0 0 2px #06121f,0 1px #d1c6a585;
+}
+html[data-arena-theme="sapphire-night"] #game #bench .slot::before {
+  content:"";position:absolute;inset:3px;pointer-events:none;border:1px solid #b9bfaa38;border-radius:50%;
+  box-shadow:inset 0 -1px #bbc1a62b;
+}
+html[data-arena-theme="sapphire-night"] #game #bench .slot:empty::after {
+  content:"";position:absolute;inset:5px;pointer-events:none;
+  background:var(--regalia-rosette) center/contain no-repeat;opacity:.55;
+}
+html[data-arena-theme="sapphire-night"] #game #bench .slot:has(.u) {border-color:#d1c9ac}
+html[data-arena-theme="sapphire-night"] #game #bench .slot.drop {border-color:#9ac4d1;background:radial-gradient(#234f65,#0d2538 74%)}
+html[data-arena-theme="sapphire-night"] #game #bench .disc {box-shadow:0 0 0 1px #050a11,0 1px 4px #01030bd9,inset 0 1px #f7e5c245}
+html[data-arena-theme="sapphire-night"] #game #bench .st {color:#f2d798;text-shadow:0 1px 2px #02030a,0 0 4px #070b17}
+html[data-arena-theme="sapphire-night"] #game #tray .it {
+  border-color:#9b9d8d;border-radius:3px;
+  background:#091320;
+  box-shadow:0 1px 3px #03050bd9,inset 0 0 0 2px #0a0c11;
+}
+html[data-arena-theme="sapphire-night"] #game #tray .it::after {
+  content:"";position:absolute;inset:2px;pointer-events:none;
+  border:1px solid #ddceb045;border-radius:1px;
+  box-shadow:inset 0 0 4px #03050b;
+}
+html[data-arena-theme="sapphire-night"] #game #tray .it.on {outline:2px solid #e7e4bd;outline-offset:1px}
+
+/* Five miniature paintings. Relief at the corners leaves the faces and
+   price readable; the original rarity stripe remains independent. */
+html[data-arena-theme="sapphire-night"] #game #shop .card {
+  isolation:isolate;border-radius:3px;
+  background:
+    linear-gradient(160deg,#25384b9e,#090f1fe6 80%),
+    url(../../art/arena/sapphire-stone.webp) 60% 45%/220px auto;
+  box-shadow:inset 0 0 0 1px #d2c8ac54,inset 0 0 0 3px #040913,0 2px 4px #02050b9c;
+}
+html[data-arena-theme="sapphire-night"] #game #shop .card::after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  border:8px solid transparent;
+  border-image-source:url(../../art/ui/reliquary-card.webp);
+  border-image-slice:96 52 86;
+  border-image-width:13px 6px 11px;
+  border-image-repeat:stretch;
+}
+html[data-arena-theme="sapphire-night"] #game #shop .art {border-bottom-color:#c0b69380;box-shadow:inset 0 0 0 2px #03070c66}
+html[data-arena-theme="sapphire-night"] #game #shop .shop-painting::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#04091124,transparent 18% 82%,#04091135),linear-gradient(0deg,#04091457,transparent 30%);
+  box-shadow:inset 0 1px #f5dfae26,inset 0 0 0 2px #04091342;
+}
+html[data-arena-theme="sapphire-night"] #game #shop .nm {color:#f4e8d0;font-family:Georgia,'Times New Roman',serif;font-weight:700;text-shadow:0 1px 2px #02040b}
+html[data-arena-theme="sapphire-night"] #game #shop .tr {color:#c0d0d8}
+html[data-arena-theme="sapphire-night"] #game #shop .pr {
+  z-index:3;border-color:#e4d4ac;border-radius:2px 5px 2px 5px;
+  background:linear-gradient(135deg,#e5d8b8,#b8aa8a 75%,#ded2b0);
+  color:#171c24;text-shadow:0 1px #faf0d36b;
+  box-shadow:0 1px 4px #02050bd9,inset 0 0 0 1px #fff2cb7d;
+}
+html[data-arena-theme="sapphire-night"] #game #shop .pr.up {box-shadow:0 0 0 2px #dc9292,0 1px 4px #02050bd9}
+html[data-arena-theme="sapphire-night"] #game #shop .pr.down {box-shadow:0 0 0 2px #a5d9b0,0 1px 4px #02050bd9}
+html[data-arena-theme="sapphire-night"] #game #shop .card.pair {box-shadow:0 0 0 2px #d8c396,inset 0 0 0 1px #f3e4ba87,0 1px 7px #9d813447}
+html[data-arena-theme="sapphire-night"] #game #shop .pair .tr {color:#f2d599}
+html[data-arena-theme="sapphire-night"] #game #shop .card:not(:disabled):is(:hover,:focus-visible),
+html[data-arena-theme="sapphire-night"] #game #shop .card.target {border-color:#e5e6c4;box-shadow:0 0 0 2px #c9dfce,inset 0 0 0 1px #dce7cd80}
+html[data-arena-theme="sapphire-night"] #game #shop .card:disabled .nm {color:#c5c6bd}
+html[data-arena-theme="sapphire-night"] #game #shop .card:disabled .pr {background:linear-gradient(140deg,#583943,#2f1a28);border-color:#a78c7c;color:#e8d6c5;text-shadow:none}
+html[data-arena-theme="sapphire-night"] #game #shopbar .gold {
+  border-color:#958c6a9c;border-radius:3px;
+  background:var(--regalia-rosette) center/42px no-repeat,linear-gradient(155deg,#342b266b,#0a111cde);
+  box-shadow:inset 0 1px #ebd5a450,inset 0 0 0 2px #080e1880;
+  color:#efdbb1;
+}
+html[data-arena-theme="sapphire-night"] #game #shopbar .gold i {
+  border-color:#e4d5b0;
+  background:linear-gradient(130deg,#f4e5bd,#bba77a 58%,#eee0ba);
+  box-shadow:0 1px 1px #5d4e38,0 2px 3px #02050b80,inset 0 0 0 1px #8d7955;
+}
+html[data-arena-theme="sapphire-night"] #game #shopbar .gold i::before {color:#7d623e;text-shadow:0 1px #fff0c9}
+html[data-arena-theme="sapphire-night"] #game .camera-look {background:var(--regalia-panel);border-color:#a2aca1;box-shadow:0 4px 16px #02050bb3,inset 0 0 0 3px #03081380}
+html[data-arena-theme="sapphire-night"] #game .logbox summary {color:#cbcdbf}
+html[data-arena-theme="sapphire-night"] #game #coach {color:#dbe1de}
+
+/* Phone labels retain their current size, with art fitted inside each hit
+   rectangle. The narrowest row never gains a new margin or padding band. */
+html[data-arena-theme="sapphire-night"] #game #tools .btn,
+html[data-arena-theme="sapphire-night"] #game #inspect {font-family:Cinzel,Georgia,serif;font-weight:700;font-size:12px}
+html[data-arena-theme="sapphire-night"] #game #shopbar .btn {font-family:Cinzel,Georgia,serif;font-weight:700;font-size:13px}
+@media(min-width:961px) {
+  /* The normal desktop court already has the scouting and trait panels.
+     Restore its three-action rail after the shared button display rule. */
+  html[data-arena-theme="sapphire-night"] #game:not(.expanded) #tools :is([data-scout],[data-bonds]) {display:none}
+  html[data-arena-theme="sapphire-night"] #game:not(.expanded) #tools {align-items:center}
+  html[data-arena-theme="sapphire-night"] #game:not(.expanded) #tools .btn {height:46px}
+}
+@media(max-width:960px) and (min-height:740px) {
+  html[data-arena-theme="sapphire-night"] #game:not(.lesson,.choosing) #traits:has(.bond) {background:none;box-shadow:none}
+  html[data-arena-theme="sapphire-night"] #game:not(.lesson,.choosing) #traits:has(.bond)::after {content:none}
 }
 @media(max-width:600px) {
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn {--regalia-width:10px 11px}
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::after {inset:10px 10px}
   html[data-arena-theme="sapphire-night"] #game #tools .btn {font-size:11px;letter-spacing:0}
   html[data-arena-theme="sapphire-night"] #game #shopbar .btn {font-size:12px;letter-spacing:0}
   html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .top .btn {font-family:Cinzel,Georgia,serif;font-weight:700}
+}
+@media(max-width:360px) {
+  /* Stack passive status text inside the same header height. This returns
+     enough width to show both the round and the complete adviser brooch. */
+  html[data-arena-theme="sapphire-night"] body.court:has(#game:not([hidden])) .top .stats {
+    flex-direction:column;align-items:flex-end;justify-content:center;
+    gap:0;line-height:1.15;
+  }
+  html[data-arena-theme="sapphire-night"] #game #tools .btn {--regalia-width:10px 8px}
+  html[data-arena-theme="sapphire-night"] #game #shopbar .btn {--regalia-width:10px 8px}
+  html[data-arena-theme="sapphire-night"] #game #tools .btn::after,
+  html[data-arena-theme="sapphire-night"] #game #shopbar .btn::after {inset-inline:7px}
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn,
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::before,
+  html[data-arena-theme="sapphire-night"] :is(body.sapphire-showcase,body.court:has(#game:not([hidden]))) .btn::after {transition:none;translate:none!important}
 }

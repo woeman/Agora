@@ -85,25 +85,32 @@ export function sapphireMaterials({lite = false} = {}) {
   const size = lite ? 128 : 256;
   const stoneMap = stone(size, 7719), paleMap = stone(size, 913, true);
   const tileMap = tile(size), daisMap = stone(size, 1389), moonMap = moon(lite ? 128 : 256);
+  const lapisMap = stone(size, 6301), metalMap = stone(size, 2719, true);
+  metalMap.repeat.set(2, 2);
   const make = (color, opts = {}) => {
     const map = opts.map === undefined ? stoneMap : opts.map;
     return new T.MeshStandardMaterial({color, roughness: .84, metalness: .03,
       map, bumpMap: map, bumpScale: map ? .018 : 0, ...opts});
   };
   const materials = {
-    stone: make(0xc2c3dc, {map: paleMap}),
-    stoneShade: make(0x7f8fb7, {map: paleMap}),
-    stonePale: make(0xe9e1d6, {map: paleMap, roughness: .76}),
-    stoneDark: make(0x52658f),
-    lapis: make(0x516bb3, {roughness: .66, metalness: .10}),
-    silver: make(0xc6cce0, {map: paleMap, roughness: .51, metalness: .38}),
-    tarnish: make(0x8d87b1, {map: paleMap, roughness: .65, metalness: .26}),
+    stone: make(0xd0d5e1, {map: paleMap, bumpScale: .031}),
+    stoneShade: make(0x697b99, {map: paleMap, bumpScale: .035}),
+    stonePale: make(0xf0e9df, {map: paleMap, roughness: .75, bumpScale: .025}),
+    stoneDark: make(0x374965, {roughness: .73}),
+    lapis: make(0xd4d9fa, {map: lapisMap, roughness: .36, metalness: .14, bumpScale: .012}),
+    silver: make(0xf4eedf, {map: metalMap, roughness: .39, metalness: .44, bumpScale: .006}),
+    tarnish: make(0x8e879c, {map: metalMap, roughness: .67, metalness: .29, bumpScale: .012}),
+    basalt: make(0x253044, {map: stoneMap, roughness: .58, metalness: .08, bumpScale: .023}),
+    carvedStone: make(0xd7c9b2, {map: paleMap, roughness: .85, bumpScale: .045}),
+    bronze: make(0xe0ad80, {map: metalMap, roughness: .49, metalness: .39, bumpScale: .009}),
+    opal: make(0xc7ddd4, {map: null, roughness: .24, metalness: .23, emissive: 0x557d87, emissiveIntensity: .22}),
+    windowGlow: make(0xc6a37c, {map: null, roughness: 1, metalness: 0, emissive: 0xdd8d4b, emissiveIntensity: .7}),
     recess: make(0x202641, {roughness: .95}),
     earth: make(0x33466a, {roughness: 1}),
-    mountain: make(0xffffff, {map: null, bumpMap: stoneMap, bumpScale: .07, roughness: 1, metalness: 0, vertexColors: true}),
-    riverbank: make(0xffffff, {map: null, bumpMap: stoneMap, bumpScale: .055, roughness: 1, metalness: 0, vertexColors: true}),
+    mountain: make(0xffffff, {map: paleMap, bumpMap: paleMap, bumpScale: .09, roughness: 1, metalness: 0, vertexColors: true}),
+    riverbank: make(0xffffff, {map: paleMap, bumpMap: paleMap, bumpScale: .065, roughness: 1, metalness: 0, vertexColors: true}),
     weatheredStone: make(0x99a7b8, {map: paleMap, roughness: .94, metalness: .015, bumpScale: .040}),
-    wetRock: make(0x516b81, {roughness: .43, metalness: .07, bumpScale: .024}),
+    wetRock: make(0x4c6572, {map: paleMap, roughness: .31, metalness: .10, bumpScale: .04}),
     moss: make(0x667b68, {roughness: 1, metalness: 0, bumpScale: .03}),
     reed: make(0x768b79, {map: null, roughness: 1, metalness: 0}),
     citadel: make(0xa9b2d1, {map: paleMap, roughness: .87}),
@@ -115,17 +122,35 @@ export function sapphireMaterials({lite = false} = {}) {
     gem: make(0x658ed1, {map: null, roughness: .35, metalness: .34, emissive: 0x243456, emissiveIntensity: .18}),
     moon: make(0xf3ead8, {map: moonMap, roughness: 1, metalness: 0, emissive: 0xc6c5b8, emissiveMap: moonMap, emissiveIntensity: .82, fog: false}),
   };
-  // Keep the ready-to-render procedural maps as an immediate fallback. When
-  // the painted stone arrives, update those same Texture objects so the floor
-  // and architecture do not need a scene rebuild or a different draw call.
+  // Dedicated original paintings distinguish limestone, lapis and worked metal.
+  // Every map has an immediate procedural fallback; one shared object per
+  // material family keeps instancing intact. The floor keeps its quieter stone.
   let disposed = false;
-  const source = new T.TextureLoader().load(new URL('../art/arena/sapphire-stone.webp', import.meta.url).href, image => {
-    if (disposed) { image.dispose(); return; }
-    for (const target of [stoneMap, tileMap, daisMap]) {
-      target.image = image.image; target.needsUpdate = true;
-    }
-    image.dispose();
-  }, undefined, () => { /* the complete procedural material remains usable */ });
-  return {materials, tileMap, daisMap, textures: [stoneMap, paleMap, tileMap, daisMap, moonMap],
-    stopLoading() { disposed = true; source.dispose(); }};
+  const pending = new Set(), released = new WeakSet();
+  const release = source => {
+    if (source && !released.has(source)) { released.add(source); source.dispose(); }
+  };
+  function loadPaint(url, targets) {
+    const source = new T.TextureLoader().load(url, loaded => {
+      pending.delete(loaded);
+      if (disposed) { release(loaded); return; }
+      let image = loaded.image;
+      if (lite && image.width > 256) {
+        const [small, ctx] = canvas(256);
+        ctx.drawImage(image, 0, 0, 256, 256); image = small;
+      }
+      for (const target of targets) { target.image = image; target.needsUpdate = true; }
+      // The frozen preview observes the tile version. A late decorative map
+      // must repaint once too, without resuming water, fire or the camera.
+      if (!targets.includes(tileMap)) tileMap.needsUpdate = true;
+      release(loaded);
+    }, undefined, () => { pending.delete(source); release(source); });
+    pending.add(source);
+  }
+  loadPaint(new URL('../art/arena/sapphire-stone.webp', import.meta.url).href, [stoneMap, tileMap, daisMap]);
+  loadPaint(new URL('../art/arena/court-ivory.webp', import.meta.url).href, [paleMap]);
+  loadPaint(new URL('../art/arena/court-lapis.webp', import.meta.url).href, [lapisMap]);
+  loadPaint(new URL('../art/arena/court-silver.webp', import.meta.url).href, [metalMap]);
+  return {materials, tileMap, daisMap, textures: [stoneMap, paleMap, tileMap, daisMap, moonMap, lapisMap, metalMap],
+    stopLoading() { disposed = true; pending.forEach(release); pending.clear(); }};
 }

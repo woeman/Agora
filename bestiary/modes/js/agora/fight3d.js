@@ -96,7 +96,7 @@ async function initialiseBoard() {
       new ResizeObserver(() => { if (planHost && b3on) framePlan(b, planWhole); }).observe($('gl3'));
     }
     const run = b.frame.bind(b);
-    let frozen = false;
+    let frozen = false, paintedArena = null, paintedMapVersion = -1;
     b.frame = () => {
       if (!b3on) return;
       if (b.watch?.paused) {
@@ -104,12 +104,16 @@ async function initialiseBoard() {
         const elapsed = b.clock.elapsedTime;
         b.clock.getDelta();
         b.clock.elapsedTime = elapsed;
-        if (!frozen) b.paintFrame();
+        const arena = b.arena, version = arena?.tileMap?.version;
+        if (!frozen || paintedArena !== arena || paintedMapVersion !== version) {
+          b.paintFrame(); paintedArena = arena; paintedMapVersion = version;
+        }
         frozen = true;
         return;
       }
       frozen = false;
       run();
+      paintedArena = b.arena; paintedMapVersion = b.arena?.tileMap?.version;
     }; // draw only while the 3D floor is showing
     b.fit = () => {
       // Every full-screen fit uses Board.resize, which needs a perspective

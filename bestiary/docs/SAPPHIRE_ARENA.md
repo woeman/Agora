@@ -1,4 +1,4 @@
-# Sapphire Night: first living fantasy arena
+# Sapphire Night: the living celestial court
 
 Requested by Will on 15 December 2026. This is an actual Three.js environment
 around the existing playable board, with a separate explorable view.
@@ -32,6 +32,13 @@ The rivers meet in a foreground pool and leave through a lower ravine.
 The camera can move around them. Architecture uses instancing so repeated
 stones, capitals, inlays, and plant parts share geometry and material draws.
 Three irregular terrain ranges give the citadel an actual foundation.
+
+The detailed art pass adds a winged crown and opal rosette to the rear gateway,
+two modelled guardian reliefs, carved spillway faces, scalloped fountain rims,
+submerged mosaic medallions, inset bridge bands, wall ivy and a layered distant
+city. Repeated feathers, carved scrolls, jewels and friezes remain instanced.
+The mountains have continuous eroded ridges and slate strata; city foundations
+sample their actual rendered triangles. There are no floating shelf props.
 
 The water uses animated geometry and shaders, with ripples, changing highlights,
 translucent spillways, fountain jets, and spray. Flames use intersecting animated
@@ -75,6 +82,7 @@ repaints a paused view once, without restarting the animation.
 | `js/sapphire-materials.js` | Worn stone, lapis, ivory, silver, foliage, moon textures |
 | `js/arena-sapphire-fx.js` | Water, fire, particles, clouds, mist, matching light |
 | `js/sapphire-landscape.js` | Connected water survey, riverbeds, aqueducts, banks, bridges and outer ruins |
+| `js/sapphire-ornaments.js` | Instanced gateway, guardian reliefs, fountain carving, mosaics, ivy and city detail |
 | `js/camera-views.js` | Curated presets, independent camera state and yaw-aware fitting |
 | `js/rank-podium.js` | Two-star silver settings and three-star elemental crowns |
 | `js/board.js` | Region/theme selection, phase, tile materials, lighting lifecycle |
@@ -90,10 +98,19 @@ new environment. Shared Board-owned paving remains available for the regional
 fallback.
 
 The lite graphics setting reduces terrain subdivisions, water geometry, cloud
-and mist layers, and particles. No new animated models or remote services are
-required. The generated 1024-pixel stone material adds approximately 225 KiB.
-The button faces reuse that local material; this expansion adds no texture
-download, dynamic shadow light, model download or remote dependency.
+and mist layers, and particles. The new paintings use 256px GPU copies in lite.
+The original 1024-pixel floor stone is approximately 225 KiB; the detailed art
+pass adds approximately 841 KiB of local WebP paintings: three UI frames and
+dedicated lapis, limestone and metal surfaces. These are shared assets, not a
+download per button or architectural part. No remote service or new dynamic
+shadow light is required. See `SAPPHIRE_ART.md` for the artwork and prompts.
+
+Water depth and speed now distinguish reservoirs, shallow basins, channels,
+streams and falls. Reflections use actual brazier positions and flame heat;
+surveyed wet-edge rocks supply contact wakes. Small distant birds and a few
+stream leaves share the existing visual clock. Pausing keeps all motion still.
+A late material upload repaints both the frozen preview and paused combat once
+without advancing the atmospheric or battle clock.
 
 ## Ranked podiums and regalia
 
@@ -114,11 +131,19 @@ and casts. Reduced motion keeps the physical metal and gems while hiding moving
 wisps and particles. Normal three-star decoration costs three draws; lite costs
 two and omits the particles. It adds no lights or shadow passes.
 
-Sapphire game buttons now use cut stone faces, thick tarnished metal bevels,
-engraved inset rules and Cinzel labels. The main action uses bloodstone and
-rose-bronze, XP uses violet, and Lock uses dark jade. Enabled toggles use lapis
-so the primary action stays distinct. These decorations stay inside the current
-layout and retain 44-pixel phone controls, disabled states and visible focus.
+Sapphire game buttons use original painted silver/opal frames and clouded gem
+faces, with nine-sliced settings around native Cinzel labels. The main action
+uses ruby and rose bronze, XP uses violet, and Lock uses dark jade. The header,
+adviser brooch, enamel traits, reserve sockets and transparent portrait frames
+share the same material language. The normal desktop toolbar retains only its
+three applicable controls beside the existing Traits and Rivals panels; phone
+and expanded layouts keep those buttons visible. Narrow phone status text
+stacks within the existing header so the adviser is not clipped. The art keeps
+44-pixel phone controls, disabled states, visible focus and native tap handling.
+
+Rank settings also have braided metal lips, engraved enamel, pronged jewels
+and raised palmettes. Two-star opals have a restrained view-dependent colour;
+three-star elemental ribbons have finer inner filaments and shaped flame tips.
 
 ## Verification
 
