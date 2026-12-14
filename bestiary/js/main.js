@@ -64,7 +64,13 @@ function boot() {
     if (e.key >= '1' && e.key <= '5') buy(+e.key - 1); else if (e.key === 'd' || e.key === 'D') roll(); else if (e.key === 'f' || e.key === 'F') buyXP(); else if (e.key === 'Enter') fight(); else if (e.key === 'e' || e.key === 'E') sellSel();
   });
   document.querySelectorAll('.fpan .ftab').forEach(b => b.onclick = () => b.parentElement.classList.toggle('open'));
-  picker();
+  // Link directly to an editable, unsaved sparring session. Normal launches
+  // still open the region picker and new sandbox recruits start at one star.
+  if (new URLSearchParams(location.search).get('trial') === 'girtablilu') {
+    const line = (cid, r) => [1, 2, 3].map(star => ({cid, star, c: star * 2 - 1, r}));
+    sandbox({side: 'A', A: line('girtablilu', HALF), B: line('humbaba', HALF - 1)});
+    banner('Girtablilu', 'One to three stars, left to right. Move them or press Fight.');
+  } else picker();
 }
 
 function picker() {
@@ -93,13 +99,16 @@ function sandbox(keep) {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode = 'mideast';
   S = {mode, seed, R: rng(seed), ri: 1, hp: START_HP, gold: 0, lvl: 10, xp: 0, streak: 0, lock: false, shop: [], bench: Array(BENCH).fill(null), phase: 'plan', sel: null, log: [], proto: 'sandbox', items: [], itemSel: -1, startIn: 0, waiting: false,
     side: keep ? keep.side : 'A', sb: {A: [], B: []}};
-  for (const s of ['A', 'B']) S.sb[s] = (keep ? keep[s] : []).map(p => ({u: unit(p.cid, 1), c: p.c, r: p.r}));
+  for (const s of ['A', 'B']) S.sb[s] = (keep ? keep[s] : []).map(p => ({u: unit(p.cid, p.star ?? 1), c: p.c, r: p.r}));
   S.board = S.sb.A;
   S.pool = makePool(poolOf(mode)); S.eggs = makeEggs(mode); S.lobby = makeLobby(mode, S.pool, seed); playFor(mode); board.setArena(mode);
   battle = null; sbPicker(); draw();
   if (!keep) banner('Sandbox', 'Pick champions from the strip below. Switch to Their side to set up the opposition, then press Fight.');
 }
-const sbSave = () => ({side: S.side, A: S.sb.A.map(b => ({cid: b.u.cid, c: b.c, r: b.r})), B: S.sb.B.map(b => ({cid: b.u.cid, c: b.c, r: b.r}))});
+const sbPiece = b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r});
+const sbSave = () => ({side: S.side, A: S.sb.A.map(sbPiece), B: S.sb.B.map(sbPiece)});
+const sbArmy = list => list.map(b => ({...sbPiece(b), items: []}));
+const sbName = u => esc(byId[u.cid].name) + (u.star > 1 ? ' ' + '★'.repeat(u.star) : '');
 // each champion in the strip shows its numbers too (Will: can't see their stats)
 const sbStats = d => { const s = liveStats(d.id, 1, []); return `<span class="sbs"><span>♥${s.hp}</span><span>⚔${s.atk}</span><span>${s.range > 1 ? '➶' + s.range : 'melee'}</span></span>`; };
 function sbPicker() {
@@ -138,9 +147,8 @@ function sbClear() { S.sb[S.side] = []; S.board = S.sb.A; S.sel = null; draw(); 
 function sbFight(keep) {
   if (!S.sb.A.length || !S.sb.B.length) return toast(!S.sb.A.length ? 'Put at least one champion on your side first.' : 'Switch to Their side and give them at least one champion.');
   S.save = keep || sbSave(); S.phase = 'fight'; S.sel = null;
-  const army = list => list.map(b => ({cid: b.u.cid, star: 1, c: b.c, r: b.r, items: []}));
   // the fight stays on the floor you set up on (Will, Dec 13)
-  battle = createBattle(army(S.sb.A), army(S.sb.B), S.seed);
+  battle = createBattle(sbArmy(S.sb.A), sbArmy(S.sb.B), S.seed);
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   S.startIn = 3.4; draw(); panBuild();
 }
@@ -154,16 +162,16 @@ function sbDraw() {
   // the selection's bar sits in a fixed spot at the board's lower right corner, away from the champion, instead of joining the
   // column, so picking a champion never pushes the page about (Will, Dec 13)
   const sb = $('#selbar'); if (sb.parentNode !== document.body) document.body.appendChild(sb); sb.hidden = !sel || !plan; sb.classList.add('float'); // out of the dock: on a wide screen the dock is shifted with a transform, which would carry a fixed bar off-screen
-  if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, 1, []), mine = S.sb.A.some(b => b.u === sel);
-    $('#selN').innerHTML = `${esc(d.name)} <small>${mine ? 'your side' : 'their side'} · HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>`;
+  if (sel) { const d = byId[sel.cid], st = liveStats(sel.cid, sel.star, []), mine = S.sb.A.some(b => b.u === sel);
+    $('#selN').innerHTML = `${sbName(sel)} <small>${mine ? 'your side' : 'their side'} · HP ${st.hp} · ATK ${st.atk} · SPD ${spd(st.as)} · ARM ${st.arm} · RNG ${st.range}</small>`;
     $('#bSell').textContent = 'Remove'; $('#bInfo').hidden = !!d.philo; }
   if (!plan) return board.highlight(() => '');
   // the champion cards and the battle stats show while you set up too, not only once the fight starts (Will, Dec 13)
-  const army = list => list.map(b => ({cid: b.u.cid, star: 1, c: b.c, r: b.r, items: []})), key = [...S.sb.A, ...S.sb.B].map(b => b.u.key + '@' + b.c + ',' + b.r).join(' ');
-  if (key !== S.previewKey) { S.previewKey = key; S.preview = key ? createBattle(army(S.sb.A), army(S.sb.B), S.seed) : null; panBuild(); }
+  const key = [...S.sb.A, ...S.sb.B].map(b => b.u.key + '@' + b.c + ',' + b.r).join(' ');
+  if (key !== S.previewKey) { S.previewKey = key; S.preview = key ? createBattle(sbArmy(S.sb.A), sbArmy(S.sb.B), S.seed) : null; panBuild(); }
   const at = sel && [...S.sb.A, ...S.sb.B].find(b => b.u === sel), pu = at && S.preview && S.preview.units.find(x => x.c === at.c && x.r === at.r);
   if (pu) panFocus({unit: pu}); else document.querySelectorAll('#pcards .pc.lit').forEach(x => x.classList.remove('lit'));
-  const fig = (b, side) => ({key: b.u.key, cid: b.u.cid, star: 1, side, zone: 'board', c: b.c, r: b.r});
+  const fig = (b, side) => ({key: b.u.key, cid: b.u.cid, star: b.u.star, side, zone: 'board', c: b.c, r: b.r});
   board.sync([...S.sb.A.map(b => fig(b, 'A')), ...S.sb.B.map(b => fig(b, 'B'))]);
   const from = sel && (S.sb.A.find(b => b.u === sel) || S.sb.B.find(b => b.u === sel));
   board.highlight(t => t.zone !== 'board' ? '' : from && from.c === t.c && from.r === t.r ? 'sel' : (sel || sbSideOf(t.r) === S.side) ? 'ok' : '');
@@ -195,7 +203,7 @@ function panBuild() {
   $('#pcards .fbody').innerHTML = panUnits().map(u => { const d = byId[u.cid];
     return `<article class="pc ${u.side === 'A' ? 'you' : 'them'}" data-uid="${u.uid}">
       <div class="pch"><span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${d.philo ? `<b>${esc(d.name[0])}</b>` : painting(d, 'art/')}</span>
-        <div><h4>${esc(d.name)} <small>${d.philo ? 'Philosopher' : d.cost + '◉'} · ${u.side === 'A' ? 'your side' : 'their side'}</small></h4><div class="kn">${kinds(d)}</div>
+        <div><h4>${sbName(u)} <small>${d.philo ? 'Philosopher' : d.cost + '◉'} · ${u.side === 'A' ? 'your side' : 'their side'}</small></h4><div class="kn">${kinds(d)}</div>
         <div class="bar hp"><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div></div>
       <p><b>Special · ${esc(d.ab.name)}</b> ${esc(abText(d))} <small>Casts at ${u.maxMana} power.</small></p>
       <ul>${inherent(u, d).map(t => `<li>${esc(t)}</li>`).join('')}</ul></article>`; }).join('');
@@ -213,7 +221,7 @@ function panDraw() {
     el.classList.toggle('dead', !u.alive);
   }
   const rows = panUnits().sort((a, b) => (b.dealt || 0) - (a.dealt || 0));
-  const html = `<table><tr><th></th><th>Damage</th><th>Blocked</th><th>Healed</th><th>Shields</th></tr>${rows.map(u => `<tr class="${u.side === 'A' ? 'you' : 'them'}${u.alive ? '' : ' dead'}"><td>${esc(byId[u.cid].name)}</td><td>${n(u.dealt)}</td><td>${n(u.blocked)}</td><td>${n(u.healed)}</td><td>${n(u.shielded)}</td></tr>`).join('')}</table>
+  const html = `<table><tr><th></th><th>Damage</th><th>Blocked</th><th>Healed</th><th>Shields</th></tr>${rows.map(u => `<tr class="${u.side === 'A' ? 'you' : 'them'}${u.alive ? '' : ' dead'}"><td>${sbName(u)}</td><td>${n(u.dealt)}</td><td>${n(u.blocked)}</td><td>${n(u.healed)}</td><td>${n(u.shielded)}</td></tr>`).join('')}</table>
     <p class="fine">Blocked counts damage stopped by armour and shields. Healed counts health a champion restored to itself or others. Shields counts shield it gave out.</p>`;
   if (html !== panStatsLast) { $('#pstats .fbody').innerHTML = html; panStatsLast = html; }
 }

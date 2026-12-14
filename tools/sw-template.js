@@ -17,7 +17,7 @@ const BASE = new URL('./', self.location).href;
 // (it took the file through the HTTP cache, so a just-published model could be kept under its new hash with the old contents).
 const key = p => BASE + p + '?v=' + FILES[p] + (LAZY.test(p) ? '&r=2' : '');
 // the 3D champions (about 35 MB) are not downloaded at install: each is cached the first time it is drawn, and kept across updates
-const LAZY = /^(art\/m\/|art\/bestiary\/|bestiary\/(models|art|music)\/)/; // the Bestiary's models, card art and music too
+const LAZY = /^(art\/m\/|art\/bestiary\/|bestiary\/(models|ranks|art|music)\/)/; // the Bestiary's models, card art and music too
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
