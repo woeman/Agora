@@ -27,6 +27,9 @@ jobs:
       - run: node tools/test.js
       - run: node tools/test-bestiary.mjs
       - run: node tools/test-sapphire-arena.mjs
+      - run: node tools/test-sapphire-landscape.mjs
+      - run: node tools/test-camera-views.mjs
+      - run: node tools/test-rank-podium.mjs
       - run: node tools/build-web.js www
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
