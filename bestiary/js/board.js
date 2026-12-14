@@ -4,6 +4,7 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {rankForm,modelFile} from './rank-forms.js';
 import {cueGate, gateFrame} from './sun-gate.js';
 import {gardenLight} from './court-light.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
@@ -467,12 +468,12 @@ export class Board {
   // The normal drop-in is also the one-star model. Only request an ascended
   // model when it first appears, sharing it between both sides of the board.
   model(id, f, fallback = false) {
-    const key = id === 'girtablilu' && (f.star === 2 || f.star === 3) && !fallback ? 'ranks/' + id + '-' + f.star : id;
+    const key = fallback ? id : (rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
-      this.loader.load((key === id ? 'models/' : '') + key + '.glb', gl => {
+      this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl); const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
@@ -502,8 +503,8 @@ export class Board {
     }
   }
   hasModel(id) {
-    if (id === 'girtablilu') {
-      const states = [id, 'ranks/' + id + '-2', 'ranks/' + id + '-3'].map(key => this.models[key]?.state);
+    if (rankForm(id)) {
+      const states = [1,2,3].map(star => this.models[rankForm(id,star)?.key]?.state);
       if (states.includes('ok')) return 'ok';
       if (states.includes('loading')) return 'loading';
     }

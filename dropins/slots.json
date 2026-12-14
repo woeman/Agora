@@ -217,5 +217,33 @@
       },
       "what": "Landscape 16:9, PNG with a transparent background. Named <arena>-mid or <arena>-near. Rules in AI-GUIDE.md: the middle of the picture must stay empty."
     }
+  ],
+  "implementationExceptions": [
+    {
+      "branch": "chatgpt/mobile-sapphire-2026-12-14",
+      "pullRequest": 156,
+      "requestedBy": "Will",
+      "reason": "Prepare the requested mobile Sapphire UI and resolve its Drop-ins rejection for review. Will requested this resolution on 2026-12-15; final merge and publication require his approval.",
+      "files": [
+        ".github/workflows/dropins.yml",
+        "AI-GUIDE.md",
+        "dropins/slots.json",
+        "tools/dropins.mjs",
+        "tools/test-dropins-policy.mjs",
+        "bestiary/art/shop/README.md",
+        "bestiary/art/shop/girtablilu-1.webp",
+        "bestiary/art/shop/humbaba-1.webp",
+        "bestiary/art/shop/pazuzu-1.webp",
+        "bestiary/js/framing.js",
+        "bestiary/modes/agora.html",
+        "bestiary/modes/css/court.css",
+        "bestiary/modes/css/sapphire.css",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/modes/js/shop-art.js",
+        "tools/test-phone.mjs",
+        "tools/test-planning-camera.mjs"
+      ]
+    }
   ]
 }

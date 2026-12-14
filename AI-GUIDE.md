@@ -7,10 +7,11 @@ Agora is a phone game published from `main` at https://woeman.github.io/Agora/. 
 - **The Bestiary** (`bestiary/`): the same shop, bench and floor with 105 creatures from folk tales and old myths,
   in regions (Europe and the North, Africa, the Middle East, Asia, the Americas, Fusion).
 
-**You add pictures, models, music and words. The game picks them up by itself.** You never edit code or data.
-Every file you save goes in one of the drop-in folders below, under the rules shown. A GitHub check tests each
-file when you save it and says exactly what to fix. After Will merges, GitHub converts pictures to the game's own
-size and format and publishes the game a few minutes later.
+**The default contribution is pictures, models, music and words. The game picks them up by itself.**
+Asset batches go in the drop-in folders below. Implementation work that Will explicitly requests uses the
+scoped exception process in section 1.1. A GitHub check tests each asset and reports which implementation
+files use an exception. After an approved merge, GitHub converts pictures to the game's own size and format
+and publishes the game a few minutes later.
 
 - This guide: https://raw.githubusercontent.com/woeman/Agora/main/AI-GUIDE.md
 - What is missing right now, by exact name: https://raw.githubusercontent.com/woeman/Agora/main/dropins/WANTED.md
@@ -26,10 +27,11 @@ size and format and publishes the game a few minutes later.
 
 ## 1. The rules
 
-1. **Save only into the drop-in folders** in the table below. Never change code (`js/`, `bestiary/js/`, `css/`,
+1. **For ordinary asset batches, save only into the drop-in folders** in the table below. Do not change code (`js/`, `bestiary/js/`, `css/`,
    `index.html`, `sw.js`), data, other art folders, `assets/manifest.json`, `dropins/slots.json`,
    `dropins/manifest.json`, `dropins/WANTED.md`, `tools/`, `docs/` or `.github/`. The check fails a branch from
-   `chatgpt/`, `grok/` or `gemini/` that touches anything else.
+   `chatgpt/`, `grok/` or `gemini/` that touches anything else unless its exact branch and files are listed
+   in a scoped implementation exception requested by Will (section 1.1).
 2. **Names**: lowercase letters, numbers and hyphens, plus the file type.
    - Creature pictures and models use the creature id from WANTED.md, for example `incoming/creature-art/medusa.png`
      or `bestiary/models/medusa.glb`.
@@ -42,7 +44,8 @@ size and format and publishes the game a few minutes later.
    `chatgpt/<what>-<yyyy-mm-dd>`, `grok/<what>-<yyyy-mm-dd>` or `gemini/<what>-<yyyy-mm-dd>`,
    for example `chatgpt/creature-art-2026-12-14`. One batch per branch.
 4. **Pull request**: open one pull request from your branch into `main`, titled for the batch
-   ("Bestiary: 12 creature pictures"). List the files in its description. Don't merge it; Will does.
+   ("Bestiary: 12 creature pictures"). List the files in its description. Will merges, or explicitly approves
+   an assistant merging and publishing that pull request.
 5. **Check it**: after saving, open each file on the branch and make sure it isn't empty. If the "Drop-ins"
    check fails, it leaves a comment on the pull request saying what to fix. Fix it on the same branch.
 6. **Can't save to GitHub?** Give Will the files as downloads with the exact names, or a zip, or (for text) each
@@ -58,6 +61,23 @@ size and format and publishes the game a few minutes later.
    - No words, letters, signatures or watermarks inside pictures. No real logos. No real people's likenesses.
    - Never write new quotations for real philosophers or put invented words in their mouths.
    - Original work only. Don't copy another game's characters or art.
+
+### 1.1 Implementation work requested by Will
+
+When Will explicitly requests code or UI work, record its scope in `implementationExceptions` in
+`dropins/slots.json`: one exact branch name, its pull request, who requested it, the reason, and an exact
+list of files. Do not use global folder permissions, wildcard paths or a different branch prefix to avoid
+the check. Changes to that scope are part of the pull request for Will to review.
+
+The exception applies only to the check for files outside the drop-in folders. It does not skip asset
+format, size, schema, naming, protected-file or application verification rules. The Drop-ins report lists
+each file that used the exception. Passing this check does not itself approve a merge or publication.
+Use a new branch for the next batch; do not reuse an exception branch after its pull request is merged.
+
+**PR #156 — mobile Sapphire UI.** Will requested the mobile layout, planning camera, buttons and shop art,
+then asked on 2026-12-15 to resolve the Drop-ins rejection and prepare the change for his approval. The
+entry for `chatgpt/mobile-sapphire-2026-12-14` covers that implementation and the policy, guide and regression
+tests needed to resolve this check. Final approval to merge and publish remains a separate step.
 
 ## 2. Where everything goes
 
@@ -156,7 +176,7 @@ layers are wanted. Arena ids and their briefs are in `docs/ART_ASSET_BRIEF.md`, 
 ## 3. What happens next
 
 1. The "Drop-ins" check runs on your pull request. Green means the files are right.
-2. Will merges. GitHub converts the pictures, updates `dropins/WANTED.md` and `dropins/manifest.json`, and
+2. Will merges or approves publication. GitHub converts the pictures, updates `dropins/WANTED.md` and `dropins/manifest.json`, and
    publishes. New music, tips and announcer lines are used from the next game; pictures and models show at once.
 3. Read WANTED.md again for the next batch.
 
@@ -245,7 +265,7 @@ Paste these four into Grok one after another. Each saves to its own file on the 
 > the middle of an arena layer, a myth tip that isn't true to its tradition). Don't change or merge anything.
 > Give me the list.
 
-## 5. For Claude (code changes)
+## 5. For code contributors
 
 - The folders, sizes and rules live in `dropins/slots.json`; `tools/dropins.mjs` checks (`check`), converts and
   rebuilds (`build`), and lists what is missing (`wanted`). The workflow `.github/workflows/dropins.yml` runs it on
