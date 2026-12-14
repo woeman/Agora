@@ -176,3 +176,31 @@ async function edgeCases(){
  console.log('PASS fallback, stale loader, misses, dodge, close cast and attack at 1x/2x/4x, reduced motion, cleanup');
 }
 await edgeCases();
+
+// Sample the fitted cast in model space, including halfway between its authored
+// frames. A step to reach an opponent is added separately by the board.
+for (const key of ['girtablilu','ranks/girtablilu-2','ranks/girtablilu-3']) {
+  const {scene,clips}=b.models[key], mixer=new T.AnimationMixer(scene);
+  const cast=clips.find(c=>c.name==='cast');
+  const action=mixer.clipAction(cast).setLoop(T.LoopOnce);
+  action.clampWhenFinished=true;
+  action.play();
+  const point=name=>scene.getObjectByName(name).getWorldPosition(new V());
+  const six=Array.from({length:6},(_,i)=>'leg'+i+'_');
+  const frames=[];
+  for(let i=0;i<=90;i++){
+    mixer.setTime(i/60);
+    frames.push({head:point('head'),body:point('body'), feet:six.map(n=>point(n+'2')), knees:six.map(n=>point(n+'1'))});
+  }
+  const [rest]=frames, load=frames[24], hit=frames[36];
+  const maxFoot=Math.max(...frames.flatMap(p=>p.feet.map((v,i)=>v.distanceTo(rest.feet[i]))));
+  assert(maxFoot<.002, key+' feet drifted during the cast');
+  assert(load.body.z < rest.body.z-.025 && hit.body.z > load.body.z+.05, key+' needs a weight shift');
+  assert(load.head.z < rest.head.z-.12 && hit.head.z > load.head.z+.22, key+' needs a full wind-up');
+  for (const [i,knee] of rest.knees.entries()) {
+    assert(frames.some(f=>f.knees[i].distanceTo(knee)>.025), key+' leg '+i+' did not flex');
+  }
+  mixer.stopAllAction();
+  mixer.uncacheRoot(scene);
+}
+console.log('PASS three fitted casts, planted feet and six flexing legs at 60 Hz');
