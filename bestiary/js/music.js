@@ -50,6 +50,8 @@ export function cue(name, oneShot = false) {
 }
 export function resume() { playFor(home); }
 export const musicOn = () => on;
+// Each mode owns its playback balance. Restore the regional volume on exit.
+export function scoreVolume(fraction=1){el.volume=VOL*Math.min(1,Math.max(0,fraction))}
 export function toggleMusic() {
   on = !on; localStorage.setItem(KEY, on ? 'on' : 'off');
   if (on) { unlocked = true; if (!el.src) load(); el.play().catch(() => {}); } else el.pause();

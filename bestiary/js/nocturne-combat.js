@@ -1,3 +1,4 @@
+import {runningBull,cueBull} from './last-door.js';
 // Translate immutable fight events into cues on Board's playback clock. No
 // effect infers damage from distance, performs a roll, or moves a game unit.
 import {Vector3} from 'three';
@@ -124,7 +125,8 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
-    if(a.gateTips&&a.acts?.[clip])lag=cueGate(B,a,v,clip,play,!missed);
+    if(runningBull(a))lag=cueBull(a,v,clip,play);
+    else if(a.gateTips&&a.acts?.[clip])lag=cueGate(B,a,v,clip,play,!missed);
     else{
       play(a,clip);
       if(a.jewel)a.jewel.up=.67;

@@ -1,14 +1,15 @@
 // Nocturne's astrolabe is let into the stone. Each line meets the same
 // grout on both halves of the board, even while the player orbits it.
 import * as T from 'three';
+import {ravens} from './nocturne-flight.js';
 import {horizon,lowCloud,standards,wisteria,contactShadows} from './nocturne-vale.js';
 const TAU = 2*Math.PI;
 const {sin,cos} = Math;
 
-function dial(clock,maps,water) {
+function dial(clock,maps,water,echo) {
   const plate = new T.PlaneGeometry(7,8.5).rotateX(-Math.PI/2);
   const engraving = new T.ShaderMaterial({
-    transparent:true, depthWrite:false, uniforms:{hour:clock,slate:{value:maps.slate},fires:water.uFire,cover:water.uCover},
+    transparent:true, depthWrite:false, uniforms:{hour:clock,echo,slate:{value:maps.slate},fires:water.uFire,cover:water.uCover},
     vertexShader:`
       varying vec2 p;
       void main(){
@@ -18,6 +19,7 @@ function dial(clock,maps,water) {
     fragmentShader:`
       varying vec2 p;
       uniform float hour,cover;
+      uniform vec3 echo;
       uniform vec4 fires[6];
       uniform sampler2D slate;
       const float PI=3.14159265;
@@ -120,6 +122,8 @@ function dial(clock,maps,water) {
         float sheen=(.57+.98*grain+mineral)*(.96-.34*cover);
         vec3 lamp=vec3(1.58,.46,.099)*amber+vec3(.041,.153,.39)*spill;
         lamp+=vec3(.072,.16,.48)*(gate*.81+max(blue,0.)*.32);
+        float outerLight=exp(-abs(abs(p.x)-3.39)*5.);
+        lamp+=echo*(outerLight*.44+gate*.7+max(blue,0.)*.37);
         float etch=.06*(1.-smoothstep(.06,.23,grain))+.19*smoothstep(.405,.484,edge);
         if (river>.01) {
           alpha=clamp(mark+middle+.13*river,0.,.86);
@@ -144,12 +148,22 @@ function dial(clock,maps,water) {
 
 // One batch per alloy, with a single vertex-colour batch for the flowers.
 // Static fittings never rebuild their transforms in the animation loop.
-export function nocturneCourt(lite,windows,maps,water) {
+export function nocturneCourt(lite,windows,maps,water,still=false) {
   const root = new T.Group();
   root.name='Nocturne · the court of the twin moons';
-  const clock={value:0};
+  const clock={value:0},echo={value:new T.Color(0,0,0)},tint=new T.Color();
+  const birds=still?null:ravens(lite);
+  if(birds)root.add(birds.mesh);
+  let started=-Infinity,life=1;
+  function respond(event){
+    if(still)return;
+    if(!event){birds.reset();started=-Infinity;echo.value.setRGB(0,0,0);return}
+    if(event==='combat')birds.scatter(clock.value);
+    started=clock.value;life=event==='combat'?1.58:3.55;
+    tint.set(event==='A'?0xffb549:event==='B'?0xa53459:event==='draw'?0xa6bbd4:0x70cfff);
+  }
   const {mesh,follow}=contactShadows(),sites=[],flags=[];
-  root.add(mesh,dial(clock,maps,water),horizon(maps,clock,water.uField,water.uCover),lowCloud(lite,clock,water.uField,water.uCover));
+  root.add(mesh,dial(clock,maps,water,echo),horizon(maps,clock,water.uField,water.uCover),lowCloud(lite,clock,water.uField,water.uCover));
   let state=1442;
   const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
   const n=lite?6:10;
@@ -461,7 +475,9 @@ export function nocturneCourt(lite,windows,maps,water) {
   }
   halo(0,gateY,-7.25,2.7,0x4979ff,.25);
   halo(0,5.20,-6.85,.77,0x9157ff,.46);
-  root.add(eclipse(clock));
+  const gate=eclipse(clock);
+  gate.material.uniforms.echo=echo;
+  root.add(gate);
   // Use the actual recesses from the ridge's terrain-dependent architecture.
   for(const [x,y,z,width,height] of windows){
     block('gilt',x,y,z,width*.72,height*.86,.021);
@@ -469,7 +485,9 @@ export function nocturneCourt(lite,windows,maps,water) {
   }
   // The near lip is low enough to leave even the back rank selectable.
   // Lily leaves cup the light on the dark water below the stairs.
-  root.add(mere(clock,water));
+  const mirror=mere(clock,water);
+  mirror.material.uniforms.echo=echo;
+  root.add(mirror);
   block('onyx',0,-1.20,8.20,9.68,1.90,5.52);
   root.add(overflow(clock));
   for(let k=-3;k<=3;k++)halo(k*.22,-1.34,11.87,.48,0x9bf3ff,.53);
@@ -582,6 +600,12 @@ export function nocturneCourt(lite,windows,maps,water) {
   back.position.set(-6.1,3.1,-6);root.add(back);
   function tick(t) {
     clock.value=t;
+    birds?.fly(t);
+    const u=Math.min(1,Math.max(0,(t-started)/life));
+    const pulse=(1-Math.exp(-24*u))*(1-u)**1.65;
+    echo.value.copy(tint).multiplyScalar(pulse);
+    key.color.set(0xffdfc0).lerp(tint,pulse*.28);
+    back.color.set(0x8faaff).lerp(tint,pulse*.46);
     for(const {circle,side,band} of orbits){
       circle.rotation.set(.55+band*.68,.41*side+t*.22*side*(band===1?-1:1),t*(.19+.05*band)+band*.67);
     }
@@ -591,7 +615,7 @@ export function nocturneCourt(lite,windows,maps,water) {
     moon.emissiveIntensity=.92+.17*sin(t*1.42);
   }
   tick(0);
-  return {root,tick,follow,clock};
+  return {root,tick,follow,clock,respond};
 }
 
 // Local light scatter in view-facing quads. Depth testing keeps the glow
@@ -682,6 +706,7 @@ function sparks(motes,clock,rand) {
 // Noise is analytic so the scene is independent of texture downloads.
 const stars=`
   uniform float hour;
+  uniform vec3 echo;
   varying vec2 v; varying vec3 surface; uniform float cover;
   float hash2(vec2 p) {
     vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -719,11 +744,13 @@ const stars=`
     col+=vec3(.12,.63,1.)*exp(-d*18.)*(.54+plasma*1.28);
     col+=vec3(1.8,1.42,1.)*exp(-d*88.)*(.32+flare);
     col+=vec3(1.2,1.,.62)*pow(flare,41.)*exp(-d*7.);
+    col=mix(col,echo*(.33+fog*2.4+1.75*exp(-d*8.)),min(.74,length(echo)));
+    col+=echo*(2.1+plasma)*exp(-d*14.);
     return mix(base*.54,col,smoothstep(.573,.612,r));
   }
 `;
 function skyPanel(name,clock,w,h,body,rows=1) {
-  const m=new T.ShaderMaterial({uniforms:{hour:clock},side:T.DoubleSide,
+  const m=new T.ShaderMaterial({uniforms:{hour:clock,echo:{value:new T.Color(0,0,0)}},side:T.DoubleSide,
     vertexShader:`varying vec2 v; varying vec3 surface;
       void main(){surface=(modelMatrix*vec4(position,1.)).xyz;v=(uv-vec2(.5))*vec2(${w.toFixed(4)},${h.toFixed(4)});gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:stars+`

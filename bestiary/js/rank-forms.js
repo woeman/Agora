@@ -15,6 +15,7 @@ for(const [id, ranks] of forms) {
     image:new URL('../ranks/'+id+'-'+(i+1)+'-painting.webp',import.meta.url).href
   })));
 }
+forms.set('kusarikku',[1,2,3].map(n=>nightForm('kusarikku',n)));
 // The Gallery and the classic boards share the Nocturne assets for these ranks.
 for(const id of ['kraken','pazuzu'])forms.set(id,[1,2,3].map(n=>nightForm(id,n)));
 export function rankForm(id,star=1){return forms.get(id)?.[star-1]}

@@ -1,4 +1,9 @@
 const finishes = {
+  kusarikku: {
+    ranks:[['The Last Sentry',50,31],['The Brazen Yoke',50,32],['Bull of Shamash',50,35]],
+    galleryScale:[.74,.88,1], boardScale:[.86,1,1.144],
+    motif:'threshold', colour:0xffbf4e, light:3.45
+  },
   humbaba: {
     ranks:[["Outer Grove",48,40],["The Forest Wakes",50,31],["The Cedar God",51,37]],
     motif:'cedar', colour:0x68ffae, light:4.4
