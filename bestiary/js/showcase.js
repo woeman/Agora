@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareModel,CLIP_SWAP} from './pose.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt,flameTick} from './flames.js';
-import {finishRank} from './rank-finish.js';
+import {finishRank,rankSpectacle} from './rank-finish.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {graphics} from './display.js';
 
@@ -12,6 +12,7 @@ import {graphics} from './display.js';
 function dispose(root) {
   const assets=new Set();
   root.traverse(o=>{
+    if(o.isInstancedMesh) assets.add(o);
     if(o.geometry && !o.isSprite) assets.add(o.geometry);
     if(o.skeleton) assets.add(o.skeleton);
     for(const m of [].concat(o.material||[])) {
@@ -59,6 +60,7 @@ export function showcase(cv,progress) {
   }
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
+  let currentForm=null, spell=null, spellTime=0;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){yaw=0;tilt=.19;zoom=1;dirty=true}
   function resize(){
@@ -81,23 +83,41 @@ export function showcase(cv,progress) {
   cv.addEventListener('wheel',e=>{
     e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.63,1.5);dirty=true;
   },{passive:false});
-  function tell(){if(action)progress(action.time,action.getClip().duration)}
+  function duration(){return Math.max(spell?.life||0,action.getClip().duration)}
+  function tell(){if(action)progress(spell ? spellTime : action.time,duration())}
+  function sampleSpell(t){
+    spellTime=t;
+    action.time=Math.min(t,action.getClip().duration-.00001);
+    mixer.update(0);
+    spell.update(t);
+  }
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.06,(now-last)/1000);last=now;
     if(!model || document.hidden || (!playing&&!dirty))return;
     if(playing){
-      mixer.update(dt*rate);flameTick(dt*rate,renderer.domElement.height);
+      if(spell)sampleSpell((spellTime+dt*rate)%duration());
+      else mixer.update(dt*rate);
+      flameTick(dt*rate,renderer.domElement.height);
       if(now-lastProgress>65){tell();lastProgress=now}
     }
-    const dist=3.08*zoom/Math.min(1,camera.aspect*.94), y=.49;
+    const jumping=spell && currentForm.finish.motif==='cedar';
+    const dist=(jumping?4.53:spell?4.09:3.08)*zoom/Math.min(1,camera.aspect*.94);
+    const y=jumping?.97:spell?.74:.49;
     turn.rotation.y=yaw;
     camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
     camera.lookAt(0,y,0);
     renderer.render(scene,camera);dirty=false;
   }
   requestAnimationFrame(loop);
+  function clearSpell(){
+    if(!spell)return;
+    turn.remove(spell.root);
+    dispose(spell.root);
+    spell=null;
+  }
   function clear(){
+    clearSpell();currentForm=null;
     playing=false;action=null;clips=[];
     if(!model)return;
     mixer.stopAllAction();mixer.uncacheRoot(model);
@@ -105,7 +125,14 @@ export function showcase(cv,progress) {
     model=mixer=null;
   }
   function choose(i){
+    clearSpell();
     mixer.stopAllAction();action=mixer.clipAction(clips[i]).reset().play();
+    if(currentForm?.finish && clips[i].name==='cast'){
+      spell=rankSpectacle(currentForm,quality.lite);
+      spell.root.scale.multiplyScalar(.72);
+      turn.add(spell.root);
+      sampleSpell(0);
+    }
     mixer.update(0);dirty=true;tell();
   }
   async function load(id,signal,star=1,keepCamera=false){
@@ -134,7 +161,7 @@ export function showcase(cv,progress) {
     const takes=gl.animations.filter(c=>c.duration>0 && CLIP_SWAP[id]?.[c.name]!==null);
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
-    clear();if(!keepCamera)reset();clips=takes;
+    clear();currentForm=fallback?null:form;if(!keepCamera)reset();clips=takes;
     model=new T.Group();model.add(rig);
     model.traverse(o=>{
       if(!o.isMesh)return;
@@ -144,7 +171,8 @@ export function showcase(cv,progress) {
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    deepEyes(id,model);flameIt(id,model);
+    if(!currentForm?.finish || id!=='pazuzu')deepEyes(id,model);
+    flameIt(id,model);
     turn.add(model);mixer=new T.AnimationMixer(model);
     choose(0);resize();
     return clips.map(c=>c.name);
@@ -152,7 +180,8 @@ export function showcase(cv,progress) {
   return {load,clear,choose,reset,play(on){playing=on},speed(n){rate=n},
     seek(f){
       if(!action)return;
-      action.time=action.getClip().duration*Math.min(f,.99999);
+      if(spell)sampleSpell(duration()*Math.min(f,.99999));
+      else action.time=action.getClip().duration*Math.min(f,.99999);
       mixer.update(0);dirty=true;tell();
     }};
 }
