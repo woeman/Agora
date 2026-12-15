@@ -1,3 +1,4 @@
+import {runningBull,cueBull,bullFrame} from './last-door.js';
 import {combatLayer} from './combat-layer.js';
 // =====================================================================
 // AGORA · BESTIARY — the 3D floor (three.js). Draws the 7×8 floor (four rows a side), the bench, the creatures and the fight.
@@ -605,12 +606,13 @@ export class Board {
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
-        const sc = prepareModel(id, gl);
+        const sc = prepareModel(id, gl, form);
         if(form)finishRank(sc,form);
         if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); if(!form || (id!=='pazuzu' && id!=='peri'))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        if(form?.id==='kusarikku')sc.position.z=0;
+        const wrap = new THREE.Group(); wrap.add(sc); if(!form || !['pazuzu','peri','kusarikku'].includes(id))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -631,6 +633,8 @@ export class Board {
     const classic=rankForm(f.cid,f.star);
     const form=f.night?nightForm(f.cid,f.star):classic?.finish && classic;
     const custom=form && form.key===f.modelKey;
+    f.bullStrike=null;
+    if(custom && form.id==='kusarikku')f.bullScale=f.size*m.scene.children[0].scale.x;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = !(custom && f.cid==='peri' && o.material?.transparent); o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
@@ -712,6 +716,14 @@ export class Board {
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         const swing = atkClip(a);
+        if (!this.still && runningBull(a)) {
+          const delay=cueBull(a,b,swing,playClip);
+          a.lastAct=this.clock.elapsedTime;
+          if(alignImpact(list,e,delay,timed)){
+            this.schedule(()=>{if(this.figs.get(b.key)===b&&!b.dead)this.flashFx(b,'atk')},delay*1000);
+          }
+          continue;
+        }
         if (a.gateTips && !this.still && !e.ranged) {
           // An evaded attack still has a wind-up, but no contact flash.
           const contact = cueGate(this, a, b, swing, playClip, !['miss','dodge'].includes(list[list.indexOf(e)+1]?.t));
@@ -757,6 +769,9 @@ export class Board {
         let lag = 0;
         if (this.still) {
           this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
+        }
+        else if (runningBull(f)) {
+          lag=cueBull(f,e.main || this.byUid(f.unit?.target?.uid),'cast',playClip);
         }
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
@@ -933,7 +948,7 @@ export class Board {
       // hovers and sways, each on its own slow timing; attacks step in and back, hits slide it back a touch, and every move eases.
       const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1;
       // in a fight every champion turns to face the one it is fighting (Will, Dec 13), easing round rather than snapping
-      if (u && this.battle && !f.dead) { const tf = u.target && u.target.alive && this.figs.get('b' + u.target.uid);
+      if (u && this.battle && !f.dead) { const tf = f.bullStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
         const mv = f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
         const want = mv ? Math.atan2(f.to.x - f.g.position.x, f.to.z - f.g.position.z) : tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
         let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
@@ -1006,6 +1021,7 @@ export class Board {
           f.combat?.update(dt,clip.name,take.time,f.dead?Math.max(0,1-3*(f.deadT||0)):1);
         }
       }
+      if (f.bullStrike && !this.still) bullFrame(f);
       if (f.gateStrike && !this.still) gateFrame(f);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;

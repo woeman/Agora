@@ -165,7 +165,7 @@ function tidyWingRoots(scene) {
   geo.computeBoundingBox();geo.computeBoundingSphere();
 }
 
-export function prepareModel(id, gl) {
+export function prepareModel(id, gl, form) {
   const sc = gl.scene;
   if(id==='lamassu') tidyWingRoots(sc);
   const [body = 0, head = 0] = facing[id] || [];
@@ -180,7 +180,9 @@ export function prepareModel(id, gl) {
       turnJoint(gl, joint, head * .6);
     } else turnJoint(gl, joint, head);
   }
-  if (cloth[id]) settleCloth(gl, cloth[id]);
+  // The new mantle follows a moving pelvis. Pinning it to the legacy bind
+  // position drops its hem below the ground during the run-up.
+  if (cloth[id] && form?.id!=='kusarikku') settleCloth(gl, cloth[id]);
   if (fabric[id]) settleWind(gl, fabric[id]);
   sc.updateMatrixWorld(true);
   return sc;

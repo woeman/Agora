@@ -515,6 +515,32 @@
         "dropins/slots.json",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/kusarikku-last-door-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 171,
+      "reason": "Will approved Kusarikku II for import, push and merge. Share the three ranked rigs and portraits across the Gallery and both boards. Match each running strike to its contact frame without altering the simulation.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/last-door.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/ranks/nocturne/kusarikku-1.glb",
+        "bestiary/ranks/nocturne/kusarikku-1.webp",
+        "bestiary/ranks/nocturne/kusarikku-2.glb",
+        "bestiary/ranks/nocturne/kusarikku-2.webp",
+        "bestiary/ranks/nocturne/kusarikku-3.glb",
+        "bestiary/ranks/nocturne/kusarikku-3.webp",
+        "dropins/slots.json",
+        "tools/test-kusarikku.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

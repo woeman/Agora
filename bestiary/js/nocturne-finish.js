@@ -2,6 +2,7 @@
 // leaving the court, ordinary models and their shared textures untouched.
 import {dusk} from './bright-wings.js';
 import * as T from 'three';
+import {bullDust} from './last-door.js';
 import {eyeColour} from './figures.js';
 import {byId} from './data.js';
 import {sunMetal} from './sun-metal.js';
@@ -24,7 +25,7 @@ export function finishRank(root, form) {
     const organic=kind==='hide'||kind==='wood';
     mat.envMapIntensity=finish.light*[0,.56,.72,.86][star]*(organic?.36:polished?.92:.66);
     if(kind==='soul'){
-      mat.emissive.setHex(eyeColour(byId[form.id]));
+      mat.emissive.setHex(form.id==='kusarikku'?finish.colour:eyeColour(byId[form.id]));
       mat.emissiveIntensity=.89+.145*star;
       mat.envMapIntensity=.08;
     }else if(mat.map){
@@ -111,6 +112,7 @@ function butterfly(tri){
 
 export function rankPerformance(root,form,lite=false){
   if(!form?.finish)return null;
+  if(form.id==='kusarikku')return bullDust(root,form,lite);
   const id=form.id,wick=root.getObjectByName(id+'Wick');
   const head=root.getObjectByName('head'),sk=wick?.skeleton;
   if(!sk || !wick.userData.embers || !sk.bones.includes(head))return null;

@@ -115,7 +115,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,8);
+assert.equal(variants.length,9);
+assert(variants.includes('kusarikku'));
 const lineup=cid=>[1,2,3].map(star=>({cid,key:'rank'+star,side:'A',star,c:star*2-1,r:4,zone:'board'}));
 async function loaded(){while(pending.length)await Promise.all(pending.splice(0))}
 for(const cid of ids){
@@ -166,7 +167,7 @@ for(const cid of ids){
   advance(62);assert.equal(valid(),0);
   board.sync([]);
 }
-console.log('PASS 84 ranked rigs, 8 distinct lineages, isolated materials and finite promotion geometry');
+console.log('PASS 84 ranked rigs, 9 distinct lineages, isolated materials and finite promotion geometry');
 const appearance=lineup('lamassu');
 board.sync(appearance);
 board.arena.nocturne=false;board.sync(appearance);await loaded();

@@ -98,8 +98,9 @@ export function showcase(cv,progress) {
     life?.update(clip.name,action.time/(peri&&cast?1.2:clip.duration));
     layer?.update(playing?dt*rate:0,clip.name,action.time);
     const tide=profile?.id==='kraken';
-    let range=profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
-    let y=profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    const running=profile?.id==='kusarikku' && (cast||attack);
+    let range=running?(cast?4.75:4.22):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
+    let y=running?.57:profile?(cast?.74:attack?.64:tide?.492:.56):.49;
     if(peri){
       // Display lifts her far above the plinth. Keep both wing tips in view.
       const display=clip.name==='display';
@@ -139,11 +140,12 @@ export function showcase(cv,progress) {
       ranked=null;gl=await read(id);
     }
     if(signal.aborted){dispose(gl.scene);return null}
-    const rig=prepareModel(id,gl);
+    const rig=prepareModel(id,gl,ranked);
     if(ranked)finishRank(rig,ranked);
     const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
     const k=1.15*(ranked?.finish.galleryScale?.[star-1]??1)/Math.max(size.y,size.x*.75,size.z*.75);
     rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
+    if(ranked?.id==='kusarikku')rig.position.z=0;
     rig.scale.setScalar(k);
     const idle=CLIP_SWAP[id]?.idle||'idle';
     const takes=gl.animations.filter(c=>c.duration>0 && CLIP_SWAP[id]?.[c.name]!==null);
@@ -152,7 +154,7 @@ export function showcase(cv,progress) {
     clear();profile=ranked;
     if(!keepCamera){
       reset();
-      if(ranked && id!=='peri'){yaw=id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && id!=='peri'){yaw=id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
@@ -175,7 +177,7 @@ export function showcase(cv,progress) {
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||(id!=='pazuzu' && id!=='peri'))deepEyes(id,model);
+    if(!ranked||!['pazuzu','peri','kusarikku'].includes(id))deepEyes(id,model);
     flameIt(id,model);
     if(ranked){
       life=rankPerformance(model,ranked,quality.lite);
