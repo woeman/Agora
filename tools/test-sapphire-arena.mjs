@@ -173,6 +173,11 @@ for (const size of [[320,260,true],[390,342,true],[430,375,true],[844,300,false]
 // Desktop Nocturne looks across the whole floor through a fixed arch.
 const original = b.tiles.map(t => t.userData.base.getHex());
 b.nocturne(true);
+const sentries = b.arena.root.getObjectByName('Nocturne · silver guardians');
+assert(sentries?.visible && sentries.children.length > 0);
+b.nocturne(false); assert(!sentries.visible);
+b.nocturne(true); assert(sentries.visible);
+assert.equal(b.arena.root.getObjectByName(sentries.name),sentries);
 for (const scale of [.65,.85,1,1.45]) {
   checkPlanningTiles(b,773*scale,506*scale,true,nocturneFraming(773/506));
 }
@@ -294,12 +299,28 @@ theme.setArenaPreference('regional');
 assert.equal(location.searchParams.get('arena'), 'regional'); assert.equal(location.searchParams.get('region'), 'europe');
 assert.equal(localStorage.getItem('agora-arena-environment'), 'regional');
 
+const {setTableau, nocturneOffer, standingFace} = await import('../bestiary/modes/js/agora/nocturne.js');
+const {byId} = await import('../bestiary/js/data.js');
+const demo = R.newGame({region:'mideast',layers:[],seed:17});
+setTableau(demo);
+const me = R.you(demo);
+assert.equal(new Set(demo.players.map(standingFace)).size,8);
+assert(me.shop.every(id=>nocturneOffer(byId[id],1).includes('nocturne-face')));
+assert(me.board.every(({r})=>r>=4 && r<8));
+assert.equal(me.gold,30);
+assert(R.buy(demo,0)); assert.equal(me.gold,29);
+assert(R.startFight(demo).B.units.length >= 5);
+console.log('PASS Nocturne portraits, practice placement, purchase and combat');
+
 const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame: true, layers: ['scholarly']});
 R.answer(game, game.pending[0].options[0]);
 const checkpoint = R.snapshot(game); assert(checkpoint);
 const control = R.restore(checkpoint);
 for (const choice of ['sapphire-nocturne', 'sapphire-night', 'regional', 'sapphire-night']) {
-  theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region)); advance(b, .1, 3);
+  theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region));
+  b.nocturne(theme.isNocturne());
+  assert.equal('nocturne' in document.documentElement.dataset,choice==='sapphire-nocturne');
+  advance(b, .1, 3);
   assert.equal(R.snapshot(game), checkpoint, 'environment preference changed the match');
 }
 R.roll(game); R.roll(control);

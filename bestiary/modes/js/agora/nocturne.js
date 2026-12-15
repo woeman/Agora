@@ -1,4 +1,7 @@
 import {painting} from '../portraits.js';
+import {shopPainting} from '../shop-art.js';
+
+const panels = ['girtablilu','humbaba','pazuzu','peri','ghoul'];
 import {byId} from '../../../js/data.js';
 import {emblem} from '../../../js/synergies.js';
 import {give, take} from '../../../js/pool.js';
@@ -7,7 +10,7 @@ import {give, take} from '../../../js/pool.js';
 // shared pool accurate so that purchases, upgrades and undo all work.
 export function setTableau(game) {
   const player = game.players[0];
-  const shop = ['girtablilu','humbaba','pazuzu','peri','ghoul'];
+  const shop = panels.slice();
   if (!shop.every(id => game.pool[id] >= 2)) return;
   for (const id of player.shop.filter(Boolean)) give(game.pool,id,1,byId[id].cost);
   player.shop = shop;
@@ -21,14 +24,27 @@ export function setTableau(game) {
   });
 }
 
+// Six square paintings on one sheet. The frame clips a different
+// fraction of each portrait on wide and narrow cards.
+function panel(index) {
+  const x = index % 3 * 50, y = index < 3 ? 0 : 100;
+  return `<span class="nocturne-face" aria-hidden="true"><i style="background-position:${x}% ${y}%"></i></span>`;
+}
+export function nocturneOffer(d, rank) {
+  const i = panels.indexOf(d.id);
+  return i < 0 || rank > 1 ? shopPainting(d,undefined,rank) : panel(i);
+}
+
+// A consistent portrait follows a player through changes to their army
+// and changes of standing. It does not reveal an opponent's formation.
 export function standingFace(player) {
-  const unit = player.board[0] || player.roster[0] || player.bench[0];
-  return '<span class="sentinel" aria-hidden="true">' + (unit ? painting(byId[unit.cid]) : '♛') + '</span>';
+  const face = player.id < 6 ? panel(player.id) : painting(byId[player.id === 6 ? 'lamassu' : 'djinn']);
+  return '<span class="sentinel" aria-hidden="true">' + face + '</span>';
 }
 
 export function sockets(i) {
-  const kind = byId[['lamassu','humbaba','peri','girtablilu','ghoul','pazuzu','ifrit','kusarikku','mushussu'][i]];
-  return '<span class="intaglio" aria-hidden="true">' + emblem(kind.kinds[0]) + '</span>';
+  const marks = ['guardian','wild','arabia','bulwark','mesopotamia','winged','india','beast','serpent'];
+  return '<span class="intaglio" aria-hidden="true">' + emblem(marks[i]) + '</span>';
 }
 
 // The falling highlights accelerate from each lip. Coordinates are local

@@ -1,6 +1,10 @@
 /* The silver theatre. The unlettered setting and the mountain panorama
    are independent of every clickable element, model and text label. */
 .sentinel,.intaglio {display:none}
+.nocturne-face {position:absolute;display:block;inset:0;overflow:hidden;container-type:size;pointer-events:none}
+.nocturne-face i {position:absolute;top:-2%;left:50%;translate:-50% 0;display:block;
+  width:max(103cqw,104cqh);aspect-ratio:1;background:url(../../art/shop/nocturne.webp) no-repeat;background-size:300% 200%}
+.sentinel .nocturne-face i {width:125%;top:-5%}
 html[data-nocturne] body.court:has(#game:not([hidden])) {
   --valley:url(../../art/arena/nocturne.webp);
   --silver:url(../../art/ui/nocturne.webp);
@@ -25,6 +29,8 @@ html[data-nocturne] body.court:has(#game:not([hidden])) {
     --font:calc(20 * var(--u));
     overflow:hidden;
     #gl3 {--nocturne-board:full}
+    #game :is(#traits,#bench,#shopbar,.logbox,#sel) {backdrop-filter:none;-webkit-backdrop-filter:none}
+    #game #floor #ov3 .tag:has(.st:empty) {display:none}
     #game,.top {
       position:fixed;inset:auto;left:calc((100vw - var(--w))/2);
       top:calc((100dvh - var(--h))/2);margin:0;display:block;
@@ -81,15 +87,19 @@ html[data-nocturne] body.court:has(#game:not([hidden])) {
       font:600 max(11px,calc(15*var(--u)))/1.15 Cinzel,serif;text-shadow:var(--letter);
       color:#ecdecd;background:#080e25dc;border:1px solid #c2b1a37a;border-radius:3px;
     }
-    .top .back {--x:177;--y:25;--a:127;--b:44}
+    .top .back,#game .logbox:not([open]),#game #inspect {
+      background:var(--silver) 86.32% 54.33% / 880.55% 2361.9% no-repeat;
+      border:0;box-shadow:none;filter:drop-shadow(0 2px 2px #020510);
+    }
+    .top .back {--x:170;--y:27;--a:146;--b:38}
     .top #expand {--x:1290;--y:25;--a:48;--b:44}
-    #game #inspect {--x:194;--y:593;--a:105;--b:56}
+    #game #inspect {--x:173;--y:603;--a:129;--b:39}
     #game #tray {--x:303;--y:593;--a:71;--b:56;display:flex;align-items:center;justify-content:safe center;overflow:auto;scrollbar-width:thin}
     #game #tray .it {width:calc(44*var(--u));height:calc(44*var(--u))}
     #game #tray:has(.it + .it) {--x:284;--a:100;background:#060c22eb}
-    #game:has(#tray .it + .it) #inspect {--x:175}
+    #game:has(#tray .it + .it) #inspect {--x:161;--a:122}
     #game #tray:has(small:only-child) {display:none}
-    #game .logbox {--x:1342;--y:25;--a:67;--b:44;display:block}
+    #game .logbox {--x:1335;--y:28;--a:87;--b:36;display:block}
     #game .logbox summary {font-size:0;cursor:pointer;text-align:center;display:grid;height:100%;place-items:center}
     #game .logbox summary::after {content:"Log";font:600 max(11px,calc(15*var(--u)))/1 Cinzel,serif}
     #game .logbox[open] {--x:981;--a:428;--b:380;padding:8px;overflow:auto;z-index:7;background:#071023fa;font:14px/1.3 var(--ui)}
@@ -169,7 +179,7 @@ html[data-nocturne] body.court:has(#game:not([hidden])) {
     #game #lobby .pl:hover,#game #traits .bond:hover {background:#6a8dea2e}
     #game #traits .bond {display:grid;flex:1 0 calc(47*var(--u));max-height:23%;min-height:0;align-items:center;
       grid-template-columns:29% 1fr 24%;color:#ffeacd;gap:1%;width:100%;text-align:center}
-    #game #traits .bond>span {font:600 max(10px,calc(13*var(--u)))/1.2 var(--ui);overflow-wrap:anywhere;min-width:0}
+    #game #traits .bond>span {font:600 max(10px,calc(13*var(--u)))/1.2 Georgia,serif;overflow-wrap:anywhere;min-width:0}
     #game #traits .bond strong {font:600 max(10px,calc(14*var(--u)))/1.1 Georgia,serif;color:#c4def8}
     #game #traits .bond small {display:none}
     #game #traits .bond .sigil {width:94%;height:auto;padding:3px;max-height:90%;color:#e6cbb2;stroke-width:1.2;

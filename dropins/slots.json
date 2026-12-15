@@ -329,6 +329,7 @@
       "reason": "Recreate the Sapphire Nocturne dark fantasy sample as an optional working 3D court with a moonlit panorama, silver guardian sculptures, responsive controls and a practice preview. Preserve the other environments and ordinary game rules.",
       "files": [
         "bestiary/art/arena/nocturne.webp",
+        "bestiary/art/shop/nocturne.webp",
         "bestiary/art/ui/nocturne.webp",
         "bestiary/js/arena-sapphire.js",
         "bestiary/js/board.js",
