@@ -454,6 +454,7 @@
     {
       "branch": "chatgpt/nocturne-main-play-2026-12-15",
       "requestedBy": "Will",
+      "pullRequest": 173,
       "reason": "Make the published Batch 6 Sapphire Nocturne arena visible from normal Quick Play, Babylon matches and Continue. Show the active arena on both launch screens, retain player choices and test the routes.",
       "files": [
         "bestiary/css/arrival.css",
