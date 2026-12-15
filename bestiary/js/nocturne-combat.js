@@ -143,6 +143,12 @@ export function playNocturne(B,list,choose,play){
         passage(a,v,path||'quill',lag,col,.68);
       return {a,v,lag,cast,ranged:e.ranged};
     }
+    // The sculpted cast follows the skeleton. Keep only one visual owner,
+    // retaining the target and the original contact time for the combat log.
+    if(a.combat){
+      a.combat.aim(v);
+      return {a,v,lag,cast};
+    }
     fx.add('field','charge',body(a),lag+.046,col,.94,a);
     const self=['gate','seven','blessing'].includes(field)||['apep','bahamut','whitediv','nasnas'].includes(a.cid);
     const focus=self?a:v||a;
@@ -185,8 +191,13 @@ export function playNocturne(B,list,choose,play){
     if(e.t==='grab'){
       const a=B.byUid(e.a),v=B.byUid(e.b);
       if(a&&v){
-        if(!B.still)play(a,'attack');
-        passage(a,v,'grasp',.27,sea,1);grab(v,.27);
+        if(!B.still && a.combat){
+          a.combat.aim(v);play(a,'cast');
+        }else{
+          if(!B.still)play(a,'attack');
+          passage(a,v,'grasp',.27,sea,1);
+        }
+        grab(v,.27);
       }
       continue;
     }

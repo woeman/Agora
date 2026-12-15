@@ -126,6 +126,8 @@ export function rankPerformance(root,form,lite=false){
   if(!sk || !wick.userData.embers || !sk.bones.includes(head))return null;
   const {star}=form, group=new T.Group(),stamp=new T.Object3D(), jobs=[];
   const sprites=[],colour=eyeColour(byId[id]);
+  const lid=id==='kraken'?root.getObjectByName('krakenTideSkin'+star):null;
+  const narrow=lid?.morphTargetDictionary?.Narrow;
   const glow={transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending};
   for(const {center,width} of wick.userData.embers){
     const sprite=new T.Sprite(new T.SpriteMaterial({...glow,map:emberTexture(),color:colour}));
@@ -209,7 +211,11 @@ export function rankPerformance(root,form,lite=false){
   function update(name,t){
     const fire=name==='cast'||name==='taunt'||name.startsWith('attack');
     const pulse=.29+.046*star+.058*sin(9*tau*t)+.041*sin(13*tau*t)+.34*fire*sin(PI*t)**2;
-    for(const sprite of sprites)sprite.material.opacity=pulse;
+    const closed=sat(lid?.morphTargetInfluences?.[narrow]??0);
+    for(const sprite of sprites){
+      sprite.material.opacity=pulse*(1-smooth(closed/.93));
+      if(lid)sprite.scale.y=sprite.scale.x*(.77-.67*closed);
+    }
     for(const job of jobs)job(name,t);
   }
   update('idle',0);

@@ -76,9 +76,23 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  let peak=0;
+  const expected={kraken:'Deep Grasp'}[cid];
+  const figure=board.byUid(f.uid);
+  let peak=0,seen=false;
   for(let k=0;k<40;k++){
     board.frame();peak=Math.max(peak,valid());
+    if(expected){
+      const spell=figure.g.getObjectByName(expected);
+      if(spell)for(const mesh of spell.children){
+        const {position,color}=mesh.geometry.attributes;
+        assert(position.array.every(Number.isFinite),cid+' cast vertices');
+        if(mesh.isInstancedMesh)assert(mesh.instanceMatrix.array.every(Number.isFinite));
+        if(color?.itemSize===4){
+          assert(color.array.every(Number.isFinite),cid+' cast colours');
+          if(!seen)seen=color.array.some((v,i)=>i%4===3&&v>.05);
+        }
+      }
+    }
     if(k===12){
       const time=board.clock.elapsedTime;
       const n=valid();
@@ -86,10 +100,12 @@ for(const cid of ids){
       board.paintFrame();assert.equal(valid(),n);assert.equal(board.clock.elapsedTime,time);
     }
   }
-  assert(peak>0,cid);
+  if(expected)assert(seen,expected+' never appeared');
+  else assert(peak>0,cid);
   assert.deepEqual(battle.units,before,'presentation mutated simulation for '+cid);
   assert.equal(battle.R.state(),state,'presentation consumed simulation randomness');
   board.sync([]);
+  if(expected)assert(!figure.g.getObjectByName(expected),'cast survived removal');
   assert.equal(valid(),0);assert.equal(board.pendingFX.length,0);
   assert(board.battleLight.group.children.every(x=>!x.isPointLight||!x.intensity));
 }
@@ -118,6 +134,14 @@ for(const cid of ids){
     assert(f.acts?.idle,cid+' '+f.star);
     const bounds=new T.Box3().setFromObject(f.body);
     assert(!bounds.isEmpty()&&Number.isFinite(bounds.max.y),cid+' bounds');
+    if(cid==='kraken'){
+      const water=f.g.getObjectByName('Run of foam');
+      assert(water&&!f.ink);
+      const {position,color}=water.geometry.attributes, prior=position.array.slice();
+      assert(color.array.some((v,i)=>i%4===0&&v>.65&&color.array[i+3]>.6),'missing whitewater');
+      advance(2);
+      assert(position.array.every(Number.isFinite)&&position.array.some((v,i)=>v!==prior[i]),'frozen tide');
+    }
     f.performance?.update('taunt',.42);
     f.performance?.update('walk',.55);
     f.performance?.update('attack',.5);
@@ -157,6 +181,18 @@ assert.equal(board.figs.get('rank3').modelKey,'pazuzu');
 board.models[failed]=before;
 board.sync([]);
 
+// The shared ranks must also load on the classic board.
+board.arena.nocturne=false;
+for(const cid of ['kraken']){
+  board.sync(lineup(cid));await loaded();advance(2);
+  for(const f of board.figs.values()){
+    assert.equal(f.modelKey,nightForm(cid,f.star).key);
+    assert(f.combat);
+    for(const name of ['attack','attack2','attack3','attack4','cast'])assert(f.acts[name],cid+' '+name);
+  }
+  board.sync([]);
+}
+board.arena.nocturne=true;
 // Drive the comparison using real Three.js rigs with stubbed dialog metrics.
 const {showRanks}=await import('../bestiary/modes/js/agora/rank-view.js');
 const oldDocument=globalThis.document;
