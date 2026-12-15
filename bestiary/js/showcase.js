@@ -185,6 +185,12 @@ export function showcase(cv,progress) {
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
     clear();currentForm=fallback?null:form;if(!keepCamera)reset();clips=takes;
+    const engraved=!!currentForm?.finish;
+    key.intensity=engraved?3.09:2.55;
+    rim.color.setHex(engraved?0xb1d4ff:0x99dfff);
+    rim.intensity=engraved?2.52:1.66;
+    fill.color.setHex(engraved?0xe6e2ec:0xffe8ce);
+    fill.intensity=engraved?.89:1.08;
     model=new T.Group();model.add(rig);
     model.traverse(o=>{
       if(!o.isMesh)return;

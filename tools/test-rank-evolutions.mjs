@@ -46,6 +46,19 @@ for(const id of names) {
     assert.deepEqual(gl.animations.map(c=>c.tracks.filter(t=>t.name.startsWith('root.')).map(t=>t.values)),baseRoot);
     const scene=prepareModel(id,gl);
     finishRank(scene,form);
+    let surfaces=0;
+    scene.traverse(o=>{
+      if(!o.isSkinnedMesh || !o.material.name.startsWith(id+' '))return;
+      const mat=o.material;
+      if(!['wood','hide','silk','metal','pearl'].includes(mat.name.split(' ').at(-1)))return;
+      assert(mat.map && mat.normalMap && mat.roughness>=.46);
+      assert(mat.map!==mat.roughnessMap && mat.map!==mat.metalnessMap);
+      const at=o.geometry.attributes;
+      assert(at.uv.count===at.position.count && at.uv.array.every(Number.isFinite));
+      assert(at.normal.array.every(Number.isFinite) && at.color.array.every(Number.isFinite));
+      surfaces++;
+    });
+    assert(surfaces>=2);
     if(id==='pazuzu'){
       scene.traverse(o=>assert(!/^sirocco/i.test(o.name)));
       assert(scene.getObjectByName('wing_L_01') && scene.getObjectByName('wing_R_01'));
