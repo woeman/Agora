@@ -1,3 +1,4 @@
+import {nightForm} from './nocturne-ranks.js';
 // One entry per distinct model and painting. A champion without an entry
 // continues to use the ordinary drop-in GLB and its original portrait.
 const forms = new Map([
@@ -14,6 +15,8 @@ for(const [id, ranks] of forms) {
     image:new URL('../ranks/'+id+'-'+(i+1)+'-painting.webp',import.meta.url).href
   })));
 }
+// The Gallery and the classic boards share the Nocturne assets for these ranks.
+for(const id of ['kraken'])forms.set(id,[1,2,3].map(n=>nightForm(id,n)));
 export function rankForm(id,star=1){return forms.get(id)?.[star-1]}
 export function modelFile(key){return (key.startsWith('ranks/') ? key : 'models/'+key)+'.glb'}
 

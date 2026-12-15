@@ -1,3 +1,5 @@
+import {combatLayer} from './combat-layer.js';
+import {finishRank,rankPerformance} from './nocturne-finish.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareModel,CLIP_SWAP} from './pose.js';
@@ -81,6 +83,7 @@ export function showcase(cv,progress) {
     e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.63,1.5);dirty=true;
   },{passive:false});
   function tell(){if(action)progress(action.time,action.getClip().duration)}
+  let life=null,layer=null,profile=null;
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.06,(now-last)/1000);last=now;
@@ -89,7 +92,13 @@ export function showcase(cv,progress) {
       mixer.update(dt*rate);flameTick(dt*rate,renderer.domElement.height);
       if(now-lastProgress>65){tell();lastProgress=now}
     }
-    const dist=3.08*zoom/Math.min(1,camera.aspect*.94), y=.49;
+    const clip=action.getClip(),attack=clip.name.startsWith('attack'),cast=clip.name==='cast';
+    life?.update(clip.name,action.time/clip.duration);
+    layer?.update(playing?dt*rate:0,clip.name,action.time);
+    const tide=profile?.id==='kraken';
+    const range=profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
+    const y=profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
     camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
     camera.lookAt(0,y,0);
@@ -97,6 +106,7 @@ export function showcase(cv,progress) {
   }
   requestAnimationFrame(loop);
   function clear(){
+    life?.dispose();layer?.dispose();life=layer=profile=null;
     playing=false;action=null;clips=[];
     if(!model)return;
     mixer.stopAllAction();mixer.uncacheRoot(model);
@@ -108,21 +118,40 @@ export function showcase(cv,progress) {
     mixer.update(0);dirty=true;tell();
   }
   async function load(id,signal,star=1,keepCamera=false){
-    const file=modelFile(rankForm(id,star)?.key || id);
-    const res=await fetch(file,{signal});
-    if(!res.ok)throw Error('Model unavailable');
-    const gl=await loader.parseAsync(await res.arrayBuffer(),file.slice(0,file.lastIndexOf('/')+1));
+    const form=rankForm(id,star);
+    let ranked=form?.finish?form:null,gl;
+    async function read(key){
+      const file=modelFile(key),res=await fetch(file,{signal});
+      if(!res.ok)throw Error('Model unavailable');
+      return loader.parseAsync(await res.arrayBuffer(),file.slice(0,file.lastIndexOf('/')+1));
+    }
+    try{gl=await read(form?.key||id)}
+    catch(error){
+      if(!ranked||signal.aborted)throw error;
+      ranked=null;gl=await read(id);
+    }
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl);
+    if(ranked)finishRank(rig,ranked);
     const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
-    const k=1.15/Math.max(size.y,size.x*.75,size.z*.75);
+    const k=1.15*(ranked?.finish.galleryScale?.[star-1]??1)/Math.max(size.y,size.x*.75,size.z*.75);
     rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
     rig.scale.setScalar(k);
     const idle=CLIP_SWAP[id]?.idle||'idle';
     const takes=gl.animations.filter(c=>c.duration>0 && CLIP_SWAP[id]?.[c.name]!==null);
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
-    clear();if(!keepCamera)reset();clips=takes;
+    clear();profile=ranked;
+    if(!keepCamera){
+      reset();
+      if(ranked){yaw=id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+    }
+    key.intensity=ranked?3.09:2.55;
+    rim.intensity=ranked?2.52:1.66;
+    rim.color.setHex(ranked?0xb1d4ff:0x99dfff);
+    fill.intensity=ranked?.89:1.08;
+    fill.color.setHex(ranked?0xe6e2ec:0xffe8ce);
+    clips=takes;
     model=new T.Group();model.add(rig);
     model.traverse(o=>{
       if(!o.isMesh)return;
@@ -132,7 +161,12 @@ export function showcase(cv,progress) {
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    deepEyes(id,model);flameIt(id,model);
+    if(!ranked||id!=='pazuzu')deepEyes(id,model);
+    flameIt(id,model);
+    if(ranked){
+      life=rankPerformance(model,ranked,quality.lite);
+      layer=combatLayer(turn,ranked,{lite:quality.lite});
+    }
     turn.add(model);mixer=new T.AnimationMixer(model);
     choose(0);resize();
     return clips.map(c=>c.name);

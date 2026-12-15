@@ -421,6 +421,29 @@
       "pullRequest": 169
     },
     {
+      "branch": "chatgpt/kraken-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 168,
+      "reason": "Will approved Kraken’s three updated ranks, all five strikes, recurring whitewater and Deep Grasp in the Gallery and on both boards. Keep one shared set of models and verify the opening cast and water animation.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/combat-layer.js",
+        "bestiary/js/deep-grasp.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/tidal-footing.js",
+        "bestiary/ranks/nocturne/kraken-1.glb",
+        "bestiary/ranks/nocturne/kraken-2.glb",
+        "bestiary/ranks/nocturne/kraken-3.glb",
+        "dropins/slots.json",
+        "tools/test-nocturne-combat.mjs"
+      ]
+    },
+    {
       "branch": "chatgpt/sapphire-nocturne-finale-2026-12-15",
       "requestedBy": "Will",
       "reason": "Will requested Batch 6 of Sapphire Nocturne and approved merging and publishing it. Add adjustable court ambience and bells, animated ravens and reactive eclipse lighting, and a post-match chronicle with a seeded exhibition. Include the associated regression checks. Preserve the simulation and other environments.",
@@ -437,7 +460,8 @@
         "dropins/slots.json",
         "tools/test-court.mjs",
         "tools/test-sapphire-arena.mjs"
-      ]
+      ],
+      "pullRequest": 170
     }
   ]
 }

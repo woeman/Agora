@@ -1,3 +1,4 @@
+import {combatLayer} from './combat-layer.js';
 // =====================================================================
 // AGORA · BESTIARY — the 3D floor (three.js). Draws the 7×8 floor (four rows a side), the bench, the creatures and the fight.
 // Models: each creature loads models/<id>.glb if it exists (drop a Meshy export there, nothing else to do);
@@ -200,6 +201,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
+  if(f.combat && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -576,7 +578,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
-    f.performance?.dispose(); f.coating?.dispose();
+    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials.
     for(const child of f.plinth||[]){
@@ -593,9 +595,10 @@ export class Board {
     this.battleLight?.add('field',gold?'coronation':'ascend',f.g.position,gold?1.52:1.18,
       gold?0xffc261:0x9edaff,gold?1.12:.88,f);
   }
-  // Load just the visible ranks. Standard arenas retain their original skins.
+  // Load just the visible ranks. Shared ranks reuse the same cache in both arenas.
   model(id, f, fallback = false) {
-    const form = !fallback && f.night && nightForm(id,f.star);
+    const classic=rankForm(id,f.star);
+    const form = !fallback && (f.night?nightForm(id,f.star):classic?.finish && classic);
     const key = fallback ? id : (form?.key || rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
@@ -622,20 +625,26 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
     f.coating?.dispose(); f.coating=null;
-    const form=f.night && nightForm(f.cid,f.star);
+    const classic=rankForm(f.cid,f.star);
+    const form=f.night?nightForm(f.cid,f.star):classic?.finish && classic;
     const custom=form && form.key===f.modelKey;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
-      if(custom && !this.still)f.performance=rankPerformance(s,form,graphics().lite);
+      if(custom){
+        const lite=graphics().lite;
+        f.combat=combatLayer(f.g,form,{board:true,lite,offset:f.bob});
+        if(!this.still)f.performance=rankPerformance(s,form,lite);
+      }
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
-    if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
+    if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
@@ -746,6 +755,11 @@ export class Board {
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
         }
+        else if (f.combat) {
+          f.combat.aim(e.main);
+          playClip(f,'cast');
+          lag=f.cid==='kraken'?.33:.60;
+        }
         else if (legendary(f)) {
           playClip(f,f.cid==='fafnir'?'breath':'cast');
           legendCast(this,f,list,e,timed);
@@ -804,7 +818,11 @@ export class Board {
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, d0 + i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
-      else if (e.t === 'pulled' && f) { if (a && legendary(a) && !this.still) legendGrab(this,a,f); else if (a) { if (this.still || !startReach(a, f, true)) this.armFx(a, f); playClip(a, 'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
+      else if (e.t === 'pulled' && f) { if (a?.combat && !this.still) a.combat.aim(f); else if (a && legendary(a) && !this.still) legendGrab(this,a,f); else if (a) { if (this.still || !startReach(a, f, true)) this.armFx(a, f); playClip(a, 'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
+      else if (e.t === 'grab' && a?.combat && b && !this.still) {
+        a.combat.aim(b);playClip(a,'cast');
+        b.hold=.32;b.pulled=.9;this.num(b,'Dragged in','cast');
+      }
       else if (e.t === 'grab' && a && b) { if (legendary(a)&&!this.still) legendGrab(this,a,b); else if (this.still || !startReach(a, b, true)) this.armFx(a, b); playClip(a, 'attack'); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
     }
   }
@@ -946,7 +964,7 @@ export class Board {
       // a champion that can't get at a foe (waiting its turn, or blocked in) taunts now and then (Will, Dec 13): the rigged beasts
       // have their own gesture, the rest hop and shake
       if (!this.battle) f.openT = false; // the Kraken opens each fight with a threat: arms thrashing in front of his face (Will, Dec 13)
-      else if (!f.openT && f.acts?.taunt && f.cid === 'kraken' && !this.still) { f.openT = true; playClip(f, 'taunt'); }
+      else if (!f.openT && f.acts?.taunt && f.cid === 'kraken' && !this.still) { f.openT = true; if(!attacking(f))playClip(f, 'taunt'); }
       if (!this.battle && !this.still && f.acts && !f.active && f.slot.zone === 'board') {
         // Let a formation breathe between rounds, with independent, quiet gestures.
         f.restIn = (f.restIn ?? (2.4 + f.bob % 5)) - dt;
@@ -974,9 +992,13 @@ export class Board {
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
-      if(f.performance && f.acts){
+      if((f.performance || f.combat) && f.acts && !this.still && f.g.visible){
         const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
-        if(take){const clip=take.getClip();f.performance.update(clip.name,take.time/clip.duration)}
+        if(take){
+          const clip=take.getClip();
+          f.performance?.update(clip.name,take.time/clip.duration);
+          f.combat?.update(dt,clip.name,take.time,f.dead?Math.max(0,1-3*(f.deadT||0)):1);
+        }
       }
       if (f.gateStrike && !this.still) gateFrame(f);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
@@ -989,7 +1011,7 @@ export class Board {
         f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
-      if (!this.still && f.acts) fourthAura(this, f, T);
+      if (!this.still && f.acts && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
       if (f.rankAura) {
         if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
         else {

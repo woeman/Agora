@@ -146,7 +146,7 @@ async function show(d,switchRank=false){
   }
   if(switchRank)stats();else info(d);
   const form=rankForm(d.id,star);
-  if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · Melee';
+  if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · '+(d.range===1?'Melee':d.range===2?'Reach':'Ranged');
   const url=new URL(location.href);
   url.hash=d.id;
   if(star>1)url.searchParams.set('star',star);else url.searchParams.delete('star');
