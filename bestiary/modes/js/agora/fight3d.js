@@ -5,9 +5,9 @@
 // The page needs the #arena3d block (see agora.html) and css/fight3d.css.
 // =====================================================================
 import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
-import {framing, planningFraming} from '../../../js/framing.js';
+import {framing, planningFraming, nocturneFraming} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
-import {applyArenaPresentation} from '../arena-theme.js';
+import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
 import {createCameraChoices, matchCameraPose} from '../../../js/camera-views.js';
 import {reducedMotion} from '../../../js/display.js';
 musicBase('../');
@@ -25,6 +25,7 @@ function setSceneArena(board, region, phase) {
   board.cameraChoices?.enter(phase);
   const theme = applyArenaPresentation(region);
   board.setArena(region, theme);
+  board.nocturne?.(isNocturne());
   board.setArenaPhase(phase);
 }
 
@@ -147,6 +148,13 @@ function poseCamera(b,pose) {
 }
 function poseChoice(b) {
   b.intro = null; b.drift = 0;
+  // Looking around is non-interactive for placement. The third view
+  // approaches the raised gate so both sculptures can be seen in profile.
+  if (b.arena?.nocturne && b.cameraChoices.looking && b.cameraChoices.view.id === 'arena') {
+    const distance = Math.max(11, 14.8/b.C.aspect), yaw = b.cameraChoices.yaw;
+    poseCamera(b,{look:[0,2.6,-6.8],home:[distance*Math.sin(yaw),4.1,distance*Math.cos(yaw)-6.8]});
+    return;
+  }
   poseCamera(b,matchCameraPose(b.C.aspect,b.C.fov,b.cameraChoices,!!b.terrace?.visible));
 }
 export const cameraLooking = () => !!planHost && !!B3?.cameraChoices?.looking;
@@ -288,12 +296,13 @@ function lightTiles(b, hi) {
 export function framePlan(b, whole = false) {
   const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
   const looking = b.cameraChoices?.looking;
-  const tactical = !looking && !whole && innerWidth <= 600 && b.placementCamera;
+  const gallery = isNocturne() && getComputedStyle($('gl3')).getPropertyValue('--nocturne-board').trim() === 'full';
+  const tactical = !looking && !whole && (gallery || innerWidth <= 600) && b.placementCamera;
   b.C = tactical ? b.placementCamera : b.perspectiveCamera || b.C;
   b.R.setSize(r.width, r.height, false);
   b.C.aspect = r.width / r.height;
   if (tactical) {
-    const pose = planningFraming(b.C.aspect);
+    const pose = gallery ? nocturneFraming(b.C.aspect) : planningFraming(b.C.aspect);
     for (const key of ['left', 'right', 'top', 'bottom']) b.C[key] = pose[key];
     b.C.updateProjectionMatrix();
     poseCamera(b,pose);

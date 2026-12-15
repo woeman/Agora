@@ -84,7 +84,7 @@ globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 
 const T = await import('three');
 const {Board} = await import('../bestiary/js/board.js');
-const {planningFraming, framing} = await import('../bestiary/js/framing.js');
+const {planningFraming, framing, nocturneFraming} = await import('../bestiary/js/framing.js');
 const {createCameraChoices, MATCH_VIEWS, matchCameraPose} = await import('../bestiary/js/camera-views.js');
 const {reducedMotion} = await import('../bestiary/js/display.js');
 const R = await import('../bestiary/modes/js/agora/rules.js');
@@ -170,6 +170,16 @@ function checkPlanningTiles(board, width, height, tactical, selectedPose = null)
   }
 }
 for (const size of [[320,260,true],[390,342,true],[430,375,true],[844,300,false],[1280,480,false]]) checkPlanningTiles(b, ...size);
+// Desktop Nocturne looks across the whole floor through a fixed arch.
+const original = b.tiles.map(t => t.userData.base.getHex());
+b.nocturne(true);
+for (const scale of [.65,.85,1,1.45]) {
+  checkPlanningTiles(b,773*scale,506*scale,true,nocturneFraming(773/506));
+}
+b.nocturne(false);
+assert.deepEqual(b.tiles.map(t=>t.userData.base.getHex()),original);
+assert(b.tiles.every(t=>t.scale.x === 1 && t.scale.z === 1));
+assert.equal(b.midline.scale.z,1);
 const views = createCameraChoices(); views.enter('combat');
 for (const [width,height] of [[390,844],[1280,720]]) for (let i=0;i<MATCH_VIEWS.length;i++) {
   views.index=i; views.rotating=true;
@@ -288,7 +298,7 @@ const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame:
 R.answer(game, game.pending[0].options[0]);
 const checkpoint = R.snapshot(game); assert(checkpoint);
 const control = R.restore(checkpoint);
-for (const choice of ['sapphire-night', 'regional', 'sapphire-night']) {
+for (const choice of ['sapphire-nocturne', 'sapphire-night', 'regional', 'sapphire-night']) {
   theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region)); advance(b, .1, 3);
   assert.equal(R.snapshot(game), checkpoint, 'environment preference changed the match');
 }

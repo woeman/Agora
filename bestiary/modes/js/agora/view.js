@@ -10,7 +10,8 @@ import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard} from './fight3d.js';
-import {applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
+import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
+import {setTableau, standingFace, sockets, mountFalls} from './nocturne.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
@@ -168,6 +169,7 @@ function begin(opts = {}) {
   }
   close();
   G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed});
+  if (previewOnly && isNocturne() && Q.get('tableau') === '1' && !G.setup.lesson && !layers.length && !opts.resume) setTableau(G);
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
@@ -264,8 +266,9 @@ function drawStats() {
   $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span>`;
 }
 function drawLobby() {
+  if (isNocturne() && !reducedMotion()) mountFalls();
   const fighting = G.fight && G.fight.opp;
-  $('lobby').innerHTML = G.players.slice().sort((a,b) => b.hp - a.hp || a.id - b.id).map(p => `<button class="pl ${p.bot ? '' : 'me'} ${p.hp <= 0 ? 'out' : ''} ${fighting === p.id ? 'foe' : ''}" data-pid="${p.id}"><span class="n">${Math.max(0, p.hp)}</span><b>${esc(p.bot ? p.name.split(' ')[0] : 'You')}</b><div class="hpb"><i style="width:${Math.max(0, p.hp) / G.startHp * 100}%"></i></div></button>`).join('');
+  $('lobby').innerHTML = G.players.slice().sort((a,b) => b.hp - a.hp || a.id - b.id).map(p => `<button class="pl ${p.bot ? '' : 'me'} ${p.hp <= 0 ? 'out' : ''} ${fighting === p.id ? 'foe' : ''}" data-pid="${p.id}" title="${esc(p.name)}">${isNocturne() ? standingFace(p) : ''}<span class="n">${Math.max(0, p.hp)}</span><b>${esc(p.bot ? p.name.split(' ')[0] : 'You')}</b><div class="hpb"><i style="width:${Math.max(0, p.hp) / G.startHp * 100}%"></i></div></button>`).join('');
 }
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
 function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">🏛 No law yet</span>`; return `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>`; }
@@ -462,7 +465,7 @@ function tapUnit(uid) {
 function drawBench() {
   const me = R.you(G), selU = sel && sel.type === 'unit' ? sel.uid : null, onBoard = selU != null && me.board.some(u => u.uid === selU);
   let h = '';
-  for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}" data-i="${i}" ${!u && onBoard ? 'role="button" tabindex="0" aria-label="Move selected creature to reserves"' : ''}>${u ? token(u, '', u.uid === selU ? 'sel' : '') : ''}</div>`; }
+  for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}" data-i="${i}" ${!u && onBoard ? 'role="button" tabindex="0" aria-label="Move selected creature to reserves"' : ''}>${u ? token(u, '', u.uid === selU ? 'sel' : '') : isNocturne() ? sockets(i) : ''}</div>`; }
   $('bench').innerHTML = h;
   $('bench').dataset.count = `${me.bench.length}/${R.BENCH}`;
   $('bench').setAttribute('aria-label', `Reserves, ${me.bench.length} of ${R.BENCH} occupied. Swipe sideways for more reserves.`);
@@ -515,7 +518,7 @@ $('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || bus
 // ------------------------------------------------------------------ the shop
 function drawShop() {
   const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me);
-  const next = rd.kind === 'carousel' ? 'Next round ›' : rd.kind === 'pve' ? 'Fight ›' : 'Fight ›';
+  const next = rd.kind === 'carousel' ? 'Next round ›' : isNocturne() ? 'Fight' : 'Fight ›';
   $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b><span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
     <button class="btn" data-a="roll" ${me.gold < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
     <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
@@ -529,7 +532,7 @@ function drawShop() {
     const bonus=gains(me.board,cid).find(x=>x.up);
     const rank = promotionStar(owned,cid);
     const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
-    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
+    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${shopPainting(d,undefined,rank)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
@@ -844,9 +847,10 @@ function menu() {
   const sapphire = arenaThemeFor(G.region || G.home) === 'sapphire-night';
   modal(`<h2>Menu</h2><p>Layers in play: ${on.length ? on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : 'none (Classic)'}.</p>
     <fieldset class="arena-choice"><legend>Environment</legend><div class="row">
-      <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire}">Sapphire Night</button>
+      <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
+      <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
-    </div><p class="fine">${sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    </div><p class="fine">${isNocturne() ? 'Dark fantasy · Silver griffins and moonlit waterfalls.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
     <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;

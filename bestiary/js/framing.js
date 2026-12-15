@@ -36,3 +36,15 @@ export function planningFraming(aspect) {
     home: [0, look[1] + distance * Math.sin(angle), look[2] + distance * Math.cos(angle)]
   };
 }
+
+// The silver arch frames all eight ranks. Solve for pitch at a fixed
+// width so the tile edges meet the columns without stretching the models.
+export function nocturneFraming(aspect) {
+  const width = 7.24, height = width / aspect;
+  const pitch = Math.asin(Math.min(.82, height / 8.2));
+  const look = [0, .04, 0];
+  return {
+    left:-width/2, right:width/2, top:height/2, bottom:-height/2, look,
+    home:[0, .04 + 12*Math.sin(pitch), 12*Math.cos(pitch)]
+  };
+}

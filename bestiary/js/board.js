@@ -332,6 +332,10 @@ export class Board {
     this.gardenLight = null;
     if (this.arena) {
       const old = this.arena;
+      if (old.nocturne) {
+        this.midline.scale.z = 1;
+        for (const tile of this.tiles) tile.scale.x = tile.scale.z = 1;
+      }
       this.S.remove(old.root);
       // Custom arenas own their detached tile/dais maps as well as scenery.
       if (old.dispose) old.dispose();
@@ -390,6 +394,24 @@ export class Board {
     a.setPhase?.(this.arenaPhase || 'preview');
     a.lighting?.(this,0);
     a.update(0,this.gardenLight?.(0) || 0); // visible water and fire even with reduced motion
+  }
+  // Share Sapphire's landscape and GPU textures. Recolour the actual
+  // pickable meshes, preserving their base colours for placement hints.
+  nocturne(enabled) {
+    const active = !!(enabled && this.arenaTheme === 'sapphire-night');
+    if (this.arena.nocturne === active || (!active && !this.arena.nocturne)) return;
+    this.arena.nocturne = active;
+    this.arena.setNocturne(active);
+    const palette = active ? [0x656f85,0x60677d,0x655e75,0x625d71] : this.arena.tileColors;
+    for (const tile of this.tiles) {
+      const {r,c,base} = tile.userData;
+      base.set(palette[(r >= HALF ? 0 : 2) + ((r+c)%2)]);
+      tile.material.color.copy(base);
+      tile.scale.x = tile.scale.z = active ? 1.021 : 1;
+    }
+    this.dais.material.color.set(active ? 0xd6d7ee : this.arena.A.dais);
+    this.midline.scale.z = active ? .34 : 1;
+    this.midline.material.color.set(active ? 0x8b91ab : 0xbacbd9);
   }
   setArenaPhase(phase) {
     if (this.arenaPhase === phase) return;
@@ -475,7 +497,8 @@ export class Board {
       if (!f.rankAura && u.star > 1) this.rankPodium(f); // power returns after a combat death/reset
       // Face the player in formation view. Combat turns the same model toward its target.
       if (!battle || f.yaw == null || !f.inBattle) {
-        f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : 0;
+        const turn = !battle && this.arena?.nocturne ? (3 - u.c) * .15 : 0;
+        f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : turn || 0;
       }
       if (!f.inBattle) f.g.position.copy(f.to);
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');

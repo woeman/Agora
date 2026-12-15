@@ -1,6 +1,7 @@
 // A real, layered moonlit court. Its geometry never enters the playable grid.
 // The region still owns the rules and creature pool; this module owns scenery.
 import * as T from 'three';
+import {makeGuardians} from './nocturne-guardians.js';
 import {sapphireMaterials} from './sapphire-materials.js';
 import {createSapphireEffects} from './arena-sapphire-fx.js';
 import {sapphireWaterLayout, buildSapphireLandscape} from './sapphire-landscape.js';
@@ -436,6 +437,14 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   function setPhase(value) {
     phase = value; root.userData.phase = value; fx.setPhase(value);
   }
+  let guardians;
+  function setNocturne(enabled) {
+    if (enabled && !guardians) {
+      guardians = makeGuardians(P,lite);
+      root.add(guardians);
+    }
+    if (guardians) guardians.visible = enabled;
+  }
   let disposed = false;
   function dispose() {
     if (disposed) return; disposed = true;
@@ -454,7 +463,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   }
   update(0);
   return {root, A, daisMap, tileMap, tileColors: [0xc1cddd, 0x9baec7, 0xc8c4cf, 0xa6a5bb],
-    tileRoughness: .70, tileMetalness: .16, update, setPhase,
+    tileRoughness: .70, tileMetalness: .16, update, setPhase, setNocturne,
     lighting: (board, t) => fx.lighting(board, t), dispose,
     get phase() { return phase; }};
 }
