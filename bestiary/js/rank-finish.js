@@ -287,7 +287,7 @@ export function rankSpectacle(form,lite=false,target=null){
     if(target){
       const axis=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(0,1,0);
       const point=new T.Vector3(),next=new T.Vector3(),normal=new T.Vector3(),side=new T.Vector3();
-      const ink=new T.Color([0,0x713b35,0x513e42,0x392e45][star]),rim=new T.Color(0xb88465);
+      const ink=new T.Color([0,0x784436,0x4b4742,0x3c393d][star]),rim=new T.Color(0xb88465);
       function line(out,y,t){
         const q=smooth(t/.34),haul=smooth((t-.796)/.259);
         const reach=q*(1-haul),curl=smooth((y-.59)*2.44);
@@ -306,23 +306,27 @@ export function rankSpectacle(form,lite=false,target=null){
         side.crossVectors(next,up);
         if(side.lengthSq()<1e-8)side.copy(right);
         side.normalize();normal.crossVectors(side,next).normalize();
-        return (.033+.102*(1-y*y))*smooth(t/.162)*smooth((1.053-t)/.32);
+        return (.006+.118*(1-y**1.44))*smooth(t/.162)*smooth((1.053-t)/.32);
       }
-      surface('Coiling arm',lite?8:13,lite?36:62,(p,k,t,u,a,y)=>{
-        const w=section(y,t)*(1+.058*sin(6*a+23*y));
-        const c=cos(a),s=sin(a);
-        point.addScaledVector(normal,w*c).addScaledVector(side,w*s);
+      // Continue the same flattened sucker bed and raised lateral folds
+      // into the extension that spans the distance to the captured unit.
+      surface('Coiling arm',lite?12:18,lite?40:64,(p,k,t,u,a,y)=>{
+        const c=cos(a),s=sin(a),ridge=cos(6*a+.93*sin(y*9)+4*y);
+        const edge=Math.exp(-47*(c-.52)**2);
+        const w=section(y,t)*(1+.072*ridge+.084*edge+.033*sin(32*y+3*s));
+        point.addScaledVector(normal,w*c*(1-.31*Math.max(0,c)**1.74))
+          .addScaledVector(side,w*s*(.83+.22*c));
         p.setXYZ(k,point.x,point.y,point.z);
-        tint.copy(ink).lerp(rim,.074+.285*smooth((c-.66)*3)+.066*sin(4*a+29*y));
+        tint.copy(ink).lerp(rim,.071+.152*smooth((c-.66)*3)+.053*ridge+.126*edge);
         return smooth(t/.066)*smooth((1.053-t)/.33);
       },.37);
       const front=new T.Vector3(0,0,1);
-      batch('Cups',new T.TorusGeometry(1,.315,4,7),lite?30:54,[0xba8561,0x956249],(o,i,t,u,a,v,n)=>{
-        const y=.133+.839*Math.floor(i/2)/(n/2),w=section(y,t);
+      batch('Cups',new T.TorusGeometry(1,.315,4,7),lite?30:54,[0x907055,0x855d46],(o,i,t,u,a,v,n)=>{
+        const y=.133+.836*(Math.floor(i/2)+(i%2)*.35)/(n/2),w=section(y,t);
         normal.addScaledVector(side,i%2?.47:-.47).normalize();
-        o.position.copy(point).addScaledVector(normal,w);
+        o.position.copy(point).addScaledVector(normal,.799*w);
         o.quaternion.setFromUnitVectors(front,normal);
-        o.scale.setScalar(Math.max(.00001,.237*w));
+        o.scale.setScalar(Math.max(.00001,.192*w));
       },{flatShading:true,roughness:.61});
     }
   }else if(motif==='gale'){
