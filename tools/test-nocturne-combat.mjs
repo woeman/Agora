@@ -169,12 +169,12 @@ for(const cid of ids){
   board.sync([]);
 }
 console.log('PASS 84 ranked rigs, 10 distinct lineages, isolated materials and finite promotion geometry');
-const appearance=lineup('lamassu');
+const appearance=lineup('humbaba');
 board.sync(appearance);
 board.arena.nocturne=false;board.sync(appearance);await loaded();
-for(const f of board.figs.values())assert.equal(f.modelKey,'lamassu');
+for(const f of board.figs.values())assert.equal(f.modelKey,'humbaba');
 board.arena.nocturne=true;board.sync(appearance);
-for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('lamassu',f.star).key);
+for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('humbaba',f.star).key);
 board.sync([]);
 const failed=nightForm('pazuzu',3).key;
 const before=board.models[failed];
@@ -186,7 +186,7 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['kraken','pazuzu','peri']){
+for(const cid of ['kraken','pazuzu','peri','lamassu']){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);

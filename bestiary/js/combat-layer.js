@@ -1,3 +1,4 @@
+import {palace} from './lamassu.js';
 import {brightWings,flight} from './bright-wings.js';
 import {emberTexture} from './nocturne-finish.js';
 import {westWind} from './west-wind.js';
@@ -8,9 +9,10 @@ import {footing} from './tidal-footing.js';
 import {deepGrasp} from './deep-grasp.js';
 
 export function combatLayer(parent,form,options={}){
-  if(!form?.finish || !['kraken','pazuzu','peri'].includes(form.id))return null;
+  if(!form?.finish || !['kraken','pazuzu','peri','lamassu'].includes(form.id))return null;
   const peri=form.id==='peri';
-  const ground=peri?null:footing(parent,form.id,form.star,options);
+  const gate=form.id==='lamassu';
+  const ground=peri||gate?null:footing(parent,form.id,form.star,options);
   const target=options.board?new T.Vector3():null;
   let spell=null,victim=null,crossing=null,age=0;
   function clear(){
@@ -33,8 +35,8 @@ export function combatLayer(parent,form,options={}){
     if(crossing && !crossing(seconds))crossing=null;
     age=seconds;
     if(!spell){
-      spell=peri?brightWings(form,options.lite,target,emberTexture):form.id==='pazuzu'?westWind(form,options.lite,target):deepGrasp(form,options.lite,target);
-      if(!options.board && !peri)spell.root.scale.multiplyScalar(.72);
+      spell=gate?palace(form,options.lite,options.board):peri?brightWings(form,options.lite,target,emberTexture):form.id==='pazuzu'?westWind(form,options.lite,target):deepGrasp(form,options.lite,target);
+      if(!options.board && !peri)spell.root.scale.multiplyScalar(gate?.822:.72);
       parent.add(spell.root);
     }
     if(target){

@@ -1,3 +1,4 @@
+import {footfalls,ignite} from './lamassu.js';
 import {ossuaryPerformance} from './ossuary.js';
 // Relics are part of the actual skin. Light them in the model cache once,
 // leaving the court, ordinary models and their shared textures untouched.
@@ -41,7 +42,7 @@ export function finishRank(root, form) {
       }
       if(!mat.emissiveMap){
         mat.emissiveMap=mat.map;
-        mat.emissive.setRGB(.014,.015,.019).multiplyScalar(polished?.6:1);
+        mat.emissive.setRGB(...(form.id==='lamassu'?[.004,.004,.005]:[.014,.015,.019])).multiplyScalar(polished?.6:1);
       }
     }
   });
@@ -126,7 +127,7 @@ export function rankPerformance(root,form,lite=false){
   for(const {center,width} of wick.userData.embers){
     const sprite=new T.Sprite(new T.SpriteMaterial({...glow,map:emberTexture(),color:colour}));
     sprite.position.fromArray(center).applyMatrix4(wick.bindMatrix).applyMatrix4(sk.boneInverses[sk.bones.indexOf(head)]);
-    sprite.scale.setScalar(width*(id==='peri'?2.4:id==='kraken'?3.4:5.4));
+    sprite.scale.setScalar(width*(id==='peri'?2.4:id==='lamassu'?1.97:id==='kraken'?3.4:5.4));
     sprite.name='Eye fire';
     head.add(sprite);
     sprites.push(sprite);
@@ -175,6 +176,11 @@ export function rankPerformance(root,form,lite=false){
     });
   }
   // Materials are cloned per actor. Reusing a cached GLB must never light every Peri at once.
+  const solar=id==='lamassu'?ignite(root):null;
+  if(solar){
+    footfalls(root.children[0],batch,emberTexture,lite);
+    jobs.push(solar.update);
+  }
   const castMats=[];
   if(id==='peri'){
     root.traverse(mesh=>{
@@ -232,6 +238,7 @@ export function rankPerformance(root,form,lite=false){
   }
   update('idle',0);
   return {update,dispose(){
+    solar?.dispose();
     for(const {mesh,base,personal} of castMats){
       if(mesh.material===personal)mesh.material=base;
       personal.dispose();
