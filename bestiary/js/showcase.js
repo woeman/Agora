@@ -101,6 +101,11 @@ export function showcase(cv,progress) {
     const running=profile?.id==='kusarikku' && (cast||attack);
     let range=running?(cast?4.75:4.22):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
     let y=running?.57:profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    if(profile?.id==='manticore'){
+      // Leave room for the far quill at the end of Tail Spines on square screens.
+      range=cast?4.96:attack?4.2:3.12;
+      y=cast?.68:attack?.59:.55;
+    }
     if(peri){
       // Display lifts her far above the plinth. Keep both wing tips in view.
       const display=clip.name==='display';
@@ -109,8 +114,10 @@ export function showcase(cv,progress) {
     }
     const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
-    camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
-    camera.lookAt(0,y,0);
+    const focus=profile?.id==='manticore'&&cast?.65:0;
+    const x=focus*Math.sin(yaw),z=focus*Math.cos(yaw);
+    camera.position.set(x,y+Math.sin(tilt)*dist,z+Math.cos(tilt)*dist);
+    camera.lookAt(x,y,z);
     renderer.render(scene,camera);dirty=false;
   }
   requestAnimationFrame(loop);
@@ -145,7 +152,7 @@ export function showcase(cv,progress) {
     const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
     const k=1.15*(ranked?.finish.galleryScale?.[star-1]??1)/Math.max(size.y,size.x*.75,size.z*.75);
     rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
-    if(ranked?.id==='kusarikku')rig.position.z=0;
+    if(['kusarikku','manticore'].includes(ranked?.id))rig.position.z=0;
     rig.scale.setScalar(k);
     const idle=CLIP_SWAP[id]?.idle||'idle';
     const takes=gl.animations.filter(c=>c.duration>0 && CLIP_SWAP[id]?.[c.name]!==null);
@@ -154,7 +161,7 @@ export function showcase(cv,progress) {
     clear();profile=ranked;
     if(!keepCamera){
       reset();
-      if(ranked && id!=='peri'){yaw=id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && id!=='peri'){yaw=id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
@@ -177,7 +184,7 @@ export function showcase(cv,progress) {
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||!['pazuzu','peri','kusarikku'].includes(id))deepEyes(id,model);
+    if(!ranked||!['pazuzu','peri','kusarikku','manticore'].includes(id))deepEyes(id,model);
     flameIt(id,model);
     if(ranked){
       life=rankPerformance(model,ranked,quality.lite);

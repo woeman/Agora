@@ -558,6 +558,32 @@
         "tools/test-kusarikku.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/manticore-ossuary-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 174,
+      "reason": "Will approved Manticore, The Ossuary III for push and merge. Share the three ranked rigs and portraits across the Gallery and both boards. Time the four strikes and Tail Spines against existing battle events.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/ossuary.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/ranks/nocturne/manticore-1.glb",
+        "bestiary/ranks/nocturne/manticore-1.webp",
+        "bestiary/ranks/nocturne/manticore-2.glb",
+        "bestiary/ranks/nocturne/manticore-2.webp",
+        "bestiary/ranks/nocturne/manticore-3.glb",
+        "bestiary/ranks/nocturne/manticore-3.webp",
+        "dropins/slots.json",
+        "tools/test-manticore.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
