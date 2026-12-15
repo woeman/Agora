@@ -1,3 +1,4 @@
+import {contact,lamassuStrike} from './lamassu.js';
 import {cueOssuary} from './ossuary.js';
 import {runningBull,cueBull} from './last-door.js';
 import {wingImpact} from './bright-wings.js';
@@ -128,6 +129,11 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(a.cid==='lamassu' && a.combat){
+      if(!cast)return {a,v,lag:lamassuStrike(a,v,clip,play),cast,ranged:e.ranged};
+      play(a,clip);
+      return {a,v,lag:contact.cast,cast};
+    }
     if(a.performance?.ossuary){
       const targets=cast?[...new Set(victims.map(x=>B.byUid(x.u)).filter(Boolean))]:[v];
       lag=cueOssuary(a,targets,clip,play);

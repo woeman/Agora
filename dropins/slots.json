@@ -584,6 +584,33 @@
         "tools/test-manticore.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/lamassu-eclipse-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 175,
+      "reason": "Will approved Lamassu VI for integration and publication after checks. Share the three ranked Lamassu models and portraits in the Gallery and both boards, align the four attacks and Palace Gate with the animated hooves, and verify the new rigs and fallback.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/combat-layer.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/lamassu.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/ranks/nocturne/lamassu-1.glb",
+        "bestiary/ranks/nocturne/lamassu-1.webp",
+        "bestiary/ranks/nocturne/lamassu-2.glb",
+        "bestiary/ranks/nocturne/lamassu-2.webp",
+        "bestiary/ranks/nocturne/lamassu-3.glb",
+        "bestiary/ranks/nocturne/lamassu-3.webp",
+        "dropins/slots.json",
+        "tools/test-lamassu.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

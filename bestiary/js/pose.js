@@ -167,6 +167,10 @@ function tidyWingRoots(scene) {
 
 export function prepareModel(id, gl, form) {
   const sc = gl.scene;
+  if(id==='lamassu' && form?.id==='lamassu' && sc.getObjectByName('LamassuRig')?.userData.frontal){
+    sc.updateMatrixWorld(true);
+    return sc;
+  }
   if(id==='lamassu') tidyWingRoots(sc);
   // The Ossuary rigs already face forward. Only the original Meshy rig needs the turn.
   const [body = 0, head = 0] = form?.id==='manticore' ? [] : facing[id] || [];

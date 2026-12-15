@@ -35,7 +35,9 @@ const clipNames={idle:'Idle',watch:'Watch',walk:'Walk',taunt:'Challenge',cast:'C
 const pincers={attack:'Left pincer',attack2:'Right pincer',attack3:'Double clamp',attack4:'Backhand',cast:'Sun Gate · Sting'};
 const bullTakes={attack:'Right hook',attack2:'Rising uppercut',attack3:'Double hammer',attack4:'Backhand',cast:'Bull Rush'};
 const ossuaryTakes={attack:'Raking swipe',attack2:'Rising claw',attack3:'Pounce',attack4:'Shoulder rush',cast:'Tail Spines'};
+const lamassuTakes={attack:'Horn thrust',attack2:'Double stomp',attack3:'Turning kick',attack4:'Wing bash',cast:'Palace Gate'};
 function clipLabel(name){
+  if(active.id==='lamassu' && lamassuTakes[name])return lamassuTakes[name];
   if(active.id==='manticore' && ossuaryTakes[name])return ossuaryTakes[name];
   if(active.id==='kusarikku' && bullTakes[name])return bullTakes[name];
   if(active.id==='girtablilu' && pincers[name])return pincers[name];

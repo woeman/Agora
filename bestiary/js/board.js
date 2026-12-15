@@ -1,3 +1,4 @@
+import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
 import {runningBull,cueBull,bullFrame} from './last-door.js';
 import {combatLayer} from './combat-layer.js';
@@ -612,8 +613,8 @@ export class Board {
         if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        if(['kusarikku','manticore'].includes(form?.id))sc.position.z=0;
-        const wrap = new THREE.Group(); wrap.add(sc); if(!form || !['pazuzu','peri','kusarikku','manticore'].includes(id))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
+        const wrap = new THREE.Group(); wrap.add(sc); if(!form || !['pazuzu','peri','kusarikku','manticore','lamassu'].includes(id))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -744,6 +745,16 @@ export class Board {
           }
           continue;
         }
+        if (a.cid==='lamassu' && a.combat && !this.still && !e.ranged) {
+          const at=lamassuStrike(a,b,swing,playClip);
+          a.lastAct=this.clock.elapsedTime;
+          if(alignImpact(list,e,at,timed)){
+            this.schedule(()=>{
+              if(this.figs.get(b.key)===b&&!b.dead)this.flashFx(b,'atk');
+            },at*1000);
+          }
+          continue;
+        }
         if (a.gateTips && !this.still && !e.ranged) {
           // An evaded attack still has a wind-up, but no contact flash.
           const contact = cueGate(this, a, b, swing, playClip, !['miss','dodge'].includes(list[list.indexOf(e)+1]?.t));
@@ -806,6 +817,14 @@ export class Board {
         }
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
+        }
+        else if (f.combat && f.cid==='lamassu') {
+          playClip(f,'cast');
+          // The central gate already covers its caster. Delay only its adjacent shields.
+          for(let j=list.indexOf(e)+1;j<list.length && list[j].t==='shield';j++){
+            if(list[j].u===e.u)replaced.add(list[j]);
+            else timed.set(list[j],lamassuTime.cast);
+          }
         }
         else if (f.combat && f.cid!=='peri') {
           f.combat.aim(e.main);
