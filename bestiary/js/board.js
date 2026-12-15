@@ -692,7 +692,13 @@ export class Board {
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
       if (e.t !== 'cast') return; const tg = []; let main = null;
       for (let j = i + 1; j < list.length && list[j].t !== 'cast'; j++) { const x = list[j], v = this.byUid(x.u);
-        if (x.t === 'dmg' && x.how === 'ab' && v && !tg.includes(v)) tg.push(v); if (x.t === 'cloud' && v) main = main || v; }
+        if (x.t === 'dmg' && x.how === 'ab' && v && !tg.includes(v)) tg.push(v); if(x.t==='cloud' && v){
+          main=main||v;
+          // West Wind already marks the poisoned area on the ground.
+          // Leave Swamp Breath, unranked fallback and still mode alone.
+          const source=this.byUid(e.u);
+          if(!this.still && source?.combat && source.cid==='pazuzu')replaced.add(x);
+        } }
       e.tg = tg; e.main = main || tg[0] || null; });
     for (const e of list) {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);

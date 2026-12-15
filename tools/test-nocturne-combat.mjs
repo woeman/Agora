@@ -76,7 +76,7 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  const expected={kraken:'Deep Grasp'}[cid];
+  const expected={kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
   const figure=board.byUid(f.uid);
   let peak=0,seen=false;
   for(let k=0;k<40;k++){
@@ -166,24 +166,24 @@ for(const cid of ids){
   board.sync([]);
 }
 console.log('PASS 84 ranked rigs, 8 distinct lineages, isolated materials and finite promotion geometry');
-const appearance=lineup('pazuzu');
+const appearance=lineup('lamassu');
 board.sync(appearance);
 board.arena.nocturne=false;board.sync(appearance);await loaded();
-for(const f of board.figs.values())assert.equal(f.modelKey,'pazuzu');
+for(const f of board.figs.values())assert.equal(f.modelKey,'lamassu');
 board.arena.nocturne=true;board.sync(appearance);
-for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('pazuzu',f.star).key);
+for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('lamassu',f.star).key);
 board.sync([]);
 const failed=nightForm('pazuzu',3).key;
 const before=board.models[failed];
 board.models[failed]={state:'none'};
-board.sync([appearance[2]]);
+board.sync([lineup('pazuzu')[2]]);
 assert.equal(board.figs.get('rank3').modelKey,'pazuzu');
 board.models[failed]=before;
 board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['kraken']){
+for(const cid of ['kraken','pazuzu']){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);
@@ -193,6 +193,25 @@ for(const cid of ['kraken']){
   board.sync([]);
 }
 board.arena.nocturne=true;
+// West Wind replaces the generic green circle only for this attack.
+{
+  board.arena.nocturne=false;
+  const battle=createBattle([spec('pazuzu',3,4)],[spec('humbaba',3,3)],74);
+  const [caster,victim]=battle.units;
+  await sync(battle);
+  const rings=[],old=board.ringFx;
+  board.ringFx=(f,colour)=>rings.push(colour);
+  board.events([{t:'cast',u:caster.uid,name:'West Wind'},{t:'cloud',u:victim.uid}]);
+  advance(24);
+  const dust=board.byUid(caster.uid).g.getObjectByName('Scoured earth');
+  assert(dust && dust.material.map?.isDataTexture);
+  assert.equal(dust.material.blending,T.NormalBlending);
+  assert.equal(rings.length,0);
+  board.events([{t:'cloud',u:victim.uid}]);
+  assert.deepEqual(rings,['#7fd18a']);
+  board.ringFx=old;
+  board.sync([]);board.arena.nocturne=true;
+}
 // Drive the comparison using real Three.js rigs with stubbed dialog metrics.
 const {showRanks}=await import('../bestiary/modes/js/agora/rank-view.js');
 const oldDocument=globalThis.document;

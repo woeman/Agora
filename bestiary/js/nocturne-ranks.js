@@ -5,7 +5,7 @@ const finishes = {
   },
   pazuzu: {
     ranks:[["The Starved",56,45],["The Defiler",65,38],["King of the Western Wind",65,37]],
-    boardScale:[.72,1.01,1.28],
+    galleryScale:[.72,.87,1], boardScale:[.72,1.01,1.28],
     motif:'gale', colour:0xcc7dff, light:4.1
   },
   lamassu: {

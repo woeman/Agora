@@ -442,6 +442,26 @@
         "dropins/slots.json",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/pazuzu-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 164,
+      "reason": "Will approved Pazuzu’s three ranks and five attacks with a subdued West Wind. Use the shared Gallery and board renderer, test the cast and preserve the Sapphire court.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/combat-layer.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/tidal-footing.js",
+        "bestiary/js/west-wind.js",
+        "bestiary/ranks/nocturne/pazuzu-1.glb",
+        "bestiary/ranks/nocturne/pazuzu-2.glb",
+        "bestiary/ranks/nocturne/pazuzu-3.glb",
+        "dropins/slots.json",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
