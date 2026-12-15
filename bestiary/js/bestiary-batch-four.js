@@ -1,3 +1,4 @@
+import {wingImpact} from './bright-wings.js';
 import {byId} from './data.js';
 // Bestiary IV. The simulation supplies every enemy, damage event and landing cell.
 // Match each delayed visual to its own event. A simultaneous hit can never borrow its delay.
@@ -263,7 +264,12 @@ export function fourthCast(B,f,list,event,goal,timed,replaced){
  const targets=Array.from(new Set(ids)).map(id=>B.byUid(id)).filter(Boolean);
  if(f.cid==='djinn'){bolts.forEach(x=>replaced.add(x));fire(B,f,targets.slice(0,3),timed,events)}
  if(f.cid==='marid')tide(B,f,targets,timed,events);
- if(f.cid==='peri')wings(B,f,targets,goal,timed,events);
+ if(f.cid==='peri'){
+  if(f.combat){
+   f.combat.aim(targets[0]);
+   if(ids.length)align(events,ids[0],wingImpact,timed,'ab');
+  }else wings(B,f,targets,goal,timed,events);
+ }
 }
 
 // Five pairs describe one four-point star. Adjacent tips have zero width,
@@ -386,7 +392,7 @@ function crown(B,f,g){
 export function fourthAura(B,f,time){
  if(byId[f.cid]?.dragon){scaleFire(B,f,time,flameRamp[f.cid]||flameRamp.zmey);return}
  if(f.cid==='kraken'&&legendary(f)){vapour(B,f,time);return}
- if(!fourthRig(f)||B.still||f.dead||!f.g.visible){
+ if(!fourthRig(f)||B.still||f.dead||!f.g.visible||(f.cid==='peri' && f.combat && f.acts.cast.isRunning())){
   if(f.aura)f.aura.group.visible=false;
   return;
  }

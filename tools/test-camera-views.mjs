@@ -80,3 +80,52 @@ for(const aspect of [320/260,390/342,430/375]){
   assert(widths.every(width=>Math.abs(width-widths[0])<1e-12));
 }
 console.log('PASS yaw-aware scenic overviews, deliberate exploration zoom and equal-width phone placement return');
+
+// Nocturne's inspection views extend the standard list only while active.
+const {COURT_VIEWS,courtCameraPose,adjustOrbit,orbitPose}=await import('../bestiary/js/camera-views.js');
+{
+  const c=createCameraChoices();
+  c.court(true);c.enter('planning');
+  assert.equal(c.views,COURT_VIEWS);
+  assert.equal(new Set(c.views.map(v=>v.id)).size,8);
+  for (let index=0;index<8;index++){
+    assert.equal(c.looking,index!==0);
+    for(const aspect of [320/568,390/844,1,16/10,21/9]){
+      const pose=courtCameraPose(aspect,38,c);
+      const camera=projectCamera(pose,aspect);
+      if(!['arena','river'].includes(c.view.id)) {
+        for(const corner of boardEnvelope()){
+          const pt=new T.Vector3(...corner).project(camera);
+          assert(Math.max(Math.abs(pt.x),Math.abs(pt.y))<1,c.view.id);
+        }
+      }
+      const free=createCameraChoices();
+      free.court(true);free.enter('planning');free.free(pose.home,pose.look);
+      assert(free.looking);
+      const start=orbitPose(free.orbit);
+      assert.deepEqual(start.look,pose.look);
+      assert(start.home.every((x,i)=>Math.abs(x-pose.home[i])<1e-8),'free should start at '+c.view.id);
+    }
+    c.next();
+  }
+  assert.equal(c.view.id,'board');
+  c.free([0,6,10],[0,.5,0]);assert.equal(c.view.id,'free');
+  const initial=orbitPose(c.orbit);
+  for(let step=0;step<64;step++){
+    adjustOrbit(c.orbit,Math.PI/32,0);
+    const pose=orbitPose(c.orbit);
+    projectCamera(pose,1.6);
+    assert(pose.home[1]>0);
+  }
+  assert(orbitPose(c.orbit).home.every((x,i)=>Math.abs(x-initial.home[i])<1e-8));
+  adjustOrbit(c.orbit,0,-100,.001);
+  assert.equal(c.orbit.pitch,.14);assert.equal(c.orbit.distance,4.4);
+  adjustOrbit(c.orbit,0,100,100);
+  assert.equal(c.orbit.pitch,1.54);assert.equal(c.orbit.distance,44);
+  const yaw=c.orbit.yaw;
+  c.toggle(true);c.tick(.05);assert.equal(c.orbit.yaw,yaw);
+  c.toggle();c.tick(.05);assert.notEqual(c.orbit.yaw,yaw);
+  c.enter('combat');assert.equal(c.orbit,null);assert(!c.rotating);
+  c.next();c.court(false);assert.equal(c.views,MATCH_VIEWS);assert.equal(c.view.id,'board');
+}
+console.log('PASS eight Nocturne views, 360 degree orbit, zoom, motion and reset');

@@ -71,12 +71,6 @@ function info(d){
     const link=document.createElement('a');link.href=vellumLink(d);
     link.target='_blank';link.rel='noopener';link.textContent='Read the myth ↗';$('gMyth').append(link);
   }
-  if(rankForm(d.id)){
-    const link=document.createElement('a');
-    link.href='./?trial='+d.id;
-    link.textContent='Try all three ranks on the board';
-    $('gMyth').append(link);
-  }
   if(d.id==='girtablilu'){
     const link=document.createElement('a');
     link.href='modes/agora.html?mode=prototype&seed=50';

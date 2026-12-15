@@ -4,14 +4,15 @@
 // or with the Cards button (remembered), play3d() returns false and the page uses its flat card floor. ?flat=1 forces cards.
 // The page needs the #arena3d block (see agora.html) and css/fight3d.css.
 // =====================================================================
-import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
-import {framing, planningFraming} from '../../../js/framing.js';
+import {readMix,createSoundscape} from './nocturne-sound.js';
+import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
+import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
-import {applyArenaPresentation} from '../arena-theme.js';
-import {createCameraChoices, matchCameraPose} from '../../../js/camera-views.js';
+import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
+import {createCameraChoices, matchCameraPose, courtCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
 import {reducedMotion} from '../../../js/display.js';
 musicBase('../');
-export {playFor, cue, toggleMusic, musicOn};
+export {playFor, cue, musicOn};
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -22,37 +23,86 @@ export let b3on = false;
 export const tall = () => innerHeight > innerWidth;
 
 function setSceneArena(board, region, phase) {
+  if(board.cameraChoices?.phase!==phase)clearPointers();
+  board.cameraChoices?.court(isNocturne());
   board.cameraChoices?.enter(phase);
   const theme = applyArenaPresentation(region);
   board.setArena(region, theme);
-  board.setArenaPhase(phase);
+  board.nocturne?.(isNocturne());
+  // One continuous set of lights, fog and water through the handover.
+  board.setArenaPhase(isNocturne() && phase === 'planning' ? 'combat' : phase);
 }
 
 // ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
 // A short struck partial, a falling pair on a shield, a rising fifth on revival.
 // Build the context on an actual gesture. Browsers with no audio support keep playing.
-let instrument, lastAccent=-Infinity;
+let instrument, lastAccent=-Infinity, courtAudio, phase='', paused=false;
+const mix=readMix(localStorage),playing=new Set();
+const active=()=>!!phase && isNocturne();
+const effects=()=>!musicOn()?0:active()?(document.hidden?0:mix.effects/100):1;
+function balance(){
+  const night=active(),hidden=!!document.hidden;
+  scoreVolume(night?(hidden?0:mix.music/100):1);
+  for(const a of playing)a.volume=a.level*effects();
+  if(courtAudio&&(!night||!musicOn()||!mix.court)){
+    courtAudio.dispose();courtAudio=null;
+  }
+  if(night&&instrument&&musicOn()&&mix.court&&!courtAudio){
+    try{courtAudio=createSoundscape(instrument)}catch{/* optional on older audio devices */}
+  }
+  courtAudio?.set(night?phase:'',musicOn()&&!hidden&&!paused?mix.court:0);
+}
+export function soundPhase(next){
+  const name=isNocturne()?next:'';
+  if(name===phase)return;
+  phase=name;paused=false;balance();
+  if(name==='combat')courtAudio?.strike(name);
+}
+export function soundPause(value){
+  if(!active()||paused===value)return;
+  paused=value;balance();
+}
+export function soundResult(winner){
+  if(!active())return;
+  soundPhase('settled');
+  courtAudio?.strike(winner==='A'?'win':winner==='B'?'loss':'draw');
+}
+export function toggleMusic(){
+  const on=switchSound();
+  if(on)prime();
+  balance();
+  return on;
+}
+export const soundLevels=()=>({...mix});
+export function setSoundLevel(key,value){
+  if(!Object.hasOwn(mix,key)||!Number.isFinite(value))return;
+  mix[key]=Math.max(0,Math.min(100,Math.round(value)));
+  try{localStorage.setItem('nocturne-mix',JSON.stringify(mix))}catch{}
+  balance();
+}
+document.addEventListener?.('visibilitychange',balance);
+window.addEventListener('pagehide',()=>{courtAudio?.dispose();courtAudio=null});
+window.addEventListener('pageshow',balance);
 function prime() {
   if (!musicOn() || !window.AudioContext) return;
   try {
     instrument ||= new AudioContext();
     if(instrument.state==='suspended') instrument.resume().catch(()=>{});
-    window.removeEventListener('pointerdown',prime);
-    window.removeEventListener('keydown',prime);
+    if(!courtAudio&&active()&&mix.court)balance();
   } catch { /* browser policy */ }
 }
 window.addEventListener('pointerdown',prime);
 window.addEventListener('keydown',prime);
 function accent(kind) {
   const ctx=instrument;
-  if (!musicOn() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
+  if (!effects() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
   lastAccent=ctx.currentTime;
   const tones=kind==='rise'?[392,587]:kind==='block'?[440,293]:[660,988];
   tones.forEach((hz,i)=>{
     const source=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime+i*.044;
     source.frequency.value=hz; source.type=kind==='block'?'triangle':'sine';
     gain.gain.setValueAtTime(0,t);
-    gain.gain.linearRampToValueAtTime(.032,t+.007);
+    gain.gain.linearRampToValueAtTime(.032*effects(),t+.007);
     gain.gain.exponentialRampToValueAtTime(.0001,t+.23);
     source.connect(gain).connect(ctx.destination); source.start(t);source.stop(t+.24);
     source.onended=()=>{source.disconnect();gain.disconnect()};
@@ -60,10 +110,23 @@ function accent(kind) {
 }
 const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5) {
-  if (!musicOn()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
-  const a = (SFX[n] = SFX[n] || new Audio('../../audio/sfx/' + n + '.mp3')).cloneNode(); a.volume = vol; a.play().catch(() => {});
+  if (!effects()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
+  const a = (SFX[n] = SFX[n] || new Audio('../../audio/sfx/' + n + '.mp3')).cloneNode(); a.level=vol; a.volume=vol*effects();
+  playing.add(a);
+  a.onended=a.onerror=()=>playing.delete(a);
+  a.play().catch(()=>playing.delete(a));
 }
 export const pick3 = n => n + Math.floor(Math.random() * 3);
+
+// In Nocturne this runs on the contact frame, including when a player
+// pauses a spell in flight or changes the replay rate.
+function contactSound(e,critical=false){
+  if(critical)accent('crit');
+  if (e.t==='block' || e.t==='crit' || e.t==='rise') accent(e.t);
+  else if (e.t === 'die') sfx('ko', .35);
+  else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
+  else if (e.t === 'dmg') sfx(pick3('thud'), .14);
+}
 
 export function flatOn() { return localStorage.getItem(FLAT) === '1'; }
 export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; if (!B3) loading = null; } }
@@ -81,6 +144,7 @@ async function initialiseBoard() {
     const [{Board}, {arenaArtPath, arenaLook}, {OrthographicCamera}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js'), import('three')]);
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
+    b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
     b.cameraChoices = GAME_CAMERAS ? createCameraChoices() : null;
@@ -118,7 +182,7 @@ async function initialiseBoard() {
     b.fit = () => {
       // Every full-screen fit uses Board.resize, which needs a perspective
       // field of view. scene() can call fit directly after phone planning.
-      b.C = b.perspectiveCamera;
+      b.C = b.perspectiveCamera; b.C.zoom = 1; b.courtSize = null;
       const r = $('arena3d').getBoundingClientRect();
       if (r.width && r.height) b.resize(r.width, r.height);
     };
@@ -130,7 +194,7 @@ async function initialiseBoard() {
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
     b.benchTiles.forEach(t => { t.visible = false; });
     B3 = window.__b3 = b;
-    if (GAME_CAMERAS) mountBattleCamera();
+    if (GAME_CAMERAS) { mountBattleCamera(); bindOrbit(); }
   } catch (e) { console.warn('3D floor unavailable, using cards', e); b3fail = true; B3 = null; }
   return B3;
 }
@@ -147,6 +211,10 @@ function poseCamera(b,pose) {
 }
 function poseChoice(b) {
   b.intro = null; b.drift = 0;
+  if(b.arena?.nocturne){
+    poseCamera(b,courtCameraPose(b.C.aspect,b.C.fov,b.cameraChoices,!!b.terrace?.visible));
+    return;
+  }
   poseCamera(b,matchCameraPose(b.C.aspect,b.C.fov,b.cameraChoices,!!b.terrace?.visible));
 }
 export const cameraLooking = () => !!planHost && !!B3?.cameraChoices?.looking;
@@ -165,33 +233,142 @@ function changedCamera() {
 }
 export function cycleCameraView() {
   if (!B3?.cameraChoices || !b3on) return;
-  B3.cameraChoices.next(); changedCamera();
+  clearPointers(); B3.cameraChoices.next(); changedCamera();
 }
 export function returnToBoard() {
   const choices = B3?.cameraChoices;
-  if (!choices || (!choices.index && !choices.rotating)) return false;
-  choices.reset(); changedCamera(); return true;
+  if (!choices || (!choices.index && !choices.rotating && !choices.orbit)) return false;
+  clearPointers(); choices.reset(); changedCamera(); return true;
+}
+// Only scenic views, the bare display and combat can own an orbit gesture.
+// A drag on a normal planning board always belongs to the formation.
+const pointers=new Map();
+let moved=false, blockClick=false, blockTimer;
+function clearPointers(){pointers.clear();moved=false;}
+function canLook(){
+  return !!(B3?.cameraChoices && b3on && isNocturne() &&
+    (planHost || $('arena3d').classList.contains('on')) && !$('modal').classList.contains('show'));
+}
+function takeOrbit(){
+  const b=B3,c=b.cameraChoices;
+  const entering=!c.orbit, tracking=c.rotating;
+  if(entering||tracking)c.free(b.home.toArray(),b.look.toArray());
+  // Preserve the apparent scale at the board centre when leaving the
+  // inset placement camera. Free mode uses distance for further zoom.
+  if(entering && b.C.zoom!==1)adjustOrbit(c.orbit,0,0,1/b.C.zoom);
+  if(entering || tracking)changedCamera();
+}
+export function freeCamera(){
+  if(!canLook())return;
+  clearPointers();
+  const c=B3.cameraChoices;
+  if(c.orbit){
+    c.orbit=null;c.rotating=false;c.turn=0;
+    if(!c.index)c.index=3;
+    changedCamera();
+  }
+  takeOrbit();
+}
+function turnOrbit(yaw,pitch,zoom) {
+  takeOrbit();
+  adjustOrbit(B3.cameraChoices.orbit,yaw,pitch,zoom);
+  poseChoice(B3);
+  if(B3.watch?.paused || B3.still)repaintCamera(B3);
+}
+export function cameraKey(e) {
+  if(!canLook() || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input,textarea,select'))return false;
+  const k=e.key.toLowerCase();
+  if(k==='r' && !e.repeat){freeCamera();return true;}
+  if(k==='v' && !e.repeat){cycleCameraView();return true;}
+  if(!B3.cameraChoices.orbit)return false;
+  const step={arrowleft:[-.085,0],arrowright:[.085,0],arrowup:[0,.055],arrowdown:[0,-.055],
+    '+':[0,0,.91],'=':[0,0,.91],'-':[0,0,1.10]}[k];
+  if(step){turnOrbit(...step);return true;}
+  if(k==='escape' && $('restoreHud').hidden){returnToBoard();return true;}
+  return false;
+}
+function bindOrbit(){
+  const active=()=>canLook() && (cameraLooking() || !$('restoreHud').hidden || B3.cameraChoices.phase==='combat');
+  const valid=e=>active() && !e.target.closest('button:not(#restoreHud),.camera-look,.battle-camera,[data-camera-action]');
+  const gap=()=>{
+    const [a,b]=pointers.values();
+    return Math.max(8,Math.hypot(a.x-b.x,a.y-b.y));
+  };
+  function start(e){
+    if(!valid(e) || e.button!==0 || pointers.size>=2)return;
+    if(!pointers.size){moved=false;blockClick=false;}
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function move(e){
+    const p=pointers.get(e.pointerId);
+    if(!p || !active())return;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(!moved && pointers.size===1 && Math.hypot(dx,dy)<5)return;
+    moved=true;
+    const before=pointers.size===2?gap():0;
+    p.x=e.clientX;p.y=e.clientY;
+    if(before)turnOrbit(0,0,before/gap());
+    else turnOrbit(-dx*5/Math.max(300,innerWidth),dy*2.15/Math.max(340,innerHeight),1);
+    e.preventDefault();
+  }
+  function end(e){
+    if(!pointers.delete(e.pointerId))return;
+    if(moved){
+      blockClick=true;
+      clearTimeout(blockTimer);blockTimer=setTimeout(()=>{blockClick=false;},400);
+    }
+  }
+  for(const el of [$('floor'),$('gl3'),$('restoreHud')]){
+    el.addEventListener('pointerdown',start);
+    el.addEventListener('pointermove',move);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,end);
+    el.addEventListener('wheel',e=>{
+      if(!valid(e))return;
+      e.preventDefault();
+      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
+      turnOrbit(0,0,Math.exp(Math.max(-.45,Math.min(.45,delta*.0014))));
+    },{passive:false});
+    el.addEventListener('click',e=>{
+      if(!blockClick||e.detail===0||e.target.closest('[data-camera-action]'))return;
+      blockClick=false;e.stopImmediatePropagation();e.preventDefault();
+    },true);
+  }
+  window.addEventListener('blur',clearPointers);
 }
 function rotateCamera() {
   B3?.cameraChoices?.toggle(B3.still || reducedMotion()); changedCamera();
+}
+const freeButton='<button class="btn" type="button" data-camera-action="free" aria-pressed="false" title="Drag to rotate, pinch or scroll to zoom (R)">Free rotate</button>';
+const viewPicker='<select class="view-picker" data-camera-action="choose" aria-label="Camera angle" hidden>'+
+  COURT_VIEWS.map((v,i)=>'<option value="'+i+'">'+v.label+'</option>').join('')+
+  '<option value="free">Free rotate</option></select>';
+function chooseCamera(e){
+  if(e.target.dataset.cameraAction!=='choose'||!isNocturne())return;
+  if(e.target.value==='free')return freeCamera();
+  const c=B3.cameraChoices, i=Number(e.target.value);
+  if(!c.views[i])return;
+  clearPointers();c.reset();c.index=i;changedCamera();
+  if(!i && planHost)$('planningView')?.focus();
 }
 function mountBattleCamera() {
   if ($('battleCamera')) return;
   const panel = document.createElement('div');
   panel.id = 'battleCamera'; panel.className = 'battle-camera';
   panel.setAttribute('role','group'); panel.setAttribute('aria-label','Battle camera');
-  panel.innerHTML = '<button class="btn" id="battleView" type="button" data-camera-action="view">View: Board</button><button class="btn" id="battleOrbit" type="button" data-camera-action="orbit" aria-pressed="false">Rotate</button><button class="btn" id="battleReset" type="button" data-camera-action="reset">Reset</button>';
-  panel.onclick = cameraClick; $('arena3d').append(panel); syncCameraControls();
+  panel.innerHTML = '<button class="btn" id="battleView" type="button" data-camera-action="view">View: Board</button>'+viewPicker+freeButton+'<button class="btn" id="battleOrbit"  type="button" data-camera-action="orbit" aria-pressed="false">Rotate</button><button class="btn" id="battleReset" type="button" data-camera-action="reset">Reset</button>';
+  panel.onchange=chooseCamera; panel.onclick = cameraClick; $('arena3d').append(panel); syncCameraControls();
 }
 function cameraClick(e) {
   const action = e.target.closest('[data-camera-action]')?.dataset.cameraAction;
-  if (!action) return;
+  if (!action || action==='choose') return;
   e.preventDefault(); e.stopPropagation();
   if (action === 'view') cycleCameraView();
   else if (action === 'orbit') rotateCamera();
+  else if (action === 'free') freeCamera();
   else {
     // Reset also cancels a victory close-in when already on the Board preset.
-    B3.cameraChoices.reset(); changedCamera();
+    clearPointers(); B3.cameraChoices.reset(); changedCamera();
     if (planHost) $('planningView')?.focus();
   }
 }
@@ -203,16 +380,30 @@ function syncCameraControls() {
   if (looking && !panel) {
     panel = document.createElement('div'); panel.id = 'cameraLook'; panel.className = 'camera-look';
     panel.setAttribute('role','group'); panel.setAttribute('aria-label','Looking around');
-    panel.innerHTML = '<span class="camera-status" role="status"></span><button class="btn" id="planningOrbit" type="button" data-camera-action="orbit" aria-pressed="false">Rotate</button><button class="btn" id="planningReset" type="button" data-camera-action="reset">Return to board</button>';
-    panel.onclick = cameraClick; planHost.append(panel);
+    panel.innerHTML = '<span class="camera-status" role="status"></span>'+viewPicker+freeButton+'<button class="btn" id="planningOrbit"  type="button" data-camera-action="orbit" aria-pressed="false">Rotate</button><button class="btn" id="planningReset" type="button" data-camera-action="reset">Return to board</button>';
+    panel.onchange=chooseCamera; panel.onclick = cameraClick; planHost.append(panel);
   }
   if (panel) {
     panel.hidden = !looking;
-    panel.querySelector('.camera-status').textContent = 'Looking around · ' + choices.view.label;
+    panel.querySelector('.camera-status').textContent = choices.orbit ?
+      'Drag to rotate · Pinch or scroll to zoom' : isNocturne() ?
+      'Choose an angle or drag to rotate' : 'Looking around · ' + choices.view.label;
+  }
+  document.body.classList.toggle('free-orbit',!!choices.orbit && b3on);
+  for(const button of document.querySelectorAll('[data-camera-action="free"]')){
+    button.hidden=!isNocturne();
+    button.setAttribute('aria-pressed',String(!!choices.orbit));
+    button.textContent=choices.orbit?'Recenter':'Free rotate';
   }
   const battle = $('battleCamera'); if (battle) battle.hidden = choices.phase !== 'combat' || !b3on;
-  const view = $('battleView'); if (view) view.textContent = 'View: ' + choices.view.label;
+  for(const picker of document.querySelectorAll('.view-picker')){
+    picker.hidden=!isNocturne();
+    picker.value=choices.orbit?'free':String(choices.index);
+  }
+  const view = $('battleView');
+  if(view){view.hidden=isNocturne();view.textContent='View: '+choices.view.label;}
   for (const button of document.querySelectorAll('[data-camera-action="orbit"]')) {
+    button.textContent=isNocturne()?'Auto':'Rotate';
     button.disabled = quiet;
     button.setAttribute('aria-pressed',String(choices.rotating));
     button.title = quiet ? 'Rotation is off with reduced motion' : 'Slowly rotate the camera';
@@ -222,7 +413,30 @@ function syncCameraControls() {
     button.title = 'Change view · ' + choices.view.label;
   }
 }
+// Nocturne's canvas never moves into the shop panel. Placement and battle
+// share the renderer, projection and full viewport. In particular, pressing
+// Fight does not clear the WebGL buffer with a redundant setSize().
+function frameCourt(b) {
+  const {width,height} = b.cv.getBoundingClientRect();
+  if (!width || !height) return;
+  if (b.courtSize?.width !== width || b.courtSize?.height !== height) {
+    b.R.setSize(width,height,false);
+    b.courtSize = {width,height};
+  }
+  b.C = b.perspectiveCamera;
+  b.C.aspect = width / height;
+  b.C.zoom = 1;
+  b.C.updateProjectionMatrix();
+  if (b.cameraChoices?.index || b.cameraChoices?.rotating || b.cameraChoices?.orbit) poseChoice(b);
+  else {
+    compose(b,true);
+    b.C.zoom = nocturneZoom(b.C,width,height);
+    b.C.updateProjectionMatrix();
+  }
+  if (b.watch?.paused) repaintCamera(b);
+}
 export function frameFight(b, k) {
+  if (!k && isNocturne()) return frameCourt(b);
   // Restore the original camera before Board.resize reads its field of view.
   // The Oracle, background scenes and full-screen fights retain perspective.
   if (b.perspectiveCamera) b.C = b.perspectiveCamera;
@@ -239,6 +453,7 @@ export function frameFight(b, k) {
 }
 // the end of a fight: the view leans in on whoever is still standing
 function closeIn(b, B, w) {
+  if (isNocturne()) return;
   const choices = b.cameraChoices, revision = choices?.revision;
   if (choices && (choices.index || choices.rotating)) return;
   const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')).map(u => b.byUid(u.uid)).filter(Boolean); if (!keep.length) return;
@@ -256,14 +471,25 @@ export function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.
 export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; syncCameraControls(); }
 
 // ------------------------------------------------------------------ planning on the 3D floor (Will, Dec 13: 3D models in the shop, not picture tokens)
-// While you shop, the 3D canvas moves into the page's own floor box: your half of the floor in the region, your creatures
-// standing on it as models. Taps go through pick3d(); the fight moves the canvas back to the full-screen arena.
+// The classic layouts embed the canvas in the floor box. Nocturne uses
+// the transparent floor for pointer events above the existing fight canvas.
 let planHost = null, planWhole = false;
-function home3d() { const a = $('arena3d'), g = $('gl3'); if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); } planHost?.classList.remove('camera-looking'); $('cameraLook')?.remove(); planHost = null; }
+function home3d() {
+  const a = $('arena3d'), g = $('gl3');
+  a.classList.remove('planning');
+  if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); }
+  planHost?.classList.remove('camera-looking');
+  $('cameraLook')?.remove(); planHost = null;
+}
 export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
 export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   const b = B3; if (!b || !planReady()) return null; planWhole = whole;
-  if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
+  if(b.comparing)return b;
+  const a = $('arena3d'), dock = isNocturne() ? a : host;
+  if ($('gl3').parentNode !== dock) { dock.prepend($('ov3')); dock.prepend($('gl3')); }
+  planHost = host;
+  a.classList.remove('on', 'bg');
+  a.classList.toggle('planning',isNocturne());
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
   b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
@@ -286,6 +512,9 @@ function lightTiles(b, hi) {
 // steeper view with equal-sized rows; desktop keeps its scenic perspective.
 // whole: the full floor, both sides (the Oracle plans against a board it can see)
 export function framePlan(b, whole = false) {
+  if (isNocturne()) return frameCourt(b);
+  b.courtSize = null;
+  if (b.perspectiveCamera) b.perspectiveCamera.zoom = 1;
   const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
   const looking = b.cameraChoices?.looking;
   const tactical = !looking && !whole && innerWidth <= 600 && b.placementCamera;
@@ -305,10 +534,14 @@ export function framePlan(b, whole = false) {
 export function celebrate(uid,star) {
   if (!planReady() || B3.still || B3.battle) return;
   B3.observe?.react?.('upgrade',B3.clock.elapsedTime);
+  if(active())courtAudio?.strike(star===3?'gold':'silver');
   const f=B3.figs.get('my'+uid);
   if (!f) return; // Bench promotions are drawn in the tray.
-  B3.ringFx(f,'#67e3db',.74);
-  B3.ringFx(f,'#ffd588',1.09,.15);
+  if(f.night) B3.promote(f);
+  else {
+    B3.ringFx(f,'#67e3db',.74);
+    B3.ringFx(f,'#ffd588',1.09,.15);
+  }
   B3.num(f,'★'.repeat(star),'cast');
 }
 export function pick3d(x, y) { return planHost && B3 && !cameraLooking() ? B3.pick(x, y) : null; }
@@ -329,6 +562,7 @@ export async function play3d(B, o, done) {
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
+  if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
@@ -337,6 +571,7 @@ export async function play3d(B, o, done) {
   sfx('horn', .45);
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
+    soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
     b.playbackRate=spd();
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
@@ -346,12 +581,9 @@ export async function play3d(B, o, done) {
     if (B.units.some(u => !b.figs.has('b' + u.uid))) b.sync(list(), B);
     const ev = B.events.splice(0); if (skip) ev.length = 0;
     for (const e of ev) {
-      if (e.t === 'zap') { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
-      else if (e.t==='block' || e.t==='crit' || e.t==='rise') accent(e.t);
-      else if (e.t === 'die') sfx('ko', .35);
+      if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
       else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
-      else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
-      else if (e.t === 'dmg') sfx(pick3('thud'), .14);
+      else if (!b.arena?.nocturne) contactSound(e);
     }
     b.events(ev);
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
@@ -361,6 +593,10 @@ export async function play3d(B, o, done) {
       b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
       if (!skip && !b.still && w!=='draw') b.observe?.react?.(w==='A'?'win':'loss',b.clock.elapsedTime);
+      if(b.arena?.nocturne){
+        if(!skip && !o.auto)b.arena.respond?.(w);
+        soundResult(w);
+      }
       if (o.banner) o.banner(t, p);
       if (w === 'A') { cue('victory', true); sfx('rally', .5); } else sfx(pick3('thud'), .5);
       if (!o.auto && !skip && !b.still) closeIn(b, B, w);
