@@ -1,3 +1,4 @@
+import {cueOssuary} from './ossuary.js';
 import {runningBull,cueBull} from './last-door.js';
 import {wingImpact} from './bright-wings.js';
 // Translate immutable fight events into cues on Board's playback clock. No
@@ -127,6 +128,11 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(a.performance?.ossuary){
+      const targets=cast?[...new Set(victims.map(x=>B.byUid(x.u)).filter(Boolean))]:[v];
+      lag=cueOssuary(a,targets,clip,play);
+      return {a,v,lag,cast,ranged:e.ranged};
+    }
     if(runningBull(a))lag=cueBull(a,v,clip,play);
     else if(a.gateTips&&a.acts?.[clip])lag=cueGate(B,a,v,clip,play,!missed);
     else{

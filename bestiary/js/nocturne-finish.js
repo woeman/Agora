@@ -1,3 +1,4 @@
+import {ossuaryPerformance} from './ossuary.js';
 // Relics are part of the actual skin. Light them in the model cache once,
 // leaving the court, ordinary models and their shared textures untouched.
 import {dusk} from './bright-wings.js';
@@ -25,7 +26,7 @@ export function finishRank(root, form) {
     const organic=kind==='hide'||kind==='wood';
     mat.envMapIntensity=finish.light*[0,.56,.72,.86][star]*(organic?.36:polished?.92:.66);
     if(kind==='soul'){
-      mat.emissive.setHex(form.id==='kusarikku'?finish.colour:eyeColour(byId[form.id]));
+      mat.emissive.setHex(['kusarikku','manticore'].includes(form.id)?finish.colour:eyeColour(byId[form.id]));
       mat.emissiveIntensity=.89+.145*star;
       mat.envMapIntensity=.08;
     }else if(mat.map){
@@ -112,6 +113,7 @@ function butterfly(tri){
 
 export function rankPerformance(root,form,lite=false){
   if(!form?.finish)return null;
+  if(form.id==='manticore')return ossuaryPerformance(root,form,lite);
   if(form.id==='kusarikku')return bullDust(root,form,lite);
   const id=form.id,wick=root.getObjectByName(id+'Wick');
   const head=root.getObjectByName('head'),sk=wick?.skeleton;
