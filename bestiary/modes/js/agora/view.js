@@ -7,7 +7,9 @@ import * as R from './rules.js';
 import * as L from './layers.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
-import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
+import {icon} from './equipment.js';
+import {openArmoury} from './armoury.js';
+import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey} from './fight3d.js';
 import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
@@ -33,7 +35,6 @@ import {portrait, painting} from '../portraits.js';
 import {shopPainting, bindShopArtFallback} from '../shop-art.js';
 bindShopArtFallback();
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus'.split(' '));
-const ITEM_ART = a => '../../art/items/' + a + '.jpg';
 const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
 const GOD_IC = {zeus: '⚡', odin: '🐦‍⬛', ra: '☀', ishtar: '✶', marduk: '🌊', dagda: '🍲'};
 const SM_IC = {solon: '⚖', cicero: '🗣', hammurabi: '𒀭', cyrus: '🏺', pericles: '🏛', cleopatra: '👑', ashoka: '☸', themistocles: '⛵', hatshepsut: '☥', augustus: '🦅'};
@@ -85,7 +86,7 @@ function disc(cid, star) {
   return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${portrait(d, undefined, star)}</div>`;
 }
 function token(u, side, extra = '') {
-  const items = (u.items || []).map(it => `<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
+  const items = (u.items || []).map(it => isNocturne()?icon(it):`<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
   const relic = G && G.on.mythic && R.you(G).relics.find(r => r.uid === u.uid);
   return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}</div>`;
 }
@@ -549,11 +550,61 @@ $('tray').onpointerleave=$('tray').onfocusout=pinnedTip;
 window.addEventListener('resize',hideTip);
 document.addEventListener('scroll',hideTip,true);
 function drawTray() {
-  const me = R.you(G);
-  $('tray').innerHTML = me.tray.length ? me.tray.map((it, i) => `<button class="it ${sel && sel.type === 'item' && sel.idx === i ? 'on' : ''}" data-i="${i}" aria-describedby="itemTip" aria-pressed="${sel?.type==='item' && sel.idx===i}"><img src="${ITEM_ART(itemArt(it)[0])}" alt="${esc(itemName(it))}"></button>`).join('') + '<small>Tap an item, then a creature</small>' : '<small>Items you win land here.</small>';
-  pinnedTip();
+  const me=R.you(G),night=isNocturne()&&!G.setup.lesson;
+  const buttons=me.tray.map((it,i)=>{
+    const active=sel?.type==='item'&&sel.idx===i;
+    return `<button class="it ${active?'on':''}" data-i="${i}" aria-describedby="itemTip" aria-label="${esc(itemName(it))}" aria-pressed="${active}">${icon(it)}</button>`;
+  }).join('');
+  const chosen=sel?.type==='item'&&me.tray[sel.idx];
+  const label=chosen?'Cancel':'Armoury';
+  $('tray').innerHTML=night?
+    `<button class="arm-toggle" data-armoury aria-haspopup="dialog" title="Armoury (A) · ${me.tray.length} in your tray">${icon(chosen||'chest')}<span>${label}</span>${!chosen&&me.tray.length?'<b>'+me.tray.length+'</b>':''}</button>`+
+    (buttons?'<div class="quick-items">'+buttons+'</div>':''):
+    buttons+'<small>'+(buttons?'Tap an item, then a creature':'Items you win land here.')+'</small>';
+  if(!night)pinnedTip();
 }
-$('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || busy) return; const i = +b.dataset.i; sel = sel && sel.type === 'item' && sel.idx === i ? null : {type: 'item', idx: i}; render(); };
+function armoury(unit,id,back=close) {
+  if(!G||busy||G.setup.lesson||!isNocturne())return;
+  const p=R.you(G);
+  const target=unit||[...p.board,...p.bench].find(x=>x.uid===sel?.uid);
+  openArmoury({G,modal,box:$('box'),unit:target,id,back,change,
+    equip(idx){
+      close();returnToBoard();inspecting=false;
+      sel={type:'item',idx};render();
+      toast('Select a champion to preview '+itemName(p.tray[idx])+'.');
+    },
+    complete(u,it){
+      close();returnToBoard();inspecting=false;
+      sel={type:'unit',uid:u.uid};sfx('coin',.35);render();
+      toast(byId[u.cid].name+' equipped '+itemName(it)+'.');
+    }
+  });
+}
+$('tray').onclick=e=>{
+  if(busy)return;
+  if(e.target.closest('[data-armoury]')){
+    if(sel?.type==='item'){sel=null;render();return;}
+    return armoury();
+  }
+  const b=e.target.closest('[data-i]');
+  if(!b)return;
+  const i=+b.dataset.i;
+  sel=sel?.type==='item'&&sel.idx===i?null:{type:'item',idx:i};
+  render();
+};
+function gearAction(e,u,refresh,rank){
+  const level=e.target.closest('[data-rank]');
+  if(level){
+    refresh(+level.dataset.rank);
+    $('box').querySelector('[data-rank][aria-pressed=true]')?.focus({preventScroll:true});
+    return true;
+  }
+  const b=e.target.closest('[data-gear]');
+  if(!b)return false;
+  const top=$('box').scrollTop;
+  armoury(u,b.dataset.gear,()=>{refresh(rank);$('box').scrollTop=top;});
+  return true;
+}
 
 // Reading is independent of purchase and placement. Delay the desktop
 // preview so crossing a populated board does not flash a dozen cards.
@@ -579,7 +630,7 @@ function readUnit(e) {
   readTimer=setTimeout(()=>{
     if(locked()||drag||sel||key!==reading)return dismissReadout();
     const el=$('readout');
-    el.innerHTML=championPanel(inspectUnit(G,u),offer?'Shop':uid?'Reserve':'Formation',p.tray,ITEM_ART,true);
+    el.innerHTML=championPanel(inspectUnit(G,u),offer?'Shop':uid?'Reserve':'Formation',p.tray,true);
     el.dataset.side=left?'left':'right';
     el.hidden=false;
   },offer?170:330);
@@ -668,11 +719,12 @@ $('shop').oncontextmenu=e=>{
   const b=e.target.closest('[data-i]'); if (!b || busy) return;
   e.preventDefault(); inspectOffer(+b.dataset.i);
 };
-function inspectOffer(index) {
+function inspectOffer(index,level=1) {
   const available=R.you(G).shop.flatMap((cid,i)=>cid?[i]:[]);
   const me = R.you(G), cid = me.shop[index], d = byId[cid];
   if (!d) return;
-  const price = R.priceOf(G,cid), stats = inspectUnit(G,{cid,star:1,items:[]});
+  const offer={cid,star:1,items:[]};
+  const price=R.priceOf(G,cid),stats=inspectUnit(G,offer,[],level);
   const night=isNocturne();
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
   const rank=promotionStar([...me.bench,...me.board],cid);
@@ -684,13 +736,14 @@ function inspectOffer(index) {
       <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
       ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
       <button class="btn" data-done>Back</button></div>
-    ${night?championPanel(stats,'Shop',me.tray,ITEM_ART):`<div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>`}
+    ${night?championPanel(stats,'Shop',me.tray,false,1):`<div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>`}
     ${traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+rankForm(cid,rank).title+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
     <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
     ${night?'':ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d,rank)}</section>`,false);
   $('box').onclick = e => {
+    if(night&&gearAction(e,offer,n=>inspectOffer(index,n),level))return;
     if(e.target.closest('[data-prev]'))return step(-1);
     if(e.target.closest('[data-next]'))return step(1);
     const bond=e.target.closest('[data-bond]');
@@ -751,15 +804,16 @@ function drawSel() {
     ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}</div>`;
   box.dataset.uid = String(u.uid);
 }
-function showUnitDetails(uid) {
+function showUnitDetails(uid,level) {
   const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === uid);
   if (!u) return;
-  const d = byId[u.cid], s = inspectUnit(G,u), form = rankForm(u.cid,u.star);
+  level??=u.star;
+  const d=byId[u.cid],s=inspectUnit(G,u,u.items,level),form=rankForm(u.cid,level);
   const relics = G.on.mythic ? me.relics : [];
   const field=me.board.includes(u), night=isNocturne();
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
-    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,ITEM_ART):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
+    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
     <div class="meta">${form ? esc(form.title)+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
     ${traitTags(d)}
@@ -772,6 +826,7 @@ function showUnitDetails(uid) {
     ${galleryLink(d,u.star)}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div></section>`, false);
   $('box').onclick = e => {
+    if(night&&gearAction(e,u,n=>showUnitDetails(uid,n),level))return;
     if (e.target.closest('[data-done]')) {
       close(); $('sel').querySelector('[data-a=details]')?.focus({preventScroll:true}); return;
     }
@@ -955,10 +1010,11 @@ function menu() {
       <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
-    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Use Inspect or the i on a shop card for stats and equipment.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
-    <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
+    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    <div class="row">${isNocturne()&&!G.setup.lesson?'<button class="btn" data-a="armoury">Armoury</button>':''}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if(a==='armoury')return armoury(null,null,menu);
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'snd') { toggleMusic(); return menu(); }
     if (a === 'flat') { setFlat(!flatOn()); render(); return menu(); }
@@ -1342,6 +1398,8 @@ $('game').addEventListener('click', e => {
   }
 },true);
 document.addEventListener('keydown', e => {
+  if(e.key.toLowerCase()==='a'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
+      isNocturne()&&!e.target.matches('input,textarea,select')){e.preventDefault();return armoury();}
   const toggleHud = e.key.toLowerCase() === 'h' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat;
   if(!drag && !G?.setup.lesson && !T?.busy() && !sel && !$('modal').classList.contains('show') &&
     (e.key!=='Escape'||$('restoreHud').hidden) && cameraKey(e)){

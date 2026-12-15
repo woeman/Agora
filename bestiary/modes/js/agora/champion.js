@@ -1,7 +1,9 @@
 // Opening values, per target, before defence and critical rolls. These are
 // computed from the inspector's simulator preview. Never rebuild a live team.
 import {STAR, ROLES, REALMS} from '../../../js/data.js';
-import {isComp, itemArt, itemName, itemStats} from '../../../js/items.js';
+import {itemName} from '../../../js/items.js';
+import {icon, recommendations, reason, bonuses} from './equipment.js';
+import {castMap} from './cast-map.js';
 import {painting} from '../portraits.js';
 import {nocturneOffer} from './nocturne.js';
 import {rankForm} from '../../../js/rank-forms.js';
@@ -9,38 +11,7 @@ import {rankForm} from '../../../js/rank-forms.js';
 const escape = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = x => String(+x.toFixed(2));
 const supportive = new Set(['haste','shield','taunt','heal','rage','frenzy','clone','cloud']);
-const builds = {
-  bulwark: ['girdle+mail','cloak+mail','cloak+girdle','girdle+girdle','mail+tear'],
-  juggernaut: ['mail+tear','girdle+mail','cloak+mail','girdle+girdle','cloak+girdle'],
-  brawler: ['girdle+sword','bow+bow','sword+sword','cloak+sword','glove+sword'],
-  assassin: ['glove+sword','bow+glove','girdle+sword','sword+sword','bow+bow'],
-  devourer: ['cloak+rod','girdle+sword','girdle+mail','bow+bow','cloak+girdle'],
-  hunter: ['bow+bow','bow+sword','glove+sword','sword+sword','bow+glove'],
-  sorcerer: ['rod+tear','rod+rod','glove+rod','bow+rod','cloak+rod'],
-  hexer: ['bow+tear','rod+rod','rod+tear','cloak+rod','bow+rod'],
-  trapper: ['rod+tear','bow+tear','girdle+mail','cloak+rod','bow+rod'],
-  mystic: ['bow+tear','tear+tear','girdle+tear','bow+bow','cloak+girdle']
-};
-// Cloud damage bypasses the power multiplier. Supports benefit from
-// starting mana and attack speed, not a staff's damage bonus.
-export function suggestedItems(u, tray=[]) {
-  const type=u.d.ab.type;
-  const profile=type==='cloud' ? ['bow+tear','tear+tear','bow+bow','cloak+tear','girdle+tear'] :
-    type==='shield'||type==='heal'||type==='haste' ? builds.mystic :
-    type==='taunt' ? builds.bulwark : type==='clone'||type==='frenzy'||type==='rage' ? builds.brawler : builds[u.d.role];
-  const owned=u.items || [], single=owned.find(isComp);
-  const bag=[...tray.filter(isComp),...(single?[single]:[])];
-  return profile.filter(id=>!owned.includes(id)).map(id=>{
-    const left=bag.slice();
-    const missing=id.split('+').filter(key=>{
-      const i=left.indexOf(key);
-      if(i<0)return true;
-      left.splice(i,1);
-      return false;
-    });
-    return {id,missing,held:tray.includes(id)};
-  }).sort((a,b)=>Number(b.held)-Number(a.held)||a.missing.length-b.missing.length).slice(0,2);
-}
+export {recommendations as suggestedItems};
 
 export function highlights(u) {
   const a=u.d.ab, scale=STAR.ab[u.star], raw=(a.p||0)*scale;
@@ -91,27 +62,50 @@ export function statLine(rows) {
   return '<dl class="vitals">'+rows.map(([k,v],i)=>
     `<div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[i]}"/></svg>${k}</dt><dd>${v}</dd></div>`).join('')+'</dl>';
 }
-export function championPanel(u,context,tray,artUrl,quick=false) {
-  const d=u.d, h=highlights(u);
-  const choices=suggestedItems(u,tray).map(({id,missing,held})=>{
-    const recipe=id.split('+').map(itemName).join(' + '), ready=held?'In tray':missing.length?'':'Can forge';
-    const icons=itemArt(id).map(a=>'<img alt="" src="'+artUrl(a)+'">').join('');
-    return `<div class="recipe"><span>${icons}</span><div><b>${itemName(id)}</b>${ready?'<em>'+ready+'</em>':''}
-      ${quick?'':'<small>'+recipe+'</small><small>'+itemStats(id).replace('starting power','starting mana').replace('power damage','magic damage')+'</small>'}</div></div>`;
-  }).join('');
+function itemChoice(u,option,quick){
+  const {id,equipped,ready,held,core}=option;
+  const label=equipped?'Equipped':held?'In tray':ready?'Ready':'';
+  const title=escape(itemName(id)+' · '+bonuses(id)+' · '+reason(u,id));
+  if(quick)return '<span class="pick-art'+(core?' core':'')+'">'+icon(id)+'</span>';
+  return `<button type="button" class="pick-art${core?' core':''}" data-gear="${id}" title="${title}"
+    aria-label="${title}" aria-haspopup="dialog">${icon(id)}<b>${itemName(id)}</b>${label?'<em>'+label+'</em>':''}</button>`;
+}
+function ranks(u,actual){
+  return '<div class="rank-tabs" aria-label="Preview star level">'+[1,2,3].map(i=>
+    '<button type="button" data-rank="'+i+'" aria-pressed="'+(i===u.star)+'" aria-label="Preview '+i+' star">'+
+    '★'.repeat(i)+'</button>').join('')+(actual!==u.star?'<small>Preview · Current '+'★'.repeat(actual)+'</small>':'')+'</div>';
+}
+function sockets(u){
+  return '<div class="worn"><span>Equipped</span>'+Array.from({length:3},(_,i)=>{
+    const id=u.items?.[i];
+    return id?'<button type="button" data-gear="'+id+'" title="'+escape(itemName(id)+' · '+bonuses(id))+'" aria-label="'+escape(itemName(id))+'">'+icon(id)+'</button>':
+      '<span class="empty-setting" aria-label="Empty slot">◇</span>';
+  }).join('')+'<button class="open-gear" data-gear="">Armoury ›</button></div>';
+}
+export function championPanel(u,context,tray,quick=false,actual=u.star) {
+  const d=u.d,h=highlights(u),items=recommendations(u,tray);
+  const choices=items.map(o=>itemChoice(u,o,quick));
+  const mana=Math.min(u.maxMana,u.mana);
+  const pct=n=>fmt(100*n)+'%';
   return `<div class="champion-panel${quick?' quick':''}">
     <div class="champion-head">${championFace(u)}
       <div class="champion-identity">
-        <div class="champion-kicker">${context} <span aria-label="${u.star} star">${'★'.repeat(u.star)}</span></div>
+        <div class="champion-kicker">${context} ${quick?'<span>'+'★'.repeat(u.star)+'</span>':ranks(u,actual)}</div>
         <h2>${escape(d.name)}</h2>
         <div class="champion-lineage">${REALMS[d.realm].name} · ${ROLES[d.role].name}${d.dragon?' · 2 places':''}</div>
       </div>
     </div>
+    ${quick?'':`<div class="starting-bars"><span>Health ${fmt(u.maxhp)}</span><span style="--mana:${pct(mana/u.maxMana)}">Mana ${fmt(mana)} / ${u.maxMana}</span></div>`}
     ${statLine(h.rows)}
-    <div class="invocation"><div><b>${escape(d.ab.name)}</b><span>Mana ${fmt(Math.min(u.maxMana,u.mana))} / ${u.maxMana}</span></div>
+    ${quick?'':`<div class="secondary-stats"><span>Speed <b>${fmt(u.as*u.asMul)}/s</b></span><span>Crit <b>${pct(Math.min(1,u.crit))}</b></span><span>Magic ward <b>${pct(1-u.abTaken)}</b></span></div>`}
+    <div class="invocation">${icon(u.cid)}<div><b>${escape(d.ab.name)}</b>${quick?'<span>Mana '+fmt(mana)+' / '+u.maxMana+'</span>':''}</div>
       <p>${escape(h.special)}</p></div>
+    ${quick?'':castMap(d.ab)+sockets(u)}
     <div class="relic-title">Suggested items</div>
-    <div class="pairings">${choices}</div>
-    ${quick?'':'<div class="reading-note">Opening stats · Damage per target before defence and critical hits.</div>'}
+    ${quick?'<div class="suggestions quick-six">'+choices.join('')+'</div>':
+      `<div class="kit"><div><h4>Core build</h4><div class="suggestions">${choices.slice(0,3).join('')}</div></div>
+      <div><h4>Alternatives</h4><div class="suggestions">${choices.slice(3).join('')}</div></div></div>
+      <div class="reading-note">Select an item for its recipe and effects. Damage shown before defence and critical hits.</div>
+      ${d.myth?'<details class="myth"><summary>From the Bestiary</summary><p>'+escape(d.myth)+'</p></details>':''}`}
   </div>`;
 }

@@ -16,6 +16,8 @@ export function setTableau(game) {
   player.shop = shop;
   for (const id of shop) take(game.pool,id);
   player.gold = 30;
+  // Exhibition only. Test all eight ingredients and a double Tear recipe.
+  player.tray=['tear','bow','girdle','mail','rod','cloak','glove','sword','tear'];
   player.lvl = 5;
   player.board = [[1,6],[3,5],[5,4]].map(([c,r], i) => {
     const cid = shop[i];

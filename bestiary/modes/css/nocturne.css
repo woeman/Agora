@@ -501,24 +501,11 @@ html[data-nocturne] {
   .relic-title {display:flex;gap:10px;align-items:center;justify-content:center;color:#e0c69a;font-size:11px}
   .relic-title::before,.relic-title::after {content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#cbac7d)}
   .relic-title::after {transform:scaleX(-1)}
-  .pairings {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-  .recipe {display:grid;gap:6px;align-content:start;padding:4px 0;min-width:0}
-  .recipe + .recipe {padding-left:10px;border-left:1px solid #a7bcdc29}
-  .recipe>span {display:flex;align-items:center;gap:3px;position:relative}
-  .recipe img {width:29px;height:29px;border-radius:50%;object-fit:cover;border:1px solid #ccab74}
-  .recipe img+img {margin-left:-8px}
-  .recipe b {display:block;font:600 15px/1.17 Georgia,serif;color:#f3e5c8}
-  .recipe small {display:block;font-size:12px;color:#abc7ee;margin-top:4px;line-height:1.25}
-  .recipe small+small {color:#ded5c5}
-  .recipe em {display:inline-block;color:#95eac7;font:600 11px/1.2 var(--ui)}
   .reading-note {text-align:center;font:12px/1.4 var(--ui);color:#a6b6cf}
   #readout .champion-head {grid-template-columns:80px 1fr}
   #readout .champion-identity h2 {font-size:20px}
   #readout .champion-lineage {font-size:14px}
-  #readout .recipe b {font-size:14px}
   #readout .vitals dd {font-size:18px}
-  #readout .pairings {margin-bottom:0}
-  #readout .recipe {gap:4px}
 }
 html[data-nocturne] body.court:has(#arena3d.planning) {
   #game #sel.compact-selection:has(.selected-champ):not([hidden]) {
@@ -576,8 +563,6 @@ html[data-nocturne] body.court:has(#arena3d.planning) {
   html[data-nocturne] .vitals dd {font-size:18px}
   html[data-nocturne] .vitals svg {width:12px;height:12px}
   html[data-nocturne] .champion-lineage {font-size:14px}
-  html[data-nocturne] .recipe b {font-size:14px}
-  html[data-nocturne] .recipe small {font-size:11.5px}
 }
 @media (max-width:370px){
   html[data-nocturne] .vitals svg {display:none}

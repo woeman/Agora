@@ -202,12 +202,21 @@ import {ITEMS} from '../bestiary/js/items.js';
     assert.equal(+h.rows[1][1],u.maxMana);
     assert.equal(parseInt(h.rows[2][1],10),u.range);
     assert(h.special.length>0);
-    assert.equal(items.length,2);
+    assert.equal(items.length,6);
+    assert.equal(new Set(items.map(i=>i.id)).size,6);
+    assert.equal(items.filter(i=>i.core).length,3);
     assert(items.every(item=>ITEMS[item.id]));
     for(const quick of [true,false]){
-      const html=championPanel(u,'Shop',[],a=>a,quick);
+      const html=championPanel(u,'Shop',[],quick);
       assert.doesNotMatch(html,/NaN|undefined|\{p\}/,d.id);
       assert.match(html,/Suggested items/);
+      assert.equal((html.match(/class="pick-art/g)||[]).length,6);
+      if(!quick){
+        assert.match(html,/Cast preview/);
+        assert.match(html,/Alternatives/);
+        assert.match(html,/data-rank="3"/);
+        assert.doesNotMatch(html,/class="forge-pair"/);
+      }
       if(RIGGED.has(d.id))assert.doesNotMatch(html,/class="crest"/,d.id);
     }
   }
@@ -221,8 +230,78 @@ import {ITEMS} from '../bestiary/js/items.js';
   assert(suggestedItems(plague).every(item=>!item.id.includes('rod')));
   assert.equal(highlights(preview('peri')).magic,140);
   const ready=suggestedItems(preview('pazuzu',1,['tear']),['tear']);
-  assert.equal(ready[0].id,'tear+tear');
-  assert.deepEqual(ready[0].missing,[]);
+  assert(ready.find(o=>o.id==='tear+tear').ready);
+  assert(!ready.find(o=>o.id==='bow+tear').ready);
   assert.deepEqual(R.snapshot(g),saved);
   console.log('PASS champion portraits, recipes and special moves across',CREATURES.length*3,'rank variations');
+}
+
+// Every preview and exercise stays isolated from match RNG. Recipes use
+// distinct inventory indices and respect occupied equipment slots.
+import {catalogue,atlas,fitItem,craft,matches} from '../bestiary/modes/js/agora/equipment.js';
+import {inspectItem,comparison} from '../bestiary/modes/js/agora/armoury.js';
+import {setTableau as exhibition} from '../bestiary/modes/js/agora/nocturne.js';
+{
+  const g=R.newGame({region:'mideast',seed:17,layers:[]}),p=R.you(g);
+  assert.equal(p.tray.length,1);
+  exhibition(g);
+  assert.equal(p.tray.length,9);
+  const [guard,,mage]=p.board;
+  const saved=R.snapshot(g);
+  assert.equal(catalogue.length,36);
+  assert.equal(new Set(catalogue.map(id=>atlas.get(id).join('/'))).size,36);
+  for(const d of CREATURES.filter(d=>RIGGED.has(d.id)))assert(atlas.has(d.id),d.id);
+  assert.deepEqual(matches({query:'hunterS quiver'}),['bow+bow']);
+  assert.equal(matches({query:'mana tear'}).length,8);
+  assert.equal(matches({filter:'Ready'},id=>fitItem([],p.tray,id).ready).length,29);
+  assert.equal(matches({filter:'Defence'}).includes('girdle+mail'),true);
+  assert.equal(matches({filter:'Magic'}).includes('rod+rod'),true);
+  for(const part of Object.keys(COMPONENTS)){
+    const pairings=matches({part});
+    assert.equal(new Set(pairings).size,8);
+    assert(pairings.every(id=>id.split('+').includes(part)));
+  }
+  for(const id of catalogue){
+    const [a,b]=id.split('+');
+    for(const u of [guard,mage]){
+      assert.doesNotMatch(inspectItem(g,u,id),/undefined|NaN/);
+    }
+    assert(!fitItem([], [a], id).ready);
+    assert(fitItem([a], [b], id).ready);
+    assert(fitItem([], [id], id).held);
+    for(const part of Object.keys(COMPONENTS)){
+      const plan=fitItem([part],[a,b],id);
+      assert.equal(plan.ready,part===a||part===b);
+    }
+    const full=['cloak+cloak','bow+bow','rod+rod'];
+    assert(!fitItem(full,[a,b],id).ready);
+    assert(fitItem([...full.slice(0,2),b],[a],id).ready);
+  }
+  const rank3=inspectUnit(g,guard,[],3);
+  assert.equal(rank3.star,3);
+  assert.equal(guard.star,1);
+  assert.deepEqual(R.snapshot(g),saved);
+  for(const id of catalogue){
+    const [a,b]=id.split('+');
+    for(const [inventory,worn] of [[[a,b],[]],[[a],[b]],[[id],[]],[[b],['mail+mail','rod+rod',a]]]){
+      const t=R.restore(saved),q=R.you(t),u=q.board[0];
+      q.tray=inventory;u.items=worn;
+      const forecast=fitItem(u.items,q.tray,id);
+      assert(craft(t,u.uid,id));
+      assert.deepEqual(u.items,forecast.items);
+      assert.equal(q.tray.length,0);
+      assert.equal(u.items.at(-1),id);
+      const stop=R.snapshot(t);
+      assert(!craft(t,u.uid,id));
+      assert.equal(R.snapshot(t),stop);
+    }
+  }
+  assert.match(comparison(inspectUnit(g,mage),inspectUnit(g,mage,['bow+tear'])),/35 \/ 80/);
+  assert(!craft(g,guard.uid,'mail+mail'));
+  assert.deepEqual(R.snapshot(g),saved);
+  assert(craft(g,guard.uid,'girdle+mail'));
+  assert.equal(p.tray.length,7);
+  assert.deepEqual(guard.items,['girdle+mail']);
+  assert.deepEqual(R.snapshot(R.restore(saved)),saved);
+  console.log('PASS Armoury · 36 paintings, 64 component routes, 144 equipment transactions and all 28 special illustrations');
 }

@@ -2,13 +2,14 @@ import * as R from './rules.js';
 import {LVL_ODDS, TRAITS, traitsOf, byId} from '../../../js/data.js';
 import {previewFormation, tierOf, traitCounts} from '../../../js/sim.js';
 import {roundOf} from '../../../js/lobby.js';
-import {itemArt, itemName, itemStats, itemTxt} from '../../../js/items.js';
+import {itemName} from '../../../js/items.js';
+import {icon,bonuses} from './equipment.js';
 
-export function inspectUnit(G, unit, items=unit.items) {
+export function inspectUnit(G, unit, items=unit.items, star=unit.star) {
   const p = R.you(G), field = p.board.includes(unit);
   const specs = field ? R.armyOf(G,p) : [{...unit,c:0,r:0}];
   const i = field ? specs.findIndex(s=>s.uid0===unit.uid) : 0;
-  specs[i].items = items;
+  specs[i].items = items; specs[i].star = star;
   const B = previewFormation(specs,field);
   if (field) R.applyLayers(G,B,'A',p,specs);
   return {...B.units[i],healMul:B.side.A.healMul || 1};
@@ -29,8 +30,7 @@ export function placement(board,cid) {
   ).join('')+'</div>';
 }
 export function itemLine(it) {
-  const text = itemStats(it);
-  return `<div class="item-line"><span>${itemArt(it).map(a=>'<img alt="" src="../../art/items/'+a+'.jpg">').join('')}</span><div><b>${itemName(it)}</b><br>${text || itemTxt(it)}</div></div>`;
+  return '<div class="item-line">'+icon(it)+'<div><b>'+itemName(it)+'</b><br>'+bonuses(it)+'</div></div>';
 }
 const interest = (G,p) => R.incomeOf(G,p,false).find(([k])=>k==='Interest')?.[1]||0;
 export function spending(G,cost) {
