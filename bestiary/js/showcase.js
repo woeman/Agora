@@ -98,8 +98,14 @@ export function showcase(cv,progress) {
     life?.update(clip.name,action.time/(peri&&cast?1.2:clip.duration));
     layer?.update(playing?dt*rate:0,clip.name,action.time);
     const tide=profile?.id==='kraken';
-    const range=peri?(cast?3.28:attack?3.55:3.12):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
-    const y=peri?.68:profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    let range=profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
+    let y=profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    if(peri){
+      // Display lifts her far above the plinth. Keep both wing tips in view.
+      const display=clip.name==='display';
+      range=display?4.61:cast?3.28:attack?3.55:clip.name==='walk'?3.32:3.12;
+      y=display?.92:.68;
+    }
     const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
     camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
