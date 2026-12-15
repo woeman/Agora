@@ -435,6 +435,7 @@ function home3d() {
 export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
 export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   const b = B3; if (!b || !planReady()) return null; planWhole = whole;
+  if(b.comparing)return b;
   const a = $('arena3d'), dock = isNocturne() ? a : host;
   if ($('gl3').parentNode !== dock) { dock.prepend($('ov3')); dock.prepend($('gl3')); }
   planHost = host;
@@ -486,8 +487,11 @@ export function celebrate(uid,star) {
   B3.observe?.react?.('upgrade',B3.clock.elapsedTime);
   const f=B3.figs.get('my'+uid);
   if (!f) return; // Bench promotions are drawn in the tray.
-  B3.ringFx(f,'#67e3db',.74);
-  B3.ringFx(f,'#ffd588',1.09,.15);
+  if(f.night) B3.promote(f);
+  else {
+    B3.ringFx(f,'#67e3db',.74);
+    B3.ringFx(f,'#ffd588',1.09,.15);
+  }
   B3.num(f,'★'.repeat(star),'cast');
 }
 export function pick3d(x, y) { return planHost && B3 && !cameraLooking() ? B3.pick(x, y) : null; }

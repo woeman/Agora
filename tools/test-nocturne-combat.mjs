@@ -94,6 +94,119 @@ for(const cid of ids){
   assert(board.battleLight.group.children.every(x=>!x.isPointLight||!x.intensity));
 }
 console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused repaint, immutable events and cleanup');
+// Promotions use the same figures and timeline as the planning comparison.
+const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
+const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
+const variants=ids.filter(id=>nightForm(id)||rankForm(id));
+assert.equal(variants.length,8);
+const lineup=cid=>[1,2,3].map(star=>({cid,key:'rank'+star,side:'A',star,c:star*2-1,r:4,zone:'board'}));
+async function loaded(){while(pending.length)await Promise.all(pending.splice(0))}
+for(const cid of ids){
+  const owned=[1,1,2,2].map(star=>({cid,star}));
+  assert.equal(promotionStar(owned,cid,true),3);
+  assert.equal(promotionStar(owned,cid),rankForm(cid)?3:1);
+  const rows=lineup(cid);
+  board.sync(rows);
+  await loaded();
+  advance(3);
+  const figs=[...board.figs.values()];
+  assert.equal(new Set(figs.map(f=>f.modelKey)).size,variants.includes(cid)?3:1,cid);
+  const shared=new Set();
+  for(const f of figs){
+    const form=nightForm(cid,f.star)||rankForm(cid,f.star);
+    assert.equal(f.modelKey,form?.key||cid);
+    assert(f.acts?.idle,cid+' '+f.star);
+    const bounds=new T.Box3().setFromObject(f.body);
+    assert(!bounds.isEmpty()&&Number.isFinite(bounds.max.y),cid+' bounds');
+    f.performance?.update('taunt',.42);
+    f.performance?.update('walk',.55);
+    f.performance?.update('attack',.5);
+    if(!form){
+      const materials=new Set();
+      f.body.traverse(o=>{if(o.isMesh&&o.material?.isMeshStandardMaterial)materials.add(o.material)});
+      assert(materials.size>0,cid);
+      for(const mat of materials){
+        assert(!shared.has(mat),'rank material leaked '+cid);
+        shared.add(mat);
+        if(f.star>1){
+          const shader={fragmentShader:T.ShaderLib.standard.fragmentShader,vertexShader:T.ShaderLib.standard.vertexShader,uniforms:{}};
+          mat.onBeforeCompile(shader);
+          assert(shader.fragmentShader.includes('outgoingLight += vec3('),cid+' '+mat.name);
+        }
+      }
+    }
+    if(f.star>1)board.promote(f);
+  }
+  advance(8);assert(valid()>0);
+  advance(62);assert.equal(valid(),0);
+  board.sync([]);
+}
+console.log('PASS 84 ranked rigs, 8 distinct lineages, isolated materials and finite promotion geometry');
+const appearance=lineup('pazuzu');
+board.sync(appearance);
+board.arena.nocturne=false;board.sync(appearance);await loaded();
+for(const f of board.figs.values())assert.equal(f.modelKey,'pazuzu');
+board.arena.nocturne=true;board.sync(appearance);
+for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('pazuzu',f.star).key);
+board.sync([]);
+const failed=nightForm('pazuzu',3).key;
+const before=board.models[failed];
+board.models[failed]={state:'none'};
+board.sync([appearance[2]]);
+assert.equal(board.figs.get('rank3').modelKey,'pazuzu');
+board.models[failed]=before;
+board.sync([]);
+
+// Drive the comparison using real Three.js rigs with stubbed dialog metrics.
+const {showRanks}=await import('../bestiary/modes/js/agora/rank-view.js');
+const oldDocument=globalThis.document;
+globalThis.Option=class {constructor(text,value){Object.assign(this,{text,value})}};
+const savedTick=board.onTick;
+board.perspectiveCamera=board.C;
+board.C.fov=38;
+for(const [width,height,head,foot] of [[1440,900,70,180],[390,844,68,184],[844,390,40,96]]){
+  const controls={};
+  let dialog;
+  const control=()=>Object.assign(element(),{
+    append(){},add(){},setAttribute(){},lastElementChild:{},dataset:{},showModal(){},close(){this.onclose()},
+    setPointerCapture(){},querySelector(k){return controls[k]??=control()}
+  });
+  globalThis.document={body:{append(d){dialog=d}},createElement:type=>['dialog','button'].includes(type)?control():element()};
+  globalThis.innerWidth=width;
+  board.cv.getBoundingClientRect=()=>({width,height});
+  const spin=controls['.rank-spin']=control();
+  spin.clientHeight=height-head-foot;
+  controls.header={offsetHeight:head};controls.footer={offsetHeight:foot};
+  const original=lineup('ghoul').slice(0,1);
+  board.sync(original);
+  showRanks(board,'pazuzu',2,()=>board.sync(original));
+  const click=dataset=>dialog.onclick({target:{closest:()=>({dataset})}});
+  assert.equal(board.figs.size,width<620?1:3);
+  click({all:''});
+  for(const id of variants){
+    const select=controls.select;
+    select.value=id;select.onchange();advance(2);
+    for(const f of board.figs.values()){
+      const v=f.g.position.clone().project(board.C);
+      assert(Math.abs(v.x)<.88 && Math.abs(v.y)<.83,'off screen '+width+' '+id);
+    }
+  }
+  spin.onpointerdown({isPrimary:true,clientX:12});
+  spin.onpointermove({isPrimary:true,clientX:98});
+  assert(board.figs.get('study1').yaw>.9);
+  spin.onlostpointercapture();
+  click({level:3});assert.equal(board.figs.size,1);
+  click({replay:''});advance(12);assert(board.figs.has('study1'));
+  advance(48);assert(board.figs.has('study2')&&valid()>0);
+  advance(72);assert(board.figs.has('study3')&&valid()>0);
+  click({close:''});
+  assert(!board.comparing);assert.equal(board.onTick,savedTick);
+  assert.equal(board.figs.get('rank1').cid,'ghoul');assert.equal(valid(),0);
+  board.sync([]);
+}
+globalThis.document=oldDocument;
+console.log('PASS comparison controls, spin, ascension and return at desktop and both phone orientations');
+
 const battle=createBattle([spec('humbaba',3,4)],[spec('girtablilu',3,3)],211);
 const [a,b]=battle.units;
 await sync(battle);

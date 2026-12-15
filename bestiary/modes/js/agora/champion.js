@@ -6,6 +6,7 @@ import {icon, recommendations, reason, bonuses} from './equipment.js';
 import {castMap} from './cast-map.js';
 import {painting} from '../portraits.js';
 import {nocturneOffer} from './nocturne.js';
+import {nightForm} from '../../../js/nocturne-ranks.js';
 import {rankForm} from '../../../js/rank-forms.js';
 
 const escape = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -46,7 +47,7 @@ export function highlights(u) {
 export function championFace(u) {
   // Use the entire painted bust, independent of the 3D rig. Multi-star
   // illustrations follow the same rank as the miniature on the floor.
-  const face=rankForm(u.cid,u.star) && u.star>1 ? painting(u.d,undefined,u.star) : nocturneOffer(u.d,1);
+  const face=rankForm(u.cid,u.star) && u.star>1 ? painting(u.d,undefined,u.star) : nocturneOffer(u.d,u.star);
   return '<span class="effigy" role="img" aria-label="'+escape(u.d.name)+' portrait">'+face+'</span>';
 }
 
@@ -82,8 +83,9 @@ function sockets(u){
       '<span class="empty-setting" aria-label="Empty slot">◇</span>';
   }).join('')+'<button class="open-gear" data-gear="">Armoury ›</button></div>';
 }
-export function championPanel(u,context,tray,quick=false,actual=u.star,tags='') {
+export function championPanel(u,context,tray,quick=false,actual=u.star,tags='',compare=false) {
   const d=u.d,h=highlights(u),items=recommendations(u,tray);
+  const form=nightForm(d.id,u.star)||rankForm(d.id,u.star);
   const choices=items.map(o=>itemChoice(u,o,quick));
   const mana=Math.min(u.maxMana,u.mana);
   const pct=n=>fmt(100*n)+'%';
@@ -92,9 +94,11 @@ export function championPanel(u,context,tray,quick=false,actual=u.star,tags='') 
       <div class="champion-identity">
         <div class="champion-kicker">${context} ${quick?'<span>'+'★'.repeat(u.star)+'</span>':ranks(u,actual)}</div>
         <h2>${escape(d.name)}</h2>
+        ${!quick && form?'<div class="rank-epithet">'+escape(form.title)+'</div>':''}
         <div class="champion-lineage">${REALMS[d.realm].name} · ${ROLES[d.role].name}${d.dragon?' · 2 places':''}</div>
       </div>
     </div>
+    ${!quick && compare?'<button type="button" data-ascension class="btn rank-compare">Compare star ranks in 3D</button>':''}
     ${tags}
     ${quick?'':`<div class="starting-bars"><span>Health ${fmt(u.maxhp)}</span><span style="--mana:${pct(mana/u.maxMana)}">Mana ${fmt(mana)} / ${u.maxMana}</span></div>`}
     ${statLine(h.rows)}

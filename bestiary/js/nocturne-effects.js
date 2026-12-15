@@ -370,6 +370,20 @@ export function nocturneEffects(scene,lite){
     const {kind,p,col,power:r,seed:s}=e;
     const a=sin(t*Math.PI);
     const g=foot.copy(p).setY(.083);
+    if(kind==='ascend'||kind==='coronation'){
+      const high=kind==='coronation',n=high?3:2;
+      const radius=r*(.5+.27*ease(t*4));
+      floor(g,radius,col,a*.84,4,t);
+      for(let j=0;j<n;j++){
+        const angle=j*tau/n+s+2*t;
+        curve((pt,v)=>{
+          const w=angle+v*2.6,span=radius*(.87-.58*v);
+          pt.set(g.x+span*cos(w),g.y+r*v*1.58*ease(t*2.8),g.z+span*sin(w));
+        },.028,j?col:pearl,a*.87,20);
+      }
+      lamp(g,col,a*1.33);sparks(g,t,s,col,r*1.4,high?24:16);
+      return;
+    }
     const wave=kind==='tidepool',gale=kind==='tempest',dark=kind==='abyss';
     if(kind==='gate'){ward(g,r,t,col,true);lamp(g,col,a);sparks(g,t,s,gold,1.31,23);return}
     if(kind==='fissure'||kind==='seven'){

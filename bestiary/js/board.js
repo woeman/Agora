@@ -38,6 +38,8 @@ const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
+import {nightForm} from './nocturne-ranks.js';
+import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
@@ -500,12 +502,13 @@ export class Board {
       for (const e of this.fx) this.release(e);
       this.fx.length=0;
     }
+    if(battle && !this.battle)this.battleLight?.reset();
     this.battle = battle || null;
     const keep = new Set(list.map(u => u.key));
-    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
+    for (const [k, f] of this.figs) if (!keep.has(k)) { this.dropFigure(f); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
       if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
@@ -555,6 +558,8 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    f.night=!!this.arena?.nocturne;
+    f.plinth=[disc,paint,carve,lip,band];
     f.foot=disc.material; f.cap=lip.material;
     if(this.arena?.nocturne)this.tintPlinth(f,true);
     this.rankPodium(f);
@@ -570,20 +575,39 @@ export class Board {
     f.rankAura?.dispose();
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
-  // The normal drop-in is also the one-star model. Only request an ascended
-  // model when it first appears, sharing it between both sides of the board.
+  dropFigure(f){
+    f.performance?.dispose(); f.coating?.dispose();
+    removeFourthAura(f); f.rankAura?.dispose();
+    // The carved top and painted band share the court's glyph materials.
+    for(const child of f.plinth||[]){
+      child.geometry.dispose();
+      if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
+    }
+    this.S.remove(f.g); f.el.remove();
+  }
+  promote(f){
+    if(!f.night || this.still || this.battle || this.figs.get(f.key)!==f)return;
+    if(!f.body.children.length){f.reveal=true;return}
+    f.reveal=false;
+    const gold=f.star===3;
+    this.battleLight?.add('field',gold?'coronation':'ascend',f.g.position,gold?1.52:1.18,
+      gold?0xffc261:0x9edaff,gold?1.12:.88,f);
+  }
+  // Load just the visible ranks. Standard arenas retain their original skins.
   model(id, f, fallback = false) {
-    const key = fallback ? id : (rankForm(id, f.star)?.key || id);
+    const form = !fallback && f.night && nightForm(id,f.star);
+    const key = fallback ? id : (form?.key || rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl);
+        if(form)finishRank(sc,form);
         if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-        const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+        const wrap = new THREE.Group(); wrap.add(sc); if(!form || id!=='pazuzu')deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -598,22 +622,30 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    f.performance?.dispose(); f.performance=null;
+    f.coating?.dispose(); f.coating=null;
+    const form=f.night && nightForm(f.cid,f.star);
+    const custom=form && form.key===f.modelKey;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
+      if(custom && !this.still)f.performance=rankPerformance(s,form,graphics().lite);
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
+    if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
+    if(f.reveal)this.promote(f);
     this.rankPodium(f); // retire the placeholder's rank resources on model replacement
   }
   hasModel(id) {
-    if (rankForm(id)) {
-      const states = [1,2,3].map(star => this.models[rankForm(id,star)?.key]?.state);
+    const getForm=this.arena?.nocturne && nightForm(id) ? nightForm : rankForm;
+    if (getForm(id)) {
+      const states = [1,2,3].map(star => this.models[getForm(id,star)?.key]?.state);
       if (states.includes('ok')) return 'ok';
       if (states.includes('loading')) return 'loading';
     }
@@ -942,6 +974,10 @@ export class Board {
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if(f.performance && f.acts){
+        const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
+        if(take){const clip=take.getClip();f.performance.update(clip.name,take.time/clip.duration)}
+      }
       if (f.gateStrike && !this.still) gateFrame(f);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;

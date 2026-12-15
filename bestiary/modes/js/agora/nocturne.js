@@ -1,3 +1,4 @@
+import {nightForm,rankPainting} from '../../../js/nocturne-ranks.js';
 import {painting} from '../portraits.js';
 import {shopPainting} from '../shop-art.js';
 
@@ -37,6 +38,8 @@ function panel(index) {
   return `<span class="nocturne-face" aria-hidden="true"><i style="background-position:${x}% ${y}%"></i></span>`;
 }
 export function nocturneOffer(d, rank) {
+  const form=nightForm(d.id,rank);
+  if(form)return rankPainting(form);
   const i = panels.indexOf(d.id);
   return i < 0 || rank > 1 ? shopPainting(d,undefined,rank) : panel(i);
 }
