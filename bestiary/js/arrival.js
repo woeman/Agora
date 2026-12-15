@@ -1,6 +1,7 @@
 // The front door runs without the debate engine, WebGL or model downloads.
 const el = id => document.getElementById(id);
 import {quietMotion} from './display.js';
+import {setArenaPreference, syncQuickPlay} from '../modes/js/arena-theme.js';
 pfInstall();
 pfUpdates();
 pfVersion();
@@ -13,6 +14,7 @@ function write(key, value) {
   try { localStorage.setItem(key, value); } catch { /* private browsing */ }
 }
 function syncPreferences() {
+  syncQuickPlay(el('play'), el('arena'));
   const music = read(soundKey) !== 'off';
   el('audio').setAttribute('aria-pressed', String(music));
   el('audio').title = music ? 'Mute sound' : 'Enable sound';
@@ -25,6 +27,10 @@ function syncPreferences() {
   el('use3d').checked = read('agora-modes-flat') !== '1';
 }
 el('options').onclick = () => el('settings').showModal();
+el('arena').onchange = e => {
+  setArenaPreference(e.target.value);
+  syncPreferences();
+};
 el('audio').onclick = () => {
   write(soundKey, el('music').checked ? 'off' : 'on');
   syncPreferences();

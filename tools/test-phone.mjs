@@ -21,7 +21,8 @@ async function exercise(){
     localStorage.setItem('agora-calm','1');
     localStorage.setItem('agora-bestiary-music-v1','off');
     const loaded=new Promise(resolve=>frame.onload=resolve);
-    frame.src='/bestiary/modes/agora.html?mode=resume&flat=1&tut=0';
+    // The original list and unit detail selectors below belong to Sapphire Night.
+    frame.src='/bestiary/modes/agora.html?mode=resume&arena=sapphire-night&flat=1&tut=0';
     await loaded;
     const d=frame.contentDocument;
     await d.fonts.ready;
@@ -237,8 +238,10 @@ async function exercise(){
     frame.src='/bestiary/modes/agora.html?mode=classic&region=mideast&seed=14&flat=1&tut=0';
     await fresh;
     const classic=s=>frame.contentDocument.querySelector(s);
+    check(classic('html[data-nocturne]'),'Nocturne default in Classic');
     check(classic('#bench img.rank-face')?.src.includes('girtablilu-1-'),'Classic starter');
-    for(const rank of [1,2])classic('#shop [data-rank="'+rank+'"]').closest('button').click();
+    classic('#shop button.card[aria-label^="Girtablilu"] .nocturne-face').closest('button').click();
+    classic('#shop button.card[aria-label^="Girtablilu"] [data-rank="2"]').closest('button').click();
     check(classic('#bench img.rank-face')?.src.includes('girtablilu-2-'),'Classic upgraded reserve');
     log.push('Classic rank art');
     result.textContent='PASS '+log.join(' ');
@@ -323,12 +326,13 @@ async function quickPlay(){
     localStorage.setItem('agora-quality','low');
     localStorage.setItem('agora-bestiary-music-v1','off');
     await visit('/bestiary/modes/agora.html?mode=prototype&seed=50&tut=0');
+    check(one('html[data-nocturne]'),'Nocturne default in Quick Play');
     check(one('#bench img.rank-face')?.src.includes('girtablilu-1-'),'starter');
     one('[data-invite]').click();
     one('[data-fill]').click();
     const player=()=>Array.from(win().__b3?.figs.values()||[]).find(f=>f.cid==='girtablilu' && f.side==='A');
     await waitFor(()=>player()?.gateTips?.gateTip && player().star===1,'starter rig');
-    const offer=n=>one('#shop [data-rank="'+n+'"]')?.closest('button');
+    const offer=n=>one('#shop button.card[aria-label^="Girtablilu"] '+(n===1?'.nocturne-face':'[data-rank="'+n+'"]'))?.closest('button');
     check(offer(1),'one-star offer');offer(1).click();
     check(offer(2),'promotion preview');offer(2).click();
     await waitFor(()=>player()?.modelKey==='ranks/girtablilu-2' && player().gateTips?.gateTip,'two-star upgrade');

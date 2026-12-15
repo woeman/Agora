@@ -4,6 +4,7 @@
 // CSS layout and native browser touch delivery belong to the browser checks.
 import {registerHooks} from 'node:module';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 
 const base = new URL('../bestiary/', import.meta.url);
 const previewURL = new URL('js/sapphire-preview.js', base).href;
@@ -413,6 +414,52 @@ assert.equal(theme.arenaThemeFor('mideast'), 'sapphire-night');
 assert.equal(theme.arenaThemeFor('europe'), null);
 theme.applyArenaPresentation('mideast'); assert.equal(document.documentElement.dataset.arenaTheme, 'sapphire-night');
 theme.applyArenaPresentation('asia'); assert.equal(document.documentElement.dataset.arenaTheme, 'regional');
+// Check the actual Quick Play destinations, not just a Nocturne preview URL.
+for (const [page,id] of [['../index.html','play'], ['modes/index.html','first']]) {
+  const html = readFileSync(new URL(page,base),'utf8');
+  const href = html.match(new RegExp('id="'+id+'"[^>]*href="([^"]+)"'))[1].replaceAll('&amp;','&');
+  const url = new URL(href,new URL(page,'https://agora.example/Agora/bestiary/'));
+  assert.equal(url.pathname,'/Agora/bestiary/modes/agora.html');
+  assert.equal(url.searchParams.get('mode'),'prototype');
+  assert.equal(url.searchParams.get('arena'),'sapphire-nocturne');
+  const small={}, picker={}, link={href:url.href,querySelector:()=>small};
+  const title = await themeContext(page);
+  for(const [value,name] of [[null,'Sapphire Nocturne'],['regional','Regional arena'],['sapphire-night','Sapphire Night'],['sapphire-nocturne','Sapphire Nocturne']]){
+    if(value) localStorage.setItem(title.ARENA_PREFERENCE,value);
+    title.syncQuickPlay(link,picker);
+    assert.equal(small.textContent,name+' · 3 rivals');
+    const target = new URL(link.href);
+    assert.equal(picker.value,value || title.NOCTURNE);
+    assert.equal(target.searchParams.get('arena'),picker.value);
+    assert.equal(target.searchParams.get('mode'),'prototype');
+    assert.equal(localStorage.getItem(title.ARENA_PREFERENCE),value);
+  }
+}
+const babylonGame = R.newGame({seed:41,region:'mideast',quick:true,prototypeGame:true,layers:['scholarly']});
+const savedStart = R.snapshot(babylonGame);
+for (const mode of ['prototype','classic','quick','practice','resume']) {
+  const entry = await themeContext('agora.html?mode='+mode);
+  const started = mode==='resume' ? R.restore(savedStart) : babylonGame;
+  entry.useMatchArena(started);
+  entry.applyArenaPresentation(started.region);
+  assert(entry.isNocturne() && 'nocturne' in document.documentElement.dataset, mode);
+  assert.equal(localStorage.getItem(entry.ARENA_PREFERENCE),null);
+  assert.equal(R.snapshot(started),savedStart);
+  entry.useMatchArena(null);
+  assert(!entry.isNocturne());
+}
+for (const saved of ['sapphire-night','regional']) {
+  const entry=await themeContext('agora.html?mode=resume',saved);
+  entry.useMatchArena(babylonGame);
+  assert(!entry.isNocturne());
+  assert.equal(entry.arenaThemeFor('mideast'),saved==='regional'?null:saved);
+}
+theme=await themeContext('agora.html?mode=classic&region=europe');
+theme.useMatchArena({home:'europe',setup:{}});
+assert(!theme.isNocturne() && !theme.arenaThemeFor('europe'));
+theme.useMatchArena({home:'mideast',setup:{lesson:true}});
+assert(!theme.isNocturne());
+console.log('PASS title, modes, Continue and Babylon defaults preserve explicit arena choices and saved games');
 theme = await themeContext('oracle.html', 'sapphire-night'); assert.equal(theme.arenaThemeFor('mideast'), null);
 theme = await themeContext('oracle.html?arena=sapphire-night'); assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
 theme = await themeContext('agora.html?arena=regional', 'sapphire-night'); assert.equal(theme.arenaThemeFor('mideast'), null);

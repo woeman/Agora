@@ -452,6 +452,23 @@
       ]
     },
     {
+      "branch": "chatgpt/nocturne-main-play-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 173,
+      "reason": "Make the published Batch 6 Sapphire Nocturne arena visible from normal Quick Play, Babylon matches and Continue. Show the active arena on both launch screens, retain player choices and test the routes.",
+      "files": [
+        "bestiary/css/arrival.css",
+        "bestiary/js/arrival.js",
+        "bestiary/modes/index.html",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/modes/js/arena-theme.js",
+        "dropins/slots.json",
+        "index.html",
+        "tools/test-phone.mjs",
+        "tools/test-sapphire-arena.mjs"
+      ]
+    },
+    {
       "branch": "chatgpt/kraken-evolution-2026-12-15",
       "requestedBy": "Will",
       "pullRequest": 168,

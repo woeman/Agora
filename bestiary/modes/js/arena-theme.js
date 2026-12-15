@@ -5,11 +5,33 @@ export const NOCTURNE = 'sapphire-nocturne';
 const valid = value => value === NOCTURNE || value === 'sapphire-night' || value === 'regional';
 const query = new URLSearchParams(location.search).get('arena');
 const isAgora = /\/agora\.html$/.test(location.pathname);
-let saved = null;
-try { saved = localStorage.getItem(ARENA_PREFERENCE); } catch { /* private browsing */ }
-let choice = valid(query) ? query : valid(saved) ? saved : null;
+function savedArena() {
+  try {
+    const value = localStorage.getItem(ARENA_PREFERENCE);
+    if (valid(value)) return value;
+  } catch { /* private browsing */ }
+  return null;
+}
+let choice = valid(query) ? query : savedArena();
+let babylon = false;
 
-export const isNocturne = () => isAgora && choice === NOCTURNE;
+// Resolve defaults from the actual match, including Continue and Play again.
+// Travelling to another region during the match must not change the controls.
+export function useMatchArena(game) {
+  babylon = game?.home === 'mideast' && !game.setup.lesson;
+}
+export const isNocturne = () => isAgora && (choice ? choice === NOCTURNE : babylon);
+
+// Both title screens return from matches via the browser's back cache.
+export function syncQuickPlay(link, picker) {
+  const value = savedArena() || NOCTURNE;
+  const name = value === NOCTURNE ? 'Sapphire Nocturne' : value === 'sapphire-night' ? 'Sapphire Night' : 'Regional arena';
+  if (picker) picker.value = value;
+  link.querySelector('small').textContent = name + ' · 3 rivals';
+  const target = new URL(link.href);
+  target.searchParams.set('arena', value);
+  link.href = target.href;
+}
 
 export function arenaThemeFor(region) {
   // The Oracle shares the renderer, but keeps its own regional presentation.
