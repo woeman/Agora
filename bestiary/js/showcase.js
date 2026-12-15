@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareModel,CLIP_SWAP} from './pose.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt,flameTick} from './flames.js';
-import {finishRank,rankSpectacle} from './rank-finish.js';
+import {finishRank,rankSpectacle,rankPerformance} from './rank-finish.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {graphics} from './display.js';
 
@@ -60,7 +60,7 @@ export function showcase(cv,progress) {
   }
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
-  let currentForm=null, spell=null, spellTime=0;
+  let life=null, currentForm=null, spell=null, spellTime=0;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){yaw=0;tilt=.19;zoom=1;dirty=true}
   function resize(){
@@ -101,9 +101,31 @@ export function showcase(cv,progress) {
       flameTick(dt*rate,renderer.domElement.height);
       if(now-lastProgress>65){tell();lastProgress=now}
     }
-    const jumping=spell && currentForm.finish.motif==='cedar';
-    const dist=(jumping?4.53:spell?4.09:3.08)*zoom/Math.min(1,camera.aspect*.94);
-    const y=jumping?.97:spell?.74:.49;
+    const clip=action.getClip();
+    if(life)life.update(clip.name,action.time/clip.duration);
+    // Hold a fixed composition for a whole take, including when scrubbing.
+    let range=3.08,y=.49;
+    if(currentForm?.finish){
+      const {motif}=currentForm.finish;
+      const attack=clip.name.startsWith('attack');
+      if(spell){
+        range=motif==='cedar'?4.53:4.09;
+        y=motif==='cedar'?.97:.74;
+      }else if(motif==='cedar' && clip.name==='taunt'){
+        range=3.88;y=.79;
+      }else if(motif==='petals' && clip.name==='display'){
+        range=4.61;y=.92;
+      }else if(motif==='gate'){
+        range=attack?3.92:3.34;y=attack?.71:.64;
+      }else if(motif==='petals'){
+        range=attack||clip.name==='walk'?3.44:3.18;y=.61;
+      }else if(motif==='gale' && ['taunt','display','salute'].includes(clip.name)){
+        range=3.42;y=.63;
+      }else if(motif==='cedar'||motif==='gale'){
+        range=attack?3.33:3.15;y=.56;
+      }
+    }
+    const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
     camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
     camera.lookAt(0,y,0);
@@ -117,6 +139,7 @@ export function showcase(cv,progress) {
     spell=null;
   }
   function clear(){
+    life?.dispose();life=null;
     clearSpell();currentForm=null;
     playing=false;action=null;clips=[];
     if(!model)return;
@@ -174,6 +197,7 @@ export function showcase(cv,progress) {
     if(!currentForm?.finish || id!=='pazuzu')deepEyes(id,model);
     flameIt(id,model);
     turn.add(model);mixer=new T.AnimationMixer(model);
+    life=rankPerformance(model,currentForm,quality.lite);
     choose(0);resize();
     return clips.map(c=>c.name);
   }
