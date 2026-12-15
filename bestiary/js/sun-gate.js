@@ -168,6 +168,8 @@ export function gateStrike(B,f,target,clip) {
   f.gateStrike={action,at,target:near?target:null,reach:length*f.size,high:height*f.size,
     angle,big,steer:0,pitch:0,radius:.19,step:big ? .095:.04,
     dx:Math.sin(f.yaw),dz:Math.cos(f.yaw),direction:new V()};
+  // Nocturne keeps the measured jaw motion and draws contact in the shared pass.
+  if(B.arena?.nocturne)return;
   const m = new T.Group();
   m.name=big?'Sun Gate':'Pincer';
   const ribbons=nodes.map(j=>streak(m,j,big));

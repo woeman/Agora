@@ -4,6 +4,8 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {nocturneEffects} from './nocturne-effects.js';
+import {playNocturne} from './nocturne-combat.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {createRankPodium} from './rank-podium.js';
@@ -328,6 +330,7 @@ export class Board {
   setArena(mode, theme = null) {
     theme = theme === 'sapphire-night' ? theme : null;
     if (this.arenaMode === mode && this.arenaTheme === theme) return;
+    this.endBattleLight();
     this.arenaMode = mode; this.arenaTheme = theme; this.arenaTime = 0;
     this.gardenLight = null;
     if (this.arena) {
@@ -403,6 +406,8 @@ export class Board {
   nocturne(enabled) {
     const active = !!(enabled && this.arenaTheme === 'sapphire-night');
     if (this.arena.nocturne === active || (!active && !this.arena.nocturne)) return;
+    if(!active)this.endBattleLight();
+    else if(!this.still)this.battleLight=nocturneEffects(this.S,graphics().lite);
     this.arena.nocturne = active;
     this.arena.setNocturne(active);
     for(const f of this.figs.values())this.tintPlinth(f,active);
@@ -489,6 +494,7 @@ export class Board {
   // list: [{key, cid, star, side, zone:'board'|'bench', c, r, i}] — figures not in the list are removed
   sync(list, battle) {
     if (this.battle && this.battle !== battle) {
+      this.battleLight?.reset();
       this.pendingFX = [];
       this.shake = 0;
       for (const e of this.fx) this.release(e);
@@ -628,7 +634,18 @@ export class Board {
     }
     x.el?.remove();
   }
+  endBattleLight(){
+    if(!this.arena?.nocturne)return;
+    this.battleLight?.dispose();
+    this.battleLight=null;
+    this.pendingFX=[];
+  }
   events(list) {
+    if(!list.length)return;
+    if(this.arena?.nocturne){
+      if(!this.still&&!this.battleLight)this.battleLight=nocturneEffects(this.S,graphics().lite);
+      return playNocturne(this,list,atkClip,playClip);
+    }
     const timed = new Map(), replaced = new Set();
     const hold = new Map(); // champions whose hit flashes wait until a special's effect actually reaches them
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
@@ -881,7 +898,11 @@ export class Board {
       } else f.body.rotation.y = 0;
       if (f.knock > 0) { // a blow pushes it back a little, then it settles where it stood
         f.knock -= dt; const p = 1 - Math.max(0, f.knock) / f.knockT, k = p < .25 ? sm(p / .25) : 1 - sm((p - .25) / .75);
-        if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
+        if (f.recoil && this.arena?.nocturne) {
+          const d=f.recoil,s=f.recoilStrength*k;
+          f.body.position.x+=(d.x*cy-d.z*sy)*s;
+          f.body.position.z+=(d.x*sy+d.z*cy)*s;
+        } else if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
         f.body.rotation.x -= k * .06; }
       if (f.rear > 0) { // Fafnir rears up and back, holds, then pitches forward as the fire comes
         f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .5 ? sm(p / .5) : (q => 1 - 1.25 * sm(Math.min(1, q / .45)) + .25 * sm(Math.max(0, (q - .45) / .55)))((p - .5) / .5);
@@ -985,6 +1006,7 @@ export class Board {
       const a = Math.sin(T * .13) * this.drift, dx = this.home.x - this.look.x, dz = this.home.z - this.look.z;
       this.C.position.set(this.look.x + dx * Math.cos(a) + dz * Math.sin(a), this.home.y, this.look.z - dx * Math.sin(a) + dz * Math.cos(a)); this.C.lookAt(this.look);
     }
+    this.battleLight?.tick(elapsed);
     this.paintFrame(rect, v);
   }
 
@@ -992,6 +1014,7 @@ export class Board {
   // same pose and project its overlays with the freshly updated camera matrix.
   paintFrame(rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3()) {
     this.arena?.placeShadows?.(this.figs);
+    this.battleLight?.paint(this.C);
     this.R.render(this.S, this.C);
     for (const f of this.figs.values()) {
       v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);

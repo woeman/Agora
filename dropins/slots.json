@@ -326,7 +326,7 @@
     {
       "branch": "chatgpt/sapphire-nocturne-2026-12-15",
       "requestedBy": "Will",
-      "reason": "Recreate the Sapphire Nocturne dark fantasy sample as an optional working 3D court with a moonlit panorama, silver guardian sculptures, responsive controls and a practice preview. Will also requested the actual fighting board during planning, with the interface removable in place. Will also requested a more impressive 3D arena, including scenery, water and lighting. Will requested clearer trait names, a painted champion stat and item inspector, a visible marker for the local player, extra camera views and free rotation. Will approved starting the illustrated Armoury and champion inspection plan, with completed item paintings, a searchable recipe catalogue, equipment comparisons, star previews and spell diagrams. Will requested trait details that open like the item options, with illustrated emblems, bonuses and champion previews. Will approved Batch 3 to refine the Gothic court with weathered stone, a mountain landscape, living planting, atmospheric light and water reflections. Preserve the other environments and ordinary game rules.",
+      "reason": "Recreate the Sapphire Nocturne dark fantasy sample as an optional working 3D court with a moonlit panorama, silver guardian sculptures, responsive controls and a practice preview. Will also requested the actual fighting board during planning, with the interface removable in place. Will also requested a more impressive 3D arena, including scenery, water and lighting. Will requested clearer trait names, a painted champion stat and item inspector, a visible marker for the local player, extra camera views and free rotation. Will approved starting the illustrated Armoury and champion inspection plan, with completed item paintings, a searchable recipe catalogue, equipment comparisons, star previews and spell diagrams. Will requested trait details that open like the item options, with illustrated emblems, bonuses and champion previews. Will approved Batch 3 to refine the Gothic court with weathered stone, a mountain landscape, living planting, atmospheric light and water reflections. Will requested Batch 4 for Nocturne combat impacts, spell effects and cinematic presentation, with reactions and existing sound cues timed to contact. Preserve the other environments and ordinary game rules.",
       "files": [
         "bestiary/art/arena/nocturne-fir.webp",
         "bestiary/art/arena/nocturne-peaks.webp",
@@ -347,10 +347,13 @@
         "bestiary/js/board.js",
         "bestiary/js/camera-views.js",
         "bestiary/js/framing.js",
+        "bestiary/js/nocturne-combat.js",
         "bestiary/js/nocturne-court.js",
+        "bestiary/js/nocturne-effects.js",
         "bestiary/js/nocturne-guardians.js",
         "bestiary/js/nocturne-vale.js",
         "bestiary/js/sapphire-materials.js",
+        "bestiary/js/sun-gate.js",
         "bestiary/modes/agora.html",
         "bestiary/modes/css/armoury.css",
         "bestiary/modes/css/nocturne.css",
@@ -368,6 +371,7 @@
         "dropins/slots.json",
         "tools/test-camera-views.mjs",
         "tools/test-court.mjs",
+        "tools/test-nocturne-combat.mjs",
         "tools/test-sapphire-arena.mjs"
       ],
       "pullRequest": 169

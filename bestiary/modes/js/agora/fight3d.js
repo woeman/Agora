@@ -69,6 +69,16 @@ export function sfx(n, vol = .5) {
 }
 export const pick3 = n => n + Math.floor(Math.random() * 3);
 
+// In Nocturne this runs on the contact frame, including when a player
+// pauses a spell in flight or changes the replay rate.
+function contactSound(e,critical=false){
+  if(critical)accent('crit');
+  if (e.t==='block' || e.t==='crit' || e.t==='rise') accent(e.t);
+  else if (e.t === 'die') sfx('ko', .35);
+  else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
+  else if (e.t === 'dmg') sfx(pick3('thud'), .14);
+}
+
 export function flatOn() { return localStorage.getItem(FLAT) === '1'; }
 export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; if (!B3) loading = null; } }
 
@@ -85,6 +95,7 @@ async function initialiseBoard() {
     const [{Board}, {arenaArtPath, arenaLook}, {OrthographicCamera}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js'), import('three')]);
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
+    b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
     b.cameraChoices = GAME_CAMERAS ? createCameraChoices() : null;
@@ -514,12 +525,9 @@ export async function play3d(B, o, done) {
     if (B.units.some(u => !b.figs.has('b' + u.uid))) b.sync(list(), B);
     const ev = B.events.splice(0); if (skip) ev.length = 0;
     for (const e of ev) {
-      if (e.t === 'zap') { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
-      else if (e.t==='block' || e.t==='crit' || e.t==='rise') accent(e.t);
-      else if (e.t === 'die') sfx('ko', .35);
+      if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
       else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
-      else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
-      else if (e.t === 'dmg') sfx(pick3('thud'), .14);
+      else if (!b.arena?.nocturne) contactSound(e);
     }
     b.events(ev);
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
