@@ -240,30 +240,33 @@ export function rankSpectacle(form,lite=false,target=null){
     });
     // A non-uniform breaking front. Each sector releases at a different
     // instant. The thinnest sections split, leaving clear gaps in the lip.
+    // Break highest on the flanks, leaving an opening through the middle.
+    const flank=a=>.32+.68*smooth((Math.abs(cos(a))-.24)*1.66);
     const crest=(a,x)=>.5+.26*sin(3*a-.65)+.205*sin(7*a+1.8*x)+.109*cos(13*a-1.64*x)+.062*sin(27*a+4*x);
-    surface('Breaking wave',lite?88:162,lite?9:14,(pos,k,t,u,a,y)=>{
+    surface('Breaking wave',lite?108:212,lite?11:19,(pos,k,t,u,a,y)=>{
       const q=sat((u-.041*sin(a*3)-.017*cos(7*a))/.87);
       const lift=smooth(4.55*q)*(1-smooth((q-.235)*1.47));
       const roll=smooth((q-.162)*2.45),c=crest(a,q);
       const grain=sin(29*a+5*y-4*q)*cos(13*a-9*y+5*q)+.42*sin(51*a-y*7);
-      const bulk=(.32+1.26*sat(c)+.051*grain)*lift;
+      const bulk=(.24+1.31*sat(c)+.089*grain)*lift*flank(a+.31);
       const tip=y**5,back=sin(PI*y),angle=a+.23*y+.28*q;
-      const radius=.084+.811*q+.273*y+.42*tip*(.59+.93*roll)+.146*c-.164*back+.042*grain*y;
-      const h=.045+bulk*(y+.13*back-.43*tip*roll)+.061*grain*tip*lift;
+      const radius=.084+.811*q+.273*y+.34*tip*(.69+.75*roll)+.146*c-.123*back+.027*grain*y+.057*sin(15*a-7*y)*y*y;
+      const h=.045+bulk*(y+.13*back-.43*tip*roll)+.115*grain*tip*lift;
       pos.setXYZ(k,origin.x+radius*cos(angle),Math.max(.032,h),origin.z+radius*sin(angle));
-      const foam=smooth((y-.805+grain*.086)*6.6);
-      tint.copy(sea).lerp(glass,.11+.79*y).lerp(froth,foam*(.72+.15*grain));
-      const holes=smooth(3.6*(c+.34+.29*grain-.55*y*y-.18*roll));
-      return smooth(12*q)*smooth((1-q)*3.52)*holes*(.47+.32*foam+.13*back);
+      const veins=sin(67*a-3.1*y+grain)+.56*cos(37*a+1.92*y+1.4*grain);
+      const foam=smooth((y-.859+grain*.128+.074*veins)*6.1);
+      tint.copy(sea).lerp(glass,.07+.56*y+.08*grain).lerp(froth,foam*(.49+.18*grain)+.13*smooth(veins-.21)*y);
+      const holes=smooth(2.72*(c+.379+.34*grain+.14*veins-.658*y*y-.28*roll));
+      return smooth(12*q)*smooth((1-q)*3.52)*holes*(.31+.31*foam+.094*back);
     });
     const spray={transparent:true,depthWrite:false,opacity:.84};
-    batch('Sea spray',new T.SphereGeometry(1,5,3),count(239),
+    batch('Sea spray',new T.SphereGeometry(1,5,3),count(328),
       [0xf1eee1,0x94b4bd,0x5e96a6,0xbad3d2],(o,i,t,u,theta,v)=>{
         const a=theta+.17*seed(i+53), c=sat(crest(a,.26));
         const q=sat((u-.048-.21*seed(i+83))/(.31+.38*seed(i+12)+.22*c));
-        const altitude=(.41+1.35*c)*(.46+.65*v);
+        const altitude=(.37+1.38*c)*(.46+.65*v)*(.47+.53*flank(a+.31));
         const radius=.31+.15*c+q*(.39+1.01*seed(i+7));
-        const scale=(.0026+.012*seed(i+74)**3)*smooth(q*11)*smooth((1-q)*6);
+        const scale=(.0024+.009*seed(i+74)**3)*smooth(q*11)*smooth((1-q)*6);
         radial(o,a+.29+.17*q,radius,.055+4*altitude*q*(1-q),
           Math.atan2(1,4*altitude*(1-2*q)),scale,scale*(1.07+5.1*Math.abs(q-.5)));
         o.position.add(origin);
@@ -272,10 +275,10 @@ export function rankSpectacle(form,lite=false,target=null){
       [0xb4ccc8,0xc8d7cc,0xf9f5df],(o,i,t,u,theta,v)=>{
         const q=sat((u-.041*sin(theta*3)-.017*cos(7*theta))/.87),c=crest(theta,q);
         const lift=smooth(4.55*q)*(1-smooth((q-.235)*1.47)),roll=smooth((q-.162)*2.45);
-        const height=(.32+1.26*sat(c))*lift;
+        const height=(.24+1.31*sat(c))*lift*flank(theta+.31);
         const radius=.357+.811*q+.42*(.59+.93*roll)+.146*c+v*.154;
-        const scale=(.005+.019*seed(i+40))*smooth((c-.1)*3)*lift;
-        radial(o,theta+.23+.28*q,radius,.044+height*(1-.43*roll)+.154*v*lift,
+        const scale=(.003+.011*seed(i+40))*smooth((c-.1)*3)*lift;
+        radial(o,theta+.23+.28*q,radius,.044+height*(1-.43*roll)+.136*v*lift,
           .71+roll,scale*1.45,scale,scale*2.13);
         o.position.add(origin);
       },spray);
