@@ -45,6 +45,16 @@ for(const id of names) {
     assert.deepEqual(gl.animations.map(c=>c.tracks.filter(t=>t.name.startsWith('root.')).map(t=>t.values)),baseRoot);
     const scene=prepareModel(id,gl);
     finishRank(scene,form);
+    if(id==='pazuzu'){
+      scene.traverse(o=>assert(!/^sirocco/i.test(o.name)));
+      assert(scene.getObjectByName('wing_L_01') && scene.getObjectByName('wing_R_01'));
+    }
+    if(id==='humbaba'){
+      const track=gl.animations.find(c=>c.name==='cast').tracks.find(t=>t.name==='spine_01.position');
+      const y=i=>track.values[i*3+1]-track.values[1];
+      assert(y(14)>1.23 && y(14)<2);
+      assert(Math.abs(y(22))<.01 && y(25)<-.06);
+    }
     const actor=skinClone(scene), mixer=new T.AnimationMixer(actor);
     const meshes=[];
     actor.traverse(m=>{if(m.isSkinnedMesh)meshes.push(m)});
@@ -86,14 +96,27 @@ for(const id of names) {
     const b=Object.assign(Object.create(Board.prototype),{S:new T.Scene(),fx:[]});
     const f={modelKey:form.key,g:new T.Group()};
     b.still=true;rankCast(b,f,form);assert(!b.fx.length);
-    b.still=false;rankCast(b,f,form);
-    assert.equal(b.fx.length,Number(star>1));
+    b.still=false;
+    rankCast(b,{...f,modelKey:id},form);assert(!b.fx.length);
+    rankCast(b,f,form,star===2);
+    assert.equal(b.fx.length,1);
     for(const fx of b.fx){
-      for(let k=0;k<=10;k++) {
-        fx.upd(fx,k/10);
-        assert(fx.m.instanceMatrix.array.every(Number.isFinite));
+      let batches=0,disposed=0;
+      fx.m.traverse(o=>{
+        if(o.isInstancedMesh){batches++;o.addEventListener('dispose',()=>disposed++)}
+      });
+      assert(batches>1);
+      for(let k=0;k<=24;k++){
+        fx.upd(fx,k/24);
+        fx.m.traverse(o=>{
+          if(o.isInstancedMesh)assert(o.instanceMatrix.array.every(Number.isFinite));
+          if(o.geometry)assert(o.geometry.attributes.position.array.every(Number.isFinite));
+        });
       }
+      if(id==='humbaba')assert(b.shake>0 && fx.m.getObjectByName('New growth'));
+      if(id==='kraken')assert(fx.m.getObjectByName('Breaking wave'));
       b.release(fx);
+      assert.equal(batches,disposed);
     }
     assert(!b.S.children.length);
   }

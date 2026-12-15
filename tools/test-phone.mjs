@@ -285,7 +285,7 @@ async function trial(){
     const line=()=>Array.from(board.figs.values()).filter(f=>f.cid===id).sort((a,b)=>a.star-b.star);
     // Read back the actual court twice at a fixed pose. Hiding just the
     // painted body leaves the plinth in place, so an empty rig cannot pass.
-    function visiblePixels() {
+    function visiblePixels(subjects=line()) {
       const {R,S,C}=board, gl=R.getContext(), w=gl.drawingBufferWidth, h=gl.drawingBufferHeight;
       function capture(){
         const frame=new Uint8Array(w*h*4);
@@ -294,7 +294,7 @@ async function trial(){
         return frame;
       }
       const full=capture();
-      return line().map(f=>{
+      return subjects.map(f=>{
         let without;
         f.body.visible=false;
         try{without=capture()}finally{f.body.visible=true}
@@ -330,7 +330,23 @@ async function trial(){
       document.getElementById('bFight').click();
       window.dispatchEvent(new Event('resize'));
       const fight=inspectRank(true);
-      return finish('PASS '+id+' '+innerWidth+'px WebGL, visible pixels by rank in planning '+planning+', combat '+fight+', three paintings');
+      const {rankCast}=await import('./js/rank-finish.js');
+      const bursts=line().map(f=>{
+        const cue=rankCast(board,f,rankForm(id,f.star),true);
+        check(cue && f.acts.cast,'missing special '+f.modelKey);
+        const fx=board.fx.pop();
+        const at=cue.impact+.226;
+        f.mixer.stopAllAction();
+        f.acts.cast.reset().play();
+        f.mixer.update(at);
+        fx.upd(fx,at/fx.life);
+        return {body:fx.m,modelKey:f.modelKey+' special',fx};
+      });
+      const spells=visiblePixels(bursts);
+      bursts.forEach(b=>board.release(b.fx));
+      const gl=board.R.getContext();
+      check(!gl.isContextLost() && gl.getError()===gl.NO_ERROR,'cast graphics error '+id);
+      return finish('PASS '+id+' '+innerWidth+'px WebGL, visible pixels by rank in planning '+planning+', combat '+fight+', casts '+spells.join('/')+', three paintings');
     }
     const inspect=()=>{
       check(line().length===3,'missing a scorpion');
