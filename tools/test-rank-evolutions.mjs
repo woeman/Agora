@@ -12,8 +12,9 @@ const T=await import('three');
 const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
 const {prepareModel,skinClone}=await import('../bestiary/js/pose.js');
 const {rankForm,modelFile,promotionStar}=await import('../bestiary/js/rank-forms.js');
-const {finishRank,rankCast}=await import('../bestiary/js/rank-finish.js');
-const {CREATURES}=await import('../bestiary/js/data.js');
+const {finishRank,rankCast,rankPerformance}=await import('../bestiary/js/rank-finish.js');
+const {eyeColour}=await import('../bestiary/js/figures.js');
+const {CREATURES,byId}=await import('../bestiary/js/data.js');
 const {Board}=await import('../bestiary/js/board.js');
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>({width:1,height:1,blob});
@@ -56,6 +57,16 @@ for(const id of names) {
       assert(Math.abs(y(22))<.01 && y(25)<-.06);
     }
     const actor=skinClone(scene), mixer=new T.AnimationMixer(actor);
+    const wick=actor.getObjectByName(id+'Wick'),head=actor.getObjectByName('head');
+    assert.equal(wick.userData.embers.length,id==='kraken'?1:2);
+    assert.equal(wick.material.emissive.getHex(),eyeColour(byId[id]));
+    const life=rankPerformance(actor,form,star===2);
+    const fire=head.children.filter(o=>o.name==='Eye fire');
+    assert.equal(fire.length,wick.userData.embers.length);
+    assert(fire.every(s=>s.material.color.getHex()===eyeColour(byId[id])));
+    const masks=actor.getObjectByName('Seven terrors');
+    if(id==='humbaba')assert.equal(masks.count,7);
+    if(id==='peri' && star===3)assert.equal(actor.getObjectByName('Swallowtails').count,10);
     const meshes=[];
     actor.traverse(m=>{if(m.isSkinnedMesh)meshes.push(m)});
     assert(meshes.length>=2);
@@ -77,12 +88,33 @@ for(const id of names) {
     sizes.add(vertices);
     const point=new T.Vector3();
     for(const take of gl.animations){
+      const track=take.tracks.find(t=>t.name===id+'Wick.morphTargetInfluences');
+      assert(track && track.getValueSize()===2 && track.values.every(Number.isFinite));
       const action=mixer.clipAction(take).setLoop(T.LoopOnce,1);
       action.clampWhenFinished=true;
       action.reset().play();
       for(let k=0;k<=12;k++){
         mixer.setTime(take.duration*k/12);
+        life.update(take.name,k/12);
         actor.updateMatrixWorld(true);
+        assert(wick.morphTargetInfluences.every(Number.isFinite));
+        for(const mesh of actor.getObjectByName('Rank details').children)
+          assert(mesh.instanceMatrix.array.every(Number.isFinite));
+        if(k===6 && id==='humbaba'){
+          assert.equal(masks.visible,take.name==='taunt');
+          if(masks.visible)for(const side of ['L','R'])
+            assert(actor.getObjectByName('hand_'+side).getWorldPosition(point).y>.78);
+        }
+        if(id==='pazuzu' && star>1 && (take.name==='walk'||take.name==='cast')){
+          // Sample a fixed knuckle pad in bind space through stance, swing and reach.
+          const hand=actor.getObjectByName('hand_L'),sk=wick.skeleton;
+          point.set(star===2?.473:.624,-.898,star===2?.665:.71)
+            .applyMatrix4(wick.bindMatrix).applyMatrix4(sk.boneInverses[sk.bones.indexOf(hand)])
+            .applyMatrix4(hand.matrixWorld);
+          if(take.name==='walk' && k>=6)assert(Math.abs(point.y+.898)<.006);
+          if(take.name==='walk' && k===4)assert(point.y>-.74);
+          if(take.name==='cast' && k===6)assert(point.z>1.65);
+        }
         for(const m of meshes) {
           const n=m.geometry.attributes.position.count;
           for(let i=0;i<n;i+=Math.ceil(n/80)){
@@ -93,6 +125,8 @@ for(const id of names) {
       }
       action.stop();count++;
     }
+    life.dispose();
+    assert(!actor.getObjectByName('Rank details') && !actor.getObjectByName('Eye fire'));
     const b=Object.assign(Object.create(Board.prototype),{S:new T.Scene(),fx:[]});
     const f={modelKey:form.key,g:new T.Group()};
     b.still=true;rankCast(b,f,form);assert(!b.fx.length);
