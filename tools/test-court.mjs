@@ -10,13 +10,26 @@ assert.match(portrait(byId.ifrit), /ifrit.webp/);
 assert.match(portrait(byId.medusa), /keeper/);
 import {fightRows} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';
+import {nocturneOffer} from '../bestiary/modes/js/agora/nocturne.js';
 import {framing} from '../bestiary/js/framing.js';
 import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
 for (const [i,id] of PAINTINGS.entries()) {
   assert.equal(RIGGED.has(id), true, id);
-  assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'));
+  if (id === 'girtablilu') {
+    // Girtablilu has three rank paintings. Only the one-star offer
+    // switches to the moonlit panel in the Nocturne shop.
+    assert.match(painting(byId[id]), /girtablilu-1-painting.webp/);
+    assert.match(nocturneOffer(byId[id],1), /nocturne-face/);
+    for (const star of [2,3]) {
+      const card = nocturneOffer(byId[id],star);
+      assert.ok(card.includes('girtablilu-' + star + '-painting.webp'));
+      assert.equal(card,painting(byId[id],undefined,star));
+    }
+  } else {
+    assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'));
+  }
 }
 assert.equal(painting(byId.medusa), portrait(byId.medusa));
 const battle = {t:2,units:[

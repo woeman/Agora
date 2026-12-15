@@ -342,6 +342,7 @@
         "bestiary/modes/js/agora/view.js",
         "bestiary/modes/js/arena-theme.js",
         "dropins/slots.json",
+        "tools/test-court.mjs",
         "tools/test-sapphire-arena.mjs"
       ],
       "pullRequest": 169
