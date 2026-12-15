@@ -197,6 +197,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
+  if (n?.startsWith('attack') && f.acts?.cast?.isRunning() && rankForm(f.cid,f.star)?.finish) return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -537,8 +538,10 @@ export class Board {
         if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
         else if (!fallback) finishRank(sc, rankForm(id,f.star));
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-        const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        const ranked = !fallback && rankForm(id,f.star)?.finish;
+        const rankSize = ranked ? [1,1,1.068,1.16][f.star] || 1 : 1;
+        const k = 1.15 * rankSize * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+        const wrap = new THREE.Group(); wrap.add(sc); if (!ranked || id!=='pazuzu') deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -585,8 +588,10 @@ export class Board {
   release(x) {
     if (x.m) {
       this.S.remove(x.m);
-      if (x.m.isInstancedMesh) x.m.dispose();
-      x.m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+      x.m.traverse(o=>{
+        if(o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();o.material?.dispose();
+      });
     }
     x.el?.remove();
   }
@@ -651,7 +656,8 @@ export class Board {
       else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
-        rankCast(this, f, rankForm(f.cid,f.star));
+        const form = rankForm(f.cid,f.star);
+        const ranked = form?.finish && rankCast(this,f,form,graphics().lite);
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
         let lag = 0;
         if (this.still) {
@@ -660,13 +666,17 @@ export class Board {
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
         }
+        else if (ranked && f.cid==='humbaba' && f.acts?.cast) {
+          playClip(f,'cast');
+          lag=ranked.impact;
+        }
         else if (legendary(f)) {
           playClip(f,f.cid==='fafnir'?'breath':'cast');
           legendCast(this,f,list,e,timed);
         }
         else if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) { this.schedule(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
-        else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; this.schedule(() => { if (this.figs.get(f.key) === f && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
+        else if (f.cid === 'pazuzu' && e.main) { playClip(f, ranked && f.acts?.cast ? 'cast' : 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; this.schedule(() => { if (this.figs.get(f.key) === f && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
         else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'tiamat' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = tiamatCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'kraken' && f.acts?.cast) { playClip(f, 'cast'); lag = krakenCast(this, f, tg.length ? tg : e.main ? [e.main] : []); }
