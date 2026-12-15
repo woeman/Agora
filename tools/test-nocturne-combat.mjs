@@ -1,0 +1,304 @@
+// node tools/test-nocturne-combat.mjs
+// Exercise real rigs and the board clock. No WebGL or audio device required.
+import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const root=new URL('../bestiary/',import.meta.url);
+registerHooks({resolve(name,context,next){
+  const file=name==='three'?'three.module.min.js':name.startsWith('three/addons/')?name.slice(6):null;
+  if(file)return {url:new URL('js/vendor/'+file,root).href,shortCircuit:true};
+  return next(name,context);
+}});
+globalThis.self=globalThis;
+globalThis.createImageBitmap=async blob=>({width:1,height:1,blob});
+function element(){
+  return {getContext:()=>new Proxy({getImageData:(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>o[k]||(()=>({addColorStop(){}}))}),classList:{toggle(){}},
+    appendChild(){},remove(){},querySelector(){return {style:{}}},style:{}};
+}
+globalThis.document={createElement:element};
+globalThis.matchMedia=()=>({matches:false});
+const T=await import('three');
+const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+const {Board}=await import('../bestiary/js/board.js');
+const {createBattle}=await import('../bestiary/js/sim.js');
+const {spells}=await import('../bestiary/js/nocturne-combat.js');
+const {nocturneEffects}=await import('../bestiary/js/nocturne-effects.js');
+const {RIGGED}=await import('../bestiary/js/roster.js');
+const ids=[...RIGGED].filter(id=>!id.startsWith('ph-'));
+assert.deepEqual(Object.keys(spells).sort(),ids.sort());
+let seed=317;
+Math.random=()=>((seed=seed*16807%2147483647)/2147483647);
+const loader=new GLTFLoader(),pending=[],numbers=[],contacts=[];
+const board=Object.create(Board.prototype);
+Object.assign(board,{
+  arena:{nocturne:true,update(){}},models:{},fx:[],figs:new Map(),tiles:[],ov:element(),
+  C:new T.PerspectiveCamera(),S:new T.Scene(),base:'',cv:{getBoundingClientRect:()=>({width:1280,height:720})},
+  R:{domElement:{height:720},render(s){s.updateMatrixWorld(true)}},
+  clock:{elapsedTime:0,getDelta(){this.elapsedTime+=1/40;return 1/40}},
+  num(f,t){numbers.push(t)},onContact(e,critical){contacts.push([e.t,critical,e.u])},
+  glyphs:()=>({A:new T.MeshBasicMaterial(),B:new T.MeshBasicMaterial(),top:new T.MeshBasicMaterial()}),
+  loader:{load(url,ready){
+    const bytes=readFileSync(new URL(url,root));
+    pending.push(loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'').then(ready));
+  }}
+});
+board.C.position.set(0,9,7);board.C.lookAt(0,0,0);
+const spec=(cid,c,r)=>({cid,c,r,star:1,items:[]});
+async function sync(battle){
+  board.sync(battle.units.map(u=>({key:'b'+u.uid,cid:u.cid,star:u.star,side:u.side,zone:'board',unit:u,r:u.r,c:u.c})),battle);
+  while(pending.length)await Promise.all(pending.splice(0));
+}
+function advance(n){for(let i=0;i<n;i++)board.frame()}
+function valid(){
+  let count=0;
+  for(const m of board.battleLight.group.children){
+    if(!m.visible||!m.isMesh)continue;
+    const geo=m.geometry,end=geo.drawRange.count;
+    assert(end<=geo.index.count&&end%6===0);
+    const data=geo.attributes.position.data;
+    assert(data.array.subarray(0,end/6*44).every(Number.isFinite),'nonfinite vertex');
+    count+=end;
+  }
+  return count;
+}
+board.battleLight=nocturneEffects(board.S,false);
+for(const cid of ids){
+  const a=spec(cid,3,4);
+  const battle=createBattle([a,spec('lamassu',2,4)],[spec('humbaba',3,3),spec('pazuzu',2,3),spec('ghoul',4,3)],61);
+  const [f,ally]=battle.units;ally.hp-=230;
+  for(const u of battle.units){u.cd=5;u.moveCd=5;u.mana=0}
+  f.mana=f.maxMana;
+  await sync(battle);
+  assert(board.byUid(f.uid).acts?.idle,'missing idle for '+cid);
+  battle.step(.05);
+  const list=battle.events.splice(0);
+  assert(list.some(e=>e.t==='cast'&&e.u===f.uid),'no cast from '+cid);
+  if(battle.units.length>5)await sync(battle);
+  const before=structuredClone(battle.units),state=battle.R.state();
+  board.events(Object.freeze(list.map(x=>Object.freeze(x))));
+  const expected={kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
+  const figure=board.byUid(f.uid);
+  let peak=0,seen=false;
+  for(let k=0;k<40;k++){
+    board.frame();peak=Math.max(peak,valid());
+    if(expected){
+      const spell=figure.g.getObjectByName(expected);
+      if(spell)for(const mesh of spell.children){
+        const {position,color}=mesh.geometry.attributes;
+        assert(position.array.every(Number.isFinite),cid+' cast vertices');
+        if(mesh.isInstancedMesh)assert(mesh.instanceMatrix.array.every(Number.isFinite));
+        if(color?.itemSize===4){
+          assert(color.array.every(Number.isFinite),cid+' cast colours');
+          if(!seen)seen=color.array.some((v,i)=>i%4===3&&v>.05);
+        }
+      }
+    }
+    if(k===12){
+      const time=board.clock.elapsedTime;
+      const n=valid();
+      board.C.position.set(-4,3,6);board.C.lookAt(0,0,0);
+      board.paintFrame();assert.equal(valid(),n);assert.equal(board.clock.elapsedTime,time);
+    }
+  }
+  if(expected)assert(seen,expected+' never appeared');
+  else assert(peak>0,cid);
+  assert.deepEqual(battle.units,before,'presentation mutated simulation for '+cid);
+  assert.equal(battle.R.state(),state,'presentation consumed simulation randomness');
+  board.sync([]);
+  if(expected)assert(!figure.g.getObjectByName(expected),'cast survived removal');
+  assert.equal(valid(),0);assert.equal(board.pendingFX.length,0);
+  assert(board.battleLight.group.children.every(x=>!x.isPointLight||!x.intensity));
+}
+console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused repaint, immutable events and cleanup');
+// Promotions use the same figures and timeline as the planning comparison.
+const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
+const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
+const variants=ids.filter(id=>nightForm(id)||rankForm(id));
+assert.equal(variants.length,8);
+const lineup=cid=>[1,2,3].map(star=>({cid,key:'rank'+star,side:'A',star,c:star*2-1,r:4,zone:'board'}));
+async function loaded(){while(pending.length)await Promise.all(pending.splice(0))}
+for(const cid of ids){
+  const owned=[1,1,2,2].map(star=>({cid,star}));
+  assert.equal(promotionStar(owned,cid,true),3);
+  assert.equal(promotionStar(owned,cid),rankForm(cid)?3:1);
+  const rows=lineup(cid);
+  board.sync(rows);
+  await loaded();
+  advance(3);
+  const figs=[...board.figs.values()];
+  assert.equal(new Set(figs.map(f=>f.modelKey)).size,variants.includes(cid)?3:1,cid);
+  const shared=new Set();
+  for(const f of figs){
+    const form=nightForm(cid,f.star)||rankForm(cid,f.star);
+    assert.equal(f.modelKey,form?.key||cid);
+    assert(f.acts?.idle,cid+' '+f.star);
+    const bounds=new T.Box3().setFromObject(f.body);
+    assert(!bounds.isEmpty()&&Number.isFinite(bounds.max.y),cid+' bounds');
+    if(cid==='kraken'){
+      const water=f.g.getObjectByName('Run of foam');
+      assert(water&&!f.ink);
+      const {position,color}=water.geometry.attributes, prior=position.array.slice();
+      assert(color.array.some((v,i)=>i%4===0&&v>.65&&color.array[i+3]>.6),'missing whitewater');
+      advance(2);
+      assert(position.array.every(Number.isFinite)&&position.array.some((v,i)=>v!==prior[i]),'frozen tide');
+    }
+    f.performance?.update('taunt',.42);
+    f.performance?.update('walk',.55);
+    f.performance?.update('attack',.5);
+    if(!form){
+      const materials=new Set();
+      f.body.traverse(o=>{if(o.isMesh&&o.material?.isMeshStandardMaterial)materials.add(o.material)});
+      assert(materials.size>0,cid);
+      for(const mat of materials){
+        assert(!shared.has(mat),'rank material leaked '+cid);
+        shared.add(mat);
+        if(f.star>1){
+          const shader={fragmentShader:T.ShaderLib.standard.fragmentShader,vertexShader:T.ShaderLib.standard.vertexShader,uniforms:{}};
+          mat.onBeforeCompile(shader);
+          assert(shader.fragmentShader.includes('outgoingLight += vec3('),cid+' '+mat.name);
+        }
+      }
+    }
+    if(f.star>1)board.promote(f);
+  }
+  advance(8);assert(valid()>0);
+  advance(62);assert.equal(valid(),0);
+  board.sync([]);
+}
+console.log('PASS 84 ranked rigs, 8 distinct lineages, isolated materials and finite promotion geometry');
+const appearance=lineup('lamassu');
+board.sync(appearance);
+board.arena.nocturne=false;board.sync(appearance);await loaded();
+for(const f of board.figs.values())assert.equal(f.modelKey,'lamassu');
+board.arena.nocturne=true;board.sync(appearance);
+for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('lamassu',f.star).key);
+board.sync([]);
+const failed=nightForm('pazuzu',3).key;
+const before=board.models[failed];
+board.models[failed]={state:'none'};
+board.sync([lineup('pazuzu')[2]]);
+assert.equal(board.figs.get('rank3').modelKey,'pazuzu');
+board.models[failed]=before;
+board.sync([]);
+
+// The shared ranks must also load on the classic board.
+board.arena.nocturne=false;
+for(const cid of ['kraken','pazuzu']){
+  board.sync(lineup(cid));await loaded();advance(2);
+  for(const f of board.figs.values()){
+    assert.equal(f.modelKey,nightForm(cid,f.star).key);
+    assert(f.combat);
+    for(const name of ['attack','attack2','attack3','attack4','cast'])assert(f.acts[name],cid+' '+name);
+  }
+  board.sync([]);
+}
+board.arena.nocturne=true;
+// West Wind replaces the generic green circle only for this attack.
+{
+  board.arena.nocturne=false;
+  const battle=createBattle([spec('pazuzu',3,4)],[spec('humbaba',3,3)],74);
+  const [caster,victim]=battle.units;
+  await sync(battle);
+  const rings=[],old=board.ringFx;
+  board.ringFx=(f,colour)=>rings.push(colour);
+  board.events([{t:'cast',u:caster.uid,name:'West Wind'},{t:'cloud',u:victim.uid}]);
+  advance(24);
+  const dust=board.byUid(caster.uid).g.getObjectByName('Scoured earth');
+  assert(dust && dust.material.map?.isDataTexture);
+  assert.equal(dust.material.blending,T.NormalBlending);
+  assert.equal(rings.length,0);
+  board.events([{t:'cloud',u:victim.uid}]);
+  assert.deepEqual(rings,['#7fd18a']);
+  board.ringFx=old;
+  board.sync([]);board.arena.nocturne=true;
+}
+// Drive the comparison using real Three.js rigs with stubbed dialog metrics.
+const {showRanks}=await import('../bestiary/modes/js/agora/rank-view.js');
+const oldDocument=globalThis.document;
+globalThis.Option=class {constructor(text,value){Object.assign(this,{text,value})}};
+const savedTick=board.onTick;
+board.perspectiveCamera=board.C;
+board.C.fov=38;
+for(const [width,height,head,foot] of [[1440,900,70,180],[390,844,68,184],[844,390,40,96]]){
+  const controls={};
+  let dialog;
+  const control=()=>Object.assign(element(),{
+    append(){},add(){},setAttribute(){},lastElementChild:{},dataset:{},showModal(){},close(){this.onclose()},
+    setPointerCapture(){},querySelector(k){return controls[k]??=control()}
+  });
+  globalThis.document={body:{append(d){dialog=d}},createElement:type=>['dialog','button'].includes(type)?control():element()};
+  globalThis.innerWidth=width;
+  board.cv.getBoundingClientRect=()=>({width,height});
+  const spin=controls['.rank-spin']=control();
+  spin.clientHeight=height-head-foot;
+  controls.header={offsetHeight:head};controls.footer={offsetHeight:foot};
+  const original=lineup('ghoul').slice(0,1);
+  board.sync(original);
+  showRanks(board,'pazuzu',2,()=>board.sync(original));
+  const click=dataset=>dialog.onclick({target:{closest:()=>({dataset})}});
+  assert.equal(board.figs.size,width<620?1:3);
+  click({all:''});
+  for(const id of variants){
+    const select=controls.select;
+    select.value=id;select.onchange();advance(2);
+    for(const f of board.figs.values()){
+      const v=f.g.position.clone().project(board.C);
+      assert(Math.abs(v.x)<.88 && Math.abs(v.y)<.83,'off screen '+width+' '+id);
+    }
+  }
+  spin.onpointerdown({isPrimary:true,clientX:12});
+  spin.onpointermove({isPrimary:true,clientX:98});
+  assert(board.figs.get('study1').yaw>.9);
+  spin.onlostpointercapture();
+  click({level:3});assert.equal(board.figs.size,1);
+  click({replay:''});advance(12);assert(board.figs.has('study1'));
+  advance(48);assert(board.figs.has('study2')&&valid()>0);
+  advance(72);assert(board.figs.has('study3')&&valid()>0);
+  click({close:''});
+  assert(!board.comparing);assert.equal(board.onTick,savedTick);
+  assert.equal(board.figs.get('rank1').cid,'ghoul');assert.equal(valid(),0);
+  board.sync([]);
+}
+globalThis.document=oldDocument;
+console.log('PASS comparison controls, spin, ascension and return at desktop and both phone orientations');
+
+const battle=createBattle([spec('humbaba',3,4)],[spec('girtablilu',3,3)],211);
+const [a,b]=battle.units;
+await sync(battle);
+const atk={t:'atk',a:a.uid,b:b.uid},dmg={t:'dmg',how:'atk',u:b.uid,n:105};
+const actor=board.byUid(a.uid);
+actor.takes=['attack'];numbers.length=contacts.length=0;
+board.events([atk,{t:'crit',u:b.uid},dmg]);
+advance(16);assert.equal(numbers.length,0);assert.equal(contacts.length,0);
+advance(2);assert.equal(numbers.length,1);assert.match(numbers[0],/Critical.*105/);
+assert.deepEqual(contacts,[['dmg',true,b.uid]]);assert(valid()>0);
+advance(40);assert.equal(valid(),0);
+actor.takes=['attack'];
+board.events([atk,{t:'dodge',u:b.uid}]);advance(18);
+assert.equal(numbers.at(-1),'dodge');assert.equal(valid(),0);
+actor.takes=['attack'];board.playbackRate=2;
+board.events([atk,{t:'block',u:b.uid}]);advance(8);assert.equal(valid(),0);
+advance(1);assert.equal(numbers.at(-1),'Blocked');assert(valid()>0);
+board.playbackRate=1;
+board.events([atk,dmg]);board.sync([]);numbers.length=0;
+await sync(battle);advance(35);assert.equal(numbers.length,0);assert.equal(valid(),0);
+board.events([{t:'dmg',u:b.uid,n:21,how:'poison'},{t:'die',u:b.uid}]);advance(5);
+assert(board.byUid(b.uid).dead);assert(valid()>0);
+advance(65);assert(!board.byUid(b.uid).g.visible);assert.equal(valid(),0);
+board.sync([]);
+console.log('PASS critical timing and sound, dodge, 2× block, lethal hit and cancellation across rounds');
+for(const lite of [false,true]){
+  const old=board.battleLight.group;
+  let released=0;
+  for(const m of old.children)if(m.isMesh)for(const x of [m.geometry,m.material])x.addEventListener('dispose',()=>released++);
+  board.endBattleLight();
+  assert.equal(old.parent,null);assert.equal(released,4);
+  board.battleLight=nocturneEffects(board.S,lite);
+  await sync(battle);
+  for(let n=0;n<150;n++)board.events([{t:'dmg',u:b.uid,n:100,how:'ab'}]);
+  advance(3);assert(valid()>0&&valid()<=6*(lite?1340:4240));
+  board.sync([]);
+}
+board.endBattleLight();board.still=true;await sync(battle);numbers.length=0;
+board.events([atk,dmg]);assert.equal(numbers.length,1);assert.equal(board.battleLight,null);assert.equal(board.pendingFX.length,0);
+console.log('PASS bounded normal and low graphics budgets, disposal and reduced motion');

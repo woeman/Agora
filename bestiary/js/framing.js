@@ -36,3 +36,22 @@ export function planningFraming(aspect) {
     home: [0, look[1] + distance * Math.sin(angle), look[2] + distance * Math.cos(angle)]
   };
 }
+
+// The renderer always fills the screen. Use the combat lens at its native
+// scale wherever it clears the controls. On squarer screens, leave just
+// enough space for the two side rails or the portrait dock in BOTH phases.
+// Project the real outer edges, including the gap between armies. CSS uses
+// the same rail and dock sizes in nocturne.css.
+export function nocturneZoom(camera, width, height) {
+  const point = camera.position.clone();
+  const wide = width >= height;
+  const margin = wide ? Math.min(.19 * height, .15 * width) + .018 * height
+                      : Math.min(.25 * height, 220) + .012 * height;
+  const room = 1 - 2 * margin / (wide ? width : height);
+  let edge = 0;
+  for (const x of [-3.5,3.5]) for (const z of [-4.25,4.25]) {
+    point.set(x,.04,z).project(camera);
+    edge = Math.max(edge, Math.abs(wide ? point.x : point.y));
+  }
+  return Math.min(1,room / edge);
+}

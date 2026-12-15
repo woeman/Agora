@@ -1,0 +1,228 @@
+// Translate immutable fight events into cues on Board's playback clock. No
+// effect infers damage from distance, performs a roll, or moves a game unit.
+import {Vector3} from 'three';
+import {byId} from './data.js';
+import {cueGate} from './sun-gate.js';
+
+// Colour, path of the cast, residue, and seconds to the first contact.
+// Basic attacks use the four authored strikes, with exceptions for older rigs.
+export const spells={
+  anzu:       [0xffc86b,'quill','blessing',.60],
+  apep:       [0xa6c975,'wind','abyss',.60],
+  bahamut:    [0x7dcce8,null,'fissure',.55],
+  djinn:      [0x82c6ff,'bolt',null,.48],
+  fafnir:     [0xff762d,'fire',null,.58],
+  falak:      [0xa897fa,null,'abyss',.60],
+  garuda:     [0xff9761,'blink','blessing',.60],
+  ghoul:      [0x92debd,'blink',null,14/30],
+  girtablilu: [0xffaf44,null,'gate',.60],
+  huma:       [0xffad52,null,'blessing',.60],
+  humbaba:    [0xb4de91,null,'seven',.50],
+  ifrit:      [0xff682e,'fire','fissure',.54],
+  jormungandr:[0x83d9cf,'tide','abyss',.60],
+  karkadann:  [0xf4c278,null,'fissure',.55],
+  kraken:     [0x83dbed,'grasp','tidepool',.33],
+  kusarikku:  [0xff9462,null,'fissure',.40],
+  lamassu:    [0xffcd70,null,'gate',.54],
+  manticore:  [0xed745b,'quill',null,.47],
+  marid:      [0x87d8fa,'tide','tidepool',.54],
+  mushussu:   [0xd6d678,'wind',null,13/30],
+  nasnas:     [0xcbadfa,null,'abyss',.60],
+  pazuzu:     [0xbb956e,'wind','tempest',.60],
+  peri:       [0xffb6d8,'blink','blessing',.48],
+  roc:        [0xf3ac6b,'quill','blessing',.60],
+  simurgh:    [0x87e6cf,'quill','blessing',.60],
+  tiamat:     [0x71caff,'tide','tidepool',.60],
+  whitediv:   [0xced5fa,null,'abyss',.53],
+  zahhak:     [0x9fe9a9,'wind',null,.58]
+};
+const strikes={
+  humbaba:[13,15],kusarikku:[13,15],mushussu:[6,8],manticore:[6,8],
+  lamassu:[6,8],ghoul:[6,8],peri:[7,9],marid:[7,9],djinn:[7,9]
+};
+const basic=['attack','attack2','attack3','attack4'];
+const sea=0x8eddfb, amber=0xffb660, mint=0x94e2be, ivory=0xffe6a3;
+const outcome=e=>e.t==='dmg'||e.t==='block';
+const start=e=>['atk','cast','grab','sky','zap','end'].includes(e.t);
+const impact=(d,t)=>d&&d.g.visible&&!d.dead&&t.figs.get(d.key)===d;
+const body=f=>f.g.position.clone().setY(.52*f.size);
+const colour=f=>spells[f?.cid]?.[0]||amber;
+function direction(source,target){
+  return source?target.g.position.clone().sub(source.g.position).setY(0).normalize():new Vector3();
+}
+
+export function playNocturne(B,list,choose,play){
+  const fx=B.battleLight;
+  const at=(time,f,fn)=>B.schedule(()=>{
+    if(B.arena?.nocturne&&B.battleLight===fx&&B.figs.get(f.key)===f)fn();
+  },time*1000);
+  function passage(a,b,path,arrive,col,r){
+    if(!fx||!path||!b||b===a)return;
+    const reach=path==='grasp',beam=path==='bolt';
+    const span=Math.min(arrive,reach?.36:beam?.12:path==='quill'?.214:.39);
+    at(arrive-span,a,()=>{
+      if(impact(b,B))fx.add('passage',path,body(a),span*(reach?2:beam?1.56:1.24),col,r,a,b);
+    });
+  }
+  function aftermath(source,f,e,info){
+    if(!f||f.dead)return;
+    B.onContact?.(e,info.crit);
+    const p=body(f),canMove=!B.still;
+    const put=(kind,time,col,r)=>fx?.add('impact',kind,p,time,col,r);
+    switch(e.t){
+      case 'dmg': {
+        const poison=e.how==='poison',spell=e.how==='ab',crit=info.crit;
+        if(canMove&&!poison){
+          const d=direction(source,f);
+          f.recoil=d;
+          f.knock=f.knockT=crit?.34:.27;
+          f.recoilStrength=crit?.146:spell?.092:.065;
+          play(f,f.acts?.hit2&&((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit');
+          const heading=Math.atan2(d.z,d.x);
+          // Begin at the near surface rather than the occluded centre.
+          fx?.anchor(f,p);
+          p.addScaledVector(d,-Math.min(.32,.225*f.size));
+          const col=crit?ivory:e.how==='light'?sea:spell||info.ranged?colour(source):amber;
+          fx?.add('impact',crit?'critical':spell?'spell':'hit',p,crit?.65:.53,col,
+            crit?1.16:spell?.98:Math.min(.9,.59+e.n/820),null,null,heading);
+        }
+        if(poison)put('poison',.51,mint,.43);
+        // Single label for a critical, instead of two overlapping numbers.
+        B.num(f,(crit?'Critical −':'−')+e.n,crit?'cast':spell?'ab':poison?'po':e.how==='light'?'li':'');
+        break;
+      }
+      case 'die':
+        if(canMove)play(f,f.acts?.death?'death':'hit');
+        else {f.g.visible=false;f.fade=0}
+        f.dead=true;f.deadT=f.bite=f.lunge=0;f.rankAura?.dispose();f.rankAura=null;
+        put('fall',1.16,amber,Math.min(1.17,f.size));break;
+      case 'miss':case 'dodge': B.num(f,e.t,'mi');break;
+      case 'rise': put('rise',1,ivory,1);B.num(f,e.weigh?'Weighed and returned':'Rises','cast');break;
+      case 'block': put('block',.46,sea,.85);B.num(f,'Blocked','mi');break;
+      case 'shield': put('ward',.74,ivory,.86);break;
+      case 'heal': put('heal',.58,mint,.75);B.num(f,'+'+e.n,'he');break;
+      case 'spawn': B.pendingSpawn=true;put('rise',.72,colour(f),.81);break;
+    }
+  }
+  function grab(f,lag){
+    if(!f)return;
+    if(!B.still){f.hold=lag;f.pulled=lag+.56}
+    at(lag,f,()=>{if(!f.dead)B.num(f,'Dragged in','cast')});
+  }
+  function action(e,tail){
+    const cast=e.t==='cast',a=B.byUid(cast?e.u:e.a);
+    if(!a)return null;
+    const victims=tail.filter(x=>outcome(x)&&(x.t==='block'||x.how==='ab'));
+    const primary=cast?tail.find(x=>x.t==='cloud'||x.t==='pulled')?.u??victims[0]?.u:e.b;
+    const v=B.byUid(primary);
+    const [col,path,field,castTime]=spells[a.cid]||[amber,'quill',null,.48];
+    const clip=cast?(a.cid==='fafnir'&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
+    const index=Math.max(0,basic.indexOf(clip));
+    const release=(strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
+    let lag=cast?castTime:release+(e.ranged?.212:0);
+    const missed=tail[0]?.t==='miss'||tail[0]?.t==='dodge';
+    if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
+    a.lastAct=B.clock.elapsedTime;
+    if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(a.gateTips&&a.acts?.[clip])lag=cueGate(B,a,v,clip,play,!missed);
+    else{
+      play(a,clip);
+      if(a.jewel)a.jewel.up=.67;
+      if(a.froth)a.froth.up=.46;
+      if(v&&!cast){
+        a.lungeDir=direction(a,v);
+        a.lunge=a.lungeT=release/.4;
+        const dist=a.g.position.distanceTo(v.g.position);
+        const reach=({humbaba:.78,lamassu:.72,mushussu:.88,manticore:.86,ghoul:.62,kusarikku:.68}[a.cid]??.54)*a.size;
+        a.lungeK=e.ranged?-.082:Math.min(.91,Math.max(.062,dist-reach-.113*v.size));
+      }
+    }
+    a.faceT=lag+.08;
+    if(!cast){
+      if(e.ranged&&!missed&&tail.some(x=>x.u===e.b&&outcome(x)))
+        passage(a,v,path||'quill',lag,col,.68);
+      return {a,v,lag,cast,ranged:e.ranged};
+    }
+    // The sculpted cast follows the skeleton. Keep only one visual owner,
+    // retaining the target and the original contact time for the combat log.
+    if(a.combat){
+      a.combat.aim(v);
+      return {a,v,lag,cast};
+    }
+    fx.add('field','charge',body(a),lag+.046,col,.94,a);
+    const self=['gate','seven','blessing'].includes(field)||['apep','bahamut','whitediv','nasnas'].includes(a.cid);
+    const focus=self?a:v||a;
+    if(field)at(Math.max(0,lag-(field==='gate'?.34:.09)),focus,()=>{
+      const r=field==='gate'?1.17:field==='blessing'?.94:field==='seven'?1.42:field==='tempest'?1.33:1.45;
+      fx.add('field',field,body(focus),field==='tempest'?1.64:field==='gate'?1.25:.93,col,r);
+    });
+    const targets=new Map();
+    const sequence=tail.filter(x=>x.t==='bolt');
+    // Chain lightning travels from the previous victim. For area spells
+    // a single wave carries the cast, while each victim gets a local hit.
+    const shots=sequence.length?sequence:
+      (a.cid==='simurgh'?tail.filter(x=>x.t==='heal'):tail.filter(x=>x.t==='cloud'||victims.includes(x)));
+    for(const [j,x] of shots.entries()){
+      const to=B.byUid(x.t==='bolt'?x.b:x.u);
+      const from=x.t==='bolt'?B.byUid(x.a):a;
+      if(!to||!from)continue;
+      const time=lag+Math.min(4,j)*(sequence.length?.126:a.cid==='zahhak'?.107:a.cid==='manticore'?.058:0);
+      targets.set(to,time);
+      const fan=['manticore','zahhak','fafnir','simurgh'].includes(a.cid);
+      if(sequence.length||j===0||(fan&&j<4))passage(from,to,path,time,col,1);
+    }
+    if(a.cid==='huma')for(const ally of B.figs.values()){
+      if(ally.side===a.side&&impact(ally,B))at(lag,ally,()=>fx.add('impact','heal',body(ally),.71,col,.82));
+    }
+    return {a,v,lag,cast,targets};
+  }
+
+  // Match only the outcomes belonging to the current action window. A crit
+  // belongs to the following damage event, never to a later attack on that unit.
+  let current=null,last=null,crit=null;
+  for(let i=0;i<list.length;i++){
+    const e=list[i],f=B.byUid(e.u);
+    if(start(e)){current=null;crit=null;last=null}
+    if(e.t==='cast'||e.t==='atk'){
+      let end=i+1;
+      while(end<list.length&&!start(list[end]))end++;
+      current=action(e,list.slice(i+1,end));continue;
+    }
+    if(e.t==='grab'){
+      const a=B.byUid(e.a),v=B.byUid(e.b);
+      if(a&&v){
+        if(!B.still && a.combat){
+          a.combat.aim(v);play(a,'cast');
+        }else{
+          if(!B.still)play(a,'attack');
+          passage(a,v,'grasp',.27,sea,1);
+        }
+        grab(v,.27);
+      }
+      continue;
+    }
+    if(!f)continue;
+    if(e.t==='pulled'){grab(f,current?.lag||.32);continue}
+    if(e.t==='sky'||e.t==='zap'){
+      if(fx){
+        const start=body(f).setY(5.8);
+        fx.add('passage','bolt',start,.24,sea,1,null,f);
+      }
+      continue;
+    }
+    if(e.t==='crit'){crit=f;continue}
+    if(e.t==='scream'&&!B.still)f.scream=.7;
+    if(!['dmg','block','miss','dodge','die','rise','shield','heal','spawn'].includes(e.t))continue;
+    const follow=(e.t==='die'||e.t==='rise')&&last?.f===f;
+    const linked=current&&e.how!=='poison'&&e.how!=='light'&&(
+      (current.cast&&(e.how==='ab'||!e.how))||(!current.cast&&
+        (e.how==='splash'||f===current.v||e.t==='miss'||(e.t==='heal'&&current.a===f))));
+    const src=linked?current.a:null;
+    // The central leaf of Palace Gate already covers its caster.
+    if(e.t==='shield'&&f===src&&spells[src.cid]?.[2]==='gate')continue;
+    const lag=follow?last.lag:linked?current.targets?.get(f)??current.lag:0;
+    const info={crit:crit===f&&e.t==='dmg',ranged:current?.ranged};
+    if(outcome(e)){last={f,lag};crit=null}
+    at(lag,f,()=>aftermath(src,f,e,info));
+  }
+}

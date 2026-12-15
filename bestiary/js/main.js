@@ -14,7 +14,6 @@ import {COMPONENTS, ITEMS, isComp, itemName, itemArt, itemStats, itemTxt, giveIt
 import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boardOf, placeArmy, wildArmy, wildLoot, pairings, rivalFight, ghostFight, knockOut, rivalsEndRound, carouselOffer, carouselOrder, rivalPick, flip} from './lobby.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-import {rankForm} from './rank-forms.js';
 import {painting} from '../modes/js/portraits.js';
 import {decorateRegionCards} from './region-motion.js';
 const ITEM_ART = a => '../art/items/' + a + '.jpg';
@@ -46,43 +45,40 @@ let S = null, board = null, KEY = 1, battle = null, speed = 1;
 
 // ------------------------------------------------------------------ start
 // A board needs WebGL 2. On a browser without it the trial can still show
-// rank artwork or turnarounds, and offer the existing flat Classic mode.
-function showTrialRenders(id) {
-  const name=byId[id].name, painted=id!=='girtablilu';
+// the actual Blender turnarounds and offer the existing flat Classic mode.
+function showTrialRenders() {
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
   sheet.href = 'css/trial.css';
   document.head.append(sheet);
   const page = document.createElement('main');
   page.className = 'gate-study';
-  page.innerHTML = `<header><p>The Bestiary · ${REALMS[byId[id].realm].name}</p><h1>${name}</h1></header>
-    <section aria-label="Star ranks">${[1,2,3].map(star=>rankForm(id,star).title).map((name,i) =>
+  page.innerHTML = `<header><p>The Bestiary · Mesopotamia</p><h1>Girtablilu</h1></header>
+    <section aria-label="Star ranks">${['First Watch','The Broken Gate','Eater of the Sun'].map((name,i) =>
       `<figure><img width="680" height="680" alt=""><figcaption><span>${'★'.repeat(i+1)}</span>${name}</figcaption></figure>`).join('')}</section>
     <footer><button type="button">View from behind</button>
-      <p role="status">This browser couldn’t start WebGL 2. You’re seeing ${painted?'the three rank paintings':'stills of the three models'}. Open this link in a browser with 3D graphics enabled to fight.</p>
-      <nav><a href="?trial=${id}">Retry 3D</a><a href="modes/agora.html?mode=classic&amp;region=${REALMS[byId[id].realm].region}&amp;flat=1">Play Classic with cards</a></nav>
+      <p role="status">This browser couldn’t start WebGL 2. You’re seeing stills of the three models. Open this link in a browser with 3D graphics enabled to fight.</p>
+      <nav><a href="?trial=girtablilu">Retry 3D</a><a href="modes/agora.html?mode=classic&amp;region=mideast&amp;flat=1">Play Classic with cards</a></nav>
     </footer>`;
   const turn = page.querySelector('button');
   function pose(rear) {
     page.querySelectorAll('img').forEach((image,i) => {
-      image.src = painted ? rankForm(id,i+1).image : `ranks/girtablilu-${i+1}-${rear ? 'rear' : 'court'}.webp`;
-      image.alt = painted ? name+' · '+rankForm(id,i+1).title : `${name}, ${i+1} star${i ? 's' : ''}, ${rear ? 'back' : 'front'} view`;
+      image.src = `ranks/girtablilu-${i+1}-${rear ? 'rear' : 'court'}.webp`;
+      image.alt = `Girtablilu, ${i+1} star${i ? 's' : ''}, ${rear ? 'back' : 'front'} view`;
     });
     turn.textContent = rear ? 'View from the front' : 'View from behind';
     turn.onclick = () => pose(!rear);
   }
   pose(false);
-  if(painted) turn.remove();
   document.body.replaceChildren(page);
 }
 
 function boot() {
-  const id = new URLSearchParams(location.search).get('trial');
-  const trial = !!rankForm(id);
+  const trial = new URLSearchParams(location.search).get('trial') === 'girtablilu';
   try {
     board = new Board($('#gl'), $('#ov'), {deferArena: trial});
   } catch (err) {
-    if (trial && /Error creating WebGL context/.test(err.message)) return showTrialRenders(id);
+    if (trial && /Error creating WebGL context/.test(err.message)) return showTrialRenders();
     throw err;
   }
   const fit = () => { const top = $('#top').offsetHeight, dock = $('#dock').offsetHeight; const c = $('#gl'); document.documentElement.style.setProperty('--dockH', dock + 'px'); document.documentElement.style.setProperty('--topH', top + 'px'); c.style.top = top + 'px'; c.style.height = (innerHeight - top - dock) + 'px'; $('#ov').style.top = top + 'px'; $('#ov').style.height = c.style.height; board.resize(innerWidth, innerHeight - top - dock); };
@@ -107,8 +103,8 @@ function boot() {
   // still open the region picker and new sandbox recruits start at one star.
   if (trial) {
     const line = (cid, r) => [1, 2, 3].map(star => ({cid, star, c: star * 2 - 1, r}));
-    sandbox({side: 'A', A: line(id, HALF), B: line(id==='humbaba'?'girtablilu':'humbaba', HALF - 1)});
-    banner(byId[id].name, 'One to three stars, left to right. Move them or press Fight.');
+    sandbox({side: 'A', A: line('girtablilu', HALF), B: line('humbaba', HALF - 1)});
+    banner('Girtablilu', 'One to three stars, left to right. Move them or press Fight.');
   } else picker();
 }
 
