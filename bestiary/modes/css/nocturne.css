@@ -654,3 +654,75 @@ html[data-nocturne] body:has(#rankStage[open]) :is(#game,.top,#ov3,#modal,#reado
   #rankStage :is(button,select) {min-height:32px;padding:3px 10px}
   #rankStage .rank-hint {font-size:12px}
 }
+
+/* The score, the court and combat can be balanced from the same menu. */
+#box .night-sound {border:1px solid #81755d;margin:10px 0;padding:6px 12px 9px;min-inline-size:0}
+#box .night-sound legend {font:600 15px Cinzel,Georgia,serif;color:#edd6a8;padding:0 7px}
+#box .night-sound label {display:grid;grid-template-columns:minmax(100px,1.25fr) minmax(65px,2fr) 3.6em;align-items:center;gap:6px;min-height:35px;font:14px/1.15 var(--ui);text-align:left;color:#e1e7f6}
+#box .night-sound input {accent-color:#e5bc77;min-width:0;width:100%;margin:0;min-height:31px;cursor:pointer}
+#box .night-sound output {text-align:right;color:#f9d999;font-variant-numeric:tabular-nums}
+#box .night-sound small {color:#c4cee2}
+
+/* Match chronicle */
+html[data-nocturne] #modal:has(.chronicle) {background:#030816b5;padding:clamp(6px,2vmin,22px)}
+html[data-nocturne] #box:has(.chronicle) {
+  width:min(900px,100%);max-width:none;box-sizing:border-box;padding:0;
+  max-height:94dvh;background:#081022;color:#f6eddb;border:1px solid #bc9d64;border-radius:5px;
+  box-shadow:0 16px 65px #01040dde,inset 0 0 0 3px #101625,inset 0 0 0 4px #91764f80;
+  overflow:auto;overscroll-behavior:contain;scrollbar-color:#8c7d65 #091222;scrollbar-width:thin;
+}
+#box .chronicle {padding:5px;font:500 15px/1.36 var(--ui);color:#ece4d8;text-align:left;letter-spacing:0;isolation:isolate}
+#box .chronicle :is(h2,h3,p) {text-align:left;letter-spacing:0;text-transform:none;margin:0}
+#box .chron-head {
+  background:linear-gradient(100deg,#070d1bfc 0%,#071731bc 38%,#10193184 54%,#070d1bf0 95%),url(../../art/arena/nocturne.webp) center 44%/cover;
+  display:grid;grid-template-columns:minmax(0,.89fr) minmax(0,1.11fr);gap:18px;
+  padding:clamp(14px,3vw,28px);border-bottom:1px solid #9f8254;align-items:center;text-shadow:0 2px 6px #040619;
+}
+#box .chron-kicker {font:600 12px/1.3 Cinzel,Georgia,serif;text-transform:uppercase;color:#c7dbf2;letter-spacing:.085em}
+#box .chron-head h2 {font:600 clamp(34px,4.5vw,48px)/1.02 'Cormorant Garamond',Georgia,serif;color:#ffe2a9;margin:4px 0 10px;text-wrap:balance}
+#box .chronicle p {font:500 14px/1.37 var(--ui);color:#cfdbeb;margin-top:4px}
+#box .chronicle .chron-record {color:#dec697;font-size:13px}
+#box .chronicle h3 {font:600 23px/1.2 'Cormorant Garamond',Georgia,serif;color:#fff0d0}
+#box .chron-lead {display:flex;gap:16px;align-items:center}
+#box .chron-lead h3 {margin:2px 0 3px;font-size:26px}
+#box .chron-lead em {color:#e5c896;font:italic 17px/1.15 Georgia,serif}
+#box .chron-face {position:relative;display:block;flex:none;width:42px;aspect-ratio:1;border:1px solid #a3875b;border-radius:50%;overflow:hidden;background:#121c30;box-shadow:0 0 0 2px #030916}
+#box .chron-face img {width:100%;height:100%;object-fit:cover;object-position:var(--x,50%) var(--y,38%)}
+#box .chron-lead .chron-face {width:clamp(78px,10vw,120px);border-radius:50% 50% 9% 9% / 39% 39% 10% 10%;box-shadow:0 0 0 3px #121a2a,0 0 0 4px #b79c6f,0 8px 24px #01030c}
+#box .chronicle small {color:#f8ce77;font:14px/1.2 Georgia,serif;letter-spacing:1px;white-space:nowrap}
+#box .chron-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);background:radial-gradient(ellipse at top left,#172843,#080e1d 75%)}
+#box .chron-columns section {padding:clamp(14px,2vw,24px);min-width:0}
+#box .chron-columns section+section {border-left:1px solid #a88a5e68}
+#box .chron-trail {display:block;width:100%;height:auto;margin:16px 0;background:linear-gradient(#27436d55,transparent)}
+#box .chron-pick {display:grid;grid-template-columns:42px 1fr 42px;gap:6px;margin:12px 0}
+#box .chron-pick .btn {font:24px Georgia,serif;padding:3px;min-height:40px;min-width:0}
+#box .chron-pick select {width:100%;min-width:0;border:1px solid #686e86;background:#0f1b32;color:#fbe4bd;font:600 16px/1.2 var(--ui);padding:5px;text-align:center;cursor:pointer}
+#box .chron-versus {display:flex;justify-content:space-between;gap:8px;font-size:16px;margin:12px 0 6px}
+#box .chron-versus span {color:#a2c7ea}
+#box .chron-open {margin-top:14px;width:100%}
+#box .chron-switch,#box .chron-metrics {display:flex;gap:3px}
+#box .chronicle :is(.chron-switch,.chron-metrics) button {flex:1;min-height:38px;padding:5px 2px;border:1px solid transparent;border-radius:2px;background:transparent;font:600 14px/1.15 var(--ui);color:#adc0db;cursor:pointer}
+#box .chron-switch button[aria-pressed=true] {background:linear-gradient(#24395a,#13223c);border-color:#847458;color:#ffe0ab}
+#box .chron-metrics button[aria-pressed=true] {color:#ffe0ab;border-bottom:2px solid #c8a464}
+#box .chronicle button:focus-visible {outline:2px solid #ffdf94;outline-offset:1px}
+#box .chron-line {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #afc8ee21}
+#box .chron-line b {font-variant-numeric:tabular-nums;color:#f6deaf}
+#box .chron-bar {height:4px;background:#202d45;margin-top:5px}
+#box .chron-bar i {display:block;height:100%;background:linear-gradient(90deg,#5472ae,#afd7ec)}
+#box .chron-columns:has([data-stat=blocked][aria-pressed=true]) .chron-bar i {background:linear-gradient(90deg,#aa7846,#f4d99d)}
+#box .chron-columns:has([data-stat=aid][aria-pressed=true]) .chron-bar i {background:linear-gradient(90deg,#488783,#a3edd4)}
+#box .chronicle .chron-key {font-size:12px;color:#acbbd2;margin-top:10px}
+#box .chron-actions {display:flex;justify-content:center;gap:10px;position:sticky;bottom:-1px;background:#0b1223f7;padding:12px 8px max(12px,env(safe-area-inset-bottom));border-top:1px solid #857150;z-index:2}
+#box .chron-actions .btn {min-width:125px;padding:8px;min-height:40px}
+@media(max-width:680px){
+  #box .chron-columns,#box .chron-head {grid-template-columns:100%}
+  #box .chron-head {gap:15px}
+  #box .chron-head h2 {font-size:34px;margin:3px 0}
+  #box .chron-lead .chron-face {width:68px;margin-left:4px}
+  #box .chron-lead h3 {font-size:22px;margin:0}
+  #box .chronicle p {font-size:13px}
+  #box .chron-kicker {font-size:11px}
+  #box .chron-columns section+section {border-left:none;border-top:1px solid #a88a5e68}
+  #box .chron-trail {margin:8px 0}
+  #box .chron-actions .btn {min-width:0;flex:1}
+}

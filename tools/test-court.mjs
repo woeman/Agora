@@ -359,3 +359,90 @@ import {traitData,traitPreview,effect,crest,forecast} from '../bestiary/modes/js
   assert.equal(traitData(g,k).t,0);
   console.log('PASS Nocturne traits · 30 crests, all tiers, projections, duplicates, dragon weights and maximum tiers');
 }
+
+// Nocturne's summary keeps just the crew and health for older rounds.
+import {chronicle,logBattle,tally} from '../bestiary/modes/js/agora/chronicle.js';
+import {createSoundscape,readMix,defaultMix} from '../bestiary/modes/js/agora/nocturne-sound.js';
+for(const quick of [true,false]){
+  const G=R.newGame({region:'mideast',layers:[],seed:17,quick});
+  let damage=0,fights=0,checked=false;
+  for(let i=0;i<100&&!G.over;i++){
+    R.autoTurn(G);
+    const F=R.startFight(G);
+    if(!F)continue;
+    R.finishFight(G);
+    const cursor=G.R.state(),team=fightRows(F.B);
+    logBattle(G,{duration:F.B.t,team});
+    damage+=team.reduce((a,r)=>a+r.dealt,0);fights++;
+    assert.equal(G.history.at(-1).hp,G.players[0].hp);
+    assert.equal(G.R.state(),cursor);
+    if(team.length){
+      const copy=G.history.at(-1).crew[0].dealt;
+      team[0].dealt=-1;
+      assert.equal(G.history.at(-1).crew[0].dealt,copy);
+    }
+    if(!checked&&fights>2&&R.snapshot(G)){
+      const restored=R.restore(R.snapshot(G));
+      assert.deepEqual(restored.history,G.history);checked=true;
+    }
+  }
+  assert(G.over&&checked);
+  const cursor=G.R.state(),totals=tally(G.history);
+  assert.equal(totals.damage,damage);
+  assert.equal(totals.recorded,fights);
+  assert.equal(totals.losses+totals.victories+totals.draws,fights);
+  for(const [at] of G.history.entries()){
+    for(const metric of ['dealt','blocked','aid']){
+      const html=chronicle(G,{at,scope:'battle',metric});
+      assert.match(html,/Health by battle/);assert(!/NaN|undefined|Infinity/.test(html));
+      assert(html.includes('value="'+at+'" selected'));
+    }
+  }
+  assert.equal(G.R.state(),cursor);
+  delete G.history[0].crew;
+  delete G.history[0].hp;
+  assert.match(chronicle(G,{at:0,scope:'battle'}),/unavailable/);
+  assert.equal(tally(G.history).recorded,fights-1);
+  console.log('PASS Nocturne',quick?'quick':'classic',fights,'battles, place',G.over.place,'damage',damage);
+}
+{
+  const crew=[{cid:'peri',star:1,dealt:12},{cid:'peri',star:2,dealt:7}];
+  const result=tally([{won:true,crew},{won:true,crew},{lost:true},{won:true,crew}]);
+  assert.equal(result.longest,2);assert.equal(result.roster.length,1);
+  assert.equal(result.roster[0].rounds,3);assert.equal(result.roster[0].star,2);
+  assert.equal(result.roster[0].dealt,57);
+}
+{
+  assert.deepEqual(readMix({getItem(){throw Error()}}),defaultMix);
+  assert.deepEqual(readMix({getItem:()=>'{"music":0,"effects":150,"court":"off"}'}),{...defaultMix,music:0});
+  const buffers=[],loops=[],tones=[],gains=[];
+  function node(){
+    return {start(){this.started=true},stop(){this.stopped=true},connect(out){return out},disconnect(){this.disposed=true}};
+  }
+  function param(){
+    return {value:0,setValueAtTime(n){this.value=n},setTargetAtTime(n){this.value=n},
+      cancelScheduledValues(){},linearRampToValueAtTime(n){this.value=n},exponentialRampToValueAtTime(n){assert(n>0)}};
+  }
+  const ctx={state:'running',currentTime:0,destination:{},
+    createGain(){const g={...node(),gain:param()};gains.push(g);return g},
+    createBuffer(c,n){const data=Array.from({length:c},()=>new Float32Array(n));buffers.push(data);return {getChannelData:i=>data[i]}},
+    createBufferSource(){const source=node();loops.push(source);return source},
+    createOscillator(){const source={...node(),frequency:param()};tones.push(source);return source}};
+  const audio=createSoundscape(ctx);
+  for(const [l,r] of buffers){
+    assert.notDeepEqual(l,r);
+    assert(l.every(Number.isFinite));assert(l.some(x=>x>.04));
+  }
+  audio.set('planning',65);assert(gains[0].gain.value>0);
+  const level=gains[1].gain.value;
+  audio.set('combat',65);audio.strike('combat');
+  assert.equal(tones.length,6);assert(gains[1].gain.value<level);
+  audio.set('combat',0);audio.strike('gold');
+  assert.equal(tones.length,6);assert(tones.every(t=>t.stopped));
+  assert.equal(gains[0].gain.value,0);
+  audio.set('planning',65);audio.strike('win');assert.equal(tones.length,24);
+  audio.set('',65);assert.equal(gains[0].gain.value,0);
+  assert.equal(loops.length,2);assert(loops.every(loop=>loop.loop&&loop.started));
+  audio.dispose();audio.dispose();assert(loops.every(loop=>loop.stopped&&loop.disposed));
+  console.log('PASS stereo ambience, independent levels, battle ducking, mute and disposal');
+}

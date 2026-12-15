@@ -450,11 +450,12 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
     if (enabled && !guardians) {
       guardians = makeGuardians(P,lite);
       const maps=nocturneMaps(), water=fx.water.material.uniforms;
-      court = nocturneCourt(lite,windows,maps,water);
+      court = nocturneCourt(lite,windows,maps,water,still);
       dressStone(P,maps,court.clock,water.uNocturne);
       court.root.add(firs(lite,ranges,banks.height,court.clock,maps));
       root.add(guardians,court.root);
     }
+    if(!enabled)court?.respond(null);
     if (guardians) guardians.visible = court.root.visible = enabled;
     P.mountain.color.set(enabled ? 0x9facd0 : 0xffffff);
     fx.water.material.uniforms.uNocturne.value = enabled ? 1 : 0;
@@ -479,6 +480,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   update(0);
   return {root, A, daisMap, tileMap, tileColors: [0xc1cddd, 0x9baec7, 0xc8c4cf, 0xa6a5bb],
     tileRoughness: .70, tileMetalness: .16, update, setPhase, setNocturne,
+    respond(event){if(court?.root.visible)court.respond(event);},
     placeShadows(figures){if(court?.root.visible)court.follow(figures);},
     lighting: (board, t) => fx.lighting(board, t), dispose,
     get phase() { return phase; }};

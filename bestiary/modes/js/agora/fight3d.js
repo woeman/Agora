@@ -4,14 +4,15 @@
 // or with the Cards button (remembered), play3d() returns false and the page uses its flat card floor. ?flat=1 forces cards.
 // The page needs the #arena3d block (see agora.html) and css/fight3d.css.
 // =====================================================================
-import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
+import {readMix,createSoundscape} from './nocturne-sound.js';
+import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
 import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
 import {createCameraChoices, matchCameraPose, courtCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
 import {reducedMotion} from '../../../js/display.js';
 musicBase('../');
-export {playFor, cue, toggleMusic, musicOn};
+export {playFor, cue, musicOn};
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -35,28 +36,73 @@ function setSceneArena(board, region, phase) {
 // ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
 // A short struck partial, a falling pair on a shield, a rising fifth on revival.
 // Build the context on an actual gesture. Browsers with no audio support keep playing.
-let instrument, lastAccent=-Infinity;
+let instrument, lastAccent=-Infinity, courtAudio, phase='', paused=false;
+const mix=readMix(localStorage),playing=new Set();
+const active=()=>!!phase && isNocturne();
+const effects=()=>!musicOn()?0:active()?(document.hidden?0:mix.effects/100):1;
+function balance(){
+  const night=active(),hidden=!!document.hidden;
+  scoreVolume(night?(hidden?0:mix.music/100):1);
+  for(const a of playing)a.volume=a.level*effects();
+  if(courtAudio&&(!night||!musicOn()||!mix.court)){
+    courtAudio.dispose();courtAudio=null;
+  }
+  if(night&&instrument&&musicOn()&&mix.court&&!courtAudio){
+    try{courtAudio=createSoundscape(instrument)}catch{/* optional on older audio devices */}
+  }
+  courtAudio?.set(night?phase:'',musicOn()&&!hidden&&!paused?mix.court:0);
+}
+export function soundPhase(next){
+  const name=isNocturne()?next:'';
+  if(name===phase)return;
+  phase=name;paused=false;balance();
+  if(name==='combat')courtAudio?.strike(name);
+}
+export function soundPause(value){
+  if(!active()||paused===value)return;
+  paused=value;balance();
+}
+export function soundResult(winner){
+  if(!active())return;
+  soundPhase('settled');
+  courtAudio?.strike(winner==='A'?'win':winner==='B'?'loss':'draw');
+}
+export function toggleMusic(){
+  const on=switchSound();
+  if(on)prime();
+  balance();
+  return on;
+}
+export const soundLevels=()=>({...mix});
+export function setSoundLevel(key,value){
+  if(!Object.hasOwn(mix,key)||!Number.isFinite(value))return;
+  mix[key]=Math.max(0,Math.min(100,Math.round(value)));
+  try{localStorage.setItem('nocturne-mix',JSON.stringify(mix))}catch{}
+  balance();
+}
+document.addEventListener?.('visibilitychange',balance);
+window.addEventListener('pagehide',()=>{courtAudio?.dispose();courtAudio=null});
+window.addEventListener('pageshow',balance);
 function prime() {
   if (!musicOn() || !window.AudioContext) return;
   try {
     instrument ||= new AudioContext();
     if(instrument.state==='suspended') instrument.resume().catch(()=>{});
-    window.removeEventListener('pointerdown',prime);
-    window.removeEventListener('keydown',prime);
+    if(!courtAudio&&active()&&mix.court)balance();
   } catch { /* browser policy */ }
 }
 window.addEventListener('pointerdown',prime);
 window.addEventListener('keydown',prime);
 function accent(kind) {
   const ctx=instrument;
-  if (!musicOn() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
+  if (!effects() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
   lastAccent=ctx.currentTime;
   const tones=kind==='rise'?[392,587]:kind==='block'?[440,293]:[660,988];
   tones.forEach((hz,i)=>{
     const source=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime+i*.044;
     source.frequency.value=hz; source.type=kind==='block'?'triangle':'sine';
     gain.gain.setValueAtTime(0,t);
-    gain.gain.linearRampToValueAtTime(.032,t+.007);
+    gain.gain.linearRampToValueAtTime(.032*effects(),t+.007);
     gain.gain.exponentialRampToValueAtTime(.0001,t+.23);
     source.connect(gain).connect(ctx.destination); source.start(t);source.stop(t+.24);
     source.onended=()=>{source.disconnect();gain.disconnect()};
@@ -64,8 +110,11 @@ function accent(kind) {
 }
 const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5) {
-  if (!musicOn()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
-  const a = (SFX[n] = SFX[n] || new Audio('../../audio/sfx/' + n + '.mp3')).cloneNode(); a.volume = vol; a.play().catch(() => {});
+  if (!effects()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
+  const a = (SFX[n] = SFX[n] || new Audio('../../audio/sfx/' + n + '.mp3')).cloneNode(); a.level=vol; a.volume=vol*effects();
+  playing.add(a);
+  a.onended=a.onerror=()=>playing.delete(a);
+  a.play().catch(()=>playing.delete(a));
 }
 export const pick3 = n => n + Math.floor(Math.random() * 3);
 
@@ -485,6 +534,7 @@ export function framePlan(b, whole = false) {
 export function celebrate(uid,star) {
   if (!planReady() || B3.still || B3.battle) return;
   B3.observe?.react?.('upgrade',B3.clock.elapsedTime);
+  if(active())courtAudio?.strike(star===3?'gold':'silver');
   const f=B3.figs.get('my'+uid);
   if (!f) return; // Bench promotions are drawn in the tray.
   if(f.night) B3.promote(f);
@@ -512,6 +562,7 @@ export async function play3d(B, o, done) {
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
+  if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
@@ -520,6 +571,7 @@ export async function play3d(B, o, done) {
   sfx('horn', .45);
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
+    soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
     b.playbackRate=spd();
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
@@ -541,6 +593,10 @@ export async function play3d(B, o, done) {
       b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
       if (!skip && !b.still && w!=='draw') b.observe?.react?.(w==='A'?'win':'loss',b.clock.elapsedTime);
+      if(b.arena?.nocturne){
+        if(!skip && !o.auto)b.arena.respond?.(w);
+        soundResult(w);
+      }
       if (o.banner) o.banner(t, p);
       if (w === 'A') { cue('victory', true); sfx('rally', .5); } else sfx(pick3('thud'), .5);
       if (!o.auto && !skip && !b.still) closeIn(b, B, w);

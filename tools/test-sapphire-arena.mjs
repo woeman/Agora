@@ -214,6 +214,25 @@ assert.equal(hour,night.getObjectByName('Nocturne · chased wind rose').material
   first.placeShadows(squad);
   assert.equal(shadow.count, 0);
 }
+{
+  const part=name=>night.getObjectByName('Nocturne · '+name);
+  const pulse=part('eclipse').material.uniforms.echo;
+  assert.equal(pulse,part('star pool').material.uniforms.echo);
+  assert.equal(pulse,part('chased wind rose').material.uniforms.echo);
+  const birds=part('ravens');
+  b.arena.respond('combat');b.arena.update(.38);
+  const before=birds.geometry.attributes.position.array.slice();
+  assert(birds.visible && before.every(Number.isFinite));
+  b.arena.update(.52);assert.notDeepEqual(birds.geometry.attributes.position.array,before);
+  for(const [i,outcome] of ['A','B','draw'].entries()){
+    b.arena.respond(outcome);b.arena.update(i+1);
+    assert(pulse.value.r>0&&pulse.value.b>0);
+    if(i===0)assert(pulse.value.r>pulse.value.b);
+  }
+  b.arena.update(9);assert.equal(pulse.value.getHex(),0);
+  b.arena.respond(null);
+  console.log('PASS animated raven flight and synchronised gate, pool and stone');
+}
 const afterDressing = pendingImages.length;
 b.arena.update(.25);
 const firstAngle = orbits[0].quaternion.clone();

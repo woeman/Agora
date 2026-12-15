@@ -419,6 +419,25 @@
         "tools/test-sapphire-arena.mjs"
       ],
       "pullRequest": 169
+    },
+    {
+      "branch": "chatgpt/sapphire-nocturne-finale-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Will requested Batch 6 of Sapphire Nocturne and approved merging and publishing it. Add adjustable court ambience and bells, animated ravens and reactive eclipse lighting, and a post-match chronicle with a seeded exhibition. Include the associated regression checks. Preserve the simulation and other environments.",
+      "files": [
+        "bestiary/js/arena-sapphire.js",
+        "bestiary/js/music.js",
+        "bestiary/js/nocturne-court.js",
+        "bestiary/js/nocturne-flight.js",
+        "bestiary/modes/css/nocturne.css",
+        "bestiary/modes/js/agora/chronicle.js",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/nocturne-sound.js",
+        "bestiary/modes/js/agora/view.js",
+        "dropins/slots.json",
+        "tools/test-court.mjs",
+        "tools/test-sapphire-arena.mjs"
+      ]
     }
   ]
 }
