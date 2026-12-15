@@ -83,6 +83,25 @@ for(const id of names) {
     const meshes=[];
     actor.traverse(m=>{if(m.isSkinnedMesh)meshes.push(m)});
     assert(meshes.length>=2);
+    if(id==='kraken'){
+      const skin=actor.getObjectByName('krakenTideSkin'+star);
+      const fins=meshes.find(m=>m.material.name==='kraken silk');
+      const sail=meshes.find(m=>m.material.name==='kraken wood');
+      assert.equal(skin.morphTargetDictionary.Narrow,1);
+      assert.equal(skin.morphTargetDictionary.Breathe,0);
+      const idle=mixer.clipAction(gl.animations.find(c=>c.name==='idle')).reset().play();
+      mixer.setTime(0);life.update('idle',0);
+      const gill=skin.morphTargetInfluences[0],edge=fins.morphTargetInfluences[1];
+      assert(fire[0].material.opacity>.18);
+      mixer.setTime(2.46);life.update('idle',2.46/8);
+      assert(skin.morphTargetInfluences[1]>.88 && fire[0].material.opacity<.02);
+      mixer.setTime(3.66);life.update('idle',3.66/8);
+      assert(fire[0].material.opacity>.18);
+      assert(Math.abs(skin.morphTargetInfluences[0]-gill)>.28);
+      assert(Math.abs(fins.morphTargetInfluences[1]-edge)>.06);
+      if(star===3)assert(sail.geometry.morphAttributes.position[0].array.some(x=>Math.abs(x)>.035));
+      idle.stop();
+    }
     let vertices=0;
     for(const m of meshes) {
       assert(m.material.envMap && m.material.envMapIntensity>0);
