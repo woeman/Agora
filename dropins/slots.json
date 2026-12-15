@@ -441,6 +441,16 @@
       "pullRequest": 170
     },
     {
+      "branch": "chatgpt/nocturne-chronicle-copy-2026-12-15",
+      "requestedBy": "Will",
+      "reason": "Correct the rival win count wording found during live verification of Will’s Sapphire Nocturne Batch 6 and test zero, one and multiple wins.",
+      "files": [
+        "bestiary/modes/js/agora/chronicle.js",
+        "dropins/slots.json",
+        "tools/test-court.mjs"
+      ]
+    },
+    {
       "branch": "chatgpt/kraken-evolution-2026-12-15",
       "requestedBy": "Will",
       "pullRequest": 168,

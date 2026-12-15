@@ -93,7 +93,7 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
       <div><div class="chron-kicker">${sample?'Exhibition · simulated match':attention} · ${G.players.length} keepers</div>
         <h2>${escape(title)}</h2>
         <p>${s.victories} won · ${s.losses} lost${s.draws?' · '+s.draws+' drawn':''} · Best streak ${s.longest}</p>
-        <p>${G.players[0].pvpWins} rival wins · Level ${G.players[0].lvl} · Round ${escape(history.at(-1).r)}</p>
+        <p>${G.players[0].pvpWins} rival ${G.players[0].pvpWins===1?'win':'wins'} · Level ${G.players[0].lvl} · Round ${escape(history.at(-1).r)}</p>
         ${traits.length?'<p>'+traits.map(escape).join(' · ')+'</p>':''}
         ${record?'<p class="chron-record">'+escape(record)+'</p>':''}
       </div>

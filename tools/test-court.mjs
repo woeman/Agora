@@ -402,6 +402,10 @@ for(const quick of [true,false]){
   assert.equal(totals.damage,damage);
   assert.equal(totals.recorded,fights);
   assert.equal(totals.losses+totals.victories+totals.draws,fights);
+  for (const [pvpWins,expected] of [[0,'0 rival wins'],[1,'1 rival win'],[2,'2 rival wins']]) {
+    const players=[{...G.players[0],pvpWins},...G.players.slice(1)];
+    assert.ok(chronicle({...G,players}).includes(expected+' · Level'));
+  }
   for(const [at] of G.history.entries()){
     for(const metric of ['dealt','blocked','aid']){
       const html=chronicle(G,{at,scope:'battle',metric});
