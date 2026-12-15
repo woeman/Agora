@@ -4,7 +4,7 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
-import {finishRank,rankCast} from './rank-finish.js';
+import {finishRank,rankCast,rankPerformance} from './rank-finish.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {createRankPodium} from './rank-podium.js';
@@ -208,7 +208,7 @@ function walkClip(f) {
   if (!f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
   const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
-  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
+  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : f.cid==='humbaba' && f.performance ? 1.46 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
   if (mv === !!f.walking) return;
   f.walking = mv;
   const a = f.acts.walk, b = f.acts.idle;
@@ -467,10 +467,10 @@ export class Board {
     }
     this.battle = battle || null;
     const keep = new Set(list.map(u => u.key));
-    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
+    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); f.performance?.dispose(); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); f.performance?.dispose(); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
       if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
@@ -539,7 +539,8 @@ export class Board {
         else if (!fallback) finishRank(sc, rankForm(id,f.star));
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const ranked = !fallback && rankForm(id,f.star)?.finish;
-        const rankSize = ranked ? [1,1,1.068,1.16][f.star] || 1 : 1;
+        const scales = id==='pazuzu' ? [1,.97,1.10,1.28] : id==='peri' ? [1,1,1.068,1.21] : [1,1,1.068,1.16];
+        const rankSize = ranked ? scales[f.star] || 1 : 1;
         const k = 1.15 * rankSize * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); if (!ranked || id!=='pazuzu') deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
@@ -556,10 +557,13 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    f.performance?.dispose(); f.performance=null;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
+      const form=rankForm(f.cid,f.star);
+      if(!this.still && form && f.modelKey===form.key) f.performance=rankPerformance(s,form,graphics().lite);
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
@@ -872,7 +876,10 @@ export class Board {
         f.restIn = (f.restIn ?? (2.4 + f.bob % 5)) - dt;
         if (f.restIn <= 0) {
           f.restIn = 8 + Math.random() * 7;
-          if (f.acts.watch) playClip(f, 'watch');
+          if (f.cid==='humbaba' && f.performance && f.acts.taunt && !f.lastRoar) {
+            f.lastRoar=true;
+            playClip(f,'taunt');
+          } else if (f.acts.watch) {f.lastRoar=false; playClip(f, 'watch');}
           else if (f.acts.salute) playClip(f, 'salute');
         }
       }
@@ -894,6 +901,11 @@ export class Board {
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if(f.performance && f.acts){
+        const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
+        const clip=take.getClip();
+        f.performance.update(clip.name,take.time/clip.duration);
+      }
       if (f.gateStrike && !this.still) gateFrame(f);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
