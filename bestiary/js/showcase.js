@@ -1,3 +1,4 @@
+import {wingLife} from './bright-wings.js';
 import {combatLayer} from './combat-layer.js';
 import {finishRank,rankPerformance} from './nocturne-finish.js';
 import * as T from 'three';
@@ -61,7 +62,7 @@ export function showcase(cv,progress) {
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
-  function reset(){yaw=0;tilt=.19;zoom=1;dirty=true}
+  function reset(){yaw=profile?.id==='peri'?.156:0;tilt=profile?.id==='peri'?.105:.19;zoom=1;dirty=true}
   function resize(){
     const {width,height}=cv.parentElement.getBoundingClientRect();
     if(!width||!height)return;
@@ -93,11 +94,18 @@ export function showcase(cv,progress) {
       if(now-lastProgress>65){tell();lastProgress=now}
     }
     const clip=action.getClip(),attack=clip.name.startsWith('attack'),cast=clip.name==='cast';
-    life?.update(clip.name,action.time/clip.duration);
+    const peri=profile?.id==='peri';
+    life?.update(clip.name,action.time/(peri&&cast?1.2:clip.duration));
     layer?.update(playing?dt*rate:0,clip.name,action.time);
     const tide=profile?.id==='kraken';
-    const range=profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
-    const y=profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    let range=profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
+    let y=profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    if(peri){
+      // Display lifts her far above the plinth. Keep both wing tips in view.
+      const display=clip.name==='display';
+      range=display?4.61:cast?3.28:attack?3.55:clip.name==='walk'?3.32:3.12;
+      y=display?.92:.68;
+    }
     const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
     camera.position.set(0,y+Math.sin(tilt)*dist,Math.cos(tilt)*dist);
@@ -144,24 +152,30 @@ export function showcase(cv,progress) {
     clear();profile=ranked;
     if(!keepCamera){
       reset();
-      if(ranked){yaw=id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && id!=='peri'){yaw=id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
     rim.color.setHex(ranked?0xb1d4ff:0x99dfff);
     fill.intensity=ranked?.89:1.08;
     fill.color.setHex(ranked?0xe6e2ec:0xffe8ce);
+    // Hold the last pose just long enough to see the loose scales settle.
+    if(ranked?.id==='peri'){
+      const cast=takes.find(c=>c.name==='cast');
+      if(cast)cast.duration=wingLife;
+    }
     clips=takes;
     model=new T.Group();model.add(rig);
     model.traverse(o=>{
       if(!o.isMesh)return;
-      o.castShadow=o.receiveShadow=true;
+      o.castShadow=!(ranked?.id==='peri' && o.material?.transparent);
+      o.receiveShadow=true;
       for(const m of [].concat(o.material)) {
         // A painted metal texture needs a diffuse term without an HDR environment.
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||id!=='pazuzu')deepEyes(id,model);
+    if(!ranked||(id!=='pazuzu' && id!=='peri'))deepEyes(id,model);
     flameIt(id,model);
     if(ranked){
       life=rankPerformance(model,ranked,quality.lite);

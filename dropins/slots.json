@@ -482,6 +482,28 @@
         "dropins/slots.json",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/peri-evolution-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 167,
+      "reason": "Will approved Peri’s three Gothic ranks and revised Bright Wings. Share her models and silver wingbeat across the Gallery, Classic and Sapphire Nocturne. Preserve damage, turn order and saves.",
+      "files": [
+        "bestiary/js/bestiary-batch-four.js",
+        "bestiary/js/board.js",
+        "bestiary/js/bright-wings.js",
+        "bestiary/js/combat-layer.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/ranks/nocturne/peri-1.glb",
+        "bestiary/ranks/nocturne/peri-2.glb",
+        "bestiary/ranks/nocturne/peri-3.glb",
+        "dropins/slots.json",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
