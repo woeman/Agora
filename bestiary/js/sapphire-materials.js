@@ -130,16 +130,18 @@ export function sapphireMaterials({lite = false} = {}) {
   const release = source => {
     if (source && !released.has(source)) { released.add(source); source.dispose(); }
   };
-  function loadPaint(url, targets) {
+  function loadPaint(url, targets, ready=null, limit=256) {
     const source = new T.TextureLoader().load(url, loaded => {
       pending.delete(loaded);
       if (disposed) { release(loaded); return; }
       let image = loaded.image;
-      if (lite && image.width > 256) {
-        const [small, ctx] = canvas(256);
-        ctx.drawImage(image, 0, 0, 256, 256); image = small;
+      if (lite && image.width > limit) {
+        const [small, ctx] = canvas(limit);
+        small.height = Math.max(1,Math.round(image.height*limit/image.width));
+        ctx.drawImage(image, 0, 0, limit, small.height); image = small;
       }
       for (const target of targets) { target.image = image; target.needsUpdate = true; }
+      if(ready)ready.value=1;
       // The frozen preview observes the tile version. A late decorative map
       // must repaint once too, without resuming water, fire or the camera.
       if (!targets.includes(tileMap)) tileMap.needsUpdate = true;
@@ -151,6 +153,24 @@ export function sapphireMaterials({lite = false} = {}) {
   loadPaint(new URL('../art/arena/court-ivory.webp', import.meta.url).href, [paleMap]);
   loadPaint(new URL('../art/arena/court-lapis.webp', import.meta.url).href, [lapisMap]);
   loadPaint(new URL('../art/arena/court-silver.webp', import.meta.url).href, [metalMap]);
-  return {materials, tileMap, daisMap, textures: [stoneMap, paleMap, tileMap, daisMap, moonMap, lapisMap, metalMap],
+  // Only the optional Gothic court requests the additional landscape art.
+  // Each texture has an independent source so a late load cannot change
+  // the original Sapphire maps or overwrite a different environment.
+  const textures=[stoneMap,paleMap,tileMap,daisMap,moonMap,lapisMap,metalMap];
+  let night;
+  function nocturneMaps(){
+    if(night)return night;
+    const slate=texture(paleMap.image),peaks=new T.Texture(),vine=new T.Texture(),fir=new T.Texture();
+    peaks.colorSpace=vine.colorSpace=fir.colorSpace=T.SRGBColorSpace;
+    slate.wrapS=slate.wrapT=T.MirroredRepeatWrapping;
+    textures.push(slate,peaks,vine,fir);
+    night={slate,peaks,vine,fir,firReady:{value:0},skyReady:{value:0},vineReady:{value:0}};
+    loadPaint(new URL('../art/arena/nocturne-slate.webp', import.meta.url).href,[slate],null,512);
+    loadPaint(new URL('../art/arena/nocturne-peaks.webp', import.meta.url).href,[peaks],night.skyReady,1024);
+    loadPaint(new URL('../art/arena/nocturne-wisteria.webp', import.meta.url).href,[vine],night.vineReady,384);
+    loadPaint(new URL('../art/arena/nocturne-fir.webp', import.meta.url).href,[fir],night.firReady,224);
+    return night;
+  }
+  return {materials, tileMap, daisMap, textures, nocturneMaps,
     stopLoading() { disposed = true; pending.forEach(release); pending.clear(); }};
 }

@@ -1,6 +1,9 @@
 // A real, layered moonlit court. Its geometry never enters the playable grid.
 // The region still owns the rules and creature pool; this module owns scenery.
 import * as T from 'three';
+import {nocturneCourt} from './nocturne-court.js';
+import {dressStone,firs} from './nocturne-vale.js';
+import {makeGuardians} from './nocturne-guardians.js';
 import {sapphireMaterials} from './sapphire-materials.js';
 import {createSapphireEffects} from './arena-sapphire-fx.js';
 import {sapphireWaterLayout, buildSapphireLandscape} from './sapphire-landscape.js';
@@ -101,7 +104,7 @@ function arch(width, spring, peak, thickness, depth) {
 export function buildSapphireArena({lite = false, still = false, base = ''} = {}) {
   const root = new T.Group(); root.name = 'sapphire-night-arena';
   root.userData.theme = 'sapphire-night'; root.userData.phase = 'planning';
-  const {materials: P, tileMap, daisMap, textures, stopLoading} = sapphireMaterials({lite, base});
+  const {materials: P, tileMap, daisMap, textures, stopLoading, nocturneMaps} = sapphireMaterials({lite, base});
   const A = {
     sky: [0x101735, 0x6a7099], fog: [0x354565, 22, 78],
     sun: [0xd2ddff, 2.35, ...MOON], hemi: [0xbdc9ef, 0x373152, 1.48],
@@ -335,6 +338,11 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
 
   // The citadel grows out of its ridge. Narrow terraces follow the crest;
   // exposed arches and piers meet real terrain instead of a floating slab.
+  const windows = [];
+  function lancet(x,y,z,w,h,d) {
+    windows.push([x,y,z+d*.5+.012,w,h]);
+    box('recess',x,y,z,w,h,d);
+  }
   const citadelArch = arch(1.62, .02, 1.10, .17, .49);
   for (let i = 0; i < 8; i++) {
     const x = 2.9 + i * 1.55, z = -28.5 + Math.sin(i * .52) * .75;
@@ -354,7 +362,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
       disk('citadelShade', x, terrace + h + .23, z - .22, radius * 1.17, .14);
       put('cone', 'lapis', x, terrace + h + .83, z - .22, radius * 1.22, 1.1, radius * 1.22);
       put('gem', 'silver', x, terrace + h + 1.45, z - .22, .04, .19, .04);
-      for (let j = 0; j < 2; j++) box('recess', x, terrace + .70 + j * .70,
+      for (let j = 0; j < 2; j++) lancet(x, terrace + .70 + j * .70,
         z + radius - .215, .09, .34, .019);
     }
   }
@@ -369,12 +377,12 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
     disk('citadelShade', x, keepBase + h, keepZ + .1, .42, .18);
     put('cone', 'lapis', x, keepBase + h + .85, keepZ + .1, .44, 1.55, .44);
     put('gem', 'silver', x, keepBase + h + 1.72, keepZ + .1, .05, .24, .05);
-    for (let j = 0; j < 4; j++) box('recess', x, keepBase + .8 + j * .88,
+    for (let j = 0; j < 4; j++) lancet(x, keepBase + .8 + j * .88,
       keepZ + .443, .12, .42, .018);
   }
   for (let i = 0; i < 5; i++) {
     const x = keepX - .94 + i * .47;
-    box('recess', x, keepBase + 2.40, keepZ + .957, .19, 1.06, .023);
+    lancet(x, keepBase + 2.40, keepZ + .957, .19, 1.06, .023);
     box('citadel', x - .15, keepBase + 2.39, keepZ + .99, .055, 1.27, .10);
     put('cone', 'citadel', x, keepBase + 4.25 + (i === 2 ? .55 : 0), keepZ,
       .20, i === 2 ? 1.4 : .38, .20);
@@ -388,7 +396,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   }
 
   const waterLayout = sapphireWaterLayout({lite});
-  buildSapphireLandscape({root, materials: P, geometry, put, arch, layout: waterLayout, lite});
+  const banks=buildSapphireLandscape({root, materials: P, geometry, put, arch, layout: waterLayout, lite});
   buildSapphireOrnaments({root, materials: P, geometry, put, arch, ranges,
     layout: waterLayout, lite});
 
@@ -432,9 +440,24 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
       mesh.instanceMatrix.needsUpdate = true;
     }
     fx.update(time);
+    if (court?.root.visible) court.tick(time);
   }
   function setPhase(value) {
     phase = value; root.userData.phase = value; fx.setPhase(value);
+  }
+  let guardians, court;
+  function setNocturne(enabled) {
+    if (enabled && !guardians) {
+      guardians = makeGuardians(P,lite);
+      const maps=nocturneMaps(), water=fx.water.material.uniforms;
+      court = nocturneCourt(lite,windows,maps,water);
+      dressStone(P,maps,court.clock,water.uNocturne);
+      court.root.add(firs(lite,ranges,banks.height,court.clock,maps));
+      root.add(guardians,court.root);
+    }
+    if (guardians) guardians.visible = court.root.visible = enabled;
+    P.mountain.color.set(enabled ? 0x9facd0 : 0xffffff);
+    fx.water.material.uniforms.uNocturne.value = enabled ? 1 : 0;
   }
   let disposed = false;
   function dispose() {
@@ -443,6 +466,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
     fx.dispose?.();
     const gs = new Set(Object.values(geometry)), ms = new Set(Object.values(P)), ts = new Set(textures);
     root.traverse(o => {
+      if (o.isInstancedMesh) o.dispose();
       if (o.geometry) gs.add(o.geometry);
       for (const m of [].concat(o.material || [])) {
         ms.add(m);
@@ -454,7 +478,8 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   }
   update(0);
   return {root, A, daisMap, tileMap, tileColors: [0xc1cddd, 0x9baec7, 0xc8c4cf, 0xa6a5bb],
-    tileRoughness: .70, tileMetalness: .16, update, setPhase,
+    tileRoughness: .70, tileMetalness: .16, update, setPhase, setNocturne,
+    placeShadows(figures){if(court?.root.visible)court.follow(figures);},
     lighting: (board, t) => fx.lighting(board, t), dispose,
     get phase() { return phase; }};
 }

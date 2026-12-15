@@ -1,3 +1,4 @@
+import {nightForm} from './nocturne-ranks.js';
 // One entry per distinct model and painting. A champion without an entry
 // continues to use the ordinary drop-in GLB and its original portrait.
 const forms = new Map([
@@ -7,48 +8,22 @@ const forms = new Map([
     ['Eater of the Sun',  50, 25]
   ]]
 ]);
-// Each champion can ship independently. The profile only activates once
-// the corresponding three models and their paintings are registered.
-const finishes = {
-  humbaba: {
-    motif:'cedar', colour:0x68ffae, light:4.4
-  },
-  pazuzu: {
-    motif:'gale', colour:0xcc7dff, light:4.1
-  },
-  lamassu: {
-    motif:'gate', colour:0xffd17b, light:3.5
-  },
-  karkadann: {
-    motif:'dust', colour:0xffac48, light:3.4
-  },
-  peri: {
-    motif:'petals', colour:0xffb2d7, light:3.1
-  },
-  kraken: {
-    ranks:[["The Deep",56,54],["The Sunken Fleet",54,54],["The Abyssal King",55,54]],
-    galleryScale:[.79,.9,1], boardScale:[.87,1.055,1.21],
-    motif:'tide', colour:0x4ae8ff, light:4.6
-  }
-};
-for(const [id,finish] of Object.entries(finishes)) {
-  if(finish.ranks) forms.set(id,finish.ranks);
-}
 for(const [id, ranks] of forms) {
   forms.set(id,ranks.map(([title,x,y],i)=>({
     title,x,y,star:i+1,
-    finish:finishes[id],
-    key:(i || finishes[id]) ? 'ranks/'+id+'-'+(i+1) : id,
+    key:i ? 'ranks/'+id+'-'+(i+1) : id,
     image:new URL('../ranks/'+id+'-'+(i+1)+'-painting.webp',import.meta.url).href
   })));
 }
+// The Gallery and the classic boards share the Nocturne assets for these ranks.
+for(const id of ['kraken'])forms.set(id,[1,2,3].map(n=>nightForm(id,n)));
 export function rankForm(id,star=1){return forms.get(id)?.[star-1]}
 export function modelFile(key){return (key.startsWith('ranks/') ? key : 'models/'+key)+'.glb'}
 
 // Preview only the result of buying this copy. The shop still sells one
 // one-star creature. Two existing pairs can produce a double promotion.
-export function promotionStar(owned,id) {
-  if(!forms.has(id))return 1;
+export function promotionStar(owned,id,all=false) {
+  if(!all&&!forms.has(id))return 1;
   const pair=n=>owned.filter(u=>u.cid===id && u.star===n).length>=2;
   return !pair(1) ? 1 : pair(2) ? 3 : 2;
 }

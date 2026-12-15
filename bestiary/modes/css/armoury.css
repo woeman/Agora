@@ -1,0 +1,310 @@
+/* Paintings are packed in five sheets. The two classes of art use different
+   row counts, but all cells are square, including the large inspection tile. */
+.relic-art {
+  display:inline-block;vertical-align:middle;flex:none;width:100%;aspect-ratio:1;
+  background:#04060b center / 100% 100% no-repeat;
+  border-radius:5%;box-shadow:inset 0 0 0 1px #dac6a05c,inset 0 0 5px #0007;
+  pointer-events:none;
+}
+.relic-art[data-sheet]{background-size:400% 300%}
+.relic-art[data-sheet="0"]{background-image:url(../../art/armoury/treasures-1.webp)}
+.relic-art[data-sheet="1"]{background-image:url(../../art/armoury/treasures-2.webp)}
+.relic-art[data-sheet="2"]{background-image:url(../../art/armoury/treasures-3.webp)}
+.relic-art[data-sheet="3"]{background-image:url(../../art/armoury/arcana-1.webp);background-size:400% 400%}
+.relic-art[data-sheet="4"]{background-image:url(../../art/armoury/arcana-2.webp);background-size:400% 400%}
+.relic-art[data-part=sword]{background-image:url(../../../art/items/longsword.jpg)}
+.relic-art[data-part=bow]{background-image:url(../../../art/items/recurve-bow.jpg)}
+.relic-art[data-part=rod]{background-image:url(../../../art/items/spell-rod.jpg)}
+.relic-art[data-part=tear]{background-image:url(../../../art/items/mana-tear.jpg)}
+.relic-art[data-part=mail]{background-image:url(../../../art/items/iron-mail.jpg)}
+.relic-art[data-part=cloak]{background-image:url(../../../art/items/warding-cloak.jpg)}
+.relic-art[data-part=girdle]{background-image:url(../../../art/items/titans-girdle.jpg)}
+.relic-art[data-part=glove]{background-image:url(../../../art/items/duelist-glove.jpg)}
+.item-line>.relic-art{width:43px}
+.its>.relic-art{width:13px}
+.tray .it>.relic-art{height:100%;width:100%}
+.arm-toggle,.quick-items{display:flex;align-items:center;gap:4px}
+.arm-toggle {
+  border:1px solid #ad986d;color:#ffedbf;cursor:pointer;padding:3px 7px;
+  background:linear-gradient(#1e3359,#0c1937);font:600 13px/1 Georgia,serif;
+}
+.arm-toggle>.relic-art{width:25px}
+.arm-toggle b {font:600 11px var(--ui);color:#a8deff}
+.arm-toggle:hover,.arm-toggle:focus-visible{border-color:#ffe4a6;filter:brightness(1.16)}
+html[data-nocturne] body.court:has(#arena3d.planning) #game #tray:has(.arm-toggle){
+  display:block;overflow:visible;padding:0;z-index:3;container-type:inline-size;
+  background:none;box-shadow:none;border:0;
+  .arm-toggle{width:100%;height:100%;justify-content:center;flex-direction:column;gap:1px;
+    padding:1px;font-size:clamp(9px,16cqw,16px);box-shadow:inset 0 0 0 2px #0a142bf5}
+  .arm-toggle>.relic-art{display:none}
+  .arm-toggle b{font:600 clamp(9px,1.19dvh,13px)/1 var(--ui)}
+  .quick-items {
+    position:absolute;display:none;left:100%;top:50%;transform:translateY(-50%);
+    max-width:58vw;padding:6px;background:#050e22fa;overflow:auto;border:1px solid #a89673;
+  }
+  .quick-items .it {width:40px;height:40px}
+  @media (hover:hover) {
+    &:hover .quick-items,&:focus-within .quick-items{display:flex}
+  }
+  @media (aspect-ratio<1) {
+    .arm-toggle{flex-direction:row;gap:6px;font-size:clamp(12px,3.6vw,16px)}
+    .arm-toggle>.relic-art{display:block;width:min(6vw,30px)}
+    .quick-items{top:100%;left:0;transform:none}
+  }
+}
+/* The Armoury keeps the search, inventory and comparison visible while the
+   catalogue scrolls. On smaller screens a tap switches panes in place. */
+#modal:has(.armoury,.trait-book){padding:clamp(5px,1.6vmin,18px);background:rgba(2,5,16,.68)}
+#box:has(.armoury,.trait-book){
+  --edge:#bda78273;--muted:#aec2df;--paper:#fff1ce;--blue:#9cdeff;
+  display:block;width:min(1150px,100%);height:min(870px,96dvh);max-height:96dvh;
+  border:1px solid #c9b385;border-radius:5px;padding:5px;min-width:0;overflow:hidden;
+  color:var(--paper);text-align:left;isolation:isolate;
+  background:radial-gradient(ellipse at 50% -30%,#203962aa,transparent 65%),
+    linear-gradient(135deg,#050d1ef5,#0c1327ef 60%,#060b1cf7),url(../../art/arena/nocturne.webp) center/cover;
+  box-shadow:inset 0 0 0 3px #030713,inset 0 0 0 4px #b09d795c,0 16px 72px #000a;
+}
+#box:has(.armoury,.trait-book)::before,#box:has(.armoury,.trait-book)::after{display:none}
+#box .armoury {
+  font:14px/1.35 var(--ui);display:grid;height:100%;min-height:0;
+  grid-template-rows:auto auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);
+  padding:0 clamp(8px,1.4vw,19px) 12px;
+  & *{box-sizing:border-box}
+  & :is(button,input,select) {margin:0;min-width:0;cursor:pointer;font:inherit;color:inherit}
+  & button {padding:0;border:none;background:none;text-shadow:0 1px 3px #000a}
+  & :is(button,select,input):focus-visible{outline:2px solid #9ad8ff;outline-offset:-2px}
+  & :is(input,select,.arm-back) {
+    padding:7px 10px;border:1px solid #a39a8663;background:#070f20;color:#efebdc;
+    min-height:39px;border-radius:3px;color-scheme:dark;font-size:13px;
+  }
+  & input{cursor:text}
+  & input::placeholder{color:#bacedf}
+  & :is(h2,h3,h4,p){text-align:inherit;margin:0;padding:0;color:inherit}
+  & p{font:14px/1.43 var(--ui);color:#d3e1ee}
+  .arm-header {
+    display:flex;gap:13px;align-items:center;min-height:65px;padding:5px 0;border-bottom:1px solid var(--edge);
+  }
+  .arm-header .relic-art{width:51px;box-shadow:none;background-color:transparent;border-radius:50%;mask-image:radial-gradient(#000 56%,transparent 72%)}
+  .arm-header h2{font:600 clamp(21px,2.3vw,30px)/1 Cinzel,Georgia,serif;letter-spacing:.08em}
+  .arm-header::after{content:"";flex:1;order:1;height:1px;background:linear-gradient(90deg,#b9a37694,transparent)}
+  .arm-back{order:2;min-width:78px;color:#ffe7ae;border-color:#b89c69b8;font:600 15px Georgia,serif;background:linear-gradient(#213755,#0b172c)}
+  .arm-provisions{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:12px;padding:9px 0;border-bottom:1px solid var(--edge)}
+  .arm-provisions select{max-width:51%;min-width:196px;color:#daeaff}
+  .arm-bag{display:flex;gap:5px;align-items:center;overflow:auto;min-width:0;scrollbar-width:thin}
+  .arm-bag b,.arm-label{
+    font:600 12px Cinzel,Georgia,serif;color:#e6d0a7;letter-spacing:.08em;text-transform:uppercase;
+  }
+  .arm-bag b{margin-right:7px}
+  .arm-bag b small{display:block;white-space:nowrap;letter-spacing:0;text-transform:none;color:var(--muted);font:11px var(--ui)}
+  .component-title{margin-top:10px;font:500 12px var(--ui);color:#b8c8df}
+  .arm-bag button{flex:none;width:37px}
+  .arm-split{display:grid;grid-template-columns:minmax(0,1.88fr) minmax(300px,1fr);gap:20px;min-height:0}
+  .arm-library{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);min-height:0;padding-top:12px}
+  .arm-filters{display:grid;grid-template-columns:1fr max-content;gap:8px}
+  .arm-filters select{min-width:125px}
+  .component-rail {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:7px 0 4px}
+  .component-rail button,.relic-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .component-rail .relic-art{width:min(77%,52px);border-radius:50%;border:1px solid var(--edge)}
+  .component-rail b{color:#dad4c3;font:500 12px/1.14 Georgia,serif;text-align:center}
+  .component-rail em {
+    position:absolute;left:60%;top:0;line-height:1;min-width:17px;padding:3px;
+    color:#0a172c;background:#ddc08b;border-radius:10px;font:bold 10px/1 var(--ui);text-shadow:none;
+  }
+  .arm-count{display:flex;align-items:center;justify-content:space-between;padding:3px 0;
+    color:#b4cde9;font:600 12px/1.3 var(--ui);border-bottom:1px solid var(--edge)}
+  .arm-count button{min-height:32px;padding-inline:6px;color:#f1d59e}
+  .relic-grid,.arm-details{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a28a62 #050c18}
+  .relic-grid{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));align-content:start;gap:11px 5px;padding:10px 4px 10px 0}
+  .relic-tile{padding:5px 3px 6px;border:1px solid transparent;border-radius:4px}
+  .relic-tile .relic-art{width:min(100%,88px);transition:filter .16s,box-shadow .16s}
+  .relic-tile b{font:600 13px/1.17 Georgia,serif;color:#f5ebd9;text-wrap:balance}
+  .relic-tile small{color:#acd3f1;font:500 11px/1.12 var(--ui)}
+  .relic-tile[data-ready=true] small{color:#9aebc1}
+  .relic-tile[data-ready=true]::after{
+    content:"";width:8px;height:8px;transform:rotate(45deg);background:#93f6cc;
+    position:absolute;top:9px;right:10px;border:1px solid #102915;box-shadow:0 0 5px #000;
+  }
+  .relic-tile[aria-pressed=true]{background:linear-gradient(#283c5d,#10192a);border-color:#e5c48a}
+  .component-rail button[aria-pressed=true] .relic-art{box-shadow:0 0 0 2px #f5d998,0 0 10px #edc6786b}
+  & button:hover .relic-art {filter:brightness(1.22);box-shadow:0 0 0 1px #ffdd9c}
+  .arm-empty{grid-column:1/-1;padding:30px 10px;color:var(--muted)}
+  .arm-details {
+    display:flex;flex-direction:column;gap:13px;min-height:0;padding:15px 12px 7px 20px;
+    border-left:1px solid var(--edge);text-align:center;
+    background:linear-gradient(0deg,#10264644,transparent 55%);
+  }
+  .arm-details:empty{visibility:hidden}
+  .arm-details>*{flex:none}
+  .relic-focus>.relic-art{width:min(71%,26dvh,216px);border-radius:18% 18% 7% 7%;border:1px solid #c7b08b;outline:1px solid #98845189;outline-offset:4px;margin:6px 0 16px;box-shadow:0 6px 27px #000b}
+  .arm-label{color:#b1ccec;font-size:11px;letter-spacing:.14em}
+  .relic-focus h3{font:600 clamp(19px,1.9vw,25px)/1.18 Cinzel,Georgia,serif;margin:4px 0 7px;text-wrap:balance}
+  .forge-pair{display:grid;grid-template-columns:1fr 14px 1fr;align-items:center;gap:4px;padding:12px 0;border-block:1px solid var(--edge)}
+  .forge-pair button{display:flex;align-items:center;gap:7px;justify-content:center;text-align:left;font:600 14px/1.14 Georgia,serif}
+  .forge-pair .relic-art{width:36px}
+  .forge-pair small{display:block;color:var(--muted);font:11px/1.25 var(--ui);margin-top:3px}
+  .arm-match{display:flex;gap:13px;text-align:left;align-items:center}
+  .arm-match .effigy{width:57px;flex:none}
+  .arm-match b{font:600 16px Georgia,serif}
+  .arm-match i{font:11px var(--ui);color:#f4cd83;letter-spacing:1px}
+  .arm-match p{margin-top:3px;font-size:13px}
+  .gear-delta{font:13px/1.32 var(--ui);margin:0;font-variant-numeric:tabular-nums}
+  .gear-delta div{display:flex;justify-content:space-between;gap:5px;padding:5px 1px;border-bottom:1px solid #acc5ff21}
+  .gear-delta dt{color:var(--muted)}
+  .gear-delta dd{color:#b1bbda;margin:0}
+  .gear-delta s{text-decoration:none}
+  .gear-delta b{color:#9aebc1}
+  .forge-foot{margin-top:auto}
+  .forge-foot p{font-size:13px;color:#f2d89d}
+  .forge-action{
+    margin-top:8px;padding:9px;width:100%;min-height:46px;border:1px solid #e4c591;border-radius:3px;
+    font:600 16px/1.15 Georgia,serif;background:linear-gradient(#294e7d,#152b53 55%,#0d1a33);
+    color:#fff1c6;box-shadow:inset 0 0 0 2px #0c1732,inset 0 0 0 3px #c4bf9459;
+  }
+  .forge-action:hover,.arm-back:hover{filter:brightness(1.28)}
+}
+#modal:has(.armoury,.trait-book){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+@media (max-width:950px) {
+  #box .armoury {
+    .arm-split{gap:12px}
+    .component-rail b{display:none}
+    .arm-details{padding-inline:12px 5px}
+    .relic-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+}
+@media (max-width:760px){
+  #box .armoury {
+    .arm-split{display:block}
+    .arm-library,.arm-details{height:100%}
+    .arm-details{display:none}
+    &.reading-item .arm-library{display:none}
+    &.reading-item .arm-details{display:flex;border-left:0;padding:11px 6px;gap:10px}
+    .arm-header{min-height:48px;gap:7px}
+    .arm-header .relic-art{width:38px}
+    .arm-provisions{padding:6px 0;gap:6px}
+    .arm-bag{flex:1}
+    .arm-bag button{width:36px}
+    .arm-bag b{margin-right:0;font-size:10px;letter-spacing:.01em}
+    .arm-bag b small{white-space:normal;font-size:10px;min-width:34px}
+    .component-title{font-size:11px;margin-top:6px}
+    .arm-provisions select{min-width:0;max-width:55%;padding:4px;font-size:12px}
+    .arm-filters input{font-size:16px;padding-inline:8px}
+    .arm-filters input::placeholder{font-size:12px}
+    .arm-filters select{min-width:0;padding-inline:6px}
+    .component-rail{margin:9px 0 0;gap:1px}
+    .component-rail button{min-height:41px;justify-content:center}
+    .component-rail .relic-art{width:min(94%,55px)}
+    .component-rail em{min-width:14px;font-size:9px;padding:2px}
+    .arm-library{padding-top:8px}
+    .arm-provisions select,.arm-header button{min-height:40px}
+    .relic-grid{gap:4px 2px;grid-template-columns:repeat(auto-fill,minmax(79px,1fr))}
+    .relic-tile{padding:4px 2px 6px}
+    .relic-tile b{font-size:12.5px}
+    .relic-focus>.relic-art{width:min(22dvh,163px);margin-bottom:13px}
+    .relic-focus h3{font-size:20px}
+    .forge-pair{padding:9px 0}
+    .forge-pair .relic-art{width:32px}
+    .forge-pair button{font-size:13px}
+    .arm-match .effigy{width:45px}
+    .arm-match p{font-size:13px}
+  }
+}
+@media(max-height:575px) {
+  #box .armoury{
+    .component-title{font-size:10px;margin-top:2px}
+    .arm-header{min-height:0;padding:2px 0}
+    .arm-header .relic-art{width:33px}
+    .arm-provisions{padding-block:3px}
+    .component-rail{margin-block:4px 1px}
+    .component-rail .relic-art{width:min(92%,38px)}
+    .component-rail b{display:none}
+    .arm-library{padding-top:4px}
+    .arm-count button{min-height:25px}
+    .arm-details{padding-top:6px}
+    .relic-focus{display:flex;align-items:center;gap:12px;text-align:left}
+    .relic-focus>.relic-art{width:76px;margin:5px}
+    .relic-focus h3{font-size:17px}
+    .arm-filters input,.arm-filters select,.arm-back{min-height:34px}
+  }
+}
+/* Champion inspection. Keep stats and finished items in view, and put
+   recipe details behind a deliberate tap on a specific icon. */
+html[data-nocturne] {
+  #box:has(.champion-panel) .browse{position:sticky;top:0;z-index:6;border-bottom:1px solid #ceb88f4f}
+  .champion-kicker{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .rank-tabs {display:inline-flex;gap:3px;align-items:center}
+  .rank-tabs button,.worn button,.suggestions button {
+    padding:0;color:#f8eace;cursor:pointer;border:0;background:none;min-width:0;
+  }
+  .rank-tabs button {min-height:32px;padding:4px 7px;background:#040b19c2;color:#c0cbe1;
+    border:1px solid #7a839355;letter-spacing:1px;font-size:12px;border-radius:3px}
+  .rank-tabs button[aria-pressed=true]{color:#ffdf83;border-color:#d8b671;background:#483b2b}
+  .rank-tabs small{color:#cee2fc;letter-spacing:.01em;font:11px var(--ui)}
+  .starting-bars{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .starting-bars>span{display:block;text-align:center;letter-spacing:.01em;font:600 12px/1.7 var(--ui);
+    background:linear-gradient(#37815e,#185040);border:1px solid #89cfaa91;box-shadow:inset 0 0 6px #0115238a;
+    color:#f8f9ed;text-shadow:0 1px 3px #02111e}
+  .starting-bars>span+span{background:linear-gradient(90deg,#3062b3 var(--mana),#1a3250 var(--mana));border-color:#9bcdfd6b}
+  .secondary-stats{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-evenly;color:#b4c6e1;
+    font:12px/1.4 var(--ui);padding:7px 0 3px}
+  .secondary-stats b{color:#ffebc5}
+  .invocation{display:grid;grid-template-columns:53px 1fr;gap:1px 12px;align-items:center}
+  .invocation>.relic-art{grid-area:1/1/3/2;border:1px solid #dbbf8b;border-radius:9px}
+  .invocation>div,.invocation>p{grid-column:2}
+  .invocation>div{align-self:end}
+  .invocation>p{align-self:start}
+  #readout .invocation{grid-template-columns:41px 1fr;gap:1px 8px}
+  #readout .invocation b{font-size:16px}
+  .worn{display:flex;align-items:center;gap:5px;padding:7px 0;margin:6px 0;border-block:1px solid #baad8a54}
+  .worn>span:first-child{color:#c5d3ed;font-weight:500;margin-right:5px;font-size:13px}
+  .worn button:not(.open-gear),.empty-setting {display:grid;place-items:center;
+    width:clamp(30px,8vw,38px);aspect-ratio:1;border:1px solid #b69d72a6;background:#030b19;color:#948c7f;border-radius:3px}
+  .worn button.open-gear {margin-left:auto;min-height:38px;color:#ffde9d;font:600 15px/1.1 Georgia,serif;padding:3px 6px}
+  .kit {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 8px}
+  .kit>div+div{padding-left:8px;border-left:1px solid #9dadc538}
+  .kit h4{color:#baccdd;text-align:center;font:500 12px/1.2 var(--ui);margin:2px 0 6px}
+  .suggestions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .suggestions.quick-six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:9px}
+  .pick-art {display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+  .pick-art .relic-art{width:min(100%,55px);border:1px solid #607094}
+  .pick-art.core .relic-art{border-color:#ebc06e;box-shadow:0 0 0 1px #291c0b,0 2px 6px #0008}
+  .pick-art b{font:600 12px/1.12 Georgia,serif;color:#f4e3c5;text-wrap:balance;hyphens:manual}
+  .pick-art em{font:11px/1.2 var(--ui);color:#90edbf}
+  .champion-panel button:hover,.champion-panel button:focus-visible {filter:brightness(1.24);color:white}
+  .champion-panel button:focus-visible{outline:2px solid #b4daff}
+  .champion-panel details{color:#c3d7ef;text-align:center;padding:0;border:0;margin:0;background:none}
+  .champion-panel summary{cursor:pointer;padding:7px 2px;font:600 13px/1.2 var(--ui)}
+  .champion-panel details.myth {margin:7px 0 0;border-top:1px solid #f0d38536}
+  .myth p{font:italic 16px/1.42 Georgia,serif;text-align:left;color:#f0e5cf}
+  .ability-map svg{width:min(100%,280px);display:block;margin:0 auto 5px}
+  .ability-map small{display:block;font:12px/1.32 var(--ui);padding:3px 0}
+  .cast-caster {fill:#ffde80;stroke:#fffae0}
+  .cast-foe {fill:#f47a80;stroke:#ffc7a6}
+  .cast-friend {fill:#7ec7ff}
+  .cast-end {fill:transparent;stroke:#ffe499;stroke-dasharray:3 1}
+  .cast-move,.cast-bolt{fill:none;stroke:#ffdb8f;stroke-width:2;stroke-dasharray:6 4}
+  .cast-bolt{stroke:#ffab83;stroke-width:1.3}
+  .cast-pulse {fill:#ff6e6033;stroke:#ff895b;stroke-width:2;transform-box:fill-box;transform-origin:center}
+  .cast-pulse.aid{fill:#64ffff29;stroke:#87f2fa}
+}
+@media (prefers-reduced-motion:no-preference){
+  .cast-bolt,.cast-move{animation:cast-flow 1.5s linear infinite}
+  .cast-pulse{animation:cast-impact 2.3s ease-out infinite}
+}
+@keyframes cast-flow {to{stroke-dashoffset:-40}}
+@keyframes cast-impact {0%,15%{transform:scale(.4);opacity:.3}38%{opacity:1}90%,100%{transform:scale(1.26);opacity:.38}}
+@media(max-width:1050px) {
+  html[data-nocturne] .kit {grid-template-columns:1fr;gap:7px}
+  html[data-nocturne] .kit>div+div{border:0;padding:0}
+  html[data-nocturne] .pick-art b{font-size:13px}
+  html[data-nocturne] .rank-tabs button{padding:4px 6px;letter-spacing:0}
+}
+@media(min-width:1051px) {
+  html[data-nocturne] #modal:has(.champion-panel){justify-items:end}
+  html[data-nocturne] #box:has(.champion-panel){width:min(590px,55vw)}
+}
+@media(max-width:420px) {
+  html[data-nocturne] .secondary-stats{font-size:11px;gap:2px 5px}
+  html[data-nocturne] .invocation{grid-template-columns:41px 1fr;gap:0 8px}
+  html[data-nocturne] .worn>span:first-child{font-size:12px}
+  html[data-nocturne] .worn button.open-gear{font-size:14px}
+}
