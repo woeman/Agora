@@ -84,7 +84,7 @@ globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 
 const T = await import('three');
 const {Board} = await import('../bestiary/js/board.js');
-const {planningFraming, framing, nocturneFraming} = await import('../bestiary/js/framing.js');
+const {planningFraming, framing} = await import('../bestiary/js/framing.js');
 const {createCameraChoices, MATCH_VIEWS, matchCameraPose} = await import('../bestiary/js/camera-views.js');
 const {reducedMotion} = await import('../bestiary/js/display.js');
 const R = await import('../bestiary/modes/js/agora/rules.js');
@@ -146,13 +146,15 @@ assert.equal(b.arena, first, 'unchanged environment should reuse its scene');
 // Project real tile centres, use Board.pick, then independently raycast the
 // scenery to catch a decorative mesh obscuring an otherwise pickable square.
 let tileChecks = 0;
-function checkPlanningTiles(board, width, height, tactical, selectedPose = null) {
+function checkPlanningTiles(board, width, height, tactical, selectedPose = null, liveCourt = false) {
   Object.assign(board.cv.rect, {width, height});
-  const pose = selectedPose || (tactical ? planningFraming(width / height) : framing(width / height, 38, false, false));
-  board.C = tactical ? new T.OrthographicCamera(pose.left, pose.right, pose.top, pose.bottom, .1, 80) : new T.PerspectiveCamera(38, width / height, .1, 80);
-  board.C.position.fromArray(pose.home); board.C.lookAt(...pose.look); board.C.updateMatrixWorld(true);
+  if (!liveCourt) {
+    const pose = selectedPose || (tactical ? planningFraming(width / height) : framing(width / height, 38, false, false));
+    board.C = tactical ? new T.OrthographicCamera(pose.left, pose.right, pose.top, pose.bottom, .1, 80) : new T.PerspectiveCamera(38, width / height, .1, 80);
+    board.C.position.fromArray(pose.home); board.C.lookAt(...pose.look); board.C.updateMatrixWorld(true);
+  }
   board.S.updateMatrixWorld(true);
-  for (const tile of board.tiles.filter(tile => selectedPose || tile.userData.r >= 4)) {
+  for (const tile of board.tiles.filter(tile => liveCourt || selectedPose || tile.userData.r >= 4)) {
     const centre = tile.position.clone(); centre.y = .04; centre.project(board.C);
     assert(Math.abs(centre.x) < 1 && Math.abs(centre.y) < 1, 'legal tile outside the planning view');
     const picked = board.pick((centre.x + 1) * width / 2, (1 - centre.y) * height / 2);
@@ -170,7 +172,7 @@ function checkPlanningTiles(board, width, height, tactical, selectedPose = null)
   }
 }
 for (const size of [[320,260,true],[390,342,true],[430,375,true],[844,300,false],[1280,480,false]]) checkPlanningTiles(b, ...size);
-// Desktop Nocturne looks across the whole floor through a fixed arch.
+// Nocturne uses the combat camera for placement, even on a phone.
 const original = b.tiles.map(t => t.userData.base.getHex());
 b.nocturne(true);
 const sentries = b.arena.root.getObjectByName('Nocturne · silver guardians');
@@ -178,9 +180,50 @@ assert(sentries?.visible && sentries.children.length > 0);
 b.nocturne(false); assert(!sentries.visible);
 b.nocturne(true); assert(sentries.visible);
 assert.equal(b.arena.root.getObjectByName(sentries.name),sentries);
-for (const scale of [.65,.85,1,1.45]) {
-  checkPlanningTiles(b,773*scale,506*scale,true,nocturneFraming(773/506));
+globalThis.Audio = class {addEventListener() {}};
+events(globalThis);
+globalThis.location = new URL('https://agora.example/bestiary/modes/agora.html?arena=sapphire-nocturne');
+const {framePlan,frameFight} = await import('../bestiary/modes/js/agora/fight3d.js');
+const courtTheme = await import('../bestiary/modes/js/arena-theme.js');
+assert(courtTheme.isNocturne());
+b.cameraChoices = createCameraChoices();
+b.perspectiveCamera = new T.PerspectiveCamera(38,1,.1,80);
+const snapshot = () => b.tiles.map(tile => tile.position.clone().project(b.C).toArray());
+let pairs = 0;
+for (const [width,height] of [[320,568],[390,844],[430,932],[768,1024],[900,900],
+    [844,390],[1024,768],[1440,900],[1920,1080],[2560,1080]]) {
+  for (const visible of [false,true]) {
+    b.terrace = {visible};
+    Object.assign(b.cv.rect,{width,height});
+    b.cameraChoices.enter('planning');
+    framePlan(b);
+    assert.equal(b.C,b.perspectiveCamera);
+    assert(b.C.zoom > 0 && b.C.zoom <= 1);
+    if (width === 1920 || width === 390) assert.equal(b.C.zoom,1,'native fight size expected');
+    const before = snapshot(), size = b.courtSize;
+    checkPlanningTiles(b,width,height,false,null,true);
+    const wing = Math.min(.19*height,.15*width) + .007*height;
+    const dock = Math.min(.25*height,220);
+    for (const tile of b.tiles) for (const dx of [-.49,.49]) for (const dz of [-.49,.49]) {
+      const point = tile.position.clone().add(new T.Vector3(dx,.04,dz)).project(b.C);
+      const x = (point.x+1)*width/2, y = (1-point.y)*height/2;
+      if (width >= height) assert(x>wing && x<width-wing && y>.115*height && y<height,'rail obstructs a tile');
+      else assert(y>dock && y<height-dock && x>0 && x<width,'dock obstructs a tile');
+    }
+    b.cameraChoices.enter('combat');
+    frameFight(b);
+    assert.equal(b.C,b.perspectiveCamera);
+    assert.equal(b.courtSize,size,'the renderer resized at the bell');
+    assert.deepEqual(snapshot(),before,'the board jumped on Fight');
+    b.cameraChoices.enter('planning');
+    framePlan(b);
+    assert.deepEqual(snapshot(),before,'the board jumped on return');
+    pairs++;
+  }
 }
+delete b.terrace; delete b.cameraChoices;
+courtTheme.setArenaPreference('sapphire-night');
+console.log('PASS',pairs,'Nocturne planning / combat / planning transitions, including adviser, edge clearance and all 56 positions');
 b.nocturne(false);
 assert.deepEqual(b.tiles.map(t=>t.userData.base.getHex()),original);
 assert(b.tiles.every(t=>t.scale.x === 1 && t.scale.z === 1));

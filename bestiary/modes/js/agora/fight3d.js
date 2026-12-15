@@ -5,7 +5,7 @@
 // The page needs the #arena3d block (see agora.html) and css/fight3d.css.
 // =====================================================================
 import {playFor, cue, musicBase, toggleMusic, musicOn} from '../../../js/music.js';
-import {framing, planningFraming, nocturneFraming} from '../../../js/framing.js';
+import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
 import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
 import {createCameraChoices, matchCameraPose} from '../../../js/camera-views.js';
@@ -26,7 +26,8 @@ function setSceneArena(board, region, phase) {
   const theme = applyArenaPresentation(region);
   board.setArena(region, theme);
   board.nocturne?.(isNocturne());
-  board.setArenaPhase(phase);
+  // One continuous set of lights, fog and water through the handover.
+  board.setArenaPhase(isNocturne() && phase === 'planning' ? 'combat' : phase);
 }
 
 // ------------------------------------------------------------------ sound: the region's songs (music.js) and Agora's own sound effects
@@ -119,7 +120,7 @@ async function initialiseBoard() {
     b.fit = () => {
       // Every full-screen fit uses Board.resize, which needs a perspective
       // field of view. scene() can call fit directly after phone planning.
-      b.C = b.perspectiveCamera;
+      b.C = b.perspectiveCamera; b.C.zoom = 1; b.courtSize = null;
       const r = $('arena3d').getBoundingClientRect();
       if (r.width && r.height) b.resize(r.width, r.height);
     };
@@ -230,7 +231,30 @@ function syncCameraControls() {
     button.title = 'Change view · ' + choices.view.label;
   }
 }
+// Nocturne's canvas never moves into the shop panel. Placement and battle
+// share the renderer, projection and full viewport. In particular, pressing
+// Fight does not clear the WebGL buffer with a redundant setSize().
+function frameCourt(b) {
+  const {width,height} = b.cv.getBoundingClientRect();
+  if (!width || !height) return;
+  if (b.courtSize?.width !== width || b.courtSize?.height !== height) {
+    b.R.setSize(width,height,false);
+    b.courtSize = {width,height};
+  }
+  b.C = b.perspectiveCamera;
+  b.C.aspect = width / height;
+  b.C.zoom = 1;
+  b.C.updateProjectionMatrix();
+  if (b.cameraChoices?.index || b.cameraChoices?.rotating) poseChoice(b);
+  else {
+    compose(b,true);
+    b.C.zoom = nocturneZoom(b.C,width,height);
+    b.C.updateProjectionMatrix();
+  }
+  if (b.watch?.paused) repaintCamera(b);
+}
 export function frameFight(b, k) {
+  if (!k && isNocturne()) return frameCourt(b);
   // Restore the original camera before Board.resize reads its field of view.
   // The Oracle, background scenes and full-screen fights retain perspective.
   if (b.perspectiveCamera) b.C = b.perspectiveCamera;
@@ -247,6 +271,7 @@ export function frameFight(b, k) {
 }
 // the end of a fight: the view leans in on whoever is still standing
 function closeIn(b, B, w) {
+  if (isNocturne()) return;
   const choices = b.cameraChoices, revision = choices?.revision;
   if (choices && (choices.index || choices.rotating)) return;
   const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')).map(u => b.byUid(u.uid)).filter(Boolean); if (!keep.length) return;
@@ -264,14 +289,24 @@ export function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.
 export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; syncCameraControls(); }
 
 // ------------------------------------------------------------------ planning on the 3D floor (Will, Dec 13: 3D models in the shop, not picture tokens)
-// While you shop, the 3D canvas moves into the page's own floor box: your half of the floor in the region, your creatures
-// standing on it as models. Taps go through pick3d(); the fight moves the canvas back to the full-screen arena.
+// The classic layouts embed the canvas in the floor box. Nocturne uses
+// the transparent floor for pointer events above the existing fight canvas.
 let planHost = null, planWhole = false;
-function home3d() { const a = $('arena3d'), g = $('gl3'); if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); } planHost?.classList.remove('camera-looking'); $('cameraLook')?.remove(); planHost = null; }
+function home3d() {
+  const a = $('arena3d'), g = $('gl3');
+  a.classList.remove('planning');
+  if (g && g.parentNode !== a) { a.prepend($('ov3')); a.prepend(g); }
+  planHost?.classList.remove('camera-looking');
+  $('cameraLook')?.remove(); planHost = null;
+}
 export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
 export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   const b = B3; if (!b || !planReady()) return null; planWhole = whole;
-  if (planHost !== host) { host.prepend($('ov3')); host.prepend($('gl3')); planHost = host; $('arena3d').classList.remove('on', 'bg'); }
+  const a = $('arena3d'), dock = isNocturne() ? a : host;
+  if ($('gl3').parentNode !== dock) { dock.prepend($('ov3')); dock.prepend($('gl3')); }
+  planHost = host;
+  a.classList.remove('on', 'bg');
+  a.classList.toggle('planning',isNocturne());
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
   b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
@@ -294,15 +329,17 @@ function lightTiles(b, hi) {
 // steeper view with equal-sized rows; desktop keeps its scenic perspective.
 // whole: the full floor, both sides (the Oracle plans against a board it can see)
 export function framePlan(b, whole = false) {
+  if (isNocturne()) return frameCourt(b);
+  b.courtSize = null;
+  if (b.perspectiveCamera) b.perspectiveCamera.zoom = 1;
   const r = $('gl3').getBoundingClientRect(); if (!r.width || !r.height) return;
   const looking = b.cameraChoices?.looking;
-  const gallery = isNocturne() && getComputedStyle($('gl3')).getPropertyValue('--nocturne-board').trim() === 'full';
-  const tactical = !looking && !whole && (gallery || innerWidth <= 600) && b.placementCamera;
+  const tactical = !looking && !whole && innerWidth <= 600 && b.placementCamera;
   b.C = tactical ? b.placementCamera : b.perspectiveCamera || b.C;
   b.R.setSize(r.width, r.height, false);
   b.C.aspect = r.width / r.height;
   if (tactical) {
-    const pose = gallery ? nocturneFraming(b.C.aspect) : planningFraming(b.C.aspect);
+    const pose = planningFraming(b.C.aspect);
     for (const key of ['left', 'right', 'top', 'bottom']) b.C[key] = pose[key];
     b.C.updateProjectionMatrix();
     poseCamera(b,pose);

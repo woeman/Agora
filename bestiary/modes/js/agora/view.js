@@ -222,13 +222,39 @@ function layout() {
   const choose = R.openingCounsel(G);
   $('expand').hidden = choose || G.setup.lesson;
   $('expand').setAttribute('aria-pressed',String(expanded));
-  $('expand').title = expanded ? 'Show side panels' : 'Expand board';
+  $('expand').title = isNocturne() && planReady() ? 'Hide controls (H) · Tap the court to restore' :
+    expanded ? 'Show side panels' : 'Expand board';
   $('expand').setAttribute('aria-label',$('expand').title);
-  $('game').classList.toggle('expanded',expanded && !choose && !G.setup.lesson);
+  $('game').classList.toggle('expanded',expanded && !(isNocturne() && planReady()) && !choose && !G.setup.lesson);
   $('game').classList.toggle('choosing',choose);
   $('game').classList.toggle('has-items',!!R.you(G).tray.length);
 }
-$('expand').onclick = () => { expanded = !expanded; layout(); };
+// Inspect the live formation with absolutely no HUD. A transparent button
+// captures the return tap, so it cannot move a selected piece underneath.
+function bareCourt(on) {
+  const back = $('restoreHud'), battle = $('arena3d').classList.contains('on');
+  back.hidden = !on;
+  document.body.classList.toggle('bare-court',on);
+  if (on) {
+    if (!battle) guideTiles(null);
+    hideTip();
+    back.focus({preventScroll:true});
+  } else {
+    if (!battle) guideTiles(tileGuide(sel?.uid,cursor));
+    $(battle ? 'b3speed' : 'expand').focus({preventScroll:true});
+  }
+}
+$('restoreHud').onclick = () => bareCourt(false);
+$('gl3').addEventListener('click', () => {
+  if (isNocturne() && $('arena3d').classList.contains('on')) bareCourt(true);
+});
+$('expand').onclick = () => {
+  if (isNocturne() && planReady()) {
+    if (!locked() && !drag) bareCourt(true);
+    return;
+  }
+  expanded = !expanded; layout();
+};
 function drawCouncil() {
   layout();
   const box = $('council');
@@ -397,7 +423,7 @@ function drawFloor() {
   if (busy) return;
   const me = R.you(G), f = $('floor'), selU = sel && sel.type === 'unit' ? sel.uid : null;
   if (planReady()) return drawFloor3d(me, f, selU);
-  f.classList.remove('in3d'); if (f.querySelector('#gl3')) show3d(null);
+  f.classList.remove('in3d'); if (f.querySelector('#gl3') || $('arena3d').classList.contains('planning')) show3d(null);
   f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
   const guide=tileGuide(selU);
@@ -409,7 +435,8 @@ function drawFloor() {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.innerHTML = h+aimNote;
 }
-// the same floor as models on the 3D board: your half in the region, the canvas sitting inside the floor box
+// In Nocturne the floor is a full-screen hit surface over the combat canvas.
+const courtHit = el => el.id === 'gl3' || (isNocturne() && planReady() && el === $('floor'));
 function drawFloor3d(me, f, selU) {
   f.classList.add('shopping', 'in3d'); f.style.height = Math.round(CS * COLS * .7) + 'px';
   for (const el of [...f.children]) if (el.id !== 'gl3' && el.id !== 'ov3') el.remove();
@@ -447,7 +474,7 @@ function placeAt(uid, c, r) {
 }
 $('floor').onclick = e => {
   if (busy || !G || cameraLooking() || e.target.closest('[data-camera-action]')) return;
-  if (e.target.id === 'gl3') return tap3d(e);
+  if (courtHit(e.target)) return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (tok) return destination(R.you(G).board.find(u => u.uid === +tok.dataset.uid));
   if (cell && sel && sel.type === 'unit') placeAt(sel.uid, +cell.dataset.c, +cell.dataset.r);
@@ -524,7 +551,7 @@ function drawShop() {
     <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
     <button class="btn" data-a="lock" aria-pressed="${me.lock}" title="Keep this shop next round">${me.lock ? 'Unlock' : 'Lock'}</button>
     ${G.on.monumental ? `<button class="btn" data-a="wonders">🏛 Wonders</button>` : ''}
-    <button class="btn pri fight" data-a="fight">${R.openingCounsel(G) ? 'Counsel' : next}</button>`;
+    <button class="btn pri fight" data-a="fight"${isNocturne() && planReady() ? ' title="Fight · Tap the battlefield to show controls"' : ''}>${R.openingCounsel(G) ? 'Counsel' : next}</button>`;
   const owned = [...me.board, ...me.bench];
   $('shop').innerHTML = me.shop.map((cid, i) => {
     if (!cid) return `<div class="card empty"></div>`;
@@ -850,7 +877,7 @@ function menu() {
       <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
-    </div><p class="fine">${isNocturne() ? 'Dark fantasy · Silver griffins and moonlit waterfalls.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    </div><p class="fine">${isNocturne() ? 'Dark fantasy · Tap the battlefield or press H for playback controls. Use the expand icon to hide the planning interface.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
     <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
@@ -885,6 +912,7 @@ const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 
 // ================================================================== the fight
 function fight() {
   if (busy) return;
+  if (!$('restoreHud').hidden) bareCourt(false);
   if (G.pending.length) return next(true);
   if (G.setup.lesson && !lessonReady()) return toast('Recruit Ifrit first.');
   previous = [];
@@ -937,15 +965,23 @@ async function backdrop(region) {
 async function armyBack() {
   if (!G || busy) return; showFor = null;
   if (flatOn()) { show3d(null); return; }
-  if (!planReady()) { const b = await board3d(); if (b && G && !busy) { drawFloor(); planning(); } return; } // the 3D floor takes over as soon as it is ready
+  if (!planReady()) { const b = await board3d(); if (b && G && !busy) { layout(); drawFloor(); planning(); } return; } // the 3D floor takes over as soon as it is ready
   if (planReady()) return;
   await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
 async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
   const ok = await play3d(B, {watchBattle, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
-    speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); }, banner}, done);
+    speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); },
+    banner: (title, line) => {
+      if (!$('restoreHud').hidden) bareCourt(false);
+      banner(title,line);
+    }}, () => {
+      if (!$('restoreHud').hidden) bareCourt(false);
+      done();
+    });
   if (!ok) playFlat(B, done);
+  else if (isNocturne() && !auto && !G.setup.lesson) bareCourt(true);
 }
 import {startMeter, fightRows} from '../../../js/fight-stats.js';
 function playFlat(B, done) {
@@ -1167,7 +1203,7 @@ $('tools').onclick = e => {
 };
 // Pointer capture keeps a drag alive across the bench / canvas boundary.
 let drag = null, suppress = false;
-const locked = () => !G || busy || G.setup.lesson || $('modal').classList.contains('show') || T?.busy();
+const locked = () => !$('restoreHud').hidden || !G || busy || G.setup.lesson || $('modal').classList.contains('show') || T?.busy();
 $('game').addEventListener('pointerdown', e => {
   if (locked() || !e.isPrimary || e.button !== 0 || !e.target.closest('#floor,#bench')) return;
   if (e.target.closest('[data-camera-action]')) return;
@@ -1175,7 +1211,7 @@ $('game').addEventListener('pointerdown', e => {
     if (e.target.closest('#floor')) return;
     returnToBoard();
   }
-  const pos = e.target.id === 'gl3' && pick3d(e.clientX,e.clientY);
+  const pos = courtHit(e.target) && pick3d(e.clientX,e.clientY);
   const uid = +(e.target.closest('.u')?.dataset.uid || 0) || (pos && R.you(G).board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
   if (uid && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY,
     scrollBench: e.pointerType === 'touch' && !!e.target.closest('#bench') && $('bench').scrollWidth > $('bench').clientWidth + 1};
@@ -1225,8 +1261,19 @@ $('game').addEventListener('click', e => {
   }
 },true);
 document.addEventListener('keydown', e => {
+  const toggleHud = e.key.toLowerCase() === 'h' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat;
+  if (!$('restoreHud').hidden) {
+    if (e.key === 'Escape' || toggleHud) { e.preventDefault(); bareCourt(false); }
+    return;
+  }
+  if (toggleHud && isNocturne() && $('arena3d').classList.contains('on') && !document.querySelector('dialog[open]')) {
+    e.preventDefault(); bareCourt(true); return;
+  }
   if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
+  if (toggleHud && isNocturne() && planReady() && !$('expand').hidden && !drag) {
+    e.preventDefault(); bareCourt(true); return;
+  }
   if (e.key === 'Escape') { returnToBoard(); sel = null; inspecting = false; render(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#bench .u,#bench .slot.drop')) {e.preventDefault();return e.target.click()}
   if(!cameraLooking() && sel?.type==='unit' && !e.target.closest('button,summary,a')) {
