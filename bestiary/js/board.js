@@ -612,7 +612,7 @@ export class Board {
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         if(form?.id==='kusarikku')sc.position.z=0;
-        const wrap = new THREE.Group(); wrap.add(sc); if(!form || !['pazuzu','kusarikku'].includes(id))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        const wrap = new THREE.Group(); wrap.add(sc); if(!form || !['pazuzu','peri','kusarikku'].includes(id))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -635,13 +635,13 @@ export class Board {
     const custom=form && form.key===f.modelKey;
     f.bullStrike=null;
     if(custom && form.id==='kusarikku')f.bullScale=f.size*m.scene.children[0].scale.x;
-    removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = !(custom && f.cid==='peri' && o.material?.transparent); o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
       if(custom){
         const lite=graphics().lite;
-        f.combat=combatLayer(f.g,form,{board:true,lite,offset:f.bob});
+        f.combat=combatLayer(f.g,form,{board:true,lite,offset:f.bob,actor:f,landing:cellPos});
         if(!this.still)f.performance=rankPerformance(s,form,lite);
       }
       f.mixer.update(0); // a posed first frame, including reduced motion
@@ -776,7 +776,7 @@ export class Board {
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
         }
-        else if (f.combat) {
+        else if (f.combat && f.cid!=='peri') {
           f.combat.aim(e.main);
           playClip(f,'cast');
           lag=f.cid==='kraken'?.33:.60;

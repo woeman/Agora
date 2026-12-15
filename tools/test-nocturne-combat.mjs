@@ -76,7 +76,7 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  const expected={kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
+  const expected={peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
   const figure=board.byUid(f.uid);
   let peak=0,seen=false;
   for(let k=0;k<40;k++){
@@ -84,6 +84,7 @@ for(const cid of ids){
     if(expected){
       const spell=figure.g.getObjectByName(expected);
       if(spell)for(const mesh of spell.children){
+        if(cid==='peri' && mesh.name==='Moonlight' && mesh.material.opacity>.5)seen=true;
         const {position,color}=mesh.geometry.attributes;
         assert(position.array.every(Number.isFinite),cid+' cast vertices');
         if(mesh.isInstancedMesh)assert(mesh.instanceMatrix.array.every(Number.isFinite));
@@ -184,7 +185,7 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['kraken','pazuzu']){
+for(const cid of ['kraken','pazuzu','peri']){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);
@@ -194,6 +195,56 @@ for(const cid of ['kraken','pazuzu']){
   board.sync([]);
 }
 board.arena.nocturne=true;
+// Bright Wings gathers in shadow, crosses to the simulated cell and hits once.
+// An opposing copy shares the rig, but never the cast lighting.
+for(const nocturne of [true,false]){
+  board.arena.nocturne=nocturne;
+  for(const star of [1,2,3]){
+    const duel=createBattle([{...spec('peri',3,4),star}],[{...spec('peri',3,3),star}],76);
+    const [caster,target]=duel.units;
+    for(const u of duel.units){u.cd=5;u.moveCd=5;u.mana=0}
+    caster.mana=caster.maxMana;
+    await sync(duel);advance(3);
+    const source=board.byUid(caster.uid),opponent=board.byUid(target.uid);
+    const membrane=f=>{
+      let mat;
+      f.body.traverse(o=>{if(o.material?.name==='Peri moonwing')mat=o.material});
+      return mat;
+    };
+    const wing=membrane(source),other=membrane(opponent);
+    assert(wing&&other&&wing!==other);
+    const baseline=other.emissive.clone(),start=source.g.position.clone();
+    duel.step(.05);
+    const cues=duel.events.splice(0);
+    assert(cues.some(e=>e.t==='jump'&&e.u===caster.uid));
+    const state=structuredClone(duel.units);
+    numbers.length=0;
+    board.events(cues);
+    advance(12);
+    assert(source.g.position.distanceTo(start)<.01);
+    assert(wing.color.r<other.color.r);
+    const effect=source.g.getObjectByName('Bright Wings');
+    assert(effect?.getObjectByName('Moth scales'));
+    assert(!source.g.getObjectByName('Swallowtails')?.visible);
+    assert(!source.aura?.group.visible);
+    advance(12);
+    assert.equal(numbers.length,1);
+    assert(source.g.position.distanceTo(source.to)<.01);
+    assert(wing.emissive.b>baseline.b+.18);
+    assert(other.emissive.equals(baseline));
+    advance(3);
+    assert.equal(numbers.length,2);
+    assert(effect.getObjectByName('Moonlight').material.opacity>.25);
+    advance(45);
+    assert.equal(effect.parent,null);
+    assert(wing.emissive.equals(baseline));
+    assert.deepEqual(duel.units,state);
+    board.sync([]);
+  }
+}
+board.arena.nocturne=true;
+console.log('PASS Bright Wings in both arenas at all three ranks, lighting isolation, landing, contact and cleanup');
+
 // West Wind replaces the generic green circle only for this attack.
 {
   board.arena.nocturne=false;

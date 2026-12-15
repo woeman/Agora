@@ -23,7 +23,8 @@ const finishes = {
   },
   peri: {
     ranks:[["Morning Dew",58,25],["The Perfumed Garden",59,24],["The Last Spring",59,25]],
-    motif:'petals', colour:0xffb2d7, light:3.1
+    galleryScale:[.82,.947,1.06], boardScale:[.85,1.065,1.258],
+    motif:'moonwing', colour:0xbac9df, light:3.1
   },
   kraken: {
     ranks:[["The Deep",56,54],["The Sunken Fleet",54,54],["The Abyssal King",55,54]],
@@ -38,7 +39,7 @@ const finishes = {
 
 const forms=new Map();
 for(const [id,finish] of Object.entries(finishes)){
-  const scales=finish.boardScale || (id==='humbaba'?[.99,1.115,1.26]:id==='peri'?[1,1.068,1.21]:[1,1.068,1.16]);
+  const scales=finish.boardScale || (id==='humbaba'?[.99,1.115,1.26]:[1,1.068,1.16]);
   forms.set(id,finish.ranks.map(([title,x,y],i)=>{
     const star=i+1, name=id+'-'+star, strip=id==='mushussu';
     return {id,title,x,y,star,finish,scale:scales[i],strip,key:'ranks/nocturne/'+name,

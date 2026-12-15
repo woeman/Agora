@@ -1,5 +1,6 @@
 // Relics are part of the actual skin. Light them in the model cache once,
 // leaving the court, ordinary models and their shared textures untouched.
+import {dusk} from './bright-wings.js';
 import * as T from 'three';
 import {bullDust} from './last-door.js';
 import {eyeColour} from './figures.js';
@@ -15,6 +16,10 @@ export function finishRank(root, form) {
     if (!mesh.isMesh || !mat?.isMeshStandardMaterial) return;
     // The rank meshes have occlusion baked into vertex colour. Keep the
     // metal highlights local and preserve the darks in the recessed fields.
+    if(form.id==='peri' && mat.transparent){
+      mat.depthWrite=false;
+      mesh.renderOrder=mat.name.endsWith('train')?2:1;
+    }
     const kind=mat.name.split(' ').at(-1);
     const polished=kind==='metal'||kind==='pearl';
     const organic=kind==='hide'||kind==='wood';
@@ -47,7 +52,7 @@ const sat=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>sat(x)**2*(3-2*sat(x));
 const seed=i=>{const n=sin(i*85.79+2.45)*4250.493;return n-Math.floor(n)};
 let falloff;
-function emberTexture(){
+export function emberTexture(){
   if(falloff)return falloff;
   const n=64, rgba=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -105,21 +110,6 @@ function butterfly(tri){
   tri(0xffbe55,g,f,[.72,-1.1]);tri(0xffe595,a,[.06,.4],[0,-.55]);
 }
 
-function sunWheel(tri){
-  const p=(r,a)=>[r*cos(a),r*sin(a)];
-  for(let i=0;i<96;i++){
-    const a=tau*i/96,b=tau*(i+1)/96;
-    for(const r of [.78,.94]){
-      tri(0xffd885,p(r,a),p(r,b),p(r+.012,b));
-      tri(0xffd885,p(r,a),p(r+.012,b),p(r+.012,a));
-    }
-    if(i%4)continue;
-    const tip=p(i%8===0?1.18:1,a);
-    tri(0xffffc9,p(.72,a),p(.87,a-.061),tip);
-    tri(0xffae4e,p(.72,a),tip,p(.87,a+.061));
-  }
-}
-
 export function rankPerformance(root,form,lite=false){
   if(!form?.finish)return null;
   if(form.id==='kusarikku')return bullDust(root,form,lite);
@@ -134,7 +124,7 @@ export function rankPerformance(root,form,lite=false){
   for(const {center,width} of wick.userData.embers){
     const sprite=new T.Sprite(new T.SpriteMaterial({...glow,map:emberTexture(),color:colour}));
     sprite.position.fromArray(center).applyMatrix4(wick.bindMatrix).applyMatrix4(sk.boneInverses[sk.bones.indexOf(head)]);
-    sprite.scale.setScalar(width*(id==='kraken'?3.4:5.4));
+    sprite.scale.setScalar(width*(id==='peri'?2.4:id==='kraken'?3.4:5.4));
     sprite.name='Eye fire';
     head.add(sprite);
     sprites.push(sprite);
@@ -182,31 +172,49 @@ export function rankPerformance(root,form,lite=false){
       return true;
     });
   }
+  // Materials are cloned per actor. Reusing a cached GLB must never light every Peri at once.
+  const castMats=[];
+  if(id==='peri'){
+    root.traverse(mesh=>{
+      if(!mesh.isSkinnedMesh||!mesh.material?.isMeshStandardMaterial)return;
+      const base=mesh.material,personal=base.clone();mesh.material=personal;
+      const membrane=base.name==='Peri moonwing';
+      const fabric=['Peri brocade','Peri vestment','Peri train'].includes(base.name);
+      castMats.push({mesh,base,personal,membrane,fabric});
+    });
+    jobs.push((clip,p)=>{
+      const {shadow,burst,needle}=dusk(clip==='cast'?p*1.2:0);
+      for(const {base,personal,membrane,fabric} of castMats){
+        personal.color.copy(base.color).multiplyScalar(1-shadow*(membrane?.6:fabric?.51:.3));
+        personal.emissive.copy(base.emissive);
+        personal.envMapIntensity=base.envMapIntensity*(1-.39*shadow+.14*burst);
+        personal.emissiveIntensity=base.emissiveIntensity*(1-.64*shadow);
+        if(membrane){
+          const v=(.82*burst+2.2*needle)*(.53+.16*star);
+          personal.emissive.r+=v*.111;
+          personal.emissive.g+=v*.187;
+          personal.emissive.b+=v*.28;
+        }else if(base.name==='peri metal'){
+          personal.emissive.setRGB(.049*needle,.042*needle,.031*needle);
+        }
+      }
+      if(clip==='cast')for(const sprite of sprites)sprite.material.opacity=.09+.19*needle;
+    });
+  }
   if(id==='peri' && star===3){
-    // Transform the midpoint of her eyes back into the fitted model.
-    // The wheel follows her ascent without inheriting the head's tilt.
-    const midpoint=sprites[0].position.clone().lerp(sprites[1].position,.5);
-    const focus=new T.Vector3();
+    const midpoint=sprites[0].position.clone().lerp(sprites[1].position,.5),focus=new T.Vector3();
     jobs.push(()=>{
       head.localToWorld(focus.copy(midpoint));
       root.worldToLocal(focus);
       group.position.set(focus.x,focus.y-.93,focus.z-.16);
     });
-    batch('Sun embroidery',facets(sunWheel),1,{...glow,vertexColors:true,side:T.DoubleSide},(o,i,name,t,mat)=>{
-      const bloom=name==='cast'?sin(PI*t)**2:0;
-      o.position.set(0,.89,-.27);
-      o.rotation.set(0,0,tau*t/12);
-      o.scale.setScalar(.336+.095*bloom);
-      mat.opacity=.68*bloom;
-      return bloom>.001;
-    });
+    // The idle companions fade completely during Bright Wings.
     batch('Swallowtails',facets(butterfly),10,{vertexColors:true,side:T.DoubleSide,toneMapped:false},(o,i,name,t)=>{
-      const j=i>>1,s=i%2?1:-1,a=tau*(t+j/5),burst=name==='cast'?sin(PI*t)**2:0;
-      const flap=sin((6+j%3)*tau*t+2.14*j);
-      const span=.038+.012*sin(j+2)+.013*burst;
-      o.position.set((.63+.22*burst)*cos(a),.55+.32*sin(a*2+j)+.08*sin(3*a)+.18*burst,.48*sin(a));
+      if(name==='cast')return false;
+      const j=i>>1,s=i%2?1:-1,a=tau*(t+j/5),flap=sin((6+j%3)*tau*t+2.14*j);
+      o.position.set(.63*cos(a),.55+.32*sin(a*2+j)+.08*sin(3*a),.48*sin(a));
       o.rotation.set(.34*sin(2*a),s*(.56+.77*flap)+(s<0?PI:0),.55*cos(a),'ZXY');
-      o.scale.setScalar(span);
+      o.scale.setScalar(.038+.012*sin(j+2));
       return true;
     });
   }
@@ -222,6 +230,10 @@ export function rankPerformance(root,form,lite=false){
   }
   update('idle',0);
   return {update,dispose(){
+    for(const {mesh,base,personal} of castMats){
+      if(mesh.material===personal)mesh.material=base;
+      personal.dispose();
+    }
     for(const s of sprites){s.removeFromParent();s.material.dispose()}
     for(const mesh of group.children){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose()}
     group.removeFromParent();

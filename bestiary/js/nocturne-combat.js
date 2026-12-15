@@ -1,4 +1,5 @@
 import {runningBull,cueBull} from './last-door.js';
+import {wingImpact} from './bright-wings.js';
 // Translate immutable fight events into cues on Board's playback clock. No
 // effect infers damage from distance, performs a roll, or moves a game unit.
 import {Vector3} from 'three';
@@ -30,7 +31,7 @@ export const spells={
   mushussu:   [0xd6d678,'wind',null,13/30],
   nasnas:     [0xcbadfa,null,'abyss',.60],
   pazuzu:     [0xbb956e,'wind','tempest',.60],
-  peri:       [0xffb6d8,'blink','blessing',.48],
+  peri:       [0xbac9df,'blink',null,wingImpact],
   roc:        [0xf3ac6b,'quill','blessing',.60],
   simurgh:    [0x87e6cf,'quill','blessing',.60],
   tiamat:     [0x71caff,'tide','tidepool',.60],
@@ -84,7 +85,8 @@ export function playNocturne(B,list,choose,play){
           fx?.anchor(f,p);
           p.addScaledVector(d,-Math.min(.32,.225*f.size));
           const col=crit?ivory:e.how==='light'?sea:spell||info.ranged?colour(source):amber;
-          fx?.add('impact',crit?'critical':spell?'spell':'hit',p,crit?.65:.53,col,
+          // The silver reflection on the target already marks Bright Wings.
+          if(!(spell && source?.cid==='peri' && source.combat))fx?.add('impact',crit?'critical':spell?'spell':'hit',p,crit?.65:.53,col,
             crit?1.16:spell?.98:Math.min(.9,.59+e.n/820),null,null,heading);
         }
         if(poison)put('poison',.51,mint,.43);
