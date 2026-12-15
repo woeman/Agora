@@ -146,13 +146,15 @@ assert.equal(b.arena, first, 'unchanged environment should reuse its scene');
 // Project real tile centres, use Board.pick, then independently raycast the
 // scenery to catch a decorative mesh obscuring an otherwise pickable square.
 let tileChecks = 0;
-function checkPlanningTiles(board, width, height, tactical, selectedPose = null) {
+function checkPlanningTiles(board, width, height, tactical, selectedPose = null, liveCourt = false) {
   Object.assign(board.cv.rect, {width, height});
-  const pose = selectedPose || (tactical ? planningFraming(width / height) : framing(width / height, 38, false, false));
-  board.C = tactical ? new T.OrthographicCamera(pose.left, pose.right, pose.top, pose.bottom, .1, 80) : new T.PerspectiveCamera(38, width / height, .1, 80);
-  board.C.position.fromArray(pose.home); board.C.lookAt(...pose.look); board.C.updateMatrixWorld(true);
+  if (!liveCourt) {
+    const pose = selectedPose || (tactical ? planningFraming(width / height) : framing(width / height, 38, false, false));
+    board.C = tactical ? new T.OrthographicCamera(pose.left, pose.right, pose.top, pose.bottom, .1, 80) : new T.PerspectiveCamera(38, width / height, .1, 80);
+    board.C.position.fromArray(pose.home); board.C.lookAt(...pose.look); board.C.updateMatrixWorld(true);
+  }
   board.S.updateMatrixWorld(true);
-  for (const tile of board.tiles.filter(tile => selectedPose || tile.userData.r >= 4)) {
+  for (const tile of board.tiles.filter(tile => liveCourt || selectedPose || tile.userData.r >= 4)) {
     const centre = tile.position.clone(); centre.y = .04; centre.project(board.C);
     assert(Math.abs(centre.x) < 1 && Math.abs(centre.y) < 1, 'legal tile outside the planning view');
     const picked = board.pick((centre.x + 1) * width / 2, (1 - centre.y) * height / 2);
@@ -170,6 +172,123 @@ function checkPlanningTiles(board, width, height, tactical, selectedPose = null)
   }
 }
 for (const size of [[320,260,true],[390,342,true],[430,375,true],[844,300,false],[1280,480,false]]) checkPlanningTiles(b, ...size);
+// Nocturne uses the combat camera for placement, even on a phone.
+const original = b.tiles.map(t => t.userData.base.getHex());
+b.nocturne(true);
+const sentries = b.arena.root.getObjectByName('Nocturne · silver guardians');
+assert(sentries?.visible && sentries.children.length > 0);
+const night = b.arena.root.getObjectByName('Nocturne · the court of the twin moons');
+const orbits = night.getObjectsByProperty('name','Nocturne · armillary band');
+assert.equal(orbits.length,6);
+const hour = night.getObjectByName('Nocturne · eclipse').material.uniforms.hour;
+assert.equal(hour,night.getObjectByName('Nocturne · star pool').material.uniforms.hour);
+assert.equal(hour,night.getObjectByName('Nocturne · chased wind rose').material.uniforms.hour);
+{
+  const part = name => night.getObjectByName('Nocturne · ' + name);
+  const water = first.root.getObjectByName('sapphire-water').material.uniforms;
+  assert.equal(part('chased wind rose').material.uniforms.fires, water.uFire);
+  assert.equal(part('star pool').material.uniforms.cover, water.uCover);
+  for (const name of ['glacial horizon','mist in the ravines','hanging wisteria','spruce branches','embroidered standards']) {
+    assert.equal(part(name).material.uniforms.hour, hour, name + ' must respect pause and reduced motion');
+  }
+  assert.equal(part('embroidered standards').count, 4);
+  assert(part('spruce branches').count > 100);
+  for (const [name,texture] of [['glacial horizon','peaks'],['hanging wisteria','wisteria'],['spruce branches','fir']]) {
+    const ready = part(name).material.uniforms.ready;
+    assert.equal(ready.value, 0);
+    requestedSince(firstRequest, 'nocturne-' + texture + '.webp').fire('load');
+    assert.equal(ready.value, 1);
+  }
+  const shadow = part('contact shadows'), pose = new T.Matrix4();
+  const unit = {g:new T.Group(), fade:1};
+  const squad = new Map([['walker',unit]]);
+  for (const [x,z] of [[2,-3.75],[-1,.25]]) {
+    unit.g.position.set(x,0,z);
+    first.placeShadows(squad);
+    assert.equal(shadow.count, 1);
+    shadow.getMatrixAt(0, pose);
+    assert.equal(pose.elements[12], x);
+    assert.equal(pose.elements[14], z);
+  }
+  unit.g.visible = false;
+  first.placeShadows(squad);
+  assert.equal(shadow.count, 0);
+}
+const afterDressing = pendingImages.length;
+b.arena.update(.25);
+const firstAngle = orbits[0].quaternion.clone();
+b.arena.update(1.75);
+assert(!firstAngle.equals(orbits[0].quaternion));
+assert.equal(hour.value,1.75);
+assert(!b.midline.visible);
+assert.equal(b.sun.shadow.intensity,.52);
+b.nocturne(false); assert(!sentries.visible);
+assert.equal(b.R.toneMappingExposure, first.A.exposure);
+assert.equal(b.S.fog.near, first.A.fog[1]);
+assert.equal(b.S.fog.far, first.A.fog[2]);
+assert(!night.visible && b.midline.visible);
+assert.equal(b.sun.shadow.intensity,1);
+b.arena.update(2.5); assert.equal(hour.value,1.75,'hidden court should stop advancing');
+b.nocturne(true); assert(sentries.visible);
+assert.equal(pendingImages.length, afterDressing, 'reopening Nocturne reuses its textures');
+assert(night.visible && b.arena.root.getObjectByName(night.name) === night);
+assert.equal(b.arena.root.getObjectByName(sentries.name),sentries);
+globalThis.Audio = class {addEventListener() {}};
+events(globalThis);
+globalThis.location = new URL('https://agora.example/bestiary/modes/agora.html?arena=sapphire-nocturne');
+const {framePlan,frameFight} = await import('../bestiary/modes/js/agora/fight3d.js');
+const courtTheme = await import('../bestiary/modes/js/arena-theme.js');
+assert(courtTheme.isNocturne());
+b.cameraChoices = createCameraChoices();
+b.perspectiveCamera = new T.PerspectiveCamera(38,1,.1,80);
+const snapshot = () => b.tiles.map(tile => tile.position.clone().project(b.C).toArray());
+let pairs = 0;
+for (const [width,height] of [[320,568],[390,844],[430,932],[768,1024],[900,900],
+    [844,390],[1024,768],[1440,900],[1920,1080],[2560,1080]]) {
+  for (const visible of [false,true]) {
+    b.terrace = {visible};
+    Object.assign(b.cv.rect,{width,height});
+    b.cameraChoices.enter('planning');
+    framePlan(b);
+    assert.equal(b.C,b.perspectiveCamera);
+    assert(b.C.zoom > 0 && b.C.zoom <= 1);
+    if (width === 1920 || width === 390) assert.equal(b.C.zoom,1,'native fight size expected');
+    const before = snapshot(), size = b.courtSize;
+    checkPlanningTiles(b,width,height,false,null,true);
+    const wing = Math.min(.19*height,.15*width) + .007*height;
+    const dock = Math.min(.25*height,220);
+    for (const tile of b.tiles) for (const dx of [-.49,.49]) for (const dz of [-.49,.49]) {
+      const point = tile.position.clone().add(new T.Vector3(dx,.04,dz)).project(b.C);
+      const x = (point.x+1)*width/2, y = (1-point.y)*height/2;
+      if (width >= height) assert(x>wing && x<width-wing && y>.115*height && y<height,'rail obstructs a tile');
+      else assert(y>dock && y<height-dock && x>0 && x<width,'dock obstructs a tile');
+    }
+    b.cameraChoices.enter('combat');
+    frameFight(b);
+    assert.equal(b.C,b.perspectiveCamera);
+    assert.equal(b.courtSize,size,'the renderer resized at the bell');
+    assert.deepEqual(snapshot(),before,'the board jumped on Fight');
+    b.cameraChoices.enter('planning');
+    framePlan(b);
+    assert.deepEqual(snapshot(),before,'the board jumped on return');
+    for (let view = 0; view < 3; view++) b.cameraChoices.next();
+    framePlan(b);
+    assert.equal(b.cameraChoices.view.id,'arena');
+    const centre = night.getObjectByName('Nocturne · eclipse').position.clone().project(b.C);
+    assert(Math.abs(centre.x) < 1 && Math.abs(centre.y) < 1 && Math.abs(centre.z) < 1);
+    b.cameraChoices.reset();
+    framePlan(b);
+    assert.deepEqual(snapshot(),before,'the sightseeing view changed the placement camera');
+    pairs++;
+  }
+}
+delete b.terrace; delete b.cameraChoices;
+courtTheme.setArenaPreference('sapphire-night');
+console.log('PASS',pairs,'Nocturne planning / combat / planning transitions, including adviser, edge clearance and all 56 positions');
+b.nocturne(false);
+assert.deepEqual(b.tiles.map(t=>t.userData.base.getHex()),original);
+assert(b.tiles.every(t=>t.scale.x === 1 && t.scale.z === 1));
+assert.equal(b.midline.scale.z,1);
 const views = createCameraChoices(); views.enter('combat');
 for (const [width,height] of [[390,844],[1280,720]]) for (let i=0;i<MATCH_VIEWS.length;i++) {
   views.index=i; views.rotating=true;
@@ -284,12 +403,28 @@ theme.setArenaPreference('regional');
 assert.equal(location.searchParams.get('arena'), 'regional'); assert.equal(location.searchParams.get('region'), 'europe');
 assert.equal(localStorage.getItem('agora-arena-environment'), 'regional');
 
+const {setTableau, nocturneOffer, standingFace} = await import('../bestiary/modes/js/agora/nocturne.js');
+const {byId} = await import('../bestiary/js/data.js');
+const demo = R.newGame({region:'mideast',layers:[],seed:17});
+setTableau(demo);
+const me = R.you(demo);
+assert.equal(new Set(demo.players.map(standingFace)).size,8);
+assert(me.shop.every(id=>nocturneOffer(byId[id],1).includes('nocturne-face')));
+assert(me.board.every(({r})=>r>=4 && r<8));
+assert.equal(me.gold,30);
+assert(R.buy(demo,0)); assert.equal(me.gold,29);
+assert(R.startFight(demo).B.units.length >= 5);
+console.log('PASS Nocturne portraits, practice placement, purchase and combat');
+
 const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame: true, layers: ['scholarly']});
 R.answer(game, game.pending[0].options[0]);
 const checkpoint = R.snapshot(game); assert(checkpoint);
 const control = R.restore(checkpoint);
-for (const choice of ['sapphire-night', 'regional', 'sapphire-night']) {
-  theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region)); advance(b, .1, 3);
+for (const choice of ['sapphire-nocturne', 'sapphire-night', 'regional', 'sapphire-night']) {
+  theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region));
+  b.nocturne(theme.isNocturne());
+  assert.equal('nocturne' in document.documentElement.dataset,choice==='sapphire-nocturne');
+  advance(b, .1, 3);
   assert.equal(R.snapshot(game), checkpoint, 'environment preference changed the match');
 }
 R.roll(game); R.roll(control);

@@ -10,13 +10,26 @@ assert.match(portrait(byId.ifrit), /ifrit.webp/);
 assert.match(portrait(byId.medusa), /keeper/);
 import {fightRows} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';
+import {nocturneOffer} from '../bestiary/modes/js/agora/nocturne.js';
 import {framing} from '../bestiary/js/framing.js';
 import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
 for (const [i,id] of PAINTINGS.entries()) {
   assert.equal(RIGGED.has(id), true, id);
-  assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'));
+  if (id === 'girtablilu') {
+    // Girtablilu has three rank paintings. Only the one-star offer
+    // switches to the moonlit panel in the Nocturne shop.
+    assert.match(painting(byId[id]), /girtablilu-1-painting.webp/);
+    assert.match(nocturneOffer(byId[id],1), /nocturne-face/);
+    for (const star of [2,3]) {
+      const card = nocturneOffer(byId[id],star);
+      assert.ok(card.includes('girtablilu-' + star + '-painting.webp'));
+      assert.equal(card,painting(byId[id],undefined,star));
+    }
+  } else {
+    assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'));
+  }
 }
 assert.equal(painting(byId.medusa), portrait(byId.medusa));
 const battle = {t:2,units:[
@@ -172,4 +185,177 @@ for(const d of CREATURES.filter(c=>RIGGED.has(c.id))) {
     assert.doesNotMatch(attributes(u)+ability(u),/undefined|NaN|\{p\}/);
   }
   for(const k of traitsOf(d)) assert.ok(TRAITS[k]?.th.every((_,i)=>TRAITS[k].txt[i]));
+}
+
+// The shop, hover preview and unit sheet use the same non-mutating simulator
+// preview. Check every entry, including unrigged creatures in developer mode.
+import {championPanel,highlights,suggestedItems} from '../bestiary/modes/js/agora/champion.js';
+import {ITEMS} from '../bestiary/js/items.js';
+{
+  const g=R.newGame({region:'mideast',seed:17,layers:[]}),saved=R.snapshot(g);
+  const preview=(cid,star=1,items=[])=>inspectUnit(g,{cid,star,items});
+  for(const d of CREATURES)for(const star of [1,2,3]){
+    const u=preview(d.id,star);
+    const h=highlights(u),items=suggestedItems(u);
+    assert.equal(h.rows.length,6);
+    assert.equal(+h.rows[0][1],u.maxhp);
+    assert.equal(+h.rows[1][1],u.maxMana);
+    assert.equal(parseInt(h.rows[2][1],10),u.range);
+    assert(h.special.length>0);
+    assert.equal(items.length,6);
+    assert.equal(new Set(items.map(i=>i.id)).size,6);
+    assert.equal(items.filter(i=>i.core).length,3);
+    assert(items.every(item=>ITEMS[item.id]));
+    for(const quick of [true,false]){
+      const html=championPanel(u,'Shop',[],quick);
+      assert.doesNotMatch(html,/NaN|undefined|\{p\}/,d.id);
+      assert.match(html,/Suggested items/);
+      assert.equal((html.match(/class="pick-art/g)||[]).length,6);
+      if(!quick){
+        assert.match(html,/Cast preview/);
+        assert.match(html,/Alternatives/);
+        assert.match(html,/data-rank="3"/);
+        assert.doesNotMatch(html,/class="forge-pair"/);
+      }
+      if(RIGGED.has(d.id))assert.doesNotMatch(html,/class="crest"/,d.id);
+    }
+  }
+  assert.equal(highlights(preview('girtablilu')).magic,0);
+  assert.match(highlights(preview('girtablilu',2)).special,/352 shield/);
+  assert.equal(highlights(preview('humbaba')).magic,200);
+  assert.equal(highlights(preview('humbaba',1,['rod+rod'])).magic,340);
+  const plague=preview('pazuzu',1,['rod+rod']);
+  assert.match(highlights(plague).special,/110 per second.*440 each/);
+  assert.equal(highlights(plague).magic,0);
+  assert(suggestedItems(plague).every(item=>!item.id.includes('rod')));
+  assert.equal(highlights(preview('peri')).magic,140);
+  const ready=suggestedItems(preview('pazuzu',1,['tear']),['tear']);
+  assert(ready.find(o=>o.id==='tear+tear').ready);
+  assert(!ready.find(o=>o.id==='bow+tear').ready);
+  assert.deepEqual(R.snapshot(g),saved);
+  console.log('PASS champion portraits, recipes and special moves across',CREATURES.length*3,'rank variations');
+}
+
+// Every preview and exercise stays isolated from match RNG. Recipes use
+// distinct inventory indices and respect occupied equipment slots.
+import {catalogue,atlas,fitItem,craft,matches} from '../bestiary/modes/js/agora/equipment.js';
+import {inspectItem,comparison} from '../bestiary/modes/js/agora/armoury.js';
+import {setTableau as exhibition} from '../bestiary/modes/js/agora/nocturne.js';
+{
+  const g=R.newGame({region:'mideast',seed:17,layers:[]}),p=R.you(g);
+  assert.equal(p.tray.length,1);
+  exhibition(g);
+  assert.equal(p.tray.length,9);
+  const [guard,,mage]=p.board;
+  const saved=R.snapshot(g);
+  assert.equal(catalogue.length,36);
+  assert.equal(new Set(catalogue.map(id=>atlas.get(id).join('/'))).size,36);
+  for(const d of CREATURES.filter(d=>RIGGED.has(d.id)))assert(atlas.has(d.id),d.id);
+  assert.deepEqual(matches({query:'hunterS quiver'}),['bow+bow']);
+  assert.equal(matches({query:'mana tear'}).length,8);
+  assert.equal(matches({filter:'Ready'},id=>fitItem([],p.tray,id).ready).length,29);
+  assert.equal(matches({filter:'Defence'}).includes('girdle+mail'),true);
+  assert.equal(matches({filter:'Magic'}).includes('rod+rod'),true);
+  for(const part of Object.keys(COMPONENTS)){
+    const pairings=matches({part});
+    assert.equal(new Set(pairings).size,8);
+    assert(pairings.every(id=>id.split('+').includes(part)));
+  }
+  for(const id of catalogue){
+    const [a,b]=id.split('+');
+    for(const u of [guard,mage]){
+      assert.doesNotMatch(inspectItem(g,u,id),/undefined|NaN/);
+    }
+    assert(!fitItem([], [a], id).ready);
+    assert(fitItem([a], [b], id).ready);
+    assert(fitItem([], [id], id).held);
+    for(const part of Object.keys(COMPONENTS)){
+      const plan=fitItem([part],[a,b],id);
+      assert.equal(plan.ready,part===a||part===b);
+    }
+    const full=['cloak+cloak','bow+bow','rod+rod'];
+    assert(!fitItem(full,[a,b],id).ready);
+    assert(fitItem([...full.slice(0,2),b],[a],id).ready);
+  }
+  const rank3=inspectUnit(g,guard,[],3);
+  assert.equal(rank3.star,3);
+  assert.equal(guard.star,1);
+  assert.deepEqual(R.snapshot(g),saved);
+  for(const id of catalogue){
+    const [a,b]=id.split('+');
+    for(const [inventory,worn] of [[[a,b],[]],[[a],[b]],[[id],[]],[[b],['mail+mail','rod+rod',a]]]){
+      const t=R.restore(saved),q=R.you(t),u=q.board[0];
+      q.tray=inventory;u.items=worn;
+      const forecast=fitItem(u.items,q.tray,id);
+      assert(craft(t,u.uid,id));
+      assert.deepEqual(u.items,forecast.items);
+      assert.equal(q.tray.length,0);
+      assert.equal(u.items.at(-1),id);
+      const stop=R.snapshot(t);
+      assert(!craft(t,u.uid,id));
+      assert.equal(R.snapshot(t),stop);
+    }
+  }
+  assert.match(comparison(inspectUnit(g,mage),inspectUnit(g,mage,['bow+tear'])),/35 \/ 80/);
+  assert(!craft(g,guard.uid,'mail+mail'));
+  assert.deepEqual(R.snapshot(g),saved);
+  assert(craft(g,guard.uid,'girdle+mail'));
+  assert.equal(p.tray.length,7);
+  assert.deepEqual(guard.items,['girdle+mail']);
+  assert.deepEqual(R.snapshot(R.restore(saved)),saved);
+  console.log('PASS Armoury · 36 paintings, 64 component routes, 144 equipment transactions and all 28 special illustrations');
+}
+
+import {traitData,traitPreview,effect,crest,forecast} from '../bestiary/modes/js/agora/traits.js';
+{
+  const g=R.newGame({region:'mideast',seed:17,layers:[]}),p=R.you(g);
+  assert.equal(p.bench.length,1);
+  const pool=g.pool.lamassu;
+  exhibition(g);
+  assert.equal(g.pool.lamassu,pool-1);
+  const saved=R.snapshot(g);
+  const all=Object.keys(TRAITS);
+  assert.equal(all.length,30);
+  assert.equal(new Set(all.map(crest)).size,30);
+  for(const k of all){
+    assert.match(crest(k),/data-crest="[01]"/);
+    for(const i of TRAITS[k].th.keys())assert.doesNotMatch(effect(k,i),/undefined|NaN|^\d+%/);
+    assert.doesNotMatch(traitPreview(g,k),/undefined|NaN/);
+  }
+  assert.match(effect('south',2),/4 seconds.*320/);
+  assert.match(effect('trapper',1),/1\.2 seconds/);
+  assert.match(effect('guardian',2),/80 armour.*15 armour/);
+  assert.match(effect('winged',2),/40%.*fly/);
+  assert.match(effect('serpent',2),/60 a second over 3 seconds/);
+  const k='mesopotamia',x=traitData(g,k),lam=x.members.find(m=>m.cid==='lamassu');
+  assert.equal(lam.location,'Bench');
+  assert.deepEqual([x.n,x.next,x.t],[3,4,1]);
+  assert.match(traitPreview(g,k),/3\/4.*10% less damage.*20% less damage[\s\S]*Lamassu/);
+  assert.equal(x.members.filter(m=>m.cid==='girtablilu').length,1);
+  assert.equal(traitData(g,'winged').members.find(m=>m.cid==='peri').location,'Shop');
+  const move=forecast(g,x,lam);
+  assert.equal(move.n,4);
+  assert.deepEqual(move.changes.map(c=>c.k).sort(),['bulwark','mesopotamia']);
+  assert.equal(R.snapshot(g),saved);
+  assert(R.place(g,lam.u.uid,0,4));
+  assert.match(traitPreview(g,k),/4\/6.*20% less damage.*30% less damage/);
+  assert.equal(traitData(g,'bulwark').t,1);
+  const dragon=x.members.find(m=>m.cid==='tiamat');
+  assert.equal(dragon.weight,3);
+  const swap=forecast(g,traitData(g,k),dragon,p.board[0].uid);
+  assert.equal(swap.swaps.length,4);
+  assert.equal(swap.n,6);
+  assert.equal(swap.outgoing,p.board[0]);
+  assert(swap.changes.some(c=>c.k==='bulwark'&&!c.gain));
+  assert.equal(traitData(g,'sorcerer').members.find(m=>m.cid==='tiamat').weight,1);
+  p.board.push({...p.board[0],uid:400,star:3});
+  assert.equal(traitData(g,k).n,4);
+  p.board.push({cid:'tiamat'},{cid:'kusarikku'});
+  assert.equal(traitData(g,k).n,8);
+  assert.match(traitPreview(g,k),/8 MAX.*45% less damage/);
+  assert.doesNotMatch(traitPreview(g,k),/data-step="Next"/);
+  p.board=[];
+  assert.equal(traitData(g,k).n,0);
+  assert.equal(traitData(g,k).t,0);
+  console.log('PASS Nocturne traits · 30 crests, all tiers, projections, duplicates, dragon weights and maximum tiers');
 }

@@ -4,6 +4,8 @@
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+import {nocturneEffects} from './nocturne-effects.js';
+import {playNocturne} from './nocturne-combat.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {createRankPodium} from './rank-podium.js';
@@ -36,6 +38,8 @@ const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
+import {nightForm} from './nocturne-ranks.js';
+import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
@@ -328,10 +332,18 @@ export class Board {
   setArena(mode, theme = null) {
     theme = theme === 'sapphire-night' ? theme : null;
     if (this.arenaMode === mode && this.arenaTheme === theme) return;
+    this.endBattleLight();
     this.arenaMode = mode; this.arenaTheme = theme; this.arenaTime = 0;
     this.gardenLight = null;
     if (this.arena) {
       const old = this.arena;
+      if (old.nocturne) {
+        this.midline.visible = true;
+        for(const f of this.figs.values())this.tintPlinth(f,false);
+        this.sun.shadow.intensity = 1;
+        this.midline.scale.z = 1;
+        for (const tile of this.tiles) tile.scale.x = tile.scale.z = 1;
+      }
       this.S.remove(old.root);
       // Custom arenas own their detached tile/dais maps as well as scenery.
       if (old.dispose) old.dispose();
@@ -390,6 +402,32 @@ export class Board {
     a.setPhase?.(this.arenaPhase || 'preview');
     a.lighting?.(this,0);
     a.update(0,this.gardenLight?.(0) || 0); // visible water and fire even with reduced motion
+  }
+  // Share Sapphire's landscape and GPU textures. Recolour the actual
+  // pickable meshes, preserving their base colours for placement hints.
+  nocturne(enabled) {
+    const active = !!(enabled && this.arenaTheme === 'sapphire-night');
+    if (this.arena.nocturne === active || (!active && !this.arena.nocturne)) return;
+    if(!active)this.endBattleLight();
+    else if(!this.still)this.battleLight=nocturneEffects(this.S,graphics().lite);
+    this.arena.nocturne = active;
+    this.arena.setNocturne(active);
+    for(const f of this.figs.values())this.tintPlinth(f,active);
+    const palette = active ? [0x637ea5,0x506990,0x766c8a,0x625d7c] : this.arena.tileColors;
+    for (const tile of this.tiles) {
+      const {r,c,base} = tile.userData;
+      base.set(palette[(r >= HALF ? 0 : 2) + ((r+c)%2)]);
+      tile.material.color.copy(base);
+      tile.scale.x = tile.scale.z = active ? 1.021 : 1;
+    }
+    this.R.toneMappingExposure = active ? .96 : this.arena.A.exposure;
+    this.S.fog.near = active ? 17 : this.arena.A.fog[1];
+    this.S.fog.far = active ? 66 : this.arena.A.fog[2];
+    this.S.fog.color.set(active ? 0x344977 : this.arena.A.fog[0]);
+    this.dais.material.color.set(active ? 0x39486b : this.arena.A.dais);
+    this.sun.shadow.intensity = active ? .52 : 1;
+    this.midline.visible = !active;
+    this.midline.material.color.set(active ? 0x8b91ab : 0xbacbd9);
   }
   setArenaPhase(phase) {
     if (this.arenaPhase === phase) return;
@@ -458,24 +496,27 @@ export class Board {
   // list: [{key, cid, star, side, zone:'board'|'bench', c, r, i}] — figures not in the list are removed
   sync(list, battle) {
     if (this.battle && this.battle !== battle) {
+      this.battleLight?.reset();
       this.pendingFX = [];
       this.shake = 0;
       for (const e of this.fx) this.release(e);
       this.fx.length=0;
     }
+    if(battle && !this.battle)this.battleLight?.reset();
     this.battle = battle || null;
     const keep = new Set(list.map(u => u.key));
-    for (const [k, f] of this.figs) if (!keep.has(k)) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); this.figs.delete(k); }
+    for (const [k, f] of this.figs) if (!keep.has(k)) { this.dropFigure(f); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side) { if (f) { removeFourthAura(f); f.rankAura?.dispose(); this.S.remove(f.g); f.el.remove(); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
       if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
       if (!f.rankAura && u.star > 1) this.rankPodium(f); // power returns after a combat death/reset
       // Face the player in formation view. Combat turns the same model toward its target.
       if (!battle || f.yaw == null || !f.inBattle) {
-        f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : 0;
+        const turn = !battle && this.arena?.nocturne ? (3 - u.c) * .15 : 0;
+        f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : turn || 0;
       }
       if (!f.inBattle) f.g.position.copy(f.to);
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
@@ -517,27 +558,56 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    f.night=!!this.arena?.nocturne;
+    f.plinth=[disc,paint,carve,lip,band];
+    f.foot=disc.material; f.cap=lip.material;
+    if(this.arena?.nocturne)this.tintPlinth(f,true);
     this.rankPodium(f);
     return f;
+  }
+  tintPlinth(f,night) {
+    f.foot.color.set(night?0x584123:0x7a6a55);
+    f.foot.metalness=night?.46:0; f.foot.roughness=night?.46:.95;
+    f.cap.color.set(night?(f.side==='A'?0x27365a:0x522335):0x8c7b63);
+    f.cap.metalness=night?.23:0; f.cap.roughness=night?.76:.90;
   }
   rankPodium(f) {
     f.rankAura?.dispose();
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
-  // The normal drop-in is also the one-star model. Only request an ascended
-  // model when it first appears, sharing it between both sides of the board.
+  dropFigure(f){
+    f.performance?.dispose(); f.coating?.dispose();
+    removeFourthAura(f); f.rankAura?.dispose();
+    // The carved top and painted band share the court's glyph materials.
+    for(const child of f.plinth||[]){
+      child.geometry.dispose();
+      if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
+    }
+    this.S.remove(f.g); f.el.remove();
+  }
+  promote(f){
+    if(!f.night || this.still || this.battle || this.figs.get(f.key)!==f)return;
+    if(!f.body.children.length){f.reveal=true;return}
+    f.reveal=false;
+    const gold=f.star===3;
+    this.battleLight?.add('field',gold?'coronation':'ascend',f.g.position,gold?1.52:1.18,
+      gold?0xffc261:0x9edaff,gold?1.12:.88,f);
+  }
+  // Load just the visible ranks. Standard arenas retain their original skins.
   model(id, f, fallback = false) {
-    const key = fallback ? id : (rankForm(id, f.star)?.key || id);
+    const form = !fallback && f.night && nightForm(id,f.star);
+    const key = fallback ? id : (form?.key || rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl);
+        if(form)finishRank(sc,form);
         if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-        const k = 1.15 * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        const wrap = new THREE.Group(); wrap.add(sc); deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+        const wrap = new THREE.Group(); wrap.add(sc); if(!form || id!=='pazuzu')deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -552,22 +622,30 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    f.performance?.dispose(); f.performance=null;
+    f.coating?.dispose(); f.coating=null;
+    const form=f.night && nightForm(f.cid,f.star);
+    const custom=form && form.key===f.modelKey;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
+      if(custom && !this.still)f.performance=rankPerformance(s,form,graphics().lite);
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
+    if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
+    if(f.reveal)this.promote(f);
     this.rankPodium(f); // retire the placeholder's rank resources on model replacement
   }
   hasModel(id) {
-    if (rankForm(id)) {
-      const states = [1,2,3].map(star => this.models[rankForm(id,star)?.key]?.state);
+    const getForm=this.arena?.nocturne && nightForm(id) ? nightForm : rankForm;
+    if (getForm(id)) {
+      const states = [1,2,3].map(star => this.models[getForm(id,star)?.key]?.state);
       if (states.includes('ok')) return 'ok';
       if (states.includes('loading')) return 'loading';
     }
@@ -588,7 +666,18 @@ export class Board {
     }
     x.el?.remove();
   }
+  endBattleLight(){
+    if(!this.arena?.nocturne)return;
+    this.battleLight?.dispose();
+    this.battleLight=null;
+    this.pendingFX=[];
+  }
   events(list) {
+    if(!list.length)return;
+    if(this.arena?.nocturne){
+      if(!this.still&&!this.battleLight)this.battleLight=nocturneEffects(this.S,graphics().lite);
+      return playNocturne(this,list,atkClip,playClip);
+    }
     const timed = new Map(), replaced = new Set();
     const hold = new Map(); // champions whose hit flashes wait until a special's effect actually reaches them
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
@@ -841,7 +930,11 @@ export class Board {
       } else f.body.rotation.y = 0;
       if (f.knock > 0) { // a blow pushes it back a little, then it settles where it stood
         f.knock -= dt; const p = 1 - Math.max(0, f.knock) / f.knockT, k = p < .25 ? sm(p / .25) : 1 - sm((p - .25) / .75);
-        if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
+        if (f.recoil && this.arena?.nocturne) {
+          const d=f.recoil,s=f.recoilStrength*k;
+          f.body.position.x+=(d.x*cy-d.z*sy)*s;
+          f.body.position.z+=(d.x*sy+d.z*cy)*s;
+        } else if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
         f.body.rotation.x -= k * .06; }
       if (f.rear > 0) { // Fafnir rears up and back, holds, then pitches forward as the fire comes
         f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .5 ? sm(p / .5) : (q => 1 - 1.25 * sm(Math.min(1, q / .45)) + .25 * sm(Math.max(0, (q - .45) / .55)))((p - .5) / .5);
@@ -881,6 +974,10 @@ export class Board {
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if(f.performance && f.acts){
+        const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
+        if(take){const clip=take.getClip();f.performance.update(clip.name,take.time/clip.duration)}
+      }
       if (f.gateStrike && !this.still) gateFrame(f);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
@@ -945,12 +1042,15 @@ export class Board {
       const a = Math.sin(T * .13) * this.drift, dx = this.home.x - this.look.x, dz = this.home.z - this.look.z;
       this.C.position.set(this.look.x + dx * Math.cos(a) + dz * Math.sin(a), this.home.y, this.look.z - dx * Math.sin(a) + dz * Math.cos(a)); this.C.lookAt(this.look);
     }
+    this.battleLight?.tick(elapsed);
     this.paintFrame(rect, v);
   }
 
   // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
   // same pose and project its overlays with the freshly updated camera matrix.
   paintFrame(rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3()) {
+    this.arena?.placeShadows?.(this.figs);
+    this.battleLight?.paint(this.C);
     this.R.render(this.S, this.C);
     for (const f of this.figs.values()) {
       v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);

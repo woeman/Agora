@@ -19,8 +19,8 @@ export function modelFile(key){return (key.startsWith('ranks/') ? key : 'models/
 
 // Preview only the result of buying this copy. The shop still sells one
 // one-star creature. Two existing pairs can produce a double promotion.
-export function promotionStar(owned,id) {
-  if(!forms.has(id))return 1;
+export function promotionStar(owned,id,all=false) {
+  if(!all&&!forms.has(id))return 1;
   const pair=n=>owned.filter(u=>u.cid===id && u.star===n).length>=2;
   return !pair(1) ? 1 : pair(2) ? 3 : 2;
 }

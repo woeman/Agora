@@ -1,0 +1,50 @@
+const finishes = {
+  humbaba: {
+    ranks:[["Outer Grove",48,40],["The Forest Wakes",50,31],["The Cedar God",51,37]],
+    motif:'cedar', colour:0x68ffae, light:4.4
+  },
+  pazuzu: {
+    ranks:[["The Starved",56,45],["The Defiler",65,38],["King of the Western Wind",65,37]],
+    boardScale:[.72,1.01,1.28],
+    motif:'gale', colour:0xcc7dff, light:4.1
+  },
+  lamassu: {
+    ranks:[["The Threshold",59,34],["The Royal Gate",59,33],["The Eternal Palace",63,32]],
+    motif:'gate', colour:0xffd17b, light:3.5
+  },
+  karkadann: {
+    ranks:[["The Wanderer",53,57],["The Iron Steppe",54,57],["The Mountain Breaker",51,55]],
+    motif:'dust', colour:0xffac48, light:3.4
+  },
+  peri: {
+    ranks:[["Morning Dew",58,25],["The Perfumed Garden",59,24],["The Last Spring",59,25]],
+    motif:'petals', colour:0xffb2d7, light:3.1
+  },
+  kraken: {
+    ranks:[["The Deep",56,54],["The Sunken Fleet",54,54],["The Abyssal King",55,54]],
+    boardScale:[.87,1.055,1.21],
+    motif:'tide', colour:0x4ae8ff, light:4.6
+  },
+  mushussu: {
+    ranks:[['Kilnscale',0,77],['The Glazed Guard',36,43],['Warden of Ishtar',100,5]],
+    boardScale:[.86,1,1.14],motif:'ishtar',colour:0x66bfff,light:3.9
+  }
+};
+
+const forms=new Map();
+for(const [id,finish] of Object.entries(finishes)){
+  const scales=finish.boardScale || (id==='humbaba'?[.99,1.115,1.26]:id==='peri'?[1,1.068,1.21]:[1,1.068,1.16]);
+  forms.set(id,finish.ranks.map(([title,x,y],i)=>{
+    const star=i+1, name=id+'-'+star, strip=id==='mushussu';
+    return {id,title,x,y,star,finish,scale:scales[i],strip,key:'ranks/nocturne/'+name,
+      image:new URL('../ranks/nocturne/'+(strip?id:name)+'.webp',import.meta.url).href};
+  }));
+}
+export function nightForm(id,star=1){return forms.get(id)?.[star-1]}
+export function rankPainting(form){
+  const {strip,image,star,x,y}=form;
+  // The three Ishtar forms share an illustration with unequal spacing.
+  const size=strip?[440,380,305][star-1]+'% auto':'cover';
+  const crop='background-size:'+size+';background-position:'+x+'% '+y+'%';
+  return '<span class="nocturne-face rank-paint" aria-hidden="true"><i style="background-image:url('+image+');'+crop+'"></i></span>';
+}
