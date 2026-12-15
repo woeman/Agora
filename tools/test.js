@@ -114,6 +114,9 @@ t('manifest, icons and fonts the page links to all exist', () => { const man = J
   const refs = [...man.icons.map(i => i.src), ...[...html.matchAll(/<link [^>]*href="([^"]+)"/g)].map(m => m[1]).filter(h => !/^https?:/.test(h))];
   const css = fs.readFileSync(path.join(ROOT, 'fonts/fonts.css'), 'utf8'); refs.push(...[...css.matchAll(/url\(([^)]+)\)/g)].map(m => 'fonts/' + m[1]));
   eq(refs.filter(r => !fs.existsSync(path.join(ROOT, r))).join(','), ''); ok(man.icons.some(i => i.purpose === 'maskable')); ok(!html.includes('fonts.googleapis'), 'no network fonts'); });
+t('offline updates reuse unchanged files and preserve the running game', () => {
+  require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools/test-agora-cache.mjs')], {stdio: 'inherit'});
+});
 t('web build lists every file with a hash and the service worker is filled in', () => { const os = require('os'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'agora-www-'));
   require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools/build-web.js'), out]);
   const sw = fs.readFileSync(path.join(out, 'sw.js'), 'utf8'); ok(!sw.includes('__VERSION__') && !sw.includes('__FILES__'));

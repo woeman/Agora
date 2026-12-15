@@ -611,6 +611,19 @@
         "tools/test-lamassu.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/offline-reuse-2026-12-15",
+      "requestedBy": "Will",
+      "pullRequest": 176,
+      "reason": "Will approved the loading fix for publication after checks. Reuse unchanged offline files across updates, keep existing cached models and artwork available, and test installation, activation and startup failures.",
+      "files": [
+        "dropins/slots.json",
+        "tools/build-web.js",
+        "tools/sw-template.js",
+        "tools/test-agora-cache.mjs",
+        "tools/test.js"
+      ]
     }
   ]
 }
