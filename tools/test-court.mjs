@@ -27,8 +27,16 @@ for (const [i,id] of PAINTINGS.entries()) {
       assert.ok(card.includes('girtablilu-' + star + '-painting.webp'));
       assert.equal(card,painting(byId[id],undefined,star));
     }
+  } else if (id === 'kraken') {
+    // The gallery, classic board and Nocturne shop share his three paintings.
+    for (const star of [1,2,3]) {
+      const image = '/ranks/nocturne/kraken-' + star + '.webp';
+      assert.ok(painting(byId[id],undefined,star).includes(image));
+      assert.ok(portrait(byId[id],undefined,star).includes(image));
+      assert.ok(nocturneOffer(byId[id],star).includes(image));
+    }
   } else {
-    assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'));
+    assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'),id);
   }
 }
 assert.equal(painting(byId.medusa), portrait(byId.medusa));
