@@ -28,7 +28,7 @@ export const spells={
   marid:      [0x87d8fa,'tide','tidepool',.54],
   mushussu:   [0xd6d678,'wind',null,13/30],
   nasnas:     [0xcbadfa,null,'abyss',.60],
-  pazuzu:     [0x9de0bd,'wind','tempest',.60],
+  pazuzu:     [0xbb956e,'wind','tempest',.60],
   peri:       [0xffb6d8,'blink','blessing',.48],
   roc:        [0xf3ac6b,'quill','blessing',.60],
   simurgh:    [0x87e6cf,'quill','blessing',.60],

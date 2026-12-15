@@ -78,7 +78,7 @@ function surface(root,base,board,lite){
 }
 export function footing(parent,id,star,{board=false,lite=false,offset=0}={}){
   const tide=id==='kraken';
-  if(!tide)return null;
+  if(!tide&&id!=='pazuzu')return null;
   const root=new T.Group();parent.add(root);
   root.name=tide?'Living shore':'Sirocco grit';
   const base=(board?[0,.535,.589,.641]:[0,.649,.725,.791])[star];
