@@ -305,3 +305,57 @@ import {setTableau as exhibition} from '../bestiary/modes/js/agora/nocturne.js';
   assert.deepEqual(R.snapshot(R.restore(saved)),saved);
   console.log('PASS Armoury · 36 paintings, 64 component routes, 144 equipment transactions and all 28 special illustrations');
 }
+
+import {traitData,traitPreview,effect,crest,forecast} from '../bestiary/modes/js/agora/traits.js';
+{
+  const g=R.newGame({region:'mideast',seed:17,layers:[]}),p=R.you(g);
+  assert.equal(p.bench.length,1);
+  const pool=g.pool.lamassu;
+  exhibition(g);
+  assert.equal(g.pool.lamassu,pool-1);
+  const saved=R.snapshot(g);
+  const all=Object.keys(TRAITS);
+  assert.equal(all.length,30);
+  assert.equal(new Set(all.map(crest)).size,30);
+  for(const k of all){
+    assert.match(crest(k),/data-crest="[01]"/);
+    for(const i of TRAITS[k].th.keys())assert.doesNotMatch(effect(k,i),/undefined|NaN|^\d+%/);
+    assert.doesNotMatch(traitPreview(g,k),/undefined|NaN/);
+  }
+  assert.match(effect('south',2),/4 seconds.*320/);
+  assert.match(effect('trapper',1),/1\.2 seconds/);
+  assert.match(effect('guardian',2),/80 armour.*15 armour/);
+  assert.match(effect('winged',2),/40%.*fly/);
+  assert.match(effect('serpent',2),/60 a second over 3 seconds/);
+  const k='mesopotamia',x=traitData(g,k),lam=x.members.find(m=>m.cid==='lamassu');
+  assert.equal(lam.location,'Bench');
+  assert.deepEqual([x.n,x.next,x.t],[3,4,1]);
+  assert.match(traitPreview(g,k),/3\/4.*10% less damage.*20% less damage[\s\S]*Lamassu/);
+  assert.equal(x.members.filter(m=>m.cid==='girtablilu').length,1);
+  assert.equal(traitData(g,'winged').members.find(m=>m.cid==='peri').location,'Shop');
+  const move=forecast(g,x,lam);
+  assert.equal(move.n,4);
+  assert.deepEqual(move.changes.map(c=>c.k).sort(),['bulwark','mesopotamia']);
+  assert.equal(R.snapshot(g),saved);
+  assert(R.place(g,lam.u.uid,0,4));
+  assert.match(traitPreview(g,k),/4\/6.*20% less damage.*30% less damage/);
+  assert.equal(traitData(g,'bulwark').t,1);
+  const dragon=x.members.find(m=>m.cid==='tiamat');
+  assert.equal(dragon.weight,3);
+  const swap=forecast(g,traitData(g,k),dragon,p.board[0].uid);
+  assert.equal(swap.swaps.length,4);
+  assert.equal(swap.n,6);
+  assert.equal(swap.outgoing,p.board[0]);
+  assert(swap.changes.some(c=>c.k==='bulwark'&&!c.gain));
+  assert.equal(traitData(g,'sorcerer').members.find(m=>m.cid==='tiamat').weight,1);
+  p.board.push({...p.board[0],uid:400,star:3});
+  assert.equal(traitData(g,k).n,4);
+  p.board.push({cid:'tiamat'},{cid:'kusarikku'});
+  assert.equal(traitData(g,k).n,8);
+  assert.match(traitPreview(g,k),/8 MAX.*45% less damage/);
+  assert.doesNotMatch(traitPreview(g,k),/data-step="Next"/);
+  p.board=[];
+  assert.equal(traitData(g,k).n,0);
+  assert.equal(traitData(g,k).t,0);
+  console.log('PASS Nocturne traits · 30 crests, all tiers, projections, duplicates, dragon weights and maximum tiers');
+}

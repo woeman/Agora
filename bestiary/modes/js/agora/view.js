@@ -8,6 +8,7 @@ import * as L from './layers.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {icon} from './equipment.js';
+import {crest,openTraits,traitPreview} from './traits.js';
 import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
@@ -614,9 +615,31 @@ function dismissReadout(){
   clearTimeout(readTimer); reading=null;
   $('readout').hidden=true;
 }
+function readTrait(b) {
+  const k=b.dataset.bond,key='trait-'+k;
+  if(reading===key)return;
+  dismissReadout();reading=key;
+  readTimer=setTimeout(()=>{
+    if(key!==reading||locked()||drag)return dismissReadout();
+    const el=$('readout'), r=b.getBoundingClientRect();
+    el.innerHTML=traitPreview(G,k);
+    el.dataset.side='right';
+    el.style.setProperty('--trait-y',(r.top+r.height/2)+'px');
+    el.hidden=false;
+  },135);
+}
+$('traits').addEventListener('focusin',e=>{
+  const b=e.target.closest('[data-bond]');
+  if(b && b.matches(':focus-visible') && isNocturne() && !locked() && innerWidth>=760 && innerHeight>=530) readTrait(b);
+});
+$('traits').addEventListener('focusout',dismissReadout);
+$('traits').addEventListener('scroll',dismissReadout);
 function readUnit(e) {
-  if(!isNocturne() || !planReady() || locked() || drag || sel || cameraLooking() ||
+  if(!isNocturne() || locked() || drag || cameraLooking() ||
       e.buttons || e.pointerType==='touch' || innerWidth<760 || innerHeight<530) return dismissReadout();
+  const bond=e.target.closest('#traits [data-bond]');
+  if(bond)return readTrait(bond);
+  if(sel || !planReady())return dismissReadout();
   const p=R.you(G), offer=e.target.closest('#shop [data-i]');
   const uid=+e.target.closest('#bench .u')?.dataset.uid;
   const tile=!offer && !uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
@@ -736,8 +759,8 @@ function inspectOffer(index,level=1) {
       <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
       ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
       <button class="btn" data-done>Back</button></div>
-    ${night?championPanel(stats,'Shop',me.tray,false,1):`<div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>`}
-    ${traitTags(d)}
+    ${night?championPanel(stats,'Shop',me.tray,false,1,traitTags(d)):`<div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>`}
+    ${night?'':traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+rankForm(cid,rank).title+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
     <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
@@ -747,7 +770,7 @@ function inspectOffer(index,level=1) {
     if(e.target.closest('[data-prev]'))return step(-1);
     if(e.target.closest('[data-next]'))return step(1);
     const bond=e.target.closest('[data-bond]');
-    if(bond)return teamSheet(bond.dataset.bond,()=>inspectOffer(index));
+    if(bond)return teamSheet(bond.dataset.bond,()=>inspectOffer(index,level));
     if (e.target.closest('[data-buy]')) { close(); inspecting = false; recruit(index,cid); render(); }
     else if (e.target.closest('[data-done]')) close();
   };
@@ -760,7 +783,7 @@ function galleryLink(d,star=1) {
 }
 function traitTags(d) {
   return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>
-    '<button type="button" data-bond="'+k+'" aria-haspopup="dialog">'+emblem(k)+TRAITS[k].name+'</button>').join('')+'</div>';
+    '<button type="button" data-bond="'+k+'" aria-haspopup="dialog">'+(isNocturne()?crest(k):emblem(k))+TRAITS[k].name+'</button>').join('')+'</div>';
 }
 function fieldChoices(uid) {
   const html=moveOptions(G,uid);
@@ -813,10 +836,10 @@ function showUnitDetails(uid,level) {
   const field=me.board.includes(u), night=isNocturne();
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
-    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
+    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star,traitTags(d)):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
     <div class="meta">${form ? esc(form.title)+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
-    ${traitTags(d)}
+    ${night?'':traitTags(d)}
     ${night?'':`<div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>${ability(s)}`}
     ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
@@ -831,7 +854,7 @@ function showUnitDetails(uid,level) {
       close(); $('sel').querySelector('[data-a=details]')?.focus({preventScroll:true}); return;
     }
     const bond = e.target.closest('[data-bond]');
-    if (bond) return teamSheet(bond.dataset.bond, () => showUnitDetails(uid), 'Back to creature');
+    if (bond) return teamSheet(bond.dataset.bond, () => showUnitDetails(uid,level), 'Back to creature');
     const b = e.target.closest('[data-a]');
     if (!b || busy) return;
     const action = b.dataset.a;
@@ -860,7 +883,12 @@ $('sel').onclick = e => {
 // ------------------------------------------------------------------ synergies, routes
 function drawTraits() {
   const p = R.you(G);
-  let h = bonds(p.board).map(bondButton).join('');
+  const night=isNocturne();
+  let h = night?'<button class="trait-title" data-catalogue aria-haspopup="dialog" title="Browse all traits (T)">Team traits ›</button>':'';
+  for(const entry of bonds(p.board)){
+    const button=bondButton(entry);
+    h+=night?button.replace(emblem(entry.k),crest(entry.k)):button;
+  }
   if (G.on.caravans) {
     const held = L.routesHeld(p.board);
     h += held.length ? held.map(r => `<button class="tr2 on" style="--c:#e2b766" data-route="${r.id}">🐪 ${esc(r.name)}</button>`).join('') :
@@ -870,6 +898,13 @@ function drawTraits() {
 }
 function teamSheet(key=null,returnTo=null,returnLabel='Back to offer') {
   const p=R.you(G);
+  if(isNocturne()){
+    const box=$('box'), top=box.scrollTop, source=document.activeElement;
+    return openTraits({G,box,modal,key,returnLabel,
+      close:()=>{close();source?.focus?.({preventScroll:true});dismissReadout();},
+      returnTo:returnTo&&(()=>{returnTo();box.scrollTop=top;box.querySelector('[data-bond="'+key+'"]')?.focus({preventScroll:true});})
+    });
+  }
   const back='<div class="bond-back">'+(returnTo?'<button class="btn" data-offer>'+esc(returnLabel)+'</button>':key?'<button class="btn" data-list>All traits</button>':'')+
     '<button class="btn pri" data-done>Close</button></div>';
   const list = $('traits').innerHTML;
@@ -885,6 +920,7 @@ function teamSheet(key=null,returnTo=null,returnLabel='Back to offer') {
 $('traits').onclick = e => {
   const b = e.target.closest('[data-bond]'), r = e.target.closest('[data-route]');
   if (b) return teamSheet(b.dataset.bond);
+  if(e.target.closest('[data-catalogue]'))return teamSheet();
   if (r) { const regionRoutes = L.ROUTES.filter(x => REALMS[x.a].region === G.region || REALMS[x.b].region === G.region); toast(`Trade routes pay ${L.ROUTE_GOLD} gold a round each. Field two of each realm: ${regionRoutes.map(x => `${x.name} (${L.realmName(x.a)} and ${L.realmName(x.b)})`).join('; ')}.`, 7000); }
 };
 function drawLog() { $('log').innerHTML = G.log.slice().reverse().map(l => `<p><b>${l.r}</b>${esc(l.s)}</p>`).join(''); }
@@ -1010,7 +1046,7 @@ function menu() {
       <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
-    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury. Press T to explore traits.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
     <div class="row">${isNocturne()&&!G.setup.lesson?'<button class="btn" data-a="armoury">Armoury</button>':''}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
@@ -1398,6 +1434,9 @@ $('game').addEventListener('click', e => {
   }
 },true);
 document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && reading!=null){dismissReadout();e.preventDefault();return;}
+  if(e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
+      isNocturne()&&!e.target.matches('input,textarea,select')){e.preventDefault();return teamSheet();}
   if(e.key.toLowerCase()==='a'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
       isNocturne()&&!e.target.matches('input,textarea,select')){e.preventDefault();return armoury();}
   const toggleHud = e.key.toLowerCase() === 'h' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat;
@@ -1409,6 +1448,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape' || toggleHud) { e.preventDefault(); bareCourt(false); }
     return;
   }
+  if ($('modal').classList.contains('show') && e.target.matches('input,textarea,select') && e.key!=='Escape')return;
   if (toggleHud && isNocturne() && $('arena3d').classList.contains('on') && !document.querySelector('dialog[open]')) {
     e.preventDefault(); bareCourt(true); return;
   }

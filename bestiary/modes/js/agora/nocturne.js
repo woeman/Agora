@@ -15,6 +15,10 @@ export function setTableau(game) {
   for (const id of player.shop.filter(Boolean)) give(game.pool,id,1,byId[id].cost);
   player.shop = shop;
   for (const id of shop) take(game.pool,id);
+  // Demonstrate the fourth homeland point without affecting ordinary starts.
+  if (!player.bench.some(u=>u.cid==='lamassu') && game.pool.lamassu>0 && take(game.pool,'lamassu')) {
+    player.bench.push({cid:'lamassu',uid:game.uid++,star:1,items:[]});
+  }
   player.gold = 30;
   // Exhibition only. Test all eight ingredients and a double Tear recipe.
   player.tray=['tear','bow','girdle','mail','rod','cloak','glove','sword','tear'];

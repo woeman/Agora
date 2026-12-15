@@ -82,7 +82,7 @@ function sockets(u){
       '<span class="empty-setting" aria-label="Empty slot">◇</span>';
   }).join('')+'<button class="open-gear" data-gear="">Armoury ›</button></div>';
 }
-export function championPanel(u,context,tray,quick=false,actual=u.star) {
+export function championPanel(u,context,tray,quick=false,actual=u.star,tags='') {
   const d=u.d,h=highlights(u),items=recommendations(u,tray);
   const choices=items.map(o=>itemChoice(u,o,quick));
   const mana=Math.min(u.maxMana,u.mana);
@@ -95,6 +95,7 @@ export function championPanel(u,context,tray,quick=false,actual=u.star) {
         <div class="champion-lineage">${REALMS[d.realm].name} · ${ROLES[d.role].name}${d.dragon?' · 2 places':''}</div>
       </div>
     </div>
+    ${tags}
     ${quick?'':`<div class="starting-bars"><span>Health ${fmt(u.maxhp)}</span><span style="--mana:${pct(mana/u.maxMana)}">Mana ${fmt(mana)} / ${u.maxMana}</span></div>`}
     ${statLine(h.rows)}
     ${quick?'':`<div class="secondary-stats"><span>Speed <b>${fmt(u.as*u.asMul)}/s</b></span><span>Crit <b>${pct(Math.min(1,u.crit))}</b></span><span>Magic ward <b>${pct(1-u.abTaken)}</b></span></div>`}
