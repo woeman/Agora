@@ -27,6 +27,7 @@ const finishes = {
   },
   kraken: {
     ranks:[["The Deep",56,54],["The Sunken Fleet",54,54],["The Abyssal King",55,54]],
+    galleryScale:[.79,.9,1], boardScale:[.87,1.055,1.21],
     motif:'tide', colour:0x4ae8ff, light:4.6
   }
 };

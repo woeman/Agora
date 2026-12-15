@@ -600,11 +600,12 @@ export class Board {
     x.el?.remove();
   }
   events(list) {
-    const timed = new Map(), replaced = new Set();
+    const timed = new Map(), replaced = new Set(), grasping = new Set();
     const hold = new Map(); // champions whose hit flashes wait until a special's effect actually reaches them
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
       if (e.t !== 'cast') return; const tg = []; let main = null;
       for (let j = i + 1; j < list.length && list[j].t !== 'cast'; j++) { const x = list[j], v = this.byUid(x.u);
+        if (x.t === 'pulled' && x.a === e.u && v) main = v;
         if (x.t === 'dmg' && x.how === 'ab' && v && !tg.includes(v)) tg.push(v); if (x.t === 'cloud' && v) main = main || v; }
       e.tg = tg; e.main = main || tg[0] || null; });
     for (const e of list) {
@@ -661,7 +662,7 @@ export class Board {
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         const form = rankForm(f.cid,f.star);
-        const ranked = form?.finish && rankCast(this,f,form,graphics().lite);
+        const ranked = form?.finish && rankCast(this,f,form,graphics().lite,e.main);
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
         let lag = 0;
         if (this.still) {
@@ -669,6 +670,11 @@ export class Board {
         }
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
+        }
+        else if (ranked && f.cid==='kraken') {
+          grasping.add(f);
+          playClip(f,'cast');
+          lag=ranked.impact;
         }
         else if (ranked && f.cid==='humbaba' && f.acts?.cast) {
           playClip(f,'cast');
@@ -732,8 +738,27 @@ export class Board {
         for (let i = 0; i < 3; i++) this.ringFx(a, i ? '#ff7a1a' : '#ffd27a', (e.r || 1) * .7, d0 + i * .1); this.flameBurst(a, (e.r || 1) + .5); }
       else if (e.t === 'scream' && f) { for (let i = 0; i < 4; i++) this.ringFx(f, '#cfe4ff', (e.r || 2) * .55, i * .12); f.scream = .7;
         for (const u of e.all || []) { const v = this.byUid(u); if (v) this.weakFx(v, 3); } } // each rival it reached wears a pale wisp while it hits softer
-      else if (e.t === 'pulled' && f) { if (a && legendary(a) && !this.still) legendGrab(this,a,f); else if (a) { if (this.still || !startReach(a, f, true)) this.armFx(a, f); playClip(a, 'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4; } f.hold = .32; f.pulled = .9; this.num(f, 'Dragged in', 'cast'); }
-      else if (e.t === 'grab' && a && b) { if (legendary(a)&&!this.still) legendGrab(this,a,b); else if (this.still || !startReach(a, b, true)) this.armFx(a, b); playClip(a, 'attack'); b.hold = .32; b.pulled = .9; this.num(b, 'Dragged in', 'cast'); a.lunge = a.lungeT = .6; a.lungeK = .4; }
+      else if (e.t === 'pulled' && f) {
+        if (a && !grasping.has(a)) {
+          if (legendary(a) && !this.still) legendGrab(this,a,f);
+          else {
+            if (this.still || !startReach(a, f, true)) this.armFx(a, f);
+            playClip(a,'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4;
+          }
+        }
+        f.hold = .32; f.pulled = .9; this.num(f,'Dragged in','cast');
+      }
+      else if (e.t === 'grab' && a && b) {
+        // Opening pull has no cast event. Give it the same single owner.
+        const tide = a.cid==='kraken' && rankCast(this,a,rankForm(a.cid,a.star),graphics().lite,b);
+        if (tide) playClip(a,'cast');
+        else {
+          if (legendary(a)&&!this.still) legendGrab(this,a,b);
+          else if (this.still || !startReach(a,b,true)) this.armFx(a,b);
+          playClip(a,'attack'); a.lunge = a.lungeT = .6; a.lungeK = .4;
+        }
+        b.hold = .32; b.pulled = .9; this.num(b,'Dragged in','cast');
+      }
     }
   }
   // the whole view flashes a colour for a moment (Ifrit's fireball landing)

@@ -145,7 +145,9 @@ for(const id of names) {
     b.still=true;rankCast(b,f,form);assert(!b.fx.length);
     b.still=false;
     rankCast(b,{...f,modelKey:id},form);assert(!b.fx.length);
-    rankCast(b,f,form,star===2);
+    const victim={g:new T.Group()};
+    victim.g.position.set(-1.31,0,3.7);
+    rankCast(b,f,form,star===2,victim);
     assert.equal(b.fx.length,1);
     for(const fx of b.fx){
       let batches=0,disposed=0;
@@ -154,14 +156,44 @@ for(const id of names) {
       });
       assert(batches>1);
       for(let k=0;k<=24;k++){
+        if(k>5)victim.g.position.multiplyScalar(.887);
         fx.upd(fx,k/24);
+        if(id==='kraken' && (k===6 || k===10)){
+          const arm=fx.m.getObjectByName('Coiling arm');
+          const tip=arm.geometry.getAttribute('position');
+          point.fromBufferAttribute(tip,tip.count-1).multiplyScalar(fx.m.scale.x).setY(0);
+          assert(point.distanceTo(victim.g.position)<.48);
+        }
         fx.m.traverse(o=>{
           if(o.isInstancedMesh)assert(o.instanceMatrix.array.every(Number.isFinite));
           if(o.geometry)assert(o.geometry.attributes.position.array.every(Number.isFinite));
         });
       }
       if(id==='humbaba')assert(b.shake>0 && fx.m.getObjectByName('New growth'));
-      if(id==='kraken')assert(fx.m.getObjectByName('Breaking wave'));
+      if(id==='kraken'){
+        assert(!fx.m.getObjectByName('Pressure waves'));
+        for(const label of ['Breaking wave','Undertow','Coiling arm']){
+          const g=fx.m.getObjectByName(label).geometry;
+          assert(g.attributes.color.array.every(Number.isFinite));
+          assert(g.attributes.normal.array.every(Number.isFinite));
+          for(let k=3;k<g.attributes.color.array.length;k+=4)assert.equal(g.attributes.color.array[k],0);
+        }
+      }
+      // The opening pull and the later spell each get exactly one wave.
+      if(id==='kraken'){
+        const attacker={...f,cid:id,star}, state={...victim};
+        const table=Object.assign(Object.create(Board.prototype),{
+          S:new T.Scene(),fx:[],clock:{elapsedTime:0},byUid:n=>[attacker,state][n],num(){}
+        });
+        for(const events of [[{t:'grab',a:0,b:1}],[{t:'cast',u:0},{t:'pulled',a:0,u:1}]]){
+          table.events(events);
+          assert.equal(table.fx.length,1);
+          const burst=table.fx.pop();
+          assert(burst.m.getObjectByName('Coiling arm'));
+          assert.equal(state.pulled,.9);
+          table.release(burst);
+        }
+      }
       b.release(fx);
       assert.equal(batches,disposed);
     }

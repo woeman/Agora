@@ -29,6 +29,9 @@ export function finishRank(root, form) {
       if(mat.metalnessMap===mat.map)mat.metalnessMap=null;
       if(polished){mat.metalness=.72;mat.roughness=.48}
       else if(organic){mat.metalness=.08;mat.roughness=kind==='wood'?.86:.73}
+      if(finish.motif==='tide' && (kind==='hide'||kind==='silk')){
+        mat.roughness=.62;mat.metalness=.037;
+      }
       if(!mat.emissiveMap){
         mat.emissiveMap=mat.map;
         mat.emissive.setRGB(.014,.015,.019).multiplyScalar(polished?.6:1);
@@ -48,7 +51,7 @@ const beats={
   dust:[1.08,1.84], petals:[.63,1.53], tide:[.36,1.60]
 };
 
-export function rankSpectacle(form,lite=false){
+export function rankSpectacle(form,lite=false,target=null){
   const {star,finish:{motif,colour}}=form;
   const [impact,life]=beats[motif], root=new T.Group(), actions=[];
   root.name='Rank · '+form.title;
@@ -81,24 +84,26 @@ export function rankSpectacle(form,lite=false){
     o.scale.set(Math.max(.00001,w),Math.max(.00001,h),Math.max(.00001,z));
   }
   const chip=()=>new T.OctahedronGeometry(1);
-  const ring=new T.RingGeometry(.974,1,lite?42:88);
-  ring.rotateX(-PI/2);
-  batch('Pressure waves',ring,star+1,[light,0xffefcc],(o,i,t,u)=>{
-    const a=i===0?1-sat(t/impact):sat((u-.058*(i-1))/.55);
-    const r=i===0?.77*a:.19+1.28*(1-(1-a)**2);
-    const w=r*Number(a>0 && a<1);
-    o.position.set(0,.048+.014*i,0);o.rotation.y=a;o.scale.set(w,1,w);
-  },{...glow,opacity:.36,side:T.DoubleSide});
   const earth=motif==='cedar', surf=motif==='tide', rock=earth||motif==='dust';
-  // Fragments use individual ballistic arcs with a narrow launch window.
-  batch(surf?'Whitewater':'Sparks',surf?new T.SphereGeometry(1,5,4):chip(),count(surf?110:56),
-    surf?[0xb2ffff,0x408dff,0x68d5ff,0xeaffff]:[light,light,0xffe5a2],
-    (o,i,t,u,a,v)=>{
-      const p=sat((u-.145*seed(i+72))/(.36+v*(surf?.73:.46)));
-      const h=(surf?1.61:1.24)*(.18+.82*seed(i+13)), size=(.008+v*.019)*sin(PI*p)**.43;
-      radial(o,a+.12*v,.19+(.47+seed(i+8)*1.03)*p,.083+4*h*p*(1-p),
-        Math.atan2(1,4*h*(1-2*p)),size,size*(1.55+Math.abs(p-.5)*6));
-    });
+  if(!surf){
+    const ring=new T.RingGeometry(.974,1,lite?42:88);
+    ring.rotateX(-PI/2);
+    batch('Pressure waves',ring,star+1,[light,0xffefcc],(o,i,t,u)=>{
+      const a=i===0?1-sat(t/impact):sat((u-.058*(i-1))/.55);
+      const r=i===0?.77*a:.19+1.28*(1-(1-a)**2);
+      const w=r*Number(a>0 && a<1);
+      o.position.set(0,.048+.014*i,0);o.rotation.y=a;o.scale.set(w,1,w);
+    },{...glow,opacity:.36,side:T.DoubleSide});
+    // Fragments use individual ballistic arcs with a narrow launch window.
+    batch('Sparks',chip(),count(56),
+      [light,light,0xffe5a2],
+      (o,i,t,u,a,v)=>{
+        const p=sat((u-.145*seed(i+72))/(.36+v*.46));
+        const h=1.24*(.18+.82*seed(i+13)), size=(.008+v*.019)*sin(PI*p)**.43;
+        radial(o,a+.12*v,.19+(.47+seed(i+8)*1.03)*p,.083+4*h*p*(1-p),
+          Math.atan2(1,4*h*(1-2*p)),size,size*(1.55+Math.abs(p-.5)*6));
+      });
+  }
   if(rock){
     const n=earth?6+2*star:7+2*star;
     // Forking veins of light at fixed angles, growing out towards the stone.
@@ -192,57 +197,131 @@ export function rankSpectacle(form,lite=false){
     });
   }
   if(surf){
-    const sample=new Float32Array(5);
-    function breaker(u,layer,angle,y){
-      const p=sat((u-layer*.103)/(.874-.13*layer));
-      const a=angle+.324*layer+.237*p;
-      const crest=sin(7*a+.87*layer)+.53*sin(13*a-.63)+.29*sin(23*a+p*3)+.21*cos(38*a);
-      const swell=smooth(3.8*p)*(1-smooth(1.36*(p-.21)));
-      const curl=sin(y*PI*.76)*y*.93+p*y*.72;
-      const high=(.29+.101*sin(5*a)+.96*smooth((crest+.47)*.48)+.34*Math.max(0,crest-.97))*swell*(layer?.68:1);
-      const radius=.18+.89*p+.24*layer+.48*y+.061*crest*y-.19*sin(y*PI)+.226*y**6+.039*sin(15*a-y*7)*y;
-      const altitude=.029+(.85*y+.21*sin(PI*y)-.11*y**8)*high+.071*swell*sin(y*PI)+.034*y*sin(a*37+8*p);
-      sample[0]=a;sample[1]=radius;sample[2]=altitude;sample[3]=curl;sample[4]=p;
-      return sample;
+    // One local space for the arm, its contact patch and the falling sheet.
+    // Local coordinates also let the gallery scrub backwards with no trails.
+    const focus=target||new T.Vector3(.51,0,.54);
+    const sea=new T.Color(0x0b202d),glass=new T.Color(0x307681),froth=new T.Color(0xe1e8de);
+    const tint=new T.Color(), origin=new T.Vector3();
+    actions.push((t,u)=>origin.copy(focus).multiplyScalar(1-.43*smooth(u/.76)));
+    function surface(name,cols,rows,fn,roughness=.24){
+      const g=new T.BufferGeometry(),tri=[],n=(cols+1)*(rows+1);
+      const p=new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage);
+      const c=new T.BufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage);
+      for(let j=1;j<=rows;j++)for(let i=1;i<=cols;i++){
+        const k=j*(cols+1)+i;
+        tri.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
+      }
+      g.setIndex(tri);g.setAttribute('position',p);g.setAttribute('color',c);
+      const mat=new T.MeshStandardMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,
+        vertexColors:true,roughness,metalness:.07});
+      mat.forceSinglePass=true;
+      const mesh=new T.Mesh(g,mat);
+      mesh.name=name;mesh.frustumCulled=false;root.add(mesh);
+      actions.push((t,u)=>{
+        for(let i=0;i<=cols;i++)for(let j=0;j<=rows;j++){
+          const k=j*(cols+1)+i;
+          const alpha=fn(p,k,t,u,tau*i/cols,j/rows);
+          c.setXYZW(k,tint.r,tint.g,tint.b,sat(alpha));
+        }
+        p.needsUpdate=c.needsUpdate=true;g.computeVertexNormals();
+      });
     }
-    // Outward-travelling surf. The inner wall folds back as the outer one
-    // breaks into a ridged foam lip and separate jets.
-    for(let layer=0;layer<(star===1?1:2);layer++){
-      sheet('Breaking wave',lite?88:176,10,
-        [0x071425,0x0c263e,0x193643,0x1c4853,0x255967,0x236d80,0x347683,0x4b8b99,0x76a9ac,0xafd7d1,0xe6f1e6],
-        (pos,k,t,u,x,y,mat)=>{
-          const [a,r,h,,p]=breaker(u,layer,tau*x,y);
-          pos.setXYZ(k,cos(a)*r,h,sin(a)*r);
-          mat.opacity=(layer?.46:.76)*smooth(9*p)*smooth(4*(1-p));
-        });
-    }
-    // Follow the same crest with a broken white lip. Foam separates from
-    // the water just after the apex, then falls faster than the sheet.
-    batch('Whitecaps',new T.SphereGeometry(1,5,4),count(172),
-      [0xfffdff,0xbcdadc,0x77b9c4,0xeeffff],(o,i,t,u,theta,v)=>{
-        const [a,r,h,curl,p]=breaker(u,0,theta,1-.066*v);
-        const d=smooth((p-.16)*2.32);
-        const k=smooth(7*p)*smooth((1-p)*3)*(.012+.037*v);
-        radial(o,a,r+d*.254*seed(i+17),Math.max(.036,h+.021+.32*sin(PI*d)*v-.51*d*d),-.5+curl,k,1.63*k,k*1.24);
-      },{transparent:true,opacity:.86,depthWrite:false,toneMapped:false});
-    // Narrow sheets follow the jets past the rim of the wider wave.
-    const jets=8+star*2;
-    sheet('Spray',jets*5,9,[0x103947,0x487f8c,0x95c5cc,0xebf7e7],
-      (pos,k,t,u,x,y,mat)=>{
-        const n=Math.floor(x*jets+.00001),side=(x*jets-n)*2.5-1;
-        const p=sat((u-.069*seed(n))/.94);
-        const q=smooth((1-p)*2.05)*smooth(p*3.16);
-        const a=tau*n/jets+.15*seed(n+8)+y*y*.22;
-        const r=.23+.66*y+.51*p+.21*y**5;
-        const w=side*(.107-.094*y)*q;
-        const h=(1.09+.84*seed(n+35))*(.65+.35*Math.abs(cos(a)));
-        pos.setXYZ(k,r*cos(a)-w*sin(a),.04+h*q*(1.44*y-.51*y*y),r*sin(a)+w*cos(a));
-        mat.opacity=.77*smooth(7*u)*smooth((.94-u)*4);
-      },{},jets);
-    batch('Flying foam',chip(),count(65),[0x6cfbff,0xf8ffff,0xc2efff],(o,i,t,u,a,v)=>{
-      const q=sat((u-.094*v)/.88),k=smooth(q*8)*smooth((1-q)*2);
-      radial(o,a+.33*q,.437+.92*q,.038+(1.05-q)*k*(.07+.21*v),.81+q,.019*k,.093*k);
+    // Inward spiral before contact. The patch then flattens out and recedes.
+    surface('Undertow',lite?56:104,lite?8:14,(p,k,t,u,a,y)=>{
+      const draw=smooth(t/.293),out=smooth(u/.61),fade=smooth((life-t)/.57);
+      const phase=a+4.6*t+3.8*y;
+      const streak=sin(4*phase)+.53*cos(7*phase+4*y)+.34*sin(13*a+11*t-y*6);
+      const lace=smooth((streak-.69)*1.42),swell=sin(PI*y);
+      const radius=(.016+(.41+.486*draw+.41*out)*y)*(.94+.077*sin(3*a+7*y)+.031*streak);
+      const h=.038+(.063+.034*streak+.093*(1-out))*draw*swell*fade;
+      p.setXYZ(k,origin.x+radius*cos(a),h,origin.z+radius*sin(a));
+      tint.copy(sea).lerp(glass,.18+.33*y).lerp(froth,lace*swell*(.27+.44*out));
+      return .85*fade*draw*(1-smooth((y-.67)*3));
     });
+    // A non-uniform breaking front. Each sector releases at a different
+    // instant. The thinnest sections split, leaving clear gaps in the lip.
+    const crest=(a,x)=>.5+.26*sin(3*a-.65)+.205*sin(7*a+1.8*x)+.109*cos(13*a-1.64*x)+.062*sin(27*a+4*x);
+    surface('Breaking wave',lite?88:162,lite?9:14,(pos,k,t,u,a,y)=>{
+      const q=sat((u-.041*sin(a*3)-.017*cos(7*a))/.87);
+      const lift=smooth(4.55*q)*(1-smooth((q-.235)*1.47));
+      const roll=smooth((q-.162)*2.45),c=crest(a,q);
+      const grain=sin(29*a+5*y-4*q)*cos(13*a-9*y+5*q)+.42*sin(51*a-y*7);
+      const bulk=(.32+1.26*sat(c)+.051*grain)*lift;
+      const tip=y**5,back=sin(PI*y),angle=a+.23*y+.28*q;
+      const radius=.084+.811*q+.273*y+.42*tip*(.59+.93*roll)+.146*c-.164*back+.042*grain*y;
+      const h=.045+bulk*(y+.13*back-.43*tip*roll)+.061*grain*tip*lift;
+      pos.setXYZ(k,origin.x+radius*cos(angle),Math.max(.032,h),origin.z+radius*sin(angle));
+      const foam=smooth((y-.805+grain*.086)*6.6);
+      tint.copy(sea).lerp(glass,.11+.79*y).lerp(froth,foam*(.72+.15*grain));
+      const holes=smooth(3.6*(c+.34+.29*grain-.55*y*y-.18*roll));
+      return smooth(12*q)*smooth((1-q)*3.52)*holes*(.47+.32*foam+.13*back);
+    });
+    const spray={transparent:true,depthWrite:false,opacity:.84};
+    batch('Sea spray',new T.SphereGeometry(1,5,3),count(239),
+      [0xf1eee1,0x94b4bd,0x5e96a6,0xbad3d2],(o,i,t,u,theta,v)=>{
+        const a=theta+.17*seed(i+53), c=sat(crest(a,.26));
+        const q=sat((u-.048-.21*seed(i+83))/(.31+.38*seed(i+12)+.22*c));
+        const altitude=(.41+1.35*c)*(.46+.65*v);
+        const radius=.31+.15*c+q*(.39+1.01*seed(i+7));
+        const scale=(.0026+.012*seed(i+74)**3)*smooth(q*11)*smooth((1-q)*6);
+        radial(o,a+.29+.17*q,radius,.055+4*altitude*q*(1-q),
+          Math.atan2(1,4*altitude*(1-2*q)),scale,scale*(1.07+5.1*Math.abs(q-.5)));
+        o.position.add(origin);
+      },spray);
+    batch('Torn foam',new T.SphereGeometry(1,5,3),count(124),
+      [0xb4ccc8,0xc8d7cc,0xf9f5df],(o,i,t,u,theta,v)=>{
+        const q=sat((u-.041*sin(theta*3)-.017*cos(7*theta))/.87),c=crest(theta,q);
+        const lift=smooth(4.55*q)*(1-smooth((q-.235)*1.47)),roll=smooth((q-.162)*2.45);
+        const height=(.32+1.26*sat(c))*lift;
+        const radius=.357+.811*q+.42*(.59+.93*roll)+.146*c+v*.154;
+        const scale=(.005+.019*seed(i+40))*smooth((c-.1)*3)*lift;
+        radial(o,theta+.23+.28*q,radius,.044+height*(1-.43*roll)+.154*v*lift,
+          .71+roll,scale*1.45,scale,scale*2.13);
+        o.position.add(origin);
+      },spray);
+    // The battle supplies a moving victim in local coordinates. Continue
+    // the outermost arm to their tile and tighten its tip around them.
+    if(target){
+      const axis=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(0,1,0);
+      const point=new T.Vector3(),next=new T.Vector3(),normal=new T.Vector3(),side=new T.Vector3();
+      const ink=new T.Color([0,0x713b35,0x513e42,0x392e45][star]),rim=new T.Color(0xb88465);
+      function line(out,y,t){
+        const q=smooth(t/.34),haul=smooth((t-.796)/.259);
+        const reach=q*(1-haul),curl=smooth((y-.59)*2.44);
+        const angle=curl*5.81+.6*haul;
+        out.copy(target).multiplyScalar(reach*smooth(y*1.4))
+          .addScaledVector(right,(sin(y*7)*.13+sin(angle)*.32)*q)
+          .addScaledVector(axis,-cos(angle)*.31*curl);
+        out.y=.14+.25*sin(PI*y)*reach+(.18+.59*curl)*reach-.12*haul;
+        return out;
+      }
+      function section(y,t){
+        axis.copy(target).setY(0).normalize();
+        if(axis.lengthSq()<.001)axis.set(0,0,1);
+        right.crossVectors(up,axis);
+        line(point,y,t);line(next,y+.001,t).sub(point).normalize();
+        side.crossVectors(next,up);
+        if(side.lengthSq()<1e-8)side.copy(right);
+        side.normalize();normal.crossVectors(side,next).normalize();
+        return (.033+.102*(1-y*y))*smooth(t/.162)*smooth((1.053-t)/.32);
+      }
+      surface('Coiling arm',lite?8:13,lite?36:62,(p,k,t,u,a,y)=>{
+        const w=section(y,t)*(1+.058*sin(6*a+23*y));
+        const c=cos(a),s=sin(a);
+        point.addScaledVector(normal,w*c).addScaledVector(side,w*s);
+        p.setXYZ(k,point.x,point.y,point.z);
+        tint.copy(ink).lerp(rim,.074+.285*smooth((c-.66)*3)+.066*sin(4*a+29*y));
+        return smooth(t/.066)*smooth((1.053-t)/.33);
+      },.37);
+      const front=new T.Vector3(0,0,1);
+      batch('Cups',new T.TorusGeometry(1,.315,4,7),lite?30:54,[0xba8561,0x956249],(o,i,t,u,a,v,n)=>{
+        const y=.133+.839*Math.floor(i/2)/(n/2),w=section(y,t);
+        normal.addScaledVector(side,i%2?.47:-.47).normalize();
+        o.position.copy(point).addScaledVector(normal,w);
+        o.quaternion.setFromUnitVectors(front,normal);
+        o.scale.setScalar(Math.max(.00001,.237*w));
+      },{flatShading:true,roughness:.61});
+    }
   }else if(motif==='gale'){
     // Tighten around the rising demon, then spill out in a blood-red gust.
     for(let h=0;h<star+2;h++){
@@ -311,9 +390,10 @@ export function rankSpectacle(form,lite=false){
   return {root,life,impact,update};
 }
 
-export function rankCast(board,unit,form,lite=false){
+export function rankCast(board,unit,form,lite=false,victim=null){
   if(board.still||!form?.finish||unit.modelKey!==form.key)return;
-  const {root:m,life,impact,update}=rankSpectacle(form,lite);
+  const target=form.finish.motif==='tide' && victim?.g ? new T.Vector3() : null;
+  const {root:m,life,impact,update}=rankSpectacle(form,lite,target);
   const stomp=form.finish.motif==='cedar';
   m.position.copy(unit.g.position);
   board.S.add(m);
@@ -326,6 +406,7 @@ export function rankCast(board,unit,form,lite=false){
         if(stomp)board.shake=Math.max(board.shake||0,.14+.052*form.star);
       }
     }
+    if(target && seconds<=1.053)target.subVectors(victim.g.position,m.position).setY(0).divideScalar(m.scale.x);
     update(seconds);
   }});
   return {impact};
