@@ -15,7 +15,7 @@ import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey} from './fight3d.js';
-import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
+import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
 import {championPanel, championFace, highlights, statLine} from './champion.js';
 import {attributes, ability} from '../../../js/attributes.js';
@@ -52,7 +52,7 @@ let toastT = 0;
 // ------------------------------------------------------------------ the tutorial: how-to sheets, the guided first game, first-time tips
 // Shareable previews never replace a player's match or records.
 const previewOnly = Q.get('preview') === '1';
-let exhibition=previewOnly && isNocturne() && Q.get('chronicle')==='1' && Q.get('mode')==='classic';
+let exhibition=previewOnly && Q.get('chronicle')==='1' && Q.get('mode')==='classic';
 const T = window.AgoraTut, TUT = !previewOnly && !auto && Q.get('tut') !== '0';
 if (Q.get('tut') === 'reset') T.reset();
 let guided = false;
@@ -178,6 +178,7 @@ function begin(opts = {}) {
   }
   close();
   G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed});
+  useMatchArena(G);
   if (previewOnly && isNocturne() && Q.get('tableau') === '1' && !G.setup.lesson && !layers.length && !opts.resume) setTableau(G);
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
@@ -186,7 +187,7 @@ function begin(opts = {}) {
   $('sub').textContent = G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
-  if(exhibition && !layers.length && !G.setup.lesson){
+  if(exhibition && isNocturne() && !layers.length && !G.setup.lesson){
     exhibition=false;
     // This separate, unsaved example uses the normal bots, combat and rewards.
     for(let i=0;i<100 && !G.over;i++){
@@ -1140,6 +1141,8 @@ function showChronicle(state={}){
 }
 function leaveGame(){
   G=null;
+  useMatchArena(null);
+  soundPhase('');
   $('game').hidden=true;$('setup').hidden=false;$('menuBtn').hidden=true;
   $('stats').innerHTML='';$('sub').textContent='Custom game';scrollTo(0,0);drawSetup();
 }

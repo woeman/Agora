@@ -28,7 +28,7 @@
     <p>Choose your battle beneath the Ishtar Gate.</p>
     <nav aria-label="Play">
       <a id="resume" class="stone sun" href="agora.html?mode=resume" hidden>Continue <small></small></a>
-      <a id="first" class="stone sun" href="agora.html?mode=prototype">Quick Play <small>3D prototype · 3 rivals · Babylon</small></a>
+      <a id="first" class="stone sun" href="agora.html?mode=prototype&amp;arena=sapphire-nocturne">Quick Play <small>Sapphire Nocturne · 3 rivals</small></a>
       <a class="stone" href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
       <a class="stone" href="agora.html?mode=quick">Quick Classic <small>3 rivals · No counsel</small></a>
       <a class="stone" href="agora.html?mode=classic&amp;region=mideast">Classic <small>7 rivals · Last keeper standing</small></a>
@@ -51,6 +51,10 @@
 </main>
 <script type="module">
 import {restore, label} from './js/agora/rules.js';
+import {syncQuickPlay} from './js/arena-theme.js';
+const refreshArena = () => syncQuickPlay(document.querySelector('#first'));
+addEventListener('pageshow', refreshArena);
+addEventListener('storage', refreshArena);
 const more=document.querySelector('#more');
 more.ontoggle=()=>{ if(more.open) more.scrollIntoView({block:'nearest'}); };
 try {
