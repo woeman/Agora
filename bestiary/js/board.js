@@ -333,6 +333,8 @@ export class Board {
     if (this.arena) {
       const old = this.arena;
       if (old.nocturne) {
+        this.midline.visible = true;
+        this.sun.shadow.intensity = 1;
         this.midline.scale.z = 1;
         for (const tile of this.tiles) tile.scale.x = tile.scale.z = 1;
       }
@@ -402,7 +404,7 @@ export class Board {
     if (this.arena.nocturne === active || (!active && !this.arena.nocturne)) return;
     this.arena.nocturne = active;
     this.arena.setNocturne(active);
-    const palette = active ? [0x656f85,0x60677d,0x655e75,0x625d71] : this.arena.tileColors;
+    const palette = active ? [0x63789d,0x556788,0x716789,0x645d7c] : this.arena.tileColors;
     for (const tile of this.tiles) {
       const {r,c,base} = tile.userData;
       base.set(palette[(r >= HALF ? 0 : 2) + ((r+c)%2)]);
@@ -410,7 +412,8 @@ export class Board {
       tile.scale.x = tile.scale.z = active ? 1.021 : 1;
     }
     this.dais.material.color.set(active ? 0xd6d7ee : this.arena.A.dais);
-    this.midline.scale.z = active ? .34 : 1;
+    this.sun.shadow.intensity = active ? .52 : 1;
+    this.midline.visible = !active;
     this.midline.material.color.set(active ? 0x8b91ab : 0xbacbd9);
   }
   setArenaPhase(phase) {

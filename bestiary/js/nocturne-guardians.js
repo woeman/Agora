@@ -80,8 +80,14 @@ export function makeGuardians(materials, lite) {
   const pair=new T.Group(); pair.name='Nocturne · silver guardians';
   for(const [key,parts] of pieces) {
     const geometry=mergeGeometries(parts);
+    const metal=materials[key].clone();
+    if(key==='silver') {
+      metal.emissive.setHex(0x272d46);
+      metal.metalness=.34;
+    }
+    if(key==='opal')metal.emissive.setHex(0x77cfff);
     for(const side of [-1,1]) {
-      const mesh=new T.Mesh(geometry,materials[key]);
+      const mesh=new T.Mesh(geometry,metal);
       mesh.position.set(3.4*side,3.45,-7.54);
       mesh.scale.x=-side;
       mesh.receiveShadow=true;

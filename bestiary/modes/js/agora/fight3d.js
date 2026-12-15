@@ -150,10 +150,13 @@ function poseCamera(b,pose) {
 function poseChoice(b) {
   b.intro = null; b.drift = 0;
   // Looking around is non-interactive for placement. The third view
-  // approaches the raised gate so both sculptures can be seen in profile.
+  // puts the formation, pools and eclipse in the same composition.
   if (b.arena?.nocturne && b.cameraChoices.looking && b.cameraChoices.view.id === 'arena') {
-    const distance = Math.max(11, 14.8/b.C.aspect), yaw = b.cameraChoices.yaw;
-    poseCamera(b,{look:[0,2.6,-6.8],home:[distance*Math.sin(yaw),4.1,distance*Math.cos(yaw)-6.8]});
+    const distance = Math.min(35,Math.max(14.31,17.1/b.C.aspect));
+    const yaw = b.cameraChoices.yaw - .147*Math.min(1,Math.max(0,(b.C.aspect-.51)*1.55));
+    poseCamera(b,{look:[0,1.05,-1.75],home:[
+      distance*Math.sin(yaw),1.05+distance*.318,distance*Math.cos(yaw)-1.75
+    ]});
     return;
   }
   poseCamera(b,matchCameraPose(b.C.aspect,b.C.fov,b.cameraChoices,!!b.terrace?.visible));

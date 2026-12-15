@@ -158,7 +158,7 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
   }
   const waterGeometry=mergeGeometries(waterParts,false);waterParts.forEach(g=>g.dispose());
   const waterMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
-    uniforms:{uTime:time,uCover:moonCover,uMoon:{value:moon.clone().normalize()},uField:{value:cloudField},
+    uniforms:{uNocturne:{value:0},uTime:time,uCover:moonCover,uMoon:{value:moon.clone().normalize()},uField:{value:cloudField},
       uFire:{value:reflectedFires.length?reflectedFires:[new T.Vector4()]}},
     vertexShader:`
       uniform float uTime;attribute float aFlow,aRound,aTravel,aSpeed,aDepth,aFormal;attribute vec2 aDirection;
@@ -169,7 +169,7 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
         else {float wave=sin(uv.y*28.-uTime*6.1+position.z)*.008;p.z+=wave;p.x+=wave*.45;}
         vec4 world=modelMatrix*vec4(p,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
     fragmentShader:`
-      uniform float uTime,uCover;uniform vec3 uMoon;uniform sampler2D uField;
+      uniform float uTime,uCover,uNocturne;uniform vec3 uMoon;uniform sampler2D uField;
       uniform vec4 uFire[${Math.max(1,braziers.length)}];
       varying vec3 vWorld;varying vec2 vUv,vDirection;varying float vFlow,vRound,vTravel,vSpeed,vDepth,vFormal;
       void main(){float falling=step(.5,vFlow)*(1.-step(2.5,vFlow)),river=step(2.5,vFlow),t=uTime;
@@ -230,6 +230,20 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
         float feather=smoothstep(0.,.08,across)*(1.-smoothstep(.92,1.,across));
         float surfaceAlpha=.52+.34*depth+.08*fresnel;
         float alpha=mix(surfaceAlpha,(.28+.43*pow(strands,2.))*beads*feather,falling);
+        if (uNocturne>.5) {
+          // Moonlight traces the spillway curtains, the landing rings and
+          // the running current. Waves stay on their existing flow paths.
+          float d=length(vec2(abs(q.x)-4.20,mod(q.y+1.375,2.75)-1.375));
+          float glint=pow(.5+.5*sin(d*42.-t*5.+broad*3.),5.)*exp(-d*3.);
+          float bath=length(vec2(abs(q.x)-2.45,q.y+5.30));
+          float cascade=sin(across*22.+sin(stream*11.-t*4.));
+          float plume=.20+.55*strands*strands+.22*cascade*cascade+.26*rushing*beads;
+          vec3 water=vec3(.012,.065,.21)+vec3(.02,.24,.52)*(fine*.65+.25*flow);
+          water+=vec3(.18,.64,1.)*(glint+exp(-d*4.)*.55+.23*caustic);
+          water+=vec3(.23,.82,1.3)*max(0.,1.-bath)*(.75+.35*flow+.34*poolRipples);
+          col=mix(col*.50+water,vec3(.18,.76,1.45)*plume+vec3(.51,.84,1.)*pow(strands,8.),falling);
+          alpha=mix(.87,feather*(.5+.40*plume),falling);
+        }
         gl_FragColor=vec4(col,alpha);${COLOR_OUT}
       }`});
   const water=new T.Mesh(waterGeometry,waterMaterial);water.name='sapphire-water';water.renderOrder=1;
