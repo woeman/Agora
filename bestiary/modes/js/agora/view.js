@@ -9,9 +9,10 @@ import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../.
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {isComp, itemName, itemArt, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey} from './fight3d.js';
 import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
+import {championPanel, championFace, highlights, statLine} from './champion.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
@@ -209,7 +210,7 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; applyArenaPresentation(G.region || G.home); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
+function render() { if (!G) return; dismissReadout(); applyArenaPresentation(G.region || G.home); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 let preview = null, expanded = false;
 function watching(me) {
   if (R.openingCounsel(G)) {
@@ -232,6 +233,7 @@ function layout() {
 // Inspect the live formation with absolutely no HUD. A transparent button
 // captures the return tap, so it cannot move a selected piece underneath.
 function bareCourt(on) {
+  dismissReadout();
   const back = $('restoreHud'), battle = $('arena3d').classList.contains('on');
   back.hidden = !on;
   document.body.classList.toggle('bare-court',on);
@@ -294,7 +296,17 @@ function drawStats() {
 function drawLobby() {
   if (isNocturne() && !reducedMotion()) mountFalls();
   const fighting = G.fight && G.fight.opp;
-  $('lobby').innerHTML = G.players.slice().sort((a,b) => b.hp - a.hp || a.id - b.id).map(p => `<button class="pl ${p.bot ? '' : 'me'} ${p.hp <= 0 ? 'out' : ''} ${fighting === p.id ? 'foe' : ''}" data-pid="${p.id}" title="${esc(p.name)}">${isNocturne() ? standingFace(p) : ''}<span class="n">${Math.max(0, p.hp)}</span><b>${esc(p.bot ? p.name.split(' ')[0] : 'You')}</b><div class="hpb"><i style="width:${Math.max(0, p.hp) / G.startHp * 100}%"></i></div></button>`).join('');
+  const sorted=G.players.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id);
+  const mine=R.you(G);
+  $('lobby').dataset.place=String(sorted.indexOf(mine)+1);
+  $('lobby').innerHTML=sorted.map((p,i)=>{
+    const you=p===mine, hp=Math.max(0,p.hp);
+    const label=esc((you?'You':p.name)+', rank '+(i+1)+' of '+sorted.length+', '+hp+' health');
+    return `<button class="pl ${you?'me':''} ${hp<=0?'out':''} ${fighting===p.id?'foe':''}" data-pid="${p.id}" data-place="${i+1}"
+      aria-label="${label}" title="${label}"${you?' aria-current="true"':''}>
+      ${isNocturne()?standingFace(p):''}<span class="n">${hp}</span><b>${you?'You':esc(p.name.split(' ')[0])}</b>
+      <div class="hpb"><i style="width:${hp/G.startHp*100}%"></i></div></button>`;
+  }).join('');
 }
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
 function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">🏛 No law yet</span>`; return `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>`; }
@@ -483,6 +495,7 @@ $('floor').addEventListener('camera-viewchange', () => { if (G && !busy) plannin
 function tapUnit(uid) {
   returnToBoard();
   const me = R.you(G);
+  if (inspecting && isNocturne() && !sel) return showUnitDetails(uid);
   if (sel?.type === 'item') return equipPreview(uid,sel.idx);
   if (sel && sel.type === 'relic') { change(() => R.equipRelic(G, sel.id, uid)); toast(`${L.RELIC_BY[sel.id].name} is given.`); sel = null; render(); return; }
   sel = sel && sel.uid === uid ? null : {type: 'unit', uid}; render();
@@ -542,6 +555,47 @@ function drawTray() {
 }
 $('tray').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || busy) return; const i = +b.dataset.i; sel = sel && sel.type === 'item' && sel.idx === i ? null : {type: 'item', idx: i}; render(); };
 
+// Reading is independent of purchase and placement. Delay the desktop
+// preview so crossing a populated board does not flash a dozen cards.
+let readTimer, reading;
+function dismissReadout(){
+  if(reading==null)return;
+  clearTimeout(readTimer); reading=null;
+  $('readout').hidden=true;
+}
+function readUnit(e) {
+  if(!isNocturne() || !planReady() || locked() || drag || sel || cameraLooking() ||
+      e.buttons || e.pointerType==='touch' || innerWidth<760 || innerHeight<530) return dismissReadout();
+  const p=R.you(G), offer=e.target.closest('#shop [data-i]');
+  const uid=+e.target.closest('#bench .u')?.dataset.uid;
+  const tile=!offer && !uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
+  const u=offer ? {cid:p.shop[+offer.dataset.i],star:1,items:[]} :
+    uid ? p.bench.find(x=>x.uid===uid) : tile && p.board.find(x=>x.c===tile.c&&x.r===tile.r);
+  if(!u?.cid) return dismissReadout();
+  const key=offer?'offer'+offer.dataset.i:u.uid;
+  if(key===reading)return;
+  dismissReadout(); reading=key;
+  const left=offer||(!uid&&e.clientX<innerWidth/2);
+  readTimer=setTimeout(()=>{
+    if(locked()||drag||sel||key!==reading)return dismissReadout();
+    const el=$('readout');
+    el.innerHTML=championPanel(inspectUnit(G,u),offer?'Shop':uid?'Reserve':'Formation',p.tray,ITEM_ART,true);
+    el.dataset.side=left?'left':'right';
+    el.hidden=false;
+  },offer?170:330);
+}
+$('game').addEventListener('pointermove',readUnit);
+$('game').addEventListener('pointerleave',dismissReadout);
+$('game').addEventListener('pointerdown',dismissReadout);
+window.addEventListener('blur',dismissReadout);
+for(const node of [$('floor'),$('bench')])node.addEventListener('contextmenu',e=>{
+  if(!isNocturne() || locked() || cameraLooking())return;
+  const uid=+e.target.closest('.u')?.dataset.uid;
+  const tile=!uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
+  const id=uid || (tile && R.you(G).board.find(u=>u.c===tile.c&&u.r===tile.r)?.uid);
+  if(id){e.preventDefault();showUnitDetails(id);}
+});
+
 // ------------------------------------------------------------------ the shop
 function drawShop() {
   const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me);
@@ -559,10 +613,12 @@ function drawShop() {
     const bonus=gains(me.board,cid).find(x=>x.up);
     const rank = promotionStar(owned,cid);
     const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
-    return `<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" title="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
+    const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,rank) : shopPainting(d,undefined,rank)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
+    if (!isNocturne() || !planReady() || G.setup.lesson) return card;
+    return `<div class="offer-case">${card}<button type="button" class="offer-info" data-i="${i}" data-read aria-haspopup="dialog" aria-label="Inspect ${esc(d.name)} without recruiting"><i>i</i></button></div>`;
   }).join('');
 }
 $('shopbar').onclick = e => {
@@ -578,7 +634,7 @@ $('shopbar').onclick = e => {
 };
 $('shop').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b || busy) return; const me = R.you(G), cid = me.shop[+b.dataset.i];
-  if (inspecting) return inspectOffer(+b.dataset.i);
+  if (inspecting || b.dataset.read!=null) return inspectOffer(+b.dataset.i);
   recruit(+b.dataset.i, cid);
 };
 function recruit(index, cid) {
@@ -601,7 +657,12 @@ function recruit(index, cid) {
 }
 $('inspect').onclick = () => {
   if (busy || !G || G.setup.lesson) return;
-  inspecting = !inspecting; sel = null; render();
+  inspecting = !inspecting; sel = null;
+  if(isNocturne()) {
+    returnToBoard();
+    if(inspecting)toast('Tap a champion on the board, bench or in the shop.');
+  }
+  render();
 };
 $('shop').oncontextmenu=e=>{
   const b=e.target.closest('[data-i]'); if (!b || busy) return;
@@ -612,6 +673,7 @@ function inspectOffer(index) {
   const me = R.you(G), cid = me.shop[index], d = byId[cid];
   if (!d) return;
   const price = R.priceOf(G,cid), stats = inspectUnit(G,{cid,star:1,items:[]});
+  const night=isNocturne();
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
   const rank=promotionStar([...me.bench,...me.board],cid);
   const blocked=me.bench.length>=R.BENCH && copies<2;
@@ -622,12 +684,12 @@ function inspectOffer(index) {
       <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
       ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
       <button class="btn" data-done>Back</button></div>
-    <div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>
+    ${night?championPanel(stats,'Shop',me.tray,ITEM_ART):`<div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>`}
     ${traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+rankForm(cid,rank).title+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
     <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
-    ${ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d,rank)}</section>`,false);
+    ${night?'':ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d,rank)}</section>`,false);
   $('box').onclick = e => {
     if(e.target.closest('[data-prev]'))return step(-1);
     if(e.target.closest('[data-next]'))return step(1);
@@ -665,6 +727,22 @@ function drawSel() {
   const u = [...me.board, ...me.bench].find(x => x.uid === sel.uid); if (!u) { sel = null; box.hidden = true; return; }
   const d = byId[u.cid], field = me.board.includes(u);
   box.hidden = false;
+  if(isNocturne() && planReady()) {
+    const stats=inspectUnit(G,u);
+    box.dataset.uid=String(u.uid);
+    box.innerHTML=`<div class="selected-champ">
+      <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="View ${esc(d.name)} stats, special and suggested items">
+        ${championFace(stats)}<span><b>${esc(d.name)}</b><small>${stars(u.star)} · ${esc(d.ab.name)}</small></span></button>
+      <div class="selection-actions">
+        <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
+        <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
+        ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
+        <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
+      </div>
+      ${statLine(highlights(stats).rows)}
+    </div>`;
+    return;
+  }
   box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
     <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button></div>
     <p class="selection-hint">${field ? 'Tap a lit tile to move or swap.' : 'Tap a lit tile to place your reserve.'}</p>
@@ -678,15 +756,15 @@ function showUnitDetails(uid) {
   if (!u) return;
   const d = byId[u.cid], s = inspectUnit(G,u), form = rankForm(u.cid,u.star);
   const relics = G.on.mythic ? me.relics : [];
-  const field=me.board.includes(u);
+  const field=me.board.includes(u), night=isNocturne();
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
-    <h2>${esc(d.name)} ${stars(u.star)}</h2>
+    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,ITEM_ART):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
     <div class="meta">${form ? esc(form.title)+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
     ${traitTags(d)}
-    <div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>
-    ${ability(s)}${u.items.map(itemLine).join('')}
+    ${night?'':`<div class="stats2">Health ${s.maxhp} · Attack ${Math.round(s.atk*s.atkMul*s.dmgMul)} · Power ${s.maxMana}</div>${ability(s)}`}
+    ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
     <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
@@ -757,7 +835,7 @@ $('traits').onclick = e => {
 function drawLog() { $('log').innerHTML = G.log.slice().reverse().map(l => `<p><b>${l.r}</b>${esc(l.s)}</p>`).join(''); }
 
 // ================================================================== picks (blessing, counsel, relic, tile, carousel, statesman, senate)
-function modal(html, wide = true) { hideTip(); $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); $('box').scrollTop=0; $('box').querySelector('[data-done]')?.focus({preventScroll:true}); }
+function modal(html, wide = true) { dismissReadout(); hideTip(); $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); $('box').scrollTop=0; $('box').querySelector('[data-done]')?.focus({preventScroll:true}); }
 function close() { $('modal').classList.remove('show'); }
 function next(forceChoice = false) {
   if (!G) return;
@@ -837,7 +915,7 @@ function wondersModal() {
   };
 }
 function standings(){
-  modal('<h2>Standings</h2><p class="fine">Choose a keeper to scout their formation.</p><div class="lobby overview">' +
+  modal('<h2>Standings</h2><p class="fine">You’re #'+$('lobby').dataset.place+' of '+G.players.length+'. Choose a keeper to scout their formation.</p><div class="lobby overview">' +
     $('lobby').innerHTML + '</div><button class="btn pri" data-done>Back</button>', false);
   $('box').onclick = e => {
     const target=e.target.closest('[data-pid]');
@@ -877,7 +955,7 @@ function menu() {
       <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
-    </div><p class="fine">${isNocturne() ? 'Dark fantasy · Tap the battlefield or press H for playback controls. Use the expand icon to hide the planning interface.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Use Inspect or the i on a shop card for stats and equipment.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
     <div class="row"><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
@@ -912,6 +990,7 @@ const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 
 // ================================================================== the fight
 function fight() {
   if (busy) return;
+  dismissReadout();
   if (!$('restoreHud').hidden) bareCourt(false);
   if (G.pending.length) return next(true);
   if (G.setup.lesson && !lessonReady()) return toast('Recruit Ifrit first.');
@@ -965,7 +1044,7 @@ async function backdrop(region) {
 async function armyBack() {
   if (!G || busy) return; showFor = null;
   if (flatOn()) { show3d(null); return; }
-  if (!planReady()) { const b = await board3d(); if (b && G && !busy) { layout(); drawFloor(); planning(); } return; } // the 3D floor takes over as soon as it is ready
+  if (!planReady()) { const b = await board3d(); if (b && G && !busy) { layout(); drawFloor(); drawShop(); drawSel(); planning(); } return; } // the 3D floor takes over as soon as it is ready
   if (planReady()) return;
   await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
@@ -1176,6 +1255,8 @@ function planning() {
   if (cameraLooking()) hint = 'Looking around. Return to board, or choose a reserve to place.';
   $('advice').textContent = inspecting ? 'Choose a shop card to read its abilities before buying.' : hint;
   $('inspect').hidden = !!G.setup.lesson;
+  $('inspect').textContent=inspecting?'Done':'Inspect';
+  $('inspect').title=isNocturne()?'Read a shop, bench or board champion':'Read a shop offer';
   $('inspect').setAttribute('aria-pressed', String(inspecting));
   for (const tok of $('bench').querySelectorAll('.u')) {
     const u = p.bench.find(x => x.uid === +tok.dataset.uid);
@@ -1191,7 +1272,7 @@ $('tools').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-camera-view')) {
     if (drag) return;
-    sel = null; cursor = null; cycleCameraView(); render();
+    sel = null; inspecting=false; cursor = null; cycleCameraView(); render();
     $('planningView')?.focus(); return;
   }
   if (b.hasAttribute('data-undo')) undo();
@@ -1213,7 +1294,7 @@ $('game').addEventListener('pointerdown', e => {
   }
   const pos = courtHit(e.target) && pick3d(e.clientX,e.clientY);
   const uid = +(e.target.closest('.u')?.dataset.uid || 0) || (pos && R.you(G).board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
-  if (uid && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY,
+  if (uid && !(isNocturne() && inspecting) && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY,
     scrollBench: e.pointerType === 'touch' && !!e.target.closest('#bench') && $('bench').scrollWidth > $('bench').clientWidth + 1};
 });
 $('game').addEventListener('dragstart', e => e.preventDefault());
@@ -1262,6 +1343,10 @@ $('game').addEventListener('click', e => {
 },true);
 document.addEventListener('keydown', e => {
   const toggleHud = e.key.toLowerCase() === 'h' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat;
+  if(!drag && !G?.setup.lesson && !T?.busy() && !sel && !$('modal').classList.contains('show') &&
+    (e.key!=='Escape'||$('restoreHud').hidden) && cameraKey(e)){
+    dismissReadout();e.preventDefault();return;
+  }
   if (!$('restoreHud').hidden) {
     if (e.key === 'Escape' || toggleHud) { e.preventDefault(); bareCourt(false); }
     return;

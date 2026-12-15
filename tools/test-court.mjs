@@ -186,3 +186,43 @@ for(const d of CREATURES.filter(c=>RIGGED.has(c.id))) {
   }
   for(const k of traitsOf(d)) assert.ok(TRAITS[k]?.th.every((_,i)=>TRAITS[k].txt[i]));
 }
+
+// The shop, hover preview and unit sheet use the same non-mutating simulator
+// preview. Check every entry, including unrigged creatures in developer mode.
+import {championPanel,highlights,suggestedItems} from '../bestiary/modes/js/agora/champion.js';
+import {ITEMS} from '../bestiary/js/items.js';
+{
+  const g=R.newGame({region:'mideast',seed:17,layers:[]}),saved=R.snapshot(g);
+  const preview=(cid,star=1,items=[])=>inspectUnit(g,{cid,star,items});
+  for(const d of CREATURES)for(const star of [1,2,3]){
+    const u=preview(d.id,star);
+    const h=highlights(u),items=suggestedItems(u);
+    assert.equal(h.rows.length,6);
+    assert.equal(+h.rows[0][1],u.maxhp);
+    assert.equal(+h.rows[1][1],u.maxMana);
+    assert.equal(parseInt(h.rows[2][1],10),u.range);
+    assert(h.special.length>0);
+    assert.equal(items.length,2);
+    assert(items.every(item=>ITEMS[item.id]));
+    for(const quick of [true,false]){
+      const html=championPanel(u,'Shop',[],a=>a,quick);
+      assert.doesNotMatch(html,/NaN|undefined|\{p\}/,d.id);
+      assert.match(html,/Suggested items/);
+      if(RIGGED.has(d.id))assert.doesNotMatch(html,/class="crest"/,d.id);
+    }
+  }
+  assert.equal(highlights(preview('girtablilu')).magic,0);
+  assert.match(highlights(preview('girtablilu',2)).special,/352 shield/);
+  assert.equal(highlights(preview('humbaba')).magic,200);
+  assert.equal(highlights(preview('humbaba',1,['rod+rod'])).magic,340);
+  const plague=preview('pazuzu',1,['rod+rod']);
+  assert.match(highlights(plague).special,/110 per second.*440 each/);
+  assert.equal(highlights(plague).magic,0);
+  assert(suggestedItems(plague).every(item=>!item.id.includes('rod')));
+  assert.equal(highlights(preview('peri')).magic,140);
+  const ready=suggestedItems(preview('pazuzu',1,['tear']),['tear']);
+  assert.equal(ready[0].id,'tear+tear');
+  assert.deepEqual(ready[0].missing,[]);
+  assert.deepEqual(R.snapshot(g),saved);
+  console.log('PASS champion portraits, recipes and special moves across',CREATURES.length*3,'rank variations');
+}

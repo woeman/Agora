@@ -416,6 +416,35 @@ export function nocturneCourt(lite,windows=[]) {
       halo(x,-.06,z,.39,0xff9e61,.62);
     }
   }
+  // Illumination follows the paths along both banks. Use the same leaf
+  // batch for the cypress sprays, the irises and the garden in the pool.
+  for(const s of [-1,1]){
+    for(const [i,z] of [-5.3,-2.2,1.1,4].entries()){
+      const x=s*(6.7+.4*(i%2));
+      const shoots=lite?22:56;
+      for(let j=0;j<shoots;j++){
+        const f=j/shoots,a=j*2.4+.5*rand(),r=(.13+.22*rand())*(1-.78*f);
+        put('leaf','garden',x+r*cos(a),.57+2.07*f,z+r*sin(a),
+          .23*(1-.63*f),.29+rand()*.23,.16*(1-.47*f),.08,-a,-.31,
+          greens[Math.floor(rand()*greens.length)]);
+      }
+      const xx=x-s*.48;
+      drum('onyx',xx,.23,z,.104,.57);
+      ring('gilt',xx,.48,z,.13);
+      put('gem','gilt',xx,.73,z,.155,.112,.155);
+      put('gem','gilt',xx,.88,z,.033,.086,.033);
+      halo(xx,.59,z,.91,0xffaa57,.66,.09);
+      halo(xx,.59,z,.28,0xffebad,.95,.14);
+      for(let k=0;k<(lite?11:25);k++){
+        const a=k*2.4,r=.18+.58*rand(),u=x+r*cos(a),v=z+1.32*r*sin(a);
+        const h=.12+.29*rand();
+        put('leaf','garden',u,.02,v,.27,h,.26,.19,a,.54,
+          greens[Math.floor(rand()*greens.length)]);
+        if(k%4===0)bloom(u,h+.13,v,.19);
+      }
+      for(let k=0;k<(lite?3:8);k++)motes.push([x+rand()-.5,rand()*.78,z+rand()-.5,0]);
+    }
+  }
   // An upper key catches the gate relief without affecting the playing
   // surface. The cyan spill on the lower steps comes from the same portal.
   if(!lite){
@@ -612,7 +641,21 @@ function mere(clock) {
     col+=sky(reflection)*fade*(.36+.33*rip);
     float gleam=pow(max(.0,trail),6.)*rip;
     col+=vec3(.11,.44,.98)*gleam*exp(-abs(abs(v.x)-.83)*3.);
-    col+=vec3(.51,.17,.07)*gleam*exp(-abs(abs(v.x)-2.3)*2.);`);
+    col+=vec3(.51,.17,.07)*gleam*exp(-abs(abs(v.x)-2.3)*2.);
+    // Reflected lamps break into short strokes. Expanding ringlets come
+    // from the four real lamp bases along each side of the pool.
+    float shore=4.7-abs(v.x);
+    vec2 point=vec2(shore,mod(v.y+2.565,1.71)-.855);
+    float dist=length(point);
+    float wave=pow(.5+.5*cos(38.*dist-2.8*hour+trail*.38),7.);
+    col+=vec3(.19,.49,.96)*wave*exp(-3.85*dist);
+    col+=vec3(.04,.22,.73)*exp(-dist*3.3)*(.8+gleam);
+    float lane=abs(v.x)+.09*trail;
+    float blue=exp(-abs(lane-.83)*6.)+exp(-abs(lane-2.93)*6.);
+    col+=vec3(.38,.57,1.)*blue*gleam*smoothstep(-2.5,2.6,v.y);
+    float ring=length(p);
+    float crest=pow(.5+.5*cos(32.*ring-2.1*hour+.7*trail),8.);
+    col+=vec3(.12,.24,.59)*crest*exp(-abs(ring-1.13)*3.)*(.3+rip);`);
   pool.rotation.x=-Math.PI/2;
   pool.position.set(0,-.215,8.21);
   return pool;

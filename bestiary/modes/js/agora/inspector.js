@@ -11,7 +11,7 @@ export function inspectUnit(G, unit, items=unit.items) {
   specs[i].items = items;
   const B = previewFormation(specs,field);
   if (field) R.applyLayers(G,B,'A',p,specs);
-  return B.units[i];
+  return {...B.units[i],healMul:B.side.A.healMul || 1};
 }
 
 export function gains(board,cid) {
