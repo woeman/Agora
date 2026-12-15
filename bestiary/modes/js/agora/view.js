@@ -12,6 +12,8 @@ import {crest,openTraits,traitPreview} from './traits.js';
 import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
+import {logBattle,chronicle} from './chronicle.js';
+import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey} from './fight3d.js';
 import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
@@ -50,6 +52,7 @@ let toastT = 0;
 // ------------------------------------------------------------------ the tutorial: how-to sheets, the guided first game, first-time tips
 // Shareable previews never replace a player's match or records.
 const previewOnly = Q.get('preview') === '1';
+let exhibition=previewOnly && isNocturne() && Q.get('chronicle')==='1' && Q.get('mode')==='classic';
 const T = window.AgoraTut, TUT = !previewOnly && !auto && Q.get('tut') !== '0';
 if (Q.get('tut') === 'reset') T.reset();
 let guided = false;
@@ -112,6 +115,7 @@ function recordGame(preset, place, round) {
 }
 function presetFor(layers) { const k = [...layers].sort().join(); const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === k); return p ? p.id : 'custom'; }
 function drawSetup() {
+  soundPhase('');
   $('strip').innerHTML = ''; $('expand').hidden = true;
   $('setup').querySelector('h1').textContent = fullRoster ? 'Full roster' : 'The 3D prototype';
   $('setup').querySelector('.lede').textContent = fullRoster ?
@@ -180,7 +184,22 @@ function begin(opts = {}) {
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   $('sub').textContent = G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
-  playFor(G.region); scrollTo(0, 0); tipLvl = 0; next();
+  soundPhase('planning');
+  playFor(G.region); scrollTo(0, 0); tipLvl = 0;
+  if(exhibition && !layers.length && !G.setup.lesson){
+    exhibition=false;
+    // This separate, unsaved example uses the normal bots, combat and rewards.
+    for(let i=0;i<100 && !G.over;i++){
+      R.autoTurn(G);
+      const label=roundOf(G.round).label,F=R.startFight(G);
+      if(!F)continue;
+      const opening=openingOf(F.B);
+      const result=R.finishFight(G);
+      recordBattle(F.B,result,label,opening);
+    }
+    if(G.over){G.sample=true;render()}
+  }
+  next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
 }
 function change(fn) {
@@ -214,7 +233,7 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; dismissReadout(); applyArenaPresentation(G.region || G.home); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
+function render() { if (!G) return; if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 let preview = null, expanded = false;
 function watching(me) {
   if (R.openingCounsel(G)) {
@@ -1048,6 +1067,12 @@ function showPlayer(p) {
     if(e.target.closest('[data-done]'))close();
   };
 }
+function soundPanel(){
+  const levels=soundLevels();
+  const row=(key,name)=>'<label><span>'+name+'</span><input type="range" min="0" max="100" value="'+levels[key]+'" data-mix="'+key+'" aria-label="'+name+' volume"><output>'+levels[key]+'%</output></label>';
+  return '<fieldset class="night-sound"><legend>Sound mix</legend>'+row('music','Music')+row('court','Wind, water & bells')+row('effects','Combat & shop')+
+    (musicOn()?'':'<small>Sound is off. Your levels are saved.</small>')+'</fieldset>';
+}
 function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
@@ -1058,10 +1083,17 @@ function menu() {
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
     </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury. Press T to explore traits.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    ${isNocturne()?soundPanel():''}
+    ${isNocturne()&&G.history?.length&&!G.setup.lesson?'<button class="btn rank-compare" data-a="chronicle">Match chronicle (C)</button>':''}
     ${isNocturne()&&planReady()&&!G.setup.lesson?'<button class="btn rank-compare" data-a="star-ranks">Star ranks · 3D (S)</button>':''}
     <div class="row">${isNocturne()&&!G.setup.lesson?'<button class="btn" data-a="armoury">Armoury</button>':''}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
+  for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
+    setSoundLevel(slider.dataset.mix,Number(slider.value));
+    slider.nextElementSibling.textContent=slider.value+'%';
+  };
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if(a==='chronicle')return showChronicle();
     if(a==='star-ranks')return compareRanks();
     if(a==='armoury')return armoury(null,null,menu);
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
@@ -1071,16 +1103,59 @@ function menu() {
     if (a === 'how') { close(); return howToFor(null); }
     if (a === 'guide') { close(); guided = true; return begin({layers: [], region: G.home}); }
     if (a === 'again') { close(); return restart(); }
-    if (a === 'setup') { close(); G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'Custom game'; drawSetup(); return; }
+    if (a === 'setup') { close(); leaveGame(); return; }
     close();
   };
+}
+function showChronicle(state={}){
+  if(!G?.history?.length)return;
+  state.at??=G.history.length-1;
+  const box=$('box');
+  const draw=(focus='')=>{
+    const scroll=box.scrollTop;
+    modal(chronicle(G,state),false);
+    if(focus){
+      box.scrollTop=scroll;
+      box.querySelector(focus)?.focus({preventScroll:true});
+    }
+    const selector=box.querySelector('[data-battle]');
+    selector.onchange=()=>{state.at=+selector.value;state.scope='battle';draw('[data-battle]')};
+    box.onclick=e=>{
+      const button=e.target.closest('button');
+      if(!button)return;
+      const d=button.dataset;
+      if(d.stat){state.metric=d.stat;return draw('[data-stat="'+d.stat+'"]')}
+      if(d.scope){state.scope=d.scope;return draw('[data-scope="'+d.scope+'"]')}
+      if(d.step){
+        state.at+=Number(d.step);state.scope='battle';
+        return draw(state.at===0||state.at===G.history.length-1?'[data-battle]':'[data-step="'+d.step+'"]');
+      }
+      if(d.breakdown!=null)return recap(+d.breakdown,()=>showChronicle(state));
+      if(d.a==='again'){close();return restart()}
+      if(d.a==='setup'){close();leaveGame();return}
+      if('done' in d)close();
+    };
+  };
+  draw();
+}
+function leaveGame(){
+  G=null;
+  $('game').hidden=true;$('setup').hidden=false;$('menuBtn').hidden=true;
+  $('stats').innerHTML='';$('sub').textContent='Custom game';scrollTo(0,0);drawSetup();
 }
 function gameOver(returning=false) {
   if (!previewOnly && !auto && !G.setup.lesson) { try { localStorage.removeItem(SLOT); } catch {} }
   const o = G.over, me = R.you(G), preset = G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
-  const {r, newBest, first} = G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
+  const {r, newBest, first} = G.sample ? {} : G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
   const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
   const syn = Object.keys(n).filter(k => TRAITS[k] && tierOf(k, n[k])).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]).slice(0, 3);
+  if(isNocturne()&&!G.setup.lesson&&G.history?.length){
+    soundPhase('results');
+    if(!returning&&!G.sample)sfx(o.won?'levelup':'wrong',.4);
+    const record=previewOnly?'Unsaved preview':(newBest?'New personal best · ':first?'First game · ':'')+
+      r.played+' played · '+r.firsts+' won · Best '+ordinal(r.best);
+    return showChronicle({title:o.won?'First place':ordinal(o.place)+' place',record,sample:G.sample,traits:syn.map(k=>TRAITS[k].name)});
+  }
   const best = me.board.slice().sort((a, b) => b.star - a.star || byId[b.cid].cost - byId[a.cid].cost)[0];
   if (!returning) sfx(o.won ? 'levelup' : 'wrong', .5);
   modal(`<div class="res"><div class="big2 ${o.won ? 'win' : ''}">${o.won ? 'First place' : ordinal(o.place) + ' place'}</div>${newBest ? '<div class="newbest">New best in this mode</div>' : ''}<p class="lede">${o.won ? 'The last keeper standing. The lobby is yours.' : 'Your creatures are spent.'}</p>
@@ -1088,7 +1163,7 @@ function gameOver(returning=false) {
     ${best ? `<p class="star-of">Star of the run: <b>${esc(byId[best.cid].name)} ${stars(best.star)}</b>${syn.length ? ` · ${syn.map(k => esc(TRAITS[k].name)).join(', ')}` : ''}</p>` : ''}
     <p class="fine">${esc((L.PRESETS.find(x => x.id === preset) || {name: G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : 'Your own mix'}).name)}: ${r.played} played${r.firsts ? `, ${r.firsts} won` : ''}, best ${ordinal(r.best)}.${first ? ' Your first game in this mode.' : ''}</p>
     <div class="row">${G.report?'<button class="btn" data-a="review">Review battles</button>':''}<button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Change the setup</button></div></div>`, false);
-  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if(b.dataset.a==='review')return recap(); close(); if (b.dataset.a === 'again') restart(); else { G = null; $('game').hidden = true; $('setup').hidden = false; $('menuBtn').hidden = true; $('stats').innerHTML = ''; $('sub').textContent = 'Custom game'; scrollTo(0, 0); drawSetup(); } };
+  $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if(b.dataset.a==='review')return recap(); close(); if (b.dataset.a === 'again') restart(); else { leaveGame(); } };
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 100 / 10) === 1 ? 0 : n % 10] || 'th');
 
@@ -1108,13 +1183,12 @@ function fight() {
   const opp = F.opp != null ? G.players[F.opp] : null;
   banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
   const opening=openingOf(F.B);
+  soundPhase('combat');
   busy = true; drawLobby(); play(F.B, () => {
     const res = R.finishFight(G); busy = false;
     if (res) {
-      // Bound the extra save data, and accept a pre-history save with just G.report.
-      if(G.report)G.olderReports=[G.report,...(G.olderReports||[])].slice(0,2);
-      G.report = report(F.B, res, rd.label, opening);
-      if (G.setup.lesson) return lessonResult(reversed);
+      recordBattle(F.B,res,rd.label,opening);
+      if (G.setup.lesson){soundPhase('planning');return lessonResult(reversed)}
       const parts = [];
       if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
@@ -1191,6 +1265,7 @@ function playFlat(B, done) {
   const byUid = uid => B.units.find(v => v.uid === uid);
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
+    soundPause(controls.paused&&!skip);
     if(controls.paused && !skip){requestAnimationFrame(frame);return}
     if(skip){
       while(!B.over)B.step(.05);
@@ -1217,7 +1292,7 @@ function playFlat(B, done) {
       const hp = el.querySelector('.hp i'), mp = el.querySelector('.mp i');
       if (hp) hp.style.width = Math.max(0, u.hp / u.maxhp * 100) + '%'; if (mp) mp.style.width = Math.min(100, u.mana / u.maxMana * 100) + '%';
     }
-    if (B.over) { controls.stop(); stopMeter(); setTimeout(done, auto || skip ? 200 : 900); const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw'); return; }
+    if (B.over) { soundResult(B.winner); controls.stop(); stopMeter(); setTimeout(done, auto || skip ? 200 : 900); const w = B.winner; banner(w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw'); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -1247,6 +1322,11 @@ function arrangeLesson(reverse) {
     R.place(G, u.uid, 3, (u.cid === 'ifrit') === reverse ? HALF : ROWS - 1);
   }
   sel = null; render();
+}
+function recordBattle(B,res,label,opening){
+  if(G.report)G.olderReports=[G.report,...(G.olderReports||[])].slice(0,2);
+  G.report=report(B,res,label,opening);
+  if(isNocturne()&&!G.setup.lesson)logBattle(G,G.report);
 }
 function report(B, res, label, opening) {
   const team = fightRows(B), rival = fightRows(B,'B');
@@ -1302,19 +1382,21 @@ function lessonResult(reverse) {
   comparison = {front, dealt};
   $('box').onclick = e => { if (e.target.closest('[data-swap]')) lesson(!reverse); };
 }
-function recap(at=0) {
+function recap(at=0,back=null) {
   const recent=[G.report,...(G.olderReports||[])], r=recent[at];
   if (!r) return;
   const opponent=r.opponent===null?'Wild creatures':G.players[r.opponent]?.name;
   const select=recent.length>1?'<select aria-label="Select battle" data-round>'+
     recent.map((entry,i)=>`<option value="${i}" ${i===at?'selected':''}>${esc(entry.label)} · ${esc(entry.result)}</option>`).join('')+'</select>':'';
-  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(G.over?'Results':'Back')+'</button></div>'+
+  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(back?'Chronicle':G.over?'Results':'Back')+'</button></div>'+
     '<h2>'+esc(r.label)+' · '+esc(r.result)+'</h2><p>'+(opponent?esc(opponent)+' · ':'')+(r.loss?r.loss+' health lost.':'No health lost.')+
-    '</p>'+tableOf(r),false);
+    '</p>'+(!back&&isNocturne()&&G.history?.length?'<button class="btn rank-compare" data-story>Match chronicle (C)</button>':'')+tableOf(r),false);
   const selector=$('box').querySelector('[data-round]');
-  if(selector)selector.onchange=e=>recap(+e.target.value);
+  if(selector)selector.onchange=e=>recap(+e.target.value,back);
   $('box').onclick = e => {
+    if(e.target.closest('[data-story]'))return showChronicle({at:Math.max(0,G.history.length-1-at)});
     if(!e.target.closest('[data-done]'))return;
+    if(back)return back();
     if(G.over)gameOver(true);else close();
   };
 }
@@ -1448,6 +1530,8 @@ $('game').addEventListener('click', e => {
 },true);
 document.addEventListener('keydown', e => {
   if(document.getElementById('rankStage')?.open)return;
+  if(e.key.toLowerCase()==='c'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
+      isNocturne()&&G.history?.length&&!e.target.matches('input,textarea,select')){e.preventDefault();return showChronicle()}
   if(e.key.toLowerCase()==='s'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
       isNocturne()&&planReady()&&!e.target.matches('input,textarea,select')){e.preventDefault();return compareRanks()}
   if(e.key==='Escape' && reading!=null){dismissReadout();e.preventDefault();return;}
