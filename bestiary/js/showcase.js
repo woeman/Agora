@@ -122,7 +122,7 @@ export function showcase(cv,progress) {
       }else if(motif==='gale' && ['taunt','display','salute'].includes(clip.name)){
         range=3.42;y=.63;
       }else if(motif==='cedar'||motif==='gale'){
-        range=attack?3.33:3.15;y=.56;
+        range=attack?(motif==='gale'?3.53:3.33):3.15;y=.56;
       }
     }
     const dist=range*zoom/Math.min(1,camera.aspect*.94);
@@ -177,7 +177,8 @@ export function showcase(cv,progress) {
     const rig=prepareModel(id,gl);
     if (!fallback) finishRank(rig,form);
     const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
-    const k=1.15/Math.max(size.y,size.x*.75,size.z*.75);
+    const scale=fallback ? 1 : (form?.finish?.galleryScale?.[form.star-1] ?? 1);
+    const k=1.15*scale/Math.max(size.y,size.x*.75,size.z*.75);
     rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
     rig.scale.setScalar(k);
     const idle=CLIP_SWAP[id]?.idle||'idle';

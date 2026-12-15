@@ -539,8 +539,8 @@ export class Board {
         else if (!fallback) finishRank(sc, rankForm(id,f.star));
         const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
         const ranked = !fallback && rankForm(id,f.star)?.finish;
-        const scales = id==='pazuzu' ? [1,.97,1.10,1.28] : id==='humbaba' ? [1,.99,1.115,1.26] : id==='peri' ? [1,1,1.068,1.21] : [1,1,1.068,1.16];
-        const rankSize = ranked ? scales[f.star] || 1 : 1;
+        const scales = id==='humbaba' ? [1,.99,1.115,1.26] : id==='peri' ? [1,1,1.068,1.21] : [1,1,1.068,1.16];
+        const rankSize = ranked ? (ranked.boardScale?.[f.star-1] ?? scales[f.star] ?? 1) : 1;
         const k = 1.15 * rankSize * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
         const wrap = new THREE.Group(); wrap.add(sc); if (!ranked || id!=='pazuzu') deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {

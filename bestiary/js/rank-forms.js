@@ -14,7 +14,11 @@ const finishes = {
     motif:'cedar', colour:0x68ffae, light:4.4
   },
   pazuzu: {
-    ranks:[["Moonlit Vigil",46,29],["The Sirocco",50,41],["King of the Winds",50,34]],
+    ranks:[["The Starved",56,45],["The Defiler",65,38],["King of the Western Wind",65,37]],
+    // The board already enlarges promoted units. Keep the smaller silhouette
+    // legible when the gallery fits each individual rig to the same frame.
+    galleryScale:[.72,.87,1],
+    boardScale:[.72,1.01,1.28],
     motif:'gale', colour:0xcc7dff, light:4.1
   },
   lamassu: {

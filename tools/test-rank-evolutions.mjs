@@ -60,7 +60,27 @@ for(const id of names) {
     });
     assert(surfaces>=2);
     if(id==='pazuzu'){
-      scene.traverse(o=>assert(!/^sirocco/i.test(o.name)));
+      assert.equal(form.finish.galleryScale[star-1], [.72,.87,1][star-1]);
+      assert.equal(form.finish.boardScale[star-1], [.72,1.01,1.28][star-1]);
+      // Exercise the planning and combat model cache, including the fitting
+      // that would otherwise erase the difference between the three bodies.
+      const probe=await load(modelFile(form.key));
+      const cache=Object.assign(Object.create(Board.prototype),{models:{},loader:{
+        load(path,done){assert.equal(path,modelFile(form.key)); done(probe)}
+      }});
+      let fitted;
+      cache.model(id,{star,podium:m=>{fitted=m.scene}});
+      const box=new T.Box3().setFromObject(fitted),span=box.getSize(new T.Vector3());
+      assert(Math.abs(box.min.y)<.001);
+      assert(Math.abs(Math.max(span.y,span.x*.75,span.z*.75)-1.15*form.finish.boardScale[star-1])<.001);
+      assert.equal(scene.getObjectByName('jaw').parent.name,'head');
+      assert(gl.animations.find(c=>c.name==='cast').tracks.some(t=>t.name==='jaw.quaternion'));
+      scene.traverse(o=>{
+        assert(!/^sirocco/i.test(o.name));
+        if(!o.isSkinnedMesh || !o.material.map || / (soul|pupil)$/.test(o.material.name))return;
+        assert(o.material.normalMap && o.material.roughnessMap);
+        assert.notEqual(o.material.normalMap,o.material.roughnessMap);
+      });
       assert(scene.getObjectByName('wing_L_01') && scene.getObjectByName('wing_R_01'));
     }
     if(id==='humbaba'){
