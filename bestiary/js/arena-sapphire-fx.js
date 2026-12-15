@@ -211,10 +211,16 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
         col+=poolRipples*(1.-vDepth)*vec3(.024,.045,.055);
         // Every reflection takes its heat from the same burn sample as the
         // matching flame and light. Geometry/camera determine its position.
+        vec3 copper=vec3(0.);
         for(int i=0;i<${Math.max(1,braziers.length)};i++){
           vec3 delta=uFire[i].xyz-vWorld;float dist2=dot(delta,delta);
           vec3 L=normalize(delta);
           float reflected=pow(max(0.,dot(reflect(-L,N),V)),48.);
+          if(uNocturne>.5){
+            float glitter=pow(max(0.,dot(reflect(-L,N),V)),19.);
+            float penumbra=exp(-1.65*length(delta.xz));
+            copper+=vec3(1.49,.38,.057)*uFire[i].w*(glitter*.62+.39*penumbra)*(.21+facets*facets*2.)/(1.+dist2*.10);
+          }
           col+=vec3(.86,.31,.055)*reflected*uFire[i].w*(.45+.55*facets)/(1.+dist2*.16);
         }
         float tube=step(1.5,vFlow)*(1.-river);
@@ -236,13 +242,36 @@ export function createSapphireEffects({root,lite=false,still=false,waterY=-.09,c
           float d=length(vec2(abs(q.x)-4.20,mod(q.y+1.375,2.75)-1.375));
           float glint=pow(.5+.5*sin(d*42.-t*5.+broad*3.),5.)*exp(-d*3.);
           float bath=length(vec2(abs(q.x)-2.45,q.y+5.30));
-          float cascade=sin(across*22.+sin(stream*11.-t*4.));
-          float plume=.20+.55*strands*strands+.22*cascade*cascade+.26*rushing*beads;
-          vec3 water=vec3(.012,.065,.21)+vec3(.02,.24,.52)*(fine*.65+.25*flow);
-          water+=vec3(.18,.64,1.)*(glint+exp(-d*4.)*.55+.23*caustic);
-          water+=vec3(.23,.82,1.3)*max(0.,1.-bath)*(.75+.35*flow+.34*poolRipples);
-          col=mix(col*.50+water,vec3(.18,.76,1.45)*plume+vec3(.51,.84,1.)*pow(strands,8.),falling);
-          alpha=mix(.87,feather*(.5+.40*plume),falling);
+          // Ripples cut the vertical reflections into short, moving facets.
+          vec2 chopUV=vec2(q.x+.085*sin(q.y*9.4+t*1.78+fine*4.),q.y+.044*cos(q.x*9.+t*.82));
+          float chop=texture2D(uField,chopUV*vec2(.71,3.7)+vec2(t*.026,-.12*t)).r;
+          float shimmer=texture2D(uField,chopUV*vec2(1.56,6.3)+vec2(-.06*t,.19*t)).r;
+          float fleck=smoothstep(.58,.86,.58*shimmer+.36*chop+.17*fine);
+          float wake=exp(-2.8*d);
+          float fringe=smoothstep(.05,.71,edge);
+          float moonGilt=pow(max(0.,dot(reflect(-uMoon,N),V)),31.)*(1.-.63*uCover);
+          float riffle=smoothstep(.32,.77,.50*shimmer+.50*chop);
+          float lip=1.-smoothstep(.0,.119,edge);
+          float glass=(.12+1.47*riffle)*(.49+.61*fine);
+          vec3 water=mix(vec3(.001,.004,.018),vec3(.002,.024,.058),fringe);
+          water+=vec3(.009,.045,.099)*glass*(1.44*chop+fine+.22*flow);
+          water+=vec3(.25,.59,.97)*fleck*(.09+.45*glint+moonGilt+.35*wake);
+          water+=vec3(.065,.31,.57)*(glint*.79+wake*(.32+chop)*.78);
+          water+=vec3(.11,.44,.77)*max(0.,1.-bath)*(.32+.67*fleck+.24*poolRipples);
+          water+=copper*(.09+1.94*riffle*riffle)+vec3(.18,.32,.52)*moonGilt*facets*glass;
+          water*=.31+.69*fringe;
+          water+=vec3(.19,.38,.46)*(lip*fleck+glint*chop+pow(wake,2.)*riffle);
+          water+=vec3(.24,.47,.72)*pow(riffle,4.)*(.11+.83*glint+.53*fresnel);
+          // Travelling filaments accelerate over the lip and separate as
+          // they fall. Fine aerated edges are brightest near the impact.
+          vec2 threadUV=vec2(across*2.4,stream*.49-t*.52);
+          float thread=texture2D(uField,threadUV+sin(stream*6.-t*3.2)*.061).r;
+          float froth=texture2D(uField,threadUV*vec2(1.91,3.7)).g;
+          float plume=smoothstep(.19,.84,thread*.61+froth*.43);
+          vec3 spray=vec3(.049,.21,.37)+vec3(.28,.51,.73)*plume;
+          spray+=vec3(.7,.85,.91)*(pow(froth,4.)+.40*pow(strands,12.)*plume);
+          col=mix(col*.17+water,spray,falling);
+          alpha=mix(.94,feather*(.40+.53*plume),falling);
         }
         gl_FragColor=vec4(col,alpha);${COLOR_OUT}
       }`});

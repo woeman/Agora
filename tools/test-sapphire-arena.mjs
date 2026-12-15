@@ -183,6 +183,38 @@ assert.equal(orbits.length,6);
 const hour = night.getObjectByName('Nocturne · eclipse').material.uniforms.hour;
 assert.equal(hour,night.getObjectByName('Nocturne · star pool').material.uniforms.hour);
 assert.equal(hour,night.getObjectByName('Nocturne · chased wind rose').material.uniforms.hour);
+{
+  const part = name => night.getObjectByName('Nocturne · ' + name);
+  const water = first.root.getObjectByName('sapphire-water').material.uniforms;
+  assert.equal(part('chased wind rose').material.uniforms.fires, water.uFire);
+  assert.equal(part('star pool').material.uniforms.cover, water.uCover);
+  for (const name of ['glacial horizon','mist in the ravines','hanging wisteria','spruce branches','embroidered standards']) {
+    assert.equal(part(name).material.uniforms.hour, hour, name + ' must respect pause and reduced motion');
+  }
+  assert.equal(part('embroidered standards').count, 4);
+  assert(part('spruce branches').count > 100);
+  for (const [name,texture] of [['glacial horizon','peaks'],['hanging wisteria','wisteria'],['spruce branches','fir']]) {
+    const ready = part(name).material.uniforms.ready;
+    assert.equal(ready.value, 0);
+    requestedSince(firstRequest, 'nocturne-' + texture + '.webp').fire('load');
+    assert.equal(ready.value, 1);
+  }
+  const shadow = part('contact shadows'), pose = new T.Matrix4();
+  const unit = {g:new T.Group(), fade:1};
+  const squad = new Map([['walker',unit]]);
+  for (const [x,z] of [[2,-3.75],[-1,.25]]) {
+    unit.g.position.set(x,0,z);
+    first.placeShadows(squad);
+    assert.equal(shadow.count, 1);
+    shadow.getMatrixAt(0, pose);
+    assert.equal(pose.elements[12], x);
+    assert.equal(pose.elements[14], z);
+  }
+  unit.g.visible = false;
+  first.placeShadows(squad);
+  assert.equal(shadow.count, 0);
+}
+const afterDressing = pendingImages.length;
 b.arena.update(.25);
 const firstAngle = orbits[0].quaternion.clone();
 b.arena.update(1.75);
@@ -191,10 +223,14 @@ assert.equal(hour.value,1.75);
 assert(!b.midline.visible);
 assert.equal(b.sun.shadow.intensity,.52);
 b.nocturne(false); assert(!sentries.visible);
+assert.equal(b.R.toneMappingExposure, first.A.exposure);
+assert.equal(b.S.fog.near, first.A.fog[1]);
+assert.equal(b.S.fog.far, first.A.fog[2]);
 assert(!night.visible && b.midline.visible);
 assert.equal(b.sun.shadow.intensity,1);
 b.arena.update(2.5); assert.equal(hour.value,1.75,'hidden court should stop advancing');
 b.nocturne(true); assert(sentries.visible);
+assert.equal(pendingImages.length, afterDressing, 'reopening Nocturne reuses its textures');
 assert(night.visible && b.arena.root.getObjectByName(night.name) === night);
 assert.equal(b.arena.root.getObjectByName(sentries.name),sentries);
 globalThis.Audio = class {addEventListener() {}};

@@ -2,6 +2,7 @@
 // The region still owns the rules and creature pool; this module owns scenery.
 import * as T from 'three';
 import {nocturneCourt} from './nocturne-court.js';
+import {dressStone,firs} from './nocturne-vale.js';
 import {makeGuardians} from './nocturne-guardians.js';
 import {sapphireMaterials} from './sapphire-materials.js';
 import {createSapphireEffects} from './arena-sapphire-fx.js';
@@ -103,7 +104,7 @@ function arch(width, spring, peak, thickness, depth) {
 export function buildSapphireArena({lite = false, still = false, base = ''} = {}) {
   const root = new T.Group(); root.name = 'sapphire-night-arena';
   root.userData.theme = 'sapphire-night'; root.userData.phase = 'planning';
-  const {materials: P, tileMap, daisMap, textures, stopLoading} = sapphireMaterials({lite, base});
+  const {materials: P, tileMap, daisMap, textures, stopLoading, nocturneMaps} = sapphireMaterials({lite, base});
   const A = {
     sky: [0x101735, 0x6a7099], fog: [0x354565, 22, 78],
     sun: [0xd2ddff, 2.35, ...MOON], hemi: [0xbdc9ef, 0x373152, 1.48],
@@ -395,7 +396,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   }
 
   const waterLayout = sapphireWaterLayout({lite});
-  buildSapphireLandscape({root, materials: P, geometry, put, arch, layout: waterLayout, lite});
+  const banks=buildSapphireLandscape({root, materials: P, geometry, put, arch, layout: waterLayout, lite});
   buildSapphireOrnaments({root, materials: P, geometry, put, arch, ranges,
     layout: waterLayout, lite});
 
@@ -448,11 +449,14 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   function setNocturne(enabled) {
     if (enabled && !guardians) {
       guardians = makeGuardians(P,lite);
-      court = nocturneCourt(lite,windows);
+      const maps=nocturneMaps(), water=fx.water.material.uniforms;
+      court = nocturneCourt(lite,windows,maps,water);
+      dressStone(P,maps,court.clock,water.uNocturne);
+      court.root.add(firs(lite,ranges,banks.height,court.clock,maps));
       root.add(guardians,court.root);
     }
     if (guardians) guardians.visible = court.root.visible = enabled;
-    P.mountain.color.set(enabled ? 0x6072b9 : 0xffffff);
+    P.mountain.color.set(enabled ? 0x9facd0 : 0xffffff);
     fx.water.material.uniforms.uNocturne.value = enabled ? 1 : 0;
   }
   let disposed = false;
@@ -475,6 +479,7 @@ export function buildSapphireArena({lite = false, still = false, base = ''} = {}
   update(0);
   return {root, A, daisMap, tileMap, tileColors: [0xc1cddd, 0x9baec7, 0xc8c4cf, 0xa6a5bb],
     tileRoughness: .70, tileMetalness: .16, update, setPhase, setNocturne,
+    placeShadows(figures){if(court?.root.visible)court.follow(figures);},
     lighting: (board, t) => fx.lighting(board, t), dispose,
     get phase() { return phase; }};
 }

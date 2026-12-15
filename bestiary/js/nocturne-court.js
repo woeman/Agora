@@ -1,13 +1,14 @@
 // Nocturne's astrolabe is let into the stone. Each line meets the same
 // grout on both halves of the board, even while the player orbits it.
 import * as T from 'three';
+import {horizon,lowCloud,standards,wisteria,contactShadows} from './nocturne-vale.js';
 const TAU = 2*Math.PI;
 const {sin,cos} = Math;
 
-function dial(clock) {
+function dial(clock,maps,water) {
   const plate = new T.PlaneGeometry(7,8.5).rotateX(-Math.PI/2);
   const engraving = new T.ShaderMaterial({
-    transparent:true, depthWrite:false, uniforms:{hour:clock},
+    transparent:true, depthWrite:false, uniforms:{hour:clock,slate:{value:maps.slate},fires:water.uFire,cover:water.uCover},
     vertexShader:`
       varying vec2 p;
       void main(){
@@ -16,7 +17,9 @@ function dial(clock) {
       }`,
     fragmentShader:`
       varying vec2 p;
-      uniform float hour;
+      uniform float hour,cover;
+      uniform vec4 fires[6];
+      uniform sampler2D slate;
       const float PI=3.14159265;
       float aa;
       float rule(float d,float w) {
@@ -82,19 +85,52 @@ function dial(clock) {
         float bar=rule(pos.y-.157,.009)+.4*rule(pos.y-.187,.006);
         float fleck=rule(length(filigree),.021)+.25*rule(length(filigree)-.046,.008);
         float middle=(.42*braid+.57*bar+.62*fleck)*river*smoothstep(2.27,2.39,r);
-        float steel=sin(p.x*36.+sin(p.y*34.)*3.)*.07+sin(p.x*9.+p.y*8.)*.14;
-        float gleam=pow(max(0.,cos(a*2.-hour*.24)),18.);
-        vec3 silver=vec3(.52,.69,.87);
-        vec3 gold=vec3(.95,.62,.30);
-        vec3 colour=mix(gold,silver,.28+.33*gleam+steel);
-        colour*=.72+steel+.40*gleam;
+        // A brushed surface with a bright cut on the upper edge. Use the
+        // actual tile spacing so the lip ends at the grout, even in orbit.
+        vec2 q=vec2(p.x+.5,pos.y-.25);
+        vec2 local=fract(q)-.5;
+        float grain=texture2D(slate,p*.243).g;
+        float mineral=texture2D(slate,p*.106+vec2(.7,.32)).g;
+        float steel=.26*sin(p.x*9.+p.y*8.)+.31*(grain-.23);
+        vec3 floorPos=vec3(p.x,.043,p.y);
+        vec3 eye=normalize(cameraPosition-floorPos);
+        vec3 viewRay=reflect(-eye,normalize(vec3(.036*(grain-.21),1.,.036*(mineral-.2))));
+        float gleam=pow(max(0.,cos(a*2.-hour*.14+eye.x*1.5)),9.);
+        vec3 silver=vec3(.50,.69,.96),gold=vec3(.93,.54,.226);
+        vec3 colour=mix(gold,silver,clamp(.24+.51*gleam+steel,.02,.98));
+        colour*=.72+.54*steel+.54*gleam;
         float alpha=mark+rim+middle+max(seam,stud);
+        float bevel=rule(edge-.483,.006)*(.08+.14*step(0.,local.y+sign(p.y)*local.x));
+        float wear=.56+.38*smoothstep(.03,.34,grain);
+        float diamond=rule(lozenge(abs(local)-.421,vec2(.048)),.006);
+        float cornerCut=rule(abs(local.x)+abs(local.y)-.822,.005)*smoothstep(.31,.39,min(tile.x,tile.y));
+        float frame=rule(edge-.439,.004)*smoothstep(.29,.43,min(tile.x,tile.y));
+        alpha=clamp((1.2*alpha+bevel+.21*diamond+.16*cornerCut+.21*frame)*wear,0.,.82);
+        // Direct torchlight and its oblique streak on the mineral polish
+        // use the heat and centres of the six actual flames.
+        float amber=0.;
+        for(int i=0;i<6;i++){
+          vec3 dv=fires[i].xyz-floorPos;
+          float spec=pow(max(dot(viewRay,normalize(dv)),0.),48.);
+          amber+=fires[i].w*(.072+spec*1.37)/(.42+dot(dv,dv));
+        }
+        float gate=pow(max(0.,dot(viewRay,normalize(vec3(0.,2.82,-7.66)-floorPos))),26.);
+        float blue=exp(-.74*abs(p.y+4.))*(.42+.58*cos(p.x*2.45));
+        float spill=exp(-abs(3.62-pos.x)*2.23)*(.54+.43*cos(2.285*p.y));
+        float sheen=(.57+.98*grain+mineral)*(.96-.34*cover);
+        vec3 lamp=vec3(1.58,.46,.099)*amber+vec3(.041,.153,.39)*spill;
+        lamp+=vec3(.072,.16,.48)*(gate*.81+max(blue,0.)*.32);
+        float etch=.06*(1.-smoothstep(.06,.23,grain))+.19*smoothstep(.405,.484,edge);
         if (river>.01) {
-          alpha=mark+middle+.12*river;
-          colour=mix(vec3(.012,.034,.083),colour,smoothstep(.10,.26,alpha));
+          alpha=clamp(mark+middle+.13*river,0.,.86);
+          colour=mix(vec3(.012,.034,.083),colour,smoothstep(.1,.32,alpha));
+          etch=.13;
         } else if (edge>.493) discard;
-        if (alpha<.006) discard;
-        gl_FragColor=vec4(colour,clamp(alpha,0.,.85));
+        // Soft reflected colour and the inlay share one transparent pass.
+        float film=clamp(.19+etch+min(.22,length(lamp)*1.8),.15,.65);
+        vec3 glaze=vec3(.009,.019,.045)*(.13+1.32*grain)+lamp*sheen;
+        float opacity=alpha+(1.-alpha)*film;
+        gl_FragColor=vec4((colour*alpha+glaze*film*(1.-alpha))/opacity,opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -108,11 +144,12 @@ function dial(clock) {
 
 // One batch per alloy, with a single vertex-colour batch for the flowers.
 // Static fittings never rebuild their transforms in the animation loop.
-export function nocturneCourt(lite,windows=[]) {
+export function nocturneCourt(lite,windows,maps,water) {
   const root = new T.Group();
   root.name='Nocturne · the court of the twin moons';
   const clock={value:0};
-  root.add(dial(clock));
+  const {mesh,follow}=contactShadows(),sites=[],flags=[];
+  root.add(mesh,dial(clock,maps,water),horizon(maps,clock,water.uField,water.uCover),lowCloud(lite,clock,water.uField,water.uCover));
   let state=1442;
   const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
   const n=lite?6:10;
@@ -128,14 +165,17 @@ export function nocturneCourt(lite,windows=[]) {
   };
   const metal=(color,emissive,metalness,roughness)=>new T.MeshStandardMaterial({color,emissive,metalness,roughness});
   const mat={
-    gilt:metal(0xffd897,0x503116,.65,.29),
-    argent:metal(0xc4d9fc,0x182741,.59,.29),
+    gilt:metal(0xeac089,0x361d08,.57,.38),
+    argent:metal(0xb3cbea,0x101a31,.55,.36),
     enamel:metal(0x173066,0x030920,.42,.24),
     onyx:metal(0x17142a,0x030516,.29,.47),
     jewel:metal(0x419aff,0x1460e8,.42,.18),
-    crystal:metal(0x98eeff,0x3093ed,.22,.18),
-    garden:metal(0xffffff,0x050323,.09,.73)
+    crystal:metal(0x87daff,0x226dcf,.32,.22),
+    garden:metal(0xffffff,0x010212,.025,.88)
   };
+  for(const alloy of [mat.gilt,mat.argent,mat.enamel,mat.onyx]){
+    alloy.bumpMap=maps.slate;alloy.bumpScale=.006;
+  }
   const batches=new Map(),dummy=new T.Object3D();
   function put(shape,key,x,y,z,w,h=w,d=w,rx=0,ry=0,rz=0,colour) {
     const label=shape+'-'+key;
@@ -147,6 +187,33 @@ export function nocturneCourt(lite,windows=[]) {
   const ring=(key,x,y,z,r,w=r)=>put('ring',key,x,y,z,r,w,r);
   const drum=(key,x,y,z,r,h)=>put('round',key,x,y,z,r,h,r);
   const block=(key,...args)=>put('cube',key,...args);
+  // An open lancet has a deep reveal. A second, thinner casting lies in
+  // front of each window, with the hood sitting on the two clustered shafts.
+  const outline=new T.Shape();
+  outline.moveTo(-.5,0);outline.lineTo(-.5,.42);
+  outline.quadraticCurveTo(-.5,.76,0,1);
+  outline.quadraticCurveTo(.5,.76,.5,.42);
+  outline.lineTo(.5,0);outline.lineTo(.427,0);outline.lineTo(.427,.42);
+  outline.quadraticCurveTo(.427,.72,0,.94);
+  outline.quadraticCurveTo(-.427,.72,-.427,.42);
+  outline.lineTo(-.427,0);outline.closePath();
+  shapes.vault=new T.ExtrudeGeometry(outline,{depth:.115,curveSegments:lite?3:5,bevelThickness:.008,bevelSize:.006,bevelSegments:1});
+  mat.ashlar=metal(0x7a808e,0x040818,.16,.68);
+  mat.ashlar.map=maps.slate;mat.ashlar.bumpMap=maps.slate;mat.ashlar.bumpScale=.021;
+  function turret(x,y,z,r,h){
+    drum('ashlar',x,y+.22*h,z,r,h*.45);
+    for(const [f,d] of [[0,1.26],[.067,1.10],[.414,1.12],[.456,1.22]])drum('gilt',x,y+h*f,z,r*d,.027*h);
+    put('spire','enamel',x,y+.713*h,z,r*1.16,.5*h,r*1.16);
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4;
+      put('spire','gilt',x+cos(a)*r*.95,y+.257*h,z+sin(a)*r*.95,.042,h*.37,.042);
+      if(j%2===0)put('gem','gilt',x+cos(a)*r,y+.5*h,z+sin(a)*r,.043,h*.108,.043);
+      if(j%2)put('gem','lamp',x+cos(a)*r,y+.23*h,z+sin(a)*r,r*.145,h*.115,r*.145);
+    }
+    put('bead','gilt',x,y+h*.96,z,.066);
+    put('spire','gilt',x,y+h*1.045,z,.035,h*.16,.035);
+  }
+  mat.lamp=metal(0xffc06c,0xe7701b,.06,.5);
   // A star sapphire sits in the break between the opposing ranks.
   drum('onyx',0,.054,0,.213,.022);
   ring('gilt',0,.074,0,.194);
@@ -237,14 +304,22 @@ export function nocturneCourt(lite,windows=[]) {
       }
       drum('onyx',xx,1.118,zz,.327,.085);
       ring('gilt',xx,1.154,zz,.307);
-      const ht=big?.55:.31;
-      for(let i=0;i<10;i++){
-        const a=i*TAU/10;
-        put('gem',i%2?'gilt':'argent',xx+.222*cos(a),1.27,zz+.222*sin(a),.103,.204,.069,.23*sin(a),-a,-.23*cos(a));
+      // Silver ribs around a cut sapphire lantern. The lantern has a
+      // pierced crown, a recessed light source and a fluted metal foot.
+      const ht=big?.62:.49;
+      drum('enamel',xx,1.205,zz,.247,.108);
+      ring('gilt',xx,1.245,zz,.252);
+      put('gem','jewel',xx,1.25+ht*.33,zz,.202,.45*ht,.202,0,.28);
+      put('round','crystal',xx,1.25+ht*.34,zz,.089,ht*.51,.089);
+      for(let i=0;i<8;i++){
+        const a=i*TAU/8;
+        put('vault','gilt',xx+.17*sin(a),1.24,zz+.17*cos(a),.163,ht*.67,.23,0,a);
+        put('gem','argent',xx+.156*sin(a),1.24+ht*.65,zz+.156*cos(a),.022,.142,.027,0,a);
       }
-      put('gem','jewel',xx,1.23+.30*ht,zz,.233,ht,.234,0,.28);
-      put('gem','crystal',xx,1.29+.35*ht,zz,.181,ht,.183,0,1.);
-      halo(xx,1.36+.58*ht,zz,.65,0x357dff,.54);
+      drum('gilt',xx,1.25+ht*.66,zz,.198,.044);
+      put('spire','enamel',xx,1.25+ht*.82,zz,.199,.34*ht,.199);
+      put('spire','gilt',xx,1.25+ht*1.07,zz,.04,.23,.04);
+      halo(xx,1.25+.34*ht,zz,.89,0x4d9aff,.76);
       halo(s*4.21,.014,zz,.625,0x47cfff,.41);
       halo(s*4.58,.88,zz,.41,0x3cc0ff,.48);
       for(let k=0;k<(lite?8:22);k++)motes.push([4.19*s,.014,zz,1]);
@@ -270,16 +345,17 @@ export function nocturneCourt(lite,windows=[]) {
   function bloom(x,y,z,tall) {
     const nodes=lite?4:6,lean=rand()*.17-.085,phase=rand()*TAU;
     for(let i=0;i<nodes;i++){
-      const f=i/nodes,a=phase+2.4*i,d=.068*(1-.69*f);
+      const f=i/nodes,a=phase+2.4*i,d=.034*(1-.69*f);
       const u=x+cos(a)*d+f*lean,v=y-f*tall,w=z+sin(a)*d;
       put('leaf','garden',u,v,w,d*1.16,d*1.77,d*.96,.43,a,.35,petal[Math.floor(rand()*petal.length)]);
     }
   }
   function cascade(x,y,z,r) {
-    for(let j=0;j<(lite?13:27);j++){
+    sites.push([x,y,z,r]);
+    for(let j=0;j<(lite?8:14);j++){
       const a=rand()*TAU,b=r*(.3+.7*rand());
       const u=x+b*cos(a),w=z+.83*b*sin(a),v=y+.05+rand()*.18;
-      put('leaf','garden',u,v,w,.073,.069,.18,.15+rand()*.59,1.57-a,.68,
+      put('leaf','garden',u,v,w,.068,.025,.154,.15+rand()*.59,1.57-a,.68,
         greens[Math.floor(rand()*greens.length)]);
       if(j%2===0)bloom(u,v+.027,w,.28+.42*rand());
     }
@@ -301,6 +377,42 @@ export function nocturneCourt(lite,windows=[]) {
       ring('gilt',x,h,z,.323);
       cascade(x,h+.14,z,.47);
       cascade(x-.21*s,h-.22,z,.35);
+    }
+    // Buttressed side chapels are open all the way through to the valley.
+    turret(s*4.62,3.88,-7.55,.369,1.91);
+    turret(s*2.37,3.51,-7.61,.18,1.13);
+    for(let j=0;j<5;j++){
+      const x=(5.7+j*1.17)*s,z=-8.47-j*.23,y=.13-j*.12,h=3.23-.12*j;
+      put('vault','ashlar',x,y,z,1.23,h,3.21);
+      put('vault','gilt',x,y,z+.376,1.09,h*.962,.25);
+      for(const f of [-1,1]){
+        put('vault','ashlar',x+f*.247,y,z+.11,.486,h*.76,.89);
+        block('gilt',x+f*.55,y+.19*h,z+.4,.026,.38*h,.05);
+      }
+      put('meridian','gilt',x,y+h*.782,z+.41,.13,.13,.61);
+      const px=x-s*.585;
+      block('ashlar',px,y+1.28,z,.28,3.78,.53);
+      block('gilt',px,y+2.9,z,.36,.067,.61);
+      turret(px,y+3.16,z,.158,j===0?1.75:.86);
+      if(j%2===0)cascade(px,y+2.95,z+.25,.33);
+    }
+    // Tie the parapet into the stepped foundation. The niches under each
+    // wing sit behind the basin and stay clear of the walkable floor.
+    for(let i=0;i<4;i++){
+      const x=s*(1.97+i*.94);
+      block('ashlar',x,-.103,-6.78,.947,.73,.84);
+      block('onyx',x,-.051,-6.351,.77,.59,.06);
+      put('vault','ashlar',x,-.477,-6.317,.8,.831,.79);
+      put('vault','gilt',x,-.477,-6.222,.697,.769,.062);
+    }
+    block('gilt',s*3.36,.56,-6.299,3.87,.038,.035);
+    // A silk standard suspended on a gilt bar by each sanctuary wing.
+    for(const [x,y,z,w,h,a] of [[5.23,3.29,-7.31,.62,1.78,.22],[7.56,3.32,-6.64,.54,1.52,.09]]){
+      const yaw=-s*a;
+      flags.push([s*x,y,z,w,h,yaw]);
+      put('cube','gilt',s*x,y,z,w+.22,.045,.045,0,yaw);
+      for(const end of [-1,1])put('bead','gilt',s*x+end*cos(yaw)*(w+.21)/2,y,z-end*sin(yaw)*(w+.21)/2,.055);
+      block('ashlar',s*x,y-.035,z-.28,.12,.108,.58);
     }
     // Follow the stone risers with fine inlaid treads.
     for(let j=0;j<7;j++){
@@ -357,7 +469,7 @@ export function nocturneCourt(lite,windows=[]) {
   }
   // The near lip is low enough to leave even the back rank selectable.
   // Lily leaves cup the light on the dark water below the stairs.
-  root.add(mere(clock));
+  root.add(mere(clock,water));
   block('onyx',0,-1.20,8.20,9.68,1.90,5.52);
   root.add(overflow(clock));
   for(let k=-3;k<=3;k++)halo(k*.22,-1.34,11.87,.48,0x9bf3ff,.53);
@@ -462,20 +574,24 @@ export function nocturneCourt(lite,windows=[]) {
     }
     mesh.computeBoundingSphere();root.add(mesh);
   }
+  root.add(wisteria(sites,maps,clock,lite),standards(lite,clock,flags));
   root.add(lightVeils(glows,clock),sparks(motes,clock,rand));
-  const key=new T.DirectionalLight(0xffeed8,1.14);
+  const key=new T.DirectionalLight(0xffdfc0,.91);
   key.position.set(3.3,7.4,3.5);root.add(key);
-  const back=new T.DirectionalLight(0x8886ff,.66);
+  const back=new T.DirectionalLight(0x8faaff,.53);
   back.position.set(-6.1,3.1,-6);root.add(back);
   function tick(t) {
     clock.value=t;
     for(const {circle,side,band} of orbits){
       circle.rotation.set(.55+band*.68,.41*side+t*.22*side*(band===1?-1:1),t*(.19+.05*band)+band*.67);
     }
-    moon.emissiveIntensity=1.12+.17*sin(t*1.42);
+    const veil=water.uCover.value;
+    key.intensity=.92-.27*veil;
+    back.intensity=.58-.12*veil;
+    moon.emissiveIntensity=.92+.17*sin(t*1.42);
   }
   tick(0);
-  return {root,tick};
+  return {root,tick,follow,clock};
 }
 
 // Local light scatter in view-facing quads. Depth testing keeps the glow
@@ -566,7 +682,7 @@ function sparks(motes,clock,rand) {
 // Noise is analytic so the scene is independent of texture downloads.
 const stars=`
   uniform float hour;
-  varying vec2 v;
+  varying vec2 v; varying vec3 surface; uniform float cover;
   float hash2(vec2 p) {
     vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
     a+=dot(a,a.yzx+33.33);
@@ -608,8 +724,8 @@ const stars=`
 `;
 function skyPanel(name,clock,w,h,body,rows=1) {
   const m=new T.ShaderMaterial({uniforms:{hour:clock},side:T.DoubleSide,
-    vertexShader:`varying vec2 v;
-      void main(){v=(uv-vec2(.5))*vec2(${w.toFixed(4)},${h.toFixed(4)});gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    vertexShader:`varying vec2 v; varying vec3 surface;
+      void main(){surface=(modelMatrix*vec4(position,1.)).xyz;v=(uv-vec2(.5))*vec2(${w.toFixed(4)},${h.toFixed(4)});gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:stars+`
       void main(){ `+body+`
         gl_FragColor=vec4(col,1.);
@@ -628,34 +744,50 @@ function eclipse(clock) {
   gate.position.set(0,2.985,-7.66);
   return gate;
 }
-function mere(clock) {
+function mere(clock,water) {
   const pool=skyPanel('Nocturne · star pool',clock,9.35,5.24,`
+    // Oblique views carry the gate across the pool. From overhead the
+    // reflection gives way to a much fainter submerged celestial dial.
+    vec3 viewer=normalize(cameraPosition-surface);
     vec2 p=vec2(v.x,v.y-1.05);
-    float rip=dust(vec2(p.x*5.+hour*.25,p.y*38.-hour*.46));
-    float trail=sin(p.y*69.+rip*6.+hour*1.4);
-    vec2 ripple=vec2(.026*trail+.055*rip,.18*rip+.04*trail);
-    vec2 reflection=p+ripple;
-    reflection.y*=.89;
-    float fade=1.-smoothstep(.3,2.3,length(reflection));
-    vec3 col=vec3(.006,.03,.066)+vec3(.026,.052,.182)*rip;
-    col+=sky(reflection)*fade*(.36+.33*rip);
-    float gleam=pow(max(.0,trail),6.)*rip;
-    col+=vec3(.11,.44,.98)*gleam*exp(-abs(abs(v.x)-.83)*3.);
-    col+=vec3(.51,.17,.07)*gleam*exp(-abs(abs(v.x)-2.3)*2.);
-    // Reflected lamps break into short strokes. Expanding ringlets come
-    // from the four real lamp bases along each side of the pool.
+    float rip=dust(vec2(p.x*6.+hour*.27,p.y*31.-hour*.68));
+    float chop=dust(vec2(p.x*17.+rip,p.y*58.+hour*.76));
+    float trail=sin(p.y*71.+rip*6.+hour*1.4);
+    vec2 ripple=vec2(.026*trail+.055*rip,.16*rip+.041*trail);
+    vec3 N=normalize(vec3(.026*(rip-.5),1.,.058*(chop-.5)+.006*trail));
+    vec3 refl=reflect(-viewer,N);
+    float fresnel=pow(1.-max(0.,dot(viewer,N)),3.);
+    float hit=(-7.66-surface.z)/min(-.15,refl.z);
+    vec2 gate=surface.xy+hit*refl.xy-vec2(0.,2.82);
+    float mirror=smoothstep(.02,.25,-refl.z)*(1.-smoothstep(1.63,2.46,length(gate)));
+    vec2 reflection=mix((p+ripple)*vec2(1.,.89),gate,mirror);
+    float fade=1.-smoothstep(.25,2.45,length(reflection));
+    vec3 col=vec3(.002,.012,.036)+vec3(.018,.064,.15)*rip*chop;
+    col+=sky(reflection)*fade*(.26+.25*rip+.52*mirror);
+    float gleam=pow(max(.0,trail),5.)*rip;
+    float sparkle=smoothstep(.51,.86,.29*rip+.46*chop+.25*(.5+.5*trail));
+    col+=vec3(.092,.19,.33)*(.35+chop)*fresnel*(1.-cover*.57);
+    col+=vec3(.19,.39,.67)*sparkle*sparkle*(.42+fresnel);
     float shore=4.7-abs(v.x);
     vec2 point=vec2(shore,mod(v.y+2.565,1.71)-.855);
     float dist=length(point);
     float wave=pow(.5+.5*cos(38.*dist-2.8*hour+trail*.38),7.);
     col+=vec3(.19,.49,.96)*wave*exp(-3.85*dist);
     col+=vec3(.04,.22,.73)*exp(-dist*3.3)*(.8+gleam);
+    for(int i=0;i<4;i++){
+      vec3 lamp=vec3((i<2?-.83:.83)*((i==0||i==3)?3.53:1.),.32,5.65);
+      vec3 d=lamp-surface;
+      float sheen=pow(max(dot(normalize(d),refl),0.),55.);
+      col+=vec3(.23,.53,1.)*(sheen+.41*exp(-length(d)*1.67))*(.28+2.1*sparkle);
+    }
     float lane=abs(v.x)+.09*trail;
     float blue=exp(-abs(lane-.83)*6.)+exp(-abs(lane-2.93)*6.);
     col+=vec3(.38,.57,1.)*blue*gleam*smoothstep(-2.5,2.6,v.y);
+    col+=vec3(.69,.23,.036)*sparkle*exp(-abs(lane-2.37)*3.);
     float ring=length(p);
     float crest=pow(.5+.5*cos(32.*ring-2.1*hour+.7*trail),8.);
-    col+=vec3(.12,.24,.59)*crest*exp(-abs(ring-1.13)*3.)*(.3+rip);`);
+    col+=vec3(.10,.19,.38)*crest*exp(-abs(ring-1.13)*3.)*(.3+rip);`);
+  pool.material.uniforms.cover=water.uCover;
   pool.rotation.x=-Math.PI/2;
   pool.position.set(0,-.215,8.21);
   return pool;

@@ -334,6 +334,7 @@ export class Board {
       const old = this.arena;
       if (old.nocturne) {
         this.midline.visible = true;
+        for(const f of this.figs.values())this.tintPlinth(f,false);
         this.sun.shadow.intensity = 1;
         this.midline.scale.z = 1;
         for (const tile of this.tiles) tile.scale.x = tile.scale.z = 1;
@@ -404,14 +405,19 @@ export class Board {
     if (this.arena.nocturne === active || (!active && !this.arena.nocturne)) return;
     this.arena.nocturne = active;
     this.arena.setNocturne(active);
-    const palette = active ? [0x63789d,0x556788,0x716789,0x645d7c] : this.arena.tileColors;
+    for(const f of this.figs.values())this.tintPlinth(f,active);
+    const palette = active ? [0x637ea5,0x506990,0x766c8a,0x625d7c] : this.arena.tileColors;
     for (const tile of this.tiles) {
       const {r,c,base} = tile.userData;
       base.set(palette[(r >= HALF ? 0 : 2) + ((r+c)%2)]);
       tile.material.color.copy(base);
       tile.scale.x = tile.scale.z = active ? 1.021 : 1;
     }
-    this.dais.material.color.set(active ? 0xd6d7ee : this.arena.A.dais);
+    this.R.toneMappingExposure = active ? .96 : this.arena.A.exposure;
+    this.S.fog.near = active ? 17 : this.arena.A.fog[1];
+    this.S.fog.far = active ? 66 : this.arena.A.fog[2];
+    this.S.fog.color.set(active ? 0x344977 : this.arena.A.fog[0]);
+    this.dais.material.color.set(active ? 0x39486b : this.arena.A.dais);
     this.sun.shadow.intensity = active ? .52 : 1;
     this.midline.visible = !active;
     this.midline.material.color.set(active ? 0x8b91ab : 0xbacbd9);
@@ -543,8 +549,16 @@ export class Board {
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    f.foot=disc.material; f.cap=lip.material;
+    if(this.arena?.nocturne)this.tintPlinth(f,true);
     this.rankPodium(f);
     return f;
+  }
+  tintPlinth(f,night) {
+    f.foot.color.set(night?0x584123:0x7a6a55);
+    f.foot.metalness=night?.46:0; f.foot.roughness=night?.46:.95;
+    f.cap.color.set(night?(f.side==='A'?0x27365a:0x522335):0x8c7b63);
+    f.cap.metalness=night?.23:0; f.cap.roughness=night?.76:.90;
   }
   rankPodium(f) {
     f.rankAura?.dispose();
@@ -977,6 +991,7 @@ export class Board {
   // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
   // same pose and project its overlays with the freshly updated camera matrix.
   paintFrame(rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3()) {
+    this.arena?.placeShadows?.(this.figs);
     this.R.render(this.S, this.C);
     for (const f of this.figs.values()) {
       v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);
