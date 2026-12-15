@@ -32,10 +32,13 @@ for (const p of files) {
   list[p] = h; all.update(p + h); bytes += buf.length;
   fs.mkdirSync(path.dirname(path.join(OUT, p)), {recursive: true}); fs.writeFileSync(path.join(OUT, p), buf);
 }
+// Worker-only fixes need a new build identifier too.
+const template = fs.readFileSync(path.join(__dirname, 'sw-template.js'), 'utf8');
+all.update(template);
 const version = all.digest('hex').slice(0, 10); // content only: rebuilding unchanged files never prompts an update
 fs.mkdirSync(path.join(OUT, 'bestiary/models'), {recursive: true}); fs.writeFileSync(path.join(OUT, 'bestiary/models/rigged.json'), JSON.stringify(rigged) + '\n');
 fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({version, built: new Date().toISOString(), files: files.length, bytes}) + '\n');
-const sw = fs.readFileSync(path.join(__dirname, 'sw-template.js'), 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(list));
+const sw = template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(list));
 fs.writeFileSync(path.join(OUT, 'sw.js'), sw);
 fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: serve files as they are
 console.log(`${OUT}\nversion ${version} · ${files.length} files · ${(bytes / 1048576).toFixed(1)} MB`);
