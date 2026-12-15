@@ -102,8 +102,8 @@ export function rankSpectacle(form,lite=false){
       },{});
     batch('Split rock',new T.DodecahedronGeometry(1),count(32),[0x916344,0x443843,0xb28553,0x554335],
       (o,i,t,u,a,v)=>{
-        const q=sat((u-.107*v)/(.41+.35*seed(i+5))), size=(.045+.084*v)*sin(PI*q)**.46;
-        radial(o,a,.32+q*(.4+.94*seed(i+32)),.066+4*(.28+.94*v)*q*(1-q),i+8*q,size,size*1.29,size*.85,5*q);
+        const q=sat((u-.107*v)/(.41+.35*seed(i+5))), size=(.037+.072*v)*sin(PI*q)**.46;
+        radial(o,a,.32+q*(.4+.94*seed(i+32)),.066+4*(.28+.94*v)*(.69+.31*Math.abs(cos(a)))*q*(1-q),i+8*q,size,size*1.29,size*.85,5*q);
       },{});
     if(earth){
       // Each shoot follows a bent stem with paired, opening leaves.
@@ -123,14 +123,14 @@ export function rankSpectacle(form,lite=false){
       },{side:T.DoubleSide});
     }else{
       batch('Amber fault',chip(),n*2,[0xff6c15,0xffbf27,0xffe0a1],(o,i,t,u,a,v)=>{
-        const q=sat((u-.11*v)/.66),h=smooth(q*5)*smooth((1-q)*1.7);
+        const q=sat((u-.11*v)/.66),h=smooth(q*5)*smooth((1-q)*1.7)*(.24+.76*Math.abs(cos(a)));
         radial(o,a,.48+.34*v+.17*h,.43*h*(1+v),.12+.62*v,.059*h,(.46+.44*v)*h);
       });
     }
   }
   // One indexed strip per continuous sheet. Faces wrap around the caster
   // so the crest, whirlwind and wings of the portal read from either team.
-  function sheet(name,cols,rows,palette,place,options={}){
+  function sheet(name,cols,rows,palette,place,options={},panels=1){
     const g=new T.BufferGeometry(), index=[], colors=[], stride=cols+1;
     const pos=new T.BufferAttribute(new Float32Array(stride*(rows+1)*3),3);
     pos.setUsage(T.DynamicDrawUsage);
@@ -139,7 +139,7 @@ export function rankSpectacle(form,lite=false){
       for(let i=0;i<=cols;i++){
         colors.push(c.r,c.g,c.b);
         const k=i+stride*j;
-        if(j&&i)index.push(k-stride-1,k-stride,k,k-stride-1,k,k-1);
+        if(j&&i && (panels===1 || i%(cols/panels)))index.push(k-stride-1,k-stride,k,k-stride-1,k,k-1);
       }
     }
     g.setIndex(index);g.setAttribute('position',pos);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -155,20 +155,53 @@ export function rankSpectacle(form,lite=false){
     });
   }
   if(surf){
+    const sample=new Float32Array(5);
+    function breaker(u,layer,angle,y){
+      const p=sat((u-layer*.103)/(.874-.13*layer));
+      const a=angle+.324*layer+.237*p;
+      const crest=sin(7*a+.87*layer)+.53*sin(13*a-.63)+.29*sin(23*a+p*3)+.21*cos(38*a);
+      const swell=smooth(3.8*p)*(1-smooth(1.36*(p-.21)));
+      const curl=sin(y*PI*.76)*y*.93+p*y*.72;
+      const high=(.29+.101*sin(5*a)+.96*smooth((crest+.47)*.48)+.34*Math.max(0,crest-.97))*swell*(layer?.68:1);
+      const radius=.18+.89*p+.24*layer+.48*y+.061*crest*y-.19*sin(y*PI)+.226*y**6+.039*sin(15*a-y*7)*y;
+      const altitude=.029+(.85*y+.21*sin(PI*y)-.11*y**8)*high+.071*swell*sin(y*PI)+.034*y*sin(a*37+8*p);
+      sample[0]=a;sample[1]=radius;sample[2]=altitude;sample[3]=curl;sample[4]=p;
+      return sample;
+    }
     // Outward-travelling surf. The inner wall folds back as the outer one
     // breaks into a ridged foam lip and separate jets.
     for(let layer=0;layer<(star===1?1:2);layer++){
-      sheet('Breaking wave',lite?84:156,8,[0x063790,0x0a82c2,0x1585df,0x127eb4,0x16cbe1,0x46e0f1,0x6bebff,0xc1fbff,0xffffff],
+      sheet('Breaking wave',lite?88:176,10,
+        [0x042158,0x033eae,0x056bb8,0x0071ac,0x0474b9,0x0d81cc,0x0a9cc9,0x13badf,0x29cef1,0x62dfff,0xe3ffff],
         (pos,k,t,u,x,y,mat)=>{
-          const p=sat((u-layer*.097)/(.893-.11*layer)),a=tau*x+.32*layer+.206*p;
-          const crest=sin(7*a+.8*layer)+.53*sin(13*a-.6)+.37*sin(23*a+p*3)+.21*cos(38*a);
-          const swell=smooth(3.2*p)*(1-smooth(1.35*(p-.22)));
-          const high=(.19+.16*(1+sin(5*a))+.79*Math.max(0,crest)**1.37)*swell*(layer?.67:1);
-          const r=.195+.91*p+.23*layer+.33*y+.077*crest*y-.123*sin(y*PI)+.174*y**6;
-          pos.setXYZ(k,cos(a)*r,.024+y*high+.078*swell*sin(y*PI),sin(a)*r);
-          mat.opacity=(layer?.45:.78)*smooth(9*p)*smooth(4*(1-p));
+          const [a,r,h,,p]=breaker(u,layer,tau*x,y);
+          pos.setXYZ(k,cos(a)*r,h,sin(a)*r);
+          mat.opacity=(layer?.46:.76)*smooth(9*p)*smooth(4*(1-p));
         });
     }
+    // Follow the same crest with a broken white lip. Foam separates from
+    // the water just after the apex, then falls faster than the sheet.
+    batch('Whitecaps',new T.SphereGeometry(1,5,4),count(172),
+      [0xfffdff,0x99faff,0x41cbff,0xeeffff],(o,i,t,u,theta,v)=>{
+        const [a,r,h,curl,p]=breaker(u,0,theta,1-.066*v);
+        const d=smooth((p-.16)*2.32);
+        const k=smooth(7*p)*smooth((1-p)*3)*(.012+.037*v);
+        radial(o,a,r+d*.254*seed(i+17),Math.max(.036,h+.021+.32*sin(PI*d)*v-.51*d*d),-.5+curl,k,1.63*k,k*1.24);
+      },{transparent:true,opacity:.86,depthWrite:false,toneMapped:false});
+    // Narrow sheets follow the jets past the rim of the wider wave.
+    const jets=8+star*2;
+    sheet('Spray',jets*5,9,[0x0b6ac2,0x10b3ed,0x95eeff,0xf8ffff],
+      (pos,k,t,u,x,y,mat)=>{
+        const n=Math.floor(x*jets+.00001),side=(x*jets-n)*2.5-1;
+        const p=sat((u-.069*seed(n))/.94);
+        const q=smooth((1-p)*2.05)*smooth(p*3.16);
+        const a=tau*n/jets+.15*seed(n+8)+y*y*.22;
+        const r=.23+.66*y+.51*p+.21*y**5;
+        const w=side*(.107-.094*y)*q;
+        const h=(1.09+.84*seed(n+35))*(.65+.35*Math.abs(cos(a)));
+        pos.setXYZ(k,r*cos(a)-w*sin(a),.04+h*q*(1.44*y-.51*y*y),r*sin(a)+w*cos(a));
+        mat.opacity=.77*smooth(7*u)*smooth((.94-u)*4);
+      },{},jets);
     batch('Flying foam',chip(),count(65),[0x6cfbff,0xf8ffff,0xc2efff],(o,i,t,u,a,v)=>{
       const q=sat((u-.094*v)/.88),k=smooth(q*8)*smooth((1-q)*2);
       radial(o,a+.33*q,.437+.92*q,.038+(1.05-q)*k*(.07+.21*v),.81+q,.019*k,.093*k);
@@ -214,17 +247,17 @@ export function rankSpectacle(form,lite=false){
     // Two staggered tiers unfurl from a bud to an open lotus.
     for(let h=0;h<2;h++){
       const n=7+star*2+h;
-      sheet('Lotus',n*(lite?6:12),6,h?[0xaf254d,0xe55670,0xffbd9a,0xfffaba]:[0x6e1355,0xcd2678,0xf47fc3,0xffdec5],
+      sheet('Lotus',n*(lite?8:14),9,h?[0xaf254d,0xe55670,0xffbd9a,0xfffaba]:[0x6e1355,0xcd2678,0xf47fc3,0xffdec5],
         (pos,k,t,u,x,y,mat)=>{
-          const a=tau*(Math.floor(x*n)+.5)/n+.24*h+t*.48;
-          const w=(x*n%1)*2-1,open=smooth((t-.09*h)/.68);
+          const a=tau*(Math.floor(x*n+1e-6)+.5)/n+.24*h+t*.48;
+          const w=(x*n+1e-6)%1*(lite?16/7:28/13)-1,open=smooth((t-.09*h)/.68);
           const m=smooth(t/.43)*smooth((life-t)/.48);
           const r=.134+(.32+.69*open-.19*h)*y*m+.049*sin(y*PI);
-          const side=.303*w*sin(PI*y)**.59*m;
-          const height=y*(1.23-.9*open+.21*h)+.12*w*w*sin(PI*y)+.19*y**5;
+          const side=.248*w*sin(PI*y)**.59*m;
+          const height=y*(1.23-.9*open+.21*h)+.044*w*w*sin(PI*y)+(.236+.089*sin(4*a))*y**5;
           pos.setXYZ(k,r*cos(a)-side*sin(a),.028+height*m,r*sin(a)+side*cos(a));
-          mat.opacity=.78*m;
-        });
+          mat.opacity=.84*m;
+        },{},n);
     }
     batch('Rose petals',chip(),count(55),[0xff4879,0xffd26a,0xffacd1,0xd169cf],(o,i,t,u,a,v)=>{
       const p=sat((t-v*.38)/1.12),s=sin(p*PI);
