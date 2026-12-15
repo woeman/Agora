@@ -12,16 +12,27 @@ export function finishRank(root, form) {
   root.traverse(mesh=>{
     const mat=mesh.material;
     if (!mesh.isMesh || !mat?.isMeshStandardMaterial) return;
-    mat.envMapIntensity=finish.light * [.0,.72,.9,1.1][star];
-    if (mat.name.endsWith(' soul')) {
+    // The rank meshes have occlusion baked into vertex colour. Keep the
+    // metal highlights local and preserve the darks in the recessed fields.
+    const kind=mat.name.split(' ').at(-1);
+    const polished=kind==='metal'||kind==='pearl';
+    const organic=kind==='hide'||kind==='wood';
+    mat.envMapIntensity=finish.light*[0,.56,.72,.86][star]*(organic?.36:polished?.92:.66);
+    if(kind==='soul'){
       mat.emissive.setHex(eyeColour(byId[form.key.slice(6,-2)]));
-      mat.emissiveIntensity=.76+.13*star;
+      mat.emissiveIntensity=.89+.145*star;
       mat.envMapIntensity=.08;
-    }
-    if (mat.map && !mat.emissiveMap) {
-      // A trace of the painted colour survives under the shoulder or wing.
-      mat.emissiveMap=mat.map;
-      mat.emissive.addScalar(.035*star);
+    }else if(mat.map){
+      // A shared sRGB colour map cannot also be sampled as linear roughness.
+      // Use the authored surface values while keeping the detail normal.
+      if(mat.roughnessMap===mat.map)mat.roughnessMap=null;
+      if(mat.metalnessMap===mat.map)mat.metalnessMap=null;
+      if(polished){mat.metalness=.72;mat.roughness=.48}
+      else if(organic){mat.metalness=.08;mat.roughness=kind==='wood'?.86:.73}
+      if(!mat.emissiveMap){
+        mat.emissiveMap=mat.map;
+        mat.emissive.setRGB(.014,.015,.019).multiplyScalar(polished?.6:1);
+      }
     }
   });
 }
@@ -41,12 +52,12 @@ export function rankSpectacle(form,lite=false){
   const {star,finish:{motif,colour}}=form;
   const [impact,life]=beats[motif], root=new T.Group(), actions=[];
   root.name='Rank · '+form.title;
-  const strength=[0,.68,.83,1][star], light=motif==='gale'?0xff3849:colour;
+  const strength=[0,.68,.83,1][star], light=({gale:0xc44230,cedar:0x9eb5a4,gate:0xe2b56d,dust:0xde7f3e,petals:0xdca88b,tide:0x66a6b4})[motif]||colour;
   root.scale.setScalar(strength);
   const count=n=>Math.ceil(n*strength*(lite?.58:1));
   const glow={transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false};
   function batch(name,geometry,n,palette,paint,settings=glow){
-    const material=new T.MeshBasicMaterial(settings);
+    const material=settings.flatShading?new T.MeshStandardMaterial(settings):new T.MeshBasicMaterial(settings);
     const mesh=new T.InstancedMesh(geometry,material,n), stamp=new T.Object3D();
     mesh.name=name;
     mesh.frustumCulled=false;
@@ -70,14 +81,14 @@ export function rankSpectacle(form,lite=false){
     o.scale.set(Math.max(.00001,w),Math.max(.00001,h),Math.max(.00001,z));
   }
   const chip=()=>new T.OctahedronGeometry(1);
-  const ring=new T.RingGeometry(.924,1,lite?42:88);
+  const ring=new T.RingGeometry(.974,1,lite?42:88);
   ring.rotateX(-PI/2);
   batch('Pressure waves',ring,star+1,[light,0xffefcc],(o,i,t,u)=>{
     const a=i===0?1-sat(t/impact):sat((u-.058*(i-1))/.55);
     const r=i===0?.77*a:.19+1.28*(1-(1-a)**2);
     const w=r*Number(a>0 && a<1);
     o.position.set(0,.048+.014*i,0);o.rotation.y=a;o.scale.set(w,1,w);
-  },{...glow,opacity:.48,side:T.DoubleSide});
+  },{...glow,opacity:.36,side:T.DoubleSide});
   const earth=motif==='cedar', surf=motif==='tide', rock=earth||motif==='dust';
   // Fragments use individual ballistic arcs with a narrow launch window.
   batch(surf?'Whitewater':'Sparks',surf?new T.SphereGeometry(1,5,4):chip(),count(surf?110:56),
@@ -101,33 +112,52 @@ export function rankSpectacle(form,lite=false){
       o.scale.set(.23*v,.007,.035*v*(1-.103*j));
     });
     fissures.opacity=.85;
-    batch('Rising basalt',new T.CylinderGeometry(.43,1,2,5),n,
-      earth?[0x314835,0x61452d,0x223530]:[0x592637,0x2a2334,0x913e2a],(o,i,t,u,a,v)=>{
+    // Broken ridges with a slanted fracture face. Each instance still
+    // follows its own trajectory and casts no additional shadow.
+    const crag=new T.CylinderGeometry(.48,1,2,7,2);
+    const pos=crag.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+      const r=1+.17*cos(17*x+4*z+5*y);
+      pos.setXYZ(i,x*r+.22*y,y+.43*x+.28*z+.11*sin(12*z),r*z);
+    }
+    crag.computeVertexNormals();
+    const stone={flatShading:true,roughness:.91,metalness:.055};
+    batch('Rising basalt',crag,n,
+      earth?[0x443f38,0x594b3f,0x244541]:[0x523941,0x332c38,0x703e2a],(o,i,t,u,a,v)=>{
         const q=sat((u-.08*v)/.7);
         const k=smooth(q*5)*smooth((1-q)*2.3),h=(.14+.33*v)*k;
         radial(o,a,.57+.24*seed(i+8)+.17*k,h*.72,.29+.42*v,.166*k,h,.126*k,i*.084);
-      },{});
+      },stone);
     batch('Split rock',new T.DodecahedronGeometry(1),count(32),[0x916344,0x443843,0xb28553,0x554335],
       (o,i,t,u,a,v)=>{
         const q=sat((u-.107*v)/(.41+.35*seed(i+5))), size=(.037+.072*v)*sin(PI*q)**.46;
         radial(o,a,.32+q*(.4+.94*seed(i+32)),.066+4*(.28+.94*v)*(.69+.31*Math.abs(cos(a)))*q*(1-q),i+8*q,size,size*1.29,size*.85,5*q);
-      },{});
+      },stone);
     if(earth){
       // Each shoot follows a bent stem with paired, opening leaves.
       const stem=(k,p,t)=>.64+.26*seed(k+4)+.154*sin(3*p+t*3+k);
       const spikes=4+star*2;
-      batch('Cedar shoots',new T.CylinderGeometry(.55,1,1,5),spikes*6,[0x517832,0x719c24],(o,i,t,u)=>{
+      batch('Cedar shoots',new T.CylinderGeometry(.55,1,1,5),spikes*6,[0x392c1b,0x544232],(o,i,t,u)=>{
         const k=Math.floor(i/6),j=i%6;
         const p=j/6,q=sat((u-.095*seed(k)-.05)/.74),v=smooth(4*q)*smooth((1-q)*2.8);
         const y=(.51+.78*seed(k))*v/6,dr=stem(k,p+1/6,t)-stem(k,p,t);
         radial(o,(k+.35)*tau/spikes,stem(k,p,t)+dr*.5,(j+.5)*y,Math.atan2(dr,y),.032*v,Math.hypot(dr,y)*v*1.1);
       },{});
-      batch('New growth',chip(),spikes*8,[0x41bb59,0x87e656,0x139353,0xf5cc44],(o,i,t,u)=>{
+      const sprig=facets(tri=>{
+        for(const side of [-1,1])for(let j=0;j<7;j++){
+          const h=-.95+.226*j,x=side*(.94-.095*j);
+          tri(0xf6dfae,[0,h],[x,h+.51,.11],[.05*side,h+.29,.22]);
+          tri(0x98bc97,[x,h+.51,.11],[0,h+.47],[.05*side,h+.29,.22]);
+        }
+        tri(0xfde8ae,[-.11,-1],[.11,-1],[0,1.28]);
+      });
+      batch('New growth',sprig,spikes*8,[0x567660,0x9a9455,0x415443,0xb7914e],(o,i,t,u)=>{
         const k=Math.floor(i/8),j=i%8,p=.37+j*.078,a=(k+.35)*tau/spikes;
         const q=sat((u-.095*seed(k)-.05)/.74),v=smooth(4*q)*smooth((1-q)*2.8);
         const s=smooth((q-p*.19)*4)*v,tilt=(j%2?1:-1)*s;
-        radial(o,a,stem(k,p,t)+tilt*.094,(.51+.78*seed(k))*p*v+.055*s,tilt,.073*s,.206*s,.049*s,.49*sin(i+t*5));
-      },{side:T.DoubleSide});
+        radial(o,a,stem(k,p,t)+tilt*.094,(.51+.78*seed(k))*p*v+.055*s,tilt,.105*s,.237*s,.086*s,.49*sin(i+t*5));
+      },{side:T.DoubleSide,vertexColors:true});
     }else{
       batch('Amber fault',chip(),n*2,[0xff6c15,0xffbf27,0xffe0a1],(o,i,t,u,a,v)=>{
         const q=sat((u-.11*v)/.66),h=smooth(q*5)*smooth((1-q)*1.7)*(.24+.76*Math.abs(cos(a)));
@@ -179,7 +209,7 @@ export function rankSpectacle(form,lite=false){
     // breaks into a ridged foam lip and separate jets.
     for(let layer=0;layer<(star===1?1:2);layer++){
       sheet('Breaking wave',lite?88:176,10,
-        [0x042158,0x033eae,0x056bb8,0x0071ac,0x0474b9,0x0d81cc,0x0a9cc9,0x13badf,0x29cef1,0x62dfff,0xe3ffff],
+        [0x071425,0x0c263e,0x193643,0x1c4853,0x255967,0x236d80,0x347683,0x4b8b99,0x76a9ac,0xafd7d1,0xe6f1e6],
         (pos,k,t,u,x,y,mat)=>{
           const [a,r,h,,p]=breaker(u,layer,tau*x,y);
           pos.setXYZ(k,cos(a)*r,h,sin(a)*r);
@@ -189,7 +219,7 @@ export function rankSpectacle(form,lite=false){
     // Follow the same crest with a broken white lip. Foam separates from
     // the water just after the apex, then falls faster than the sheet.
     batch('Whitecaps',new T.SphereGeometry(1,5,4),count(172),
-      [0xfffdff,0x99faff,0x41cbff,0xeeffff],(o,i,t,u,theta,v)=>{
+      [0xfffdff,0xbcdadc,0x77b9c4,0xeeffff],(o,i,t,u,theta,v)=>{
         const [a,r,h,curl,p]=breaker(u,0,theta,1-.066*v);
         const d=smooth((p-.16)*2.32);
         const k=smooth(7*p)*smooth((1-p)*3)*(.012+.037*v);
@@ -197,7 +227,7 @@ export function rankSpectacle(form,lite=false){
       },{transparent:true,opacity:.86,depthWrite:false,toneMapped:false});
     // Narrow sheets follow the jets past the rim of the wider wave.
     const jets=8+star*2;
-    sheet('Spray',jets*5,9,[0x0b6ac2,0x10b3ed,0x95eeff,0xf8ffff],
+    sheet('Spray',jets*5,9,[0x103947,0x487f8c,0x95c5cc,0xebf7e7],
       (pos,k,t,u,x,y,mat)=>{
         const n=Math.floor(x*jets+.00001),side=(x*jets-n)*2.5-1;
         const p=sat((u-.069*seed(n))/.94);
@@ -217,14 +247,14 @@ export function rankSpectacle(form,lite=false){
     // Tighten around the rising demon, then spill out in a blood-red gust.
     for(let h=0;h<star+2;h++){
       const shadow=h%2===0;
-      sheet('Sirocco',lite?32:66,3,shadow?[0x200c31,0x080512,0x100617,0xc71c55]:[0x430725,0x911745,0xff3543,0xff9454],
+      sheet('Sirocco',lite?32:66,3,shadow?[0x160f1b,0x100815,0x230f18,0x762027]:[0x380f20,0x751728,0xc0322e,0xe89459],
         (pos,k,t,u,x,y,mat)=>{
           const v=smooth(t/.38)*smooth((life-t)/.47);
           const a=h*2.4+x*5.04-9*t;
           const r=.32+.38*x+.41*smooth(u/.34)+.082*cos(t*6+x*3+h);
           const z=.045+(.18*h+x*.99+.069*sin(5*a+t))*v;
-          pos.setXYZ(k,r*cos(a),z+(y-.5)*(shadow?.20:.084)*sin(PI*x)*v,r*sin(a));
-          mat.opacity=v*(shadow?.81:.92);
+          pos.setXYZ(k,r*cos(a),z+(y-.5)*(shadow?.116:.051)*sin(PI*x)*v,r*sin(a));
+          mat.opacity=v*(shadow?.67:.82);
         },shadow?{}:{blending:T.AdditiveBlending});
     }
     batch('Cinder storm',chip(),count(55),[0xff3643,0x9a1cfe,0xff9501],(o,i,t,u,a,v)=>{
@@ -234,27 +264,29 @@ export function rankSpectacle(form,lite=false){
     });
   }else if(motif==='gate'){
     // Separate square jambs, voussoirs, and sunrise rays behind the bull.
-    batch('Gates of lapis',new T.BoxGeometry(),18,[0x245fbb,0xde9e47,0x5eaeda],(o,i,t,u)=>{
+    batch('Gates of lapis',new T.BoxGeometry(),18,[0x20324b,0x9a7143,0x426476],(o,i,t,u)=>{
       const j=i%9,k=smooth((t-.028*j)/.19)*smooth((life-t)/.32);
       o.position.set(i<9?-.7:.7,.084+.126*j,-.39);
       o.scale.set((j===0||j===8?.235:.136)*k,.114*k,.18*k);
     },{});
-    batch('Golden arch',new T.BoxGeometry(),23,[0xffbd4b,0x70eeff,0xffe9a2],(o,i,t,u)=>{
+    batch('Golden arch',new T.BoxGeometry(),23,[0xe3b061,0x71a3bb,0xffdf98],(o,i,t,u)=>{
       const a=i*PI/22,k=smooth((t-.152-.027*Math.min(i,22-i))/.19)*smooth((life-t)/.41);
-      o.position.set(.7*cos(a),1.138+.68*sin(a),-.39);
-      o.rotation.z=a;
+      // A pointed two-centre arch rising to the keystone.
+      const x=cos(a);
+      o.position.set(.7*x,1.138+.69*sin(a)+.235*(1-Math.abs(x)),-.39);
+      o.rotation.z=a+Math.sign(x)*.31*sin(a);
       o.scale.set((i===11?.39:.184)*k,.085*k,.131*k);
     });
     batch('Sunrise',chip(),count(36),[0xffd660,0xffefc0,0x3ec7ff],(o,i,t,u,a,v,n)=>{
       const k=smooth((u+.11)/.27)*smooth((life-t)/.6),f=PI*(i+.5)/n;
-      o.position.set(.971*cos(f),1.07+.98*sin(f),-.434);
+      o.position.set(.971*cos(f),1.07+.98*sin(f)+.244*(1-Math.abs(cos(f))),-.434);
       o.rotation.z=f-PI*.5;o.scale.set(.021*k,(.18+.246*v)*k,.032*k);
     });
   }else if(motif==='petals'){
     // Two staggered tiers unfurl from a bud to an open lotus.
     for(let h=0;h<2;h++){
       const n=7+star*2+h;
-      sheet('Lotus',n*(lite?8:14),9,h?[0xaf254d,0xe55670,0xffbd9a,0xfffaba]:[0x6e1355,0xcd2678,0xf47fc3,0xffdec5],
+      sheet('Lotus',n*(lite?8:14),9,h?[0x572130,0xa73645,0xe99e79,0xffe2ac]:[0x341531,0x7f1543,0xb35858,0xf2c49f],
         (pos,k,t,u,x,y,mat)=>{
           const a=tau*(Math.floor(x*n+1e-6)+.5)/n+.24*h+t*.48;
           const w=(x*n+1e-6)%1*(lite?16/7:28/13)-1,open=smooth((t-.09*h)/.68);
@@ -266,7 +298,7 @@ export function rankSpectacle(form,lite=false){
           mat.opacity=.84*m;
         },{},n);
     }
-    batch('Rose petals',chip(),count(55),[0xff4879,0xffd26a,0xffacd1,0xd169cf],(o,i,t,u,a,v)=>{
+    batch('Rose petals',chip(),count(55),[0x8a1b31,0xf5c17b,0xffb49f,0xb25055],(o,i,t,u,a,v)=>{
       const p=sat((t-v*.38)/1.12),s=sin(p*PI);
       radial(o,a+4*p,.22+.81*p,.071+(1.22+v*.67)*s,9*p+i,.041*s,.083*s,.018*s,i+10*p);
     },{});
@@ -334,7 +366,7 @@ function facets(draw){
 }
 
 function cedarMask(tri){
-  const jade=0x41e5af, blue=0x4097ff, sea=0x12768f, bone=0xbdfdff;
+  const jade=0x92c4ad, blue=0x5596cd, sea=0x1d4d69, bone=0xe4e6cc;
   tri(sea,[0,.45,.25],[-.94,.58],[0,1.08]);
   tri(sea,[0,.45,.25],[0,1.08],[.94,.58]);
   for(const s of [-1,1]){
@@ -355,8 +387,8 @@ function cedarMask(tri){
 
 function butterfly(tri){
   const a=[0,0],b=[.55,.7,.11],c=[1,.85],d=[.93,.17],e=[.55,-.1],f=[.66,-.6],g=[.31,-.66];
-  tri(0xffeeda,a,b,c);tri(0xff9eb7,a,c,d);tri(0xffdf8c,a,d,e);
-  tri(0x8afcfa,a,e,f);tri(0xffedf7,a,f,g);
+  tri(0xe8c78a,a,b,c);tri(0x7a344a,a,c,d);tri(0xb98d49,a,d,e);
+  tri(0x436479,a,e,f);tri(0xe6ddc2,a,f,g);
   tri(0xffbe55,g,f,[.72,-1.1]);tri(0xffe595,a,[.06,.4],[0,-.55]);
 }
 
@@ -449,13 +481,13 @@ export function rankPerformance(root,form,lite=false){
       o.position.set(0,.89,-.27);
       o.rotation.set(0,0,tau*t/12);
       o.scale.setScalar(.336+.095*bloom);
-      mat.opacity=.53+.27*bloom;
-      return true;
+      mat.opacity=.68*bloom;
+      return bloom>.001;
     });
     batch('Swallowtails',facets(butterfly),10,{vertexColors:true,side:T.DoubleSide,toneMapped:false},(o,i,name,t)=>{
       const j=i>>1,s=i%2?1:-1,a=tau*(t+j/5),burst=name==='cast'?sin(PI*t)**2:0;
       const flap=sin((6+j%3)*tau*t+2.14*j);
-      const span=.049+.012*sin(j+2)+.016*burst;
+      const span=.038+.012*sin(j+2)+.013*burst;
       o.position.set((.63+.22*burst)*cos(a),.55+.32*sin(a*2+j)+.08*sin(3*a)+.18*burst,.48*sin(a));
       o.rotation.set(.34*sin(2*a),s*(.56+.77*flap)+(s<0?PI:0),.55*cos(a),'ZXY');
       o.scale.setScalar(span);
