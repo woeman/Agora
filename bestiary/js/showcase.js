@@ -1,3 +1,4 @@
+import {hoardFire} from './hoard-fire.js';
 import {wingLife} from './bright-wings.js';
 import {combatLayer} from './combat-layer.js';
 import {finishRank,rankPerformance} from './nocturne-finish.js';
@@ -62,7 +63,7 @@ export function showcase(cv,progress) {
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
-  function reset(){yaw=profile?.id==='peri'?.156:0;tilt=profile?.id==='peri'?.105:.19;zoom=1;dirty=true}
+  function reset(){yaw=profile?.id==='fafnir'?.68:profile?.id==='peri'?.156:0;tilt=profile?.id==='peri'?.105:.19;zoom=1;dirty=true}
   function resize(){
     const {width,height}=cv.parentElement.getBoundingClientRect();
     if(!width||!height)return;
@@ -111,6 +112,11 @@ export function showcase(cv,progress) {
       range=cast?4.96:attack?4.2:3.12;
       y=cast?.68:attack?.59:.55;
     }
+    if(profile?.id==='fafnir'){
+      // Keep the far horn and the tip of the fire in frame as the head swings.
+      range=cast?8.44*profile.finish.galleryScale[profile.star-1]:attack?5.7:5;
+      y=cast?.82:.85;
+    }
     if(peri){
       // Display lifts her far above the plinth. Keep both wing tips in view.
       const display=clip.name==='display';
@@ -119,7 +125,8 @@ export function showcase(cv,progress) {
     }
     const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
-    const focus=profile?.id==='manticore'&&cast?.65:0;
+    const focus=profile?.id==='fafnir'?(cast?2.15*profile.finish.galleryScale[profile.star-1]:.14):
+      profile?.id==='manticore'&&cast?.65:0;
     const x=focus*Math.sin(yaw),z=focus*Math.cos(yaw);
     camera.position.set(x,y+Math.sin(tilt)*dist,z+Math.cos(tilt)*dist);
     camera.lookAt(x,y,z);
@@ -146,27 +153,39 @@ export function showcase(cv,progress) {
       if(!res.ok)throw Error('Model unavailable');
       return loader.parseAsync(await res.arrayBuffer(),file.slice(0,file.lastIndexOf('/')+1));
     }
-    try{gl=await read(form?.key||id)}
+    // Full sculpts are fetched only here. A cached battle rig still works offline.
+    if(form?.galleryKey){
+      try{gl=await read(form.galleryKey)}
+      catch(error){if(signal.aborted)throw error}
+    }
+    try{gl??=await read(form?.key||id)}
     catch(error){
       if(!ranked||signal.aborted)throw error;
       ranked=null;gl=await read(id);
     }
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl,ranked);
-    if(ranked)finishRank(rig,ranked);
-    const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
-    const k=1.15*(ranked?.finish.galleryScale?.[star-1]??1)/Math.max(size.y,size.x*.75,size.z*.75);
-    rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
-    if(['kusarikku','manticore','lamassu'].includes(ranked?.id))rig.position.z=0;
-    rig.scale.setScalar(k);
+    const hollow=ranked?.id==='fafnir';
+    if(hollow){
+      const k=ranked.finish.galleryScale[star-1];
+      rig.position.set(0,.955*k,0);
+      rig.scale.setScalar(k);
+    }else{
+      if(ranked)finishRank(rig,ranked);
+      const box=new T.Box3().setFromObject(rig), size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3());
+      const k=1.15*(ranked?.finish.galleryScale?.[star-1]??1)/Math.max(size.y,size.x*.75,size.z*.75);
+      rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
+      if(['kusarikku','manticore','lamassu'].includes(ranked?.id))rig.position.z=0;
+      rig.scale.setScalar(k);
+    }
     const idle=CLIP_SWAP[id]?.idle||'idle';
-    const takes=gl.animations.filter(c=>c.duration>0 && CLIP_SWAP[id]?.[c.name]!==null);
+    const takes=gl.animations.filter(c=>c.duration>0 && !(hollow && c.name==='breath') && CLIP_SWAP[id]?.[c.name]!==null);
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
     clear();profile=ranked;
     if(!keepCamera){
       reset();
-      if(ranked && id!=='peri'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && !hollow && id!=='peri'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
@@ -184,14 +203,16 @@ export function showcase(cv,progress) {
       if(!o.isMesh)return;
       o.castShadow=!(ranked?.id==='peri' && o.material?.transparent);
       o.receiveShadow=true;
+      if(hollow){o.frustumCulled=false;return}
       for(const m of [].concat(o.material)) {
         // A painted metal texture needs a diffuse term without an HDR environment.
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||!['pazuzu','peri','kusarikku','manticore','lamassu'].includes(id))deepEyes(id,model);
+    if(!ranked||!['pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id,model);
     flameIt(id,model);
-    if(ranked){
+    if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);
+    else if(ranked){
       life=rankPerformance(model,ranked,quality.lite);
       layer=combatLayer(turn,ranked,{lite:quality.lite});
     }

@@ -114,7 +114,7 @@ function hitWindow(list,event){
  const events=[];
  for(let j=list.indexOf(event)+1;j<list.length;j++){
   const x=list[j];
-  if(['cast','atk','end'].includes(x.t))break;
+  if(['cast','stomp','atk','end'].includes(x.t))break;
   events.push(x);
  }
  return events;

@@ -1,4 +1,9 @@
 const finishes = {
+  fafnir: {
+    ranks:[['The Barrow Wyrm',52,52],['The Red Thane',53,57],['The Hollow King',54,58]],
+    boardScale:[.724,.81,.908], galleryScale:[.795,.92,1.069],
+    motif:'hoard',colour:0xff912e,light:3.35
+  },
   manticore: {
     ranks:[['The Red Vigil',46,46],['The First Vault',46,48],['The Ossuary',49,55]],
     galleryScale:[.75,.855,1], boardScale:[.87,1,1.14],
@@ -49,6 +54,7 @@ for(const [id,finish] of Object.entries(finishes)){
   forms.set(id,finish.ranks.map(([title,x,y],i)=>{
     const star=i+1, name=id+'-'+star, strip=id==='mushussu';
     return {id,title,x,y,star,finish,scale:scales[i],strip,key:'ranks/nocturne/'+name,
+      galleryKey:id==='fafnir'?'ranks/nocturne/'+name+'-gallery':undefined,
       image:new URL('../ranks/nocturne/'+(strip?id:name)+'.webp',import.meta.url).href};
   }));
 }

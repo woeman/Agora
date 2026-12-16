@@ -172,8 +172,8 @@ export function prepareModel(id, gl, form) {
     return sc;
   }
   if(id==='lamassu') tidyWingRoots(sc);
-  // The Ossuary rigs already face forward. Only the original Meshy rig needs the turn.
-  const [body = 0, head = 0] = form?.id==='manticore' ? [] : facing[id] || [];
+  // The Ossuary and Hollow King ranks were authored facing forward.
+  const [body = 0, head = 0] = ['manticore','fafnir'].includes(form?.id) ? [] : facing[id] || [];
   sc.rotateY(MathUtils.degToRad(body));
   sc.updateMatrixWorld(true);
   const joint = head && sc.getObjectByName('head');
