@@ -118,6 +118,122 @@ function plan(mesh,id) {
   return data;
 }
 
+// One pooled draw per queen. The buffers hold the world point and velocity
+// at *release*. Neither a wing stroke nor a later turn can pull an ember back.
+// Keep the draw under the rig for visibility and disposal, but deliberately
+// omit modelMatrix in the shader so its parent cannot transform a trail twice.
+function featherRain(mesh,group,samples,lite,clock){
+  const count=lite?52:164,steps=lite?3:6;
+  const geometry=new T.InstancedBufferGeometry(),pos=[],index=[];
+  for(let i=0;i<=steps;i++){
+    pos.push(-1,i/steps,0,1,i/steps,0);
+    const n=2*i;
+    if(i)index.push(n-2,n-1,n,n,n-1,n+1);
+  }
+  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geometry.setIndex(index);
+  geometry.instanceCount=count;
+  function field(name,k){
+    const attr=new T.InstancedBufferAttribute(new Float32Array(count*k),k);
+    attr.setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute(name,attr);
+    return attr;
+  }
+  const source=field('source',3),wake=field('wake',3),life=field('life',4);
+  const mat=new T.ShaderMaterial({
+    uniforms:{skyTime:clock,weight:{value:lite?1.5:1}},
+    transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
+    blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float skyTime,weight;
+      attribute vec3 source,wake;
+      attribute vec4 life;
+      varying vec4 glow;
+      void main(){
+        float duration=life.y, size=life.z, seed=life.w;
+        float age=max(0.,skyTime-life.x);
+        float u=clamp(age/duration,0.,1.);
+        float edge=position.x, q=position.y;
+        // Evaluate a short history of the same fall for the filament.
+        float t=max(0.,age-(1.-q)*(.086+.052*sin(seed)));
+        float ratio=t/duration;
+        vec3 p=source+wake*(1.-exp(-3.5*t))*.28571;
+        float spin=seed+t*(1.35+.72*sin(seed));
+        p.xz+=size*t*vec2(.119*cos(spin),.085*sin(spin*.91));
+        p.y-=size*(.27*t+(.67+.19*cos(seed*1.84))*ratio*ratio);
+        vec4 v=viewMatrix*vec4(p,1.);
+        vec2 up=viewMatrix[1].xy;
+        vec2 side=normalize(vec2(up.y,-up.x)+vec2(.0001));
+        float radius=size*weight*(.023+.008*sin(seed*2.78));
+        v.xy+=radius*(side*edge+vec2(-side.y,side.x)*(.5-q)*.81);
+        gl_Position=projectionMatrix*v;
+        float fade=smoothstep(0.,.095,u)*(1.-smoothstep(.55,1.,u));
+        glow=vec4(edge,q,fade*(.84+.16*sin(11.*age+seed)),sin(seed));
+      }`,
+    fragmentShader:`
+      varying vec4 glow;
+      void main(){
+        float x=abs(glow.x),q=glow.y;
+        float core=exp(-x*x*72.);
+        float head=exp(-pow(abs(q-.79)*5.9,2.));
+        float halo=exp(-x*x*4.6);
+        vec3 c=mix(vec3(.42,.046,1.),vec3(.83,.24,1.),.5+.5*glow.w);
+        c=mix(c,vec3(.98,.82,1.),core*head);
+        float a=(.54*core+.21*halo+.90*head*halo)*q*(1.-smoothstep(.84,1.,q));
+        gl_FragColor=vec4(c,a*glow.z);
+      }`
+  });
+  mat.forceSinglePass=true;
+  const rain=new T.Mesh(geometry,mat);
+  rain.name='RAIN';
+  rain.renderOrder=4;
+  rain.frustumCulled=false;
+  group.add(rain);
+
+  // Independent offsets and gaps scatter releases across both wings, even
+  // when two identical models enter play in the same simulation tick.
+  let seed=Math.imul(mesh.id,1664525)>>>0;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const next=new Float64Array(count);
+  const previous=samples.map(()=>new T.Vector3());
+  const origin=new T.Vector3(),last=new T.Vector3(),speed=new T.Vector3();
+  let lastSize=0,priorTime=0;
+  return ()=>{
+    const now=clock.value,dt=now-priorTime;
+    origin.setFromMatrixPosition(group.matrixWorld);
+    const size=Math.max(1e-5,group.matrixWorld.getMaxScaleOnAxis());
+    // Rebase a freshly fitted rig, a shop-to-board jump or a hard seek.
+    const reset=!lastSize||dt>.2||dt<0||Math.abs(size-lastSize)>.24*lastSize
+      ||origin.distanceToSquared(last)>Math.pow(.76*size+dt*2.5,2);
+    for(let i=0;i<samples.length;i++){
+      const p=samples[i];
+      previous[i].copy(p.at);
+      mesh.getVertexPosition(p.index,p.at).applyMatrix4(mesh.matrixWorld);
+    }
+    let dirty=false;
+    for(let i=0;i<count;i++){
+      if(!reset&&now<next[i])continue;
+      const k=Math.floor(random()*samples.length);
+      const at=samples[k].at;
+      const duration=.79+.62*random();
+      const elapsed=reset?duration*((i+random())/count):Math.max(0,now-next[i]);
+      speed.subVectors(at,previous[k]);
+      const jump=reset||dt<=0||speed.lengthSq()>.36*size*size;
+      // Interpolate the release within this frame. Cap initial momentum
+      // so even a fast bank or a change of pose leaves a gentle drift.
+      const f=jump?0:Math.min(1,elapsed/dt);
+      source.setXYZ(i,at.x-speed.x*f,at.y-speed.y*f,at.z-speed.z*f);
+      speed.multiplyScalar(jump?0:.12/dt).clampLength(0,.46*size);
+      wake.setXYZ(i,speed.x,speed.y*.38,speed.z);
+      life.setXYZW(i,now-elapsed,duration,size,random()*97);
+      next[i]=now-elapsed+duration+.046+.39*random();
+      dirty=true;
+    }
+    if(dirty)source.needsUpdate=wake.needsUpdate=life.needsUpdate=true;
+    last.copy(origin);lastSize=size;priorTime=now;
+  };
+}
+
 function plumage(model,id,lite,clock) {
  const roc=id==='roc',queen=id==='huma',fan=id==='simurgh';
  const name=roc?'Roc vanes':queen?'Sunlit silk':'Lapis filigree';
@@ -192,6 +308,7 @@ function plumage(model,id,lite,clock) {
    const count=Math.min(n,picks.length);
    for(let i=0;i<count;i++)samples.push({index:picks[Math.floor(i*picks.length/count)],at:new T.Vector3()});
  }
+ const rain=queen?featherRain(mesh,group,samples,lite,clock):null;
  const vert=`
   uniform float skyTime,skyPower;
   attribute vec3 source;
@@ -210,7 +327,6 @@ function plumage(model,id,lite,clock) {
    vec3 anchor=source;
    float sway=sin(shift*4.92+seed);
    float opacity=1.0;
-   float lean=0.0;
    float travel=0.0;
    #if defined(TONGUE)
     float h=q*span*(0.74+0.39*lit+0.32*skyPower);
@@ -225,12 +341,6 @@ function plumage(model,id,lite,clock) {
     anchor.x+=wing*(0.038*travel+0.051*travel*sin(8.0*travel+seed));
     anchor.z+=0.023+0.042*travel*sway;
     opacity=smoothstep(0.0,0.18,life)*(1.0-smoothstep(0.57,1.0,life));
-   #elif defined(RAIN)
-    travel=max(0.0,life-(1.0-q)*(0.13+0.10*lit));
-    anchor.y-=span*travel;
-    anchor.x+=wing*(0.094*travel+0.055*sin(5.1*travel+seed)*travel);
-    anchor.z+=0.027+0.075*travel*cos(4.0*travel+seed);
-    opacity=smoothstep(0.0,0.15,life)*(1.0-smoothstep(0.63,1.0,life));
    #elif defined(PRISM)
     travel=life+q*0.048;
     vec3 vel=normalize(vec3(source.x,source.y-0.59,0.13));
@@ -267,13 +377,6 @@ function plumage(model,id,lite,clock) {
     col=mix(col,vec3(1.0,0.94,0.43),pow(hot,3.4));
     float edge=1.0-smoothstep(0.33,1.0,u);
     alpha=glow*(0.69*edge+0.15*pow(1.0-x,2.0))*smoothstep(0.0,0.18,q)*(1.0-smoothstep(0.63,1.0,q));
-   #elif defined(RAIN)
-    float line=exp(-x*x*130.0);
-    float head=exp(-pow(abs(q-.89)*11.0,2.0));
-    float bloom=exp(-x*x*4.9);
-    col=mix(vec3(.41,.042,1.),vec3(.84,.21,1.),0.5+0.5*sin(4.0*skyTime+seed));
-    col=mix(col,vec3(.98,.80,1.),head*line);
-    alpha=glow*(0.60*line+0.24*bloom+0.68*head*bloom)*pow(q,.82)*(1.0-smoothstep(.91,1.,q));
    #else
     #ifdef PRISM
      col=mix(vec3(.96,.68,.33),spectral(5.0*skyTime+seed),.68);
@@ -311,9 +414,7 @@ function plumage(model,id,lite,clock) {
  if(roc){
   ribbons('TONGUE',samples.length,11,.032,.053,.097,.244,1.19,1.68)
   ribbons('CINDER',samples.length*(lite?1:2),2,.0028,.0058,.19,.38,.57,.85)
- }else if(queen){
-  ribbons('RAIN',samples.length*(lite?1:2),8,.012,.021,.27,.76,.31,.53)
- }else{
+ }else if(fan){
   ribbons('PRISM',samples.length,3,.003,.009,.075,.279,.27,.43)
  }
  let halo
@@ -374,6 +475,7 @@ function plumage(model,id,lite,clock) {
    // are refreshed after the AnimationMixer and the procedural wing offsets.
    root.parent?.updateWorldMatrix(true,false);
    root.updateMatrixWorld(true);
+   if(rain){rain();return;}
    local.copy(group.matrixWorld).invert().multiply(mesh.matrixWorld);
    if(halo)tailBox.makeEmpty();
    for(let i=0;i<samples.length;i++){
