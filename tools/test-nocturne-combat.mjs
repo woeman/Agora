@@ -240,7 +240,7 @@ for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Objec
 }
 // Exercise the real attack events. Only the visual body should leave its tile.
 for(const night of [false,true])for(const [cid,enemy] of [
-  ['roc','karkadann'],['huma','roc'],['simurgh','roc'],['huma','karkadann'],['lamassu','karkadann']
+  ['roc','karkadann'],['huma','karkadann'],['simurgh','karkadann'],['lamassu','karkadann']
 ]){
   board.arena.nocturne=night;
   const melee=cid==='roc'||cid==='lamassu';
@@ -255,7 +255,7 @@ for(const night of [false,true])for(const [cid,enemy] of [
   let peak=0;
   for(let i=0;i<36;i++){board.frame();peak=Math.max(peak,f.body.position.y)}
   assert(f.air && peak>.8 && f.body.position.y>.6,cid+' takeoff');
-  assert.equal(!!target.air,enemy==='roc');
+  assert(!target.air);
   duel.step(.05);
   const events=duel.events.splice(0);
   assert(events.some(e=>e.t==='atk'&&e.a===u.uid&&e.b===v.uid&&e.ranged===!melee));
@@ -291,6 +291,54 @@ for(const night of [false,true])for(const [cid,enemy] of [
   board.sync([]);
 }
 console.log('PASS eye flames, rank effects, takeoff, dives, shots, tile anchors and return to planning in both arenas');
+
+// A single pass, simultaneous attacks and a late reply must all meet in the air.
+for(const night of [false,true])for(const [cid,enemy,reply] of [
+  ['huma','roc',null],['roc','huma',0],['lamassu','huma',11],['huma','lamassu',6],['simurgh','huma',14]
+]){
+  board.arena.nocturne=night;
+  const duel=createBattle([spec(cid,3,4)],[spec(enemy,3,3)],73);
+  const [u,v]=duel.units;
+  u.cd=0;v.cd=reply===0?0:5;
+  await sync(duel);advance(96);
+  const pair=[board.byUid(u.uid),board.byUid(v.uid)];
+  const previous=pair.map(f=>f.body.getWorldPosition(new T.Vector3()));
+  const sparks=new Set(),p=new T.Vector3();
+  let units,rng;
+  for(let i=0;i<78;i++){
+    if(i===0||i===reply){
+      if(i)v.cd=0;
+      duel.step(.05);
+      const events=duel.events.splice(0);
+      const attacks=events.filter(e=>e.t==='atk');
+      assert.equal(attacks.length,reply===0?2:1);
+      assert(attacks.every(e=>e.clash && !e.ranged));
+      units=structuredClone(duel.units);rng=duel.R.state();
+      board.events(events);
+    }
+    board.frame();
+    pair.forEach((f,j)=>{
+      f.body.getWorldPosition(p);
+      assert(f.air && p.y>.8 && !f.unit.stun && f.g.position.distanceTo(f.to)<.001,f.cid+' left the sky');
+      assert(p.distanceTo(previous[j])<.75,f.cid+' jumped during intercept');
+      previous[j].copy(p);
+    });
+    for(const {m} of board.fx){
+      assert.notEqual(m?.name,'Sky quill');
+      if(m?.name!=='Sky clash'||sparks.has(m))continue;
+      sparks.add(m);
+      const gap=previous[0].distanceTo(previous[1]);
+      assert(gap>.3 && gap<1 && m.position.y>1 && m.instanceMatrix.array.every(Number.isFinite),'air contact');
+    }
+    assert.deepEqual(duel.units,units);
+    assert.equal(duel.R.state(),rng);
+  }
+  assert.equal(sparks.size,reply===null?1:2);
+  assert([...sparks].every(m=>!m.parent));
+  board.sync([]);
+  assert(!board.fx.length && !board.pendingFX.length && !valid());
+}
+console.log('PASS airborne contact, staggered replies, one-sided passes and Lamassu in both arenas');
 
 // Hold the combat clock after acquisition to isolate the flight path from tile movement.
 for(const night of [false,true]){

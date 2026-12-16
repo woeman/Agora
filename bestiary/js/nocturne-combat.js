@@ -140,15 +140,15 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
-    if(!cast && v && B.battle && winged(a)){
+    if(!cast && v && B.battle && (winged(a)||e.clash)){
       play(a,clip);
       const hit=!missed && tail.some(x=>x.u===e.b && outcome(x));
-      lag=airStrike(B,a,v,clip,e.ranged,hit);
+      lag=airStrike(B,a,v,clip,hit,e);
       return {a,v,lag,cast,ranged:e.ranged};
     }
     if(!cast && !e.ranged && B.battle && airborne(v))meetGround(v);
     if(cast && v && a.cid==='roc' && B.battle)
-      lag=airStrike(B,a,v,clip,false,true,true);
+      lag=airStrike(B,a,v,clip,true,{special:true});
     if(cast && a.nasLink?.source===a && a.nasLink.age===0){
       play(a,clip);
       return {a,v,lag:0,cast};

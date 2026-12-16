@@ -2,7 +2,7 @@
 // Keep the pedestal in place and move only the figure above it.
 import * as T from 'three';
 import {orbit,flights} from './sky-paths.js';
-import {byId} from './data.js';
+import {byId,isSkyborne} from './data.js';
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{const k=clamp(x);return k*k*(3-2*k)};
@@ -13,7 +13,7 @@ const origin=new T.Vector3(), aim=new T.Vector3();
 export const winged=f=>!!byId[f?.cid]?.kinds.includes('winged');
 
 // Lamassu travels with the flock but retains Guardian targeting and its gate.
-export const airborne=f=>f?.cid==='lamassu'||winged(f);
+export const airborne=f=>isSkyborne(byId[f?.cid]);
 
 export function airPoint(f,out=new T.Vector3(),height=.48){
   out.copy(f.g.position);
@@ -67,15 +67,21 @@ export function land(f){
 }
 
 // Return real seconds until contact for each renderer's existing hit scheduler.
-export function airStrike(board,a,b,clip,ranged,landed,special=false){
+export function airStrike(board,a,b,clip,landed,{ranged,special,clash}){
   const air=ensure(a);
   const length=a.acts?.[clip]?.getClip().duration;
-  const delay=special&&a.cid==='roc'?.91:ranged?.49:Math.min(.53,Math.max(.28,(length||.83)*.49));
+  const delay=special&&a.cid==='roc'?.91:ranged?.49:Math.min(.53,Math.max(clash?.41:.28,(length||.83)*.49));
   if(!air.strike?.special || special || air.strike.t>air.strike.delay){
-    // An ability may replace a normal attack halfway through its pull-out.
-    // Blend from the actual airborne pose instead of resetting to the route.
-    const from=air.strike&&!air.strike.ranged?air.point.clone():null;
-    air.strike={target:b,t:0,delay,ranged,special,from};
+    if(!clash||!cross(a,b,delay)){
+      // An ability may replace a normal attack halfway through its pull-out.
+      // Blend from the actual airborne pose instead of resetting to the route.
+      const from=air.strike&&!air.strike.ranged?air.point.clone():null;
+      air.strike={target:b,t:0,delay,ranged,special,from};
+    }
+    if(clash && landed){
+      const cue=air.strike;
+      board.schedule(()=>{if(a.air?.strike===cue)spark(board,a,b)},1000*delay);
+    }
   }
   a.lunge=0;
   a.faceT=delay+.085;
@@ -88,6 +94,59 @@ export function airStrike(board,a,b,clip,ranged,landed,special=false){
     },1000*delay);
   }
   return delay;
+}
+
+// A pass has two poses, even when only one champion attacks. Both use fixed
+// world-space contact points so neither chases last frame's correction.
+function cross(a,b,delay){
+  const x=a.air,y=ensure(b);
+  const active=s=>s?.meet && s.t<=s.hold;
+  // Never pull a pinned defender, a gate cast or an existing attack away
+  // from its target. The newcomer alone flies to the live body instead.
+  if(b.unit?.stun>0||b.pushed>0||b.pulled>0||y.pin||y.approach>0)return false;
+  if(active(x.strike)&&active(y.strike)&&x.strike.target===b&&y.strike.target===a){
+    // The return stroke can land later. Extend the pass without restarting it.
+    for(const s of [x.strike,y.strike]){
+      s.delay=Math.min(s.delay,s.t+delay);
+      s.hold=Math.max(s.hold,s.t+delay+.04);
+    }
+    return true;
+  }
+  if(active(y.strike)||y.strike&&!y.strike.meet&&y.strike.t<y.strike.delay+.32)return false;
+  const p=airPoint(a,undefined,0),q=airPoint(b,undefined,0);
+  const yaw=Math.atan2(q.x-p.x,q.z-p.z),gap=.29*(a.size+b.size);
+  const dir=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+  const centre=p.clone().lerp(q,.56);
+  centre.y=Math.max(1.28,centre.y);
+  const pose=(target,from,meet,bearing)=>({target,from,meet,bearing,t:0,delay,hold:delay+.04});
+  x.strike=pose(b,p,centre.clone().addScaledVector(dir,-gap*.5),yaw);
+  y.strike=pose(a,q,centre.addScaledVector(dir,gap*.5),yaw+Math.PI);
+  return true;
+}
+
+// A short, camera-facing burst between the two bodies, released by board.fx.
+function spark(board,a,b){
+  if(!board.battle||a.dead||b.dead||board.figs.get(a.key)!==a||board.figs.get(b.key)!==b)return;
+  airPoint(a,origin,.53);airPoint(b,aim,.53);
+  if(origin.distanceTo(aim)>.58*(a.size+b.size))return;
+  const m=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({
+    color:0xffe6b8,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending
+  }),10);
+  m.name='Sky clash';
+  m.position.copy(origin).lerp(aim,.5);
+  m.quaternion.copy(board.C.quaternion);
+  const ray=new T.Object3D();
+  for(let i=0;i<m.count;i++){
+    const t=tau*i/m.count+.32;
+    ray.position.set(.27*Math.cos(t),.27*Math.sin(t),0);
+    ray.rotation.z=t;
+    ray.scale.set(i%2?.14:.26,.029,.026);
+    ray.updateMatrix();m.setMatrixAt(i,ray.matrix);
+  }
+  board.S.add(m);
+  board.fx.push({kind:'gen',m,t:0,life:.24,upd(x,k){
+    m.scale.setScalar(.35+1.24*Math.sqrt(k));m.material.opacity=1-k*k;
+  }});
 }
 
 // A grounded attacker can still reach the occupied tile. Bring the flier
@@ -106,7 +165,7 @@ export function meetGround(f,delay=.4){
 }
 
 const wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
-const tangent={},other={};
+const tangent={};
 function circuit(f,a){
   const t=a.pathTime,route=orbit(f.cid,t,a.entry,a.side,a.route);
   orbit(f.cid,t+.035,a.entry,a.side,tangent);
@@ -121,14 +180,7 @@ function circuit(f,a){
 }
 
 function intercept(f,a,target,attack,dive){
-  // Use a common moving rendezvous when two fliers dive together. Their
-  // independent curves avoid feedback from render order and target yaw.
-  const duel=target.air?.strike;
-  if(duel && duel.target===f && !duel.ranged && !attack.ranged){
-    const b=target.air;
-    orbit(target.cid,b.pathTime,b.entry,b.side,other);
-    aim.set((a.route.x+other.x)*.5,(a.route.y+other.y)*.5+.35,(a.route.z+other.z)*.5);
-  }else airPoint(target,aim,.4);
+  airPoint(target,aim,.4);
   const p=a.point;
   const dx=aim.x-p.x,dz=aim.z-p.z,dist=Math.max(.001,Math.hypot(dx,dz));
   a.bearing=Math.atan2(dx,dz);
@@ -168,13 +220,19 @@ export function fly(board,f,dt){
   const p=circuit(f,a);
   const cue=a.strike;
   if(cue)cue.t+=dt;
-  const t=cue?.t||0,hit=cue?.delay||.4;
+  const t=cue?.t||0,hit=cue?.delay||.4,release=cue?.hold||hit;
   const target=cue&&board.figs.get(cue.target.key)===cue.target?cue.target:null;
-  const focus=target?phase(0,hit*.76,t)*(1-phase(hit+.03,hit+.39,t)):0;
-  const dive=target&&!cue.ranged?phase(.015,hit,t)*(1-phase(hit+.032,hit+.74,t)):0;
-  if(target)intercept(f,a,target,cue,dive);
-  if(cue?.from)p.lerp(cue.from,1-phase(0,Math.min(.36,hit*.84),t));
-  if(cue&&t>hit+.75)a.strike=null;
+  const focus=target?phase(0,hit*.76,t)*(1-phase(release+.03,release+.39,t)):0;
+  const dive=target&&!cue.ranged?phase(.015,hit,t)*(1-phase(release+.032,release+.74,t)):0;
+  if(cue?.meet){
+    a.bearing=cue.bearing;
+    if(t<hit)p.lerpVectors(cue.from,cue.meet,phase(0,hit,t));
+    else p.lerp(cue.meet,1-phase(release,release+.74,t));
+  }else{
+    if(target)intercept(f,a,target,cue,dive);
+    if(cue?.from)p.lerp(cue.from,1-phase(0,Math.min(.36,hit*.84),t));
+  }
+  if(cue&&t>release+.75)a.strike=null;
 
   if(a.approach>0){
     a.approach=Math.max(0,a.approach-dt);

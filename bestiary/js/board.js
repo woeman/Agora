@@ -812,11 +812,11 @@ export class Board {
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         const swing = atkClip(a);
-        if(!this.still && this.battle && winged(a)){
+        if(!this.still && this.battle && (winged(a)||e.clash)){
           playClip(a,swing);
           const next=list[list.indexOf(e)+1];
           const hit=next?.u===e.b && ['crit','dmg','block'].includes(next.t);
-          const at=airStrike(this,a,b,swing,e.ranged,hit);
+          const at=airStrike(this,a,b,swing,hit,e);
           a.lastAct=this.clock.elapsedTime;
           if(alignImpact(list,e,at,timed)){
             this.schedule(()=>{
@@ -896,7 +896,7 @@ export class Board {
         else if (f.nasLink?.source===f && f.nasLink.age===0) playClip(f,'cast');
         else if (this.battle && f.cid==='roc' && tg[0]){
           playClip(f,'cast');
-          lag=airStrike(this,f,tg[0],'cast',false,true,true);
+          lag=airStrike(this,f,tg[0],'cast',true,{special:true});
           if(legendary(f))legendCast(this,f,list,e,timed);
         }
         else if (f.performance?.ossuary || f.performance?.damavand) {
