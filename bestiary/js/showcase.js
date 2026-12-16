@@ -114,6 +114,11 @@ export function showcase(cv,progress) {
       }
       y=k*(cast||clip.name==='walk'?1.03:.956);
     }
+    if(profile?.id==='ghoul'){
+      const wide=['walk','salute','taunt'].includes(clip.name);
+      range=attack||cast||wide?3.69:clip.name==='unmask'?3.46:3.28;
+      y=clip.name==='unmask'?.615:.543;
+    }
     if(profile?.id==='zahhak'){
       const calm=clip.name==='idle'||clip.name==='watch';
       range=calm?2.78:cast||clip.name==='attack4'?3.72:3.46;
@@ -220,6 +225,7 @@ export function showcase(cv,progress) {
       reset();
       if(ranked && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
+    if(!keepCamera && ranked?.id==='ghoul'){yaw=.06;tilt=.105}
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
     rim.color.setHex(ranked?0xb1d4ff:0x99dfff);

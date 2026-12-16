@@ -2,7 +2,7 @@
 // damage, stun, target selection and taunts. Each Board effect disposes normally.
 import * as T from 'three';
 const PI=Math.PI,V=T.Vector3, X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,1);
-const sun=0xffca32, fire=0xff5623, white=0xfff8bc, green=0x46ff9f, ghost=0x9c49ff;
+const sun=0xffca32, fire=0xff5623, white=0xfff8bc, ivory=0xffdda1, ghost=0xde6329;
 const spectrum=[0xff3968,0xff8327,0xffdf38,0x39ff96,0x27e2ff,0x6677ff,0xed53ff];
 const ease=t=>{t=Math.max(0,Math.min(t,1));return t*t*(3-2*t)};
 const note={
@@ -57,7 +57,9 @@ function aimCamera(B,m){m.quaternion.copy(B.C.quaternion)}
 const profiles={kusarikku:[.013,.137,.184,.219],ghoul:[.246,.112,.265,.388],humbaba:[.172,.231,.291,.286]};
 function impact(B,f,target,move,origin,colour,swing){
  if(!target||B.still)return 0;
- const [frame,reach,side,height]=note[f.cid][move],at=frame/30;
+ // Fitted claw contacts at frames 6, 8 and 14. All ranks share the same skeleton.
+ const algol=f.modelKey?.startsWith('ranks/nocturne/ghoul-');
+ const [frame,reach,side,height]=algol?[[6,.604,-.079,.33],[8,.485,.138,.383],[14,.57,.083,.35]][move]:note[f.cid][move],at=frame/30;
  const dir=target.g.position.clone().sub(origin).setY(0),distance=dir.length();
  if(distance<.08)return 0;
  dir.normalize();
@@ -120,7 +122,7 @@ function sweep(B,f,move,at) {
 }
 export function secondBlow(B,f,target,swing){
  if(f.cid!=='ghoul')sweep(B,f,swing,((swing==='attack2'||swing==='attack4')?15:13)/30);
- return impact(B,f,target,(swing==='attack2'||swing==='attack4')?1:0,f.g.position,f.cid==='ghoul'?green:f.cid==='humbaba'?0x49ffd0:sun,swing);
+ return impact(B,f,target,(swing==='attack2'||swing==='attack4')?1:0,f.g.position,f.cid==='ghoul'?ivory:f.cid==='humbaba'?0x49ffd0:sun,swing);
 }
 function bull(B,f,from,goal){
  const origin=from.clone().setY(.74*f.size),end=goal.clone().setY(.76*f.size);
@@ -145,8 +147,8 @@ function bull(B,f,from,goal){
  flat(arc(ground,fire,1,.058));flat(arc(ground,sun,.82,.025));flat(flare(ground,sun,24,.83,.36,.035));
 }
 function ghoul(B,f,from,goal){
- // Sparse violet silhouette of the actual pre-blink pose, left at the old cell.
- let skin;f.body.traverse(o=>{if(o.isSkinnedMesh)skin=o});
+ // Leave a copper silhouette of the actual pre-blink pose at the old cell.
+ const skins=[];f.body.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});
  const ghostGroup=mount(B,'B2 special',.98,(g,x,k)=>{
   const t=x.t;
   g.position.copy(from);g.position.y+=k*.19;
@@ -156,11 +158,16 @@ function ghoul(B,f,from,goal){
   aimCamera(B,halo);halo.rotateZ(.93*t);
  });
  const halo=new T.Group();halo.position.y=.566;ghostGroup.add(halo);
- arc(halo,ghost,.58,.047,0,1.56*PI,true);arc(halo,green,.637,.022,.94*PI,2.18*PI,true);
- if(skin){
-  skin.updateWorldMatrix(true,false);skin.skeleton.update();const vertices=[],v=new V();
-  for(let i=0;i<skin.geometry.attributes.position.count;i+=6){
-   skin.getVertexPosition(i,v);v.applyMatrix4(skin.matrixWorld).sub(from);vertices.push(v.x,v.y,v.z);
+ arc(halo,ghost,.58,.047,0,1.56*PI,true);arc(halo,ivory,.637,.022,.94*PI,2.18*PI,true);
+ if(skins.length){
+  const vertices=[],v=new V();
+  const stride=Math.max(6,Math.ceil(skins.reduce((n,s)=>n+s.geometry.attributes.position.count,0)/2100));
+  f.body.updateWorldMatrix(true,true);
+  for(const skin of skins){
+   skin.skeleton.update();
+   for(let i=0;i<skin.geometry.attributes.position.count;i+=stride){
+    skin.getVertexPosition(i,v);v.applyMatrix4(skin.matrixWorld).sub(from);vertices.push(v.x,v.y,v.z);
+   }
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   ghostGroup.add(new T.Points(geometry,new T.PointsMaterial({color:ghost,size:.022,transparent:true,opacity:.78,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})));
@@ -170,7 +177,7 @@ function ghoul(B,f,from,goal){
    g.scale.setScalar(.28+.89*ease(k*3));tint(g,ease(k*4)*(1-ease((k-.36)/.63)));
  },.26);
  for(let i=-1;i<=1;i++){
-  const cut=band(claw,green,.061,34,(t,a,b)=>{
+  const cut=band(claw,ivory,.061,34,(t,a,b)=>{
    a.set(-.448+.86*t,.22-.68*t+.14*Math.sin(PI*t)+i*.15,0);b.set(.32,1,0).multiplyScalar(Math.sin(PI*t));
   });cut.rotation.z=.16*i;
  }
@@ -212,5 +219,5 @@ export function secondCast(B,f,targets,destination){
    if(f.cid==='ghoul')f.g.position.copy(destination);
    else f.g.position.lerp(destination,.42);
  }
- return impact(B,f,target,2,destination,f.cid==='ghoul'?green:fire);
+ return impact(B,f,target,2,destination,f.cid==='ghoul'?ivory:fire);
 }

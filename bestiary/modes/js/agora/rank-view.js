@@ -99,7 +99,7 @@ export function showRanks(b,cid,star,restore){
   function sequence(dt){
     if(!pose() || elapsed==null)return;
     elapsed+=dt;
-    if(elapsed<(focus===1?1.05:1.85))return;
+    if(elapsed<(focus===1?1.05:focus===3 && cid==='ghoul'?3.15:1.85))return;
     if(focus===3){elapsed=null;replay.textContent='Ascend';return}
     focus++;elapsed=0;stage();
     b.promote(b.figs.get('study'+focus));

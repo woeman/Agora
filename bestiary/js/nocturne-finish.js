@@ -31,6 +31,16 @@ export function finishRank(root, form) {
       }
       return;
     }
+    if(form.id==='ghoul'){
+      // Keep the ivory, gold and enamel distinct. Preserve the authored eye light.
+      mesh.frustumCulled=false;
+      mat.envMapIntensity=kind==='gold'||kind==='bronze'?finish.light:.49;
+      if(kind==='silk'||kind==='skin'){
+        mat.emissiveMap=mat.map;
+        mat.emissive.setRGB(.019,.012,.009);
+      }
+      return;
+    }
     const polished=kind==='metal'||kind==='pearl';
     const organic=kind==='hide'||kind==='wood';
     mat.envMapIntensity=finish.light*[0,.56,.72,.86][star]*(organic?.36:polished?.92:.66);

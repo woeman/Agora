@@ -39,6 +39,10 @@ const lamassuTakes={attack:'Horn thrust',attack2:'Double stomp',attack3:'Turning
 const fafnirTakes={attack:'Lunging bite',attack2:'Claw rake',attack3:'Double slam',attack4:'Tail sweep',cast:'Hoard Fire',hit:'Recoil I',hit2:'Recoil II'};
 const damavandTakes={attack:'Left cobra',attack2:'Sweeping bite',attack3:'Alternating strikes',attack4:'Twin descent',cast:'Curse of Damavand'};
 function clipLabel(name){
+  if(active.id==='ghoul'){
+    const title={unmask:'Tear off the mask',cast:'False Traveller',attack:'Left rake',attack2:'Right rake',attack3:'Low sweep',attack4:'Hooking swipe'}[name];
+    if(title)return title;
+  }
   if(active.id==='nasnas' && name==='cast')return 'Other Half';
   if(active.id==='nasnas' && name==='walk')return 'Hop';
   if(active.id==='zahhak' && damavandTakes[name])return damavandTakes[name];

@@ -483,7 +483,7 @@ function drawFloor3d(me, f, selU) {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
-    tileGuide(selU), false, watching(me));
+    tileGuide(selU), false, watching(me))?.trackPromotions(me);
 }
 function tap3d(e) {
   if (cameraLooking()) return;

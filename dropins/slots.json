@@ -717,6 +717,38 @@
         "tools/test-nasnas.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/algol-unmasking-2026-12-16",
+      "requestedBy": "Will",
+      "pullRequest": 180,
+      "reason": "Will requested all three Algol ranks and approved merging the board-wide impact when the mask breaks at three stars. Share the rigs and portraits across both boards and the Gallery, trigger the reveal for field and bench promotions, and preserve the ghoul key and combat balance.",
+      "files": [
+        "bestiary/js/algol.js",
+        "bestiary/js/bestiary-batch-two.js",
+        "bestiary/js/board.js",
+        "bestiary/js/data.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/rank-view.js",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/ranks/nocturne/ghoul-1.glb",
+        "bestiary/ranks/nocturne/ghoul-1.webp",
+        "bestiary/ranks/nocturne/ghoul-2.glb",
+        "bestiary/ranks/nocturne/ghoul-2.webp",
+        "bestiary/ranks/nocturne/ghoul-3.glb",
+        "bestiary/ranks/nocturne/ghoul-3.webp",
+        "bestiary/ranks/nocturne/ghoul-unmask.wav",
+        "dropins/slots.json",
+        "tools/test-algol.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

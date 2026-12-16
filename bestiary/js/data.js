@@ -349,10 +349,10 @@ export const CREATURES = [
     ab: {name: 'Blinding Spell', type: 'blind', p: 170, miss: .5, dur: 3, txt: 'Darkens the field: every rival takes {p} and misses 50% of its attacks for 3 seconds.'},
     look: ['#e8e8e0', '#3a3a5a'], meshy: 'a huge pale demon with horns, shaggy white hair, a heavy club and fangs, standing in a cave mouth'},
   // ------------------------------------------------------------- The Middle East · Arabia
-  {id: 'ghoul', name: 'Ghoul', cost: 1, realm: 'arabia', kinds: ['deathless', 'trickster'], range: 1, vellum: 'arabian',
+  {id: 'ghoul', name: 'Algol', cost: 1, realm: 'arabia', kinds: ['deathless', 'trickster'], range: 1, vellum: 'arabian',
     myth: 'A shape-shifting desert fiend of old Arabian folklore that lured travellers from the path. In the Thousand and One Nights it haunts graveyards.',
     ab: {name: 'False Traveller', type: 'blink', p: 150, txt: 'Takes a friendly shape, slips behind a rival and strikes for {p}.'},
-    look: ['#7a6a5a', '#c0e0a0'], meshy: 'a gaunt grey desert ghoul with hollow glowing eyes, long claws, tattered robe, crouched'},
+    look: ['#731f19', '#e6ba79'], meshy: 'a crouching Arabian desert ghoul with a smiling ivory mask, a crimson mantle and long golden claws'},
   {id: 'nasnas', name: 'Nasnas', cost: 1, realm: 'arabia', kinds: ['trickster'], range: 1, vellum: 'arabian',
     myth: 'Half a person, with one arm, one leg and half a face, said by old Arab geographers to hop through the forests of Yemen and Hadramawt.',
     ab: {name: 'Other Half', type: 'clone', p: .55, txt: 'Its other half joins the fight at 55% of its health.'},
