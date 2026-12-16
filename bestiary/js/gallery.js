@@ -39,6 +39,8 @@ const lamassuTakes={attack:'Horn thrust',attack2:'Double stomp',attack3:'Turning
 const fafnirTakes={attack:'Lunging bite',attack2:'Claw rake',attack3:'Double slam',attack4:'Tail sweep',cast:'Hoard Fire',hit:'Recoil I',hit2:'Recoil II'};
 const damavandTakes={attack:'Left cobra',attack2:'Sweeping bite',attack3:'Alternating strikes',attack4:'Twin descent',cast:'Curse of Damavand'};
 function clipLabel(name){
+  if(active.id==='nasnas' && name==='cast')return 'Other Half';
+  if(active.id==='nasnas' && name==='walk')return 'Hop';
   if(active.id==='zahhak' && damavandTakes[name])return damavandTakes[name];
   if(active.id==='fafnir' && fafnirTakes[name])return fafnirTakes[name];
   if(active.id==='lamassu' && lamassuTakes[name])return lamassuTakes[name];
@@ -144,7 +146,11 @@ async function show(d,switchRank=false){
   if(!d)return;
   // Keep a paused pose, camera and chosen attack while comparing ranks.
   // A fast second click must preserve the pose from the last completed load.
-  if(!switchRank)held=null;
+  if(!switchRank){
+    // A shared Other Half link can open directly on the split. Honour reduced motion.
+    const cast=!active && d.id==='nasnas' && new URLSearchParams(location.search).get('take')==='cast';
+    held=cast?{clip:'cast',progress:0}:null;
+  }
   else if(!$('clips').disabled)held={clip:$('take').selectedOptions[0]?.dataset.clip,
     progress:+$('scrub').value/1000,playing};
   active=d;
@@ -159,6 +165,7 @@ async function show(d,switchRank=false){
   if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · '+(d.range===1?'Melee':d.range===2?'Reach':'Ranged');
   const url=new URL(location.href);
   url.hash=d.id;
+  if(d.id!=='nasnas')url.searchParams.delete('take');
   if(star>1)url.searchParams.set('star',star);else url.searchParams.delete('star');
   history.replaceState(null,'',url);
   request?.abort();

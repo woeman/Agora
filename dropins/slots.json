@@ -686,6 +686,37 @@
         "tools/test-phone.mjs",
         "tools/test-zahhak.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/nasnas-other-half-2026-12-16",
+      "requestedBy": "Will",
+      "pullRequest": 179,
+      "reason": "Will approved merging Nasnas IV. Share the three mortal and mirrored ranks across Classic, Sapphire Nocturne and the Gallery. Bind the split, cast cue, eye fire and persistent residue to the existing summon and cover survival and round cleanup without changing the simulation.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/nasnas-gallery.js",
+        "bestiary/js/nasnas.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/ranks/nocturne/nasnas-1-echo.glb",
+        "bestiary/ranks/nocturne/nasnas-1.glb",
+        "bestiary/ranks/nocturne/nasnas-1.webp",
+        "bestiary/ranks/nocturne/nasnas-2-echo.glb",
+        "bestiary/ranks/nocturne/nasnas-2.glb",
+        "bestiary/ranks/nocturne/nasnas-2.webp",
+        "bestiary/ranks/nocturne/nasnas-3-echo.glb",
+        "bestiary/ranks/nocturne/nasnas-3.glb",
+        "bestiary/ranks/nocturne/nasnas-3.webp",
+        "bestiary/ranks/nocturne/nasnas-cast.wav",
+        "dropins/slots.json",
+        "tools/test-nasnas.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
