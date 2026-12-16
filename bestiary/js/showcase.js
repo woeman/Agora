@@ -1,3 +1,4 @@
+import {winter} from './damavand.js';
 import {wingLife} from './bright-wings.js';
 import {combatLayer} from './combat-layer.js';
 import {finishRank,rankPerformance} from './nocturne-finish.js';
@@ -62,7 +63,7 @@ export function showcase(cv,progress) {
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
-  function reset(){yaw=profile?.id==='peri'?.156:0;tilt=profile?.id==='peri'?.105:.19;zoom=1;dirty=true}
+  function reset(){yaw=profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
   function resize(){
     const {width,height}=cv.parentElement.getBoundingClientRect();
     if(!width||!height)return;
@@ -101,6 +102,11 @@ export function showcase(cv,progress) {
     const running=profile?.id==='kusarikku' && (cast||attack);
     let range=running?(cast?4.75:4.22):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
     let y=running?.57:profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    if(profile?.id==='zahhak'){
+      const calm=clip.name==='idle'||clip.name==='watch';
+      range=calm?2.78:cast||clip.name==='attack4'?3.72:3.46;
+      y=calm?(profile.star===3?.62:.562):.651;
+    }
     if(profile?.id==='lamassu'){
       const high=['taunt','display'].includes(clip.name);
       range=cast?4.44:attack?4.19:high?4.2:3.23;
@@ -166,7 +172,7 @@ export function showcase(cv,progress) {
     clear();profile=ranked;
     if(!keepCamera){
       reset();
-      if(ranked && id!=='peri'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
@@ -189,10 +195,10 @@ export function showcase(cv,progress) {
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||!['pazuzu','peri','kusarikku','manticore','lamassu'].includes(id))deepEyes(id,model);
+    if(!ranked||!['zahhak','pazuzu','peri','kusarikku','manticore','lamassu'].includes(id))deepEyes(id,model);
     flameIt(id,model);
     if(ranked){
-      life=rankPerformance(model,ranked,quality.lite);
+      life=id==='zahhak'?winter(model,star,quality.lite):rankPerformance(model,ranked,quality.lite);
       layer=combatLayer(turn,ranked,{lite:quality.lite});
     }
     turn.add(model);mixer=new T.AnimationMixer(model);

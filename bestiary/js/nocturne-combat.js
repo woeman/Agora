@@ -1,3 +1,4 @@
+import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
 import {cueOssuary} from './ossuary.js';
 import {runningBull,cueBull} from './last-door.js';
@@ -129,6 +130,16 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(a.performance?.damavand){
+      if(!cast)return {a,v,lag:serpentStrike(a,v,clip,play),cast,ranged:e.ranged};
+      play(a,clip);
+      const targets=new Map();
+      for(const event of victims){
+        const to=B.byUid(event.u);
+        if(to && !targets.has(to))targets.set(to,biteTime(targets.size));
+      }
+      return {a,v,lag:biteTime(0),cast,targets};
+    }
     if(a.cid==='lamassu' && a.combat){
       if(!cast)return {a,v,lag:lamassuStrike(a,v,clip,play),cast,ranged:e.ranged};
       play(a,clip);

@@ -624,6 +624,33 @@
         "tools/test-agora-cache.mjs",
         "tools/test.js"
       ]
+    },
+    {
+      "branch": "chatgpt/zahhak-damavand-2026-12-16",
+      "requestedBy": "Will",
+      "pullRequest": 177,
+      "reason": "Will approved merging Zahhak XII. Share the three Damavand rigs and portraits across the Gallery, Classic and Sapphire Nocturne, synchronise the cobra strikes, gaze, venom and cast cue, and verify combat and fallback without changing the simulation.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/damavand.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/ranks/nocturne/zahhak-1.glb",
+        "bestiary/ranks/nocturne/zahhak-1.webp",
+        "bestiary/ranks/nocturne/zahhak-2.glb",
+        "bestiary/ranks/nocturne/zahhak-2.webp",
+        "bestiary/ranks/nocturne/zahhak-3.glb",
+        "bestiary/ranks/nocturne/zahhak-3.webp",
+        "bestiary/ranks/nocturne/zahhak-cast.wav",
+        "dropins/slots.json",
+        "tools/test-nocturne-combat.mjs",
+        "tools/test-zahhak.mjs"
+      ]
     }
   ]
 }

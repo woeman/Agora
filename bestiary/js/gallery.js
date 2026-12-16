@@ -36,7 +36,9 @@ const pincers={attack:'Left pincer',attack2:'Right pincer',attack3:'Double clamp
 const bullTakes={attack:'Right hook',attack2:'Rising uppercut',attack3:'Double hammer',attack4:'Backhand',cast:'Bull Rush'};
 const ossuaryTakes={attack:'Raking swipe',attack2:'Rising claw',attack3:'Pounce',attack4:'Shoulder rush',cast:'Tail Spines'};
 const lamassuTakes={attack:'Horn thrust',attack2:'Double stomp',attack3:'Turning kick',attack4:'Wing bash',cast:'Palace Gate'};
+const damavandTakes={attack:'Left cobra',attack2:'Sweeping bite',attack3:'Alternating strikes',attack4:'Twin descent',cast:'Curse of Damavand'};
 function clipLabel(name){
+  if(active.id==='zahhak' && damavandTakes[name])return damavandTakes[name];
   if(active.id==='lamassu' && lamassuTakes[name])return lamassuTakes[name];
   if(active.id==='manticore' && ossuaryTakes[name])return ossuaryTakes[name];
   if(active.id==='kusarikku' && bullTakes[name])return bullTakes[name];

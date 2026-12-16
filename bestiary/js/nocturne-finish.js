@@ -23,6 +23,14 @@ export function finishRank(root, form) {
       mesh.renderOrder=mat.name.endsWith('train')?2:1;
     }
     const kind=mat.name.split(' ').at(-1);
+    if(form.id==='zahhak'){
+      mat.envMapIntensity=kind==='metal' ? finish.light*.78 : kind==='skin'||kind==='hair' ? .36 : .92;
+      if(mat.map && !mat.emissiveMap && mat.emissive.getHex()===0){
+        mat.emissiveMap=mat.map;
+        mat.emissive.setRGB(.028,.025,.023);
+      }
+      return;
+    }
     const polished=kind==='metal'||kind==='pearl';
     const organic=kind==='hide'||kind==='wood';
     mat.envMapIntensity=finish.light*[0,.56,.72,.86][star]*(organic?.36:polished?.92:.66);

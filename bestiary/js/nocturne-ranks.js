@@ -1,4 +1,9 @@
 const finishes = {
+  zahhak: {
+    ranks:[['The Usurper',50,34],['The Serpent King',46,38],['The Prisoner of Damavand',48,29]],
+    boardScale:[.80,.865,.91], galleryScale:[.934,1,1.081],
+    motif:'damavand', colour:0xdb5132, light:3.25
+  },
   manticore: {
     ranks:[['The Red Vigil',46,46],['The First Vault',46,48],['The Ossuary',49,55]],
     galleryScale:[.75,.855,1], boardScale:[.87,1,1.14],
