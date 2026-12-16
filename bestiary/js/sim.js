@@ -4,7 +4,7 @@
 // Call battle.step(dt) as often as you like; read battle.units for positions and battle.events for what happened.
 // All chance draws come from the battle's own seeded stream, so the same seed gives the same fight.
 // =====================================================================
-import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, traitsOf} from './data.js';
+import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
@@ -108,29 +108,43 @@ function applySynergies(B, side) {
   if (S.guardAura) for (const u of mine) if (mine.some(g => g !== u && g.d.kinds.includes('guardian') && cheb(g, u) === 1)) u.arm += S.guardAura;
 }
 
-function pickTarget(B, u) {
-  const winged = hasTrait(u.d, 'winged');
-  if (u.taunt?.alive && u.tauntT > 0 && (!winged || !u.taunt.hidden)) return u.taunt;
-  const lock = u.target?.alive && !u.target.hidden ? u.target : null;
-  if (lock && (!winged || cheb(u, lock) <= u.range)) return lock;
+const forcedTarget = u => u.taunt?.alive && u.tauntT > 0 && (!isSkyborne(u.d) || !u.taunt.hidden);
+const targetScore = (u, v) => cheb(u, v) + v.hp / v.maxhp * .1 + .01 * Math.abs(v.c - u.c);
 
-  // Winged units prefer another flier when acquiring a target. Range still
-  // comes from the occupied tiles, even during a dive or a banking turn.
-  let best = null, bestScore = Infinity, air = null, airScore = Infinity;
+function pickTarget(B, u) {
+  if (forcedTarget(u)) return u.taunt;
+  const lock = u.target?.alive && !u.target.hidden ? u.target : null;
+  const flies = isSkyborne(u.d);
+  // Interceptions spend a basic attack, without stealing a spell or
+  // changing a ground lock. Keep the old pursuit for ground champions.
+  if (lock && (!flies || (!isSkyborne(lock.d) && cheb(u, lock) <= u.range))) return lock;
+  let best = null, bestScore = Infinity, ground = null, groundScore = Infinity;
   for (const v of foes(B, u)) {
     if (v.hidden) continue;
-    const distance = cheb(u, v);
-    const score = distance + v.hp / v.maxhp * .1 + .01 * Math.abs(v.c - u.c);
+    const score = targetScore(u, v);
     if (score < bestScore) { bestScore = score; best = v; }
-    if (winged && distance <= u.range && score < airScore && hasTrait(v.d, 'winged')) {
-      airScore = score; air = v;
+    if (flies && !isSkyborne(v.d) && cheb(u, v) <= u.range && score < groundScore) {
+      groundScore = score; ground = v;
     }
   }
-  if (air) return u.target = air;
-  // Keep the original pursuit unless a retreating flier would draw us past a foe in reach.
-  const disengage = lock && hasTrait(lock.d, 'winged') && best && cheb(u, best) <= u.range;
-  if (lock && !disengage) return lock;
+  if (ground) return u.target = ground;
+  if (lock && (cheb(u, lock) <= u.range || !best || cheb(u, best) > u.range)) return lock;
   return u.target = best;
+}
+
+const GROUND_ATTACKS = 2, INTERCEPT_WINDOW = 1.5;
+function basicTarget(B, u, normal) {
+  if (!isSkyborne(u.d) || forcedTarget(u) || isSkyborne(normal.d) || u.groundAttacksDue > 0) return normal;
+  let rival = null, score = Infinity;
+  for (const v of B.units) {
+    if (v.side === u.side || !v.alive || v.hidden || !isSkyborne(v.d) || cheb(u, v) > u.range) continue;
+    // Only one optional challenger at a time. This is never damage immunity.
+    if (v.contestedUntil > B.t) continue;
+    if (u.contestedUntil > B.t && u.challenger === v.uid) return v;
+    const q = targetScore(u, v);
+    if (q < score) { score = q; rival = v; }
+  }
+  return rival || normal;
 }
 
 // move one square toward a target, onto the free square that brings us closest
@@ -317,12 +331,21 @@ function step(B, dt) {
     u.cd -= dt * asNow;
     if (u.cd <= 0) {
       u.cd += 1;
-      emit(B, {t: 'atk', a: u.uid, b: t.uid, ranged: u.range > 1});
-      const n = damage(B, u, t, u.atk * u.atkMul, 'atk');
+      const victim = basicTarget(B, u, t);
+      const clash = isSkyborne(u.d) && isSkyborne(victim.d);
+      if (clash) {
+        // Misses, dodges and blocks spend the same attack. No extra hit,
+        // crowd control or free counterattack. Spells retain their own rules.
+        u.groundAttacksDue = GROUND_ATTACKS;
+        victim.contestedUntil = B.t + INTERCEPT_WINDOW;
+        victim.challenger = u.uid;
+      } else if (u.groundAttacksDue > 0) u.groundAttacksDue--;
+      emit(B, {t: 'atk', a: u.uid, b: victim.uid, ranged: !clash && u.range > 1, ...(clash ? {clash: true} : {})});
+      const n = damage(B, u, victim, u.atk * u.atkMul, 'atk');
       u.mana = Math.min(u.maxMana, u.mana + 10 * u.manaMul);
       if (n && u.steal) heal(B, u, n * u.steal);
-      if (n && u.splash) { const s = foes(B, u).find(v => v !== t && cheb(v, t) === 1); if (s) damage(B, u, s, u.atk * u.atkMul * u.splash, 'splash'); }
-      if (n && u.venom) poison(t, u.venom, 3, u);
+      if (n && u.splash) { const s = foes(B, u).find(v => v !== victim && cheb(v, victim) === 1); if (s) damage(B, u, s, u.atk * u.atkMul * u.splash, 'splash'); }
+      if (n && u.venom) poison(victim, u.venom, 3, u);
     }
   }
   // Resolve after ordinary actions on both sides. A new stun gets its full
