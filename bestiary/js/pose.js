@@ -167,6 +167,8 @@ function tidyWingRoots(scene) {
 
 export function prepareModel(id, gl, form) {
   const sc = gl.scene;
+  // Both halves already face forward and share their own veil choreography.
+  if(form?.id==='nasnas')return sc;
   if(id==='lamassu' && form?.id==='lamassu' && sc.getObjectByName('LamassuRig')?.userData.frontal){
     sc.updateMatrixWorld(true);
     return sc;

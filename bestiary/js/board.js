@@ -27,6 +27,7 @@ import {seat} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
+import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
 import {krakenPool, krakenPoolTick, krakenDrips} from './kraken-pool.js';
@@ -290,6 +291,7 @@ export class Board {
   constructor(canvas, overlay, opts = {}) {
     this.cv = canvas; this.ov = overlay; this.base = opts.base || ''; // base: where models/ sits, for a page in another folder
     const quality=graphics();
+    this.lite=quality.lite;
     this.R = new THREE.WebGLRenderer({canvas, antialias: !quality.lite, alpha: false, powerPreference: 'high-performance'});
     this.R.setPixelRatio(quality.ratio);
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -504,6 +506,7 @@ export class Board {
   // list: [{key, cid, star, side, zone:'board'|'bench', c, r, i}] — figures not in the list are removed
   sync(list, battle) {
     if (this.battle && this.battle !== battle) {
+      for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
       this.battleLight?.reset();
       this.pendingFX = [];
       this.shake = 0;
@@ -516,7 +519,12 @@ export class Board {
     for (const [k, f] of this.figs) if (!keep.has(k)) { this.dropFigure(f); this.figs.delete(k); }
     for (const u of list) {
       let f = this.figs.get(u.key);
-      if (!f || f.cid !== u.cid || f.star !== u.star || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); this.figs.set(u.key, f); this.model(u.cid, f); }
+      const echo=u.cid==='nasnas' && !!u.unit?.clone;
+      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
+      // Warm only the matching echo when its owner actually enters a fight.
+      if(battle && u.cid==='nasnas' && !echo && !this.models[nightForm(u.cid,u.star).echoKey]){
+        this.model(u.cid,{star:u.star,night:f.night,nasEcho:true,podium:()=>{}});
+      }
       if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
       f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
@@ -584,6 +592,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
+    if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials.
@@ -605,14 +614,19 @@ export class Board {
   model(id, f, fallback = false) {
     const classic=rankForm(id,f.star);
     const form = !fallback && (f.night?nightForm(id,f.star):classic?.finish && classic);
-    const key = fallback ? id : (form?.key || rankForm(id, f.star)?.key || id);
+    const key = fallback ? id : ((f.nasEcho && form?.echoKey) || form?.key || rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl, form);
-        if(form?.id==='fafnir'){
+        if(form?.id==='nasnas'){
+          const k=form.scale/figureSize(id,form.star);
+          sc.scale.setScalar(k);
+          sc.position.set(0,.95175*k,0);
+          sc.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+        }else if(form?.id==='fafnir'){
           // The tail changes the bounds with rank. Anchor the feet instead,
           // compensating for the cost and star scale on the figure's body.
           const k=form.scale/figureSize(id,form.star);
@@ -627,7 +641,7 @@ export class Board {
           if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
         }
         const wrap = new THREE.Group(); wrap.add(sc);
-        if(!form || !['zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
+        if(!form || !['nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
         flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok';
         m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
@@ -649,17 +663,18 @@ export class Board {
     f.coating?.dispose(); f.coating=null;
     const classic=rankForm(f.cid,f.star);
     const form=f.night?nightForm(f.cid,f.star):classic?.finish && classic;
-    const custom=form && form.key===f.modelKey;
+    const custom=form && (f.nasEcho?form.echoKey:form.key)===f.modelKey;
     f.hollow=custom && form.id==='fafnir';
     f.bullStrike=null;f.ossuaryStrike=null;
     if(custom && form.id==='kusarikku')f.bullScale=f.size*m.scene.children[0].scale.x;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = !(custom && f.cid==='peri' && o.material?.transparent); o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    f.nasRig=custom && form.id==='nasnas' ? s.children[0] : null;
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
       if(f.hollow){
         if(!this.still)f.combat=hoardFire(s.children[0],form,graphics().lite,true);
-      }else if(custom){
+      }else if(custom && !f.nasRig){
         const lite=graphics().lite;
         f.combat=combatLayer(f.g,form,{board:true,lite,offset:f.bob,actor:f,landing:cellPos});
         if(!this.still)f.performance=f.cid==='zahhak'?winter(s,f.star,lite,true):rankPerformance(s,form,lite);
@@ -667,7 +682,7 @@ export class Board {
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f);
-    if(!f.hollow)looks(f,s);
+    if(!f.hollow && !f.nasRig)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
@@ -701,6 +716,7 @@ export class Board {
     x.el?.remove();
   }
   endBattleLight(){
+    for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
     if(!this.arena?.nocturne)return;
     this.battleLight?.dispose();
     this.battleLight=null;
@@ -708,6 +724,7 @@ export class Board {
   }
   events(list) {
     if(!list.length)return;
+    if(!this.still)for(const e of list)if(e.t==='spawn')splitNasnas(this,this.byUid(e.u),playClip);
     // The simulation owns the landing square. Slide a displaced champion
     // there quickly, without turning it around to walk away from the stomp.
     if(!this.still)for(const event of list)if(event.t==='push'){
@@ -832,6 +849,7 @@ export class Board {
         if (this.still) {
           this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
         }
+        else if (f.nasLink?.source===f && f.nasLink.age===0) playClip(f,'cast');
         else if (f.performance?.ossuary || f.performance?.damavand) {
           const damavand=f.performance.damavand;
           if(damavand)playClip(f,'cast');
@@ -1132,7 +1150,7 @@ export class Board {
         f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
-      if (!this.still && f.acts && !f.hollow && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
+      if (!this.still && f.acts && !f.nasRig && !f.hollow && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
       if (f.rankAura) {
         if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
         else {
@@ -1142,6 +1160,7 @@ export class Board {
       }
       f.el.style.opacity = f.g.visible ? f.fade : 0;
     }
+    if(!this.still)tickNasnas(this,elapsed,this.lite);
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const x = this.fx[i], dt = elapsed; x.t += dt; const k = Math.min(1,x.t / x.life);
       if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);

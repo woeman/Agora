@@ -1,4 +1,9 @@
 const finishes = {
+  nasnas: {
+    ranks:[['The Wanderer',52,47],['The Veil Thief',49,44],['Prince of Absence',51,45]],
+    boardScale:[.47,.51,.555], galleryScale:[.54,.58,.63],
+    motif:'veil', colour:0xbb82ff, light:3.1
+  },
   zahhak: {
     ranks:[['The Usurper',50,34],['The Serpent King',46,38],['The Prisoner of Damavand',48,29]],
     boardScale:[.80,.865,.91], galleryScale:[.934,1,1.081],
@@ -59,6 +64,7 @@ for(const [id,finish] of Object.entries(finishes)){
   forms.set(id,finish.ranks.map(([title,x,y],i)=>{
     const star=i+1, name=id+'-'+star, strip=id==='mushussu';
     return {id,title,x,y,star,finish,scale:scales[i],strip,key:'ranks/nocturne/'+name,
+      echoKey:id==='nasnas'?'ranks/nocturne/'+name+'-echo':undefined,
       galleryKey:id==='fafnir'?'ranks/nocturne/'+name+'-gallery':undefined,
       image:new URL('../ranks/nocturne/'+(strip?id:name)+'.webp',import.meta.url).href};
   }));

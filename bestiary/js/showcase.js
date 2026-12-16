@@ -1,3 +1,4 @@
+import {nasnasGallery} from './nasnas-gallery.js';
 import {hoardFire} from './hoard-fire.js';
 import {winter} from './damavand.js';
 import {wingLife} from './bright-wings.js';
@@ -64,7 +65,7 @@ export function showcase(cv,progress) {
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
-  function reset(){yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
+  function reset(){yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak','nasnas'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
   function resize(){
     const {width,height}=cv.parentElement.getBoundingClientRect();
     if(!width||!height)return;
@@ -86,7 +87,7 @@ export function showcase(cv,progress) {
     e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.63,1.5);dirty=true;
   },{passive:false});
   function tell(){if(action)progress(action.time,action.getClip().duration)}
-  let life=null,layer=null,profile=null;
+  let life=null,layer=null,profile=null,split=null,mirror=null;
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.06,(now-last)/1000);last=now;
@@ -103,6 +104,16 @@ export function showcase(cv,progress) {
     const running=profile?.id==='kusarikku' && (cast||attack);
     let range=running?(cast?4.75:4.22):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
     let y=running?.57:profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    if(split){
+      const k=profile.finish.galleryScale[profile.star-1];
+      range=k*(attack?5.15:clip.name==='idle'?4.45:4.7);
+      if(cast&&mirror){
+        // Pull back with the flash to keep both veils in frame on phones.
+        const wide=k*Math.max(5.15,6.95/Math.max(1,camera.aspect*.94));
+        range=T.MathUtils.lerp(range,wide,T.MathUtils.smoothstep(action.time,.29,.78));
+      }
+      y=k*(cast||clip.name==='walk'?1.03:.956);
+    }
     if(profile?.id==='zahhak'){
       const calm=clip.name==='idle'||clip.name==='watch';
       range=calm?2.78:cast||clip.name==='attack4'?3.72:3.46;
@@ -136,11 +147,17 @@ export function showcase(cv,progress) {
     const x=focus*Math.sin(yaw),z=focus*Math.cos(yaw);
     camera.position.set(x,y+Math.sin(tilt)*dist,z+Math.cos(tilt)*dist);
     camera.lookAt(x,y,z);
+    if(split){
+      camera.updateMatrixWorld();
+      split.update(cast,action.time,camera);
+    }
     renderer.render(scene,camera);dirty=false;
   }
   requestAnimationFrame(loop);
   function clear(){
     life?.dispose();layer?.dispose();life=layer=profile=null;
+    split?.dispose();split=null;
+    if(mirror){dispose(mirror.scene);mirror=null;renderer.localClippingEnabled=false}
     playing=false;action=null;clips=[];
     if(!model)return;
     mixer.stopAllAction();mixer.uncacheRoot(model);
@@ -171,10 +188,10 @@ export function showcase(cv,progress) {
     }
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl,ranked);
-    const hollow=ranked?.id==='fafnir';
-    if(hollow){
+    const hollow=ranked?.id==='fafnir',nasnas=ranked?.id==='nasnas';
+    if(hollow||nasnas){
       const k=ranked.finish.galleryScale[star-1];
-      rig.position.set(0,.955*k,0);
+      rig.position.set(0,(nasnas?.95175:.955)*k,0);
       rig.scale.setScalar(k);
     }else{
       if(ranked)finishRank(rig,ranked);
@@ -188,10 +205,20 @@ export function showcase(cv,progress) {
     const takes=gl.animations.filter(c=>c.duration>0 && !(hollow && c.name==='breath') && CLIP_SWAP[id]?.[c.name]!==null);
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
-    clear();profile=ranked;
+    let echo=null;
+    if(nasnas&&ranked.echoKey&&takes.some(c=>c.name==='cast')){
+      // An offline device can have the mortal but not the companion rig.
+      try{echo=await read(ranked.echoKey)}catch{/* keep the solo takes */}
+      if(signal.aborted||!echo?.animations.some(c=>c.name==='cast')){
+        if(echo)dispose(echo.scene);
+        if(signal.aborted){dispose(rig);return null}
+        echo=null;
+      }
+    }
+    clear();profile=ranked;mirror=echo;
     if(!keepCamera){
       reset();
-      if(ranked && !hollow && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
@@ -209,15 +236,18 @@ export function showcase(cv,progress) {
       if(!o.isMesh)return;
       o.castShadow=!(ranked?.id==='peri' && o.material?.transparent);
       o.receiveShadow=true;
-      if(hollow){o.frustumCulled=false;return}
+      if(hollow||nasnas){o.frustumCulled=false;return}
       for(const m of [].concat(o.material)) {
         // A painted metal texture needs a diffuse term without an HDR environment.
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||!['zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id,model);
+    if(!ranked||!['nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id,model);
     flameIt(id,model);
-    if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);
+    if(nasnas){
+      renderer.localClippingEnabled=!!mirror;
+      split=nasnasGallery(scene,turn,gl,mirror,quality.lite);
+    }else if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);
     else if(ranked){
       life=id==='zahhak'?winter(model,star,quality.lite):rankPerformance(model,ranked,quality.lite);
       layer=combatLayer(turn,ranked,{lite:quality.lite});

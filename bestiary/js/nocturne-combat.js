@@ -116,7 +116,7 @@ export function playNocturne(B,list,choose,play){
       case 'block': put('block',.46,sea,.85);B.num(f,'Blocked','mi');break;
       case 'shield': put('ward',.74,ivory,.86);break;
       case 'heal': put('heal',.58,mint,.75);B.num(f,'+'+e.n,'he');break;
-      case 'spawn': B.pendingSpawn=true;put('rise',.72,colour(f),.81);break;
+      case 'spawn': B.pendingSpawn=true;if(!f.nasLink)put('rise',.72,colour(f),.81);break;
     }
   }
   function grab(f,lag){
@@ -139,6 +139,10 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(cast && a.nasLink?.source===a && a.nasLink.age===0){
+      play(a,clip);
+      return {a,v,lag:0,cast};
+    }
     if(a.cid==='fafnir' && a.combat){
       if(!cast)return {a,v,lag:fafnirStrike(a,clip,play),cast,ranged:e.ranged};
       a.faceT=.4;
