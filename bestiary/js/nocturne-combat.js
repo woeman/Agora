@@ -48,12 +48,21 @@ const strikes={
 const basic=['attack','attack2','attack3','attack4'];
 const sea=0x8eddfb, amber=0xffb660, mint=0x94e2be, ivory=0xffe6a3;
 const outcome=e=>e.t==='dmg'||e.t==='block';
-const start=e=>['atk','cast','grab','sky','zap','end'].includes(e.t);
+const start=e=>['atk','cast','stomp','grab','sky','zap','end'].includes(e.t);
 const impact=(d,t)=>d&&d.g.visible&&!d.dead&&t.figs.get(d.key)===d;
 const body=f=>f.g.position.clone().setY(.52*f.size);
 const colour=f=>spells[f?.cid]?.[0]||amber;
 function direction(source,target){
   return source?target.g.position.clone().sub(source.g.position).setY(0).normalize():new Vector3();
+}
+
+// Fafnir's four clips already include the forward stride. Match the impact
+// to the authored key, without sliding the whole figure off its base.
+export function fafnirStrike(actor,clip,play){
+  const contact=actor.acts[clip].getClip().duration*.523;
+  actor.faceT=contact+.08;
+  play(actor,clip);
+  return contact;
 }
 
 export function playNocturne(B,list,choose,play){
@@ -119,10 +128,10 @@ export function playNocturne(B,list,choose,play){
     const cast=e.t==='cast',a=B.byUid(cast?e.u:e.a);
     if(!a)return null;
     const victims=tail.filter(x=>outcome(x)&&(x.t==='block'||x.how==='ab'));
-    const primary=cast?tail.find(x=>x.t==='cloud'||x.t==='pulled')?.u??victims[0]?.u:e.b;
+    const primary=cast?e.target??tail.find(x=>x.t==='cloud'||x.t==='pulled')?.u??victims[0]?.u:e.b;
     const v=B.byUid(primary);
     const [col,path,field,castTime]=spells[a.cid]||[amber,'quill',null,.48];
-    const clip=cast?(a.cid==='fafnir'&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
+    const clip=cast?(a.cid==='fafnir'&&!a.combat&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
     const index=Math.max(0,basic.indexOf(clip));
     const release=(strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
     let lag=cast?castTime:release+(e.ranged?.212:0);
@@ -130,6 +139,12 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(a.cid==='fafnir' && a.combat){
+      if(!cast)return {a,v,lag:fafnirStrike(a,clip,play),cast,ranged:e.ranged};
+      a.faceT=.4;
+      play(a,'cast');
+      return {a,v,lag:0,cast};
+    }
     if(a.performance?.damavand){
       if(!cast)return {a,v,lag:serpentStrike(a,v,clip,play),cast,ranged:e.ranged};
       play(a,clip);
@@ -214,6 +229,11 @@ export function playNocturne(B,list,choose,play){
       let end=i+1;
       while(end<list.length&&!start(list[end]))end++;
       current=action(e,list.slice(i+1,end));continue;
+    }
+    // Stomp damage is emitted at the footfall, already on the simulation clock.
+    if(e.t==='stomp'){
+      current={a:f,lag:0,cast:true};
+      continue;
     }
     if(e.t==='grab'){
       const a=B.byUid(e.a),v=B.byUid(e.b);

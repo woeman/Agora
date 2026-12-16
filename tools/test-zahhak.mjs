@@ -88,12 +88,14 @@ function checkRig(model,star){
   assert(rise.every(d=>d>.1),'both chains lift');
   const eye=ember(sc),cobra=sc.getObjectByName('snake1_4'),q=cobra.quaternion.clone();
   const target=new T.Group();target.position.set(3,1,4);
+  const hem=sc.getObjectByName('cloth1_0'),rest=hem.scale.y;
   const fx=winter(sc,star,true,true);
   fx.update('idle',.2,target,.05);
   assert(fx.tracking && !q.equals(cobra.quaternion));
   fx.restoreAim();assert(q.equals(cobra.quaternion));
   fx.update('cast',.37,target,.05);assert(!fx.tracking);
-  fx.dispose();assert.equal(ember(sc),eye);
+  fx.update('cast',.5);assert(hem.scale.y<rest);
+  fx.dispose();assert.equal(ember(sc),eye);assert.equal(hem.scale.y,rest);
 }
 
 assert.equal(promotionStar([1,1,2,2].map(star=>({cid:id,star})),id),3);

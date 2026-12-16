@@ -76,13 +76,14 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  const expected={peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
+  const expected={fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
   const figure=board.byUid(f.uid);
   let peak=0,seen=false;
   for(let k=0;k<40;k++){
     board.frame();peak=Math.max(peak,valid());
     if(expected){
       const spell=figure.g.getObjectByName(expected);
+      if(cid==='fafnir' && spell?.visible)seen=true;
       if(spell)for(const mesh of spell.children){
         if(cid==='peri' && mesh.name==='Moonlight' && mesh.material.opacity>.5)seen=true;
         const {position,color}=mesh.geometry.attributes;
@@ -115,8 +116,9 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,11);
+assert.equal(variants.length,12);
 assert(variants.includes('zahhak'));
+assert(variants.includes('fafnir'));
 assert(variants.includes('manticore'));
 assert(variants.includes('kusarikku'));
 const lineup=cid=>[1,2,3].map(star=>({cid,key:'rank'+star,side:'A',star,c:star*2-1,r:4,zone:'board'}));
@@ -169,7 +171,7 @@ for(const cid of ids){
   advance(62);assert.equal(valid(),0);
   board.sync([]);
 }
-console.log('PASS 84 ranked rigs, 11 distinct lineages, isolated materials and finite promotion geometry');
+console.log('PASS 84 ranked rigs, 12 distinct lineages, isolated materials and finite promotion geometry');
 const appearance=lineup('humbaba');
 board.sync(appearance);
 board.arena.nocturne=false;board.sync(appearance);await loaded();
@@ -187,7 +189,7 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['kraken','pazuzu','peri','lamassu']){
+for(const cid of ['kraken','pazuzu','peri','lamassu','fafnir']){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);

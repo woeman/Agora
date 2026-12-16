@@ -134,7 +134,7 @@ function landBeside(B, u, t, far) {
   u.c = opts[0][0]; u.r = opts[0][1]; emit(B, {t: 'jump', u: u.uid}); return true;
 }
 
-function damage(B, src, tgt, amt, how) {
+function damage(B, src, tgt, amt, how, manaShare = 1) {
   if (!tgt.alive) return 0;
   if (how === 'atk') {
     if (tgt.dodge && B.R() < tgt.dodge) { emit(B, {t: 'dodge', u: tgt.uid}); return 0; }
@@ -148,7 +148,7 @@ function damage(B, src, tgt, amt, how) {
   n = Math.max(1, Math.round(n)); tgt.blocked = (tgt.blocked || 0) + Math.max(0, Math.round(raw) - n);
   if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
   tgt.hp -= n; if (src) src.dealt = (src.dealt || 0) + n; tgt.taken = (tgt.taken || 0) + n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
-  if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * tgt.manaMul);
+  if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * manaShare * tgt.manaMul);
   if (src) {
     const stat=how==='atk'?'basicDamage':how==='ab'?'powerDamage':'otherDamage';
     src[stat]=(src[stat]||0)+n;
@@ -160,6 +160,7 @@ function damage(B, src, tgt, amt, how) {
 }
 function heal(B, u, n, src = u) { if (!u.alive) return; const h = Math.min(u.maxhp - u.hp, Math.round(n * (B.side[u.side].healMul || 1))); if (h > 0) { u.hp += h; src.healed = (src.healed || 0) + h; emit(B, {t: 'heal', u: u.uid, n: h}); } } // healed: health this unit restored, to itself or others
 function kill(B, u, src) {
+  if (u.hoardFire) u.hoardFire = null; // Even a revival ends the old channel.
   const S = B.side[u.side];
   if (u.revive && !u.revived) { u.revived = true; u.hp = Math.round(u.maxhp * u.revive); u.poison = []; emit(B, {t: 'rise', u: u.uid}); return; }
   if (S.weigh && (S.weighed || 0) < S.weigh) { S.weighed = (S.weighed || 0) + 1; u.hp = Math.round(u.maxhp * .4); u.poison = []; emit(B, {t: 'rise', u: u.uid, weigh: true}); return; }
@@ -170,10 +171,50 @@ function kill(B, u, src) {
 const stun = (B, u, s) => { s *= B.stunMul || 1; if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
 const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); };
 
+// Footfalls in the 2.6 s Hoard Fire clip, in simulation seconds. The two steps
+// and the double slam share one cast's power and mana gain for those struck.
+const footfalls = [[.4, .25], [1.2, .25], [2, .5]];
+function pushBack(B, u, v) {
+  const dc = v.c - u.c, dr = v.r - u.r;
+  // Try straight out, then the two nearest outward directions. Reserve each
+  // landing immediately so simultaneous stomps cannot stack units on a cell.
+  for (const [x, y] of [[dc, dr], [Math.sign(dc - dr), Math.sign(dr + dc)], [Math.sign(dc + dr), Math.sign(dr - dc)]]) {
+    if (!free(B, v.c + x, v.r + y)) continue;
+    v.c += x; v.r += y;
+    emit(B, {t: 'push', a: u.uid, u: v.uid});
+    break;
+  }
+}
+
+function advanceHoardFire(B, u) {
+  const h = u.hoardFire, a = u.d.ab;
+  const elapsed = B.t - h.start + 1e-9;
+  while (h.next < footfalls.length && elapsed >= footfalls[h.next][0]) {
+    const share = footfalls[h.next][1];
+    emit(B, {t: 'stomp', u: u.uid, index: h.next++});
+    let dealt = 0;
+    for (const v of foes(B, u)) {
+      const distance = cheb(u, v);
+      if (distance > a.r) continue;
+      dealt += damage(B, u, v, h.power * share, 'ab', share);
+      if (!v.alive || distance !== 1 || h.staggered.has(v.uid)) continue;
+      h.staggered.add(v.uid);
+      pushBack(B, u, v);
+      stun(B, v, a.stun);
+    }
+    // Round once across the channel so fractional healing is conserved.
+    h.damage += dealt;
+    const total = Math.round(h.damage * a.heal);
+    heal(B, u, total - h.healing);
+    h.healing = total;
+  }
+  if (elapsed >= a.dur) u.hoardFire = null;
+}
+
 function cast(B, u, t) {
   const a = u.d.ab, P = (a.p || 0) * STAR.ab[u.star], E = foes(B, u), A = friends(B, u);
   u.casts=(u.casts||0)+1;
-  emit(B, {t: 'cast', u: u.uid, name: a.name});
+  emit(B, {t: 'cast', u: u.uid, name: a.name, ...(u.cid === 'fafnir' ? {target: t.uid} : {})});
   B.stunMul = u.stunMul; const SH = B.side[u.side].healMul || 1; // Juggernauts' stuns and Mystics' shields
   const near = (x, r) => E.filter(v => cheb(v, x) <= r);
   switch (u.clone ? 'strike' : a.type) {
@@ -188,7 +229,18 @@ function cast(B, u, t) {
     case 'cleave': near(t, 1).forEach(v => { damage(B, u, v, P, 'ab'); if (a.poison) poison(v, a.poison * STAR.ab[u.star], 3, u); }); break;
     case 'shield': A.filter(v => cheb(v, u) <= a.r).forEach(v => { v.shield += P * SH; u.shielded = (u.shielded || 0) + P * SH; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'drain': heal(B, u, damage(B, u, t, P, 'ab')); break;
-    case 'breath': { const hit = a.r ? near(u, a.r) : near(t, 1); emit(B, {t: 'breath', a: u.uid, b: t.uid, all: hit.map(v => v.uid), r: a.r}); let got = 0; hit.forEach(v => { got += damage(B, u, v, P, 'ab') || 0; }); if (a.heal) heal(B, u, got * a.heal); break; }
+    case 'breath': {
+      const hit = a.r ? near(u, a.r) : near(t, 1);
+      emit(B, {t: 'breath', a: u.uid, b: t.uid, all: hit.map(v => v.uid), r: a.r});
+      if (u.cid === 'fafnir') {
+        u.hoardFire = {start: B.t, next: 0, power: P, damage: 0, healing: 0, staggered: new Set()};
+        break;
+      }
+      let got = 0;
+      hit.forEach(v => { got += damage(B, u, v, P, 'ab'); });
+      if (a.heal) heal(B, u, got * a.heal);
+      break;
+    }
     case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid, a: u.uid}); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
     case 'haste': A.forEach(v => v.buffs.push({as: a.p, t: a.dur})); break;
     case 'frenzy': u.buffs.push({as: a.p, t: a.dur}); break;
@@ -240,8 +292,9 @@ function step(B, dt) {
     if (u.poison.length) { let n = 0; u.poison = u.poison.filter(p => { n += p.dps * dt; return (p.t -= dt) > 0; }); u.pAcc = (u.pAcc || 0) + n; if (u.pAcc >= 20 || !u.poison.length) { const k = Math.round(u.pAcc); u.pAcc = 0; if (k) damage(B, null, u, k, 'poison'); if (!u.alive) continue; } }
     if (u.regen && u.hp < u.maxhp) { u.rAcc = (u.rAcc || 0) + u.maxhp * u.regen * dt; if (u.rAcc >= 25) { heal(B, u, u.rAcc); u.rAcc = 0; } }
     if (u.stun > 0) { u.stun -= dt; continue; }
+    if (u.hoardFire) continue;
     const t = pickTarget(B, u); if (!t) continue;
-    if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; continue; }
+    if (u.mana >= u.maxMana && (u.cid !== 'fafnir' || cheb(u, t) <= u.d.ab.r)) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; continue; }
     if (cheb(u, t) > u.range) { u.moveCd -= dt; if (u.moveCd <= 0) { u.moveCd = .42; stepToward(B, u, t); } continue; }
     const asNow = u.as * u.asMul * (1 + u.buffs.reduce((s, b) => s + (b.as || 0), 0));
     u.cd -= dt * asNow;
@@ -255,6 +308,9 @@ function step(B, dt) {
       if (n && u.venom) poison(t, u.venom, 3, u);
     }
   }
+  // Resolve after ordinary actions on both sides. A new stun gets its full
+  // second regardless of side, and a lethal hit cancels any pending footfall.
+  for (const u of B.units) if (u.alive && u.hoardFire) advanceHoardFire(B, u);
   const aLive = B.units.some(u => u.alive && u.side === 'A'), bLive = B.units.some(u => u.alive && u.side === 'B');
   if (!aLive || !bLive || B.t >= MAX_T) { B.over = true; B.winner = aLive && !bLive ? 'A' : bLive && !aLive ? 'B' : 'draw'; emit(B, {t: 'end', w: B.winner}); }
 }

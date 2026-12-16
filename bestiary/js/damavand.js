@@ -57,10 +57,17 @@ export function winter(root,star,lite=false,arena=false) {
  const face=root.getObjectByName('head');
  const light=arena?null:new T.PointLight([0,0xff9973,0x85c6a7,0xff9d55][star],.01,.53,2);
  if(light){light.name='Reflected light';root.add(light)}
- const jaw=new T.Vector3(),axis=new T.Vector3(),q=new T.Vector3(),matrix=new T.Matrix4();
+ const q=new T.Vector3(),matrix=new T.Matrix4();
  const clock=x=>Math.exp(-x*x);
- // Read the opponent already selected by the battle simulation. The blue
- // cobra adjusts its head between actions and yields to the baked strike.
+ const hems=arena && star===3 ? ['cloth0_0','cloth1_0']
+   .map(name=>root.getObjectByName(name)).filter(Boolean)
+   .map(bone=>({bone,rest:bone.scale.y})) : [];
+ // Gather the two trailing panels during the low bow, leaving the
+ // planted feet and the free ends of the chains in their authored poses.
+ function gather(amount){
+   for(const {bone,rest} of hems)bone.scale.y=rest*(1-.08*amount);
+ }
+ // Follow the selected target between actions and yield to the baked strike.
  const skull=arena&&star===3?root.getObjectByName('snake1_4'):null;
  const held=new T.Quaternion(),inverse=new T.Quaternion(),delta=new T.Quaternion();
  const forward=new T.Vector3(),anchor=new T.Vector3(),toward=new T.Vector3(),turnAxis=new T.Vector3(),right=new T.Vector3();
@@ -98,6 +105,7 @@ export function winter(root,star,lite=false,arena=false) {
  function update(clip,phase,target=null,dt=0){
    if(skull)follow(clip,phase,target,dt);
    const spell=clip==='cast', attack=clip.startsWith('attack');
+   if(hems.length)gather(spell?clock((phase-.5)*6):0);
    const burst=spell?clock((phase-.421)/.204):0;
    if(fires.length){
      const anticipation=spell?.283:clip==='attack'?.241:clip==='attack2'?.297:clip==='attack3'?.259:.309;
@@ -164,5 +172,17 @@ export function winter(root,star,lite=false,arena=false) {
    pos.needsUpdate=colour.needsUpdate=true;
  }
  update('idle',0);
- return {damavand:true,update,restoreAim,get tracking(){return aimed},dispose(){restoreAim();for(const f of fires){f.m.material.dispose();f.m.material=f.original}fires.length=0;root.remove(cloud,rain);rain.dispose();rain.geometry.dispose();rain.material.dispose();if(light)root.remove(light);geo.dispose();mat.dispose();map.dispose();light?.dispose?.()}};
+ return {
+   damavand:true,update,restoreAim,
+   get tracking(){return aimed},
+   dispose(){
+     restoreAim();gather(0);
+     for(const f of fires){f.m.material.dispose();f.m.material=f.original}
+     fires.length=0;
+     root.remove(cloud,rain);
+     rain.dispose();rain.geometry.dispose();rain.material.dispose();
+     geo.dispose();mat.dispose();map.dispose();
+     if(light){root.remove(light);light.dispose?.()}
+   }
+ };
 }
