@@ -109,10 +109,27 @@ function applySynergies(B, side) {
 }
 
 function pickTarget(B, u) {
-  if (u.taunt && u.taunt.alive && u.tauntT > 0) return u.taunt;
-  if (u.target && u.target.alive && !u.target.hidden) return u.target;
-  let best = null, bd = 1e9;
-  for (const v of foes(B, u)) { if (v.hidden) continue; const d = cheb(u, v) + v.hp / v.maxhp * .1 + (v.c === u.c ? 0 : .01 * Math.abs(v.c - u.c)); if (d < bd) { bd = d; best = v; } }
+  const winged = hasTrait(u.d, 'winged');
+  if (u.taunt?.alive && u.tauntT > 0 && (!winged || !u.taunt.hidden)) return u.taunt;
+  const lock = u.target?.alive && !u.target.hidden ? u.target : null;
+  if (lock && (!winged || cheb(u, lock) <= u.range)) return lock;
+
+  // Winged units prefer another flier when acquiring a target. Range still
+  // comes from the occupied tiles, even during a dive or a banking turn.
+  let best = null, bestScore = Infinity, air = null, airScore = Infinity;
+  for (const v of foes(B, u)) {
+    if (v.hidden) continue;
+    const distance = cheb(u, v);
+    const score = distance + v.hp / v.maxhp * .1 + .01 * Math.abs(v.c - u.c);
+    if (score < bestScore) { bestScore = score; best = v; }
+    if (winged && distance <= u.range && score < airScore && hasTrait(v.d, 'winged')) {
+      airScore = score; air = v;
+    }
+  }
+  if (air) return u.target = air;
+  // Keep the original pursuit unless a retreating flier would draw us past a foe in reach.
+  const disengage = lock && hasTrait(lock.d, 'winged') && best && cheb(u, best) <= u.range;
+  if (lock && !disengage) return lock;
   return u.target = best;
 }
 
