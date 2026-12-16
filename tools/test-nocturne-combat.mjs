@@ -353,7 +353,24 @@ for(const night of [false,true]){
   const tracks=[...board.figs.values()].map(f=>({f,bounds:new T.Box3(),anchor:f.to.clone()}));
   const p=new T.Vector3();
   board.playbackRate=2;
-  advance(20);
+  // At 2x each board frame spans 50 ms. Watch the first downstroke
+  // from both ends of the court, including the rear corner.
+  const forward=new T.Vector3(),inward=new T.Vector3();
+  advance(5);
+  for(let i=6;i<=8;i++){
+    board.frame();
+    for(const {f,anchor} of tracks){
+      if(f.cid==='humbaba'||f.cid==='karkadann')continue;
+      const side=f.side==='A'?1:-1;
+      f.body.getWorldPosition(p);
+      f.body.getWorldDirection(forward).setY(0).normalize();
+      inward.set(-p.x,0,-side*1.25-p.z).normalize();
+      assert(p.y>.9 && inward.dot(forward)>.89,f.cid+' should rise facing the fight');
+      if(i===6 && Math.abs(anchor.z)<1)
+        assert((p.z-anchor.z)*side>.1,f.cid+' should push back off the front line');
+    }
+  }
+  advance(12);
   let spread=0;
   for(let i=0;i<240;i++){
     board.frame();
