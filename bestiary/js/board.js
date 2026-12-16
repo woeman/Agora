@@ -1279,8 +1279,8 @@ export class Board {
     this.battleLight?.paint(this.C);
     // On a phone the perimeter view can put the camera more than forty
     // units from the court. Keep the fog at the same depth past the tiles.
-    const fog=this.S.fog;
-    const retreat=fog && this.battle && this.wideRoc && this.look && !this.cameraChoices?.orbit
+    const fog=this.wideRoc && this.battle ? this.S?.fog : null;
+    const retreat=fog && this.look && !this.cameraChoices?.orbit
       ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
     if(retreat){
       const {near,far}=fog;
