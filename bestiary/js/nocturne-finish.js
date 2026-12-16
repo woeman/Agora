@@ -23,6 +23,13 @@ export function finishRank(root, form) {
       mesh.renderOrder=mat.name.endsWith('train')?2:1;
     }
     const kind=mat.name.split(' ').at(-1);
+    if(finish.sky){
+      // The feather atlas is multiplied by vertex colour. Reusing it as
+      // emission would brighten even the dark tips of the primary feathers.
+      mesh.frustumCulled=false;
+      mat.envMapIntensity=kind==='gold'?finish.light:.46;
+      return;
+    }
     if(form.id==='zahhak'){
       mat.envMapIntensity=kind==='metal' ? finish.light*.78 : kind==='skin'||kind==='hair' ? .36 : .92;
       if(mat.map && !mat.emissiveMap && mat.emissive.getHex()===0){

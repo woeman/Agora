@@ -765,6 +765,47 @@
         "dropins/slots.json",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/skyborne-winged-combat-2026-12-16",
+      "requestedBy": "Will",
+      "pullRequest": 182,
+      "reason": "Will approved merging all three ranks of Roc, Huma and Simurgh with matching eye flames, distinct three-star effects and shop portraits. Apply aerial combat and in-range target preference on acquisition to the entire Winged roster. Verify the two board modes, gallery and combat rules.",
+      "files": [
+        "bestiary/js/bestiary-batch-four.js",
+        "bestiary/js/board.js",
+        "bestiary/js/figures.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/sim.js",
+        "bestiary/js/sky-fire.js",
+        "bestiary/js/winged-flight.js",
+        "bestiary/models/huma.glb",
+        "bestiary/models/roc.glb",
+        "bestiary/models/simurgh.glb",
+        "bestiary/ranks/nocturne/huma-1.webp",
+        "bestiary/ranks/nocturne/huma-2.glb",
+        "bestiary/ranks/nocturne/huma-2.webp",
+        "bestiary/ranks/nocturne/huma-3.glb",
+        "bestiary/ranks/nocturne/huma-3.webp",
+        "bestiary/ranks/nocturne/roc-1.webp",
+        "bestiary/ranks/nocturne/roc-2.glb",
+        "bestiary/ranks/nocturne/roc-2.webp",
+        "bestiary/ranks/nocturne/roc-3.glb",
+        "bestiary/ranks/nocturne/roc-3.webp",
+        "bestiary/ranks/nocturne/simurgh-1.webp",
+        "bestiary/ranks/nocturne/simurgh-2.glb",
+        "bestiary/ranks/nocturne/simurgh-2.webp",
+        "bestiary/ranks/nocturne/simurgh-3.glb",
+        "bestiary/ranks/nocturne/simurgh-3.webp",
+        "dropins/slots.json",
+        "tools/test-nocturne-combat.mjs",
+        "tools/test-winged-targets.mjs"
+      ]
     }
   ]
 }

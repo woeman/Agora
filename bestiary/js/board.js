@@ -1,3 +1,5 @@
+import {skyFire} from './sky-fire.js';
+import {airPoint,airStrike,winged,fly,land,meetGround,restoreWings} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
@@ -488,7 +490,7 @@ export class Board {
   // the creature nearest a tap, for the fight's stat card (Will, Dec 13)
   figAt(x, y) {
     const rect = this.cv.getBoundingClientRect(); let best = null, bd = 60;
-    for (const f of this.figs.values()) { if (!f.unit || !f.g.visible) continue; const p = f.g.position.clone(); p.y += .6; p.project(this.C); const d = Math.hypot((p.x + 1) / 2 * rect.width + rect.left - x, (1 - p.y) / 2 * rect.height + rect.top - y); if (d < bd) { bd = d; best = f; } }
+    for (const f of this.figs.values()) { if (!f.unit || !f.g.visible) continue; const p=airPoint(f,undefined,.6/f.size).project(this.C); const d = Math.hypot((p.x + 1) / 2 * rect.width + rect.left - x, (1 - p.y) / 2 * rect.height + rect.top - y); if (d < bd) { bd = d; best = f; } }
     return best;
   }
   pick(x, y) {
@@ -498,7 +500,7 @@ export class Board {
     if (hits.length) return hits[0].object.userData;
     // a tap on a creature's body: find the nearest figure on screen
     let best = null, bd = 40;
-    for (const f of this.figs.values()) { const p = f.g.position.clone(); p.y += .6; p.project(this.C); const sx = (p.x + 1) / 2 * rect.width + rect.left, sy = (1 - p.y) / 2 * rect.height + rect.top; const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = f; } }
+    for (const f of this.figs.values()) { const p=airPoint(f,undefined,.6/f.size).project(this.C); const sx = (p.x + 1) / 2 * rect.width + rect.left, sy = (1 - p.y) / 2 * rect.height + rect.top; const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = f; } }
     return best ? best.slot : null;
   }
   highlight(fn) { for (const t of [...this.tiles, ...this.benchTiles]) { const h = fn(t.userData); t.material.color.copy(t.userData.base); if (h === 'sel') t.material.color.lerp(new THREE.Color(GOLD), .55); else if (h === 'ok') t.material.color.lerp(new THREE.Color(YOU), .25); } }
@@ -509,6 +511,7 @@ export class Board {
     if((this.algolCues?.size || this.algolPending) && (battle || this.comparing))cancelUnmask(this);
     if (this.battle && this.battle !== battle) {
       for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
+      for(const old of this.figs.values())land(old);
       this.battleLight?.reset();
       this.pendingFX = [];
       this.shake = 0;
@@ -594,6 +597,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
+    land(f); f.skyFire?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
@@ -654,9 +658,14 @@ export class Board {
           const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75);
           sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
           if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
+          if(form?.finish?.sky){
+            // A long asymmetric tail mustn't move the feet off their tile.
+            sc.position.x=sc.position.z=0;
+            if(id==='huma')sc.position.y+=.105;
+          }
         }
         const wrap = new THREE.Group(); wrap.add(sc);
-        if(!form || !['nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
+        if(!form || !['roc','huma','simurgh','nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
         flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok';
         m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
@@ -673,6 +682,8 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    land(f);
+    f.skyFire?.dispose(); f.skyFire=null;
     f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
     f.coating?.dispose(); f.coating=null;
@@ -687,7 +698,9 @@ export class Board {
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
-      if(f.hollow){
+      if(custom && form.finish?.sky){
+        f.skyFire=skyFire(s,f.cid,f.star,graphics().lite);
+      }else if(f.hollow){
         if(!this.still)f.combat=hoardFire(s.children[0],form,graphics().lite,true);
       }else if(custom && !f.nasRig){
         const lite=graphics().lite;
@@ -726,7 +739,7 @@ export class Board {
   release(x) {
     if (x.m) {
       this.S.remove(x.m);
-      x.m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+      x.m.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose();});
     }
     x.el?.remove();
   }
@@ -799,6 +812,20 @@ export class Board {
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         const swing = atkClip(a);
+        if(!this.still && this.battle && winged(a)){
+          playClip(a,swing);
+          const next=list[list.indexOf(e)+1];
+          const hit=next?.u===e.b && ['crit','dmg','block'].includes(next.t);
+          const at=airStrike(this,a,b,swing,e.ranged,hit);
+          a.lastAct=this.clock.elapsedTime;
+          if(alignImpact(list,e,at,timed)){
+            this.schedule(()=>{
+              if(this.figs.get(b.key)===b&&!b.dead)this.flashFx(b,'atk');
+            },at*1000);
+          }
+          continue;
+        }
+        if(!this.still && this.battle && !e.ranged && winged(b))meetGround(b);
         if (!this.still && (runningBull(a)||a.performance?.ossuary||a.performance?.damavand)) {
           const delay=a.performance?.damavand?serpentStrike(a,b,swing,playClip):
             a.performance?.ossuary?cueOssuary(a,[b],swing,playClip):cueBull(a,b,swing,playClip);
@@ -821,6 +848,7 @@ export class Board {
         if (a.gateTips && !this.still && !e.ranged) {
           // An evaded attack still has a wind-up, but no contact flash.
           const contact = cueGate(this, a, b, swing, playClip, !['miss','dodge'].includes(list[list.indexOf(e)+1]?.t));
+          meetGround(b,contact);
           alignImpact(list, e, contact, timed);
           a.lastAct = this.clock.elapsedTime;
           continue;
@@ -865,6 +893,11 @@ export class Board {
           this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
         }
         else if (f.nasLink?.source===f && f.nasLink.age===0) playClip(f,'cast');
+        else if (this.battle && f.cid==='roc' && tg[0]){
+          playClip(f,'cast');
+          lag=airStrike(this,f,tg[0],'cast',false,true,true);
+          if(legendary(f))legendCast(this,f,list,e,timed);
+        }
         else if (f.performance?.ossuary || f.performance?.damavand) {
           const damavand=f.performance.damavand;
           if(damavand)playClip(f,'cast');
@@ -883,7 +916,9 @@ export class Board {
           lag=cueBull(f,e.main || this.byUid(f.unit?.target?.uid),'cast',playClip);
         }
         else if (f.gateTips) {
-          cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
+          const victim=this.byUid(f.unit?.target?.uid);
+          const contact=cueGate(this,f,victim,'cast',playClip);
+          if(victim && victim.g.position.distanceTo(f.g.position)<=1.94)meetGround(victim,contact);
         }
         else if (f.hollow) {
           f.faceT=.4;
@@ -975,14 +1010,14 @@ export class Board {
     const col = new THREE.Color(KINDS[byId[a.cid].kinds[0]].col);
     const m = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
     const halo = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false})); m.add(halo);
-    const from = a.g.position.clone().setY(.7 * a.size), to = b.g.position.clone().setY(.55 * b.size);
-    this.S.add(m); this.fx.push({m, t: 0, life: Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, kind: 'shot'});
+    const from=airPoint(a,undefined,.7), to=airPoint(b,undefined,.55);
+    this.S.add(m); this.fx.push({m, t: 0, life: Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, target:b, kind: 'shot'});
   }
   // a quick bright burst where a blow lands, in the colour of the blow
   flashFx(f, how) {
     const col = how === 'poison' ? 0x8dff7a : how === 'light' ? 0xbfe0ff : how === 'ab' ? 0xffd27a : 0xfff4e0;
     const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false}));
-    m.position.copy(f.g.position).setY(.55 * f.size); this.S.add(m); this.fx.push({m, t: 0, life: .16, kind: 'flash'});
+    airPoint(f,m.position,.55); this.S.add(m); this.fx.push({m, t: 0, life: .16, kind: 'flash'});
   }
   // Fafnir's fire: pours from his jaws (it follows his head as the neck drives forward) to the target, widening as it goes:
   // a white-hot core, an orange outer flame and a little dark smoke rising off it (Will, Dec 13: much more epic)
@@ -1139,6 +1174,7 @@ export class Board {
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
+      restoreWings(f);
       if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.performance?.restoreAim?.(); f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
       if((f.performance || f.combat) && f.acts && !this.still && f.g.visible){
         const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
@@ -1155,6 +1191,8 @@ export class Board {
       if (f.ossuaryStrike && !this.still) ossuaryFrame(f);
       if (f.bullStrike && !this.still) bullFrame(f);
       if (f.gateStrike && !this.still) gateFrame(f);
+      if(f.air || (u && this.battle && winged(f)))fly(this,f,dt);
+      if(f.skyFire && f.g.visible)f.skyFire.update(this.still?0:dt);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
         const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
@@ -1178,7 +1216,11 @@ export class Board {
     if(!this.still)tickNasnas(this,elapsed,this.lite);
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const x = this.fx[i], dt = elapsed; x.t += dt; const k = Math.min(1,x.t / x.life);
-      if (x.kind === 'shot') x.m.position.lerpVectors(x.from, x.to, Math.min(1, k)).setY(x.from.y + Math.sin(k * Math.PI) * .4);
+      if (x.kind === 'shot') {
+        if(x.target?.air)airPoint(x.target,x.to,.55);
+        x.m.position.lerpVectors(x.from,x.to,k);
+        x.m.position.y+=Math.sin(k*Math.PI)*.4;
+      }
       else if (x.kind === 'throat') { x.src.getWorldPosition(x.m.position); x.m.scale.setScalar(.4 + 1.6 * k * k); x.m.material.opacity = .25 + .75 * k; }
       else if (x.kind === 'fire') { if (x.src && k <= 0) { x.src.getWorldPosition(x.from); x.from.addScaledVector(x.dir, .22 * (x.a.size || 1)); } // until it leaves, it sits at his jaws
         x.m.visible = k > 0; const q = Math.max(0, k); x.m.position.lerpVectors(x.from, x.to, Math.min(1, q * 1.3)); x.m.scale.setScalar(.6 + q * 1.6); x.m.material.opacity = 1 - q * q; }
@@ -1235,12 +1277,12 @@ export class Board {
     this.battleLight?.paint(this.C);
     this.R.render(this.S, this.C);
     for (const f of this.figs.values()) {
-      v.copy(f.g.position); v.y += 1.25 * f.size; v.project(this.C);
+      airPoint(f,v,f.air?.94:1.25).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
     }
     for (const x of this.fx) if (x.kind === 'num') {
       const k = Math.min(1, x.t / x.life);
-      v.copy(x.f.g.position); v.y += 1.1 * x.f.size; v.project(this.C);
+      airPoint(x.f,v,x.f.air?.83:1.1).project(this.C);
       x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`;
       x.el.style.opacity = 1 - k * k;
     }

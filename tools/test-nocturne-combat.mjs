@@ -119,7 +119,19 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,14);
+assert.equal(variants.length,17);
+const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
+function checkBird(f){
+  const eyes=f.body.getObjectByName('Living irises');
+  assert(eyes?.parent?.isBone && eyes.material.uniforms.skyTime.value>0,f.cid+' eye flames '+f.star);
+  const effect=f.body.getObjectByName(plumage[f.cid]);
+  assert.equal(!!effect,f.star===3,f.cid+' plumage '+f.star);
+  if(effect){
+    const anchors=effect.geometry.attributes.source.array;
+    assert(anchors.every(Number.isFinite)&&anchors.some(v=>v!==0),f.cid+' plume anchors');
+  }
+}
+for(const cid of Object.keys(plumage))assert(variants.includes(cid));
 assert(variants.includes('ghoul'));
 assert(variants.includes('nasnas'));
 assert(variants.includes('zahhak'));
@@ -143,6 +155,7 @@ for(const cid of ids){
     const form=nightForm(cid,f.star)||rankForm(cid,f.star);
     assert.equal(f.modelKey,form?.key||cid);
     assert(f.acts?.idle,cid+' '+f.star);
+    if(plumage[cid])checkBird(f);
     const bounds=new T.Box3().setFromObject(f.body);
     assert(!bounds.isEmpty()&&Number.isFinite(bounds.max.y),cid+' bounds');
     if(cid==='kraken'){
@@ -176,7 +189,7 @@ for(const cid of ids){
   advance(62);assert.equal(valid(),0);
   board.sync([]);
 }
-console.log('PASS 84 ranked rigs, 14 distinct lineages, isolated materials and finite promotion geometry');
+console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
 // A court-only lineage still switches back to its ordinary model in Classic.
 // Humbaba must retain the same three ranks across both courts and the Gallery.
 for(const cid of ['mushussu','humbaba']){
@@ -215,15 +228,58 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir']){
+for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Object.keys(plumage)]){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);
-    assert(f.combat);
+    if(plumage[cid])checkBird(f);
+    else assert(f.combat);
     for(const name of ['attack','attack2','attack3','attack4','cast'])assert(f.acts[name],cid+' '+name);
   }
   board.sync([]);
 }
+// Exercise the real attack events. Only the visual body should leave its tile.
+for(const night of [false,true])for(const [cid,enemy] of [
+  ['roc','karkadann'],['huma','roc'],['simurgh','roc'],['huma','karkadann']
+]){
+  board.arena.nocturne=night;
+  const melee=cid==='roc';
+  const duel=createBattle([{...spec(cid,3,4),star:3}],[spec(enemy,3,melee?3:1)],73);
+  const [u,v]=duel.units;
+  u.cd=0;v.cd=v.moveCd=5;
+  await sync(duel);
+  const f=board.byUid(u.uid),anchor=f.g.position.clone();
+  // Altitude oscillates with a different phase for each unit.
+  advance(32);
+  let peak=0;
+  for(let i=0;i<36;i++){board.frame();peak=Math.max(peak,f.body.position.y)}
+  assert(f.air && peak>.8 && f.body.position.y>.6,cid+' takeoff');
+  assert.equal(!!board.byUid(v.uid).air,enemy==='roc');
+  duel.step(.05);
+  const events=duel.events.splice(0);
+  assert(events.some(e=>e.t==='atk'&&e.a===u.uid&&e.b===v.uid&&e.ranged===!melee));
+  const units=structuredClone(duel.units),seedState=duel.R.state();
+  board.events(events);
+  let low=Infinity,shot=false;
+  for(let i=0;i<56;i++){
+    board.frame();
+    low=Math.min(low,f.body.position.y);
+    assert(f.g.position.distanceTo(anchor)<.001);
+    const bolt=board.fx.find(x=>x.kind==='gen'&&x.m?.name==='Sky quill'&&x.m.visible);
+    if(bolt){shot=true;assert(bolt.m.instanceMatrix.array.every(Number.isFinite))}
+  }
+  assert.equal(shot,!melee,cid+' projectile');
+  if(melee)assert(low<.8 && low<peak-.25,'Roc did not dive');
+  assert.deepEqual(duel.units,units);
+  assert.equal(duel.R.state(),seedState);
+  board.sync([{...spec(cid,u.c,u.r),key:f.key,star:3,side:u.side,zone:'board'}]);
+  advance(3);
+  assert.equal(board.figs.get(f.key),f);
+  assert(!f.air && f.body.position.distanceTo(new T.Vector3(0,.1,0))<.02,cid+' planning pose');
+  assert(!board.S.getObjectByName('Sky quill'));
+  board.sync([]);
+}
+console.log('PASS eye flames, rank effects, takeoff, dives, shots, tile anchors and return to planning in both arenas');
 board.arena.nocturne=true;
 // Bright Wings gathers in shadow, crosses to the simulated cell and hits once.
 // An opposing copy shares the rig, but never the cast lighting.

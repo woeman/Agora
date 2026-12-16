@@ -1,6 +1,7 @@
 import {nasnasGallery} from './nasnas-gallery.js';
 import {hoardFire} from './hoard-fire.js';
 import {winter} from './damavand.js';
+import {skyFire} from './sky-fire.js';
 import {wingLife} from './bright-wings.js';
 import {combatLayer} from './combat-layer.js';
 import {finishRank,rankPerformance} from './nocturne-finish.js';
@@ -65,7 +66,9 @@ export function showcase(cv,progress) {
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
-  function reset(){yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak','nasnas'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
+  function reset(){
+    if(profile?.finish.sky){yaw=.1;tilt=.143;zoom=1;dirty=true;return}
+    yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak','nasnas'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
   function resize(){
     const {width,height}=cv.parentElement.getBoundingClientRect();
     if(!width||!height)return;
@@ -87,7 +90,7 @@ export function showcase(cv,progress) {
     e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.63,1.5);dirty=true;
   },{passive:false});
   function tell(){if(action)progress(action.time,action.getClip().duration)}
-  let life=null,layer=null,profile=null,split=null,mirror=null;
+  let life=null,layer=null,profile=null,split=null,mirror=null,fire=null;
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.06,(now-last)/1000);last=now;
@@ -100,6 +103,7 @@ export function showcase(cv,progress) {
     const peri=profile?.id==='peri';
     life?.update(clip.name,action.time/(peri&&cast?1.2:clip.duration));
     layer?.update(playing?dt*rate:0,clip.name,action.time);
+    fire?.update(playing?dt*rate:0);
     const tide=profile?.id==='kraken';
     const running=profile?.id==='kusarikku' && (cast||attack);
     let range=running?(cast?4.75:4.22):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
@@ -113,6 +117,14 @@ export function showcase(cv,progress) {
         range=T.MathUtils.lerp(range,wide,T.MathUtils.smoothstep(action.time,.29,.78));
       }
       y=k*(cast||clip.name==='walk'?1.03:.956);
+    }
+    if(profile?.finish.sky){
+      // Keep the zoom consistent across ranks. The tall display clips and
+      // Roc's long dive need more space for the flame and the tips of the fan.
+      const k=profile.finish.galleryScale[profile.star-1];
+      const display=clip.name==='display', roc=profile.id==='roc', huma=profile.id==='huma';
+      range=display?(roc?4.12:huma?3.92:5.26):cast?(roc?4.52:3.93):attack?4:roc?3.91:3.53;
+      y=(roc?.51:huma?.695:.585)*k+(huma?.105:0)+(display?.10:cast?.07:0);
     }
     if(profile?.id==='humbaba'){
       if(clip.name==='taunt'){range=3.9;y=.8}
@@ -164,6 +176,7 @@ export function showcase(cv,progress) {
   }
   requestAnimationFrame(loop);
   function clear(){
+    fire?.dispose();fire=null;
     life?.dispose();layer?.dispose();life=layer=profile=null;
     split?.dispose();split=null;
     if(mirror){dispose(mirror.scene);mirror=null;renderer.localClippingEnabled=false}
@@ -208,6 +221,11 @@ export function showcase(cv,progress) {
       const k=1.15*(ranked?.finish.galleryScale?.[star-1]??1)/Math.max(size.y,size.x*.75,size.z*.75);
       rig.position.set(-centre.x*k,-box.min.y*k,-centre.z*k);
       if(['kusarikku','manticore','lamassu'].includes(ranked?.id))rig.position.z=0;
+      if(ranked?.finish.sky){
+        // Centre on the feet. The young Simurgh's tail sweeps to one side.
+        rig.position.x=rig.position.z=0;
+        if(id==='huma')rig.position.y+=.105;
+      }
       rig.scale.setScalar(k);
     }
     const idle=CLIP_SWAP[id]?.idle||'idle';
@@ -227,7 +245,7 @@ export function showcase(cv,progress) {
     clear();profile=ranked;mirror=echo;
     if(!keepCamera){
       reset();
-      if(ranked && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && !ranked.finish.sky && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     if(!keepCamera && ranked?.id==='ghoul'){yaw=.06;tilt=.105}
     key.intensity=ranked?3.09:2.55;
@@ -257,7 +275,8 @@ export function showcase(cv,progress) {
     if(nasnas){
       renderer.localClippingEnabled=!!mirror;
       split=nasnasGallery(scene,turn,gl,mirror,quality.lite);
-    }else if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);
+    }else if(ranked?.finish.sky)fire=skyFire(model,id,star,quality.lite);
+    else if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);
     else if(ranked){
       life=id==='zahhak'?winter(model,star,quality.lite):rankPerformance(model,ranked,quality.lite);
       layer=combatLayer(turn,ranked,{lite:quality.lite});

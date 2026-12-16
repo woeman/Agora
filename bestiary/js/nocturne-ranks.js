@@ -1,4 +1,19 @@
 const finishes = {
+  roc: {
+    ranks:[['Roc',57,47],['The Elephant Hunter',55,48],['The Sun Eater',49,49]],
+    boardScale:[.56,.75,.955], galleryScale:[.57,.835,1.14],
+    sky:true, motif:'eclipse', colour:0xff8d2c, light:3.2
+  },
+  huma: {
+    ranks:[['Huma',55,47],['Shadow of Kings',52,48],['The Unlanded Queen',48,45]],
+    boardScale:[.755,.845,.925], galleryScale:[.772,.899,1.035],
+    sky:true, motif:'crown', colour:0xc46eff, light:3
+  },
+  simurgh: {
+    ranks:[['Simurgh',54,49],['The Healing Feather',53,47],['Mother of the Mountain',48,45]],
+    boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
+    sky:true, motif:'prism', colour:0x48ffe2, light:3.15
+  },
   ghoul: {
     ranks:[['The Lost Guide',50,45],['The Borrowed Face',50,45],['The Demon Star',50,45]],
     boardScale:[.49,.55,.61], galleryScale:[.86,.95,1.055],
@@ -68,7 +83,9 @@ for(const [id,finish] of Object.entries(finishes)){
   const scales=finish.boardScale || (id==='humbaba'?[.99,1.115,1.26]:[1,1.068,1.16]);
   forms.set(id,finish.ranks.map(([title,x,y],i)=>{
     const star=i+1, name=id+'-'+star, strip=id==='mushussu';
-    return {id,title,x,y,star,finish,scale:scales[i],strip,key:'ranks/nocturne/'+name,
+    // The three birds share their first sculpt with the base roster and podium.
+    const key=finish.sky && star===1 ? id : 'ranks/nocturne/'+name;
+    return {id,title,x,y,star,finish,scale:scales[i],strip,key,
       echoKey:id==='nasnas'?'ranks/nocturne/'+name+'-echo':undefined,
       galleryKey:id==='fafnir'?'ranks/nocturne/'+name+'-gallery':undefined,
       image:new URL('../ranks/nocturne/'+(strip?id:name)+'.webp',import.meta.url).href};
