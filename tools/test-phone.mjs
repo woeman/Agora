@@ -351,7 +351,29 @@ async function quickPlay(){
     await waitFor(()=>ready(2),'rapid rank change');
     check(take.selectedOptions[0].dataset.clip==='cast' && one('#play').textContent==='Play','lost paused stinger pose');
     check(win().performance.getEntriesByType('resource').some(e=>e.name.endsWith('ranks/girtablilu-2.glb')),'rank-specific GLB');
-    done('PASS Quick Play starter, two recruits, promoted rig in combat, Gallery rank changes');
+    // Exercise the full-detail dragon in the real Gallery on mobile.
+    frame.width=390;frame.height=844;
+    await visit('/bestiary/gallery.html?star=3#fafnir');
+    await waitFor(()=>ready(3),'Fafnir gallery');
+    check(one('#gMeta').textContent.includes('The Hollow King'),'Fafnir rank');
+    const files=win().performance.getEntriesByType('resource').map(e=>e.name);
+    check(files.some(n=>n.endsWith('/fafnir-3-gallery.glb')) && !files.some(n=>n.endsWith('/fafnir-3.glb')),'wrong gallery model');
+    const flame=one('#take [data-clip=cast]');
+    check(flame?.textContent==='Hoard Fire','missing Hoard Fire');
+    const errors=[],original=win().console.error;
+    win().console.error=(...args)=>{errors.push(args.join(' '));original(...args)};
+    one('#take').value=flame.value;
+    one('#take').dispatchEvent(new (win().Event)('change'));
+    one('#play').click();
+    const gl=one('#gGl').getContext('webgl2');
+    for(const value of [180,465,775]){
+      one('#scrub').value=value;
+      one('#scrub').dispatchEvent(new (win().Event)('input'));
+      await new Promise(resolve=>win().requestAnimationFrame(()=>win().requestAnimationFrame(resolve)));
+      check(gl && !gl.isContextLost() && gl.getError()===gl.NO_ERROR,'Hoard Fire WebGL error');
+    }
+    check(!errors.length,errors.join(' '));
+    done('PASS Quick Play starter, two recruits, promoted rig in combat, Gallery rank changes and Fafnir Hoard Fire');
   }catch(e){done('FAIL '+e.message+' '+e.stack)}
 }
 const types={'.glb':'model/gltf-binary','.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};

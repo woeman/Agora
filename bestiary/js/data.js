@@ -565,7 +565,7 @@ const NEW_DRAGONS = [
     quest: {txt: 'Field 3 Wildwood creatures at ★★', stars: {realm: 'wild', n: 3}}},
   {id: 'fafnir', name: 'Fafnir', cost: 8, realm: 'norse', kinds: ['beast'], role: 'devourer', range: 1, vellum: 'norse',
     myth: 'A dwarf who killed his father for a cursed hoard of gold and turned into a dragon to guard it, until Sigurd struck him from a pit.',
-    ab: {name: 'Hoard Fire', type: 'breath', p: 260, r: 2, heal: .25, txt: 'Rears up and breathes fire all round: {p} damage to every rival within 2 squares, and it heals 25% of the damage done.'},
+    ab: {name: 'Hoard Fire', type: 'breath', p: 260, r: 2, heal: .25, stun: 1, dur: 2.6, txt: 'Three fiery stomps deal {p} total damage within 2 squares and heal Fafnir for 25% of the damage dealt. Each adjacent rival is stunned for 1 second and pushed back 1 square if there is room, once per cast.'},
     look: ['#5a4a3a', '#e8c060'], meshy: 'a heavy wingless dragon lying on a heap of gold coins and rings, scarred dark scales, venom dripping from its jaws, Norse carving style',
     quest: {txt: 'End a round holding 50 gold', gold: 50}},
   {id: 'aido', name: 'Aido-Hwedo', cost: 7, realm: 'west', kinds: ['serpent'], role: 'mystic', range: 3, vellum: 'ewe',

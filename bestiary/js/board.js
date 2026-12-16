@@ -9,7 +9,8 @@ import {combatLayer} from './combat-layer.js';
 // =====================================================================
 import * as THREE from 'three';
 import {nocturneEffects} from './nocturne-effects.js';
-import {playNocturne} from './nocturne-combat.js';
+import {hoardFire} from './hoard-fire.js';
+import {playNocturne,fafnirStrike} from './nocturne-combat.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {createRankPodium} from './rank-podium.js';
@@ -46,6 +47,7 @@ import {nightForm} from './nocturne-ranks.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
+const figureSize=(id,star)=>.92+byId[id].cost*.052+(star-1)*.12;
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
@@ -212,7 +214,7 @@ function playClip(f, n) {
 }
 // while a rigged creature travels between cells it crawls (the Kraken's tentacles roll it along), and settles back to idle when it stops
 function walkClip(f) {
-  if (!f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
+  if (f.pushed || !f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
   const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
   const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
@@ -547,7 +549,7 @@ export class Board {
     return this.gly = {top: topMat, A: sideMat(0x2d5ea8), B: sideMat(0xa8322a)};
   }
   figure(u) {
-    const d = byId[u.cid], g = new THREE.Group(), size = .92 + d.cost * .052 + (u.star - 1) * .12;
+    const d = byId[u.cid], g = new THREE.Group(), size = figureSize(u.cid,u.star);
     // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .41, .075, 10), new THREE.MeshStandardMaterial({color: 0x7a6a55, roughness: .95, flatShading: true})); disc.position.y = .04; g.add(disc);
     const gl = this.glyphs(), paint = new THREE.Mesh(new THREE.CylinderGeometry(.392, .405, .032, 10, 1, true), gl[u.side === 'A' ? 'A' : 'B']); paint.position.y = .035; g.add(paint);
@@ -609,22 +611,34 @@ export class Board {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl, form);
-        if(form)finishRank(sc,form);
-        if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
-        const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-        const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75); sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
-        if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
-        const wrap = new THREE.Group(); wrap.add(sc); if(!form || !['pazuzu','peri','kusarikku','manticore','lamassu'].includes(id))deepEyes(id, wrap); flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        if(form?.id==='fafnir'){
+          // The tail changes the bounds with rank. Anchor the feet instead,
+          // compensating for the cost and star scale on the figure's body.
+          const k=form.scale/figureSize(id,form.star);
+          sc.position.set(0,.955*k,0);
+          sc.scale.setScalar(k);
+        }else{
+          if(form)finishRank(sc,form);
+          if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
+          const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+          const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75);
+          sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+          if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
+        }
+        const wrap = new THREE.Group(); wrap.add(sc);
+        if(!form || !['pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
+        flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok';
+        m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
-          if (this.figs.get(w.key) === w) this.model(id, w, true);
+          if (w.podium || this.figs.get(w.key) === w) this.model(id, w, true);
         }
         m.wait = [];
       });
     }
     if (m.state === 'none' && key !== id) return this.model(id, f, true);
-    if (f.podium) { if (m.state === 'loading') m.wait.push(f); return; }
+    if (f.podium) { if (m.state === 'loading') m.wait.push(f); else if(m.state==='ok') f.podium(m); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
   }
   swap(f) {
@@ -635,20 +649,24 @@ export class Board {
     const classic=rankForm(f.cid,f.star);
     const form=f.night?nightForm(f.cid,f.star):classic?.finish && classic;
     const custom=form && form.key===f.modelKey;
+    f.hollow=custom && form.id==='fafnir';
     f.bullStrike=null;f.ossuaryStrike=null;
     if(custom && form.id==='kusarikku')f.bullScale=f.size*m.scene.children[0].scale.x;
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = !(custom && f.cid==='peri' && o.material?.transparent); o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
-      if(custom){
+      if(f.hollow){
+        if(!this.still)f.combat=hoardFire(s.children[0],form,graphics().lite,true);
+      }else if(custom){
         const lite=graphics().lite;
         f.combat=combatLayer(f.g,form,{board:true,lite,offset:f.bob,actor:f,landing:cellPos});
         if(!this.still)f.performance=rankPerformance(s,form,lite);
       }
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
-    if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f); looks(f, s);
+    if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f);
+    if(!f.hollow)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
@@ -689,6 +707,12 @@ export class Board {
   }
   events(list) {
     if(!list.length)return;
+    // The simulation owns the landing square. Slide a displaced champion
+    // there quickly, without turning it around to walk away from the stomp.
+    if(!this.still)for(const event of list)if(event.t==='push'){
+      const victim=this.byUid(event.u);
+      if(victim)victim.pushed=.22;
+    }
     if(this.arena?.nocturne){
       if(!this.still&&!this.battleLight)this.battleLight=nocturneEffects(this.S,graphics().lite);
       return playNocturne(this,list,atkClip,playClip);
@@ -705,7 +729,7 @@ export class Board {
         e.volley=[];
         for(let j=i+1;j<list.length;j++){
           const x=list[j];
-          if(['cast','atk','grab','sky','zap','end'].includes(x.t))break;
+          if(['cast','stomp','atk','grab','sky','zap','end'].includes(x.t))break;
           const v=this.byUid(x.u);
           if(!v)continue;
           if((x.t==='dmg'&&x.how==='ab')||x.t==='block'){
@@ -716,7 +740,7 @@ export class Board {
         e.tg=tg;
         return;
       }
-      for (let j = i + 1; j < list.length && list[j].t !== 'cast'; j++) { const x = list[j], v = this.byUid(x.u);
+      for (let j = i + 1; j < list.length && list[j].t !== 'cast' && list[j].t !== 'stomp'; j++) { const x = list[j], v = this.byUid(x.u);
         if (x.t === 'dmg' && x.how === 'ab' && v && !tg.includes(v)) tg.push(v); if(x.t==='cloud' && v){
           main=main||v;
           // West Wind already marks the poisoned area on the ground.
@@ -728,6 +752,10 @@ export class Board {
     for (const e of list) {
       const f = this.byUid(e.u), a = this.byUid(e.a), b = this.byUid(e.b);
       if (replaced.has(e)) continue;
+      if (e.t==='stomp') {
+        hold.clear();
+        continue;
+      }
       if (timed.has(e) && f) {
         const snapshot = {...e, illustrated: true};
         this.schedule(() => { if (this.figs.get(f.key) === f) this.events([snapshot]); }, timed.get(e) * 1000);
@@ -745,8 +773,8 @@ export class Board {
           }
           continue;
         }
-        if (a.cid==='lamassu' && a.combat && !this.still && !e.ranged) {
-          const at=lamassuStrike(a,b,swing,playClip);
+        if ((a.cid==='lamassu'||a.hollow) && a.combat && !this.still && !e.ranged) {
+          const at=a.hollow?fafnirStrike(a,swing,playClip):lamassuStrike(a,b,swing,playClip);
           a.lastAct=this.clock.elapsedTime;
           if(alignImpact(list,e,at,timed)){
             this.schedule(()=>{
@@ -818,6 +846,10 @@ export class Board {
         else if (f.gateTips) {
           cueGate(this, f, this.byUid(f.unit?.target?.uid), 'cast', playClip);
         }
+        else if (f.hollow) {
+          f.faceT=.4;
+          playClip(f,'cast');
+        }
         else if (f.combat && f.cid==='lamassu') {
           playClip(f,'cast');
           // The central gate already covers its caster. Delay only its adjacent shields.
@@ -879,7 +911,7 @@ export class Board {
       else if (e.t === 'shield' && f) this.ringFx(f, '#d7c27a');
       else if (e.t === 'cloud' && f) this.ringFx(f, '#7fd18a', 1.6);
       else if (e.t === 'spawn') this.pendingSpawn = true;
-      else if (e.t === 'breath' && a && (this.still || !legendary(a))) { // rears back, then fire rolls out all round to every rival it reaches
+      else if (e.t === 'breath' && a && !a.hollow && (this.still || !legendary(a))) { // rears back, then fire rolls out all round to every rival it reaches
         const rig = !this.still && a.acts?.breath, d0 = rig ? .38 : 0; // a rigged Fafnir plays its own rear-and-thrust clip; the fire comes as the neck drives forward
         if (rig) playClip(a, 'breath'); else a.rear = a.rearT = .8;
         const hit = (e.all || [e.b]).map(u => this.byUid(u)).filter(Boolean), lite = hit.length > 3; hit.forEach((v, i) => this.fireFx(a, v, lite ? 12 : 22, d0 + i * .04));
@@ -990,7 +1022,12 @@ export class Board {
       if (u && this.battle) { f.to = cellPos(u.c, u.r); }
       // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
       // the others still ease in. Its pace speeds up only if it falls behind, and the stride rate follows the pace so the feet don't skate.
-      if (f.hold > 0) f.hold -= dt;
+      if (f.pushed>0 && !f.dead) {
+        const portion=Math.min(1,dt/f.pushed);
+        f.g.position.lerp(f.to,portion*(2-portion));
+        f.pushed=Math.max(0,f.pushed-dt);
+      }
+      else if (f.hold > 0) f.hold -= dt;
       else if (f.acts?.walk && this.battle && !f.pulled && !f.dead) { const d = f.to.clone().sub(f.g.position).setY(0), L = d.length(), v = Math.max(2.4, L * 3);
         f.pace = L > .02 ? v : 0; if (L > .02) f.g.position.addScaledVector(d, Math.min(1, v * dt / L)); else f.g.position.copy(f.to); }
       else f.g.position.lerp(f.to, Math.min(1, dt * (f.pulled ? 4 : 9))); if (f.pulled > 0) f.pulled -= dt; // a grabbed creature waits for the arm, then is hauled in
@@ -999,7 +1036,7 @@ export class Board {
       const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1;
       // in a fight every champion turns to face the one it is fighting (Will, Dec 13), easing round rather than snapping
       if (u && this.battle && !f.dead) { const tf = f.bullStrike?.target || f.ossuaryStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
-        const mv = f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
+        const mv = !f.pushed && f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
         const want = mv ? Math.atan2(f.to.x - f.g.position.x, f.to.z - f.g.position.z) : tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
         let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
@@ -1017,6 +1054,7 @@ export class Board {
         if (p >= .47 && p < .62) f.body.rotation.y = Math.sin(p * 90) * .06;
         if (p >= .47 && !f.bitHit) { f.bitHit = true; this.shake = Math.max(this.shake || 0, .14); const tf = f.unit?.target && this.figs.get('b' + f.unit.target.uid); if (tf) this.ringFx(tf, '#ff7a3a', .8); }
       } else f.body.rotation.y = 0;
+      if(f.hollow && f.acts?.cast?.isRunning())f.knock=0;
       if (f.knock > 0) { // a blow pushes it back a little, then it settles where it stood
         f.knock -= dt; const p = 1 - Math.max(0, f.knock) / f.knockT, k = p < .25 ? sm(p / .25) : 1 - sm((p - .25) / .75);
         if (f.recoil && this.arena?.nocturne) {
@@ -1084,7 +1122,7 @@ export class Board {
         f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
-      if (!this.still && f.acts && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
+      if (!this.still && f.acts && !f.hollow && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
       if (f.rankAura) {
         if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
         else {

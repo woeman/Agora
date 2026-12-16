@@ -624,6 +624,40 @@
         "tools/test-agora-cache.mjs",
         "tools/test.js"
       ]
+    },
+    {
+      "branch": "chatgpt/fafnir-hollow-king-2026-12-16",
+      "requestedBy": "Will",
+      "pullRequest": 178,
+      "reason": "Will approved Fafnir IV for the game. Integrate the three Hollow King ranks, portraits and full gallery models. Synchronise Hoard Fire with the three landings, add one push and stun per adjacent rival and test both boards, simulation and gallery playback.",
+      "files": [
+        "bestiary/js/bestiary-batch-four.js",
+        "bestiary/js/board.js",
+        "bestiary/js/data.js",
+        "bestiary/js/gallery.js",
+        "bestiary/js/hoard-fire.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/sim.js",
+        "bestiary/ranks/nocturne/fafnir-1-gallery.glb",
+        "bestiary/ranks/nocturne/fafnir-1.glb",
+        "bestiary/ranks/nocturne/fafnir-1.webp",
+        "bestiary/ranks/nocturne/fafnir-2-gallery.glb",
+        "bestiary/ranks/nocturne/fafnir-2.glb",
+        "bestiary/ranks/nocturne/fafnir-2.webp",
+        "bestiary/ranks/nocturne/fafnir-3-gallery.glb",
+        "bestiary/ranks/nocturne/fafnir-3.glb",
+        "bestiary/ranks/nocturne/fafnir-3.webp",
+        "dropins/slots.json",
+        "tools/test-bestiary.mjs",
+        "tools/test-fafnir.mjs",
+        "tools/test-hoard-fire.mjs",
+        "tools/test-nocturne-combat.mjs",
+        "tools/test-phone.mjs"
+      ]
     }
   ]
 }
