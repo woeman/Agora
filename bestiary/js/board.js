@@ -900,7 +900,7 @@ export class Board {
         else if (f.combat && f.cid!=='peri') {
           f.combat.aim(e.main);
           playClip(f,'cast');
-          lag=f.cid==='kraken'?.33:.60;
+          lag=f.combat.timing?.impact ?? (f.cid==='kraken'?.33:.60);
         }
         else if (legendary(f)) {
           playClip(f,f.cid==='fafnir'?'breath':'cast');

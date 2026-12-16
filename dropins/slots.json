@@ -749,6 +749,22 @@
         "tools/test-algol.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/humbaba-shared-ranks-2026-12-16",
+      "requestedBy": "Will",
+      "pullRequest": 181,
+      "reason": "Will approved sharing all three Humbaba ranks with the 3D Bestiary and Classic. Use the published Nocturne models and portraits, frame all seven masks, and restore the Seven Auras eruption from the original Humbaba draft on both boards and in the Gallery.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/combat-layer.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "dropins/slots.json",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
