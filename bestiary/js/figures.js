@@ -33,6 +33,7 @@ function kit(g) {
   const wing = (x, y, z, span, m, p, up = .5, bat = false) => {
     for (const s of [-1, 1]) {
       const w = grp(s * x, y, z, p); w.rotation.z = s * -up;
+      w.userData.wingSide = s;
       add(new THREE.BoxGeometry(span, .02, .26), m, s * span / 2, 0, -.04, 0, 0, 0, w);
       if (bat) for (let i = 0; i < 3; i++) limb(.012, .012, .3, m, s * (span * (.35 + i * .25)), 0, -.08, Math.PI / 2, 0, w);
       else for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(span * .28, .018, .14), m, s * (span * (.55 + i * .12)), -.01, -.2 - i * .02, 0, s * .2 * i, 0, w);

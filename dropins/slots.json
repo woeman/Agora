@@ -774,6 +774,7 @@
       "files": [
         "bestiary/js/bestiary-batch-four.js",
         "bestiary/js/board.js",
+        "bestiary/js/figures.js",
         "bestiary/js/nocturne-combat.js",
         "bestiary/js/nocturne-finish.js",
         "bestiary/js/nocturne-ranks.js",

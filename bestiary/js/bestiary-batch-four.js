@@ -854,7 +854,7 @@ export function legendShot(B,f,v,move,list,e,timed){
  spark(B,v,at,col);
 }
 export function legendCast(B,f,list,e,timed){
- const c=f.cid,pair=heraldry[c],events=hitWindow(list,e),at=.6;
+ const c=f.cid,pair=heraldry[c],events=hitWindow(list,e),at=c==='roc'&&f.air?.strike?.special?.91:.6;
  if(c==='huma'||c==='simurgh'){
   finalCast(B,f,list,e,timed);coronet(B,f,pair,at);return;
  }
@@ -892,7 +892,7 @@ export function legendCast(B,f,list,e,timed){
    if(!events.some(q=>q.t==='dmg'&&q.u!==ev.u&&q.how==='ab'))serpent(B,f,target,1,impact+.14);
   }
   if(c==='roc'||c==='garuda'){
-   if(c==='roc')stepTo(f,target,4,at);
+   if(c==='roc'&&!f.air)stepTo(f,target,4,at);
    shock(B,target,pair,impact);
   }
   if(c==='anzu'){

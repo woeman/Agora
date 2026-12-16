@@ -1,3 +1,4 @@
+import {airPoint,airStrike,winged,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
 import {cueOssuary} from './ossuary.js';
@@ -21,7 +22,7 @@ export const spells={
   garuda:     [0xff9761,'blink','blessing',.60],
   ghoul:      [0xffb153,'blink',null,14/30],
   girtablilu: [0xffaf44,null,'gate',.60],
-  huma:       [0xffad52,null,'blessing',.60],
+  huma:       [0xc084ff,null,'blessing',.60],
   humbaba:    [0xb4de91,null,'seven',.50],
   ifrit:      [0xff682e,'fire','fissure',.54],
   jormungandr:[0x83d9cf,'tide','abyss',.60],
@@ -35,7 +36,7 @@ export const spells={
   nasnas:     [0xcbadfa,null,'abyss',.60],
   pazuzu:     [0xbb956e,'wind','tempest',.60],
   peri:       [0xbac9df,'blink',null,wingImpact],
-  roc:        [0xf3ac6b,'quill','blessing',.60],
+  roc:        [0xff9135,null,null,.91],
   simurgh:    [0x87e6cf,'quill','blessing',.60],
   tiamat:     [0x71caff,'tide','tidepool',.60],
   whitediv:   [0xced5fa,null,'abyss',.53],
@@ -50,7 +51,7 @@ const sea=0x8eddfb, amber=0xffb660, mint=0x94e2be, ivory=0xffe6a3;
 const outcome=e=>e.t==='dmg'||e.t==='block';
 const start=e=>['atk','cast','stomp','grab','sky','zap','end'].includes(e.t);
 const impact=(d,t)=>d&&d.g.visible&&!d.dead&&t.figs.get(d.key)===d;
-const body=f=>f.g.position.clone().setY(.52*f.size);
+const body=f=>airPoint(f,undefined,.52);
 const colour=f=>spells[f?.cid]?.[0]||amber;
 function direction(source,target){
   return source?target.g.position.clone().sub(source.g.position).setY(0).normalize():new Vector3();
@@ -139,6 +140,15 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(!cast && v && B.battle && winged(a)){
+      play(a,clip);
+      const hit=!missed && tail.some(x=>x.u===e.b && outcome(x));
+      lag=airStrike(B,a,v,clip,e.ranged,hit);
+      return {a,v,lag,cast,ranged:e.ranged};
+    }
+    if(!cast && !e.ranged && B.battle && winged(v))meetGround(v);
+    if(cast && v && a.cid==='roc' && B.battle)
+      lag=airStrike(B,a,v,clip,false,true,true);
     if(cast && a.nasLink?.source===a && a.nasLink.age===0){
       play(a,clip);
       return {a,v,lag:0,cast};
@@ -170,7 +180,11 @@ export function playNocturne(B,list,choose,play){
       return {a,v,lag,cast,ranged:e.ranged};
     }
     if(runningBull(a))lag=cueBull(a,v,clip,play);
-    else if(a.gateTips&&a.acts?.[clip])lag=cueGate(B,a,v,clip,play,!missed);
+    else if(a.gateTips&&a.acts?.[clip]){
+      const victim=v||B.byUid(a.unit?.target?.uid);
+      lag=cueGate(B,a,victim,clip,play,!missed);
+      if(victim && victim.g.position.distanceTo(a.g.position)<=1.94)meetGround(victim,lag);
+    }
     else{
       play(a,clip);
       if(a.jewel)a.jewel.up=.67;
