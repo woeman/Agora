@@ -114,6 +114,10 @@ export function showcase(cv,progress) {
       }
       y=k*(cast||clip.name==='walk'?1.03:.956);
     }
+    if(profile?.id==='humbaba'){
+      if(clip.name==='taunt'){range=3.9;y=.8}
+      if(cast){range=4.53;y=.97}
+    }
     if(profile?.id==='ghoul'){
       const wide=['walk','salute','taunt'].includes(clip.name);
       range=attack||cast||wide?3.69:clip.name==='unmask'?3.46:3.28;
@@ -257,6 +261,11 @@ export function showcase(cv,progress) {
     else if(ranked){
       life=id==='zahhak'?winter(model,star,quality.lite):rankPerformance(model,ranked,quality.lite);
       layer=combatLayer(turn,ranked,{lite:quality.lite});
+      // Hold the last keyframe while the cedar shoots and stone settle.
+      if(layer?.timing){
+        const cast=clips.find(c=>c.name==='cast');
+        if(cast)cast.duration=Math.max(cast.duration,layer.timing.life);
+      }
     }
     turn.add(model);mixer=new T.AnimationMixer(model);
     choose(0);resize();

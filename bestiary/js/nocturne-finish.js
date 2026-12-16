@@ -103,6 +103,122 @@ function facets(draw){
   return geo;
 }
 
+// Seven Auras. The original ranked leap lands on frame 22 at 30 fps.
+// Recompute every transform from clip time so the Gallery can scrub backwards.
+export const cedarTiming={impact:22/30,life:1.64};
+export function cedarStomp(form,lite=false){
+  const {star}=form,{impact,life}=cedarTiming,root=new T.Group(),actions=[];
+  root.name='Seven Auras';
+  const strength=[0,.68,.83,1][star],light=0x9eb5a4;
+  root.scale.setScalar(strength);
+  const count=n=>Math.ceil(n*strength*(lite?.58:1));
+  const glow={transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false};
+  function batch(name,geometry,n,palette,paint,settings=glow){
+    const material=settings.flatShading?new T.MeshStandardMaterial(settings):new T.MeshBasicMaterial(settings);
+    const mesh=new T.InstancedMesh(geometry,material,n), stamp=new T.Object3D();
+    mesh.name=name;
+    mesh.frustumCulled=false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    for(let i=0;i<n;i++)mesh.setColorAt(i,new T.Color(palette[i%palette.length]));
+    root.add(mesh);
+    actions.push((t,u)=>{
+      for(let i=0;i<n;i++){
+        paint(stamp,i,t,u,tau*i/n,seed(i),n);
+        stamp.updateMatrix();
+        mesh.setMatrixAt(i,stamp.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+    });
+    return material;
+  }
+  // Local +Y is the long axis. A positive bend splays a spike outwards.
+  function radial(o,a,r,y,bend,w,h,z=w,roll=0){
+    o.position.set(r*cos(a),y,r*sin(a));
+    o.rotation.set(roll,-a,-bend,'YXZ');
+    o.scale.set(Math.max(.00001,w),Math.max(.00001,h),Math.max(.00001,z));
+  }
+  const chip=()=>new T.OctahedronGeometry(1);
+  const ring=new T.RingGeometry(.974,1,lite?42:88);
+  ring.rotateX(-PI/2);
+  batch('Pressure waves',ring,star+1,[light,0xffefcc],(o,i,t,u)=>{
+    const a=i===0?1-sat(t/impact):sat((u-.058*(i-1))/.55);
+    const r=i===0?.77*a:.19+1.28*(1-(1-a)**2);
+    const w=r*Number(a>0 && a<1);
+    o.position.set(0,.048+.014*i,0);o.rotation.y=a;o.scale.set(w,1,w);
+  },{...glow,opacity:.36,side:T.DoubleSide});
+  // Fragments use individual ballistic arcs with a narrow launch window.
+  batch('Sparks',chip(),count(56),[light,light,0xffe5a2],
+    (o,i,t,u,a,v)=>{
+      const p=sat((u-.145*seed(i+72))/(.36+v*.46));
+      const h=1.24*(.18+.82*seed(i+13)), size=(.008+v*.019)*sin(PI*p)**.43;
+      radial(o,a+.12*v,.19+(.47+seed(i+8)*1.03)*p,.083+4*h*p*(1-p),
+        Math.atan2(1,4*h*(1-2*p)),size,size*(1.55+Math.abs(p-.5)*6));
+    });
+  const n=6+2*star;
+  // Forking veins of light at fixed angles, growing out towards the stone.
+  const fissures=batch('Fractures',new T.BoxGeometry(),n*6,[light,0xffdf77,light],(o,i,t,u)=>{
+    const j=i%6,k=Math.floor(i/6),a=tau*k/n;
+    const q=sat((u-.02*j)/.48),v=smooth(q*10)*smooth((1-q)*1.9);
+    const side=(k%2?1:-1)*(j%2?1:-1);
+    const r=.18+.163*j;
+    o.position.set(cos(a)*r,.053,sin(a)*r);
+    o.rotation.set(0,-a+side*.27,0);
+    o.scale.set(.23*v,.007,.035*v*(1-.103*j));
+  });
+  fissures.opacity=.85;
+  // Broken ridges with a slanted fracture face. Each instance still
+  // follows its own trajectory and casts no additional shadow.
+  const crag=new T.CylinderGeometry(.48,1,2,7,2);
+  const pos=crag.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const r=1+.17*cos(17*x+4*z+5*y);
+    pos.setXYZ(i,x*r+.22*y,y+.43*x+.28*z+.11*sin(12*z),r*z);
+  }
+  crag.computeVertexNormals();
+  const stone={flatShading:true,roughness:.91,metalness:.055};
+  batch('Rising basalt',crag,n,
+    [0x443f38,0x594b3f,0x244541],(o,i,t,u,a,v)=>{
+      const q=sat((u-.08*v)/.7);
+      const k=smooth(q*5)*smooth((1-q)*2.3),h=(.14+.33*v)*k;
+      radial(o,a,.57+.24*seed(i+8)+.17*k,h*.72,.29+.42*v,.166*k,h,.126*k,i*.084);
+    },stone);
+  batch('Split rock',new T.DodecahedronGeometry(1),count(32),[0x916344,0x443843,0xb28553,0x554335],
+    (o,i,t,u,a,v)=>{
+      const q=sat((u-.107*v)/(.41+.35*seed(i+5))), size=(.037+.072*v)*sin(PI*q)**.46;
+      radial(o,a,.32+q*(.4+.94*seed(i+32)),.066+4*(.28+.94*v)*(.69+.31*Math.abs(cos(a)))*q*(1-q),i+8*q,size,size*1.29,size*.85,5*q);
+    },stone);
+  // Each shoot follows a bent stem with paired, opening leaves.
+  const stem=(k,p,t)=>.64+.26*seed(k+4)+.154*sin(3*p+t*3+k);
+  const spikes=4+star*2;
+  batch('Cedar shoots',new T.CylinderGeometry(.55,1,1,5),spikes*6,[0x392c1b,0x544232],(o,i,t,u)=>{
+    const k=Math.floor(i/6),j=i%6;
+    const p=j/6,q=sat((u-.095*seed(k)-.05)/.74),v=smooth(4*q)*smooth((1-q)*2.8);
+    const y=(.51+.78*seed(k))*v/6,dr=stem(k,p+1/6,t)-stem(k,p,t);
+    radial(o,(k+.35)*tau/spikes,stem(k,p,t)+dr*.5,(j+.5)*y,Math.atan2(dr,y),.032*v,Math.hypot(dr,y)*v*1.1);
+  },{});
+  const sprig=facets(tri=>{
+    for(const side of [-1,1])for(let j=0;j<7;j++){
+      const h=-.95+.226*j,x=side*(.94-.095*j);
+      tri(0xf6dfae,[0,h],[x,h+.51,.11],[.05*side,h+.29,.22]);
+      tri(0x98bc97,[x,h+.51,.11],[0,h+.47],[.05*side,h+.29,.22]);
+    }
+    tri(0xfde8ae,[-.11,-1],[.11,-1],[0,1.28]);
+  });
+  batch('New growth',sprig,spikes*8,[0x567660,0x9a9455,0x415443,0xb7914e],(o,i,t,u)=>{
+    const k=Math.floor(i/8),j=i%8,p=.37+j*.078,a=(k+.35)*tau/spikes;
+    const q=sat((u-.095*seed(k)-.05)/.74),v=smooth(4*q)*smooth((1-q)*2.8);
+    const s=smooth((q-p*.19)*4)*v,tilt=(j%2?1:-1)*s;
+    radial(o,a,stem(k,p,t)+tilt*.094,(.51+.78*seed(k))*p*v+.055*s,tilt,.105*s,.237*s,.086*s,.49*sin(i+t*5));
+  },{side:T.DoubleSide,vertexColors:true});
+  function update(seconds){
+    const t=Math.max(0,Math.min(life,seconds));
+    for(const fn of actions)fn(t,t-impact);
+  }
+  update(0);
+  return {root,life,impact,update};
+}
+
 function cedarMask(tri){
   const jade=0x92c4ad, blue=0x5596cd, sea=0x1d4d69, bone=0xe4e6cc;
   tri(sea,[0,.45,.25],[-.94,.58],[0,1.08]);

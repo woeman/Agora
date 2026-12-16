@@ -193,7 +193,7 @@ export function playNocturne(B,list,choose,play){
     // retaining the target and the original contact time for the combat log.
     if(a.combat){
       a.combat.aim(v);
-      return {a,v,lag,cast};
+      return {a,v,lag:a.combat.timing?.impact ?? lag,cast};
     }
     fx.add('field','charge',body(a),lag+.046,col,.94,a);
     const self=['gate','seven','blessing'].includes(field)||['apep','bahamut','whitediv','nasnas'].includes(a.cid);

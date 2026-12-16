@@ -76,7 +76,7 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  const expected={fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
+  const expected={humbaba:'Seven Auras',fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
   const figure=board.byUid(f.uid);
   let peak=0,seen=false;
   for(let k=0;k<40;k++){
@@ -85,6 +85,8 @@ for(const cid of ids){
       const spell=figure.g.getObjectByName(expected);
       if(cid==='fafnir' && spell?.visible)seen=true;
       if(spell)for(const mesh of spell.children){
+        if(cid==='humbaba' && mesh.name==='Rising basalt' &&
+          new T.Matrix4().fromArray(mesh.instanceMatrix.array).getMaxScaleOnAxis()>.05)seen=true;
         if(cid==='peri' && mesh.name==='Moonlight' && mesh.material.opacity>.5)seen=true;
         const {position,color}=mesh.geometry.attributes;
         assert(position.array.every(Number.isFinite),cid+' cast vertices');
@@ -175,13 +177,34 @@ for(const cid of ids){
   board.sync([]);
 }
 console.log('PASS 84 ranked rigs, 14 distinct lineages, isolated materials and finite promotion geometry');
-const appearance=lineup('humbaba');
-board.sync(appearance);
-board.arena.nocturne=false;board.sync(appearance);await loaded();
-for(const f of board.figs.values())assert.equal(f.modelKey,'humbaba');
-board.arena.nocturne=true;board.sync(appearance);
-for(const f of board.figs.values())assert.equal(f.modelKey,nightForm('humbaba',f.star).key);
-board.sync([]);
+// A court-only lineage still switches back to its ordinary model in Classic.
+// Humbaba must retain the same three ranks across both courts and the Gallery.
+for(const cid of ['mushussu','humbaba']){
+  const appearance=lineup(cid);
+  board.sync(appearance);await loaded();
+  for(const night of [false,true]){
+    board.arena.nocturne=night;board.sync(appearance);await loaded();
+    for(const f of board.figs.values()){
+      const form=nightForm(cid,f.star);
+      assert.equal(f.modelKey,night||cid==='humbaba'?form.key:cid);
+      if(cid!=='humbaba')continue;
+      assert.equal(rankForm(cid,f.star),form);
+      f.performance.update('taunt',.46);
+      assert.equal(f.g.getObjectByName('Seven terrors').count,7);
+      f.combat.update(0,'cast',.71);
+      const basalt=f.g.getObjectByName('Rising basalt'),shoots=f.g.getObjectByName('Cedar shoots');
+      const size=m=>new T.Matrix4().fromArray(m.instanceMatrix.array).getMaxScaleOnAxis();
+      assert(size(basalt)<.001);
+      f.combat.update(0,'cast',1.01);
+      assert(size(basalt)>.05 && size(shoots)>.035);
+      f.combat.update(0,'cast',.32);
+      assert(size(basalt)<.001 && size(shoots)<.001);
+      f.combat.update(0,'idle',0);
+      assert(!f.g.getObjectByName('Seven Auras'));
+    }
+  }
+  board.sync([]);
+}
 const failed=nightForm('pazuzu',3).key;
 const before=board.models[failed];
 board.models[failed]={state:'none'};
@@ -192,7 +215,7 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['kraken','pazuzu','peri','lamassu','fafnir']){
+for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir']){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);
