@@ -683,6 +683,7 @@
         "bestiary/ranks/nocturne/zahhak-cast.wav",
         "dropins/slots.json",
         "tools/test-nocturne-combat.mjs",
+        "tools/test-phone.mjs",
         "tools/test-zahhak.mjs"
       ]
     }

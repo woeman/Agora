@@ -373,7 +373,31 @@ async function quickPlay(){
       check(gl && !gl.isContextLost() && gl.getError()===gl.NO_ERROR,'Hoard Fire WebGL error');
     }
     check(!errors.length,errors.join(' '));
-    done('PASS Quick Play starter, two recruits, promoted rig in combat, Gallery rank changes and Fafnir Hoard Fire');
+    await visit('/bestiary/gallery.html?star=3#zahhak');
+    const titles=['The Usurper','The Serpent King','The Prisoner of Damavand'];
+    const logError=win().console.error;
+    win().console.error=(...args)=>{errors.push(args.join(' '));logError(...args)};
+    for(const rank of [3,1,2]){
+      if(rank!==3)one('#stars button[value="'+rank+'"]').click();
+      await waitFor(()=>ready(rank),'Zahhak rank '+rank);
+      check(one('#gMeta').textContent.includes(titles[rank-1]),'wrong Zahhak caption');
+      const file='/ranks/nocturne/zahhak-'+rank+'.glb';
+      check(win().performance.getEntriesByType('resource').some(e=>e.name.endsWith(file)),'missing '+file);
+      const select=one('#take'),cast=one('#take [data-clip=cast]');
+      check(select.options.length===13 && cast?.textContent==='Curse of Damavand','missing Damavand clips');
+      select.value=cast.value;
+      select.dispatchEvent(new (win().Event)('change'));
+      const context=one('#gGl').getContext('webgl2');
+      // Scrub both releases, including the animated skin and instanced venom.
+      for(const value of [395,528]){
+        one('#scrub').value=value;
+        one('#scrub').dispatchEvent(new (win().Event)('input'));
+        await new Promise(resolve=>win().requestAnimationFrame(()=>win().requestAnimationFrame(resolve)));
+        check(context && !context.isContextLost() && context.getError()===context.NO_ERROR,'Damavand WebGL error');
+      }
+      check(!errors.length,errors.join(' '));
+    }
+    done('PASS Quick Play starter, promoted rig, Gallery rank changes, Fafnir Hoard Fire and three Zahhak casts');
   }catch(e){done('FAIL '+e.message+' '+e.stack)}
 }
 const types={'.glb':'model/gltf-binary','.js':'text/javascript','.css':'text/css','.html':'text/html','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg'};
