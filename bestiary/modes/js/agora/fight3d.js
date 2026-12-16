@@ -9,7 +9,8 @@ import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolum
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
 import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
-import {createCameraChoices, matchCameraPose, courtCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
+import {createCameraChoices, matchCameraPose, courtCameraPose, flightCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
+import {flights} from '../../../js/sky-paths.js';
 import {reducedMotion} from '../../../js/display.js';
 musicBase('../');
 export {playFor, cue, musicOn};
@@ -156,6 +157,16 @@ async function initialiseBoard() {
     b.onTick = dt => {
       onTick?.call(b,dt);
       const choices = b.cameraChoices;
+      // Ease out with takeoff. Nocturne also follows the landing back to
+      // planning, while Classic keeps its existing victory close-up.
+      if (b.battle && b.flightView != null && !b.still && (!b.battle.over || b.arena?.nocturne)) {
+        const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+dt/.85);
+        const changed=t!==b.flightView;
+        b.flightView=t;
+        if (changed && !choices?.orbit && !choices?.rotating) {
+          if (choices?.index) poseChoice(b); else compose(b,true);
+        }
+      }
       if (!choices?.rotating || choices.phase === 'preview') return;
       if (b.still || reducedMotion()) { choices.toggle(true); syncCameraControls(); return; }
       if (choices.tick(dt)) poseChoice(b);
@@ -203,11 +214,23 @@ async function initialiseBoard() {
   return B3;
 }
 // a close framing of the floor (the bench sits empty in a fight) under a slow sway of the view
-function compose(b,whole) {
+function compose(b,whole,court) {
   const pose=framing(b.C.aspect,b.C.fov,whole,!!b.terrace?.visible);
+  // Measure HUD clearance from the same baseline in planning and combat.
+  if (court) {
+    aimCamera(b,pose);
+    b.C.zoom = nocturneZoom(b.C,court.width,court.height);
+    b.C.updateProjectionMatrix();
+    if (!b.battle || !b.flightView) return;
+  }
   poseCamera(b,pose);
 }
 function poseCamera(b,pose) {
+  if (b.battle && b.flightView && !b.cameraChoices?.orbit)
+    pose=flightCameraPose(pose,b.C.aspect,b.C.getEffectiveFOV(),b.flightView);
+  aimCamera(b,pose);
+}
+function aimCamera(b,pose) {
   b.look ??= b.C.position.clone(); b.home ??= b.C.position.clone();
   b.look.fromArray(pose.look); b.home.fromArray(pose.home);
   b.C.position.copy(b.home); b.C.lookAt(b.look);
@@ -432,11 +455,7 @@ function frameCourt(b) {
   b.C.zoom = 1;
   b.C.updateProjectionMatrix();
   if (b.cameraChoices?.index || b.cameraChoices?.rotating || b.cameraChoices?.orbit) poseChoice(b);
-  else {
-    compose(b,true);
-    b.C.zoom = nocturneZoom(b.C,width,height);
-    b.C.updateProjectionMatrix();
-  }
+  else compose(b,true,b.courtSize);
   if (b.watch?.paused) repaintCamera(b);
 }
 export function frameFight(b, k) {
@@ -567,6 +586,7 @@ export async function play3d(B, o, done) {
   const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
+  b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;
   b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});

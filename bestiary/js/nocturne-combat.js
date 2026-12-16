@@ -1,4 +1,4 @@
-import {airPoint,airStrike,winged,meetGround} from './winged-flight.js';
+import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
 import {cueOssuary} from './ossuary.js';
@@ -146,7 +146,7 @@ export function playNocturne(B,list,choose,play){
       lag=airStrike(B,a,v,clip,e.ranged,hit);
       return {a,v,lag,cast,ranged:e.ranged};
     }
-    if(!cast && !e.ranged && B.battle && winged(v))meetGround(v);
+    if(!cast && !e.ranged && B.battle && airborne(v))meetGround(v);
     if(cast && v && a.cid==='roc' && B.battle)
       lag=airStrike(B,a,v,clip,false,true,true);
     if(cast && a.nasLink?.source===a && a.nasLink.age===0){
@@ -170,9 +170,10 @@ export function playNocturne(B,list,choose,play){
       return {a,v,lag:biteTime(0),cast,targets};
     }
     if(a.cid==='lamassu' && a.combat){
-      if(!cast)return {a,v,lag:lamassuStrike(a,v,clip,play),cast,ranged:e.ranged};
-      play(a,clip);
-      return {a,v,lag:contact.cast,cast};
+      if(cast)play(a,clip);
+      lag=cast?contact.cast:lamassuStrike(a,v,clip,play);
+      if(B.battle)meetGround(a,lag);
+      return {a,v,lag,cast,ranged:e.ranged};
     }
     if(a.performance?.ossuary){
       const targets=cast?[...new Set(victims.map(x=>B.byUid(x.u)).filter(Boolean))]:[v];

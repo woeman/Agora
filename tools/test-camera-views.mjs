@@ -129,3 +129,37 @@ const {COURT_VIEWS,courtCameraPose,adjustOrbit,orbitPose}=await import('../besti
   c.next();c.court(false);assert.equal(c.views,MATCH_VIEWS);assert.equal(c.view.id,'board');
 }
 console.log('PASS eight Nocturne views, 360 degree orbit, zoom, motion and reset');
+
+const {flightCameraPose}=await import('../bestiary/js/camera-views.js');
+const {framing,nocturneZoom}=await import('../bestiary/js/framing.js');
+const {flights,orbit}=await import('../bestiary/js/sky-paths.js');
+let routes=0;
+for(const [width,height] of [[320,740],[390,844],[768,1024],[900,900],[844,390],[1280,720]]) {
+  const aspect=width/height;
+  for(const night of [false,true])for(const guest of [false,true]) {
+    const c=createCameraChoices();
+    c.court(night);c.enter('combat');
+    for (const view of c.views) {
+      const preset=night?courtCameraPose:matchCameraPose;
+      const pose=c.index ? preset(aspect,38,c,guest) : framing(aspect,38,true,guest);
+      const base=projectCamera(pose,aspect);
+      if (night && !c.index) base.zoom=nocturneZoom(base,width,height);
+      const fov=base.getEffectiveFOV();
+      assert.equal(flightCameraPose(pose,aspect,fov,0),pose,'camera jumped on takeoff');
+      const camera=projectCamera(flightCameraPose(pose,aspect,fov,1),aspect,fov);
+      for(const [id,[period]] of Object.entries(flights)) {
+        for(let i=0;i<32;i++) {
+          const p=orbit(id,period*i/32,.5,-1);
+          for(let a=0;a<8;a++) {
+            const v=new T.Vector3(p.x+1.5*Math.cos(a*Math.PI/4),p.y+1.1,p.z+1.5*Math.sin(a*Math.PI/4)).project(camera);
+            assert(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<1,
+              `${view.id} clipped ${id} at ${width}x${height}`);
+          }
+        }
+        routes++;
+      }
+      c.next();
+    }
+  }
+}
+console.log('PASS',routes,'flight circuits with wing clearance in Classic and Nocturne');

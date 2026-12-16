@@ -1,8 +1,8 @@
 const finishes = {
   roc: {
     ranks:[['Roc',57,47],['The Elephant Hunter',55,48],['The Sun Eater',49,49]],
-    boardScale:[.56,.75,.955], galleryScale:[.57,.835,1.14],
-    sky:true, motif:'eclipse', colour:0xff8d2c, light:3.2
+    boardScale:[.685,.75,.955], galleryScale:[.748,.835,1.14],
+    sky:true, motif:'sunfire', colour:0xff8d2c, light:3.2
   },
   huma: {
     ranks:[['Huma',55,47],['Shadow of Kings',52,48],['The Unlanded Queen',48,45]],

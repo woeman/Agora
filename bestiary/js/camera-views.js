@@ -127,6 +127,27 @@ export function matchCameraPose(aspect, fov, choices, guest = false) {
     points:boardEnvelope({guest}), space:choices.view.space});
 }
 
+// Fit the orbit plus a 1.5-unit half span, including the high wing stroke.
+// A fixed envelope keeps the camera steady as the flock circles or dives.
+const flightEnvelope = boardEnvelope();
+for (let i=0;i<16;i++) {
+  const a=i*Math.PI/8;
+  flightEnvelope.push([4.7*Math.cos(a),3.56,5*Math.sin(a)]);
+}
+export function flightCameraPose(pose,aspect,fov,t) {
+  if (!t) return pose;
+  const {pitch,yaw,distance,look}=orbitFromPose(pose.home,pose.look);
+  const fit=()=>fitCameraView({aspect,fov,pitch,yaw,look,points:flightEnvelope,
+    padding:.95,minimum:distance});
+  const extra=fit().distance-distance;
+  if (extra<=0) return pose;
+  // Raise the aim to use the space below the front row before pulling back.
+  look[1]+=Math.min(1.24,extra*.46);
+  const target=fit(), mix=t*t*(3-2*t);
+  const blend=(p,q)=>p.map((n,i)=>n+mix*(q[i]-n));
+  return {look:blend(pose.look,look),home:blend(pose.home,target.home)};
+}
+
 export function exploreCameraPose(aspect, camera, preset) {
   const points = [...boardEnvelope(),[-6,6,-8],[6,6,-8]];
   const pose = fitCameraView({aspect, fov:48, yaw:camera.yaw, pitch:camera.pitch,
