@@ -1,6 +1,7 @@
 // Visual positions are independent of the simulation's tile and its RNG.
 // Keep the pedestal in place and move only the figure above it.
 import * as T from 'three';
+import {orbit,flights} from './sky-paths.js';
 import {byId} from './data.js';
 
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -10,6 +11,9 @@ const tau=2*Math.PI;
 const hues={roc:0xff8b25,huma:0xb465ff,simurgh:0x3affe2,anzu:0xffb934,peri:0xffd5ab,pazuzu:0xb4e383,garuda:0xff8a42};
 const origin=new T.Vector3(), aim=new T.Vector3();
 export const winged=f=>!!byId[f?.cid]?.kinds.includes('winged');
+
+// Lamassu travels with the flock but retains Guardian targeting and its gate.
+export const airborne=f=>f?.cid==='lamassu'||winged(f);
 
 export function airPoint(f,out=new T.Vector3(),height=.48){
   out.copy(f.g.position);
@@ -23,10 +27,23 @@ export function airPoint(f,out=new T.Vector3(),height=.48){
 function ensure(f){
   if(f.air)return f.air;
   const seed=((Number(f.unit?.uid)||1)*.61803398875%1)*tau;
-  const air=f.air={age:0,seed,phase:seed,side:f.side==='A'?1:-1,stroke:[],approach:0};
+  const side=f.side==='A'?1:-1;
+  // Pick the entry point nearest the deployment tile. A stable offset spaces
+  // adjacent copies without spending combat randomness or depending on FPS.
+  let best=Infinity,start=seed;
+  for(let k=0;k<24;k++){
+    const t=k*tau/24,p=orbit(f.cid,0,t,side,aim);
+    const d=(p.x-f.g.position.x)**2+(p.z-f.g.position.z)**2;
+    if(d<best){best=d;start=t}
+  }
+  const air=f.air={age:0,seed,entry:start+.28*Math.sin(seed),side,stroke:[],approach:0,
+    yaw:f.g.rotation.y,bank:0,point:new T.Vector3(),last:null,pitch:0,drop:0,
+    homeOrder:f.body.rotation.order,route:{},pathTime:0};
+  f.body.rotation.order='YXZ';
   f.body.traverse(node=>{
     const k=/^wing_([LR])_0?([1-4])$/.exec(node.name);
     if(k)air.stroke.push({node,s:k[1]==='L'?1:-1,i:Number(k[2]),base:node.quaternion.clone()});
+    else if(/^wing_fold(_R)?$/.test(node.name))air.stroke.push({node,s:node.name.endsWith('_R')?-1:1,i:1,base:node.quaternion.clone()});
     else if(node.userData.wingSide)air.stroke.push({node,s:node.userData.wingSide,i:1,base:node.quaternion.clone()});
   });
   return air;
@@ -43,6 +60,7 @@ export function restoreWings(f){
 export function land(f){
   if(!f.air)return;
   restoreWings(f);
+  f.body.rotation.order=f.air.homeOrder;
   f.air=null;
   f.body.position.set(0,.1,0);
   f.body.rotation.set(0,0,0);
@@ -54,7 +72,10 @@ export function airStrike(board,a,b,clip,ranged,landed,special=false){
   const length=a.acts?.[clip]?.getClip().duration;
   const delay=special&&a.cid==='roc'?.91:ranged?.49:Math.min(.53,Math.max(.28,(length||.83)*.49));
   if(!air.strike?.special || special || air.strike.t>air.strike.delay){
-    air.strike={target:b,t:0,delay,ranged,special};
+    // An ability may replace a normal attack halfway through its pull-out.
+    // Blend from the actual airborne pose instead of resetting to the route.
+    const from=air.strike&&!air.strike.ranged?air.point.clone():null;
+    air.strike={target:b,t:0,delay,ranged,special,from};
   }
   a.lunge=0;
   a.faceT=delay+.085;
@@ -72,92 +93,133 @@ export function airStrike(board,a,b,clip,ranged,landed,special=false){
 // A grounded attacker can still reach the occupied tile. Bring the flier
 // down on that beat, without interrupting a concurrent airborne duel.
 export function meetGround(f,delay=.4){
-  if(!winged(f))return;
+  if(!airborne(f))return;
   const air=ensure(f);
-  air.approach=Math.max(air.approach,delay+.24);
+  // Queue a descent, a moment of contact, then a longer climbing arc.
+  const begin=Math.min(.38,delay*.84);
+  if(!air.approach||air.approach<.55 || begin<air.approach-.55){
+    air.dipIn=begin;
+    air.dipStart=air.drop;
+    air.dipAge=0;
+  }
+  air.approach=Math.max(air.approach,delay+.55);
+}
+
+const wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
+const tangent={},other={};
+function circuit(f,a){
+  const t=a.pathTime,route=orbit(f.cid,t,a.entry,a.side,a.route);
+  orbit(f.cid,t+.035,a.entry,a.side,tangent);
+  a.course=Math.atan2(tangent.x-route.x,tangent.z-route.z);
+  const p=a.point.set(route.x,route.y,route.z);
+  // Gradual lift before accelerating into the tangent of the circuit.
+  const climb=phase(.02,.89,a.age),out=phase(.15,1.21,a.age);
+  p.x=f.g.position.x+(p.x-f.g.position.x)*out;
+  p.z=f.g.position.z+(p.z-f.g.position.z)*out;
+  p.y=.1+(p.y-.1)*climb;
+  return p;
+}
+
+function intercept(f,a,target,attack,dive){
+  // Use a common moving rendezvous when two fliers dive together. Their
+  // independent curves avoid feedback from render order and target yaw.
+  const duel=target.air?.strike;
+  if(duel && duel.target===f && !duel.ranged && !attack.ranged){
+    const b=target.air;
+    orbit(target.cid,b.pathTime,b.entry,b.side,other);
+    aim.set((a.route.x+other.x)*.5,(a.route.y+other.y)*.5+.35,(a.route.z+other.z)*.5);
+  }else airPoint(target,aim,.4);
+  const p=a.point;
+  const dx=aim.x-p.x,dz=aim.z-p.z,dist=Math.max(.001,Math.hypot(dx,dz));
+  a.bearing=Math.atan2(dx,dz);
+  a.tilt=Math.atan2(p.y+.3-aim.y,dist);
+  if(dive<=0)return;
+  const reach=(attack.special?.56:f.cid==='roc'?.49:.36)*f.size;
+  const k=dive*Math.max(0,1-reach/dist);
+  p.x+=dx*k;p.z+=dz*k;
+  const landing=Math.max(.15,aim.y-(target.air?.31:.065));
+  p.y+=(landing-p.y)*dive;
+  // Curved pull-out instead of retracing the line of attack.
+  if(attack.t>attack.delay){
+    const bend=Math.sin(Math.PI*dive)*Math.min(.6,.24*dist)*a.side;
+    p.x+=bend*dz/dist;p.z-=bend*dx/dist;
+  }
 }
 
 export function fly(board,f,dt){
-  if(!board.battle||!f.unit||board.still||!winged(f)){
+  if(!board.battle||!f.unit||board.still||!airborne(f)){
     land(f);
     return;
   }
+  const pos=f.body.position;
   if(f.dead){
     if(f.air){
-      f.air.fall=(f.air.fall||0)+dt;
-      const from=f.air.last;
-      if(from)f.body.position.lerp(from,1-ease(f.air.fall/.27));
-      if(f.air.fall>=.27)land(f);
+      const a=f.air;
+      a.fall=(a.fall||0)+dt;
+      if(a.last)pos.lerp(a.last,1-ease(a.fall/.27));
+      if(a.fall>=.27)land(f);
     }
     return;
   }
-  const a=ensure(f), u=f.unit;
-  const pinned=u.stun>0 || f.pushed>0 || f.pulled>0;
+  const a=ensure(f),u=f.unit;
+  const pinned=u.stun>0||f.pushed>0||f.pulled>0;
   a.age+=dt;
-  a.phase+=dt*(pinned?.29:1.46)*a.side;
-  a.approach=Math.max(0,a.approach-dt);
+  a.pathTime+=dt*(pinned?.15:1);
+  const p=circuit(f,a);
   const cue=a.strike;
   if(cue)cue.t+=dt;
-  const contact=cue?.delay||.4, clock=cue?.t||0;
-  const attack=cue&&board.figs.get(cue.target.key)===cue.target;
-  const target=attack?cue.target:null;
-  const focus=attack?phase(0,contact*.75,clock)*(1-phase(contact+.04,contact+.4,clock)):0;
-  const dive=attack&&!cue.ranged?phase(contact*.18,contact,clock)*(1-phase(contact+.03,contact+.5,clock)):0;
-  if(cue&&clock>contact+.51)a.strike=null;
-  const ground=phase(0,.19,a.approach);
-  const cast=f.acts?.cast?.isRunning();
-  const lift=phase(0,.46,a.age)*(1-.96*ground)*(pinned?.26:1);
-  const settle=1-Math.exp(-dt*11);
-  a.lift=(a.lift||0)+(lift-(a.lift||0))*settle;
-  const rise=a.lift;
-  const angle=a.phase;
-  // A small ellipse leaves a legible path even in a crowded front row.
-  const radius=(.42+.095*Math.sin(a.seed))*(1-.76*focus)*rise*(cast?.56:1);
-  const wave=Math.sin(a.age*(f.cid==='roc'?6.95:8.52)+a.seed);
-  const pos=f.body.position;
-  const dx=radius*Math.cos(angle), dz=radius*.83*Math.sin(angle);
-  const c=Math.cos(f.g.rotation.y),s=Math.sin(f.g.rotation.y);
-  pos.x+=dx*c-dz*s;
-  pos.z+=dz*c+dx*s;
-  pos.y+=rise*(1.08+.23*Math.sin(angle+.2)+.095*wave+.16*Math.cos(a.seed));
-  const bank=.23*rise*(1-focus);
-  f.body.rotation.z+=bank*Math.cos(angle);
-  f.body.rotation.y+=.39*rise*Math.sin(angle)*(1-focus);
-  f.body.rotation.x+=.11*rise;
-  if(target){
-    // Follow animated targets. Use a common altitude for a simultaneous
-    // melee clash so that two dives never chase each other's corrections.
-    airPoint(target,aim,.4);
-    if(target.air&&target.air.strike?.target===f&&!target.air.strike.ranged){
-      aim.copy(target.g.position);aim.y+=1.48;
-    }
-    aim.sub(f.g.position);
-    const distance=Math.hypot(aim.x,aim.z);
-    const yaw=Math.atan2(aim.x,aim.z)-f.g.rotation.y;
-    f.body.rotation.y+=focus*Math.atan2(Math.sin(yaw),Math.cos(yaw));
-    if(cue.ranged){
-      f.body.rotation.x+=focus*Math.max(-.33,Math.min(.52,Math.atan2(pos.y+.3-aim.y,distance)));
-    }else{
-      const reach=(cue.special?.59:f.cid==='roc'?.49:.36)*f.size;
-      const move=Math.max(0,distance-reach);
-      const x=aim.x*c-aim.z*s,z=aim.z*c+aim.x*s;
-      const k=move/Math.max(.01,distance);
-      pos.x+=(x*k-pos.x)*dive;
-      pos.z+=(z*k-pos.z)*dive;
-      const landing=Math.max(.15,aim.y-(target.air?.31:.065));
-      pos.y+=(landing-pos.y)*dive;
-      f.body.rotation.x+=.38*Math.sin(Math.PI*clamp(clock/contact))-.15*dive;
-    }
+  const t=cue?.t||0,hit=cue?.delay||.4;
+  const target=cue&&board.figs.get(cue.target.key)===cue.target?cue.target:null;
+  const focus=target?phase(0,hit*.76,t)*(1-phase(hit+.03,hit+.39,t)):0;
+  const dive=target&&!cue.ranged?phase(.015,hit,t)*(1-phase(hit+.032,hit+.74,t)):0;
+  if(target)intercept(f,a,target,cue,dive);
+  if(cue?.from)p.lerp(cue.from,1-phase(0,Math.min(.36,hit*.84),t));
+  if(cue&&t>hit+.75)a.strike=null;
+
+  if(a.approach>0){
+    a.approach=Math.max(0,a.approach-dt);
+    a.dipAge+=dt;
+    a.drop=(a.dipStart+(1-a.dipStart)*phase(0,a.dipIn,a.dipAge))*phase(0,.47,a.approach);
   }
+  a.stagger=clamp((a.stagger||0)+dt*(pinned?2.55:-1.85));
+  a.pin=ease(a.stagger);
+  if(board.battle.over)a.finish=(a.finish||0)+dt;
+  const home=phase(.28,1.48,a.finish||0);
+  const anchor=Math.max(a.drop,a.pin,home);
+  const glide=phase(.05,.92,a.age)*(1-anchor);
+  const [,,,,beat]=flights[f.cid]||flights.griffin;
+  const wing=a.age*beat+a.seed;
+  const effort=Math.min(1,.45+.29*Math.sin(a.age*1.86+a.seed)+.72*(1-phase(0,1.05,a.age))+.49*Number(t>hit));
+  p.y+=glide*effort*.069*Math.sin(wing)*(1-dive);
+
+  // The parent can walk and turn while the model is a board-width away.
+  // Invert its current yaw so turning the tile cannot whip the flier around.
+  const yaw=f.g.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+  const dx=p.x-f.g.position.x,dz=p.z-f.g.position.z;
+  pos.x=pos.x*anchor+(dx*c-dz*s)*(1-anchor);
+  pos.z=pos.z*anchor+(dz*c+dx*s)*(1-anchor);
+  pos.y=pos.y*anchor+(p.y-f.g.position.y)*(1-anchor);
   (a.last??=new T.Vector3()).copy(pos);
-  const fast=cast?.25:1;
+  let heading=a.course;
+  if(target)heading+=wrap(a.bearing-heading)*focus*(cue.ranged?.61:1);
+  heading+=wrap(yaw-heading)*(1-glide);
+  a.yaw+=wrap(heading-a.yaw)*(1-Math.exp(-dt*(focus?13:8)));
+  const bank=a.route.bank*glide*(1-.82*focus);
+  a.bank+=(bank-a.bank)*(1-Math.exp(-dt*6));
+  const pitch=.19*glide+focus*(cue?.ranged?Math.min(.48,Math.max(-.25,a.tilt)):.47*Math.sin(Math.PI*clamp(t/hit))-.19*dive);
+  a.pitch+=(pitch-a.pitch)*(1-Math.exp(-dt*12));
+  f.body.rotation.z+=a.bank;
+  f.body.rotation.y+=wrap(a.yaw-yaw)*glide;
+  f.body.rotation.x+=a.pitch;
+
+  const power=(f.acts?.cast?.isRunning()?.25:1)*glide;
   for(const part of a.stroke){
     const {node,base,i,s}=part;
     base.copy(node.quaternion);
-    const open=node.userData.wingSide?.78:f.cid==='simurgh'?.25:f.cid==='roc'&&f.star===1?.2:0;
-    const q=a.age*(f.cid==='roc'?6.95:8.52)+a.seed-(i-1)*.46;
-    node.rotateZ(s*rise*fast*(open+.32*Math.sin(q)+.05*Math.sin(2*q)+.18*dive)/i);
-    node.rotateY(s*rise*fast*(.045*Math.cos(q)+.14*dive)/i);
+    const open=node.userData.wingSide?.78:f.cid==='simurgh'?.25:f.cid==='lamassu'?.36:0;
+    const q=wing-(i-1)*.46;
+    node.rotateZ(s*power*(open+effort*(.43*Math.sin(q)+.066*Math.sin(2*q))+.2*dive)/i);
+    node.rotateY(s*power*(.064*Math.cos(q)+.32*dive)/i);
   }
   a.posed=true;
 }

@@ -217,14 +217,20 @@ export function contactShadows(){
     }`});
   const mesh=new T.InstancedMesh(plane,m,56);
   mesh.name='Nocturne · contact shadows';mesh.count=0;mesh.frustumCulled=false;mesh.renderOrder=2;
-  const pose=new T.Matrix4();
+  const pose=new T.Matrix4(),shadow=new T.Vector3();
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   function follow(figures){
     let n=0;
-    for(const {g,fade} of figures.values()){
+    for(const {g,fade,air,body} of figures.values()){
       if(!g.visible || fade<.08 || g.position.y>.48 || n===56)continue;
       const s=Math.max(.15,Math.min(1,fade*1.4)*(1.-Math.max(0,g.position.y-.04)));
-      pose.makeScale(s,1,s).setPosition(g.position.x,.045,g.position.z);
+      // Project the moving silhouette onto the paving. Its pedestal remains
+      // on the occupied tile. Lift widens the penumbra below a banking flier.
+      if(air && body){
+        shadow.copy(body.position).applyQuaternion(g.quaternion).add(g.position);
+        const spread=1+.21*Math.max(0,shadow.y);
+        pose.makeScale(s*spread,1,s).setPosition(shadow.x,.045,shadow.z);
+      }else pose.makeScale(s,1,s).setPosition(g.position.x,.045,g.position.z);
       mesh.setMatrixAt(n++,pose);
     }
     mesh.count=n;

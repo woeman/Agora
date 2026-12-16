@@ -806,6 +806,37 @@
         "tools/test-nocturne-combat.mjs",
         "tools/test-winged-targets.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/arena-circuits-simurgh-2026-12-17",
+      "requestedBy": "Will",
+      "pullRequest": 183,
+      "reason": "Will requested an arena-wide flight prototype with distinct paths, a new three-rank Simurgh, a stronger first-rank Roc, the removal of Roc’s eclipse and independent falling embers for Huma. Fit combat cameras and ground contact to the wider flight, keeping targeting and the simulation unchanged.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/camera-views.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-effects.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/nocturne-vale.js",
+        "bestiary/js/sky-fire.js",
+        "bestiary/js/sky-paths.js",
+        "bestiary/js/winged-flight.js",
+        "bestiary/models/roc.glb",
+        "bestiary/models/simurgh.glb",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/ranks/nocturne/roc-1.webp",
+        "bestiary/ranks/nocturne/roc-3.glb",
+        "bestiary/ranks/nocturne/roc-3.webp",
+        "bestiary/ranks/nocturne/simurgh-1.webp",
+        "bestiary/ranks/nocturne/simurgh-2.glb",
+        "bestiary/ranks/nocturne/simurgh-2.webp",
+        "bestiary/ranks/nocturne/simurgh-3.glb",
+        "bestiary/ranks/nocturne/simurgh-3.webp",
+        "dropins/slots.json",
+        "tools/test-camera-views.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

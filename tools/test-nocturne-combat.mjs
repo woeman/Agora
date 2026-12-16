@@ -240,36 +240,47 @@ for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Objec
 }
 // Exercise the real attack events. Only the visual body should leave its tile.
 for(const night of [false,true])for(const [cid,enemy] of [
-  ['roc','karkadann'],['huma','roc'],['simurgh','roc'],['huma','karkadann']
+  ['roc','karkadann'],['huma','roc'],['simurgh','roc'],['huma','karkadann'],['lamassu','karkadann']
 ]){
   board.arena.nocturne=night;
-  const melee=cid==='roc';
+  const melee=cid==='roc'||cid==='lamassu';
   const duel=createBattle([{...spec(cid,3,4),star:3}],[spec(enemy,3,melee?3:1)],73);
   const [u,v]=duel.units;
+  if(cid==='lamassu')assert(u.d.kinds.includes('guardian') && !u.d.kinds.includes('winged'));
   u.cd=0;v.cd=v.moveCd=5;
   await sync(duel);
-  const f=board.byUid(u.uid),anchor=f.g.position.clone();
+  const f=board.byUid(u.uid),anchor=f.g.position.clone(),target=board.byUid(v.uid);
   // Altitude oscillates with a different phase for each unit.
   advance(32);
   let peak=0;
   for(let i=0;i<36;i++){board.frame();peak=Math.max(peak,f.body.position.y)}
   assert(f.air && peak>.8 && f.body.position.y>.6,cid+' takeoff');
-  assert.equal(!!board.byUid(v.uid).air,enemy==='roc');
+  assert.equal(!!target.air,enemy==='roc');
   duel.step(.05);
   const events=duel.events.splice(0);
   assert(events.some(e=>e.t==='atk'&&e.a===u.uid&&e.b===v.uid&&e.ranged===!melee));
   const units=structuredClone(duel.units),seedState=duel.R.state();
   board.events(events);
-  let low=Infinity,shot=false;
+  const p=new T.Vector3(),q=new T.Vector3(),matrix=new T.Matrix4();
+  let low=Infinity,shot=false,miss=Infinity;
   for(let i=0;i<56;i++){
     board.frame();
     low=Math.min(low,f.body.position.y);
     assert(f.g.position.distanceTo(anchor)<.001);
     const bolt=board.fx.find(x=>x.kind==='gen'&&x.m?.name==='Sky quill'&&x.m.visible);
-    if(bolt){shot=true;assert(bolt.m.instanceMatrix.array.every(Number.isFinite))}
+    if(bolt){
+      shot=true;
+      assert(bolt.m.instanceMatrix.array.every(Number.isFinite));
+      bolt.m.getMatrixAt(0,matrix);
+      p.setFromMatrixPosition(matrix);
+    }else if(melee && f.body.position.y<.8)f.body.getWorldPosition(p);
+    else continue;
+    target.body.getWorldPosition(q);
+    miss=Math.min(miss,Math.hypot(p.x-q.x,p.z-q.z));
   }
   assert.equal(shot,!melee,cid+' projectile');
-  if(melee)assert(low<.8 && low<peak-.25,'Roc did not dive');
+  assert(miss<(melee?f.size:.4),cid+' attack missed '+enemy);
+  if(melee)assert(low<.8 && low<peak-.25,cid+' did not dive');
   assert.deepEqual(duel.units,units);
   assert.equal(duel.R.state(),seedState);
   board.sync([{...spec(cid,u.c,u.r),key:f.key,star:3,side:u.side,zone:'board'}]);
@@ -280,6 +291,47 @@ for(const night of [false,true])for(const [cid,enemy] of [
   board.sync([]);
 }
 console.log('PASS eye flames, rank effects, takeoff, dives, shots, tile anchors and return to planning in both arenas');
+
+// Hold the combat clock after acquisition to isolate the flight path from tile movement.
+for(const night of [false,true]){
+  board.arena.nocturne=night;
+  const duel=createBattle(
+    [spec('roc',1,4),spec('huma',3,6),spec('simurgh',5,7),spec('karkadann',5,4)],
+    [spec('anzu',0,1),spec('peri',3,2),spec('garuda',5,3),spec('humbaba',1,3)],76);
+  for(const u of duel.units){u.cd=u.moveCd=20;u.mana=0}
+  duel.step(.05);
+  const units=structuredClone(duel.units),rng=duel.R.state();
+  await sync(duel);
+  const tracks=[...board.figs.values()].map(f=>({f,bounds:new T.Box3(),anchor:f.to.clone()}));
+  const p=new T.Vector3();
+  board.playbackRate=2;
+  advance(20);
+  let spread=0;
+  for(let i=0;i<240;i++){
+    board.frame();
+    const cells=new Set();
+    for(const {f,bounds,anchor} of tracks){
+      assert(f.g.position.distanceTo(anchor)<.001,f.cid+' moving plinth');
+      if(f.cid==='humbaba'||f.cid==='karkadann'){assert(!f.air);continue}
+      assert(f.air && f.body.matrixWorld.elements.every(Number.isFinite),f.cid+' flight pose');
+      f.body.getWorldPosition(p);
+      bounds.expandByPoint(p);
+      cells.add(Math.round(p.x)+','+Math.round(p.z));
+    }
+    if(cells.size>=5)spread++;
+  }
+  board.playbackRate=1;
+  for(const {f,bounds:{min,max}} of tracks)if(f.air){
+    assert(min.z<-1.5 && max.z>1.5 && max.x-min.x>4,f.cid+' should sweep both halves of the arena');
+  }
+  assert(spread>180,'flyers should follow distinct paths');
+  assert.deepEqual(duel.units,units);
+  assert.equal(duel.R.state(),rng);
+  board.sync([]);
+  assert(tracks.every(({f})=>!f.air && !f.g.parent));
+  assert(!board.fx.length && !board.pendingFX.length && !valid());
+}
+console.log('PASS six independent flights across both board halves, grounded opponents and battle cleanup');
 board.arena.nocturne=true;
 // Bright Wings gathers in shadow, crosses to the simulated cell and hits once.
 // An opposing copy shares the rig, but never the cast lighting.

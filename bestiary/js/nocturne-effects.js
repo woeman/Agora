@@ -478,7 +478,8 @@ export function nocturneEffects(scene,lite){
             if(bone&&['tide','fire','wind'].includes(e.kind))bone.getWorldPosition(e.from);
             else anchor(e.source,e.from);
           }
-        }else e.p.copy(e.source.g.position).setY(.49*e.source.size);
+        }else if(e.source.air&&e.style!=='field')anchor(e.source,e.p);
+        else e.p.copy(e.source.g.position).setY(.49*e.source.size);
       }
       if(e.target?.g.visible)anchor(e.target,e.to);
     }

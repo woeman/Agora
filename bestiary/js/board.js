@@ -1,5 +1,5 @@
 import {skyFire} from './sky-fire.js';
-import {airPoint,airStrike,winged,fly,land,meetGround,restoreWings} from './winged-flight.js';
+import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
@@ -825,7 +825,7 @@ export class Board {
           }
           continue;
         }
-        if(!this.still && this.battle && !e.ranged && winged(b))meetGround(b);
+        if(!this.still && this.battle && !e.ranged && airborne(b))meetGround(b);
         if (!this.still && (runningBull(a)||a.performance?.ossuary||a.performance?.damavand)) {
           const delay=a.performance?.damavand?serpentStrike(a,b,swing,playClip):
             a.performance?.ossuary?cueOssuary(a,[b],swing,playClip):cueBull(a,b,swing,playClip);
@@ -837,6 +837,7 @@ export class Board {
         }
         if ((a.cid==='lamassu'||a.hollow) && a.combat && !this.still && !e.ranged) {
           const at=a.hollow?fafnirStrike(a,swing,playClip):lamassuStrike(a,b,swing,playClip);
+          if(a.cid==='lamassu' && this.battle)meetGround(a,at);
           a.lastAct=this.clock.elapsedTime;
           if(alignImpact(list,e,at,timed)){
             this.schedule(()=>{
@@ -925,6 +926,7 @@ export class Board {
           playClip(f,'cast');
         }
         else if (f.combat && f.cid==='lamassu') {
+          if(this.battle)meetGround(f,lamassuTime.cast);
           playClip(f,'cast');
           // The central gate already covers its caster. Delay only its adjacent shields.
           for(let j=list.indexOf(e)+1;j<list.length && list[j].t==='shield';j++){
@@ -1191,7 +1193,7 @@ export class Board {
       if (f.ossuaryStrike && !this.still) ossuaryFrame(f);
       if (f.bullStrike && !this.still) bullFrame(f);
       if (f.gateStrike && !this.still) gateFrame(f);
-      if(f.air || (u && this.battle && winged(f)))fly(this,f,dt);
+      if(f.air || (u && this.battle && airborne(f)))fly(this,f,dt);
       if(f.skyFire && f.g.visible)f.skyFire.update(this.still?0:dt);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
