@@ -1,3 +1,4 @@
+import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
 import {runningBull,cueBull,bullFrame} from './last-door.js';
@@ -626,7 +627,7 @@ export class Board {
           if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
         }
         const wrap = new THREE.Group(); wrap.add(sc);
-        if(!form || !['pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
+        if(!form || !['zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
         flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok';
         m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
@@ -661,7 +662,7 @@ export class Board {
       }else if(custom){
         const lite=graphics().lite;
         f.combat=combatLayer(f.g,form,{board:true,lite,offset:f.bob,actor:f,landing:cellPos});
-        if(!this.still)f.performance=rankPerformance(s,form,lite);
+        if(!this.still)f.performance=f.cid==='zahhak'?winter(s,f.star,lite,true):rankPerformance(s,form,lite);
       }
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
@@ -723,8 +724,9 @@ export class Board {
     list=list.map(e=>e.t==='cast'?{...e}:e);
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
       if (e.t !== 'cast') return; const tg = []; let main = null;
-      if(this.byUid(e.u)?.performance?.ossuary){
-        // Only this volley waits for the tail. A later attack in the same
+      const effects=this.byUid(e.u)?.performance;
+      if(effects?.ossuary || effects?.damavand){
+        // Only this volley waits for the strike. A later attack in the same
         // batch, even against the same victim, keeps its own contact time.
         e.volley=[];
         for(let j=i+1;j<list.length;j++){
@@ -765,8 +767,9 @@ export class Board {
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         const swing = atkClip(a);
-        if (!this.still && (runningBull(a)||a.performance?.ossuary)) {
-          const delay=a.performance?.ossuary?cueOssuary(a,[b],swing,playClip):cueBull(a,b,swing,playClip);
+        if (!this.still && (runningBull(a)||a.performance?.ossuary||a.performance?.damavand)) {
+          const delay=a.performance?.damavand?serpentStrike(a,b,swing,playClip):
+            a.performance?.ossuary?cueOssuary(a,[b],swing,playClip):cueBull(a,b,swing,playClip);
           a.lastAct=this.clock.elapsedTime;
           if(alignImpact(list,e,delay,timed)){
             this.schedule(()=>{if(this.figs.get(b.key)===b&&!b.dead)this.flashFx(b,'atk')},delay*1000);
@@ -829,9 +832,12 @@ export class Board {
         if (this.still) {
           this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
         }
-        else if (f.performance?.ossuary) {
-          const delay=cueOssuary(f,tg,'cast',playClip);
+        else if (f.performance?.ossuary || f.performance?.damavand) {
+          const damavand=f.performance.damavand;
+          if(damavand)playClip(f,'cast');
+          const release=damavand?0:cueOssuary(f,tg,'cast',playClip);
           for(const hit of e.volley){
+            const delay=damavand?biteTime(tg.indexOf(this.byUid(hit.u))):release;
             timed.set(hit,delay);
             if(hit.t!=='dmg')continue;
             const victim=this.byUid(hit.u);
@@ -1100,12 +1106,16 @@ export class Board {
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
-      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.performance?.restoreAim?.(); f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
       if((f.performance || f.combat) && f.acts && !this.still && f.g.visible){
         const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
         if(take){
           const clip=take.getClip();
-          f.performance?.update(clip.name,take.time/clip.duration);
+          if(f.performance?.damavand && f.star===3){
+            const target=this.battle && !f.dead && u?.alive && u.target?.alive && !u.target.hidden ? this.byUid(u.target.uid) : null;
+            const point=target && !target.dead ? (target.headB || target.g) : null;
+            f.performance.update(clip.name,take.time/clip.duration,point,dt);
+          }else f.performance?.update(clip.name,take.time/clip.duration);
           f.combat?.update(dt,clip.name,take.time,f.dead?Math.max(0,1-3*(f.deadT||0)):1);
         }
       }

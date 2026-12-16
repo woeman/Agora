@@ -301,7 +301,7 @@ async function trial(){
 }
 // Drive the real Quick Play page from an isolated origin. The chosen game
 // naturally offers a one-star starter plus two matching one-gold recruits.
-async function quickPlay(){
+async function quickPlay(damavand=false){
   const done=msg=>fetch('/trial-result',{method:'POST',body:msg});
   const frame=document.querySelector('iframe');
   const one=s=>frame.contentDocument.querySelector(s);
@@ -325,6 +325,37 @@ async function quickPlay(){
     localStorage.removeItem('agora-calm');
     localStorage.setItem('agora-quality','low');
     localStorage.setItem('agora-bestiary-music-v1','off');
+    if(damavand){
+      // The three high-detail kings get a fresh GPU process and timer.
+      frame.width=390;frame.height=844;
+      const errors=[];
+      const ready=n=>!one('#clips').disabled && one('#stars [aria-pressed=true]')?.value===String(n);
+      await visit('/bestiary/gallery.html?star=3#zahhak');
+      const titles=['The Usurper','The Serpent King','The Prisoner of Damavand'];
+      const logError=win().console.error;
+      win().console.error=(...args)=>{errors.push(args.join(' '));logError(...args)};
+      for(const rank of [3,1,2]){
+        if(rank!==3)one('#stars button[value="'+rank+'"]').click();
+        await waitFor(()=>ready(rank),'Zahhak rank '+rank);
+        check(one('#gMeta').textContent.includes(titles[rank-1]),'wrong Zahhak caption');
+        const file='/ranks/nocturne/zahhak-'+rank+'.glb';
+        check(win().performance.getEntriesByType('resource').some(e=>e.name.endsWith(file)),'missing '+file);
+        const select=one('#take'),cast=one('#take [data-clip=cast]');
+        check(select.options.length===13 && cast?.textContent==='Curse of Damavand','missing Damavand clips');
+        select.value=cast.value;
+        select.dispatchEvent(new (win().Event)('change'));
+        const context=one('#gGl').getContext('webgl2');
+        // Scrub both releases, including the animated skin and instanced venom.
+        for(const value of [395,528]){
+          one('#scrub').value=value;
+          one('#scrub').dispatchEvent(new (win().Event)('input'));
+          await new Promise(resolve=>win().requestAnimationFrame(()=>win().requestAnimationFrame(resolve)));
+          check(context && !context.isContextLost() && context.getError()===context.NO_ERROR,'Damavand WebGL error');
+        }
+        check(!errors.length,errors.join(' '));
+      }
+      return done('PASS Zahhak XII, all three Gallery models and both cobra releases on a 390 px screen');
+    }
     await visit('/bestiary/modes/agora.html?mode=prototype&seed=50&tut=0');
     check(one('html[data-nocturne]'),'Nocturne default in Quick Play');
     check(one('#bench img.rank-face')?.src.includes('girtablilu-1-'),'starter');
@@ -394,9 +425,9 @@ const server=createServer(async(req,res)=>{
       return res.end(html.replace('<script type="module" src="js/main.js"></script>',
         '<script type="module">('+trial.toString()+')()</script>'));
     }
-    if(path==='/quick-check'){
+    if(path==='/quick-check'||path==='/zahhak-check'){
       res.setHeader('Content-Type','text/html; charset=utf-8');
-      return res.end('<!doctype html><iframe width="960" height="640"></iframe><script>('+quickPlay.toString()+')()</script>');
+      return res.end('<!doctype html><iframe width="960" height="640"></iframe><script>('+quickPlay.toString()+')('+(path==='/zahhak-check')+')</script>');
     }
     if(path==='/'){
       res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -417,9 +448,9 @@ try{
   const result=stdout.match(/<pre>([\s\S]*?)<\/pre>/)?.[1];
   console.log('Court layout:',result);
   assert.match(result||'',/^PASS /);
-  for(const mode of ['stills','trial','quick']){
+  for(const mode of ['stills','trial','quick','zahhak']){
     const stills=mode==='stills';
-    const path=mode==='quick'?'/quick-check':'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
+    const path=mode==='zahhak'?'/zahhak-check':mode==='quick'?'/quick-check':'/bestiary/index.html?trial=girtablilu'+(stills?'&stills':'');
     const url='http://127.0.0.1:'+server.address().port+path;
     // Unlike layout checks, actual image decoding and the GPU process run
     // on real time. Wait for the page to finish before closing its browser.
@@ -427,11 +458,11 @@ try{
     const browser=execFile(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-background-networking','--user-data-dir='+profile,'--disable-dev-shm-usage',
       stills?'--disable-webgl':'--use-angle=swiftshader',stills?'--window-size=390,844':'--window-size=800,600',url
-    ],{timeout:60000,maxBuffer:2000000});
+    ],{timeout:mode==='stills'||mode==='trial'?60000:120000,maxBuffer:2000000});
     const exit=new Promise(resolve=>browser.once('close',code=>resolve('FAIL browser closed '+code)));
     try{
       const message=await Promise.race([result,exit]);
-      console.log('Girtablilu trial:',message);
+      console.log(mode+' trial:',message);
       assert.match(message,/^PASS /);
     }finally{
       receiveTrial=null;

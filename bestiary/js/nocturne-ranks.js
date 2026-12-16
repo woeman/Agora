@@ -1,4 +1,9 @@
 const finishes = {
+  zahhak: {
+    ranks:[['The Usurper',50,34],['The Serpent King',46,38],['The Prisoner of Damavand',48,29]],
+    boardScale:[.80,.865,.91], galleryScale:[.934,1,1.081],
+    motif:'damavand', colour:0xdb5132, light:3.25
+  },
   fafnir: {
     ranks:[['The Barrow Wyrm',52,52],['The Red Thane',53,57],['The Hollow King',54,58]],
     boardScale:[.724,.81,.908], galleryScale:[.795,.92,1.069],
