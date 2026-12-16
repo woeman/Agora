@@ -166,6 +166,8 @@ function tidyWingRoots(scene) {
 }
 
 export function prepareModel(id, gl, form) {
+  // Algol was authored facing +Z and has its own drape and jaw channels.
+  if(form?.id==='ghoul'){gl.scene.updateMatrixWorld(true);return gl.scene}
   const sc = gl.scene;
   // Both halves already face forward and share their own veil choreography.
   if(form?.id==='nasnas')return sc;

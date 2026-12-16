@@ -27,6 +27,7 @@ import {seat} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
+import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
@@ -505,6 +506,7 @@ export class Board {
   // ------------------------------------------------------------------ figures
   // list: [{key, cid, star, side, zone:'board'|'bench', c, r, i}] — figures not in the list are removed
   sync(list, battle) {
+    if((this.algolCues?.size || this.algolPending) && (battle || this.comparing))cancelUnmask(this);
     if (this.battle && this.battle !== battle) {
       for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
       this.battleLight?.reset();
@@ -592,6 +594,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
+    if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
     removeFourthAura(f); f.rankAura?.dispose();
@@ -602,10 +605,16 @@ export class Board {
     }
     this.S.remove(f.g); f.el.remove();
   }
+  trackPromotions(me){
+    trackAlgol(this,me,graphics().lite);
+  }
   promote(f){
-    if(!f.night || this.still || this.battle || this.figs.get(f.key)!==f)return;
+    const algol=f.cid==='ghoul' && f.star===3;
+    if((!f.night && !algol) || this.still || this.battle || this.figs.get(f.key)!==f)return;
     if(!f.body.children.length){f.reveal=true;return}
     f.reveal=false;
+    if(algol && f.acts?.unmask)return startUnmask(this,f,graphics().lite);
+    if(!f.night)return;
     const gold=f.star===3;
     this.battleLight?.add('field',gold?'coronation':'ascend',f.g.position,gold?1.52:1.18,
       gold?0xffc261:0x9edaff,gold?1.12:.88,f);
@@ -621,7 +630,13 @@ export class Board {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl, form);
-        if(form?.id==='nasnas'){
+        if(form?.id==='ghoul'){
+          // Use one physical scale per rank, independent of the halo and plinth.
+          finishRank(sc,form);
+          const k=form.scale/figureSize(id,form.star);
+          sc.position.set(0,-new THREE.Box3().setFromObject(sc).min.y*k,0);
+          sc.scale.setScalar(k);
+        }else if(form?.id==='nasnas'){
           const k=form.scale/figureSize(id,form.star);
           sc.scale.setScalar(k);
           sc.position.set(0,.95175*k,0);
@@ -1204,6 +1219,7 @@ export class Board {
       const a = Math.sin(T * .13) * this.drift, dx = this.home.x - this.look.x, dz = this.home.z - this.look.z;
       this.C.position.set(this.look.x + dx * Math.cos(a) + dz * Math.sin(a), this.home.y, this.look.z - dx * Math.sin(a) + dz * Math.cos(a)); this.C.lookAt(this.look);
     }
+    if(this.algolCues?.size)tickAlgol(this,elapsed);
     this.battleLight?.tick(elapsed);
     this.paintFrame(rect, v);
   }
@@ -1211,6 +1227,10 @@ export class Board {
   // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
   // same pose and project its overlays with the freshly updated camera matrix.
   paintFrame(rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3()) {
+    if(this.algolCues?.size)return paintUnmask(this,()=>this.paintBoard(rect,v));
+    this.paintBoard(rect,v);
+  }
+  paintBoard(rect,v) {
     this.arena?.placeShadows?.(this.figs);
     this.battleLight?.paint(this.C);
     this.R.render(this.S, this.C);

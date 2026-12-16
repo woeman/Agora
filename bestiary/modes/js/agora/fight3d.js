@@ -112,7 +112,7 @@ const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5, rate = 1) {
   if (!effects()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
   const cue=n==='damavand'?'zahhak':n==='nasnas'?'nasnas':null;
-  const url=cue?'../ranks/nocturne/'+cue+'-cast.wav':'../../audio/sfx/' + n + '.mp3';
+  const url=n==='algol'?'../ranks/nocturne/ghoul-unmask.wav':cue?'../ranks/nocturne/'+cue+'-cast.wav':'../../audio/sfx/' + n + '.mp3';
   const a = (SFX[n] = SFX[n] || new Audio(url)).cloneNode(); a.level=vol; a.volume=vol*effects();
   if(cue)a.playbackRate=Math.max(.5,Math.min(4,rate));
   playing.add(a);
@@ -147,6 +147,7 @@ async function initialiseBoard() {
     const [{Board}, {arenaArtPath, arenaLook}, {OrthographicCamera}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js'), import('three')]);
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
+    b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
     b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
@@ -540,7 +541,7 @@ export function celebrate(uid,star) {
   if(active())courtAudio?.strike(star===3?'gold':'silver');
   const f=B3.figs.get('my'+uid);
   if (!f) return; // Bench promotions are drawn in the tray.
-  if(f.night) B3.promote(f);
+  if(f.night || (f.cid==='ghoul' && star===3)) B3.promote(f);
   else {
     B3.ringFx(f,'#67e3db',.74);
     B3.ringFx(f,'#ffd588',1.09,.15);

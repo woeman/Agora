@@ -1,4 +1,9 @@
 const finishes = {
+  ghoul: {
+    ranks:[['The Lost Guide',50,45],['The Borrowed Face',50,45],['The Demon Star',50,45]],
+    boardScale:[.49,.55,.61], galleryScale:[.86,.95,1.055],
+    motif:'algol', colour:0xffbd66, light:3.05
+  },
   nasnas: {
     ranks:[['The Wanderer',52,47],['The Veil Thief',49,44],['Prince of Absence',51,45]],
     boardScale:[.47,.51,.555], galleryScale:[.54,.58,.63],

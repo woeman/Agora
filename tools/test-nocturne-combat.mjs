@@ -117,7 +117,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,13);
+assert.equal(variants.length,14);
+assert(variants.includes('ghoul'));
 assert(variants.includes('nasnas'));
 assert(variants.includes('zahhak'));
 assert(variants.includes('fafnir'));
@@ -173,7 +174,7 @@ for(const cid of ids){
   advance(62);assert.equal(valid(),0);
   board.sync([]);
 }
-console.log('PASS 84 ranked rigs, 13 distinct lineages, isolated materials and finite promotion geometry');
+console.log('PASS 84 ranked rigs, 14 distinct lineages, isolated materials and finite promotion geometry');
 const appearance=lineup('humbaba');
 board.sync(appearance);
 board.arena.nocturne=false;board.sync(appearance);await loaded();

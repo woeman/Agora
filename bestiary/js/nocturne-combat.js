@@ -19,7 +19,7 @@ export const spells={
   fafnir:     [0xff762d,'fire',null,.58],
   falak:      [0xa897fa,null,'abyss',.60],
   garuda:     [0xff9761,'blink','blessing',.60],
-  ghoul:      [0x92debd,'blink',null,14/30],
+  ghoul:      [0xffb153,'blink',null,14/30],
   girtablilu: [0xffaf44,null,'gate',.60],
   huma:       [0xffad52,null,'blessing',.60],
   humbaba:    [0xb4de91,null,'seven',.50],
