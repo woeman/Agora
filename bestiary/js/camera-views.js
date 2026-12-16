@@ -1,3 +1,5 @@
+import {flights} from './sky-paths.js';
+
 // Camera choices are presentation state. They never enter a match snapshot.
 export const MATCH_VIEWS = [
   {id:'board', label:'Board', yaw:0, pitch:1.04, space:1},
@@ -134,18 +136,54 @@ for (let i=0;i<16;i++) {
   const a=i*Math.PI/8;
   flightEnvelope.push([4.7*Math.cos(a),3.56,5*Math.sin(a)]);
 }
-export function flightCameraPose(pose,aspect,fov,t) {
-  if (!t) return pose;
+// Roc can back up to either end of the arena before tracing its outer rim.
+// Fit the whole route once, independently of the bird's current position.
+// Balance the opposite frustum planes to preserve tile size on narrow screens.
+function rocCameraFit(pose,aspect,fov,grounded=false){
   const {pitch,yaw,distance,look}=orbitFromPose(pose.home,pose.look);
-  const fit=()=>fitCameraView({aspect,fov,pitch,yaw,look,points:flightEnvelope,
-    padding:.95,minimum:distance});
-  const extra=fit().distance-distance;
-  if (extra<=0) return pose;
-  // Raise the aim to use the space below the front row before pulling back.
-  look[1]+=Math.min(1.24,extra*.46);
-  const target=fit(), mix=t*t*(3-2*t);
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const direction=[sy*cp,sp,cy*cp],right=[cy,0,-sy],up=[-sy*sp,cp,-cy*sp];
+  const half=Math.tan(fov*Math.PI/360)*.96;
+  const [,rx,rz]=flights.roc;
+  const xMax=grounded?3:rx,zMax=grounded?3.75:rz;
+  const top=grounded?1.9:3.7,bottom=grounded?0:1.75;
+  const span=grounded?1.2:1.5;
+  // Furthest projection of the circuit bounds plus a round wing margin.
+  const extent=([x,y,z])=>xMax*Math.abs(x)+zMax*Math.abs(z)+span*Math.hypot(x,z)
+    +(y>0?top:bottom)*y-x*look[0]-y*look[1]-z*look[2];
+  function fit(axis,slope){
+    const hi=extent(direction.map((n,i)=>n+axis[i]/slope));
+    const lo=extent(direction.map((n,i)=>n-axis[i]/slope));
+    return {need:(hi+lo)/2,offset:d=>clamp(0,(hi-d)*slope,(d-lo)*slope)};
+  }
+  const x=fit(right,half*aspect),y=fit(up,half);
+  const d=Math.max(distance,x.need,y.need);
+  const dx=x.offset(d),dy=y.offset(d);
+  const aim=look.map((n,i)=>n+dx*right[i]+dy*up[i]);
+  return {look:aim,home:aim.map((n,i)=>n+d*direction[i])};
+}
+
+export function flightCameraPose(pose,aspect,fov,t,wideRoc=false) {
+  let target;
+  if(wideRoc){
+    // Even a perched three-star Roc can overhang the last column. Give
+    // him that room on the first combat paint and keep it through landing.
+    target=rocCameraFit(pose,aspect,fov);
+    pose=rocCameraFit(pose,aspect,fov,true);
+  }else{
+    if(!t)return pose;
+    const {pitch,yaw,distance,look}=orbitFromPose(pose.home,pose.look);
+    const fit=()=>fitCameraView({aspect,fov,pitch,yaw,look,points:flightEnvelope,
+      padding:.95,minimum:distance});
+    const extra=fit().distance-distance;
+    if (extra<=0) return pose;
+    // Raise the aim to use the space below the front row before pulling back.
+    look[1]+=Math.min(1.24,extra*.46);
+    target=fit();
+  }
+  const mix=t*t*(3-2*t);
   const blend=(p,q)=>p.map((n,i)=>n+mix*(q[i]-n));
-  return {look:blend(pose.look,look),home:blend(pose.home,target.home)};
+  return {look:blend(pose.look,target.look),home:blend(pose.home,target.home)};
 }
 
 export function exploreCameraPose(aspect, camera, preset) {

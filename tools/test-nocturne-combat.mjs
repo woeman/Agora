@@ -370,7 +370,17 @@ for(const night of [false,true]){
         assert((p.z-anchor.z)*side>.1,f.cid+' should push back off the front line');
     }
   }
-  advance(12);
+  advance(20);
+  // Even the fast fliers should still be watching a real opponent 1.4s
+  // into a held opening. No target or move is written to the simulation.
+  for(const {f} of tracks)if(f.air){
+    const mark=board.byUid(f.unit.target?.uid) || f.air.mark;
+    assert(mark && mark.side!==f.side);
+    f.body.getWorldPosition(p);
+    f.body.getWorldDirection(forward).setY(0).normalize();
+    inward.subVectors(mark.g.position,p).setY(0).normalize();
+    assert(inward.dot(forward)>.92,f.cid+' turned its back on the fight');
+  }
   let spread=0;
   for(let i=0;i<240;i++){
     board.frame();
@@ -397,6 +407,37 @@ for(const night of [false,true]){
   assert(!board.fx.length && !board.pendingFX.length && !valid());
 }
 console.log('PASS six independent flights across both board halves, grounded opponents and battle cleanup');
+// A lone Roc on either side backs over his own rim and waits before
+// circling. Sample a full lap, including the corners, without attack cues.
+for(const night of [false,true]){
+  board.arena.nocturne=night;
+  const duel=createBattle([{...spec('roc',1,4),star:3}],[{...spec('roc',5,0),star:3}],76);
+  await sync(duel);
+  const tracks=[...board.figs.values()].map(f=>({f,previous:f.to.clone(),box:new T.Box3()}));
+  const p=new T.Vector3(),forward=new T.Vector3();
+  board.playbackRate=2;
+  for(let i=1;i<=268;i++){
+    board.frame();
+    for(const {f,previous,box} of tracks){
+      const side=f.side==='A'?1:-1;
+      f.body.getWorldPosition(p);
+      if(i<=32)assert(side*(p.z-previous.z)>-.001,'Roc reversed his retreat');
+      if(i>=23 && i<=32){
+        assert(side*p.z>4.5 && Math.abs(p.x-f.to.x)<1);
+        assert(-side*f.body.getWorldDirection(forward).z>.67,'Roc must face the fight');
+      }
+      if(i>=33){
+        assert(Math.abs(p.x)>3.5 || Math.abs(p.z)>4.25,'Roc cut across a corner');
+        box.expandByPoint(p);
+      }
+      if(i>1)assert(p.distanceTo(previous)<.65,'Roc jumped on the way to his circuit');
+      previous.copy(p);
+    }
+  }
+  for(const {box:{min,max}} of tracks)assert(min.x<-4.2 && max.x>4.2 && min.z<-4.8 && max.z>4.8);
+  board.playbackRate=1;board.sync([]);
+}
+console.log('PASS Roc retreats facing his opponent and clears all four corners on both sides');
 board.arena.nocturne=true;
 // Bright Wings gathers in shadow, crosses to the simulated cell and hits once.
 // An opposing copy shares the rig, but never the cast lighting.

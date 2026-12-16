@@ -28,23 +28,37 @@ function ensure(f){
   if(f.air)return f.air;
   const seed=((Number(f.unit?.uid)||1)*.61803398875%1)*tau;
   const side=f.side==='A'?1:-1;
-  // Pick the entry point nearest the deployment tile. A stable offset spaces
-  // adjacent copies without spending combat randomness or depending on FPS.
-  let best=Infinity,start=seed;
-  for(let k=0;k<24;k++){
-    const t=k*tau/24,p=orbit(f.cid,0,t,side,aim);
-    const d=(p.x-f.g.position.x)**2+(p.z-f.g.position.z)**2;
-    if(d<best){best=d;start=t}
+  // Pick a launch position behind the line, on the flier's own half.
+  // Different rows in a column fan out without using simulation RNG.
+  const {x:liftX,z:liftZ}=f.g.position;
+  const spread=(side*liftZ-2.25)*.44+.17*Math.sin(seed);
+  const roc=f.cid==='roc';
+  let entry;
+  if(roc){
+    // Enter the rear straight backwards, aligned with the deployment file.
+    const x=Math.max(-3.8,Math.min(3.8,liftX*1.13+spread));
+    entry=side*Math.acos(x/(flights.roc[1]*1.33));
+  }else{
+    const x=liftX*1.12+spread,z=side*Math.min(3.22,side*liftZ+1.45);
+    let best=Infinity;
+    for(let k=0;k<36;k++){
+      const t=k*tau/36+.095*Math.sin(seed),p=orbit(f.cid,0,t,side,aim);
+      const d=(p.x-x)**2+(p.z-z)**2;
+      if(d<best){best=d;entry=t}
+    }
   }
   // Lift from the deployment point even if the simulation takes a step
   // toward an enemy on the first beat. Smaller, faster wings clear it first.
   const beat=(flights[f.cid]||flights.griffin)[4];
-  const air=f.air={age:0,seed,entry:start+.28*Math.sin(seed),side,stroke:[],approach:0,
-    liftX:f.g.position.x,liftZ:f.g.position.z,rise:.405-.095*clamp((beat-4.6)/5.3),
+  const rise=.405-.095*clamp((beat-4.6)/5.3);
+  const air=f.air={age:0,seed,entry,side,stroke:[],approach:0,
+    liftX,liftZ,rise,watch:roc?1.64:.69+1.94*rise+.07*Math.sin(seed),
     yaw:f.g.rotation.y,bank:0,point:new T.Vector3(),last:null,pitch:0,drop:0,
     homeOrder:f.body.rotation.order,route:{},pathTime:0};
   f.body.rotation.order='YXZ';
   f.body.traverse(node=>{
+    if(node.isBone && node.name==='neck' && (roc||f.cid==='huma'||f.cid==='simurgh'))
+      air.neck={node,base:node.quaternion.clone()};
     const k=/^wing_([LR])_0?([1-4])$/.exec(node.name);
     if(k)air.stroke.push({node,s:k[1]==='L'?1:-1,i:Number(k[2]),base:node.quaternion.clone()});
     else if(/^wing_fold(_R)?$/.test(node.name))air.stroke.push({node,s:node.name.endsWith('_R')?-1:1,i:1,base:node.quaternion.clone()});
@@ -58,6 +72,8 @@ function ensure(f){
 export function restoreWings(f){
   if(f.air?.posed){
     for(const part of f.air.stroke)part.node.quaternion.copy(part.base);
+    const neck=f.air.neck;
+    if(neck)neck.node.quaternion.copy(neck.base);
     f.air.posed=false;
   }
 }
@@ -171,20 +187,48 @@ export function meetGround(f,delay=.4){
 const wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
 const tangent={};
 function circuit(f,a,beat){
-  const t=a.pathTime,route=orbit(f.cid,t,a.entry,a.side,a.route);
+  // Brake into a brief hover, then build forward speed from zero. An
+  // attack can take over at any time, including during the backstroke.
+  const run=Math.max(0,a.pathTime-a.watch);
+  const t=run<.72?run*run/1.44:run-.36;
+  const route=orbit(f.cid,t,a.entry,a.side,a.route);
   orbit(f.cid,t+.035,a.entry,a.side,tangent);
   a.course=Math.atan2(tangent.x-route.x,tangent.z-route.z);
   const p=a.point.set(route.x,route.y,route.z);
-  if(a.age<.84){
-    // Push back on the first downstroke. Ease out the extra displacement
-    // at the back rank so a corner launch stays inside the arena.
-    const climb=phase(.04,1,beat),out=phase(.12,.84,a.age);
-    const kick=.72*clamp(3.75-a.side*a.liftZ)*phase(.08,.81,beat);
+  if(a.age<1.25){
+    const climb=phase(.04,1,beat),out=phase(.16,1.25,a.age);
     p.x=a.liftX+(p.x-a.liftX)*out;
-    p.z+=(a.liftZ+a.side*kick-p.z)*(1-out);
-    p.y=.1+(p.y-.1)*climb+.09*climb*(1-phase(1,1.8,beat));
+    if(f.cid==='roc'){
+      const back=.38*phase(.05,1.42,beat)+.62*phase(.10,1.12,a.age);
+      p.z=a.liftZ+(p.z-a.liftZ)*back;
+    }else{
+      const kick=.87*clamp(3.75-a.side*a.liftZ)*phase(.08,.81,beat);
+      p.z+=(a.liftZ+a.side*kick-p.z)*(1-out);
+    }
+    p.y=.1+(p.y-.1)*climb+.13*climb*(1-phase(1,1.92,beat));
   }
   return p;
+}
+
+// Before the combat clock starts, let the eyes settle on one visible
+// opponent. This is a visual cue only. The simulation chooses every hit.
+function watchBearing(board,f,a,p){
+  const front=Math.atan2(-p.x,-a.side*1.25-p.z);
+  if(a.age<.38)return front;
+  if(!a.scouted){
+    a.scouted=true;
+    let best=Infinity;
+    for(const v of board.figs.values()){
+      if(!v.unit||v.side===f.side||v.dead||v.unit.hidden)continue;
+      const d=(v.g.position.x-p.x)**2+(v.g.position.z-p.z)**2;
+      if(d<best){best=d;a.mark=v}
+    }
+  }
+  const chosen=f.unit.target;
+  const mark=chosen?.alive&&!chosen.hidden?board.figs.get('b'+chosen.uid):a.mark;
+  if(!mark||mark.dead||mark.unit?.hidden)return front;
+  const foe=Math.atan2(mark.g.position.x-p.x,mark.g.position.z-p.z);
+  return front+wrap(foe-front)*phase(.38,1.13,a.age);
 }
 
 function intercept(f,a,target,attack,dive){
@@ -254,11 +298,12 @@ export function fly(board,f,dt){
   const home=phase(.28,1.48,a.finish||0);
   const anchor=Math.max(a.drop,a.pin,home);
   const glide=phase(0,.76,first)*(1-anchor);
-  const turn=phase(.4,.95,a.age);
+  const turn=phase(a.watch,a.watch+.72,a.pathTime);
+  const watch=(1-turn)*(1-focus)*glide;
   const launch=1-phase(.88,1.82,first);
   const [,,,,beat]=flights[f.cid]||flights.griffin;
   const wing=a.age*beat+a.seed;
-  const effort=Math.min(1,.45+.29*Math.sin(a.age*1.86+a.seed)+.72*(1-phase(0,1.05,a.age))+.49*Number(t>hit));
+  const effort=Math.min(1,.45+.29*Math.sin(a.age*1.86+a.seed)+.72*(1-turn)+.49*Number(t>hit));
   p.y+=glide*effort*.069*Math.sin(wing)*(1-dive);
 
   // The parent can walk and turn while the model is a board-width away.
@@ -269,23 +314,34 @@ export function fly(board,f,dt){
   pos.z=pos.z*anchor+(dz*c+dx*s)*(1-anchor);
   pos.y=pos.y*anchor+(p.y-f.g.position.y)*(1-anchor);
   (a.last??=new T.Vector3()).copy(pos);
-  let heading=a.course;
+  let heading=a.course,inward=a.yaw;
   // Keep watching the opposing front line through liftoff. Steer from
   // the current heading so a tangent crossing ±π cannot reverse the bank.
   if(turn<1){
-    const inward=Math.atan2(-p.x,-a.side*1.25-p.z);
+    inward=watchBearing(board,f,a,p);
     heading=a.yaw+wrap(inward-a.yaw)*(1-turn)+wrap(a.course-a.yaw)*turn;
   }
-  if(target)heading+=wrap(a.bearing-heading)*focus*(cue.ranged?.61:1);
+  if(target)heading+=wrap(a.bearing-heading)*focus*(cue.ranged?1-.39*turn:1);
   heading+=wrap(yaw-heading)*(1-glide);
   a.yaw+=wrap(heading-a.yaw)*(1-Math.exp(-dt*(focus?13:8)));
   const bank=a.route.bank*glide*turn*(1-.82*focus);
   a.bank+=(bank-a.bank)*(1-Math.exp(-dt*6));
-  const pitch=(.19-.32*launch*(1-focus))*glide+focus*(cue?.ranged?Math.min(.48,Math.max(-.25,a.tilt)):.47*Math.sin(Math.PI*clamp(t/hit))-.19*dive);
+  const pitch=.19*glide-(.19+.19*launch)*watch+focus*(cue?.ranged?Math.min(.48,Math.max(-.25,a.tilt)):.47*Math.sin(Math.PI*clamp(t/hit))-.19*dive);
   a.pitch+=(pitch-a.pitch)*(1-Math.exp(-dt*12));
   f.body.rotation.z+=a.bank;
   f.body.rotation.y+=wrap(a.yaw-yaw)*glide;
   f.body.rotation.x+=a.pitch;
+  if(a.neck){
+    const {node,base}=a.neck;
+    base.copy(node.quaternion);
+    if(watch){
+      // Lead the turn with the head, check the flank, then look down the
+      // line of attack. Let attack clips take over without a pose snap.
+      const scan=.23*Math.sin(a.seed)*phase(.20,.58,a.age)*(1-phase(.64,1.23,a.age));
+      node.rotateY(watch*(scan+Math.max(-.42,Math.min(.42,wrap(inward-a.yaw)))));
+      node.rotateX(watch*(.16+.16*phase(.43,1.08,a.age)));
+    }
+  }
 
   // Raise the leading edge before the body lifts, then drive the wing
   // tips down in sequence. Blend back to the individual's cruising rhythm.

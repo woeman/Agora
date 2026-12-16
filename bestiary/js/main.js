@@ -8,6 +8,7 @@ import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
+import {flightCameraPose} from './camera-views.js';
 import {playFor, toggleMusic, musicOn, cue, resume} from './music.js';
 import {ANNOUNCER, TIPS} from './lines.js';
 import {COMPONENTS, ITEMS, isComp, itemName, itemArt, itemStats, itemTxt, giveItem, applyItems, randomComponent, randomItem} from './items.js';
@@ -82,8 +83,34 @@ function boot() {
     throw err;
   }
   const fit = () => { const top = $('#top').offsetHeight, dock = $('#dock').offsetHeight; const c = $('#gl'); document.documentElement.style.setProperty('--dockH', dock + 'px'); document.documentElement.style.setProperty('--topH', top + 'px'); c.style.top = top + 'px'; c.style.height = (innerHeight - top - dock) + 'px'; $('#ov').style.top = top + 'px'; $('#ov').style.height = c.style.height; board.resize(innerWidth, innerHeight - top - dock); };
-  addEventListener('resize', fit); new ResizeObserver(fit).observe($('#dock')); fit();
-  board.onTick = dt => tick(dt);
+  // The standalone Bestiary and its sandbox have no modes camera director.
+  // Always fit from the normal bench view, never from a previous zoom.
+  let baseline, scene, lift=0;
+  function aim(pose){
+    board.home.fromArray(pose.home); board.look.fromArray(pose.look);
+    board.C.position.copy(board.home); board.C.lookAt(board.look);
+  }
+  function frameRoc(){
+    aim(flightCameraPose(baseline,board.C.aspect,board.C.getEffectiveFOV(),lift,true));
+  }
+  function resize(){
+    fit();
+    baseline={home:board.home.toArray(),look:board.look.toArray()};
+    if(board.wideRoc)frameRoc();
+  }
+  addEventListener('resize', resize); new ResizeObserver(resize).observe($('#dock')); resize();
+  board.onTick = dt => {
+    tick(dt);
+    if(scene!==board.battle){
+      if(board.wideRoc)aim(baseline);
+      scene=board.battle; lift=0;
+      board.wideRoc=!!scene && !board.still && scene.units.some(u=>u.cid==='roc');
+    }
+    if(board.wideRoc && lift<1){
+      lift=Math.min(1,lift+dt*Math.min(4,board.playbackRate||1)/.55);
+      frameRoc();
+    }
+  };
   $('#gl').addEventListener('pointerup', e => { if (S && S.proto && battle) panFocus(board.figAt(e.clientX, e.clientY)); else if (S && S.phase === 'fight' && battle) statTap(board.figAt(e.clientX, e.clientY)); else if (S && S.proto === 'sandbox') { if (S.phase === 'plan') sbTap(board.pick(e.clientX, e.clientY)); } else tap(board.pick(e.clientX, e.clientY)); });
   $('#ustat').addEventListener('click', e => { if (e.target.closest('[data-all]')) { statAll = !statAll; statDraw(); } else if (e.target.closest('[data-x]')) statTap(null); });
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = () => S && S.proto === 'sandbox' ? sbFight() : fight(); $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };

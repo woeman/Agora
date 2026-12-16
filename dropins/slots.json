@@ -842,15 +842,20 @@
       "branch": "chatgpt/air-clash-2026-12-17",
       "requestedBy": "Will",
       "pullRequest": 184,
-      "reason": "Will requested air-to-air melee for all flying champions and a balance pass to keep them engaged with ground opponents. Give flyers a quicker takeoff facing the fight. Add short aerial interceptions, limit optional focus on one enemy and exercise the behaviour on both boards. Track rival dragon purchases during gameplay so changes to who wins do not hide them.",
+      "reason": "Will requested air-to-air melee for all flying champions and a balance pass to keep them engaged with ground opponents. Give flyers a quick takeoff, watch the opposing line and let Roc back into a wider circuit outside the board. Keep Roc in frame in modes and the standalone Bestiary. Add short aerial interceptions, limit optional focus on one enemy and exercise the behaviour on both boards. Track rival dragon purchases during gameplay so changes to who wins do not hide them.",
       "files": [
         "bestiary/js/board.js",
+        "bestiary/js/camera-views.js",
         "bestiary/js/data.js",
+        "bestiary/js/main.js",
         "bestiary/js/nocturne-combat.js",
         "bestiary/js/sim.js",
+        "bestiary/js/sky-paths.js",
         "bestiary/js/winged-flight.js",
+        "bestiary/modes/js/agora/fight3d.js",
         "dropins/slots.json",
         "tools/test-bestiary.mjs",
+        "tools/test-camera-views.mjs",
         "tools/test-nocturne-combat.mjs",
         "tools/test-winged-targets.mjs"
       ]

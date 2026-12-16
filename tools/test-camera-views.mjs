@@ -146,17 +146,41 @@ for(const [width,height] of [[320,740],[390,844],[768,1024],[900,900],[844,390],
       if (night && !c.index) base.zoom=nocturneZoom(base,width,height);
       const fov=base.getEffectiveFOV();
       assert.equal(flightCameraPose(pose,aspect,fov,0),pose,'camera jumped on takeoff');
-      const camera=projectCamera(flightCameraPose(pose,aspect,fov,1),aspect,fov);
+      const rest=flightCameraPose(pose,aspect,fov,0,true);
+      const launch=flightCameraPose(pose,aspect,fov,.001,true);
+      assert(Math.hypot(...rest.home.map((x,i)=>x-launch.home[i]))<.001,'Roc camera jumped on takeoff');
+      const perched=projectCamera(rest,aspect,fov);
+      const regular=flightCameraPose(pose,aspect,fov,1);
+      assert.deepEqual(regular,flightCameraPose(pose,aspect,fov,1,false));
+      const camera=projectCamera(regular,aspect,fov);
+      const wide=projectCamera(flightCameraPose(pose,aspect,fov,1,true),aspect,fov);
+      const point=new T.Vector3();
+      function check(lens,x,y,z,id){
+        point.set(x,y,z).project(lens);
+        assert(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1,
+          `${view.id} clipped ${id} at ${width}x${height}`);
+      }
+      for(const p of boardEnvelope({guest}))check(wide,...p,'board');
+      for(const sign of [-1,1])for(const side of [-1,1])
+        check(perched,sign*4.2,1.9,side*3.75,'resting Roc');
       for(const [id,[period]] of Object.entries(flights)) {
         for(let i=0;i<32;i++) {
           const p=orbit(id,period*i/32,.5,-1);
           for(let a=0;a<8;a++) {
-            const v=new T.Vector3(p.x+1.5*Math.cos(a*Math.PI/4),p.y+1.1,p.z+1.5*Math.sin(a*Math.PI/4)).project(camera);
-            assert(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<1,
-              `${view.id} clipped ${id} at ${width}x${height}`);
+            const x=p.x+1.5*Math.cos(a*Math.PI/4),z=p.z+1.5*Math.sin(a*Math.PI/4);
+            if(id!=='roc')check(camera,x,p.y+1.1,z,id);
+            check(wide,x,p.y+1.1,z,id);
           }
         }
         routes++;
+      }
+      // The retreat can reach the back rail off-centre, outside the regular
+      // elliptical path. Cover both armies and both high and low strokes.
+      for(const sign of [-1,1])for(const side of [-1,1])for(const y of [1.75,3.7]){
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          check(wide,sign*3.8+1.5*Math.cos(a),y,side*flights.roc[2]+1.5*Math.sin(a),'Roc retreat');
+        }
       }
       c.next();
     }

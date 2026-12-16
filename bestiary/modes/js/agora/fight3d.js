@@ -160,7 +160,8 @@ async function initialiseBoard() {
       // Ease out with takeoff. Nocturne also follows the landing back to
       // planning, while Classic keeps its existing victory close-up.
       if (b.battle && b.flightView != null && !b.still && (!b.battle.over || b.arena?.nocturne)) {
-        const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+dt/.85);
+        const advance=b.wideRoc ? dt*Math.min(4,b.playbackRate || 1)/.55 : dt/.85;
+        const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+advance);
         const changed=t!==b.flightView;
         b.flightView=t;
         if (changed && !choices?.orbit && !choices?.rotating) {
@@ -221,13 +222,13 @@ function compose(b,whole,court) {
     aimCamera(b,pose);
     b.C.zoom = nocturneZoom(b.C,court.width,court.height);
     b.C.updateProjectionMatrix();
-    if (!b.battle || !b.flightView) return;
+    if (!b.battle || (!b.flightView && !b.wideRoc)) return;
   }
   poseCamera(b,pose);
 }
 function poseCamera(b,pose) {
-  if (b.battle && b.flightView && !b.cameraChoices?.orbit)
-    pose=flightCameraPose(pose,b.C.aspect,b.C.getEffectiveFOV(),b.flightView);
+  if (b.battle && (b.flightView || b.wideRoc) && !b.cameraChoices?.orbit)
+    pose=flightCameraPose(pose,b.C.aspect,b.C.getEffectiveFOV(),b.flightView,b.wideRoc);
   aimCamera(b,pose);
 }
 function aimCamera(b,pose) {
@@ -587,6 +588,11 @@ export async function play3d(B, o, done) {
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;
+  b.wideRoc=b.flightView!=null && B.units.some(u=>u.cid==='roc');
+  // The pre-fight look is in wall time. Keep the first wingbeat and camera
+  // on that clock even when the player has selected accelerated combat.
+  const aerialOpening=b.flightView!=null && !o.auto;
+  if(aerialOpening)b.playbackRate=1;
   b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
@@ -597,7 +603,7 @@ export async function play3d(B, o, done) {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
-    b.playbackRate=spd();
+    b.playbackRate=aerialOpening && hold>0 ? 1 : spd();
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
     if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
