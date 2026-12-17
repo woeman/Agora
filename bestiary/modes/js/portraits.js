@@ -28,7 +28,7 @@ const ranked = {
 };
 const single = {
   jormungandr:[44,50], apep:[50,46], anzu:[49,45], tiamat:[48,57],
-  whitediv:[47,34], falak:[53,45],
+  falak:[53,45],
   draugr:[47,40], banshee:[46,35], shahmaran:[51,45], fenrir:[53,48],
   sleipnir:[55,37], sphinx:[49,41],
 };
@@ -53,7 +53,7 @@ const illustrated = {
 };
 
 const preserveHeight = new Set(['garuda','bahamut','karkadann','peri','pazuzu','mushussu','tiamat','whitediv']);
-const jpeg = new Set('mokele mummy naga nandibear ninki nue oni orochi pazuzu pegasus peri pixiu popobawa qilin rakshasa sasabonsam scarab shahmaran sleipnir sobek sphinx tengu tiamat tokoloshe vetala vritra whitediv yali zmey'.split(' '));
+const jpeg = new Set('mokele mummy naga nandibear ninki nue oni orochi pazuzu pegasus peri pixiu popobawa qilin rakshasa sasabonsam scarab shahmaran sleipnir sobek sphinx tengu tiamat tokoloshe vetala vritra yali zmey'.split(' '));
 
 export function painting({id}, base = '../art/', star = 1) {
   if (![1,2,3].includes(+star)) star = 1;

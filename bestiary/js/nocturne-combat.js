@@ -41,7 +41,7 @@ export const spells={
   roc:        [0xff9135,null,null,.91],
   simurgh:    [0x87e6cf,'quill','blessing',.60],
   tiamat:     [0x71caff,'tide','tidepool',.60],
-  whitediv:   [0xced5fa,null,'abyss',.53],
+  whitediv:   [0xb456ff,null,'abyss',.53],
   zahhak:     [0x9fe9a9,'wind',null,.58]
 };
 const strikes={

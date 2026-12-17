@@ -29,6 +29,11 @@ const finishes = {
     boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
     sky:true, motif:'prism', colour:0x48ffe2, light:3.15
   },
+  whitediv: {
+    ranks:[['The White Demon',47,36],['The Gatebreaker',52,40],['The Eater of Light',50,55]],
+    firstBlood:true, boardScale:[.68,.706,.728], galleryScale:[.68,.68,.645],
+    portraitRatio:1, motif:'violet', colour:0xb15bff, light:2.6
+  },
   garuda: {
     ranks:[['The Serpent Hunter',46,27],['The Golden Vanguard',53,31],['The Immortal King of Birds',49,38]],
     firstBlood:true, boardScale:[.66,.67,.645], galleryScale:[.645,.62,.555],

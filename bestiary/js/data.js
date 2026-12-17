@@ -344,7 +344,7 @@ export const CREATURES = [
     myth: 'A fierce one-horned beast of Persian and Arab tales, strong enough to carry an elephant on its horn; only the ring-dove’s song could calm it.',
     ab: {name: 'Horn of the Steppe', type: 'stampede', p: 280, stun: .8, txt: 'Charges down its column: {p} to every rival in the line and a short stun.'},
     look: ['#7a6a5a', '#e0d0a0'], meshy: 'a rhinoceros-like beast with one huge curved horn, armoured hide, lion tail, charging'},
-  {id: 'whitediv', name: 'White Div', cost: 4, realm: 'persia', kinds: ['trickster', 'deathless'], range: 1, vellum: 'persian',
+  {id: 'whitediv', name: 'Dīv-e Sepīd', cost: 4, realm: 'persia', kinds: ['trickster', 'deathless'], range: 1, vellum: 'persian',
     myth: 'The demon lord of Mazandaran in the Shahnameh, who blinded the Persian army until Rostam killed him in his cave and cured the king with his blood.',
     ab: {name: 'Blinding Spell', type: 'blind', p: 170, miss: .5, dur: 3, txt: 'Darkens the field: every rival takes {p} and misses 50% of its attacks for 3 seconds.'},
     look: ['#e8e8e0', '#3a3a5a'], meshy: 'a huge pale demon with horns, shaggy white hair, a heavy club and fangs, standing in a cave mouth'},

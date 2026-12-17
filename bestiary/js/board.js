@@ -53,6 +53,7 @@ export const BENCH = 8;
 const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {nightForm} from './nocturne-ranks.js';
+import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
@@ -222,7 +223,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
-  if((f.combat || f.jinn) && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
+  if((f.combat || f.jinn || f.cid==='whitediv') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -725,7 +726,7 @@ export class Board {
           if(!form || !['roc','huma','simurgh','nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
           flameIt(id, wrap);
         }
-        m.scene = wrap; m.clips = m.jinn?.actions ?? gl.animations; m.state = 'ok';
+        m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; m.state = 'ok';
         m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, () => {
         m.state = 'none';
@@ -1058,7 +1059,7 @@ export class Board {
           playClip(f,f.cid==='fafnir'?'breath':'cast');
           legendCast(this,f,list,e,timed);
         }
-        else if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
+        else if (f.cid === 'whitediv') { playClip(f, f.acts?.cast ? 'cast' : 'attack'); lag = rockCast(this, f, tg); }
         else if (f.cid === 'ifrit' && (e.main || tg[0])) {
           if(f.jinn)playClip(f,'cast');
           else this.schedule(() => playClip(f, 'attack'), 200);

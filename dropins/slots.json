@@ -1186,6 +1186,34 @@
         "tools/test-court.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/div-violet-dominion-2026-12-18",
+      "requestedBy": "Will",
+      "pullRequest": 194,
+      "reason": "Will approved publishing all three Dīv-e Sepīd models, rank-specific shop and bestiary cards, and violet effects in game. Keep the champion ID, simulation and spell timing intact.",
+      "files": [
+        "bestiary/art/portraits/whitediv-1.webp",
+        "bestiary/art/portraits/whitediv-2.webp",
+        "bestiary/art/portraits/whitediv-3.webp",
+        "bestiary/js/board.js",
+        "bestiary/js/data.js",
+        "bestiary/js/div-violet.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/specials.js",
+        "bestiary/models/whitediv.glb",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/ranks/nocturne/whitediv-2.glb",
+        "bestiary/ranks/nocturne/whitediv-3.glb",
+        "dropins/slots.json",
+        "tools/test-court.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

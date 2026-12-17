@@ -17,7 +17,7 @@ import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
 // A promoting offer follows the same form as its new board portrait.
-for (const id of ['girtablilu','marid','pazuzu','kraken','bahamut','karkadann','mushussu','garuda']) {
+for (const id of ['girtablilu','marid','pazuzu','kraken','bahamut','karkadann','mushussu','garuda','whitediv']) {
   for (const star of [1,2,3]) {
     const card = nocturneOffer(byId[id],star);
     assert.equal(card,painting(byId[id],undefined,star));
@@ -25,8 +25,8 @@ for (const id of ['girtablilu','marid','pazuzu','kraken','bahamut','karkadann','
     assert.ok(card.includes('data-rank="' + rankForm(id,star).star + '"'));
     assert.ok(card.includes('/'+id+'-'+star),id);
     const form=rankForm(id,star);
-    if(id==='garuda'){
-      assert.equal(form.key,star===1?id:'ranks/nocturne/garuda-'+star);
+    if(id==='garuda'||id==='whitediv'){
+      assert.equal(form.key,star===1?id:'ranks/nocturne/'+id+'-'+star);
       assert.ok(card.includes('--ratio:1;'));
     }
     if(form.finish?.firstBlood){
