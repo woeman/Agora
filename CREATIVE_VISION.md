@@ -104,6 +104,56 @@ The roster and asset work has also driven improvements and requests for the shop
 
 The past week was predominantly about making the champions *look like beings worth caring about*. The next stage is deciding how the game lets players *experience their growth*: evolution pacing, attachment, aerial versus grounded tactics, mythological abilities and the choice between a competitive single-match arc and a longer Saga. Preserve the strong visual identity while testing these mechanics in small, reversible prototypes.
 
+## Aerial combat prototype brief — 17 December 2026
+
+**Status: exploratory design, not implemented.** Creator prefers pure-winged units to alternate naturally between airborne and grounded phases. Do not change production combat without a separate implementation decision.
+
+### Test roster
+- Pure-winged: **Huma**, **Roc**, and **third pure-winged champion — confirm exact roster identity before coding**.
+- Hybrid / semi-winged: **Pazuzu**, **Anzu**, **Garuda**.
+- Grounded sparring partners: one heavy grappler, one ordinary melee unit and one ranged unit (confirm actual champions from roster).
+
+### Core rule: the body, not the tile, is the target
+Maintain logical formation and pathfinding coordinates, but separately track actual position, height, reach and vulnerability. An airborne target cannot receive ordinary ground-melee damage while physically out of reach. Do not leave a hittable invisible proxy on the board. Ranged and anti-air abilities can target flying units with valid reach. On landing or grounding, restore legitimate melee interaction.
+
+### Suggested prototype state machine
+**Grounded → Takeoff → Airborne → Dive/Approach → Landing → Grounded**; with interrupts **Intercepted → Grappled → Ground-slam → Grounded/Staggered → Recovery**. State changes should be authoritative for targeting and damage. Transition animations should sync with contact events; never deal damage before visible contact.
+
+### Grounding choreography (first vertical slice)
+1. Roc visibly commits to a dive: banks, folds wings and descends toward Pazuzu.
+2. Pazuzu braces on the ground, then leaps with a forceful wingbeat into Roc's reachable flight path.
+3. Contact window: claws catch Roc's leg or wing-root; both models lock to a controlled two-character grapple anchor.
+4. Pazuzu twists and drags Roc down; Roc's body rotates and wings flare rather than clipping through the ground.
+5. Ground impact: dust, feathers, camera shake and a brief hit-stop; Roc enters a clearly signalled **grounded/staggered** state.
+6. Nearby melee units may now legitimately target Roc; Roc then pushes upright, unfurls wings and either fights on foot or takes off after recovery.
+
+If interception misses, Pazuzu lands and recovers; Roc continues its dive. Add cooldown, stamina or a similar constraint so repeated pinning cannot permanently disable fliers.
+
+### Distinct hybrid identities
+- **Pazuzu:** heavy quadrupedal/feral lunge and violent grab; no sustained hover.
+- **Anzu:** strong wingbeat, knockback or aerial disruption; brief leap to intercept.
+- **Garuda:** precise agile burst flight, aerial catch and controlled return to ground.
+
+These are character briefs, not approved finished animations or kits.
+
+### Pure-winged behaviour
+Each true flier cycles between aerial patrol, swoop, landing and grounded engagement. Landings are deliberate opportunities for counterplay, not only punishments. Tune flight windows and height so the board remains readable on mobile. No permanent immunity or endless stalling.
+
+### Implementation sketch
+Prototype behind a development toggle or isolated arena. Reuse existing rigs and authored clips where suitable; create placeholder animation events for **takeoff, dive, intercept, grapple, slam, stagger, recover** before commissioning final bespoke clips. Use deterministic state transitions, timed hitboxes and temporary joint/anchor constraints instead of expensive full-body physics. Validate animation root motion, collision, attack reach, targeting, clipping and frame rate on desktop and mobile.
+
+### Acceptance tests
+- No ordinary ground melee damage against out-of-reach airborne bodies.
+- Roc can take off, dive, land and be attacked while grounded.
+- Pazuzu can visibly intercept and ground Roc with synchronized contact; missed grabs do not magically damage or teleport Roc.
+- All three hybrids have different movement silhouettes.
+- Grounded units re-target sensibly rather than swing at empty board positions.
+- Camera, telegraphs, status indicators and effects remain legible on phone.
+- No permanent air invulnerability, stun-lock or obvious performance regression.
+
+### Questions before production
+Confirm third pure-winged champion; identify the existing flight/attack animation clips and combat state code; choose prototype test arena; decide initial grounding duration and cooldown from playtesting rather than hard-coding design guesses.
+
 ## Collaboration protocol
 
 - **Approved direction** = the creator explicitly likes or has locked the principle.
