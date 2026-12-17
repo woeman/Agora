@@ -1,0 +1,34 @@
+/* Borrow the match canvas without exposing the HUD during either descent. */
+#arena3d[data-cut] {
+  display:block!important;
+  position:fixed;
+  inset:0;
+  z-index:100000;
+  background:#010508;
+  touch-action:none;
+}
+#arena3d[data-cut] > :not(#gl3,.skip-sundering) {display:none!important}
+#arena3d[data-cut]::after {display:none}
+#arena3d[data-cut] .skip-sundering {
+  position:absolute;
+  right:max(18px,env(safe-area-inset-right));
+  bottom:max(14px,env(safe-area-inset-bottom));
+  min-height:44px;
+  padding:6px 20px;
+  color:#e0d6bd;
+  background:linear-gradient(#152121bf,#081215e8);
+  font:600 13px 'Cinzel',serif;
+  border:1px solid #aa936b85;
+  box-shadow:inset 0 0 0 2px #0b181b,0 4px 18px #0107084f;
+  cursor:pointer;
+}
+#arena3d[data-cut] .skip-sundering:focus-visible {outline:1px solid #ffe8a8;outline-offset:3px}
+html[data-sundering] body.court:has(#game:not([hidden])) .dusk {
+  background:radial-gradient(ellipse at 50% 0%,#14343c,#061216 68%,#020507);
+}
+html[data-sundering] :is(#sub,#game #advice) {color:#e4d5b5}
+html[data-sundering] #game #shopbar .btn {filter:saturate(.6) brightness(.92)}
+html[data-sundering] #game #shopbar .btn.pri {filter:sepia(.21) saturate(.73)}
+html[data-sundering=ended] body.court:has(#modal.show) :is(#arena3d,#game,.top,.dusk) {visibility:hidden!important}
+html[data-sundering=ended] body.court:has(#modal.show) {background:black}
+

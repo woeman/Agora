@@ -74,7 +74,8 @@ const finishes = {
     motif:'gate', colour:0xffd17b, light:3.5
   },
   karkadann: {
-    ranks:[["The Wanderer",53,57],["The Iron Steppe",54,57],["The Mountain Breaker",51,55]],
+    ranks:[['The Chainbreaker',42,63],['The Iron Steppe',58,64],['The Mountain Breaker',42,64]],
+    firstBlood:true, boardScale:[.435,.47,.49], galleryScale:[.575,.61,.625],
     motif:'dust', colour:0xffac48, light:3.4
   },
   peri: {
@@ -88,8 +89,14 @@ const finishes = {
     motif:'tide', colour:0x4ae8ff, light:4.6
   },
   mushussu: {
-    ranks:[['Kilnscale',0,77],['The Glazed Guard',36,43],['Warden of Ishtar',100,5]],
-    boardScale:[.86,1,1.14],motif:'ishtar',colour:0x66bfff,light:3.9
+    ranks:[['Kilnscale',60,45],['The Glazed Guard',59,40],['Warden of Ishtar',36,41]],
+    firstBlood:true, boardScale:[.49,.655,.735], galleryScale:[.64,.82,.885],
+    motif:'ishtar', colour:0x66bfff, light:3.9
+  },
+  bahamut: {
+    ranks:[['The Lantern Below',44,44],['The Silver Tide',58,43],['The Eclipse',42,44]],
+    firstBlood:true, boardScale:[.49,.54,.60], galleryScale:[.625,.667,.71],
+    motif:'ruby', colour:0xff3946, light:3.25
   }
 };
 
@@ -97,13 +104,14 @@ const forms=new Map();
 for(const [id,finish] of Object.entries(finishes)){
   const scales=finish.boardScale || (id==='humbaba'?[.99,1.115,1.26]:[1,1.068,1.16]);
   forms.set(id,finish.ranks.map(([title,x,y],i)=>{
-    const star=i+1, name=id+'-'+star, strip=id==='mushussu';
-    // The three birds share their first sculpt with the base roster and podium.
-    const key=finish.sky && star===1 ? id : 'ranks/nocturne/'+name;
-    return {id,title,x,y,star,finish,scale:scales[i],strip,key,
+    const star=i+1, name=id+'-'+star;
+    // The first sculpt is also the offline fallback for the higher ranks.
+    const key=(finish.sky || finish.firstBlood) && star===1 ? id : 'ranks/nocturne/'+name;
+    const folder=finish.firstBlood ? '../art/portraits/' : '../ranks/nocturne/';
+    return {id,title,x,y,star,finish,scale:scales[i],key,
       echoKey:id==='nasnas'?'ranks/nocturne/'+name+'-echo':undefined,
       galleryKey:id==='fafnir'?'ranks/nocturne/'+name+'-gallery':undefined,
-      image:new URL('../ranks/nocturne/'+(strip?id:name)+'.webp',import.meta.url).href};
+      image:new URL(folder+name+'.webp',import.meta.url).href};
   }));
 }
 export function nightForm(id,star=1){return forms.get(id)?.[star-1]}

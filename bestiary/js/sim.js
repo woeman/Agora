@@ -132,6 +132,25 @@ function pickTarget(B, u) {
   return u.target = best;
 }
 
+// The two ground runners follow the same rule as circling fliers. Choose
+// from logical cells only, so watching, skipping or changing cameras is neutral.
+function rubyTarget(B, u) {
+  if (u.cid !== 'bahamut') return null;
+  u.rubyCount = (u.rubyCount || 0) + 1;
+  if (u.rubyCount % 3 || forcedTarget(u)) return null;
+  let best = null, score = Infinity;
+  for (const v of B.units) {
+    if (v.side === u.side || !v.alive || v.hidden || v.untargetable || v.invulnerable) continue;
+    const air = isSkyborne(v.d) && !v.grounded;
+    if (!air && !v.orbiting && v.cid !== 'mushussu' && v.cid !== 'manticore') continue;
+    const distance = cheb(u, v);
+    if (distance > 3) continue;
+    const q = distance + (air ? 0 : 4);
+    if (q < score || (q === score && v.uid < best.uid)) { best = v; score = q; }
+  }
+  return best;
+}
+
 const GROUND_ATTACKS = 2, INTERCEPT_WINDOW = 1.5;
 function basicTarget(B, u, normal) {
   if (!isSkyborne(u.d) || forcedTarget(u) || isSkyborne(normal.d) || u.groundAttacksDue > 0) return normal;
@@ -331,7 +350,8 @@ function step(B, dt) {
     u.cd -= dt * asNow;
     if (u.cd <= 0) {
       u.cd += 1;
-      const victim = basicTarget(B, u, t);
+      const ruby = rubyTarget(B, u);
+      const victim = ruby || basicTarget(B, u, t);
       const clash = isSkyborne(u.d) && isSkyborne(victim.d);
       if (clash) {
         // Misses, dodges and blocks spend the same attack. No extra hit,
@@ -340,7 +360,7 @@ function step(B, dt) {
         victim.contestedUntil = B.t + INTERCEPT_WINDOW;
         victim.challenger = u.uid;
       } else if (u.groundAttacksDue > 0) u.groundAttacksDue--;
-      emit(B, {t: 'atk', a: u.uid, b: victim.uid, ranged: !clash && u.range > 1, ...(clash ? {clash: true} : {})});
+      emit(B, {t: 'atk', a: u.uid, b: victim.uid, ranged: !!ruby || (!clash && u.range > 1), ...(ruby ? {ruby:true} : {}), ...(clash ? {clash: true} : {})});
       const n = damage(B, u, victim, u.atk * u.atkMul, 'atk');
       u.mana = Math.min(u.maxMana, u.mana + 10 * u.manaMul);
       if (n && u.steal) heal(B, u, n * u.steal);

@@ -1,3 +1,4 @@
+import {mountRuby,fireRuby} from './ruby-lance.js';
 import {skyFire} from './sky-fire.js';
 import {evade} from './sky-hunt.js';
 import {prepareJinn,jinnMotion} from './jinn.js';
@@ -52,7 +53,7 @@ const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, f
 import {graphics, reducedMotion} from './display.js';
 import {nightForm} from './nocturne-ranks.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
-import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
+import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 const figureSize=(id,star)=>.92+byId[id].cost*.052+(star-1)*.12;
 // Cast the main silhouette only. Fire, water, particles and small ornaments
@@ -180,12 +181,14 @@ function jewelTick(f, dt) {
   J.halo.material.opacity = .18 + .55 * pulse + .7 * u; J.halo.scale.setScalar(1 + .8 * pulse + 2.2 * u); J.core.material.opacity = .45 + .5 * Math.max(pulse, u);
 }
 // a few of ChatGPT's rigged moves don't suit the board, so those creatures play a calmer clip of their own in that slot (Dec 13 review):
-// Mušḫuššu's idle and taunt swing it round on the spot, Garuda's taunt flies off the floor, Falak's crawl smears its tail
+// Garuda's taunt flies off the floor, Falak's crawl smears its tail
 export {CLIP_SWAP} from './pose.js';
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
   const sw = CLIP_SWAP[f.cid]; if (sw) for (const k in sw) { const src = sw[k]; if (src && by[src]) { by[k] = by[src]; delete by[src]; } else if (!src) delete by[k]; }
-  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; f.jewelB = named.jewel || null; if (f.jewelB) jewel(f);
+  const named = {}; root.traverse(o => { if (o.isBone) named[o.name] = o; }); f.tents = []; f.headB = named.head || null; f.mouthB = named.mouth || null; f.jewelB = named.jewel || null;
+  if (f.cid==='bahamut') mountRuby(f,root);
+  if (f.jewelB) jewel(f);
   for (let k = 1; named[`tentacle_${k}_01`]; k++) { const c = []; for (let i = 1; named[`tentacle_${k}_${String(i).padStart(2, '0')}`]; i++) c.push(named[`tentacle_${k}_${String(i).padStart(2, '0')}`]); f.tents.push(c); }
   if (f.cid === 'girtablilu' && named.gateTip && named.gateJaw0 && named.gateJaw1) f.gateTips = named;
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
@@ -349,8 +352,8 @@ export class Board {
   // ------------------------------------------------------------------ the setting round the floor
   // Each region has its own ground, sky, light, trees and ruins; the hall is the dark room the picker sits over.
   // When a region starts the camera sweeps in low over the scenery, then settles on the floor.
-  setArena(mode, theme = null) {
-    theme = theme === 'sapphire-night' ? theme : null;
+  setArena(mode, theme = null, custom = null) {
+    theme = custom ? 'sundering' : theme === 'sapphire-night' ? theme : null;
     if (this.arenaMode === mode && this.arenaTheme === theme) return;
     this.endBattleLight();
     this.arenaMode = mode; this.arenaTheme = theme; this.arenaTime = 0;
@@ -370,7 +373,7 @@ export class Board {
       else disposeArenaAssets(old.root, [old.daisMap, this.daisMap], [this.defaultTile, this.enamel]);
     }
     this.daisMap = null;
-    const a = this.arena = theme ? buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base}) :
+    const a = this.arena = custom ? custom(this) : theme ? buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base}) :
       buildArena(mode, (url, root, use) => this.loader.load(url, g => {
         if (this.arena?.root !== root) { disposeArenaAssets(g.scene); return; }
         g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -633,7 +636,8 @@ export class Board {
   // Load just the visible ranks. Shared ranks reuse the same cache in both arenas.
   model(id, f, fallback = false) {
     const classic=rankForm(id,f.star);
-    const form = !fallback && (f.night?nightForm(id,f.star):classic?.finish && classic);
+    const form = fallback ? classic?.finish?.firstBlood && rankForm(id,1)
+      : f.night?nightForm(id,f.star):classic?.finish && classic;
     const key = fallback ? id : ((f.nasEcho && form?.echoKey) || form?.key || rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
@@ -644,6 +648,9 @@ export class Board {
         if(form?.finish?.jinn){
           // Split the continuous water and fire tracks once per cached rank.
           m.jinn=prepareJinn(sc,form,gl.animations);
+        }else if(form?.finish?.firstBlood){
+          finishRank(sc,form);
+          placeFirstBlood(sc,form,form.scale/figureSize(id,form.star));
         }else if(form?.id==='ghoul'){
           // Use one physical scale per rank, independent of the halo and plinth.
           finishRank(sc,form);
@@ -675,7 +682,7 @@ export class Board {
           }
         }
         const wrap = new THREE.Group(); wrap.add(sc);
-        if(!m.jinn){
+        if(!m.jinn && !form?.finish?.firstBlood){
           if(!form || !['roc','huma','simurgh','nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
           flameIt(id, wrap);
         }
@@ -710,7 +717,7 @@ export class Board {
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null;
     const s = skinClone(m.scene);
     s.traverse(o => { if (o.isMesh) {
-      o.castShadow = m.jinn ? jinnShadow(o.material) : !(custom && f.cid==='peri' && o.material?.transparent);
+      o.castShadow = m.jinn ? jinnShadow(o.material) : !(custom && (f.cid==='peri'||form.finish?.firstBlood) && o.material?.transparent);
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
@@ -762,6 +769,7 @@ export class Board {
     (this.pendingFX ||= []).push({fn, remaining:ms/1000});
   }
   release(x) {
+    x.releaseRuby?.();
     if (x.m) {
       this.S.remove(x.m);
       x.m.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose();});
@@ -836,6 +844,17 @@ export class Board {
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; this.schedule(() => { if (this.figs.get(f.key) === f) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
+        if(e.ruby && !this.still){
+          const next=list[list.indexOf(e)+1];
+          const missed=next?.t==='dodge'||next?.t==='miss';
+          const at=fireRuby(this,a,b,missed);
+          if(missed){
+            timed.set(next,at);
+            if(next.t==='dodge')evade(b,at);
+          }else alignImpact(list,e,at,timed);
+          a.lastAct=this.clock.elapsedTime;
+          continue;
+        }
         const swing = atkClip(a);
         if(!this.still && this.battle && (winged(a)||e.clash)){
           playClip(a,swing);
@@ -1147,7 +1166,7 @@ export class Board {
       // hovers and sways, each on its own slow timing; attacks step in and back, hits slide it back a touch, and every move eases.
       const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1;
       // in a fight every champion turns to face the one it is fighting (Will, Dec 13), easing round rather than snapping
-      if (u && this.battle && !f.dead) { const tf = f.bullStrike?.target || f.ossuaryStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
+      if (u && this.battle && !f.dead) { const tf = f.rubyLock || f.bullStrike?.target || f.ossuaryStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
         const mv = !f.pushed && f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
         const want = mv ? Math.atan2(f.to.x - f.g.position.x, f.to.z - f.g.position.z) : tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
         let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
@@ -1319,7 +1338,8 @@ export class Board {
     const fog=this.wideRoc && this.battle ? this.S?.fog : null;
     const retreat=fog && this.look && !this.cameraChoices?.orbit
       ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
-    if(retreat){
+    if(this.arena?.paint) this.arena.paint();
+    else if(retreat){
       const {near,far}=fog;
       fog.near=near+retreat;fog.far=far+retreat;
       try{this.R.render(this.S,this.C)}

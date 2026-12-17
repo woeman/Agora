@@ -23,13 +23,45 @@ let B3 = null, b3fail = Q.get('flat') === '1' || localStorage.getItem(FLAT) === 
 export let b3on = false;
 export const tall = () => innerHeight > innerWidth;
 
+// Load the underwater sets only for this match. A missing WebGL module
+// must never take down combat, saving, or the ordinary regional courts.
+let branch = null, makeCourt = null;
+export async function openSundering(level) {
+  branch=level;
+  if (branch && !makeCourt && !b3fail) {
+    try { makeCourt=(await import('../../../js/sundering/arena.js')).makeArena; }
+    catch(error) { console.warn('Could not load The Sundering',error); }
+  }
+  if (B3?.arenaTheme==='sundering' && branch) B3.arena.align(branch);
+}
+export async function crossSundering(sequence, next, auto=false) {
+  const arena=B3?.arenaTheme==='sundering' ? B3.arena : null;
+  if (arena && !auto && !b3fail && !B3.still && !reducedMotion()) {
+    soundPause(true);
+    scoreVolume(0);
+    try {
+      for(const kind of sequence) await arena.play(kind);
+    } catch(error) {
+      console.warn('Cinematic interrupted, continuing the match',error);
+    } finally {
+      soundPause(false);
+      balance();
+    }
+  }
+  branch=next;
+  arena?.align(next);
+}
 function setSceneArena(board, region, phase) {
   if(board.cameraChoices?.phase!==phase)clearPointers();
   board.cameraChoices?.court(isNocturne());
   board.cameraChoices?.enter(phase);
   const theme = applyArenaPresentation(region);
-  board.setArena(region, theme);
-  board.nocturne?.(isNocturne());
+  if (branch && makeCourt) {
+    board.setArena(region, theme, b=>makeCourt(b,branch,effects));
+  } else {
+    board.setArena(region, theme);
+    board.nocturne?.(isNocturne());
+  }
   // One continuous set of lights, fog and water through the handover.
   board.setArenaPhase(isNocturne() && phase === 'planning' ? 'combat' : phase);
 }
@@ -86,6 +118,7 @@ window.addEventListener('pagehide',()=>{courtAudio?.dispose();courtAudio=null});
 window.addEventListener('pageshow',balance);
 function prime() {
   if (!musicOn() || !window.AudioContext) return;
+  B3?.arena?.unlock?.();
   try {
     instrument ||= new AudioContext();
     if(instrument.state==='suspended') instrument.resume().catch(()=>{});
@@ -113,9 +146,9 @@ const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5, rate = 1) {
   if (!effects()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
   const cue=n==='damavand'?'zahhak':n==='nasnas'?'nasnas':null;
-  const url=n==='algol'?'../ranks/nocturne/ghoul-unmask.wav':cue?'../ranks/nocturne/'+cue+'-cast.wav':'../../audio/sfx/' + n + '.mp3';
+  const url=n==='ruby'?'../ranks/nocturne/bahamut-lance.wav':n==='algol'?'../ranks/nocturne/ghoul-unmask.wav':cue?'../ranks/nocturne/'+cue+'-cast.wav':'../../audio/sfx/' + n + '.mp3';
   const a = (SFX[n] = SFX[n] || new Audio(url)).cloneNode(); a.level=vol; a.volume=vol*effects();
-  if(cue)a.playbackRate=Math.max(.5,Math.min(4,rate));
+  if(cue||n==='ruby')a.playbackRate=Math.max(.5,Math.min(4,rate));
   playing.add(a);
   a.onended=a.onerror=()=>playing.delete(a);
   a.play().catch(()=>playing.delete(a));
@@ -219,11 +252,27 @@ async function initialiseBoard() {
 }
 // a close framing of the floor (the bench sits empty in a fight) under a slow sway of the view
 function compose(b,whole,court) {
+  const drowned = branch==='shrine' && b.arenaTheme==='sundering' && !!court;
+  // Fit the four corners at the shrine while keeping the arch and the
+  // sleeping face in the upper third. Alternate and flight views still
+  // use the same live controls and placement rays as every other court.
   const pose=framing(b.C.aspect,b.C.fov,whole,!!b.terrace?.visible);
+  let optical=1;
+  if(drowned){
+    const narrow=1-Math.min(1,Math.max(0,(b.C.aspect-.65)/.57));
+    const pitch=.485+.198*narrow, radius=17.8;
+    const x=pose.look[0], y=.79, sn=Math.sin(pitch), cs=Math.cos(pitch);
+    const height=(4.35*sn+y*cs)/(radius-4.35*cs-y*sn);
+    const width=(3.68+Math.abs(x))/(b.C.aspect*(radius-4.35*cs-1.2*sn));
+    pose.look=[x,y,0];pose.home=[x,y+radius*sn,radius*cs];
+    optical=Math.tan(b.C.fov*Math.PI/360)/Math.max(height/.84,width/.934,.239);
+  }
   // Measure HUD clearance from the same baseline in planning and combat.
   if (court) {
     aimCamera(b,pose);
-    b.C.zoom = nocturneZoom(b.C,court.width,court.height);
+    b.C.zoom=optical;
+    b.C.updateProjectionMatrix();
+    b.C.zoom=optical*nocturneZoom(b.C,court.width,court.height);
     b.C.updateProjectionMatrix();
     if (!b.battle || (!b.flightView && !b.wideRoc)) return;
   }
@@ -622,6 +671,7 @@ export async function play3d(B, o, done) {
         roc=actor?.cid==='roc'?actor:null;
       }
       if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
+      else if(e.ruby && !b.still)sfx('ruby',.38,b.playbackRate);
       else if(e.t==='cast' && ev.some(x=>x.t==='spawn' && b.byUid(x.u)?.nasEcho && b.byUid(x.u).unit.originUid===e.u))sfx('nasnas',.4,b.playbackRate);
       else if (e.t === 'cast' && b.byUid(e.u)?.performance?.damavand) sfx('damavand',.32,b.playbackRate);
       else if (e.t === 'cast') {

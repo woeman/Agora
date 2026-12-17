@@ -119,7 +119,7 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,20);
+assert.equal(variants.length,21);
 const jinn=['marid','djinn','ifrit'];
 for(const cid of jinn)assert(variants.includes(cid));
 const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
@@ -192,18 +192,21 @@ for(const cid of ids){
   board.sync([]);
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
-// A court-only lineage still switches back to its ordinary model in Classic.
-// Humbaba must retain the same three ranks across both courts and the Gallery.
-for(const cid of ['mushussu','humbaba']){
+// All three updated champions share their ranks with Classic and the Gallery.
+for(const cid of ['mushussu','karkadann','bahamut','humbaba']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){
     board.arena.nocturne=night;board.sync(appearance);await loaded();
     for(const f of board.figs.values()){
       const form=nightForm(cid,f.star);
-      assert.equal(f.modelKey,night||cid==='humbaba'?form.key:cid);
-      if(cid!=='humbaba')continue;
+      assert.equal(f.modelKey,form.key);
       assert.equal(rankForm(cid,f.star),form);
+      if(cid!=='humbaba'){
+        assert.equal(f.acts.idle.getClip().name,'idle');
+        assert(f.acts.attack && f.acts.cast);
+        continue;
+      }
       f.performance.update('taunt',.46);
       assert.equal(f.g.getObjectByName('Seven terrors').count,7);
       f.combat.update(0,'cast',.71);

@@ -18,13 +18,15 @@
 <link rel="preload" href="bestiary/art/babylon-dusk.jpg" as="image" fetchpriority="high">
 <link rel="stylesheet" href="bestiary/css/stone.css">
 <link rel="stylesheet" href="bestiary/css/arrival.css">
+<link rel="stylesheet" href="bestiary/css/procession.css">
 <script>
   // Keep existing links to the separate Parliament game working.
   if (new URLSearchParams(location.search).get('form') === 'parliament')
     location.replace('sixty-minds.html' + location.search + location.hash);
 </script>
 </head>
-<body>
+<body class="procession">
+<canvas id="gateScene" hidden aria-hidden="true"></canvas>
 <div class="dusk" aria-hidden="true"></div>
 <div id="embers" aria-hidden="true"></div>
 <header>
@@ -37,31 +39,75 @@
 </header>
 <main>
   <div class="seal" aria-hidden="true">
-    <svg viewBox="0 0 260 62">
+    <svg viewBox="0 0 340 74" focusable="false">
       <defs>
-        <linearGradient id="foil" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff6c9"/><stop offset=".48" stop-color="#ffc96d"/><stop offset="1" stop-color="#bc7732"/></linearGradient>
-        <g id="wing" fill="url(#foil)">
-          <path d="M111 27C82 8 49 29 3 7q12 17 58 16 27-3 50 7Z"/>
-          <path d="M106 31Q89 23 62 25L24 21q10 11 41 8 20-2 41 5ZM105 36Q92 28 67 31l-23 1q10 6 30 4 18-2 31 3ZM109 42Q99 35 78 38l-16 1q10 5 24 4 13-1 23 2ZM116 47q-15-4-35-1 15 5 35 3Z"/>
+        <linearGradient id="leaf" x2=".13" y2="1">
+          <stop stop-color="#755434"/><stop offset=".29" stop-color="#ebd5a5"/>
+          <stop offset=".5" stop-color="#c6a072"/><stop offset=".74" stop-color="#92673e"/>
+          <stop offset=".9" stop-color="#e1c697"/><stop offset="1" stop-color="#63422a"/>
+        </linearGradient>
+        <g id="pinion" fill="url(#leaf)">
+          <path d="M148 27 113 20C71 16 34 26 2 9c15 19 82 9 106 14l36 7z"/>
+          <path d="M144 32 103 25 21 21c18 13 80 4 122 10L44 28c15 11 70 4 100 7z"/>
+          <path d="M143 37 62 34c19 10 51 3 81 5L82 40c13 9 44 1 63 1l-47 6c12 6 34-2 48-3l-35 10c12 3 25-4 37-7z"/>
+          <path fill="none" stroke="#b39765" d="m21 39 37 1 48 18h25l19-8m-9-21L96 16 59 14m71 18L81 21"/>
+        </g>
+        <g id="needle">
+          <path d="M-5 0 0-37 5 0z" fill="url(#leaf)"/>
+          <path d="M0-32 0 0 4 0z" fill="#47341f"/>
         </g>
       </defs>
-      <use href="#wing"/><use href="#wing" transform="translate(260) scale(-1 1)"/>
-      <circle cx="130" cy="30" r="19" stroke="#e3b35c" stroke-width="1.3" fill="#101d2c"/>
-      <path fill="url(#foil)" d="m130 2 4 20 10-6-6 10 17 4-17 4 6 10-10-6-4 21-4-21-10 6 6-10-17-4 17-4-6-10 10 6Z"/>
-      <circle cx="130" cy="30" r="5" fill="#25888a" stroke="#fff4bd" stroke-width="2"/>
+      <use href="#pinion"/><use href="#pinion" transform="translate(340) scale(-1 1)"/>
+      <g transform="translate(170 37)">
+        <g stroke="url(#leaf)" fill="none">
+          <circle r="26"/><circle r="22" stroke-dasharray="1 2.456" stroke-width="4"/>
+          <circle r="19"/><circle r="14"/>
+        </g>
+        <use href="#needle"/><use href="#needle" transform="rotate(90)"/>
+        <use href="#needle" transform="rotate(180)"/><use href="#needle" transform="rotate(270)"/>
+        <g transform="rotate(45) scale(.64)">
+          <use href="#needle"/><use href="#needle" transform="rotate(90)"/>
+          <use href="#needle" transform="rotate(180)"/><use href="#needle" transform="rotate(270)"/>
+        </g>
+        <circle r="6" fill="#142428" stroke="url(#leaf)" stroke-width="2"/>
+        <path fill="#f7dea7" d="M0-5 3 0 0 5-3 0z"/>
+      </g>
     </svg>
   </div>
   <h1>Agora</h1>
   <p class="subtitle">The Bestiary</p>
   <nav aria-label="Play Agora">
-    <a class="stone sun play" id="play" href="bestiary/modes/agora.html?mode=prototype&amp;arena=sapphire-nocturne">
+    <a class="tablet" id="sundering" href="bestiary/modes/agora.html?mode=sundering">
+      <svg class="die" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+        <defs>
+          <g id="bezel" fill="none" stroke="url(#leaf)">
+            <circle r="34" stroke-width="2"/><circle r="31" stroke-width="3" stroke-dasharray="1 2.043"/>
+            <circle r="28"/><circle r="26" stroke-width=".6"/>
+          </g>
+        </defs>
+        <use href="#bezel" x="36" y="36"/>
+        <g fill="none" stroke="url(#leaf)">
+          <path stroke-width="2" d="M21 51V34Q21 23 36 15 51 23 51 34V51M27 46V34q0-8 9-13 9 5 9 13v12M24 52h24m-22-4h20m-17-4h14m-11-4h8"/>
+          <path d="M24 47V34q0-10 12-16 12 6 12 16v13M19 35h10m14 0h10M19 38h10m14 0h10M17 46V30l7-8m31 24V30l-7-8M31 55h10"/>
+        </g>
+        <path fill="#f2d295" d="m36 24 1 6 4 1-4 1-1 6-1-6-4-1 4-1z"/>
+      </svg>
+      <span>The Sundering</span><small>Processional Gate · 3 rivals</small>
+    </a>
+    <a class="tablet" id="play" href="bestiary/modes/agora.html?mode=prototype&amp;arena=sapphire-nocturne">
+      <svg class="die" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+        <use href="#bezel" x="36" y="36"/>
+        <path fill="url(#leaf)" d="M48 18A21 21 0 1 0 56 42 18 18 0 0 1 48 18Z"/>
+        <path fill="#ddd1b4" d="M44 20l1.7 9L53 31l-7.3 1.7L44 42l-1.6-9.3L35 31l7.4-2z"/>
+        <path stroke="#4c473b" fill="none" d="M34 20a18 18 0 0 0 14 32M31 25a17 17 0 0 0 13 26"/>
+      </svg>
       <span>Quick Play</span><small>Sapphire Nocturne · 3 rivals</small>
     </a>
-    <a class="stone" id="resume" href="bestiary/modes/agora.html?mode=resume" hidden>Continue <small></small></a>
-    <a class="stone" href="bestiary/modes/index.html">Game Modes</a>
-    <a class="stone" href="bestiary/gallery.html">3D Bestiary</a>
+    <a class="inscription" href="bestiary/modes/index.html">Game Modes</a>
+    <a class="inscription" href="bestiary/gallery.html">3D Bestiary</a>
+    <a class="returning" id="resume" href="bestiary/modes/agora.html?mode=resume" hidden>Continue <small></small></a>
+    <a class="learn" href="bestiary/modes/agora.html?mode=lesson">Learn to play</a>
   </nav>
-  <a class="learn" href="bestiary/modes/agora.html?mode=lesson">Learn to play</a>
 </main>
 <dialog id="settings" aria-labelledby="settings-name">
   <form method="dialog">
@@ -78,8 +124,9 @@
     <small id="tver"></small>
   </form>
 </dialog>
+<script type="importmap">{"imports":{"three":"./bestiary/js/vendor/three.module.min.js"}}</script>
 <script src="js/platform.js"></script>
 <script type="module" src="bestiary/js/arrival.js"></script>
-<script type="module" src="bestiary/js/garden-motion.js"></script>
+<script type="module" src="bestiary/js/sundering/title.js"></script>
 </body>
 </html>
