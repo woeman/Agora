@@ -14,6 +14,7 @@ namespace Agora.Core
     public sealed class UnitSpec
     {
         public string Cid; public int Star, C, R; public IList<string> Items;
+        public int? Source;  // the owner's id for this creature (Match), so a relic finds its holder
         public UnitSpec(string cid, int star, int c, int r, IList<string> items = null) { Cid = cid; Star = star; C = c; R = r; Items = items ?? new string[0]; }
     }
 
@@ -44,6 +45,8 @@ namespace Agora.Core
         internal Sortie Out;
         internal HoardFire Hoard;
         public List<string> Items = new List<string>();
+        // set by the match layers (MatchLayers.cs)
+        public int? Source; public string Relic; public bool Hidden, Overcame, Mourned; public double HiddenT, FirstStrikeT, SunAcc, CitadelArm;
         // tallies for the after-fight panel
         public double Dealt, Taken, Healed, Blocked, Shielded; public int Casts, Finishes;
         public bool IsOut => Out != null;
@@ -63,8 +66,11 @@ namespace Agora.Core
         double stunMul = 1;  // the caster's, while a power resolves (Juggernauts' longer stuns)
         int uid;
         Rules Ru => G.Rules;
+        /// <summary>What the match layers do around each step; null in a plain fight.</summary>
+        public Action<double> BeforeStep, AfterStep;
+        public SideState SideOf(char sd) => side[sd];
 
-        sealed class SideState { public double HealMul = 1, GuardAura, Sky, SkyT, Mirage, Story; public int Weigh, Weighed; }
+        public sealed class SideState { public FightLayers Layers; public double HealMul = 1, GuardAura, Sky, SkyT, Mirage, Story; public int Weigh, Weighed; }
 
         /// <summary>Side A (you) holds rows Half..Rows-1, side B rows 0..Half-1. firstUid only matters when matching a web fight exactly.</summary>
         public Battle(GameData g, IEnumerable<UnitSpec> a, IEnumerable<UnitSpec> b, uint seed = 1, int firstUid = 1)
@@ -93,7 +99,7 @@ namespace Agora.Core
             {
                 Uid = uid++, Cid = spec.Cid, Side = sd, Star = spec.Star, C = spec.C, R = spec.R, D = d,
                 Hp = s.hp, MaxHp = s.hp, Atk = s.atk, As = s.asp, Arm = s.arm, Range = s.range, MaxMana = s.mana,
-                Cd = .3 + (spec.C % 3) * .08, Revive = d.Revive, Heads = d.Ability.N,
+                Cd = .3 + (spec.C % 3) * .08, Revive = d.Revive, Heads = d.Ability.N, Source = spec.Source,
             };
             ApplyItems(u, spec.Items);
             return u;
@@ -181,7 +187,7 @@ namespace Agora.Core
         List<BattleUnit> Friends(BattleUnit u) => Units.Where(v => v.Alive && v.Side == u.Side).ToList();
         bool Free(int c, int r) => c >= 0 && c < Ru.Cols && r >= 0 && r < Ru.Rows && !Units.Any(v => v.Alive && v.C == c && v.R == r);
         void Emit(BattleEvent e) { Events.Add(e); if (Events.Count > 4000) Events.RemoveRange(0, 1000); }
-        static bool ForcedTarget(BattleUnit u) => u.Taunt != null && u.Taunt.Alive && u.TauntT > 0;
+        static bool ForcedTarget(BattleUnit u) => u.Taunt != null && u.Taunt.Alive && u.TauntT > 0 && (!u.D.Skyborne || !u.Taunt.Hidden);
         double AbilityStar(BattleUnit u) => Ru.StarAbility[u.Star];
 
         // ------------------------------------------------------------ damage, healing, death
@@ -232,6 +238,26 @@ namespace Agora.Core
             if (u.Alive && s > 0) { u.Stun = Math.Max(u.Stun, s); Emit(new BattleEvent { T = "stun", U = u.Uid, N = s }); }
         }
 
+        /// <summary>A bolt from outside the fight (Zeus): armour and shields count, dodging and synergies don't.</summary>
+        public void Smite(BattleUnit v, double n)
+        {
+            if (!v.Alive) return;
+            n = Num.Round(n * 100 / (100 + Math.Max(0, v.Arm)));
+            if (v.Shield > 0) { double s = Math.Min(v.Shield, n); v.Shield -= s; n -= s; }
+            Emit(new BattleEvent { T = "zap", U = v.Uid }); if (n <= 0) return;
+            v.Hp -= n; Emit(new BattleEvent { T = "dmg", U = v.Uid, N = n, How = "light" });
+            if (v.Hp > 0) return;
+            if (v.Revive != 0 && !v.Revived) { v.Revived = true; v.Hp = Num.Round(v.MaxHp * v.Revive); Emit(new BattleEvent { T = "rise", U = v.Uid }); }
+            else { v.Alive = false; v.Hp = 0; Emit(new BattleEvent { T = "die", U = v.Uid }); }
+        }
+
+        /// <summary>Healing from outside the fight (Ra).</summary>
+        public void Mend(BattleUnit u, double n)
+        {
+            if (!u.Alive || u.Hp >= u.MaxHp) return;
+            double h = Math.Min(u.MaxHp - u.Hp, Num.Round(n)); u.Hp += h; if (h >= 8) Emit(new BattleEvent { T = "heal", U = u.Uid, N = h });
+        }
+
         static void PoisonUnit(BattleUnit u, double dps, double t) { if (u.Alive) u.Poison.Add(new PoisonTick { Dps = dps, T = t }); }
 
         void Shield(BattleUnit by, BattleUnit v, double amount) { v.Shield += amount; by.Shielded += amount; Emit(new BattleEvent { T = "shield", U = v.Uid }); }
@@ -244,7 +270,7 @@ namespace Agora.Core
             Emit(new BattleEvent { T = "cast", U = u.Uid, B = t.Uid, How = a.Name });
             stunMul = u.StunMul; double SH = side[u.Side].HealMul;
             List<BattleUnit> Near(BattleUnit x, double r) => E.Where(v => Cheb(v, x) <= r).ToList();
-            BattleUnit Farthest() => E.OrderByDescending(v => Cheb(v, u)).FirstOrDefault() ?? t;
+            BattleUnit Farthest() => E.Where(v => !v.Hidden).OrderByDescending(v => Cheb(v, u)).FirstOrDefault() ?? t;
             void HitAll(IEnumerable<BattleUnit> list) { foreach (var v in list) { Damage(u, v, P, "ab"); StunUnit(v, a.Stun); } }
 
             switch (u.Clone ? "strike" : a.Type)
@@ -354,11 +380,17 @@ namespace Agora.Core
         public void Step(double dt)
         {
             if (Over) return;
+            BeforeStep?.Invoke(dt);
+            foreach (var u in Units)
+            {
+                if (u.FirstStrikeT > 0) { u.FirstStrikeT -= dt; if (u.FirstStrikeT <= 0) u.AsMul /= 1.15; } // Sun Tzu's opening
+                if (u.HiddenT > 0) { u.HiddenT -= dt; if (u.HiddenT <= 0) u.Hidden = false; }            // the Ring of Gyges
+            }
             if (T == 0)
                 foreach (var u in Units.ToList())
                 {
                     if (u.D.Grab == 0 || !u.Alive) continue; // the Kraken's arms: it holds the farthest rival a moment at the bell
-                    var E = Foes(u); BattleUnit f = null;
+                    var E = Foes(u).Where(v => !v.Hidden); BattleUnit f = null;
                     foreach (var v in E) if (f == null || Cheb(v, u) > Cheb(f, u)) f = v;
                     if (f != null && Cheb(f, u) > u.Range) { Emit(new BattleEvent { T = "grab", A = u.Uid, B = f.Uid }); stunMul = 1; StunUnit(f, u.D.Grab); u.Target = f; }
                 }
@@ -397,6 +429,7 @@ namespace Agora.Core
                 Over = true; Winner = aLive && !bLive ? "A" : bLive && !aLive ? "B" : "draw";
                 Emit(new BattleEvent { T = "end", How = Winner });
             }
+            AfterStep?.Invoke(dt);
         }
 
         void Strike(BattleUnit u, BattleUnit t, bool outward = false)
@@ -417,7 +450,7 @@ namespace Agora.Core
             var o = u.Out;
             if (o != null)
             {
-                if (!o.Hit && T >= o.HitAt) { o.Hit = true; if (o.Tgt.Alive) { Strike(u, o.Tgt, true); if (u.D.Move == "hopper") u.Hopped = true; } }
+                if (!o.Hit && T >= o.HitAt) { o.Hit = true; if (o.Tgt.Alive && !o.Tgt.Hidden) { Strike(u, o.Tgt, true); if (u.D.Move == "hopper") u.Hopped = true; } }
                 if (T >= o.BackAt) { u.Out = null; Emit(new BattleEvent { T = "home", U = u.Uid }); }
                 else return;
             }
@@ -449,7 +482,7 @@ namespace Agora.Core
 
         BattleUnit FormationTarget(BattleUnit u)
         {
-            var E = Foes(u); if (E.Count == 0) return null;
+            var E = Foes(u).Where(v => !v.Hidden).ToList(); if (E.Count == 0) return null;
             var move = u.D.Move;
             if (move == "orbiter")
             {
@@ -463,7 +496,7 @@ namespace Agora.Core
                 }
                 move = "ground";
             }
-            if (u.Target != null && u.Target.Alive) return u.Target;
+            if (u.Target != null && u.Target.Alive && !u.Target.Hidden) return u.Target;
             if (move == "flier") { int back = E.Min(Depth); return u.Target = Closest(u, E.Where(v => Depth(v) == back)); }
             if (move == "hopper" && !u.Hopped)
             {

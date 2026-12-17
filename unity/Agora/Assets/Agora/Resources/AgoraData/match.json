@@ -1,0 +1,1319 @@
+{
+ "source": "woeman/Agora web game",
+ "generator": "unity/tools/export-match.mjs",
+ "about": "The rival keepers and the tables behind the Agora-modes layers. The effects are code: Match.cs and MatchLayers.cs.",
+ "match": {
+  "bench": 9,
+  "shop": 5,
+  "roll": 2,
+  "xpBuy": 4,
+  "regions": [
+   "mideast",
+   "europe",
+   "africa",
+   "asia"
+  ],
+  "odysseyHp": 150,
+  "routeGold": 2,
+  "statesmanQuest": 4,
+  "counselRounds": [
+   "2-1",
+   "3-2",
+   "4-2"
+  ],
+  "journey": [
+   "mideast",
+   "europe",
+   "africa",
+   "asia"
+  ]
+ },
+ "rivals": [
+  {
+   "name": "Lysandra",
+   "title": "the Weaver of Fates",
+   "home": "olympus",
+   "kind": "",
+   "style": "She builds slow, interlocking synergies and waits for the late-game cascade to unravel everyone else.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "The threads are already moving. Shall we see where they lead?",
+      "Welcome to the loom. Try not to tangle yourself."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "Another knot tied. The pattern grows clearer.",
+      "Fate was never in doubt on this round.",
+      "Your threads slipped. Mine held."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "A frayed edge. I will reweave it.",
+      "The pattern shifted. Interesting.",
+      "Even the Fates drop a stitch sometimes."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "The loom falls silent. For now."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "The tapestry is complete. And it is mine."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bjorn Ironhide",
+   "title": "the Hoarder of Dragons",
+   "home": "norse",
+   "kind": "guardian",
+   "style": "He piles on high-health frontliners early and dares the board to break through his wall of scales and shields.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "Come, sit by the fire. Or stand in front of it.",
+      "My hall is open. Bring your best."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "The shield wall held. As it always does.",
+      "Dragons do not yield. Neither do I.",
+      "Another saga written in your defeat."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "A crack in the ice. It will freeze again.",
+      "Even giants stumble. I will not stay down.",
+      "The mead can wait. The fight cannot."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "Valhalla will have to wait its turn."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "The hoard is mine. And so is the glory."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hana of the Mirror",
+   "title": "the Silent Reflection",
+   "home": "japan",
+   "kind": "trickster",
+   "style": "She mirrors key pieces from opponents and pivots hard into whatever the lobby is overcommitting against.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "I see what you bring. Do you see what I do?",
+      "The pond is still. For the moment."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "Your move became mine. Then it became victory.",
+      "The reflection was sharper this time.",
+      "Still water runs deep. And wins."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "The image wavered. I will clear it.",
+      "A ripple. Nothing more.",
+      "Even mirrors crack. They can be remade."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "The surface goes dark."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "Every face in the mirror is mine now."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Neferkara",
+   "title": "the Keeper of Tombs",
+   "home": "nile",
+   "kind": "deathless",
+   "style": "She invests heavily in economy and late-game scaling units that grow stronger the longer the game lasts.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "The sands remember everything. Even this match.",
+      "Enter. The afterlife can wait a little longer."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "Another name carved into the wall.",
+      "Time was always on my side.",
+      "The tomb is patient. So am I."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "A stone shifted. The structure remains.",
+      "Even pharaohs face setbacks.",
+      "The desert covers all wounds."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "The gates close behind me."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "All paths lead here. And I arrived first."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Ixchel",
+   "title": "the Raincaller",
+   "home": "",
+   "kind": "serpent",
+   "style": "She floods the board with flexible mid-range units and pivots into whatever elemental trait is strongest that lobby.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "The clouds are gathering. Are you ready for the storm?",
+      "Rain falls on every field. Including yours."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "The harvest was good this round.",
+      "Lightning finds the highest tree.",
+      "The river rose. You did not."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "A dry spell. It will not last.",
+      "Even the rain must pause.",
+      "The earth drinks and waits."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "The clouds part. For now."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "The season turned in my favour."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Rudra",
+   "title": "the Storm Archer",
+   "home": "india",
+   "kind": "winged",
+   "style": "He commits early to high-damage backline carries and protects them with just enough frontline to let the arrows fly.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "Draw your string. Or stand still.",
+      "The wind favours the ready."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "The arrow found its mark.",
+      "One shot. One less rival.",
+      "The storm does not miss twice."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "A shaft broken. I have more.",
+      "The wind shifted. I will adjust.",
+      "Even archers need a moment to nock."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "My quiver is empty."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "Every target fell. The sky is clear."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Maeve of the Mound",
+   "title": "the Trickster Queen",
+   "home": "wild",
+   "kind": "trickster",
+   "style": "She plays aggressively early, steals tempo with cheap upgrades, and forces opponents into awkward positions.",
+   "lines": [
+    {
+     "when": "greeting",
+     "say": [
+      "Come closer. I only bite a little.",
+      "The mound is open. Mind the roots."
+     ]
+    },
+    {
+     "when": "win",
+     "say": [
+      "A fine jest. You were the punchline.",
+      "Gold changes hands so easily.",
+      "The fairy ring held. You did not."
+     ]
+    },
+    {
+     "when": "lose",
+     "say": [
+      "A misstep in the dance. I know the steps.",
+      "Even queens trip on their own cloaks.",
+      "The joke was on me. This time."
+     ]
+    },
+    {
+     "when": "out",
+     "say": [
+      "Back to the hollow hills."
+     ]
+    },
+    {
+     "when": "first",
+     "say": [
+      "The crown fits. And it is mine."
+     ]
+    }
+   ]
+  }
+ ],
+ "announcer": [
+  {
+   "when": "start",
+   "say": [
+    "The board is set. The old stories begin to walk.",
+    "Eight places at the table. The myths take their seats.",
+    "A hundred lives each. Spend them carefully.",
+    "The creatures of legend gather. Choose wisely among them.",
+    "Heaven and earth meet on this board once more.",
+    "The scholar watches. The tales will write themselves.",
+    "Begin. The first round of the old dance starts now.",
+    "All are present. Let the creatures remember their names.",
+    "The circle of eight is closed. The story opens.",
+    "Myth and measure. One hundred health to each."
+   ]
+  },
+  {
+   "when": "carousel",
+   "say": [
+    "The carousel turns. Reach for one that calls to you.",
+    "Creatures circle. Take only what the old stories offer.",
+    "They pass before you. Choose the one that fits your tale.",
+    "The ring moves. Select your companion from legend.",
+    "Old shapes drift past. Claim one before they fade.",
+    "The circle offers its gifts. Take what belongs to your story.",
+    "Watch them turn. The right creature will know you.",
+    "Carousel of myths. One reaches for your hand.",
+    "They move in quiet procession. Choose carefully.",
+    "The wheel of creatures turns. Extend your hand."
+   ]
+  },
+  {
+   "when": "stage",
+   "say": [
+    "A new stage begins. The tales grow deeper.",
+    "The next chapter opens. Creatures remember more.",
+    "Stage advances. The myths grow stronger.",
+    "Another page turns. The board remembers.",
+    "New stage. The old ones walk with heavier steps.",
+    "The story deepens. Prepare for what follows.",
+    "Stage rises. Legend answers legend.",
+    "A further chapter. The creatures know their roles.",
+    "Next stage begins. The measure of the board changes.",
+    "The tale continues. Stronger shapes now walk."
+   ]
+  },
+  {
+   "when": "close",
+   "say": [
+    "The round closes. The living still stand.",
+    "That measure is done. The board rests a moment.",
+    "Round ends. The stories pause and breathe.",
+    "The circle completes. Count who remains.",
+    "Close of the round. The myths have spoken.",
+    "It is finished for now. The board remembers.",
+    "Round complete. The living carry what they took.",
+    "The tale pauses. Those who stand may continue.",
+    "Done. The old dance rests between steps.",
+    "The round is closed. Health remains where it will."
+   ]
+  },
+  {
+   "when": "out",
+   "say": [
+    "One falls. The tale continues without them.",
+    "A place empties. The board does not notice.",
+    "They are gone. The myths walk on.",
+    "One story ends here. The others remain.",
+    "The number lessens. The board grows quieter.",
+    "A seeker departs. The creatures do not mourn.",
+    "One is removed. The old tales continue.",
+    "The circle shrinks. The story does not.",
+    "They leave the board. The myths remain.",
+    "A health is spent. The tale proceeds."
+   ]
+  },
+  {
+   "when": "final",
+   "say": [
+    "Only two remain. The last myth will be written here.",
+    "Two stories left. Let them finish the board.",
+    "The final pair. The old scholar watches quietly.",
+    "Two stand. The tale has narrowed to them.",
+    "Last two. The myths choose between their steps.",
+    "Only these remain. The board waits for one.",
+    "Two left. The oldest stories end in pairs.",
+    "The final circle. Two creatures of legend.",
+    "These two. The tale closes between them.",
+    "Two remain. Let the last chapter be written."
+   ]
+  }
+ ],
+ "tips": [
+  "Save to fifty gold early for maximum interest each round.",
+  "Place tanks in front and fragile carries in the back corners.",
+  "Field three or more from one myth region to unlock its bonus.",
+  "Level to six before stage three if your board is strong.",
+  "The shared pool means others can take the creature you want.",
+  "Lose-streak carefully early to build gold without dying.",
+  "Scout opponents before locking your final positions.",
+  "Sell unused bench units to hit the next interest threshold.",
+  "Region bonuses stack; more of the same myth often wins.",
+  "Level only when you have gold left for the next shop.",
+  "Reroll at level seven for three-cost creatures in the pool.",
+  "Win-streaks give extra gold; keep the board strong early.",
+  "Position ranged units where they can reach the whole board.",
+  "Do not level too early or you will starve your interest.",
+  "Check the pool odds before rolling for a rare five-cost.",
+  "A full region of six or more often beats mixed boards.",
+  "Hold pairs on the bench if you plan to upgrade next round.",
+  "The selkie sheds her skin to walk on land in Orkney tales.",
+  "Kitsune are Japanese fox spirits with many tails of wisdom.",
+  "The phoenix rises from its own ashes in Greek and Egyptian myth.",
+  "Anansi the spider tricked the sky god in West African stories.",
+  "Garuda is the mighty bird who carries Vishnu in Hindu lore.",
+  "The kraken dragged ships down in Norse sailor tales.",
+  "Qilin brings good fortune when a wise ruler appears in China.",
+  "Banshees wail before a death in Irish folklore.",
+  "The thunderbird creates storms with its wings in Native American myth.",
+  "Jorogumo is a spider woman who lures travelers in Japan.",
+  "Cerberus guards the underworld with three heads in Greek myth.",
+  "The rainbow serpent shaped the land in Australian Aboriginal stories.",
+  "Valkyries choose the slain and carry them to Valhalla.",
+  "The naga are serpent beings of water and rain in Southeast Asia.",
+  "Wendigo hunger never ends in Algonquian winter tales.",
+  "As an old scholar I note that even hydras dislike being split.",
+  "My notes say the chimera never could decide on one head.",
+  "In my youth the basilisk refused to look in mirrors.",
+  "Scholars once argued whether the unicorn preferred left or right.",
+  "I still cannot find the page where the dragon filed its taxes.",
+  "The sphinx asked riddles because it hated small talk.",
+  "My old master said the griffin only steals gold on Tuesdays.",
+  "Even the minotaur gets lost if the maze is too well labeled.",
+  "I wrote three volumes on why the phoenix never packs a bag.",
+  "The old texts claim the kraken always returns library books late.",
+  "In the margins I noted that banshees prefer quiet funerals.",
+  "Scholars still debate if the selkie ever paid rent on land.",
+  "My copy of the bestiary has the qilin eating the footnotes.",
+  "I once asked a kitsune for directions and received nine answers.",
+  "The last page of my notebook simply says 'do not trust the naga'."
+ ],
+ "counsel": [
+  {
+   "id": "heraclitus",
+   "name": "Heraclitus",
+   "school": "Everything flows",
+   "base": "Your creatures’ attacks burn for 12 a second over 3 seconds.",
+   "big": "Burn is tripled with three or more fire creatures (Ifrit, Djinn, Firebird, Mushussu…).",
+   "stoic": false,
+   "econ": false,
+   "rigged": false
+  },
+  {
+   "id": "suntzu",
+   "name": "Sun Tzu",
+   "school": "The art of war",
+   "base": "Your front row strikes first and attacks 15% faster for the first 5 seconds.",
+   "big": "With two or more Chinese and Korean creatures, the front row also hits 25% harder all fight.",
+   "stoic": false,
+   "econ": false,
+   "rigged": false
+  },
+  {
+   "id": "diogenes",
+   "name": "Diogenes",
+   "school": "Want nothing",
+   "base": "Your creatures gain 4% health and attack.",
+   "big": "Field fewer creatures than your level allows: +15% health and attack for each empty place (up to four).",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "marcus",
+   "name": "Marcus Aurelius",
+   "school": "The inner citadel",
+   "base": "Your creatures gain 12 armour. A Stoic: raids on your lands pass you by.",
+   "big": "With two or more Guardians, every creature gains 4 armour a second as the fight goes on (up to 60).",
+   "stoic": true,
+   "econ": false,
+   "rigged": false
+  },
+  {
+   "id": "epictetus",
+   "name": "Epictetus",
+   "school": "What is in our power",
+   "base": "Your creatures take 8% less from powers. A Stoic: raids on your lands pass you by.",
+   "big": "With two or more Deathless, those that rise come back at full health.",
+   "stoic": true,
+   "econ": false,
+   "rigged": false
+  },
+  {
+   "id": "plato",
+   "name": "Plato",
+   "school": "The Forms",
+   "base": "Your creatures gain 6% health.",
+   "big": "Creatures of your largest realm (three or more) gain 8% health and damage for every other member of that realm.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "laozi",
+   "name": "Laozi",
+   "school": "The way that yields",
+   "base": "Your creatures heal 1% of their health a second.",
+   "big": "With two or more Chinese and Korean or Japanese creatures, they heal 3% a second.",
+   "stoic": false,
+   "econ": false,
+   "rigged": false
+  },
+  {
+   "id": "socrates",
+   "name": "Socrates",
+   "school": "Know that you do not know",
+   "base": "Rivals start every fight with their power emptied.",
+   "big": "With two or more Tricksters, the rival front row is also stunned for 1.5 seconds as the fight opens.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "aristotle",
+   "name": "Aristotle",
+   "school": "The golden mean",
+   "base": "Your creatures gain 5% attack speed.",
+   "big": "With four or more different kinds and none fielded more than twice, everything gains 15% health, attack and speed.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "hobbes",
+   "name": "Hobbes",
+   "school": "Leviathan",
+   "base": "Your costliest creature gains 20% health.",
+   "big": "With a dragon or a five on the floor, it gains 60% health and 25% damage, and its allies 10 armour.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "nietzsche",
+   "name": "Nietzsche",
+   "school": "Become who you are",
+   "base": "Creatures below half health deal 15% more.",
+   "big": "Your two- and three-star creatures deal 25% more all fight.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "descartes",
+   "name": "Descartes",
+   "school": "Doubt until certain",
+   "base": "Your first creature to fall each fight rises at 40% health.",
+   "big": "With two or more Hexers or Sorcerers, your first two to fall rise, at 40%.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "smith",
+   "name": "Adam Smith",
+   "school": "The wealth of nations",
+   "base": "+1 gold of interest each round.",
+   "big": "Holding a trade route: +3 gold each round instead.",
+   "stoic": false,
+   "econ": true,
+   "rigged": false
+  },
+  {
+   "id": "keynes",
+   "name": "Keynes",
+   "school": "Spend in the slump",
+   "base": "Get back 25% of the gold you spent last round.",
+   "big": "On a losing streak of two or more, get back 50%.",
+   "stoic": false,
+   "econ": true,
+   "rigged": false
+  },
+  {
+   "id": "confucius",
+   "name": "Confucius",
+   "school": "Ritual and order",
+   "base": "Creatures beside an ally gain 8 armour.",
+   "big": "On a win streak of two or more, they gain 25 armour and 10% damage.",
+   "stoic": false,
+   "econ": false,
+   "rigged": true
+  },
+  {
+   "id": "epicurus",
+   "name": "Epicurus",
+   "school": "A quiet pleasure",
+   "base": "Heal 2 health after every fight you win.",
+   "big": "With a Mystic on the floor, heal 5, and your healers heal 30% more.",
+   "stoic": false,
+   "econ": false,
+   "rigged": false
+  }
+ ],
+ "blessings": [
+  {
+   "id": "zeus",
+   "name": "Zeus",
+   "pantheon": "Greek",
+   "realms": [
+    "olympus"
+   ],
+   "colour": "#ffe680",
+   "text": "Every 3 seconds lightning strikes the strongest rival for 110. Each Olympian creature adds 35."
+  },
+  {
+   "id": "odin",
+   "name": "Odin",
+   "pantheon": "Norse",
+   "realms": [
+    "norse"
+   ],
+   "colour": "#9fd4ff",
+   "text": "When one of your creatures falls, the rest gain 8% damage and attack speed. Each Norse creature adds 3%."
+  },
+  {
+   "id": "ra",
+   "name": "Ra",
+   "pantheon": "Egyptian",
+   "realms": [
+    "nile"
+   ],
+   "colour": "#ffc24a",
+   "text": "For the first 5 seconds of each fight your creatures heal 4% of their health a second. Each Nile creature adds a second."
+  },
+  {
+   "id": "ishtar",
+   "name": "Ishtar",
+   "pantheon": "Mesopotamian",
+   "realms": [
+    "mesopotamia"
+   ],
+   "colour": "#ff9fd0",
+   "text": "Your creatures start each fight shielded for 12% of their health; Mesopotamian creatures for 30%."
+  },
+  {
+   "id": "marduk",
+   "name": "Marduk",
+   "pantheon": "Babylonian",
+   "realms": [
+    "mesopotamia"
+   ],
+   "colour": "#7fd0ff",
+   "text": "Slayer of Tiamat: your creatures deal 30% more to fives and dragons. Mesopotamian creatures attack 10% faster."
+  },
+  {
+   "id": "dagda",
+   "name": "The Dagda",
+   "pantheon": "Irish",
+   "realms": [
+    "wild"
+   ],
+   "colour": "#9fe09a",
+   "text": "The cauldron that never empties: heal 2 health after every fight, and your creatures heal 1% a second. Wildwood creatures double both."
+  }
+ ],
+ "relics": [
+  {
+   "id": "mjolnir",
+   "name": "Mjolnir",
+   "from": "Norse",
+   "text": "Every attack also strikes a creature beside the target for 50%."
+  },
+  {
+   "id": "fleece",
+   "name": "The Golden Fleece",
+   "from": "Greek",
+   "text": "+30% health, and every creature of the holder’s realm deals 10% more."
+  },
+  {
+   "id": "gyges",
+   "name": "The Ring of Gyges",
+   "from": "Greek",
+   "text": "The holder cannot be seen for the first 4 seconds of each fight."
+  },
+  {
+   "id": "aegis",
+   "name": "The Aegis",
+   "from": "Greek",
+   "text": "The holder starts each fight shielded for 45% of its health."
+  },
+  {
+   "id": "pomegranate",
+   "name": "Persephone’s Pomegranate",
+   "from": "Greek",
+   "text": "The holder rises once each fight at 50% health."
+  },
+  {
+   "id": "draupnir",
+   "name": "Draupnir",
+   "from": "Norse",
+   "text": "The ring that drips gold: +2 gold every round."
+  },
+  {
+   "id": "tripod",
+   "name": "The Pythia’s Tripod",
+   "from": "Greek",
+   "text": "The oracle’s seat: one free shop roll every round, and reroll the dice once a stage for your own lands."
+  },
+  {
+   "id": "tablet",
+   "name": "The Tablet of Destinies",
+   "from": "Mesopotamian",
+   "text": "The holder’s power fills 40% faster."
+  },
+  {
+   "id": "pandora",
+   "name": "Pandora’s Box",
+   "from": "Greek",
+   "text": "Opens after three rounds: a great gift, or now and then a curse."
+  },
+  {
+   "id": "gungnir",
+   "name": "Gungnir",
+   "from": "Norse",
+   "text": "Odin’s spear, which never misses: the holder attacks 20% faster and deals 15% more."
+  },
+  {
+   "id": "cauldron",
+   "name": "The Cauldron of the Dagda",
+   "from": "Irish",
+   "text": "No company leaves it hungry: the holder and every creature beside it heal 2% of their health a second."
+  },
+  {
+   "id": "sampo",
+   "name": "The Sampo",
+   "from": "Finnish",
+   "text": "The mill that grinds out plenty: +1 gold and +1 experience every round."
+  },
+  {
+   "id": "eye",
+   "name": "The Eye of Horus",
+   "from": "Egyptian",
+   "text": "The holder starts each fight with full power, ready to cast at once."
+  },
+  {
+   "id": "medusa",
+   "name": "The Head of Medusa",
+   "from": "Greek",
+   "text": "As the fight opens, the nearest enemy is turned to stone for 3 seconds."
+  }
+ ],
+ "routes": [
+  {
+   "id": "royal",
+   "name": "The Royal Road",
+   "a": "persia",
+   "b": "mesopotamia"
+  },
+  {
+   "id": "incense",
+   "name": "The Incense Road",
+   "a": "arabia",
+   "b": "persia"
+  },
+  {
+   "id": "euphrates",
+   "name": "The Euphrates Barges",
+   "a": "mesopotamia",
+   "b": "arabia"
+  },
+  {
+   "id": "silk",
+   "name": "The Silk Road",
+   "a": "china",
+   "b": "persia"
+  },
+  {
+   "id": "monsoon",
+   "name": "The Monsoon Sea",
+   "a": "india",
+   "b": "arabia"
+  },
+  {
+   "id": "tang",
+   "name": "The Envoys’ Sea",
+   "a": "china",
+   "b": "japan"
+  },
+  {
+   "id": "grand",
+   "name": "The Grand Trunk",
+   "a": "india",
+   "b": "china"
+  },
+  {
+   "id": "amber",
+   "name": "The Amber Road",
+   "a": "norse",
+   "b": "olympus"
+  },
+  {
+   "id": "varangian",
+   "name": "The Varangian Way",
+   "a": "norse",
+   "b": "wild"
+  },
+  {
+   "id": "tin",
+   "name": "The Tin Road",
+   "a": "olympus",
+   "b": "wild"
+  },
+  {
+   "id": "sahara",
+   "name": "The Salt Road",
+   "a": "west",
+   "b": "nile"
+  },
+  {
+   "id": "cataracts",
+   "name": "The Cataracts",
+   "a": "nile",
+   "b": "central"
+  },
+  {
+   "id": "gold",
+   "name": "The Zambezi Gold Road",
+   "a": "south",
+   "b": "central"
+  },
+  {
+   "id": "red",
+   "name": "The Red Sea Ports",
+   "a": "nile",
+   "b": "arabia"
+  }
+ ],
+ "laws": [
+  {
+   "id": "dole",
+   "name": "The Grain Dole",
+   "who": "",
+   "text": "Every player gets 2 more gold each round."
+  },
+  {
+   "id": "austerity",
+   "name": "Austerity",
+   "who": "",
+   "text": "No one earns interest."
+  },
+  {
+   "id": "levy",
+   "name": "A Levy on {who}",
+   "who": "kind",
+   "text": "{who} cost 1 more gold."
+  },
+  {
+   "id": "patron",
+   "name": "Patronage of {who}",
+   "who": "realm",
+   "text": "{who} creatures cost 1 less gold."
+  },
+  {
+   "id": "walls",
+   "name": "The Walls Decree",
+   "who": "",
+   "text": "Every Guardian gains 25 armour."
+  },
+  {
+   "id": "games",
+   "name": "Games in the Arena",
+   "who": "",
+   "text": "All creatures deal 15% more, and a lost fight costs 2 more health."
+  },
+  {
+   "id": "poorlaw",
+   "name": "The Poor Law",
+   "who": "",
+   "text": "The player with the least health gets 4 more gold each round."
+  },
+  {
+   "id": "embargo",
+   "name": "The Embargo",
+   "who": "",
+   "text": "Trade routes pay nothing."
+  },
+  {
+   "id": "pax",
+   "name": "The Peace",
+   "who": "",
+   "text": "Lost fights cost half the health."
+  },
+  {
+   "id": "conscription",
+   "name": "Conscription",
+   "who": "",
+   "text": "Shop rolls cost 1 gold."
+  },
+  {
+   "id": "sumptuary",
+   "name": "The Sumptuary Law",
+   "who": "",
+   "text": "Creatures that cost 4 or 5 cost 1 more gold."
+  },
+  {
+   "id": "colonies",
+   "name": "The Colonies",
+   "who": "",
+   "text": "Every player gains 1 more experience each round."
+  },
+  {
+   "id": "triumph",
+   "name": "The Triumph",
+   "who": "",
+   "text": "A won fight pays 2 more gold."
+  },
+  {
+   "id": "ostracism",
+   "name": "Ostracism",
+   "who": "",
+   "text": "The player with the most health earns 2 less gold each round."
+  },
+  {
+   "id": "phalanx",
+   "name": "The Phalanx Decree",
+   "who": "",
+   "text": "Creatures standing beside another gain 12 armour."
+  }
+ ],
+ "statesmen": [
+  {
+   "id": "solon",
+   "name": "Solon",
+   "from": "Athens",
+   "tier": 1,
+   "votes": 1,
+   "text": "+1 vote. +2 gold whenever the law you backed passes.",
+   "move": "Shake off burdens",
+   "moveText": "Once a stage: end the law in force at once."
+  },
+  {
+   "id": "cicero",
+   "name": "Cicero",
+   "from": "Rome",
+   "tier": 1,
+   "votes": 1,
+   "text": "+1 vote. Votes you buy count double.",
+   "move": "Filibuster",
+   "moveText": "Once a stage: the vote is talked out and the old law stands, and you take 3 gold."
+  },
+  {
+   "id": "hammurabi",
+   "name": "Hammurabi",
+   "from": "Babylon",
+   "tier": 1,
+   "votes": 2,
+   "text": "+2 votes. While a law you backed stands, your Mesopotamian creatures gain 15% health.",
+   "move": "Set in stone",
+   "moveText": "Once a stage: the law you back, if it passes, lasts a second stage."
+  },
+  {
+   "id": "cyrus",
+   "name": "Cyrus",
+   "from": "Persia",
+   "tier": 1,
+   "votes": 1,
+   "text": "+1 vote. Buying votes costs 1 gold, not 2.",
+   "move": "The Cylinder",
+   "moveText": "Once a stage: every player who backed your law gives you 1 gold."
+  },
+  {
+   "id": "themistocles",
+   "name": "Themistocles",
+   "from": "Athens",
+   "tier": 1,
+   "votes": 1,
+   "text": "+1 vote. +1 gold every round.",
+   "move": "The silver of Laurium",
+   "moveText": "Once a stage: take 6 gold from the mines."
+  },
+  {
+   "id": "hatshepsut",
+   "name": "Hatshepsut",
+   "from": "Thebes",
+   "tier": 1,
+   "votes": 1,
+   "text": "+1 vote. Your creatures of the Nile gain 12% health.",
+   "move": "The voyage to Punt",
+   "moveText": "Once a stage: the ships come home with two item components."
+  },
+  {
+   "id": "pericles",
+   "name": "Pericles",
+   "from": "Athens",
+   "tier": 2,
+   "votes": 3,
+   "text": "+3 votes. +3 gold at every senate.",
+   "move": "The Funeral Oration",
+   "moveText": "Once a stage: your votes count triple this senate."
+  },
+  {
+   "id": "cleopatra",
+   "name": "Cleopatra",
+   "from": "Alexandria",
+   "tier": 2,
+   "votes": 2,
+   "text": "+2 votes. Rivals offer you twice the bribes.",
+   "move": "An alliance",
+   "moveText": "Once a stage: name the law yourself from the whole book."
+  },
+  {
+   "id": "ashoka",
+   "name": "Ashoka",
+   "from": "Pataliputra",
+   "tier": 2,
+   "votes": 2,
+   "text": "+2 votes. Heal 4 health at every senate.",
+   "move": "The Edicts",
+   "moveText": "Once a stage: every player heals 6; you heal 12."
+  },
+  {
+   "id": "augustus",
+   "name": "Augustus",
+   "from": "Rome",
+   "tier": 2,
+   "votes": 2,
+   "text": "+2 votes. +1 experience every round.",
+   "move": "First citizen",
+   "moveText": "Once a stage: the law you back passes, whatever the count."
+  }
+ ],
+ "wonders": [
+  {
+   "id": "gardens",
+   "region": "mideast",
+   "name": "The Hanging Gardens",
+   "shape": "terraces",
+   "cost": 22,
+   "text": "Your creatures heal 1.5% of their health a second."
+  },
+  {
+   "id": "ishtargate",
+   "region": "mideast",
+   "name": "The Ishtar Gate",
+   "shape": "gate",
+   "cost": 20,
+   "text": "Your creatures gain 20 armour."
+  },
+  {
+   "id": "persepolis",
+   "region": "mideast",
+   "name": "Persepolis",
+   "shape": "columns",
+   "cost": 24,
+   "text": "+1 gold every round, and your creatures attack 8% faster."
+  },
+  {
+   "id": "pyramids",
+   "region": "africa",
+   "name": "The Pyramids",
+   "shape": "pyramid",
+   "cost": 24,
+   "text": "The first of your creatures to fall each fight rises at 40% health."
+  },
+  {
+   "id": "library",
+   "region": "africa",
+   "name": "The Library of Alexandria",
+   "shape": "columns",
+   "cost": 22,
+   "text": "Pick another philosopher at once (+2 experience a round without counsel)."
+  },
+  {
+   "id": "zimbabwe",
+   "region": "africa",
+   "name": "Great Zimbabwe",
+   "shape": "walls",
+   "cost": 20,
+   "text": "+2 gold every round."
+  },
+  {
+   "id": "parthenon",
+   "region": "europe",
+   "name": "The Parthenon",
+   "shape": "columns",
+   "cost": 22,
+   "text": "Your creatures deal 12% more."
+  },
+  {
+   "id": "colossus",
+   "region": "europe",
+   "name": "The Colossus of Rhodes",
+   "shape": "statue",
+   "cost": 20,
+   "text": "+2 gold every round."
+  },
+  {
+   "id": "heorot",
+   "region": "europe",
+   "name": "The Hall of Heorot",
+   "shape": "hall",
+   "cost": 22,
+   "text": "Your creatures gain 15% health."
+  },
+  {
+   "id": "greatwall",
+   "region": "asia",
+   "name": "The Great Wall",
+   "shape": "walls",
+   "cost": 24,
+   "text": "Your creatures gain 25 armour."
+  },
+  {
+   "id": "nalanda",
+   "region": "asia",
+   "name": "Nalanda",
+   "shape": "hall",
+   "cost": 20,
+   "text": "+2 experience every round."
+  },
+  {
+   "id": "himeji",
+   "region": "asia",
+   "name": "Himeji Castle",
+   "shape": "castle",
+   "cost": 22,
+   "text": "Guardians gain 30% health, and the rest 10%."
+  },
+  {
+   "id": "ziggurat",
+   "region": "mideast",
+   "name": "The Ziggurat of Ur",
+   "shape": "ziggurat",
+   "cost": 20,
+   "text": "+2 experience every round."
+  },
+  {
+   "id": "pharos",
+   "region": "africa",
+   "name": "The Pharos of Alexandria",
+   "shape": "tower",
+   "cost": 22,
+   "text": "Your creatures attack 10% faster, and see the hidden."
+  },
+  {
+   "id": "stonehenge",
+   "region": "europe",
+   "name": "Stonehenge",
+   "shape": "stones",
+   "cost": 20,
+   "text": "Your creatures’ power fills 20% faster."
+  },
+  {
+   "id": "terracotta",
+   "region": "asia",
+   "name": "The Terracotta Army",
+   "shape": "ranks",
+   "cost": 22,
+   "text": "Your creatures gain 12% health and 10 armour."
+  }
+ ],
+ "terrain": [
+  {
+   "id": "coast",
+   "name": "Coast",
+   "yields": "fish",
+   "colour": "#4aa8d8",
+   "text": "Fish: +2 health a yield, and sea creatures gain 10% health next fight."
+  },
+  {
+   "id": "desert",
+   "name": "Desert",
+   "yields": "ore",
+   "colour": "#d8b060",
+   "text": "Ore: every two forge a random item component."
+  },
+  {
+   "id": "river",
+   "name": "River",
+   "yields": "grain",
+   "colour": "#7fc46a",
+   "text": "Grain: +2 gold a yield."
+  },
+  {
+   "id": "mountain",
+   "name": "Mountains",
+   "yields": "stone",
+   "colour": "#a8a0a0",
+   "text": "Stone: +3 toward a wonder a yield (or +1 gold without wonders)."
+  },
+  {
+   "id": "forest",
+   "name": "Forest",
+   "yields": "timber",
+   "colour": "#3f8a4a",
+   "text": "Timber: +1 experience a yield."
+  }
+ ],
+ "pays": [
+  {
+   "n": 2,
+   "pays": 3
+  },
+  {
+   "n": 3,
+   "pays": 2
+  },
+  {
+   "n": 4,
+   "pays": 2
+  },
+  {
+   "n": 5,
+   "pays": 1
+  },
+  {
+   "n": 6,
+   "pays": 1
+  },
+  {
+   "n": 8,
+   "pays": 1
+  },
+  {
+   "n": 9,
+   "pays": 1
+  },
+  {
+   "n": 10,
+   "pays": 2
+  },
+  {
+   "n": 11,
+   "pays": 2
+  },
+  {
+   "n": 12,
+   "pays": 3
+  }
+ ],
+ "fire": [
+  "hydra",
+  "chimera",
+  "firebird",
+  "apep",
+  "scarab",
+  "adze",
+  "aziza",
+  "djinn",
+  "ifrit",
+  "qilin",
+  "kitsune",
+  "zmey",
+  "fafnir",
+  "mushussu",
+  "fenghuang",
+  "bennu",
+  "simurgh",
+  "impundulu",
+  "long",
+  "tiamat"
+ ],
+ "sea": [
+  "kraken",
+  "jormungandr",
+  "kelpie",
+  "bahamut",
+  "marid",
+  "makara",
+  "mamiwata",
+  "mamlambo",
+  "inkanyamba",
+  "kappa",
+  "naga",
+  "sobek",
+  "tiamat",
+  "ninki"
+ ]
+}

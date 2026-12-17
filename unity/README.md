@@ -9,6 +9,8 @@ unity/
   tools/sync-assets.mjs        web models and painted art -> Assets/Agora/Models/Champions, Resources/AgoraArt
   tools/export-arenas.mjs      the Sapphire court and both Sundering maps -> Assets/Agora/Models/Arenas/*.glb + arenas.json
   tools/parity-fights.mjs      records reference fights from the web sim -> CoreTests/parity-fights.json
+  tools/export-match.mjs       rivals, layers, laws, wonders and lines -> AgoraData/match.json
+  tools/parity-matches.mjs     records whole web games -> CoreTests/parity-matches.json
   CoreTests/                   plain .NET checks of Agora.Core (no Unity needed)
   Agora/                       the Unity project (open this folder in Unity Hub)
     Assets/Agora/Core/         Agora.Core: data, shop, gold, levels, items, synergies, fights, rivals, the whole match. No UnityEngine.
@@ -65,7 +67,9 @@ node unity/tools/export-data.mjs --check    # fails if the committed JSON is out
 node unity/tools/sync-assets.mjs --modules <dir>     # copy new or changed models and card art across
 node unity/tools/export-arenas.mjs --modules <dir>   # rebuild the three courts from the web scene code
 node unity/tools/parity-fights.mjs          # re-record the web game's reference fights (400 by default)
-dotnet run --project unity/CoreTests        # load the data, check the shop rules, replay the fights in C#
+node unity/tools/export-match.mjs           # the same for the match and its layers (also takes --check)
+node unity/tools/parity-matches.mjs         # re-record the web game's reference matches (46 games)
+dotnet run --project unity/CoreTests        # load the data, check the shop rules, replay the fights and matches in C#
 ```
 
 `<dir>` is a `node_modules` folder outside the repository holding `@gltf-transform/core`, `@gltf-transform/extensions`,
@@ -73,6 +77,7 @@ dotnet run --project unity/CoreTests        # load the data, check the shop rule
 `sync-assets` undoes the web models' meshopt compression, so Unity needs no experimental package to read them.
 
 The last command needs the .NET 8 SDK (`brew install dotnet` on a Mac). Unity doesn't need it.
+With only a .NET 10 SDK, such as the one inside Unity 6000.7, add `-p:AgoraTfm=net10.0`.
 
 ## Using the core from a scene
 
@@ -90,3 +95,19 @@ me.EndRound(roundIndex, rival: true, fight.Winner, survivorStars, flawless);
 ```
 
 Side A, your side, holds rows 4–7 and side B holds rows 0–3, on a 7×8 floor, as in the web game.
+
+## A whole match
+
+`Match` is the current Agora game (`bestiary/modes/js/agora/rules.js` and `layers.js`): seven rivals, the shop, the carousel,
+wild rounds and all nine optional layers. `Game` and `Lobby` are a second, simpler loop that follows the older Bestiary page
+(`bestiary/js/main.js` and `lobby.js`), with no layers.
+
+```csharp
+var d = Agora.Core.MatchData.Load(read);                         // read(name) returns the text of AgoraData/<name>
+var m = new Agora.Core.Match(g, d, new Agora.Core.MatchSetup { Region = "mideast", Seed = seed, Layers = new string[0] });
+m.Buy(0); m.Place(m.You.Bench[0].Uid, 3, 5);                     // verbs return a Refusal (None when it worked)
+while (m.Pending.Count > 0) m.Answer(0);                         // carousel, blessing, counsel, relic...; the senate takes a SenateChoice
+var fight = m.StartFight();                                      // null on the carousel round, which it plays out, or while a choice is pending
+while (!fight.B.Over) fight.B.Step(.05);                         // fixed steps, as the web game; draw fight.B.Units and fight.B.Events
+var result = m.FinishFight();                                    // damage, loot, income, and the next round; m.Over once you are out
+```

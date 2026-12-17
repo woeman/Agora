@@ -4,6 +4,10 @@
 (shop, gold, levels, bench and floor, merging, items, synergies, dragon eggs and formation fights) run as plain C#.
 The C# fight replays 3,000 of the web game's own seeded fights with identical results.
 
+**Update (18 Dec 2026):** the current Agora match (`modes/js/agora/rules.js`) and all nine layers are ported as `Match`.
+CoreTests replays 46 whole web games, with matching shops, gold, pool, fights, damage and places after every round.
+Save and restore are not ported. `Game` and `Lobby`, from the older Bestiary loop, are still here: choose one loop to keep.
+
 The web game at https://woeman.github.io/Agora/ keeps going. Dragons and champions are still being tuned there, so
 **the web game stays the source of truth for data and balance until Unity catches up**, and the export script keeps
 the two in step. Nothing under `unity/` is part of the web build, and this branch changes no web file.
@@ -22,7 +26,7 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
 | Synergies (30: 13 realms, 6 kinds, 10 roles, Dragonkin) with thresholds and tier text | `data.js` | `synergies.json` → `GameData.Synergies`; effects in `Battle.ApplySynergies` | exported + ported |
 | Dragons: eggs, quests, hatch lines and lore, dragon shop odds | `dragons.js`, `dragon-words.js` | `dragons.json`, `Champion.Quest`, `PlayerState.QuestsAfter` | exported + ported |
 | Items: 8 components, 36 full items, forging | `items.js` | `items.json`, `Items.Give`, `Battle.ApplyItems` | exported + ported |
-| Modes: the 6 regions and their pools, Agora-modes presets and layers, which arena each uses | `data.js` MODES, `modes/js/agora/layers.js` | `modes.json` | exported (layer rules not yet ported) |
+| Modes: the 6 regions and their pools, Agora-modes presets and layers, which arena each uses | `data.js` MODES, `modes/js/agora/layers.js` | `modes.json` | exported; layer rules ported in `MatchLayers.cs` |
 | Shop, gold, levels, pool, rounds, damage | `main.js`, `lobby.js`, `pool.js` | `rules.json`, `PlayerState`, `Pool`, `Economy` | exported + ported |
 | Formation fights (hold the cell, step out, strike, walk back; ground, flier, hopper, orbiter) | `sim.js`, `formation.js` | `Battle` | ported; parity-tested |
 | 3D models: 43 champion GLBs and 66 star-rank GLBs (Meshy, rigged, `idle` clip, meshopt-compressed) | `bestiary/models/`, `bestiary/ranks/nocturne/` | `Assets/Agora/Models/` | champions copied by `sync-assets.mjs`; rank models wait (`--ranks`) |
