@@ -1,4 +1,5 @@
 import {skyFire} from './sky-fire.js';
+import {evade} from './sky-hunt.js';
 import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
@@ -817,6 +818,10 @@ export class Board {
           const next=list[list.indexOf(e)+1];
           const hit=next?.u===e.b && ['crit','dmg','block'].includes(next.t);
           const at=airStrike(this,a,b,swing,hit,e);
+          if(next?.t==='dodge' && next.u===e.b && b.cid==='huma'){
+            evade(b,at);
+            timed.set(next,at);
+          }
           a.lastAct=this.clock.elapsedTime;
           if(alignImpact(list,e,at,timed)){
             this.schedule(()=>{
@@ -975,7 +980,10 @@ export class Board {
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
-      else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
+      else if (e.t === 'dodge' && f) {
+        if(!this.still && !e.illustrated)evade(f,.19);
+        this.num(f, 'dodge', 'mi');
+      }
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
       else if (e.t==='block' && f) {
         if (!this.still) this.ringFx(f,'#91e5ff',.52);

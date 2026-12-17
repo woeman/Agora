@@ -1,6 +1,8 @@
 // Visual positions are independent of the simulation's tile and its RNG.
 // Keep the pedestal in place and move only the figure above it.
 import * as T from 'three';
+import {hunter,stoopStart,pursuit,passArc,bindPass,slipstream,huntPose} from './sky-hunt.js';
+import {prismWake} from './prism-wake.js';
 import {orbit,flights} from './sky-paths.js';
 import {byId,isSkyborne} from './data.js';
 
@@ -38,7 +40,7 @@ function ensure(f){
   // Different rows in a column fan out without using simulation RNG.
   const {x:liftX,z:liftZ}=f.g.position;
   const spread=(side*liftZ-2.25)*.44+.17*Math.sin(seed);
-  const roc=f.cid==='roc';
+  const roc=f.cid==='roc',hunts=hunter(f.cid);
   let entry;
   if(roc){
     // Enter the rear straight backwards, aligned with the deployment file.
@@ -60,12 +62,12 @@ function ensure(f){
   const air=f.air={age:0,seed,entry,side,stroke:[],joints:[],approach:0,
     liftX,liftZ,rise,watch:roc?1.64:.69+1.94*rise+.07*Math.sin(seed),
     yaw:f.g.rotation.y,bank:0,point:new T.Vector3(),last:null,pitch:0,drop:0,
-    homeOrder:f.body.rotation.order,route:{},pathTime:0};
+    hunts,passes:0,homeOrder:f.body.rotation.order,route:{},pathTime:0};
   f.body.rotation.order='YXZ';
   f.body.traverse(node=>{
-    if(node.isBone && (roc||f.cid==='huma'||f.cid==='simurgh')){
+    if(node.isBone && hunts){
       if(node.name==='neck')air.neck={node,base:node.quaternion.clone()};
-      if(/^(chest|thigh_[LR]|talon_[LR]|tail0)$/.test(node.name))
+      if(/^(body|chest|thigh_[LR]|talon_[LR]|tail0)$/.test(node.name))
         air.joints.push({node,base:node.quaternion.clone()});
     }
     const k=/^wing_([LR])_0?([1-4])$/.exec(node.name);
@@ -111,6 +113,11 @@ export function airStrike(board,a,b,clip,landed,{ranged,special,clash}){
       const from=air.strike&&!air.strike.ranged?air.point.clone():null;
       air.strike={target:b,t:0,delay,ranged,special,from};
     }
+    if(clash && air.strike?.meet){
+      bindPass(a,b,landed);
+      if(b.air?.strike?.target===a)prismWake(board,b);
+    }
+    prismWake(board,a);
     if(clash && landed){
       const cue=air.strike;
       board.schedule(()=>{if(a.air?.strike===cue)spark(board,a,b)},1000*delay);
@@ -120,6 +127,10 @@ export function airStrike(board,a,b,clip,landed,{ranged,special,clash}){
   a.faceT=delay+.085;
   if(ranged && landed)quill(board,a,b,delay);
   if(landed && special && a.cid==='roc'){
+    const cue=air.strike;
+    board.schedule(()=>{
+      if(board.battle && !a.dead && a.air?.strike===cue && board.figs.get(a.key)===a)board.onRocDive?.();
+    },1000*delay*stoopStart);
     board.schedule(()=>{
       if(board.figs.get(a.key)!==a||!board.battle||a.dead||board.figs.get(b.key)!==b)return;
       board.shake=Math.max(board.shake||0,a.star===3?.23:.095);
@@ -151,7 +162,12 @@ function cross(a,b,delay){
   const dir=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw));
   const centre=p.clone().lerp(q,.56);
   centre.y=Math.max(1.28,centre.y);
-  const pose=(target,from,meet,bearing)=>({target,from,meet,bearing,t:0,delay,hold:delay+.04});
+  const paired=x.hunts&&y.hunts;
+  const count=++x.passes;
+  const hand=(count%2?1:-1)*x.side;
+  const twist=count%2===1;
+  const pose=(target,from,meet,bearing)=>({target,from,meet,bearing,t:0,delay,hold:delay+.04,
+    paired,leading:target===b,hand,twist,radius:gap*.5});
   x.strike=pose(b,p,centre.clone().addScaledVector(dir,-gap*.5),yaw);
   y.strike=pose(a,q,centre.addScaledVector(dir,gap*.5),yaw+Math.PI);
   return true;
@@ -260,7 +276,7 @@ function intercept(f,a,target,attack,dive){
   p.y+=(landing-p.y)*dive;
   // Curved pull-out instead of retracing the line of attack.
   if(attack.t>attack.delay){
-    const bend=Math.sin(Math.PI*dive)*Math.min(.6,.24*dist)*a.side;
+    const bend=Math.sin(Math.PI*dive)*Math.min(f.cid==='roc'?1.14:.6,.24*dist)*a.side;
     p.x+=bend*dz/dist;p.z-=bend*dx/dist;
   }
 }
@@ -291,16 +307,21 @@ export function fly(board,f,dt){
   const t=cue?.t||0,hit=cue?.delay||.4,release=cue?.hold||hit;
   const target=cue&&board.figs.get(cue.target.key)===cue.target?cue.target:null;
   const focus=target?phase(0,hit*.76,t)*(1-phase(release+.03,release+.39,t)):0;
-  const dive=target&&!cue.ranged?phase(.015,hit,t)*(1-phase(release+.032,release+.74,t)):0;
+  const dive=target&&!cue.ranged?pursuit(f,cue)*(1-phase(release+.032,release+.74,t)):0;
   if(cue?.meet){
     a.bearing=cue.bearing;
-    if(t<hit)p.lerpVectors(cue.from,cue.meet,phase(0,hit,t));
+    if(t<hit)p.lerpVectors(cue.from,cue.meet,dive);
     else p.lerp(cue.meet,1-phase(release,release+.74,t));
+    if(a.hunts){
+      passArc(f,cue,p);
+      a.bearing-=cue.turn||0;
+    }
   }else{
     if(target)intercept(f,a,target,cue,dive);
     if(cue?.from)p.lerp(cue.from,1-phase(0,Math.min(.36,hit*.84),t));
   }
   if(cue&&t>release+.75)a.strike=null;
+  if(a.slip)slipstream(a,dt);
 
   if(a.approach>0){
     a.approach=Math.max(0,a.approach-dt);
@@ -359,6 +380,7 @@ export function fly(board,f,dt){
     const weight=(1-anchor)*(1-focus);
     for(const {node,base} of a.joints){
       base.copy(node.quaternion);
+      if(node.name==='body')continue;
       const bend=node.name==='chest' ? .26*gather-.11*thrust :
         node.name==='tail0' ? -.23*thrust+.14*brake :
         node.name.startsWith('thigh') ? .30*thrust-.49*fold : .38*fold;
@@ -398,6 +420,7 @@ export function fly(board,f,dt){
     node.rotateZ(s*power*(open+flap+.2*dive)/i);
     node.rotateY(s*power*(sweep+.32*dive)/i);
   }
+  if(a.hunts && first>=1.82)huntPose(f,a,phase(.77,1.21,a.age)*(1-anchor),dt);
   a.posed=true;
 }
 

@@ -149,6 +149,7 @@ async function initialiseBoard() {
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
+    b.onRocDive=()=>{if(!skip&&b3on)sfx(pick3('whoosh'),.35)};
     b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
@@ -616,7 +617,10 @@ export async function play3d(B, o, done) {
       if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
       else if(e.t==='cast' && ev.some(x=>x.t==='spawn' && b.byUid(x.u)?.nasEcho && b.byUid(x.u).unit.originUid===e.u))sfx('nasnas',.4,b.playbackRate);
       else if (e.t === 'cast' && b.byUid(e.u)?.performance?.damavand) sfx('damavand',.32,b.playbackRate);
-      else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
+      else if (e.t === 'cast') {
+        // Roc's rush of air belongs to the fold, after his silent glide.
+        if(b.still||b.byUid(e.u)?.cid!=='roc')sfx(pick3('whoosh'),.35);
+      }
       else if (!b.arena?.nocturne) contactSound(e);
     }
     b.events(ev);

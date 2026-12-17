@@ -1,3 +1,4 @@
+import {evade} from './sky-hunt.js';
 import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
@@ -289,6 +290,7 @@ export function playNocturne(B,list,choose,play){
     const lag=follow?last.lag:linked?current.targets?.get(f)??current.lag:0;
     const info={crit:crit===f&&e.t==='dmg',ranged:current?.ranged};
     if(outcome(e)){last={f,lag};crit=null}
+    if(e.t==='dodge' && !B.still)evade(f,lag||.19);
     at(lag,f,()=>aftermath(src,f,e,info));
   }
 }
