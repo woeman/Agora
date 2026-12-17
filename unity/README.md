@@ -68,7 +68,7 @@ node unity/tools/sync-assets.mjs --modules <dir>     # copy new or changed model
 node unity/tools/export-arenas.mjs --modules <dir>   # rebuild the three courts from the web scene code
 node unity/tools/parity-fights.mjs          # re-record the web game's reference fights (400 by default)
 node unity/tools/export-match.mjs           # the same for the match and its layers (also takes --check)
-node unity/tools/parity-matches.mjs         # re-record the web game's reference matches (46 games)
+node unity/tools/parity-matches.mjs         # re-record the web game's reference matches (98 games)
 dotnet run --project unity/CoreTests        # load the data, check the shop rules, replay the fights and matches in C#
 ```
 

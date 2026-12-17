@@ -113,8 +113,8 @@ static class Program
         Console.WriteLine($"lobby: {games} whole games played to the end, {rounds} rounds, bot won {wins}");
         // ---------------------------------------------------------------- whole matches, against the web game
         var matches = MatchData.Load(name => File.ReadAllText(Path.Combine(dataDir, name)));
-        var (won, played) = MatchParity.Run(g, matches, Path.Combine(root, "unity/CoreTests/parity-matches.json"));
-        Console.WriteLine($"matches: {won}/{played} web games replay identically, round by round");
+        var (won, played, moves) = MatchParity.Run(g, matches, Path.Combine(root, "unity/CoreTests/parity-matches.json"));
+        Console.WriteLine($"matches: {won}/{played} web games replay identically, round by round ({moves} moves by hand)");
         Check(played > 0 && won == played, "every reference match follows the web game");
 
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
