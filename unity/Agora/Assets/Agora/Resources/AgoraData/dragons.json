@@ -1,0 +1,353 @@
+{
+ "source": "woeman/Agora web game",
+ "generator": "unity/tools/export-data.mjs",
+ "about": "Dragons start as eggs; finishing a quest hatches one, and from level dragonLevel it can show in the shop.",
+ "dragonLevel": 7,
+ "shopOdds": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0.05,
+  0.08,
+  0.12
+ ],
+ "places": 2,
+ "perFloor": 1,
+ "realmWeight": 3,
+ "dragons": [
+  {
+   "id": "apep",
+   "region": "africa",
+   "cost": 9,
+   "quest": {
+    "text": "Win a rival fight with 30 health or less",
+    "name": "Swallow the Sun",
+    "flavour": "Strike while the barque is weakest, before the dawn returns.",
+    "unlock": "Ra falls. Chaos rises.",
+    "wins": 0,
+    "streak": 0,
+    "losses": 0,
+    "low": 30,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [],
+    "goal": 1
+   }
+  },
+  {
+   "id": "mokele",
+   "region": "africa",
+   "cost": 8,
+   "quest": {
+    "text": "Win 2 rival fights with Central and East at 4",
+    "name": "One Who Stops the River",
+    "flavour": "Dwell in the deep water and halt what tries to pass.",
+    "unlock": "The river stops for no one. Except me.",
+    "wins": 2,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "central",
+      "count": 4
+     }
+    ],
+    "goal": 2
+   }
+  },
+  {
+   "id": "inkanyamba",
+   "region": "africa",
+   "cost": 8,
+   "quest": {
+    "text": "Win 3 rival fights with Southern Africa at 4",
+    "name": "Snake in the Sky",
+    "flavour": "Rise from the pool and twist from cloud to ground.",
+    "unlock": "The storm has a name, and it is mine.",
+    "wins": 3,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "south",
+      "count": 4
+     }
+    ],
+    "goal": 3
+   }
+  },
+  {
+   "id": "tiamat",
+   "region": "mideast",
+   "cost": 10,
+   "quest": {
+    "text": "Win a rival fight with Mesopotamia at 6",
+    "name": "Salt Sea Mother",
+    "flavour": "Birth the monsters and then become the world itself.",
+    "unlock": "From my body the heavens were cut.",
+    "wins": 1,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "mesopotamia",
+      "count": 6
+     }
+    ],
+    "goal": 1
+   }
+  },
+  {
+   "id": "zahhak",
+   "region": "mideast",
+   "cost": 8,
+   "quest": {
+    "text": "Lose 3 rival fights in a row with Deathless at 2",
+    "name": "Serpents of the Shoulder",
+    "flavour": "Feed the hunger that grows from your own flesh.",
+    "unlock": "The snakes demand their meal. You will provide.",
+    "wins": 0,
+    "streak": 0,
+    "losses": 3,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "deathless",
+      "count": 2
+     }
+    ],
+    "goal": 3
+   }
+  },
+  {
+   "id": "falak",
+   "region": "mideast",
+   "cost": 9,
+   "quest": {
+    "text": "Win 2 rival fights with Arabia at 4",
+    "name": "The Seventh Hell",
+    "flavour": "Lie beneath the world, restrained only by fear of what is greater.",
+    "unlock": "I could swallow creation. I choose not to.",
+    "wins": 2,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "arabia",
+      "count": 4
+     }
+    ],
+    "goal": 2
+   }
+  },
+  {
+   "id": "long",
+   "region": "asia",
+   "cost": 9,
+   "quest": {
+    "text": "Win 3 rival fights with Serpent 2 and Winged 2",
+    "name": "Rain Between Sky and River",
+    "flavour": "Rise with the spring and sink with the autumn, carrying the weather.",
+    "unlock": "The dragon brings the rain. The empire follows.",
+    "wins": 3,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "serpent",
+      "count": 2
+     },
+     {
+      "trait": "winged",
+      "count": 2
+     }
+    ],
+    "goal": 3
+   }
+  },
+  {
+   "id": "orochi",
+   "region": "asia",
+   "cost": 10,
+   "quest": {
+    "text": "Raise any creature to ★★★",
+    "name": "Eight Heads, One Tail",
+    "flavour": "Drink the sake until every head sleeps, then yield the sword.",
+    "unlock": "The sword was always in the tail.",
+    "wins": 0,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": true,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [],
+    "goal": 1
+   }
+  },
+  {
+   "id": "ladon",
+   "region": "europe",
+   "cost": 6,
+   "quest": {
+    "text": "Win 3 rival fights with Olympus at 5",
+    "name": "The Golden Watch",
+    "flavour": "Coil around the orchard until the apples are safe.",
+    "unlock": "None shall pluck Hera's apples while I coil.",
+    "wins": 3,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "olympus",
+      "count": 5
+     }
+    ],
+    "goal": 3
+   }
+  },
+  {
+   "id": "zmey",
+   "region": "europe",
+   "cost": 7,
+   "quest": {
+    "text": "Field 3 Wildwood creatures at ★★",
+    "name": "Three Mouths of Flame",
+    "flavour": "Let the mountain's fire roar from every head at once.",
+    "unlock": "My three heads burn as one!",
+    "wins": 0,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "wild",
+    "starsCount": 3,
+    "need": [],
+    "goal": 3
+   }
+  },
+  {
+   "id": "fafnir",
+   "region": "europe",
+   "cost": 8,
+   "quest": {
+    "text": "End a round holding 50 gold",
+    "name": "The Hoard's Curse",
+    "flavour": "Guard the cursed gold so tightly that none may take it.",
+    "unlock": "All the gold is mine. Touch it and you will die.",
+    "wins": 0,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 50,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [],
+    "goal": 1
+   }
+  },
+  {
+   "id": "aido",
+   "region": "africa",
+   "cost": 7,
+   "quest": {
+    "text": "Win 3 rival fights in a row with West Africa at 4",
+    "name": "The Rainbow Coil",
+    "flavour": "Shape the land and hold the world steady on your back.",
+    "unlock": "I carried the creator. I will carry you.",
+    "wins": 0,
+    "streak": 3,
+    "losses": 0,
+    "low": 0,
+    "flawless": false,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [
+     {
+      "trait": "west",
+      "count": 4
+     }
+    ],
+    "goal": 3
+   }
+  },
+  {
+   "id": "vritra",
+   "region": "asia",
+   "cost": 7,
+   "quest": {
+    "text": "Win a rival fight without losing a creature",
+    "name": "The River's Prison",
+    "flavour": "Hold every current shut until the thunderbolt falls.",
+    "unlock": "The waters run free. So does the storm.",
+    "wins": 0,
+    "streak": 0,
+    "losses": 0,
+    "low": 0,
+    "flawless": true,
+    "gold": 0,
+    "three": false,
+    "starsRealm": "",
+    "starsCount": 0,
+    "need": [],
+    "goal": 1
+   }
+  }
+ ]
+}

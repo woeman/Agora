@@ -1,0 +1,14 @@
+{
+    "name": "Agora.Runtime",
+    "rootNamespace": "Agora",
+    "references": ["Agora.Core"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
