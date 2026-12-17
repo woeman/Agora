@@ -181,7 +181,7 @@ export function showcase(cv,progress) {
         const k=profile.finish.galleryScale[i];
         const wide=attack || cast || ['judgment','walk','taunt','death'].includes(clip.name);
         y=[.975,1.08,1.32][i]*k;
-        range=(wide ? [6.5,6.4,6.8] : [4.7,5.55,6.1])[i]*k;
+        range=(wide ? [6.5,6.4,6.8] : [4.7,6.24,6.3])[i]*k;
       }else if(profile.id==='garuda'){
         // Leave space for the crown and extended primaries during the lunge.
         const lift=cast || clip.name==='catch' || clip.name==='miss';
