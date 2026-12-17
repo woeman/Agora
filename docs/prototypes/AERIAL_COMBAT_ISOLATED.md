@@ -1,4 +1,4 @@
-# Agora Nightfall II
+# Agora Nightfall III
 
 Isolated combat study for draft PR #188, 17 December 2026.
 
@@ -7,7 +7,15 @@ Isolated combat study for draft PR #188, 17 December 2026.
 From the repository root run `python3 -m http.server 8000 --bind 127.0.0.1`, then open
 [the court](http://127.0.0.1:8000/bestiary/prototypes/aerial/) in a WebGL 2 browser.
 Serving from the root lets the page read Agora’s existing modules, fonts, portraits and GLBs.
-The first scene starts paused if the browser requests reduced motion. Sound is opt-in.
+The court opens with Mušḫuššu and Manticore in **Ground orbit**. The first scene starts paused if the browser requests reduced motion. Sound is opt-in. The fighter labels use Mushussu, the spelling in the game data.
+
+### What to look for in this pass
+
+| Trial | Review moment |
+| --- | --- |
+| Ground orbit | At normal speed, watch each hunter stop and pick an opening. At quarter speed, watch the hind legs drive the pounce. |
+| Sky duel | Watch the bird with the higher approach open both feet. Follow the other bird into its low recovery turn. |
+| Intercept | Look for the change from folded wings to a talon reach in the last quarter second before contact. Compare the two landings. |
 
 | Control | Action |
 | --- | --- |
@@ -22,17 +30,17 @@ The first scene starts paused if the browser requests reduced motion. Sound is o
 
 ## I. Intercept
 
-Watch Roc, Pazuzu and Algol once, then choose **See a miss**. For a manual attempt, choose **Time the catch** and press **F** or tap **Intercept** during gold. The approach slows to 40% for the input.
+Choose **Intercept**. Watch Roc, Pazuzu and Algol once, then choose **See a miss**. For a manual attempt, choose **Time the catch** and press **F** or tap **Intercept** during gold. The approach slows to 40% for the input.
 
 | Scene time | Successful interception | Missed interception |
 | --- | --- | --- |
-| 0.24–2.64 s | The bird lifts off, trails both feet and banks. The ground fighter holds position. | Same approach. |
+| 0.24–2.64 s | The bird pushes off, climbs in a banked arc, trails both feet and rolls into a dive. The ground fighter holds position. | Same approach. |
 | 3.10–3.38 s | The hybrid leaps as the bird leads with its beak. | A launch outside this interval misses. |
 | 3.60 s | The bird opens its feet. Contact checks relative height and horizontal distance. The pair lock onto a shared arc without losing HP. | The bird continues the dive. |
 | 4.06–4.28 s | The bird takes impact damage at 4.28 s and crumples onto one shoulder. | The bird hits the exposed defender at 4.06 s and lands under its own control at 5.02 s. |
 | 5.22–5.65 s | The ally strikes while the bird flails. Recovery begins at 5.56 s. | The ally waits until the flier has landed and hits at 5.65 s. |
 | 6.21–7.93 s | The bird gets its feet under itself, scurries between defenders and takes off at 7.54 s. | The bird counters at 6.60 s, gets clear and takes off at 7.93 s. |
-| 9.64–11.40 s | The bird glides down and the group resets. | Same return. |
+| 9.64–11.40 s | The bird brakes with its wings, reaches down with both feet and absorbs the landing. | Same return. |
 
 A successful grab costs the hybrid a 4.3 s cooldown. The bird gets 2.3 s of protection against another catch after recovery. Ground attacks can still land during that protection.
 
@@ -40,16 +48,20 @@ A successful grab costs the hybrid a 4.3 s cooldown. The bird gets 2.3 s of prot
 
 **Beast duel** opens on Mušḫuššu and Manticore. **Next pair** includes the two encounters with Peri. **Peri’s orbit** restores her original smooth circuit against Algol. Choose either portrait for other matchups, including Ifrit and Fafnir.
 
-- Mušḫuššu changes direction in short runs. At 3.17 s in the beast duel, he lunges in, snaps and steps back out on the same side.
-- Manticore circles more widely, lowers its body and swipes on the move at 7.03 s. It keeps running past the opponent’s shoulder, then turns on the opposite flank.
+- Mušḫuššu changes direction in short runs. In the beast duel he plants from 2.04 to 2.81 s, compresses his hind legs, springs and snaps at the edge of the mane at 3.17 s. He retreats on the same side.
+- Manticore takes a wider route. It plants from 5.80 to 6.64 s and lowers its chest. The leading forepaw rakes across the throat at 7.03 s. Manticore lands, races past the shoulder and turns on the opposite flank.
 - Against a moving beast, Peri glides on a continuous floor path, casts at the first crossing and is vulnerable when the beast cuts inside on the second. She never gains flight immunity.
 - Against a stationary opponent, each beast initiates the first attack. The opponent intercepts the return pass. Peri’s original encounter retains her previous timing, path and ranged cast.
 
-The movement paths control facing and body lean. Distance travelled along the facing axis controls gait phase, including reverse steps. The history of planted feet drives the dust. Damage still requires range at impact.
+Distance travelled along the facing axis controls gait phase, including reverse steps. A faster run blends into a gallop. The leg solver uses contact points on the visible paws. During a hold, translation and gait stop while the shoulders, gaze and tail continue moving. The pounce raises the rig only. Both bodies stay vulnerable to ground attacks. Footfalls pause during the hold and the jump.
+
+For a melee attack between these two large predators the range check ends at the near side of the target’s mane or throat. The measured offsets are 0.98 court units for Manticore and 1.02 for Mušḫuššu. Without this allowance, their heads could pass through one another before damage registered. The stinger and tail do not extend reach. Other pairings retain their own checks.
 
 ## III. Sky duel
 
 Choose a leader beneath the court or select **Even**. The leader commits both feet. The hesitant bird keeps one foot back and probes with the other. At 3.22 s the leader drives both bodies in the same direction. The defender takes damage, moves farther and drops below the attacker before climbing back. Reverse the lead to mirror the advantage. In an even clash both birds commit, trade damage and wheel apart.
+
+The two flight paths lead into the crossing at different heights. The slower departure starts 110 ms later. The loser rolls onto the inside wing, drops to roughly 0.43 court units above the floor, then powers out of the turn. Both birds flare before landing. The wing stroke follows effort and the species’ flight profile. Each shoulder leads its wrist and primary feathers, with a shorter stroke on the inside of the turn. The talons and outer feathers have ground clearance checks.
 
 Leadership is a review control. It deliberately isolates the approach and its consequences. It says nothing about which species should win in a match. A future test could let speed and approach angle determine who has the advantage.
 
@@ -66,8 +78,8 @@ Algol uses Agora’s `ghoul` ID. The prototype reads Mušḫuššu’s existing 
 
 ## Boundaries and checks
 
-These encounters follow repeatable, authored trajectories. They use Agora’s `createBattle` for initial stats and `orbit` for flight profiles. The scene clock advances the contact rules, movement and health in 10 ms steps. It never advances the live tile simulator. The ground shadow is visual only. Melee needs horizontal and vertical reach. Ranged attacks use three-dimensional distance. A grappled target cannot be struck until the slam.
+These encounters follow repeatable, authored trajectories. They use Agora’s `createBattle` for initial stats and `orbit` for flight profiles. The scene clock advances the contact rules, movement and health in 10 ms steps. The renderer interpolates movement between samples and holds health and state until the exact impact tick. It never advances the live tile simulator. The ground shadow is visual only. Melee needs horizontal and vertical reach. Ranged attacks use three-dimensional distance. A grappled target cannot be struck until the slam.
 
-Run `node --test bestiary/prototypes/aerial/aerial-kernel.test.mjs` with Node 24. The suite covers all 27 trios on catches and misses, 15 ground pairings, 18 sky scenarios, contact and damage timing, immunity, turning, continuity, replay and sound. Run the browser trial as well to inspect the actual animation.
+Run `node --test bestiary/prototypes/aerial/aerial-kernel.test.mjs` with Node 24. The 19 tests cover all 27 trios on catches and misses, 15 ground pairings, 18 sky scenarios, approach and recovery, stalking and pouncing, contact and damage timing, immunity, turning, movement interpolation, replay and sound. Run the browser trial as well to inspect the actual animation.
 
 Timing and damage remain provisional. A full battle still needs landing-space selection, collision handling for additional champions, opponent selection and revalidation of queued attacks. No live menus, champion configuration, offline cache or gameplay code depend on this experiment.

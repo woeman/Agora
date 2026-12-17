@@ -1,17 +1,18 @@
-// Ground orbiters run on the same floor as their opponents. The knots are
-// [time in ms, x, z]. Close knots make sharp cuts, wider ones give the
-// Manticore room to round a corner. No path grants a hit by itself.
+// A ground encounter is a sequence of runs, plants and lunges. Each knot
+// is [time in ms, x, z]. Duplicate positions are deliberate holds. A
+// pounce still needs a range check against the target on the contact tick.
 const first=3170, second=7030;
 const clamp=x=>Math.max(0,Math.min(1,x));
 function ease(t,a,b){
   const f=clamp((t-a)/(b-a));
   return f*f*(3-2*f);
 }
-function pulse(t,start,peak,end){return ease(t,start,peak)*(1-ease(t,peak,end))}
+function envelope(t,a,b,c,d){return ease(t,a,b)*(1-ease(t,c,d))}
 function wrap(r){return Math.atan2(Math.sin(r),Math.cos(r))}
 
-// Cubic paths have a shared tangent at every knot and across the loop
-// seam. Adjacent velocities cancel at a plant, sparing the feet a skid.
+// The incoming and outgoing segments share one velocity at each knot.
+// A stationary interval needs zero velocity at *both* ends. Letting the
+// previous or following segment pull on this tangent causes foot sliding.
 function sample(path,t,duration){
   const n=path.length;
   t=(t+duration)%duration;
@@ -21,103 +22,143 @@ function sample(path,t,duration){
   const span=(b[0]-a[0]+duration)%duration;
   const dtA=(a[0]-before[0]+duration)%duration,dtB=(after[0]-b[0]+duration)%duration;
   const f=(t-a[0])/span,k=f*f*(3-2*f);
+  const same=(a,b)=>a[1]===b[1]&&a[2]===b[2];
+  if(same(a,b))return {x:a[1],z:a[2]};
+  const stopA=same(a,before),stopB=same(b,after);
   function coord(d){
     const v=(b[d]-a[d])/span;
-    const enter=(a[d]-before[d])/dtA,exit=(after[d]-b[d])/dtB;
-    return a[d]+(b[d]-a[d])*k+.5*span*f*(1-f)*((1-f)*(enter+v)-f*(exit+v));
+    const enter=stopA?0:(a[d]-before[d])/dtA+v;
+    const exit=stopB?0:(after[d]-b[d])/dtB+v;
+    return a[d]+(b[d]-a[d])*k+.5*span*f*(1-f)*((1-f)*enter-f*exit);
   }
   return {x:coord(1),z:coord(2)};
 }
 
-// A broken approach, a snap from the left and an immediate backstep.
-// The same feint from the right is read and punished the second time.
+// Against a stationary defender the serpent tests the distance with
+// several short cuts, crouches, strikes and springs back along the same
+// line. The defender reads the repeat from the other side.
 const serpent=[
-  [0,1.97,1.20],[320,2.48,.50],[600,1.92,-.28],[950,2.16,-1.41],
-  [1300,1.06,-2.14],[1580,.12,-1.73],[1850,-.88,-2.4],[2160,-1.65,-1.56],
-  [2480,-2.67,-1.21],[2720,-2.41,-.30],[2840,-2.47,.02],[first,-1.12,.14],
-  [3330,-1.40,.16],[3710,-2.53,.62],[4130,-1.69,1.54],[4450,-1.21,2.37],
-  [4860,-.14,1.82],[5240,.78,2.49],[5610,1.43,1.51],[6010,2.54,1.01],
-  [6420,2.21,-.16],[6640,2.62,-.60],[second,1.14,-.1],[7500,2.57,-.55],
-  [7860,2.13,-1.39],[8310,1.74,-.52],[8690,2.45,.20],[9200,1.65,1.49]
+  [0,2.06,1.52],[380,2.62,.35],[640,1.62,-.47],[940,1.32,-2.03],
+  [1190,.32,-2.37],[1400,-.49,-1.62],[1660,-1.72,-2.24],
+  [1950,-2.53,-1.35],[2180,-2.88,.16],[2810,-2.88,.16],
+  [first,-1.21,.08],[3210,-1.21,.08],[3590,-2.69,.63],[3810,-2.69,.63],
+  [4150,-2.09,1.84],[4400,-.77,1.56],[4660,.47,2.55],[4960,1.71,2.09],
+  [5300,2.69,.92],[5550,1.92,-.21],[5810,2.57,-1.35],[6050,2.81,-1.03],
+  [6690,2.81,-1.03],[second,1.16,-.31],[7410,2.68,-1.24],[7750,2.68,-1.24],
+  [8060,2.14,-.20],[8310,2.72,.68],[8650,2.06,1.52],[9320,2.06,1.52]
 ];
 
-// The Manticore's near shoulder brushes the target, then the line
-// continues to the opposite flank without passing through the opponent.
+// The lion takes a wider route, loads its haunches and rakes on the
+// near side. It stays at speed until the far shoulder is well clear.
 const lion=[
-  [0,1.56,1.87],[800,2.56,-.48],[1560,1.07,-2.19],[2140,-1.51,-2.08],
-  [2570,-2.65,-.51],[2760,-2.49,.32],[first,-.66,.99],[3500,1.1,1.12],
-  [3950,2.54,.47],[4660,1.96,-1.64],[5280,.30,-2.31],[5930,-1.52,-1.89],
-  [6420,-2.61,-.46],[6630,-2.43,-.48],[second,-.68,-.97],[7370,1.03,-1.18],
-  [7820,2.6,-.9],[8370,2.73,.53],[8990,1.34,1.19],[9320,1.12,1.89]
+  [0,1.95,1.70],[670,2.63,-.57],[1150,.95,-2.40],[1600,-1.65,-2.11],
+  [2140,-2.84,.35],[2780,-2.84,.35],[first,-.61,1.06],[3480,1.76,1.13],
+  [3920,2.78,.17],[4380,1.65,-2.03],[4910,-1.33,-2.28],[5420,-2.65,-.21],
+  [5800,-2.77,.53],[6100,-2.77,.53],[6720,-1.98,-.82],[second,-.64,-1.05],
+  [7110,-.58,-1.12],[7390,-1.54,-2.06],[7610,-1.54,-2.06],[7890,-2.56,-1.06],
+  [8290,-1.94,1.81],[8740,.14,2.61],[9150,1.95,1.70],[9390,1.95,1.70]
 ];
 
-// Two independent orbits. The serpent catches the lion at the first
-// crossing. At the second it is still turning when the lion slips past.
+// The two beasts exchange flanks, break stride and watch each other.
+// Mušḫuššu gets the first opening. The lion yields to the bite, circles
+// out and waits for the serpent to expose its flank on the return.
 const chase=[
-  [0,1.25,1.89],[430,-.12,1.29],[810,-1.02,2.08],[1290,-2.18,.68],
-  [1680,-1.81,-.43],[2100,-2.51,-1.12],[2390,-1.76,-1.61],[2770,-2.48,-.41],
-  [first,-.89,.12],[3550,-2.28,.61],[3900,-1.79,1.31],[4220,-2.48,1.78],
-  [4760,-1.27,2.34],[5090,-.49,1.71],[5430,-.21,.83],[5750,-1.27,.26],
-  [6080,-1.13,-.82],[6440,-2.14,-1.12],[6710,-1.55,-.21],[second,-.36,-.18],
-  [7460,.46,-1.08],[7820,1.19,-.88],[8170,2.31,-1.48],[8510,1.58,-.27],
-  [8830,2.37,.09],[9220,2.27,1.45]
+  [0,1.93,1.75],[420,.39,1.16],[690,-.73,2.22],[910,-1.73,1.96],
+  [1210,-1.53,.59],[1480,-2.48,-.50],[1680,-2.71,-.47],
+  [2040,-2.8,.91],[2810,-2.8,.91],[first,-1.05,.20],[3210,-1.05,.20],
+  [3610,-2.37,.86],[3850,-2.37,.86],[4230,-1.76,2.07],[4490,-.43,1.54],
+  [4700,.53,2.27],[5000,1.88,1.99],[5310,2.34,.86],[5550,1.57,.54],
+  [5940,-.52,.43],[second,-.52,.43],[7290,-.49,1.30],[7660,-.49,1.30],
+  [7980,.39,2.1],[8230,1.59,1.03],[8500,2.56,1.47],
+  [8910,1.93,1.75],[9340,1.93,1.75]
 ];
 const pass=[
-  [0,-1.72,-1.77],[960,.31,-2.14],[1650,2.34,-1.15],[2180,2.46,.74],
-  [2700,1.12,.89],[first,.30,.10],[3490,1.07,-.30],[4250,1.83,-1.78],
-  [4810,.34,-2.38],[5590,-.09,-1.63],[6150,1.71,-1.09],[6500,2.53,.05],
-  [6740,2.01,.74],[second,.28,.82],[7370,-1.52,.65],[7750,-2.55,.18],
-  [8160,-2.39,-.91],[8740,-1.47,-1.11],[9130,-2.31,-1.32]
+  [0,-1.94,-1.64],[370,-.90,-2.35],[870,1.35,-2.14],[1280,2.50,-.62],
+  [1610,2.24,.55],[2080,1.04,.19],[2430,1.12,-.20],[first,1.12,-.20],
+  [3410,1.63,-.67],[3600,1.63,-.67],[3970,1.35,-2.19],[4510,-.63,-2.59],
+  [4840,-1.58,-1.85],[5150,-.67,-1.38],[5500,1.81,-1.93],[5800,2.76,-.68],
+  [6640,2.76,-.68],[second+65,1.19,-.29],[7345,-1.10,-1.07],[7570,-2.53,-1.13],
+  [7990,-2.58,.78],[8350,-1.79,1.45],[8770,-1.12,.40],
+  [9260,-1.94,-1.64],[9390,-1.94,-1.64]
 ];
 
-// Peri keeps her smooth floor-level glide. The beast has to cut in
-// towards her moving position instead of charging at the court centre.
+// Peri keeps her smooth floor-level glide. The hunter has to lead her
+// moving position on the second crossing.
 const fairy=[
   [0,-1.86,.88],[1000,-1.35,-1.37],[1960,.31,-1.89],[2640,1.57,-1.16],
   [first,1.68,-.08],[4030,.83,1.49],[5090,-1.24,1.54],[6060,-1.66,.18],
   [second,-.40,-.28],[7570,.22,-.87],[8160,-.67,-1.41],[9040,-1.98,-.60]
 ];
 const stalk=[
-  [0,1.88,-.63],[400,2.19,.53],[850,1.1,.91],[1420,.70,2.34],
-  [1770,-.35,1.63],[2160,-1.37,2.22],[2650,-1.97,.78],[first,-1.15,.28],
-  [3560,-2.27,-.36],[3980,-1.47,-1.42],[4470,-.67,-1.10],[4960,.28,-2.12],
-  [5440,1.23,-1.19],[5900,2.45,-1.41],[6310,1.8,-.42],[6650,2.37,.08],
-  [second,.73,-.15],[7460,2.15,.33],[7840,1.62,1.23],[8320,2.45,.88],
-  [8790,1.56,.12],[9100,1.10,-1.08]
+  [0,1.88,-.63],[420,2.19,.53],[670,1.10,.91],[1030,.55,2.13],
+  [1300,-.35,1.63],[1570,-1.37,2.22],[2130,-2.35,.42],[2730,-2.35,.42],
+  [first,-1.15,.28],[3460,-2.32,-.04],[3660,-2.32,-.04],[3940,-1.47,-1.42],[4180,-.67,-1.10],
+  [4460,.28,-2.12],[4700,1.32,-1.19],[5080,2.36,-1.12],[5390,2.12,-.42],
+  [5730,2.74,.21],[6670,2.74,.21],[second,.79,-.15],[7070,.79,-.15],
+  [7450,2.62,.33],[7680,2.62,.33],[8040,2.01,1.49],[8420,2.87,1.2],
+  [8790,2.24,.13],[9180,1.88,-.63],[9380,1.88,-.63]
 ];
 const flank=[
-  [0,2.53,.25],[490,2.19,-.75],[1210,.74,.75],[1710,.06,2.16],[2510,-1.96,1.41],
-  [first,-1.19,.13],[3810,-1.83,-1.19],[4740,.27,-2.23],[5710,2.47,-1.22],
-  [6340,2.63,.21],[6740,1.84,.94],[second,.24,.71],[7420,-1.57,.62],
-  [7770,-2.43,.40],[8300,-.79,1.77],[8840,1.59,1.54]
+  [0,2.53,.25],[570,1.94,-.54],[1080,.85,1.53],[1470,-.25,2.39],
+  [2080,-2.37,.81],[2630,-2.37,.81],[first,-1.19,.13],[3430,-2.15,-.10],[3630,-2.15,-.10],
+  [4250,.27,-2.23],[4970,2.25,-1.37],[5480,2.29,-.43],[5970,2.74,.44],
+  [6640,2.74,.44],[second,.24,.71],[7310,-1.81,.74],[7650,-2.54,1.52],
+  [8140,-.79,1.98],[8630,1.61,1.64],[9100,2.53,.25],[9390,2.53,.25]
 ];
 
-// Tune step length to the turns on each circuit. Each clip ends within
-// half a percent of its opening gait phase when the scene repeats.
-const strideLength=new Map([
-  [serpent,1.487],[chase,1.560],[stalk,1.555],
-  [lion,1.954],[pass,1.914],[flank,2.006]
+// A short pivot on planted paws before the next run prevents sliding
+// sideways during the first strides. Zero marks the beginning of a loop.
+const departures=new Map([
+  [serpent,[[0],[3810],[7750]]],[lion,[[0],[7610]]],
+  [chase,[[0],[3850],[7660,350]]],[pass,[[0,330],[3600]]],
+  [stalk,[[0],[3660],[7680]]],[flank,[[0],[3630]]]
 ]);
-
-function drive(u,foe,path,t,duration,aim,charge,wind){
-  const back=sample(path,t-80,duration),next=sample(path,t+80,duration);
+function drive(u,foe,path,t,duration,impact){
+  const isLion=u.name==='Manticore';
+  const back=sample(path,t-10,duration),next=sample(path,t+10,duration);
   const dx=next.x-back.x,dz=next.z-back.z;
-  const track=Math.atan2(dx,dz),target=Math.atan2(foe.x-u.x,foe.z-u.z);
-  const desired=track+wrap(target-track)*aim;
-  const turn=t?Math.max(-.081,Math.min(.081,wrap(desired-u.yaw))):0;
+  const target=Math.atan2(foe.x-u.x,foe.z-u.z);
+  const track=Math.atan2(dx,dz);
+  const speed=Math.hypot(dx,dz)*50;
+  // Recoil and the serpent's backstep both keep the head on the prey.
+  const recoil=path===pass?envelope(t,first-70,first,3400,3570):envelope(t,first-70,first,3630,3750);
+  const secondStep=envelope(t,second-80,second,7480,7600);
+  const attack=envelope(t,impact-420,impact-70,impact,impact+150);
+  const aim=Math.max(attack*(isLion?.21:1),impact===first&&isLion?0:recoil,
+    impact===second&&isLion?0:secondStep);
+  let desired=track+wrap(target-track)*Math.max(aim,1-ease(speed,.25,1.65));
+  for(const [at,lead=200] of departures.get(path)){
+    const dt=at===0&&t>=duration-lead?t-duration:t-at;
+    if(dt< -lead||dt>65)continue;
+    const p=sample(path,at,duration),q=sample(path,at+70,duration);
+    desired=Math.atan2(q.x-p.x,q.z-p.z);
+  }
+  const turn=t?Math.max(-.098,Math.min(.098,wrap(desired-u.yaw)*.48)):0;
   u.yaw=t?u.yaw+turn:desired;
-  u.look=Math.max(-.55,Math.min(.55,wrap(target-u.yaw)))*(.35+.65*charge);
-  u.run=clamp(Math.hypot(dx,dz)/.33);
-  u.surge=charge;
-  const lean=.105*Math.tanh(turn*19)*u.run*(1-ease(t,duration-380,duration));
-  u.bank+=.14*(lean-u.bank);
-  u.pitch=.06*charge;
-  u.crouch=.12*wind;
-  // Advance the gait by distance along the facing axis. The serpent
-  // can plant, recoil and take two backward steps without moonwalking.
-  const step=t?sample(path,t-10,duration):u;
-  const advance=(u.x-step.x)*Math.sin(u.yaw)+(u.z-step.z)*Math.cos(u.yaw);
-  u.stride=(u.stride||0)+advance/strideLength.get(path);
+  // Let the gaze release when the prey passes behind. Taking a sine
+  // avoids snapping the head from one side to the other at ±π.
+  const gaze=Math.max(-.69,Math.min(.69,Math.sin(target-u.yaw)))*(.46+.54*Math.max(aim,attack));
+  u.look=t?u.look+.26*(gaze-u.look):gaze;
+  u.speed=speed;
+  u.run=ease(speed,.07,1.8);
+  u.bound=ease(speed,2.4,4.75);
+  const dt=t-impact;
+  // The other predator braces without springing. Peri's glide and a
+  // stationary defender keep their own independent timing.
+  const brace=path===pass?envelope(t,2370,2830,3040,3240):
+    path===chase?envelope(t,5880,6540,6870,7050):0;
+  u.stalk=envelope(dt,-1150,-405,-380,-180)+.38*brace;
+  u.pounce=envelope(dt,-375,-110,35,isLion?290:180);
+  u.surge=envelope(dt,-390,-120,40,isLion?390:210);
+  // The little hop is a rig offset. Ground targeting remains active
+  // while gathering, springing and absorbing the landing.
+  const jump=clamp((dt+270)/(isLion?480:350));
+  u.arc=(isLion?.30:.17)*4*jump*(1-jump);
+  u.bank+=.16*(.145*Math.tanh(turn*19)*u.run-u.bank);
+  u.crouch=u.pitch=0;
+  const length=isLion?1.28+.90*u.bound:1.04+.80*u.bound;
+  const advance=(u.x-back.x)*Math.sin(u.yaw)+(u.z-back.z)*Math.cos(u.yaw);
+  if(t)u.stride+=advance/length;
 }
 
 export function orbitEncounter({actors,now:t,hit,mark,reach,face,duration}){
@@ -141,12 +182,7 @@ export function orbitEncounter({actors,now:t,hit,mark,reach,face,duration}){
       continue;
     }
     const impact=i?second:first;
-    const wind=pulse(t,impact-780,impact-370,impact-160);
-    const surge=pulse(t,impact-420,impact-90,impact+(u===m?450:190));
-    const aim=u===m
-      ? .36*pulse(t,impact-340,impact,impact+150)
-      : Math.max(pulse(t,first-640,first,first+830),pulse(t,second-680,second,second+820));
-    drive(u,foe,paths[i],t,duration,aim,surge,wind);
+    drive(u,foe,paths[i],t,duration,impact);
   }
   function strike(u,v,at){
     const spell=u===peri,fire=u.cid==='ifrit',ranged=spell||fire;

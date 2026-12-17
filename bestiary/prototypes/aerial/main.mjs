@@ -27,7 +27,7 @@ function light(colour,power,x,y,z){
 light(0xffddae,2.84,-3,5,3);
 light(0x8bcaff,3.18,2,3,-4);
 light(0xffab6d,1.25,4,1,2);
-let settings={...defaults,orbiter:'Mushussu',opponent:'Manticore',rival:'Simurgh',advantage:-1},sim,cast=[],clock=0,paused=reduced,speed=1,manual=false;
+let settings={...defaults,mode:'orbit',orbiter:'Mushussu',opponent:'Manticore',rival:'Simurgh',advantage:-1},sim,cast=[],clock=0,paused=reduced,speed=1,manual=false;
 let view=0,angle=0,tilt=0,drag,prev=0,dirty=true,audio,enabled=false,stop=0;
 const cache=new Map(),bars=[],numbers=[];
 const cameras=['Ringside','Tactical','Close'];
@@ -67,12 +67,15 @@ function groundStory(t){
     if(t<5900)return [h+' connects',h==='Ifrit'?'Ifrit reaches Peri with fire before she gets close.':'Peri passes within reach. '+h+' strikes on the inside turn.'];
     return ['Breaking away','Peri widens the circle and casts again.'];
   }
-  const hunters=sim.names.includes('Mushussu');
-  if(t<2290)return hunters?['Broken stride','Mushussu changes direction with each short burst.']:
+  const e=t<4210?first:second;
+  const hunter=e.kind==='snap'||e.kind==='rake';
+  if(t<1920)return sim.names.includes('Mushussu')?['The feint','Mushussu cuts across the court in short bursts.']:
     ['On the prowl','Manticore circles wide, looking for an open flank.'];
-  if(t>4250&&t<6130)return ['Changing sides',second.from+' turns to line up the next pass.'];
-  if(t>8420)return ['Breaking away','The fighters separate and reset their distance.'];
-  const e=t<4250?first:second;
+  if(t>4210&&t<5770)return ['Changing sides',second.from+' watches for an opening on the return pass.'];
+  if(t>8340)return ['Breaking away','The fighters separate and reset their distance.'];
+  if(hunter&&t<e.at-350)return e.kind==='snap'?
+    ['The wait','Mushussu drops low and fixes his gaze on '+e.to+'.']:
+    ['Ready to spring','Manticore sinks onto its haunches and waits.'];
   if(e.kind==='spell')return ['Moonfire','Peri keeps moving as she fires across the court.'];
   if(e.kind==='snap')return ['Snap and retreat','Mushussu darts in for a bite and recoils.'];
   if(e.kind==='rake')return ['Through the flank','Manticore rakes '+e.to+' and runs through to the far side.'];
@@ -82,14 +85,14 @@ function groundStory(t){
 function skyStory(t){
   const [f,h]=sim.names;
   if(t<1480)return ['Two take flight',f+' and '+h+' push off from opposite sides.'];
-  if(t>=5550)return ['Back to earth','Both birds return to ground range.'];
+  if(t>=5550)return ['Back to earth','Both birds spread their wings to brake before touchdown.'];
   if(!sim.advantage){
     if(t<3220)return ['On a collision course','Both fliers commit with both feet.'];
     if(t<4200)return ['Talons locked','Both strikes land at the crossing point.'];
     return ['The break','The pair wheel apart and regain height.'];
   }
   const {from,to}=sim.events[0];
-  if(t<2550)return ['Closing the gap',from+' banks into the approach. '+to+' hesitates.'];
+  if(t<2550)return ['The high line',from+' climbs above '+to+' before turning in.'];
   if(t<3220)return ['One foot forward',to+' reaches with one foot and keeps the other tucked.'];
   if(t<4280)return [from+' drives through',to+' loses height as the clash carries both birds '+(sim.advantage>0?'right.':'left.')];
   return ['Regaining height',to+' beats back up while '+from+' holds the high line.'];
@@ -241,25 +244,34 @@ function shoot(t,units){
   const dive=catching?fade(t,2300,3780)*(1-fade(t,5350,7350)):
     orbiting?0:fade(t,1930,3200)*(1-fade(t,3500,5400));
   const altitude=Math.max(...units.map(u=>u.height));
-  const height=orbiting?.84:catching?.83+altitude*.55:.9+altitude*.85;
+  const spread=sim.mode==='sky'?fade(t,990,1940)*(1-fade(t,2440,3170)):0;
+  const split=sim.mode==='sky'?fade(t,3290,4060)*(1-fade(t,4830,5700)):0;
+  const height=orbiting?.82:catching?.80+altitude*.60:.80+(units[0].height+units[1].height)*.47;
   const clash=sim.encounter?Math.max(...[3170,7030].map(ms=>
     fade(t,ms-1000,ms)*(1-fade(t,ms+160,ms+1230)))):0;
   const centre=(units[0].x+units[1].x)*.5;
   const escape=catching?fade(t,6120,7860)*(1-fade(t,9160,11100)):0;
-  const follow=sim.mode==='sky'?.66*centre:sim.encounter?(.24+.50*clash)*centre:0;
+  const follow=sim.mode==='sky'?.80*centre:sim.encounter?(.12+.36*clash)*centre:0;
   const focus=new T.Vector3(catching?mix(mix(-.43,0,dive),units[0].x*.46,escape):follow,height,0);
   // Fit the action to the narrower axis. Let the spectator at the
   // edge leave the frame briefly while the camera follows the grab.
   const midair=fade(t,2800,3560)*(1-fade(t,3810,4500));
-  const width=orbiting?(sim.encounter?8.9-2.8*clash:8.1):catching?mix(7.9,7.6,dive)-2.95*midair:mix(8.3,5.1,dive);
+  const width=orbiting?(sim.encounter?9.8-3.88*clash:8.1):
+    catching?mix(8.6,8.1,dive)-3.15*midair:mix(8.45,5.8,dive)+2.5*spread+1.05*split;
   const horizontal=width/(2*Math.tan(camera.fov*Math.PI/360));
-  const radius=Math.max(horizontal/ratio,low?mix(9.65,catching?7.4:8.9,dive)-1.98*clash:11.5)*(close?.79:1);
-  // Look over the serpent's shoulder. From the opposite side the
-  // Manticore's mane hides the smaller body during the return pass.
-  const beasts=sim.encounter&&sim.names.includes('Mushussu')&&sim.names.includes('Manticore');
-  const sweep=beasts?.56*Math.sin((t-800)*Math.PI*2/sim.duration):.09*Math.sin(t*.00069);
-  const theta=angle+(beasts?Math.PI:0)+(reduced?0:sweep);
-  const elevation=Math.min(1.3,Math.max(.09,(low?(orbiting?sim.encounter?.51+.13*clash:.40:.226):.83)+tilt));
+  const beasts=sim.names.includes('Mushussu')&&sim.names.includes('Manticore');
+  const radius=Math.max(horizontal/ratio,low?
+    mix(orbiting?9.95:9.65,catching?7.78:7.28,dive)-(beasts?2.85:2.57)*clash+
+      1.84*spread+3.35*split:11.8)*(close?.81:1);
+  // Keep the first leap in profile. Move around the shoulder to show
+  // the rake as the lion runs through to the opposite flank.
+  const sweep=beasts?.29-.29*Math.cos((t-3010)*Math.PI*2/sim.duration):
+    sim.mode==='sky'?(sim.advantage?-.43*sim.advantage*split:.31*Math.sin(t*.0016)*split):
+    .09*Math.sin(t*.00069);
+  const theta=angle+(reduced?0:sweep);
+  const elevation=Math.min(1.3,Math.max(.09,(low?(orbiting?
+    sim.encounter?.48-.18*clash+.25*fade(t,4400,6280)*clash:.40:
+    .226-.115*split):.83)+tilt));
   const r=radius*Math.cos(elevation);
   camera.position.set(focus.x+r*Math.sin(theta),focus.y+radius*Math.sin(elevation),r*Math.cos(theta));
   const age=(t-4280)/1000;
@@ -268,10 +280,18 @@ function shoot(t,units){
     camera.position.y+=amplitude*Math.sin(84*age);
     focus.x+=amplitude*Math.cos(66*age);
   }
+  if(!reduced)for(const e of sim.events){
+    const elapsed=t-e.at;
+    if(elapsed<0||elapsed>185||!['rake','snap','clash'].includes(e.kind))continue;
+    const k=(e.kind==='snap'?.026:.042)*(1-elapsed/185)**2;
+    focus.x+=k*Math.sin(elapsed*.066);
+    camera.position.y+=k*Math.sin(elapsed*.082);
+    break;
+  }
   camera.lookAt(focus);camera.updateMatrixWorld();
 }
 function render(){
-  const t=frameTime(),units=sim.at(t);
+  const t=frameTime(),units=sim.poseAt(t);
   shoot(t,units);
   for(const [i,u] of units.entries()){
     cast[i].pose(u,t,sim.mode);

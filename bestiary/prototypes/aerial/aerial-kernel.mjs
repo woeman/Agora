@@ -17,7 +17,11 @@ const ready=u=>u.alive!==false && ![A.GRAPPLED,A.STAGGERED,A.RECOVERING].include
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function makeCombatant(name,x=0,z=0){
   if(!Object.hasOwn(TEST_ROSTER,name)) throw Error('Unknown test combatant: '+name);
-  return {name,role:TEST_ROSTER[name],x,z,height:0,state:A.GROUNDED,
+  // A lunge reaches the near shoulder of a long-bodied opponent.
+  // Radii are measured from each beast's centre to the front of the
+  // throat or mane. The tail and raised stinger stay outside the target volume.
+  const bodyRadius=name==='Manticore'?.98:name==='Mushussu'?1.02:0;
+  return {name,role:TEST_ROSTER[name],bodyRadius,x,z,height:0,state:A.GROUNDED,
     stateUntil:0,grappledBy:null,immuneUntil:0,readyAt:0,alive:true};
 }
 export function isAirborne(u){
@@ -27,7 +31,8 @@ export function canHit(a,b,{range=1.5,verticalReach=1.5,antiAir=false}={}){
   if(a===b || !ready(a) || b.alive===false || b.state===A.GRAPPLED) return false;
   const gap=Math.abs(a.height-b.height);
   if(antiAir) return Math.hypot(flat(a,b),gap)<=range;
-  return flat(a,b)<=range && gap<=verticalReach;
+  const shoulder=a.bodyRadius&&b.bodyRadius?b.bodyRadius:0;
+  return flat(a,b)<=range+shoulder && gap<=verticalReach;
 }
 export function nearestReachable(a,foes,limits){
   let best=null,d=Infinity;

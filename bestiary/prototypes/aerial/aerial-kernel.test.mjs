@@ -360,3 +360,73 @@ test('A simultaneous clash produces one sound, with finite bounded samples',asyn
     assert.ok(pcm.every(s=>Number.isFinite(s)&&Math.abs(s)<.68),cue);
   }
 });
+
+test('Hunters plant, compress and spring while staying vulnerable on the court',async()=>{
+  const {score}=await import('./sound.mjs');
+  const duel=trial({mode:'orbit',orbiter:'Mushussu',opponent:'Manticore'});
+  const cues=score(duel);
+  for(const [i,at] of [3170,7030].entries()){
+    const u=t=>duel.at(t)[i],plant=u(at-940);
+    for(let t=at-940;t<=at-400;t+=10){
+      near(flat(u(t),plant),0);
+      near(u(t).stride,plant.stride);
+      assert.equal(u(t).arc,0);
+    }
+    assert.ok(u(at-410).stalk>.97);
+    assert.ok(!cues.some(([t])=>t>=at-710&&t<at-400));
+    assert.ok(cues.some(([t,k])=>k==='spring'&&t===at-270));
+    const speeds=Array.from({length:81},(_,n)=>u(at-400+10*n).speed);
+    assert.ok(Math.max(...speeds)>(i?9.5:7.5));
+    const body=u(at);
+    assert.ok(body.pounce>.99&&body.arc>.09&&body.height===0&&!isAirborne(body));
+    const victim=duel.at(at)[1-i];
+    const reach={range:1.25};
+    assert.ok(flat(body,victim)>2.1);
+    assert.ok(canHit(body,victim,reach));
+    assert.ok(!canHit(body,{...victim,x:victim.x+(i?-.22:.22)},reach));
+    assert.ok(!canHit(makeCombatant('Algol',body.x,body.z),victim,reach));
+  }
+});
+
+test('The flier banks into a stoop, accelerates through it and brakes to land',()=>{
+  for(const flier of fliers){
+    const s=trial({flier}),at=t=>s.at(t)[0];
+    assert.ok(at(310).effort>.93&&at(1500).bank<-.32);
+    assert.ok(at(2590).height>at(3500).height+.74);
+    assert.ok(flat(at(3210),at(3410))>flat(at(2710),at(2910))*1.5);
+    assert.ok(at(3080).fold>.94&&at(3080).claw===0);
+    assert.ok(at(3600).claw>.6);
+    assert.ok(at(10620).flare>.9);
+    assert.equal(at(10900).height,0);
+    assert.ok(at(10940).crouch>.1);
+  }
+});
+
+test('The losing flier pulls out over the court while the winner stays high',()=>{
+  for(const flier of fliers)for(const rival of fliers)if(flier!==rival)for(const advantage of [-1,1]){
+    const s=trial({mode:'sky',advantage,flier,rival});
+    const loser=advantage>0?1:0;
+    const down=s.at(4110)[loser],high=s.at(4110)[1-loser];
+    assert.ok(down.height>.2&&down.height<.62&&high.height>2.3);
+    assert.ok(down.breakaway>0&&isAirborne(down));
+    assert.ok(s.at(4950)[loser].height>1.6);
+    assert.ok(s.at(6460).every(u=>u.flare>.9));
+  }
+});
+
+test('Sub-tick animation smooths motion without advancing damage, events or state',()=>{
+  for(const opts of [{},{mode:'sky',advantage:1},{mode:'orbit',orbiter:'Manticore',opponent:'Mushussu'}]){
+    const s=trial(opts);
+    for(const e of s.events){
+      const i=s.names.indexOf(e.to);
+      const before=s.at(e.at-10)[i],mid=s.poseAt(e.at-5)[i],at=s.poseAt(e.at)[i];
+      near(mid.x,(before.x+at.x)*.5);
+      near(mid.height,(before.height+at.height)*.5);
+      assert.equal(mid.state,before.state);
+      assert.equal(mid.hp,at.hp+e.damage);
+      assert.ok(rotation(mid.yaw,before.yaw)<.126);
+    }
+    assert.deepEqual(s.poseAt(-1),s.at(0));
+    assert.deepEqual(s.poseAt(s.duration+1),s.at(s.duration));
+  }
+});

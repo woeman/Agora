@@ -2,13 +2,13 @@
 // performance is posed here. Each pose can be sampled directly on a seek.
 import * as T from 'three';
 import {GLTFLoader} from '../../js/vendor/addons/loaders/GLTFLoader.js';
+import {prepareProwl} from './prowl.mjs';
 import {preparePlumage} from './plumage.mjs';
 import {nightForm} from '../../js/nocturne-ranks.js';
 import {rankForm,modelFile} from '../../js/rank-forms.js';
 import {prepareModel} from '../../js/pose.js';
 import {jinnMotion,prepareJinn} from '../../js/jinn.js';
 import {skyFire} from '../../js/sky-fire.js';
-import {flights} from '../../js/sky-paths.js';
 import {champions,clamp,fade,mix} from './trials.mjs';
 
 const loader=new GLTFLoader();
@@ -102,6 +102,8 @@ export async function actor(name,shadeMap){
     }
   }
   const plumage=preparePlumage(model,bones,id,wings);
+  const beast=id==='manticore'||id==='mushussu';
+  const prowl=beast?prepareProwl(model,bones,id):null;
   const eyes=skyFire(model,id,star,innerWidth<720);
   const mixer=new T.AnimationMixer(model);
   const actions={};
@@ -125,7 +127,6 @@ export async function actor(name,shadeMap){
     for(const a of Object.values(actions))a.weight=0;
     const idle=actions.idle;
     idle.time=t%idle.getClip().duration;
-    const beast=id==='manticore'||id==='mushussu';
     // Drive the gait by distance so a backstep reverses foot placement
     // and the stride speeds up during the dash.
     const run=beast?u.run:0;
@@ -141,45 +142,20 @@ export async function actor(name,shadeMap){
     // Huma's root is at the end of the long train, below her feet.
     // Put her weight on her talons and sweep the train back as she lands.
     const train=id==='huma'?mix(.655,.50,fade(u.height,0,1.22))*(1-u.crouch):0;
-    root.position.set(u.x,u.height-train,u.z);
+    root.position.set(u.x,u.height+u.arc-train,u.z);
     root.rotation.y=u.yaw;
     body.rotation.set(u.pitch,0,u.bank,'YXZ');
     body.scale.y=1-u.crouch;
     body.position.y=pivot*body.scale.y;
     if(u.role==='pure'){
-      const air=fade(u.height,0,.8),beat=flights[id][4]*t,lean=u.fold;
-      const strain=u.state==='staggered'?.56:0;
-      const exert=fade(ms,130,290)*(1-fade(ms,570,1220));
-      const down=fade(ms,285,740);
-      for(const {bone,side,i} of wings){
-        const phase=beat-.47*(i-1);
-        const wave=.34*Math.sin(phase)+.05*Math.sin(phase*2);
-        const drive=mix(wave,.42-.96*down,exert);
-        const flap=drive*(1-lean)*Math.max(air,exert)*(1-.65*u.hold);
-        const bend=(id==='simurgh'?.23:0)+flap+.17*lean-.13*strain+.06*u.hold*Math.sin(22*t);
-        bone.rotateZ(side*bend/i);
-        bone.rotateY(side*(.34*(1-air)+.64*lean+.075*air*Math.sin(phase+.8))/i);
-      }
-      bones.neck?.rotateX(.22*air-.37*lean);
-      bones.tail0?.rotateY(-u.bank*.6);
+      const air=fade(u.height,0,.8);
       if(plumes.length){
         const axis=new V(1,0,0).applyQuaternion(bones.body.quaternion.clone().invert());
         for(const plume of plumes)plume.rotateOnWorldAxis(axis,1.02*(1-air));
       }
       plumage(u,ms);
     }else if(beast){
-      const charge=u.surge,look=u.look||0;
-      const sine=Math.sin(u.stride*2*Math.PI);
-      bones.neck.rotateY(look*.53);
-      bones.head.rotateY(look*.47);
-      bones.spine_01.rotateX((.04*sine-.065*charge)*run);
-      bones.neck.rotateX(.105*charge);
-      bones.head.rotateX(-.12*charge-.032*sine*run);
-      bones.mandible?.rotateX(.26*charge);
-      for(let i=1;i<=5;i++){
-        const joint=bones['tail_0'+i];
-        joint?.rotateY(run*.085*Math.sin(u.stride*3.14-i*.56)+.24*u.bank);
-      }
+      prowl(u,ms);
     }else if(u.role==='hybrid'){
       for(const {bone,side,i} of wings){
         const lift=Math.max(u.leap,u.hold);
@@ -197,9 +173,10 @@ export async function actor(name,shadeMap){
       for(const {bone,side,i} of wings)bone.rotateZ(side*(.09*Math.sin(3.7*t-i*.51))/i);
     }
     shadow.position.set(u.x-.07*u.height,.012,u.z-.055*u.height);
-    shadow.material.opacity=.92/(1+1.42*u.height);
+    shadow.material.opacity=.92/(1+1.42*u.height+1.85*u.arc);
     const w=(id==='peri'?1.24:id==='fafnir'?2.35:1.79)+u.height*.5;
-    shadow.scale.set(w,w*.82,1);
+    shadow.scale.set(w,beast?w*(1.1+.21*u.pounce):w*.82,1);
+    if(beast)shadow.rotation.z=u.yaw;
     root.updateMatrixWorld(true);
     eyes?.update(t-lastTime);lastTime=t;
   }

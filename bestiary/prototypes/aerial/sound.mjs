@@ -1,6 +1,11 @@
 // Short, original mono cues. Bake once at the playback sample rate.
 // Each layer has an offset, duration, attack, gain and a frequency sweep.
 const sounds={
+  pad:[['tone',0,.135,.006,.086,136,51],['wind',.006,.094,.006,.17,1080,244],['wind',.045,.082,.003,.076,2920,1330]],
+  gallop:[['tone',0,.19,.004,.125,117,46],['wind',0,.14,.004,.33,624,111],['wind',.035,.102,.003,.15,1610,430]],
+  skid:[['wind',0,.34,.029,.27,1827,225],['wind',.06,.24,.007,.18,2750,704],['tone',0,.18,.008,.086,145,49]],
+  feathers:[['wind',0,.39,.078,.33,346,147],['wind',.054,.32,.087,.29,1230,261],['wind',.11,.16,.052,.094,2750,690]],
+  spring:[['wind',0,.48,.06,.54,354,118],['tone',0,.21,.009,.18,129,54],['wind',.044,.22,.006,.19,1560,280]],
   lift:[['wind',0,.84,.23,.47,270,1260],['wind',.16,.64,.08,.60,390,84],['tone',.2,.48,.03,.08,104,48]],
   turn:[['wind',0,.72,.13,.46,640,140],['wind',.09,.42,.06,.11,2090,470]],
   dive:[['wind',0,.88,.56,.52,245,2180],['wind',.33,.55,.16,.34,105,960]],
@@ -26,9 +31,30 @@ export function score(sim){
     if(sim.caught)cues.push([4740,'turn'],[5320,'turn'],[5810,'turn']);
   }
   if(sim.encounter)for(const e of sim.events){
-    if(e.kind==='rake'||e.kind==='snap')cues.push([e.at-260,'turn']);
+    if(e.kind==='rake'||e.kind==='snap'){
+      cues.push([e.at-270,'spring'],[e.at+(e.kind==='snap'?80:210),'skid']);
+    }
   }
   if(sim.mode==='sky')cues.push([2340,'dive'],[3840,'turn'],[5350,'turn']);
+  // A turn on a planted paw can reverse the step clock. Count phase
+  // crossings in either direction. During a leap there are no footfalls.
+  const last=sim.names.map(()=>-Infinity);
+  for(let t=10;t<sim.duration;t+=10){
+    const prev=sim.at(t-10),now=sim.at(t);
+    for(let i=0;i<now.length;i++){
+      const a=prev[i],b=now[i];
+      if(b.bodyRadius){
+        if(t-last[i]<100||b.arc>0||b.pounce>.06||b.speed<1.8)continue;
+        if(Math.floor(a.stride*2)===Math.floor(b.stride*2))continue;
+        cues.push([t,b.name==='Manticore'&&b.bound>.4?'gallop':'pad']);last[i]=t;
+      }else if(b.role==='pure'&&b.height>.1&&b.effort>.38&&t-last[i]>285){
+        // The wing starts to hiss just before the fastest part of the stroke.
+        if(Math.floor((a.beat-.5)/(2*Math.PI))<Math.floor((b.beat-.5)/(2*Math.PI))){
+          cues.push([t,'feathers']);last[i]=t;
+        }
+      }
+    }
+  }
   return cues.sort(([a],[b])=>a-b);
 }
 
