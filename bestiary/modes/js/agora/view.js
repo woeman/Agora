@@ -498,6 +498,9 @@ function drawFloor3d(me, f, selU) {
   f.insertAdjacentHTML('beforeend', h+aimNote);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
     tileGuide(selU), false, watching(me))?.trackPromotions(me);
+  // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
+  if (planReady()) board3d().then(b => b?.preload?.([...me.bench, ...me.shop.filter(Boolean).map(cid => ({cid: cid.cid || cid, star: 1})),
+    ...G.players.filter(p => p !== me && p.hp > 0).flatMap(p => [...p.board, ...p.roster])]));
 }
 function tap3d(e) {
   if (cameraLooking()) return;

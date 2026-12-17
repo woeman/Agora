@@ -611,6 +611,13 @@ export class Board {
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
+    // Until its 3D model arrives, the champion stands on its plinth as its painted cut-out, so the board is never empty.
+    if (!body.children.length) {
+      const tex = this.standIns?.[u.cid] || ((this.standIns ||= {})[u.cid] = new THREE.TextureLoader().load(this.base + 'art/' + u.cid + '.webp', t => { t.colorSpace = THREE.SRGBColorSpace; }, undefined, () => {}));
+      const stand = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthWrite: false}));
+      stand.scale.set(1.05 * size, 1.05 * size, 1); stand.position.y = .1 + .52 * size; stand.center.set(.5, .5);
+      g.add(stand); f.stand = stand;
+    }
     f.plinth=[disc,paint,carve,lip,band,teamRing,teamHalo]; f.teamCol=teamCol;
     f.foot=disc.material; f.cap=lip.material;
     if(this.arena?.nocturne)this.tintPlinth(f,true);
@@ -647,6 +654,7 @@ export class Board {
       child.geometry.dispose();
       if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
     }
+    if (f.stand) f.stand.material.dispose();
     this.homeMark(f, null); this.S.remove(f.g); f.el.remove();
   }
   trackPromotions(me){
@@ -671,9 +679,10 @@ export class Board {
     const key = fallback ? id : ((f.nasEcho && form?.echoKey) || form?.key || rankForm(id, f.star)?.key || id);
     f.modelKey = key;
     let m = this.models[key];
+    if (m?.job && !f.preload) this.promoteLoad(m.job); // a warmed model is now wanted on the board: load it next
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
-      this.loader.load(modelFile(key), gl => {
+      this.queueLoad(m, modelFile(key), !!f.preload, gl => {
         const sc = prepareModel(id, gl, form);
         if(form?.finish?.jinn){
           // Split the continuous water and fire tracks once per cached rank.
@@ -718,7 +727,7 @@ export class Board {
         }
         m.scene = wrap; m.clips = m.jinn?.actions ?? gl.animations; m.state = 'ok';
         m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
-      }, undefined, () => {
+      }, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
           if (w.podium || this.figs.get(w.key) === w) this.model(id, w, true);
@@ -729,6 +738,28 @@ export class Board {
     if (m.state === 'none' && key !== id) return this.model(id, f, true);
     if (f.podium) { if (m.state === 'loading') m.wait.push(f); else if(m.state==='ok') f.podium(m); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
+  }
+  // Champion models are big (4-7 MB each). Fetch and parse at most two at a time so a full board never stalls the page,
+  // board figures first and warm-up loads (preload) after them; each one appears as soon as it is ready.
+  queueLoad(m, url, low, ok, fail) {
+    const q = this.loads || (this.loads = {busy: 0, now: [], later: []});
+    m.job = {url, ok, fail, m}; (low ? q.later : q.now).push(m.job); this.pumpLoads();
+  }
+  promoteLoad(job) {
+    const q = this.loads, i = q?.later.indexOf(job);
+    if (i >= 0) { q.later.splice(i, 1); q.now.push(job); }
+  }
+  pumpLoads() {
+    const q = this.loads;
+    while (q.busy < 2 && (q.now.length || q.later.length)) {
+      const job = q.now.shift() || q.later.shift(); q.busy++;
+      const done = () => { job.m.job = null; q.busy--; setTimeout(() => this.pumpLoads(), 0); };
+      this.loader.load(job.url, gl => { try { job.ok(gl); } finally { done(); } }, undefined, e => { try { job.fail(e); } finally { done(); } });
+    }
+  }
+  // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
+  preload(list) {
+    for (const {cid, star} of list) if (byId[cid]) this.model(cid, {star, night: !!this.arena?.nocturne, preload: true, podium: () => {}});
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
@@ -744,6 +775,7 @@ export class Board {
     f.hollow=custom && form.id==='fafnir';
     f.bullStrike=null;f.ossuaryStrike=null;
     if(custom && form.id==='kusarikku')f.bullScale=f.size*m.scene.children[0].scale.x;
+    if (f.stand) { f.g.remove(f.stand); f.stand.material.dispose(); f.stand = null; }
     removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null;
     const s = skinClone(m.scene);
     s.traverse(o => { if (o.isMesh) {
