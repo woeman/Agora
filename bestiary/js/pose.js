@@ -162,12 +162,23 @@ function tidyWingRoots(scene) {
   geo.computeBoundingBox();geo.computeBoundingSphere();
 }
 
+// Offsets measured at the feet in the idle clips. A long horn, a raised barb
+// or the bull's ruby mustn't move the centre of the figure on its tile.
+export function placeFirstBlood(root,form,k) {
+  const i=form.star-1;
+  if(form.id==='karkadann')root.position.set(.19,.694,-.115);
+  else if(form.id==='mushussu')root.position.set(0,.563,-[.387,.086,.095][i]);
+  else root.position.set(0,[1.21,1.43,1.34][i],0); // fin clearance through the dive
+  root.position.multiplyScalar(k);
+  root.scale.setScalar(k);
+}
+
 export function prepareModel(id, gl, form) {
   // Algol was authored facing +Z and has its own drape and jaw channels.
   if(form?.id==='ghoul'){gl.scene.updateMatrixWorld(true);return gl.scene}
   const sc = gl.scene;
   // These rigs already face forward. The old adjustments would twist their necks.
-  if(form?.finish?.jinn)return sc;
+  if(form?.finish?.jinn || form?.finish?.firstBlood)return sc;
   // Both halves already face forward and share their own veil choreography.
   if(form?.id==='nasnas')return sc;
   if(id==='lamassu' && form?.id==='lamassu' && sc.getObjectByName('LamassuRig')?.userData.frontal){
@@ -212,4 +223,4 @@ export function skinClone(src) {
 }
 
 // Shared clip aliases for the court and the collection.
-export const CLIP_SWAP = {mushussu: {idle: 'watch', taunt: 'salute'}, garuda: {taunt: 'salute'}, falak: {walk: null}};
+export const CLIP_SWAP = {garuda: {taunt: 'salute'}, falak: {walk: null}};

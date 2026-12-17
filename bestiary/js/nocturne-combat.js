@@ -1,3 +1,4 @@
+import {fireRuby} from './ruby-lance.js';
 import {evade} from './sky-hunt.js';
 import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
@@ -133,7 +134,7 @@ export function playNocturne(B,list,choose,play){
     const primary=cast?e.target??tail.find(x=>x.t==='cloud'||x.t==='pulled')?.u??victims[0]?.u:e.b;
     const v=B.byUid(primary);
     const [col,path,field,castTime]=spells[a.cid]||[amber,'quill',null,.48];
-    const clip=cast?(a.cid==='fafnir'&&!a.combat&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
+    const clip=e.ruby?'idle':cast?(a.cid==='fafnir'&&!a.combat&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
     const index=Math.max(0,basic.indexOf(clip));
     const release=(strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
     let lag=cast?castTime:release+(e.ranged?.212:0);
@@ -141,6 +142,7 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(e.ruby && v)return {a,v,lag:fireRuby(B,a,v,missed),cast,ranged:true};
     if(!cast && v && B.battle && (winged(a)||e.clash)){
       play(a,clip);
       const hit=!missed && tail.some(x=>x.u===e.b && outcome(x));

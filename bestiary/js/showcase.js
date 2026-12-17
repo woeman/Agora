@@ -8,7 +8,7 @@ import {combatLayer} from './combat-layer.js';
 import {finishRank,rankPerformance} from './nocturne-finish.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {prepareModel,CLIP_SWAP} from './pose.js';
+import {prepareModel,placeFirstBlood,CLIP_SWAP} from './pose.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt,flameTick} from './flames.js';
 import {rankForm,modelFile} from './rank-forms.js';
@@ -68,6 +68,10 @@ export function showcase(cv,progress) {
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){
+    if(profile?.finish.firstBlood){
+      yaw=profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
+      tilt=.145;zoom=1;dirty=true;return;
+    }
     if(profile?.finish.jinn){yaw=.08;tilt=.13;zoom=1;dirty=true;return}
     if(profile?.finish.sky){yaw=.1;tilt=.143;zoom=1;dirty=true;return}
     yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak','nasnas'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
@@ -169,6 +173,18 @@ export function showcase(cv,progress) {
       range=display?4.61:cast?3.28:attack?3.55:clip.name==='walk'?3.32:3.12;
       y=display?.92:.68;
     }
+    if(profile?.finish.firstBlood){
+      // Fixed camera centres keep the moving extremities in frame without
+      // following the tail or bobbing with individual footsteps.
+      const i=profile.star-1;
+      if(profile.id==='karkadann'){
+        y=[.365,.438,.516][i];range=[3.18,3.33,4.04][i]+(attack||cast ? .42 : 0);
+      }else if(profile.id==='mushussu'){
+        y=[.34,.55,.751][i];range=[3.5,3.24,3.93][i]+(attack||cast||clip.name==='walk' ? .61 : 0);
+      }else{
+        y=[.66,.805,.833][i]+(cast ? .22 : 0);range=[3.37,3.79,4.03][i]+(cast ? .9 : attack ? .53 : 0);
+      }
+    }
     const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
     const focus=profile?.id==='fafnir'?(cast?2.15*profile.finish.galleryScale[profile.star-1]:.14):
@@ -218,7 +234,8 @@ export function showcase(cv,progress) {
     try{gl??=await read(form?.key||id)}
     catch(error){
       if(!ranked||signal.aborted)throw error;
-      ranked=null;gl=await read(id);
+      ranked=ranked.finish.firstBlood?rankForm(id,1):null;
+      gl=await read(id);
     }
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl,ranked);
@@ -226,6 +243,9 @@ export function showcase(cv,progress) {
     let jinn=null;
     if(ranked?.finish.jinn){
       jinn=prepareJinn(rig,ranked,gl.animations,true);
+    }else if(ranked?.finish.firstBlood){
+      finishRank(rig,ranked);
+      placeFirstBlood(rig,ranked,ranked.finish.galleryScale[ranked.star-1]);
     }else if(hollow||nasnas){
       const k=ranked.finish.galleryScale[star-1];
       rig.position.set(0,(nasnas?.95175:.955)*k,0);
@@ -260,7 +280,7 @@ export function showcase(cv,progress) {
     clear();profile=ranked;mirror=echo;
     if(!keepCamera){
       reset();
-      if(ranked && !ranked.finish.sky && !jinn && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && !ranked.finish.firstBlood && !ranked.finish.sky && !jinn && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     if(!keepCamera && ranked?.id==='ghoul'){yaw=.06;tilt=.105}
     key.intensity=ranked?3.09:2.55;
@@ -277,16 +297,16 @@ export function showcase(cv,progress) {
     model=new T.Group();model.add(rig);
     model.traverse(o=>{
       if(!o.isMesh)return;
-      o.castShadow=!(ranked?.id==='peri' && o.material?.transparent);
+      o.castShadow=!((ranked?.id==='peri'||ranked?.finish.firstBlood) && o.material?.transparent);
       o.receiveShadow=true;
-      if(jinn)return;
+      if(jinn||ranked?.finish.firstBlood)return;
       if(hollow||nasnas){o.frustumCulled=false;return}
       for(const m of [].concat(o.material)) {
         // A painted metal texture needs a diffuse term without an HDR environment.
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!jinn){
+    if(!jinn && !ranked?.finish.firstBlood){
       if(!ranked||!['nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id,model);
       flameIt(id,model);
     }
