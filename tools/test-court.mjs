@@ -6,7 +6,7 @@ import {byId} from '../bestiary/js/data.js';
 import {painting, PAINTINGS, portrait} from '../bestiary/modes/js/portraits.js';
 
 assert.equal(byId.girtablilu.name, 'Girtablilu');
-assert.match(portrait(byId.ifrit), /ifrit.webp/);
+assert.match(portrait(byId.ifrit), /nocturne\/ifrit-1\.webp/);
 assert.match(portrait(byId.medusa), /keeper/);
 import {fightRows} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';

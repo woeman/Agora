@@ -613,7 +613,14 @@ export async function play3d(B, o, done) {
     if (o.timeLimit && !B.over && B.t > o.timeLimit) { B.over = true; B.winner = 'draw'; }
     if (B.units.some(u => !b.figs.has('b' + u.uid))) b.sync(list(), B);
     const ev = B.events.splice(0); if (skip) ev.length = 0;
+    // Classic usually plays sounds immediately. Keep Roc's hit and KO
+    // with the dive, using the same clock as the pose and damage label.
+    let delayed=null,roc=null;
     for (const e of ev) {
+      if(!b.still&&!b.arena?.nocturne && (e.t==='cast'||e.t==='atk')){
+        const actor=b.byUid(e.t==='cast'?e.u:e.a);
+        roc=actor?.cid==='roc'?actor:null;
+      }
       if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
       else if(e.t==='cast' && ev.some(x=>x.t==='spawn' && b.byUid(x.u)?.nasEcho && b.byUid(x.u).unit.originUid===e.u))sfx('nasnas',.4,b.playbackRate);
       else if (e.t === 'cast' && b.byUid(e.u)?.performance?.damavand) sfx('damavand',.32,b.playbackRate);
@@ -621,9 +628,18 @@ export async function play3d(B, o, done) {
         // Roc's rush of air belongs to the fold, after his silent glide.
         if(b.still||b.byUid(e.u)?.cid!=='roc')sfx(pick3('whoosh'),.35);
       }
+      else if (roc && (e.t==='crit'||e.t==='block'||e.t==='die'||(e.t==='dmg'&&(e.how==='atk'||e.how==='ab')))) {
+        (delayed??=[]).push([roc,e]);
+      }
       else if (!b.arena?.nocturne) contactSound(e);
     }
     b.events(ev);
+    if(delayed)for(const [actor,event] of delayed){
+      const cue=actor.air?.strike;
+      if(cue && cue.target?.unit?.uid===event.u)
+        b.schedule(()=>{if(!skip&&b3on&&b.battle===B)contactSound(event)},cue.delay*1000);
+      else contactSound(event);
+    }
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
     $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     if (B.over) {

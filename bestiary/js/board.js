@@ -1,5 +1,6 @@
 import {skyFire} from './sky-fire.js';
 import {evade} from './sky-hunt.js';
+import {prepareJinn,jinnMotion} from './jinn.js';
 import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
@@ -54,6 +55,11 @@ import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 const figureSize=(id,star)=>.92+byId[id].cost*.052+(star-1)*.12;
+// Cast the main silhouette only. Fire, water, particles and small ornaments
+// add hundreds of shadow draws to a full board, often for subpixel details.
+function jinnShadow(material){
+  return !material.transparent && /^(Night sky|Obsidian|Ifrit \||Hadal scales|Tarnished scales|Steel grey|Salt frost)/.test(material.name);
+}
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
@@ -212,7 +218,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
-  if(f.combat && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
+  if((f.combat || f.jinn) && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -598,7 +604,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
-    land(f); f.skyFire?.dispose();
+    land(f); f.skyFire?.dispose(); f.jinn?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
@@ -635,7 +641,10 @@ export class Board {
       m = this.models[key] = {state: 'loading', wait: []};
       this.loader.load(modelFile(key), gl => {
         const sc = prepareModel(id, gl, form);
-        if(form?.id==='ghoul'){
+        if(form?.finish?.jinn){
+          // Split the continuous water and fire tracks once per cached rank.
+          m.jinn=prepareJinn(sc,form,gl.animations);
+        }else if(form?.id==='ghoul'){
           // Use one physical scale per rank, independent of the halo and plinth.
           finishRank(sc,form);
           const k=form.scale/figureSize(id,form.star);
@@ -666,8 +675,11 @@ export class Board {
           }
         }
         const wrap = new THREE.Group(); wrap.add(sc);
-        if(!form || !['roc','huma','simurgh','nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
-        flameIt(id, wrap); m.scene = wrap; m.clips = gl.animations; m.state = 'ok';
+        if(!m.jinn){
+          if(!form || !['roc','huma','simurgh','nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
+          flameIt(id, wrap);
+        }
+        m.scene = wrap; m.clips = m.jinn?.actions ?? gl.animations; m.state = 'ok';
         m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
       }, undefined, () => {
         m.state = 'none';
@@ -685,6 +697,7 @@ export class Board {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
     land(f);
     f.skyFire?.dispose(); f.skyFire=null;
+    f.jinn?.dispose(); f.jinn=null;
     f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
     f.coating?.dispose(); f.coating=null;
@@ -694,12 +707,23 @@ export class Board {
     f.hollow=custom && form.id==='fafnir';
     f.bullStrike=null;f.ossuaryStrike=null;
     if(custom && form.id==='kusarikku')f.bullScale=f.size*m.scene.children[0].scale.x;
-    removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null; const s = skinClone(m.scene); s.traverse(o => { if (o.isMesh) { o.castShadow = !(custom && f.cid==='peri' && o.material?.transparent); o.receiveShadow = true; } }); f.body.add(s); f.an = null; if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    removeFourthAura(f); f.body.clear(); f.mixer = null; f.acts = null;
+    const s = skinClone(m.scene);
+    s.traverse(o => { if (o.isMesh) {
+      o.castShadow = m.jinn ? jinnShadow(o.material) : !(custom && f.cid==='peri' && o.material?.transparent);
+      o.receiveShadow = true;
+    } });
+    f.body.add(s); f.an = null;
+    if (SLITHER.has(f.cid)) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     f.nasRig=custom && form.id==='nasnas' ? s.children[0] : null;
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
       clipSet(f, s, m.clips);
-      if(custom && form.finish?.sky){
+      if(m.jinn){
+        // Match this copy's idle phase once. Strikes and casts never reset the current.
+        f.jinn=jinnMotion(s,m.jinn);
+        f.jinn.seek(f.acts.idle.time);
+      }else if(custom && form.finish?.sky){
         f.skyFire=skyFire(s,f.cid,f.star,graphics().lite);
       }else if(f.hollow){
         if(!this.still)f.combat=hoardFire(s.children[0],form,graphics().lite,true);
@@ -711,7 +735,7 @@ export class Board {
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f);
-    if(!f.hollow && !f.nasRig)looks(f,s);
+    if(!f.hollow && !f.nasRig && !f.jinn)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
@@ -949,7 +973,11 @@ export class Board {
           legendCast(this,f,list,e,timed);
         }
         else if (f.cid === 'whitediv') { playClip(f, 'attack'); lag = rockCast(this, f, tg); }
-        else if (f.cid === 'ifrit' && (e.main || tg[0])) { this.schedule(() => playClip(f, 'attack'), this.still ? 0 : 200); lag = ifritCast(this, f, tg.length ? tg : [e.main]); }
+        else if (f.cid === 'ifrit' && (e.main || tg[0])) {
+          if(f.jinn)playClip(f,'cast');
+          else this.schedule(() => playClip(f, 'attack'), 200);
+          lag = ifritCast(this, f, tg.length ? tg : [e.main]);
+        }
         else if (f.cid === 'pazuzu' && e.main) { playClip(f, 'attack'); f.lunge = f.lungeT = 1.3; f.lungeK = .26; f.lungeDir = e.main.g.position.clone().sub(f.g.position).setY(0).normalize(); const m = e.main, w = this.still ? 0 : .52; this.schedule(() => { if (this.figs.get(f.key) === f && this.figs.has(m.key)) gust(this, f, m, true); }, w * 1000); lag = w + .4; }
         else if (f.cid === 'karkadann' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = karkadannCast(this, f, e.main || tg[0], tg); }
         else if (f.cid === 'tiamat' && f.acts?.cast && (e.main || tg[0])) { playClip(f, 'cast'); lag = tiamatCast(this, f, e.main || tg[0], tg); }
@@ -1203,6 +1231,7 @@ export class Board {
       if (f.gateStrike && !this.still) gateFrame(f);
       if(f.air || (u && this.battle && airborne(f)))fly(this,f,dt);
       if(f.skyFire && f.g.visible)f.skyFire.update(this.still?0:dt);
+      if(f.jinn && !this.still && f.g.visible)f.jinn.update(dt);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
         const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
@@ -1213,7 +1242,7 @@ export class Board {
         f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
-      if (!this.still && f.acts && !f.nasRig && !f.hollow && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
+      if (!this.still && f.acts && !f.nasRig && !f.hollow && !f.jinn && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
       if (f.rankAura) {
         if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
         else {

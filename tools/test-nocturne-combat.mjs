@@ -119,7 +119,9 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,17);
+assert.equal(variants.length,20);
+const jinn=['marid','djinn','ifrit'];
+for(const cid of jinn)assert(variants.includes(cid));
 const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
 function checkBird(f){
   const eyes=f.body.getObjectByName('Living irises');
@@ -228,11 +230,12 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Object.keys(plumage)]){
+for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Object.keys(plumage),...jinn]){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);
     if(plumage[cid])checkBird(f);
+    else if(jinn.includes(cid))assert(f.jinn);
     else assert(f.combat);
     for(const name of ['attack','attack2','attack3','attack4','cast'])assert(f.acts[name],cid+' '+name);
   }
@@ -339,6 +342,87 @@ for(const night of [false,true])for(const [cid,enemy,reply] of [
   assert(!board.fx.length && !board.pendingFX.length && !valid());
 }
 console.log('PASS airborne contact, staggered replies, one-sided passes and Lamassu in both arenas');
+
+// Exercise actual mixer poses at the existing contact times. A dodge and
+// a missed attack have different owners, and neither should get a hit spark.
+for(const night of [false,true]){
+  board.arena.nocturne=night;
+  const match=async(cid,enemy)=>{
+    const battle=createBattle([{...spec(cid,4,5),star:3}],[{...spec(enemy,2,2),star:3}],62);
+    await sync(battle);advance(124);
+    return battle.units.map(u=>board.byUid(u.uid));
+  };
+  const [roc,prey]=await match('roc','humbaba');
+  let rushes=0;
+  board.onRocDive=()=>rushes++;
+  const wing=roc.air.stroke.find(x=>x.i===1).node;
+  const spread=wing.quaternion.clone();
+  advance(14);
+  assert(spread.angleTo(wing.quaternion)<.01,'flapping during glide');
+  const cast=[{t:'cast',u:roc.unit.uid,target:prey.unit.uid,name:'Elephant Hunter'},
+    {t:'dmg',u:prey.unit.uid,how:'ab',n:320}];
+  board.events(cast);
+  assert.equal(roc.air.strike.delay,.91);
+  advance(12); // 300ms, the last frame before the wings start folding
+  assert.equal(rushes,0);
+  assert(roc.body.position.y>1.6 && spread.angleTo(wing.quaternion)<.02,'glide cut short');
+  advance(12);
+  assert.equal(rushes,1);
+  assert(roc.body.rotation.x>.85 && spread.angleTo(wing.quaternion)>.55,'no folded stoop');
+  advance(13);
+  assert(roc.body.position.y<.8 && roc.body.rotation.x<0,'talons should lead on impact');
+  advance(36);
+  assert(!roc.air.strike && roc.body.position.y>1.5);
+  board.events(cast);
+  board.sync([]);
+  advance(18);
+  assert.equal(rushes,1,'a cancelled drop made noise in the next round');
+  delete board.onRocDive;
+
+  const swipe=(a,b)=>({t:'atk',a:a.unit.uid,b:b.unit.uid,clash:true,ranged:false});
+  for(const dodge of [false,true]){
+    const [a,b]=await match('roc','huma');
+    board.events([swipe(a,b),dodge?{t:'dodge',u:b.unit.uid}:{t:'miss',u:a.unit.uid}]);
+    advance(Math.ceil(40*a.air.strike.delay));
+    assert.equal(!!b.air.slip,dodge);
+    if(dodge){
+      assert(Math.abs(b.air.slip.roll)>.95);
+      const p=a.body.getWorldPosition(new T.Vector3()),q=b.body.getWorldPosition(new T.Vector3());
+      assert(p.distanceTo(q)>1,'evasion read as contact');
+    }
+    assert(!board.S.getObjectByName('Sky clash'));
+    advance(44);assert(!b.air.slip);
+    board.sync([]);
+  }
+  const [a,b]=await match('simurgh','huma');
+  const hit=(a,b)=>[swipe(a,b),{t:'dmg',u:b.unit.uid,how:'atk',n:65}];
+  const before=structuredClone(board.battle.units);
+  board.events(hit(a,b));advance(2);board.events(hit(b,a));
+  const wake=board.S.getObjectByName('Prism wake');
+  assert.equal(wake.children.length,2);
+  assert(a.air.strike.grip&&b.air.strike.grip);
+  const source=a.body.getObjectByProperty('isSkinnedMesh',true);
+  let disposed=0;
+  for(const m of wake.children){
+    assert.equal(m.geometry,source.geometry);
+    assert.equal(m.skeleton,source.skeleton);
+    m.material.addEventListener('dispose',()=>disposed++);
+  }
+  advance(Math.ceil(40*a.air.strike.delay));
+  assert.equal(disposed,2);assert(!wake.parent);
+  advance(6);
+  assert(Math.abs(a.air.strike.turn)>.1 && a.air.strike.turn===b.air.strike.turn);
+  advance(48);
+  assert(!a.air.strike && !b.air.strike);
+  assert.deepEqual(board.battle.units,before);
+  const lite=board.lite;
+  board.lite=true;
+  board.events(hit(a,b));
+  assert(!board.S.getObjectByName('Prism wake'));
+  board.lite=lite;
+  board.sync([]);
+}
+console.log('PASS silent glide, folded dive, evasions, talon lock and prism cleanup in both arenas');
 
 // Hold the combat clock after acquisition to isolate the flight path from tile movement.
 for(const night of [false,true]){

@@ -1,4 +1,19 @@
 const finishes = {
+  marid: {
+    ranks:[['The Pearl Diver',53,35],['The Drowned Sultan',47,39],['Sovereign of the Abyss',51,45]],
+    boardScale:[1.15,1.15,1.15], galleryScale:[1.23,1.355,1.49],
+    jinn:true, motif:'tide', colour:0x91ded6, light:3
+  },
+  djinn: {
+    ranks:[['The Whisper',47,36],['The Tempest',54,39],['Eye of the Hurricane',50,48]],
+    boardScale:[1.15,1.15,1.15], galleryScale:[1.23,1.355,1.49],
+    jinn:true, motif:'storm', colour:0xadc4ff, light:3
+  },
+  ifrit: {
+    ranks:[['The Bound',54,37],['The Chainbreaker',47,38],['The Sun Devourer',50,46]],
+    boardScale:[1.15,1.15,1.15], galleryScale:[1.23,1.355,1.49],
+    jinn:true, motif:'magma', colour:0xff975a, light:3
+  },
   roc: {
     ranks:[['Roc',57,47],['The Elephant Hunter',55,48],['The Sun Eater',49,49]],
     boardScale:[.685,.75,.955], galleryScale:[.748,.835,1.14],
