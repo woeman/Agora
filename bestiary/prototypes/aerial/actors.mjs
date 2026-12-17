@@ -68,6 +68,30 @@ function giltPlumage(mesh){
   }
 }
 
+// Blend on the actual skin after tone mapping, so a dark hide and a
+// luminous crest both flash ivory. Leave additive eye and trail FX alone.
+// Install once, preserving the existing fire and plumage shader hooks.
+function prepareImpact(model){
+  const flash={value:0},materials=new Set();
+  model.traverse(o=>{
+    if(o.isMesh&&o.material.isMeshStandardMaterial)materials.add(o.material);
+  });
+  for(const m of materials){
+    const before=m.onBeforeCompile,key=m.customProgramCacheKey();
+    m.customProgramCacheKey=()=>key+'-battle-flash';
+    m.onBeforeCompile=function(shader,renderer){
+      before.call(this,shader,renderer);
+      shader.uniforms.hitFlash=flash;
+      shader.fragmentShader='uniform float hitFlash;\n'+shader.fragmentShader.replace(
+        '#include <tonemapping_fragment>',
+        `#include <tonemapping_fragment>
+        float sheen=.31+.69*sqrt(max(0.,dot(gl_FragColor.rgb,vec3(.24,.65,.11))));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.96,.875)*sheen,.87*hitFlash);`);
+    };
+  }
+  return flash;
+}
+
 export async function actor(name,shadeMap,rank,battle=false){
   const [id,original]=champions[name],star=rank??original;
   const gilt=battle&&id==='huma';
@@ -133,6 +157,7 @@ export async function actor(name,shadeMap,rank,battle=false){
     glow.colour.value.set(1,.59,.19);
     glow.height.value*=.74;
   }
+  const flash=battle?prepareImpact(model):null;
   const mixer=new T.AnimationMixer(model);
   const actions={};
   for(const clip of clips){
@@ -143,6 +168,7 @@ export async function actor(name,shadeMap,rank,battle=false){
   let lastTime=0;
   function pose(u,ms,mode){
     const t=ms/1000;
+    if(flash)flash.value=mode==='battle'?clamp(u.hitFlash??0):0;
     // Restore the mixer pose before applying a new sample. Never
     // accumulate the last frame's neck, foot, grip or wing corrections.
     for(const [node,q,p] of saved){
@@ -214,7 +240,8 @@ export async function actor(name,shadeMap,rank,battle=false){
     }
     shadow.position.set(u.x-.07*u.height,.012,u.z-.055*u.height);
     shadow.material.opacity=.92/(1+1.42*u.height+1.85*u.arc);
-    const w=(id==='peri'?1.24:id==='fafnir'?2.35:1.79)+u.height*.5;
+    const footprint=battle&&u.role!=='pure'?root.scale.y:1;
+    const w=((id==='peri'?1.24:id==='fafnir'?2.35:1.79)+u.height*.5)*footprint;
     shadow.scale.set(w,beast?w*(1.1+.21*u.pounce):w*.82,1);
     if(beast)shadow.rotation.z=u.yaw;
     root.updateMatrixWorld(true);

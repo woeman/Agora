@@ -16,6 +16,11 @@ const chest={Pazuzu:.88,Anzu:.80,Garuda:1.14,Peri:1.06,Ifrit:1.21,
   Fafnir:.86,Algol:.80,Roc:.59,Huma:.48,Simurgh:.58,Manticore:.93,Mushussu:.80};
 const ivory=0xffeac0;
 const span={Roc:1.38,Huma:.91,Simurgh:1.08};
+// Lit and shaded vanes. The split at the trailing edge breaks the silhouette.
+const quills={Roc:[0xdea46e,0x784438],Huma:[0xfff5d6,0xceab72],
+  Simurgh:[0x64d6bf,0x246981],gold:[0xffdc92,0xc3803c]};
+const vane=[[0,0,0],[.14,.11,.08],[.30,.77,.53],[.52,1,.61],
+  [.60,.53,.57],[.63,.90,.55],[.81,.63,.42],[1,0,0]];
 const contacts=new Set(['strike','clash','catch','swoop','snap','rake']);
 const impacts=new Set([...contacts,'power','ember','spell','bolt']);
 
@@ -36,7 +41,7 @@ function batch(T,scene,limit,map,mode='light'){
   const mat=new T.MeshBasicMaterial({
     vertexColors:true,map:map||null,transparent:true,side:T.DoubleSide,
     depthWrite:false,toneMapped:false,forceSinglePass:true,
-    blending:smoke?T.NormalBlending:T.AdditiveBlending
+    blending:smoke||mode==='feather'?T.NormalBlending:T.AdditiveBlending
   });
   // A ground flash multiplies the colour already in the framebuffer.
   // The gold catches light, the deep seams stay dark, and the shadows
@@ -47,7 +52,7 @@ function batch(T,scene,limit,map,mode='light'){
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor
   });
   const mesh=new T.Mesh(geo,mat),color=new T.Color();
-  mesh.frustumCulled=false;mesh.renderOrder=floor?-1:smoke?3:map?4:5;
+  mesh.frustumCulled=false;mesh.renderOrder=floor?-1:smoke?3:mode==='feather'?3.5:map?4:5;
   scene.add(mesh);
   let n=0;
   return {
@@ -72,10 +77,11 @@ function batch(T,scene,limit,map,mode='light'){
 
 export function createBattleVFX(T,scene,map,wingScale=1){
   const lines=batch(T,scene,1100),glow=batch(T,scene,140,map),dust=batch(T,scene,140,map,'dust');
-  const floor=batch(T,scene,24,map,'floor');
+  const floor=batch(T,scene,24,map,'floor'),feathers=batch(T,scene,640,null,'feather');
   const v=()=>new T.Vector3();
   const a=v(),b=v(),c=v(),d=v(),up=v(),right=v(),forward=v(),wide=v();
   const start=v(),end=v(),p=v(),prev=v(),loc=v(),tip=v(),base=v();
+  const scaleOf=u=>u.displayScale??(u.role==='pure'?wingScale:1);
   function soft(pool,x,y,z,w,h,hue,opacity){
     a.set(x,y,z).addScaledVector(right,-w).addScaledVector(up,-h);
     b.copy(a).addScaledVector(right,2*w);
@@ -122,37 +128,80 @@ export function createBattleVFX(T,scene,map,wingScale=1){
     floor.quad(a,b,c,d,0xffc385,strength*fade*fade);
   }
 
-  // At the paused impact frame a small fan of sparks has already cleared
-  // the talons. The fine hot tips lose speed, turn amber and fall away.
-  function clash(x,y,z,t,theta,key){
-    reflect(x,z,t,2.36,.90);
-    if(t>=.40)return;
-    const heat=clamp(1-t/.145);
-    flare(x,y,z,.85,0xffb459,.53*heat);
-    flare(x,y,z,.30,0xfff2d4,heat);
-    for(let i=0;i<24;i++){
-      const j=key+i,age=t+.041;
-      const life=.16+.23*noise(j+2),fade=clamp(1-t/life);
+  // A quill tumbles in the plane of its flight, then rolls about its
+  // curved shaft. The darker narrow vane occasionally turns edge-on.
+  const axis=v(),across=v(),stem=v(),left=v(),rightEdge=v();
+  function plumage(x,y,z,t,theta,key,bird,size,count){
+    for(let i=0;i<count;i++){
+      const j=key+i*3.7,age=t+.062,life=.46+.30*noise(j+2);
+      if(t>=life)continue;
+      const angle=theta+i*2.40+noise(j)-.5,sx=sin(angle),cz=cos(angle);
+      const drift=(1-Math.exp(-4.3*age))*size*(.95+1.38*noise(j+1));
+      const lift=(1.6+3.7*noise(j+6))*age-6.4*age*age;
+      const yaw=sin(age*13+j)*age*.38;
+      p.set(x+drift*sx+yaw*cz,y+lift,z+drift*cz-yaw*sx);
+      const fade=clamp((life-t)*6)*clamp((p.y-.035)*5);
+      if(!fade)continue;
+      const turn=j+(i%2?-1:1)*(1-Math.exp(-1.8*age))*(6+4*noise(j+5));
+      const roll=j*3+age*(6+8*noise(j+7));
+      axis.set(sx*cos(turn),sin(turn),cz*cos(turn));
+      across.set(cz*cos(roll)-sx*sin(turn)*sin(roll),cos(turn)*sin(roll),
+        -sx*cos(roll)-cz*sin(turn)*sin(roll));
+      const len=(.28+.26*noise(j+3))*size;
+      const [light,dark]=i%3===1?quills.gold:quills[bird];
+      for(let k=0;k<vane.length;k++){
+        const [q,l,r]=vane[k],w=len*.18;
+        stem.copy(p).addScaledVector(axis,len*(q-.46)).addScaledVector(across,-w*q*q);
+        left.copy(stem).addScaledVector(across,l*w);
+        rightEdge.copy(stem).addScaledVector(across,-r*w);
+        if(k){
+          feathers.quad(a,left,stem,b,light,fade);
+          feathers.quad(b,stem,rightEdge,c,dark,fade);
+        }
+        a.copy(left);b.copy(stem);c.copy(rightEdge);
+      }
+      base.copy(p).addScaledVector(axis,-.56*len);
+      tip.copy(p).addScaledVector(axis,.29*len).addScaledVector(across,-len*.082);
+      stroke(base,tip,len*.023,.001,ivory,.62*fade);
+    }
+  }
+
+  // Pre-roll the spray to clear the talons on the held contact frame.
+  // Sparks brake hard while the heavier feathers carry on past them.
+  function contact(x,y,z,t,theta,key,bird,size){
+    reflect(x,z,t,2.65*size,1.09*size);
+    if(quills[bird])plumage(x,y,z,t,theta,key,bird,size,Math.round(9*size));
+    if(t>=.44)return;
+    const heat=clamp(1-t/.18);
+    const r=size*(.74+.26*heat);
+    flare(x,y,z,1.29*r,0xffac52,.65*heat);
+    flare(x,y,z,.5*r,0xfff2d4,heat);
+    soft(glow,x,y,z,1.52*r,.155*r,ivory,.82*heat*heat);
+    const count=Math.round(35*size);
+    for(let i=0;i<count;i++){
+      const j=key+i,age=t+.055;
+      const life=.17+.27*noise(j+2),fade=clamp(1-t/life);
       if(!fade)continue;
       const angle=theta+2.4*i+.61*noise(j);
-      const speed=4.2+7.7*noise(j+9),vertical=sin(2.1*i+key)*.88+.20;
+      const speed=(6.1+9.7*noise(j+9))*size,vertical=sin(2.1*i+key)*.88+.20;
       const vx=sin(angle)*speed,vz=cos(angle)*speed,vy=vertical*speed;
-      const trail=age-(.014+.020*noise(j+7))*fade;
+      const trail=age-(.021+.029*noise(j+7))*fade;
       const h=(1-Math.exp(-6*age))/6,k=(1-Math.exp(-6*trail))/6;
       tip.set(x+h*vx,y+h*vy-6*age*age,z+h*vz);
+      if(tip.y<.025)continue;
       base.set(x+k*vx,y+k*vy-6*trail*trail,z+k*vz);
-      const w=(.010+.013*noise(j+4))*fade;
+      const w=(.016+.019*noise(j+4))*fade*size;
       stroke(base,tip,.002,w,i%3&&fade>.56?ivory:0xff9d49,fade);
-      if(i%3===0)flare(tip.x,tip.y,tip.z,.087,0xffae57,.62*fade);
+      if(i%3===0)flare(tip.x,tip.y,tip.z,.122*size,0xffae57,.74*fade);
     }
   }
 
   function bolt(source,target,f,col,key){
     const id=source.name,spine=id==='Manticore',fire=id==='Ifrit',wind=id==='Pazuzu';
     const electric=id==='Anzu',lift=fire?.32:spine?.16:.51;
-    const y=source.height+(spine?1.86:chest[id]||.8);
+    const y=source.height+scaleOf(source)*(spine?1.86:chest[id]||.8);
     start.set(source.x,y,source.z);
-    end.set(target.x,target.height+(chest[target.name]||.8)+(target.arc||0),target.z);
+    end.set(target.x,target.height+scaleOf(target)*(chest[target.name]||.8)+(target.arc||0),target.z);
     const theta=Math.atan2(end.x-start.x,end.z-start.z);
     const dx=cos(theta),dz=-sin(theta);
     const head=spine?.055:fire?.107:.073;
@@ -187,7 +236,7 @@ export function createBattleVFX(T,scene,map,wingScale=1){
         const u=i/8,h=mix(near,far,u),r=(h-.5)*.94;
         const offset=.13*cos(h*PI*2),sx=sin(theta),cz=cos(theta);
         p.set(x+cz*r+sx*offset,y+.11*k+(id==='snap'&&k?1:-1)*r*.65,z-sx*r+cz*offset);
-        if(i)stroke(prev,p,.024*sin(PI*(u-.125)),.024*sin(PI*u),k?col:ivory,.91*(1-f));
+        if(i)stroke(prev,p,.037*sin(PI*(u-.125)),.037*sin(PI*u),k?col:ivory,.94*(1-f));
         prev.copy(p);
       }
     }
@@ -315,6 +364,17 @@ export function createBattleVFX(T,scene,map,wingScale=1){
     }
   }
 
+  // Consult earlier events, never the previous render. Chained hits and
+  // area spells get a smaller accent even on the first frame after seeking.
+  function repeated(events,i){
+    const e=events[i];
+    for(let j=i-1;j>=0&&e.at-events[j].at<245;j--){
+      const prev=events[j];
+      if(impacts.has(prev.kind)&&(prev.to===e.to||prev.from===e.from))return true;
+    }
+    return false;
+  }
+
   function update(ms,sim,units,camera,displayPoseAt=sim.at){
     // One displayed pose per historical tick, shared by both wings of
     // every flyer, the trails and any contact at the same instant.
@@ -350,7 +410,8 @@ export function createBattleVFX(T,scene,map,wingScale=1){
         continue;
       }
       if(id==='death'){
-        pulse(e.x,e.y+.09,e.z,t,palette[e.to]||ivory,true,key);
+        const victim=at(e.at).find(u=>u.name===e.to);
+        pulse(victim.x,victim.height+.09,victim.z,t,palette[e.to]||ivory,true,key);
         continue;
       }
       if(id==='spring'){
@@ -395,9 +456,11 @@ export function createBattleVFX(T,scene,map,wingScale=1){
       }
       if(id==='stomp'||id==='slam'){
         const stomp=id==='stomp';
-        reflect(e.x,e.z,t,stomp?2.12:1.67,.56);
-        shock(e.x,e.z,t,stomp?0xff842b:ivory,stomp?3.30:1.91,stomp,key);
-        burst(e.x,.21,e.z,t,col,13,1.05,key);
+        const {x,z}=stomp?e:at(e.at).find(u=>u.name===e.to);
+        if(stomp)reflect(x,z,t,2.12,.56);
+        else contact(x,.29,z,t,0,key,e.to,.89);
+        shock(x,z,t,stomp?0xff842b:ivory,stomp?3.30:1.91,stomp,key);
+        if(stomp)burst(e.x,.21,e.z,t,col,13,1.05,key);
         continue;
       }
       if(id==='cast'&&e.from==='Pazuzu'&&t<1.24){
@@ -408,11 +471,11 @@ export function createBattleVFX(T,scene,map,wingScale=1){
             .55,.30+.46*f,0x9eab53,.39*(1-f));
         }
       }
-      if(t>.5)continue;
+      if(t>.76)continue;
       if(id==='cast'){
         const actor=units.find(u=>u.name===e.from);
-        if(actor?.alive){
-          const y=actor.height+(chest[e.from]||.8),f=t*2;
+        if(t<.5&&actor?.alive){
+          const y=actor.height+scaleOf(actor)*(chest[e.from]||.8),f=t*2;
           flare(actor.x,y,actor.z,.78,col,.68*(1-f));
           for(let j=0;j<2;j++)ring(actor.x,actor.height+.24+f*.74,actor.z,
             .79-.39*f,.045,col,.85*(1-f),PI*.86,t*6+j*PI);
@@ -420,39 +483,43 @@ export function createBattleVFX(T,scene,map,wingScale=1){
         continue;
       }
       if(!impacts.has(id))continue;
-      const frame=at(e.at),from=frame.find(u=>u.name===e.from);
-      if(!from)continue;
+      const frame=at(e.at),from=frame.find(u=>u.name===e.from),other=frame.find(u=>u.name===e.to);
+      if(!from||!other)continue;
       if(id==='clash'){
         // Mutual hits count as one contact even with a heal in between.
         if(lastClash===e.at)continue;
         lastClash=e.at;
-        const other=frame.find(u=>u.name===e.to);
-        if(other){
-          // Huma's short feet reach less far beyond her breast.
-          const f=from.name==='Huma'?.32:other.name==='Huma'?.68:.5;
-          const dx=other.x-from.x,dz=other.z-from.z;
-          clash(from.x+f*dx,(from.height+other.height)/2+(f===.5?.46:.52)*wingScale,
-            from.z+f*dz,t,Math.atan2(dx,dz),key);
-        }
+        // Huma's short feet reach less far beyond her breast.
+        const f=from.name==='Huma'?.32:other.name==='Huma'?.68:.5;
+        const dx=other.x-from.x,dz=other.z-from.z;
+        contact(from.x+f*dx,(from.height+other.height)/2+(f===.5?.46:.52)*wingScale,
+          from.z+f*dz,t,Math.atan2(dx,dz),key,e.to,1);
         continue;
       }
-      const dx=e.x-from.x,dz=e.z-from.z,dist=hypot(dx,dz),angle=Math.atan2(dx,dz);
-      const close=contacts.has(id);
-      const frac=close?min(.5,(target?.bodyRadius||.46)/max(.1,dist)):0;
-      const elevated=id==='catch';
-      const y=e.y+(elevated?.29:(chest[e.to]||.79));
-      loc.set(e.x-dx*frac,y,e.z-dz*frac);
-      reflect(loc.x,loc.z,t,close?1.19:.97,close?.30:.20);
-      if(t<.22){
-        const f=1-t/.22;
-        flare(loc.x,y,loc.z,.46+.27*f,col,.88*f);
-        flare(loc.x,y,loc.z,.28,ivory,.87*f);
+      const dx=other.x-from.x,dz=other.z-from.z,dist=hypot(dx,dz),angle=Math.atan2(dx,dz);
+      const close=contacts.has(id),scale=scaleOf(other);
+      const frac=close?min(.5,scale*(other.bodyRadius||.46)/max(.1,dist)):0;
+      const y=other.height+(other.arc||0)+scale*(id==='catch'?.29:chest[e.to]||.79);
+      loc.set(other.x-dx*frac,y,other.z-dz*frac);
+      if(id==='power'&&span[e.from]&&e.ability){
+        contact(loc.x,y,loc.z,t,angle,key,span[e.to]?e.to:e.from,1.14);
+      }else if(id==='swoop'||id==='catch'){
+        contact(loc.x,y,loc.z,t,angle,key,span[e.to]?e.to:e.from,id==='catch'?.71:.78);
+      }else{
+        const quick=repeated(events,i),size=quick?.68:1;
+        if(span[e.to]&&!quick)plumage(loc.x,y,loc.z,t,angle,key,e.to,.62,3);
+        reflect(loc.x,loc.z,t,close?1.48:1.22,(close?.41:.32)*size);
+        if(t<.22){
+          const f=1-t/.22;
+          flare(loc.x,y,loc.z,(.65+.31*f)*size,col,.84*f*size);
+          flare(loc.x,y,loc.z,.39*size,ivory,f);
+        }
+        burst(loc.x,y,loc.z,t,col,quick?5:id==='power'?13:9,.82*size,key);
       }
       if(close&&t<.29)swipes(loc.x,y,loc.z,angle,t,id,col);
-      burst(loc.x,y,loc.z,t,col,elevated?12:id==='power'?8:5,elevated?.81:.57,key);
     }
-    lines.flush();dust.flush();glow.flush();floor.flush();
+    lines.flush();dust.flush();glow.flush();floor.flush();feathers.flush();
   }
-  update.dispose=()=>{lines.dispose();dust.dispose();glow.dispose();floor.dispose()};
+  update.dispose=()=>{lines.dispose();dust.dispose();glow.dispose();floor.dispose();feathers.dispose()};
   return update;
 }

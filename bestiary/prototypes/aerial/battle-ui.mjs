@@ -1,5 +1,5 @@
 import {defaultOrder,melee} from './battle.mjs';
-import {battleView,impactHold} from './battle-view.mjs';
+import {battleView,impactHold,impactTimes} from './battle-view.mjs';
 import {champions} from './trials.mjs';
 import {createSound,score} from './sound.mjs';
 
@@ -18,7 +18,7 @@ const portrait=(name,rank)=>{
 };
 const defaults={seed:188,equal:true,order:defaultOrder};
 const speeds=[1,2,.25,.5];
-let view,sim,options,buttons,moments,cues;
+let view,sim,options,buttons,moments,cues,stops;
 let deploy=0,hold=0;
 let speed=0,clock=0,prev=0,paused=true,dirty=false,loading=false,resume=false,enabled=false,audio,drag;
 function pause(b){
@@ -189,7 +189,7 @@ async function fight(spec,start=true){
     options=spec;sim=melee(spec);
     await view.prepare(sim,n=>bar.value=n);
     roster(sim.at(0));reset();
-    moments=highlights();buildRail();cues=soundTrack();
+    stops=impactTimes(sim.events);moments=highlights();buildRail();cues=soundTrack();
     hold=0;clock=0;
     render();
     $('wait').hidden=true;
@@ -216,10 +216,10 @@ function frame(t){
       // Keeping the clock fixed also prevents duplicate cues and HP changes.
       const advance=Math.max(0,elapsed-hold)*speeds[speed];
       hold=Math.max(0,hold-elapsed);
-      const hit=moments.find(e=>e.kind==='clash'&&e.at>before&&e.at<=before+advance);
+      const hit=stops.find(at=>at>before&&at<=before+advance);
       if(hit){
-        clock=hit.at;
-        hold=Math.max(0,impactHold-(before+advance-hit.at)/speeds[speed]);
+        clock=hit;
+        hold=Math.max(0,impactHold-(before+advance-hit)/speeds[speed]);
       }else clock+=advance;
     }
     if(enabled)for(const [at,key] of cues)if(at>before&&at<=clock)audio.play(key);

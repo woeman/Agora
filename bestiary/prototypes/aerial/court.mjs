@@ -2,7 +2,8 @@
 // Bake the ambient light into the scenery so adding a fighter never relights the set.
 const TAU = Math.PI * 2;
 const {sin, cos} = Math;
-const radius = 5.3;
+export const courtRadius = 5.3;
+const radius = courtRadius;
 const lamps = 12;
 
 function canvas(w, h = w) {
