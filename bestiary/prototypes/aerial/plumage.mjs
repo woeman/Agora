@@ -1,6 +1,7 @@
 // Pose the existing birds at an arbitrary point in the trial. All three rigs
 // face +Z. Measurements here are in the unscaled local coordinates of each GLB.
 import {Vector3,Quaternion,Euler} from 'three';
+import {AirState as A} from './aerial-kernel.mjs';
 
 const form={
   // Hip angle with the shank vertical, neck extension, reach, step cadence,
@@ -27,6 +28,7 @@ function smooth(t){
 export function preparePlumage(model,bones,id,wings){
   const spec=form[id];
   if(!spec)return ()=>{};
+  const roc=id==='roc',crest=id==='simurgh';
   const {body,chest,neck,head,mandible,tail0}=bones;
   const feet=['R','L'].map((side,i)=>({
     sign:i?1:-1,leg:bones['thigh_'+side],ankle:bones['talon_'+side]
@@ -51,6 +53,29 @@ export function preparePlumage(model,bones,id,wings){
   function aim(bone,x,y,z,weight){
     q.setFromEuler(angles.set(x,y,z,'YXZ'));
     bone.quaternion.slerp(q,weight);
+  }
+
+  // Hold the rival in view even as the shoulders roll. Steer the beak
+  // relative to the flight heading, damping the authored idle as the bird
+  // focuses. Share the correction between the neck and skull without
+  // stretching the neck or moving the chest off its flight path.
+  const frame=new Quaternion(),bill=new Quaternion();
+  function glance(yaw,look,elevation,guard){
+    const focus=min(1,Math.hypot(look,elevation,guard));
+    if(!focus)return;
+    chest.getWorldQuaternion(frame);
+    frame.premultiply(q.setFromAxisAngle(up,-yaw));
+    bill.copy(neck.quaternion).multiply(head.quaternion);
+    angles.setFromQuaternion(q.multiplyQuaternions(frame,bill),'YXZ');
+    const settle=.88*focus*(2-focus);
+    angles.y=angles.y*(1-settle)+look*(roc?.96:crest?1.10:1.18);
+    angles.x+=(.04-angles.x)*settle-elevation*(roc?.34:.44);
+    angles.z=angles.z*(1-.76*settle)-look*(roc?.04:crest?.09:.16);
+    // Desired bill in chest space, then the rotation from the current bill.
+    frame.invert().multiply(q.setFromEuler(angles));
+    q.multiplyQuaternions(frame,bill.invert());
+    neck.quaternion.premultiply(bill.copy(identity).slerp(q,crest?.44:.35));
+    head.quaternion.copy(neck.quaternion).invert().multiply(frame);
   }
 
   // Authored idle and walk clips can have substantial vertical drift. Ground
@@ -110,7 +135,8 @@ export function preparePlumage(model,bones,id,wings){
     const {
       stream=0,claw=0,cautious=0,crumple=0,flail=0,scurry=0,
       pitch=0,bank=0,height=0,leadSide=sin(u.yaw)>0?-1:1,
-      effort=0,beat=0,flare=0,breakaway=0,fold=0
+      effort=0,beat=0,flare=0,breakaway=0,fold=0,
+      watch=0,watchPitch=0,avoid=0
     }=u;
     const t=ms/1000;
     // Match the short escape sprint in the free battle. Trials retain
@@ -127,8 +153,9 @@ export function preparePlumage(model,bones,id,wings){
     const rattle=sin(23*t+.55*sin(13*t));
     const heave=sin(15*t+.41*sin(9*t));
     const lowered=crumple*(1-scurry);
-    const roc=id==='roc';
-    const crest=id==='simurgh';
+    const free=u.alive&&!(u.stun>0)&&(u.state===A.AIRBORNE||u.state===A.TAKEOFF);
+    const alert=free?air*(1-max(claw,flail,fold,crumple,flare,u.hold||0)):0;
+    const guard=alert*avoid;
 
     // The authored idles contain their own flaps, head turns and vertical
     // bobbing. Suppress those in air so the chest follows the powered stroke.
@@ -162,6 +189,7 @@ export function preparePlumage(model,bones,id,wings){
     neck.rotateY(.25*lowered*sin(10*t)+.14*flail*heave);
     head.rotateX(.23*lowered+.095*flail*sin(19*t)+.08*scurry*sin(2*step));
     head.rotateZ(-.18*lowered+.11*flail*heave);
+    glance(u.yaw,watch*alert,watchPitch*alert,guard);
 
     for(const {bone,side,i} of wings){
       const root=i===1,front=side===1,j=i-1;
@@ -181,7 +209,10 @@ export function preparePlumage(model,bones,id,wings){
       const braceAngle=crest?1.10:.61;
       const lift=(root?braceAngle:.02)*shield+spec.span[j]+bend+.79*lowGuard+brake[j]*brace
         +(root?.15:0)*inside*breakaway-(root?.19:0)*foldWing;
-      const tuck=foldWing*sweep[j]+retract[j]*(recovery+.54*inside)
+      // Draw the threatened wing back at the wrist and elbow. A head-on
+      // pass narrows both wings without adding another beat to the stroke.
+      const shieldWing=guard*(.48+.42*side*watch);
+      const tuck=(foldWing+.55*shieldWing)*sweep[j]+retract[j]*(recovery+.54*inside)
         +.075*sin(phase)*stroke/i+.14*brace/i;
       const feather=twist[j]*foldWing+(.18*sin(phase)*stroke-.29*recovery)/i;
       q.setFromEuler(angles.set(feather,tuck*side,lift*side,'ZYX'));
@@ -205,11 +236,13 @@ export function preparePlumage(model,bones,id,wings){
       // group, so subtract it once and aim the ankle relative to the shank.
       const shy=sign===leadSide?0:cautious;
       const out=claw*(1-shy),back=rush+claw*shy;
+      // Keep the near talon clear without tucking past a full stoop.
+      const trail=back+(1-back)*guard*(.33+.27*sign*watch);
       const hip=spec.hip;
       aim(leg,hip+.78-pitch+.065*strain,0,-.05*sign,.83*glide);
       aim(ankle,.74,.04*sign,0,.83*glide);
-      aim(leg,hip+1.41-pitch,0,-.055*sign,back);
-      aim(ankle,3.02-hip-1.41,.04*sign,0,back);
+      aim(leg,hip+1.41-pitch,0,-.055*sign,trail);
+      aim(ankle,3.02-hip-1.41,.04*sign,0,trail);
       // Brake with the feet: lift the hocks first, then level the toes
       // before the sole constraints take over at ground contact.
       const settle=flare*smooth(height/.34);

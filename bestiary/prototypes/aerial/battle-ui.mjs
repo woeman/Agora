@@ -79,6 +79,7 @@ function roster(units){
 }
 function label(e){
   switch(e.kind){
+    case 'evade':return e.from+' banks past '+e.to;
     case 'vault':return e.from+' somersaults';
     case 'lift':return e.from+' takes off';
     case 'dive':return e.from+' dives on '+e.to;
@@ -292,7 +293,7 @@ function ledger(log){
   if(log){
     for(const e of moves?sim.events:moments){
       if(e.at>clock)break;
-      if(moves&&!['lift','dive','vault','snap','rake','clash'].includes(e.kind))continue;
+      if(moves&&!['lift','dive','evade','vault','snap','rake','clash'].includes(e.kind))continue;
       const b=document.createElement('button');
       b.className=units.find(u=>u.name===e.from).side;
       b.innerHTML='<span>'+seconds(e.at)+'</span>'+label(e);
@@ -301,7 +302,7 @@ function ledger(log){
         resume=false;$('report').close();
         reset();
         jump(e.at-(moves?e.kind==='lift'?160:520:830));
-        if(moves){view.follow(sim,e.from,clock);viewChanged()}
+        if(moves){view.follow(sim,e.from,clock,e);viewChanged()}
         pause(false);
       };
       list.append(b);

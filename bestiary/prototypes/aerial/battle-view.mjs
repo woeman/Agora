@@ -29,7 +29,7 @@ export function battleView(canvas,layer){
   for(const [color,power,x,y,z] of [[0xffddae,2.84,-3,5,3],[0x8bcaff,3.3,2,3,-4],[0xffab6d,1.25,4,1,2]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
   }
-  const ink=layer.getContext('2d'),cast=new Map(),settings={angle:0,tilt:0,zoom:1,track:null,mode:0,labels:1};
+  const ink=layer.getContext('2d'),cast=new Map(),settings={angle:0,tilt:0,zoom:1,track:null,pair:null,mode:0,labels:1};
   let w,h;
   function resize(){
     w=max(1,canvas.clientWidth);h=max(1,canvas.clientHeight);
@@ -60,9 +60,10 @@ export function battleView(canvas,layer){
   }
   // Pick a clear, three-quarter view on a portrait tap. The angle stays
   // fixed afterwards, so another champion crossing never spins the camera.
-  function follow(sim,name,t){
+  function follow(sim,name,t,event){
     reset();
     settings.track=name;
+    if(event?.kind==='clash'||event?.kind==='evade')settings.pair=event;
     const tilt=camera.aspect<1?.55:.40;
     settings.tilt=tilt-.39;
     let best=Infinity;
@@ -78,6 +79,16 @@ export function battleView(canvas,layer){
           if(!v.alive||v===hero)continue;
           const x=v.x-hero.x,y=v.height-hero.height,z=v.z-hero.z;
           const h=x*sin(a)+z*cos(a);
+          // View the encounter side-on, including the two exit lanes.
+          // A rival directly behind the subject can hide the entire pass.
+          if(v.name===settings.pair?.to){
+            const phase=t+k*200-event.at;
+            const priority=phase>=0&&phase<=550?3.6:1;
+            const side=x*cos(a)-z*sin(a);
+            const projected=Math.hypot(side,y*cos(tilt)-h*sin(tilt));
+            cost+=priority*(4*Math.abs(h)/max(.1,Math.hypot(x,z))+
+              7*max(0,1-projected/min(2.65,max(.1,Math.hypot(x,z)))));
+          }
           const depth=h*cos(tilt)+y*sin(tilt);
           if(depth<.15)continue;
           const gap=Math.hypot(x*cos(a)-z*sin(a),y*cos(tilt)-h*sin(tilt));
@@ -112,6 +123,22 @@ export function battleView(canvas,layer){
       const c=focus?new T.Vector3(focus.x,focus.height+.83+.69*focus.arc,focus.z):
         new T.Vector3(.65*x/n,1.07+.82*y/n,.65*z/n);
       let radius=focus?max(track==='Fafnir'?10.4:8.9,6.55/camera.aspect):12.8;
+      // For a selected aerial move keep both silhouettes in frame,
+      // gradually returning to the chosen champion after the separation.
+      const pair=settings.pair;
+      if(focus&&pair){
+        const other=active.find(u=>u.name===pair.to);
+        const hold=clamp((time-pair.at+1250)/550)*clamp((pair.at+2260-time)/820);
+        if(other&&hold>0){
+          vector.set(other.x-focus.x,other.height-focus.height,other.z-focus.z);
+          c.addScaledVector(vector,.5*hold);
+          const margin=camera.aspect<1?2.27:1.68;
+          const across=(.5*Math.abs(vector.dot(right))+margin)/camera.aspect;
+          const above=.5*Math.abs(vector.dot(up))+1.85;
+          const fit=.5*Math.abs(vector.dot(axis))+max(across,above)/f;
+          radius+=hold*max(0,fit-radius);
+        }
+      }
       if(!focus)for(const u of active){
         vector.set(u.x,u.height+.93+u.arc,u.z).sub(c);
         const side=(Math.abs(vector.dot(right))+1.60)/camera.aspect;
@@ -216,6 +243,6 @@ export function battleView(canvas,layer){
     renderer.render(scene,camera);markers(units,sim,t);
     return units;
   }
-  function reset(){Object.assign(settings,{angle:0,tilt:0,zoom:1,track:null,mode:0})}
+  function reset(){Object.assign(settings,{angle:0,tilt:0,zoom:1,track:null,pair:null,mode:0})}
   return {prepare,settings,draw,resize,reset,follow};
 }

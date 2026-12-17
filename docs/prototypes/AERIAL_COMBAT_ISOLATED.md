@@ -1,4 +1,4 @@
-# Agora Nightfall V
+# Agora Nightfall VI
 
 Isolated combat prototype for draft PR #188, 17 December 2026.
 
@@ -33,20 +33,22 @@ Sound starts muted. The first match starts paused when the browser requests redu
 
 ### Flight and pursuit
 
-Select **Report → Moves** to list the launches, dives, clashes, bites, swipes and rolls seen so far. Select a row to follow the actor from just before the move. The chosen playback speed is preserved. The bracket keys still step through major battle events. Try the default formation on seed 188 at normal speed first, then half or quarter speed.
+Select **Report → Moves** to find launches, dives, evasions, clashes, bites, swipes and rolls seen so far. Select an entry to replay the approach. A “banks past” or “clashes with” entry frames both flyers through the move, then returns to the selected champion. Portrait taps still follow just one fighter. Try the default formation on seed 188 at normal speed, then replay the following exchanges at half or quarter speed.
 
 | Battle clock | What to watch |
 | --- | --- |
-| 0–1.8 s | Roc powers upward, stretches into a glide, then folds into a dive on Fafnir. |
-| 3.44–4.04 s | The two hunters independently find space to roll. Use the two separate entries in Moves for close views. |
-| 6.16–6.60 s | Anzu intercepts Roc and drives him down. |
-| 8.36–8.80 s | Garuda brings Simurgh down. Watch how he turns across the dive. |
-| 12.52–14.04 s | Manticore swipes past Fafnir, vaults across the court and attacks Mušḫuššu. |
+| 6.60–7.24 s | Huma banks as Simurgh rises alongside her. Both turn their heads and open space between them. |
+| 7.64–8.52 s | Anzu catches Huma. Garuda catches Simurgh and follows through into a slam. |
+| 13.08–14.92 s | Huma and Simurgh steer apart, deliberately close for a clash, then separate again. |
+| 18.16–18.80 s | Simurgh drives Roc down as Anzu intercepts Huma on a separate pass. |
+| 31.28–32.48 s | Roc is knocked low. Watch him recover and drive away while Simurgh takes the high route. |
 
-- The pure flyers climb in roughly 360 ms and level off for 650–990 ms. A ground attack requires another 190 ms to line up. Fast air duels use approach angle, relative height and speed. A clear stoop can connect after 320 ms. Silver wakes trace the swept wings, dispersing over 320 ms. They are reconstructed from the replay at each seek.
-- A successful grapple lasts 440 ms, followed by an 800 ms pin and a 360 ms recovery. The escape sprint lasts about 320 ms. A guard can miss or lose the grip. Faster movement changes the outcome of a given seed compared with Nightfall IV.
+- Every 40 ms each pilot checks the other flyers' proposed paths, looking ahead up to 640 ms. Huma, Roc and Simurgh watch airborne enemies even while aiming for a different target. A glider can bank, trade height or draw back an exposed wing. Allies also need passing room.
+- A third bird can block a proposed duel. Only the committed pair closes for contact, with a short allowance for the first 240 ms of recoil. The pair selects exit directions together using the available court, the third flyer and the direction of impact. After 760 ms of withdrawal, they level out and turn into orbit.
+- The pure flyers climb in roughly 360 ms and normally settle for 650–990 ms. With only pure flyers left, they can challenge again after 520 ms of gliding if the attack is ready. A ground attack needs another 190 ms after settling to line up. A clear stoop can connect after 320 ms. Silver wakes follow the wings and disperse over 320 ms.
+- A successful grapple lasts 440 ms, followed by an 800 ms pin and a 360 ms recovery. The bird sprints for about 320 ms and powers up along the escape path. A guard can miss or lose the grip. A dive breaks off if its target starts taking off.
 - Mušḫuššu changes radius, reverses direction and breaks away diagonally. Manticore selects the leading paw from the attack lane. Her chest twists, the foreleg extends and the head follows the opponent through the exit.
-- A hunter needs momentum, space to land and a ready cooldown to attempt a roll. Mušḫuššu takes 480 ms and Manticore takes 560 ms. They tuck the limbs and curl the tail through one full rotation. A vault grants no extra damage, invulnerability or sustained flight.
+- A hunter needs momentum, space to land and a ready cooldown to attempt a roll. Mušḫuššu takes 480 ms and Manticore takes 560 ms. They tuck the limbs and curl the tail through one full rotation. Separation accounts for the height of the roll so a ground fighter cannot block a hunter passing overhead. A vault grants no extra damage, invulnerability or sustained flight.
 
 ### Art compatibility for Anzu and Garuda
 
@@ -72,12 +74,14 @@ This is an equipment-free combat experiment. It omits the shop, economy and lobb
 
 For the formation above, running seeds 188 through 287 inclusive gives the following results. The comparison changes only Fafnir’s rank. These are small samples of one matchup.
 
-Across the same 100 seeds with two-star Fafnir, Mušḫuššu covered an average of 134.85 court units per match, up from 62.56 in Nightfall IV. His total travel divided by time alive rose from 2.94 to 6.67 units per second. The first completed climb averaged 517 ms from the bell across the three flyers, down from 1,062 ms. Successful slams rose from 2.51 to 3.36 per match.
+With two-star Fafnir, the median gap between surviving duelists at their return to glide grew from 4.29 court units in V to 8.05 in VI. After a slam, the median distance from the start of the escape sprint to the first glide grew from 3.11 to 4.97. Longer escapes leave fewer opportunities to finish a fight. Draws in this matchup rose from 22 to 43 with the same time limit and damage rules.
+
+Across 100 default battles and 100 shuffled battles, no opposing or allied pair was closer than 1.6 court units in the sampled flight checks. The check measures 3D distance between live birds higher than 0.58 units at each simulation tick. It excludes the two duelists on a deliberate approach and the first 240 ms after their contact. It does not measure exact deformed meshes. A spectator looking along the flight path may still see one fighter briefly pass behind another.
 
 | Fafnir | Sapphire wins | Garnet wins | Draws | Mean duration |
 | --- | ---: | ---: | ---: | ---: |
-| ★★ | 27 | 51 | 22 | 37.6 s |
-| ★★★ | 87 | 0 | 13 | 34.2 s |
+| ★★ | 27 | 30 | 43 | 39.8 s |
+| ★★★ | 87 | 1 | 12 | 35.3 s |
 
 To reproduce from the repository root with Node 24, run the following.
 
@@ -99,7 +103,7 @@ for (const equal of [true,false]) {
 JS
 ```
 
-The tests compare a replay to each step of the same live simulation. They also check changed outcomes after moving a target, interruption of grabs, HP accounting, range, escapes, varied lineups, timeouts and the three earlier trials.
+The tests compare a replay to each step of the same live simulation. They cover head-on and crossing approaches, parallel flight, blocked duels, breakaway distance, changed outcomes after moving a target, interruption of grabs, HP accounting, range, escapes, varied lineups, timeouts and the three earlier trials.
 
 ---
 

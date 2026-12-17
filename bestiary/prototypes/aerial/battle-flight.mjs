@@ -1,6 +1,7 @@
 // The route is always relative to the current fight. Wing motion and
 // footwork follow the route, never the other way around.
 import {AirState as A,intercept,bindPair,tickGrounding,canHit} from './aerial-kernel.mjs';
+import {navigate,openLane,split} from './airspace.mjs';
 import {flights} from '../../js/sky-paths.js';
 
 const {min,max,hypot,sin,cos,atan2,abs,PI}=Math;
@@ -67,11 +68,15 @@ function escape(u,{now,units}){
   for(let i=0;i<12;i++){
     const direction=u.yaw+i*PI/6;
     const p={x:u.x+2.2*sin(direction),z:u.z+2.2*cos(direction)};
-    const edge=max(0,hypot(p.x,p.z)-6);
+    const end={x:u.x+4.9*sin(direction),z:u.z+4.9*cos(direction)};
+    const edge=max(0,hypot(end.x,end.z)-5.7);
     let score=.42*cos(direction-u.yaw)-2.4*edge;
-    for(const v of units)if(v!==u&&v.alive&&v.height<1)
-      score-=max(0,2.4-distance(p,v))*(v.side===u.side?.48:1);
-    if(score>best){best=score;u.air.out=direction}
+    for(const v of units)if(v!==u&&v.alive){
+      if(v.height<1)score-=max(0,2.65-distance(p,v))*(v.side===u.side?.48:1);
+      if(sky(v))score-=max(0,4.1-distance(end,v));
+      if(v.side!==u.side)score-=.39*max(0,5-distance(end,v));
+    }
+    if(score>best+1e-8){best=score;u.air.out=direction}
   }
   u.state=A.GROUNDED;
   phase(u,'run',now);
@@ -81,6 +86,9 @@ function escape(u,{now,units}){
 // and target acquisition respect the same window. The slight variation
 // between birds prevents repeated synchronised attacks.
 function level(u,now){
+  // Keep turning in the direction of the clean tangent on re-entry.
+  if(u.air.mode==='peel'||u.air.out!=null)
+    u.air.hand=sin(u.yaw-atan2(-u.x,-u.z))<0?-1:1;
   phase(u,'cruise',now);
   u.air.settledAt=now+820+170*sin(u.air.phase+now*.003);
   u.state=A.AIRBORNE;
@@ -93,13 +101,15 @@ function takeOff(u,{now,dt,emit}){
   u.state=t<=0?A.GROUNDED:A.TAKEOFF;
   u.height=a.altitude*(1-(1-progress)**2);
   let line=atan2(-u.x,-u.z)+a.hand*.58;
-  if(a.out!=null)line=a.out+wrap(line-a.out)*ramp(t,10,330);
+  // A fleeing bird powers straight out of reach before banking.
+  const fleeing=a.out!=null;
+  if(fleeing)line=a.out;
   const bank=turn(u,line,dt,8.2);
   const launch=ramp(t,-15,120),tail=ramp(progress,.55,1);
-  shift(u,u.yaw,dt*mix(a.out==null?0:4.9,7.6-4.3*tail,launch));
+  shift(u,u.yaw,dt*(fleeing?mix(6.8,10.9,launch)-7.6*tail:mix(0,7.6-4.3*tail,launch)));
   wings(u,dt,{effort:1-.84*ramp(progress,.75,1),crouch:.20*(1-ramp(t,-15,54)),
     bank:-bank*.066,pitch:-.44+.58*progress,stream:.76*ramp(progress,0,.37)-.4*tail,
-    wind:.35*arc(progress)});
+    wind:(fleeing?.66:.35)*arc(progress)});
   if(progress===1){level(u,now);a.out=null}
 }
 
@@ -107,7 +117,7 @@ function cruise(u,{now,dt}){
   const a=u.air;
   const r=hypot(u.x,u.z);
   const inward=atan2(-u.x,-u.z);
-  const bank=turn(u,inward+a.hand*(PI*.83-ramp(r,1.4,6.4)*PI*.62),dt,2.28);
+  const bank=turn(u,inward+a.hand*(PI*.83-ramp(r,1.4,6.4)*PI*.62),dt,2.28+3.6*ramp(r,4.64,6.35));
   const rhythm=sin(now*.0024+a.phase);
   shift(u,u.yaw,(3.12+.23*rhythm)*dt);
   u.height+=limit(a.altitude+.16*rhythm-u.height,dt*1.36);
@@ -125,6 +135,7 @@ function challenge(a,b,{now,random}){
   const edge=initiative(a,b)-initiative(b,a);
   for(const [u,v] of [[a,b],[b,a]]){
     phase(u,'meet',now,v);
+    u.air.rival=v.name;
     u.air.lastDuel=now;
     u.air.lead=abs(edge)<.15?0:Math.sign(u===a?edge:-edge);
     u.leadSide=sin(u.yaw)>0?-1:1;
@@ -163,7 +174,6 @@ function meet(a,b,ctx){
   const landed=strike(winner,loser,'clash',reach);
   if(!winner.air.lead&&free(loser)&&free(winner))strike(loser,winner,'clash',reach);
   for(const u of [winner,loser]){
-    if(!u.alive)continue;
     phase(u,'peel',now);
     const f=u.air;
     f.duelAt=now+3350;
@@ -171,24 +181,35 @@ function meet(a,b,ctx){
     f.alt=u.height;
     if(!landed)f.lead=0;
   }
+  split(winner,loser,ctx.units);
 }
 
+// The loser is thrown backwards, the victor takes the high shoulder.
+// Turn the impact into a long powered withdrawal, then flare into glide.
 function peel(u,{now,dt}){
-  const a=u.air,t=now-a.since;
-  const down=a.lead<0,even=!a.lead;
-  const fall=ramp(t,0,285)*(1-ramp(t,285,620));
-  const curve=ramp(t,50,570);
-  const side=a.hand*(down?-1:1);
-  const drift=a.push+side*curve*1.71;
-  const targetYaw=down?drift+side*PI*(1-ramp(t,66,460)):drift;
-  turn(u,targetYaw,dt,13.5);
-  shift(u,drift,dt*((down?10.6:even?7.5:5.45)*(1-curve)+curve*3.32));
-  u.height=max(.4,mix(a.alt,a.altitude,ramp(t,330,620))+fall*(down?-1.39:.49));
+  const a=u.air,t=now-a.since,down=a.lead<0,even=!a.lead;
+  const turnOut=ramp(t,down?95:35,down?405:365);
+  let angle=wrap(a.exit-a.push);
+  if(abs(abs(angle)-PI)<1e-8)angle=a.hand*PI;
+  let drift=a.push+angle*turnOut;
+  const edge=ramp(hypot(u.x,u.z),5.1,6.65);
+  if(edge>0){
+    const radial=atan2(u.x,u.z),delta=wrap(drift-radial);
+    drift+=(Math.sign(delta)||a.hand)*max(0,1.89-abs(delta))*edge;
+  }
+  const spin=wrap(u.yaw-drift);
+  const rate=turn(u,down?drift+spin*(1-ramp(t,70,350)):drift,dt,14.4);
+  const power=ramp(t,95,320)*(1-ramp(t,420,765));
+  const recoil=1-ramp(t,90,295);
+  const speed=mix(3.22+5.37*power,down?11.85:even?7.2:3.85,recoil);
+  shift(u,drift,dt*speed);
+  const fall=ramp(t,0,265)*(1-ramp(t,290,740));
+  u.height=max(.44,mix(a.alt,a.altitude,ramp(t,295,755))+fall*(down?-1.37:.85));
   if(t>180)u.cautious=0;
-  wings(u,dt,{bank:side*fall*(down?.97:.54),pitch:down?-.41*fall:.21,
+  wings(u,dt,{bank:-rate*.063+fall*(down?.26:0)*a.hand,pitch:down?-.41*fall:-.26*fall+.18,
     flail:down?.88*fall:0,breakaway:down?fall:0,claw:1-ramp(t,16,172),
-    wind:.54*fall,effort:.08+.91*ramp(t,190,300)*(1-ramp(t,450,615)),stream:.7*fall});
-  if(t>=620)level(u,now);
+    wind:.29*fall+.59*power,effort:.07+.91*power,stream:.81*power});
+  if(t>=760)level(u,now);
 }
 
 // The slam, pin and scramble share the battle clock. Keep one clear
@@ -286,7 +307,7 @@ function struggle(u,ctx){
 function hunt(u,ctx){
   const {now,dt,foes,choose}=ctx,f=u.air;
   if(now<f.settledAt+190){cruise(u,ctx);return}
-  const ground=foes(u).filter(v=>!sky(v)&&v.state!==A.GRAPPLED&&v.height<.5);
+  const ground=foes(u).filter(v=>!sky(v)&&v.air?.mode!=='rise'&&v.state!==A.GRAPPLED&&v.height<.5);
   // Prefer a crossing run with enough room to build up speed. If the
   // last foe is directly below, bank out first rather than dropping
   // vertically in place. A rim or a chase can shorten that run.
@@ -320,7 +341,7 @@ function hunt(u,ctx){
 function dive(u,ctx){
   const {now,dt}=ctx,f=u.air,t=now-f.since;
   const target=ctx.units.find(v=>v.name===u.target);
-  if(!target?.alive||sky(target)||target.state===A.GRAPPLED){
+  if(!target?.alive||sky(target)||target.air?.mode==='rise'||target.state===A.GRAPPLED){
     release(u,ctx);
     if(u.height>.94)level(u,now);
     else{u.state=A.LANDING;phase(u,'land',now)}
@@ -406,13 +427,14 @@ export function advanceFlight(ctx){
   }
   const birds=units.filter(pure);
   const airborne=[];
+  const skyFinish=units.every(u=>!u.alive||pure(u));
   for(const u of birds){
     if(!u.air)init(u,ctx);
     const a=u.air;
     u.wind=0;
     if(!u.alive){release(u,ctx);continue}
     a.speed=hypot(u.x-(a.x??u.x),u.z-(a.z??u.z))/ctx.dt;
-    a.x=u.x;a.z=u.z;
+    a.x=u.x;a.z=u.z;a.y=u.height;a.yaw=u.yaw;a.bank=u.bank;
     if(a.mode==='down'){struggle(u,ctx);continue}
     if(!free(u)||a.mode==='stunned'||(a.mode==='held'&&!free(a.guard))){
       interrupted(u,ctx);continue;
@@ -423,14 +445,17 @@ export function advanceFlight(ctx){
         level(u,now);u.cautious=0;
       }
     }
-    if(a.mode==='cruise'&&now>=a.settledAt&&u.cd<=.16&&(now>=a.duelAt||ctx.foes(u).every(sky)))airborne.push(u);
+    // With only the birds left, spend half a second regaining balance
+    // after the wide split, then use any clear line to close again.
+    const settled=now>=a.settledAt||(skyFinish&&now-a.since>=520);
+    if(a.mode==='cruise'&&settled&&u.cd<=.16&&(now>=a.duelAt||ctx.foes(u).every(sky)))airborne.push(u);
   }
   while(airborne.length>1){
     // In a two-on-one finish, give the free wing a chance to break in
     // instead of letting the closer pair repeat the same lock forever.
     airborne.sort((a,b)=>(a.air.lastDuel??0)-(b.air.lastDuel??0));
     const a=airborne.shift();
-    const b=ctx.choose(a,airborne.filter(v=>v.side!==a.side));
+    const b=ctx.choose(a,airborne.filter(v=>v.side!==a.side&&openLane(a,v,birds)));
     if(!b)continue;
     airborne.splice(airborne.indexOf(b),1);
     challenge(a,b,ctx);
@@ -453,4 +478,5 @@ export function advanceFlight(ctx){
       case 'run':run(u,ctx);break;
     }
   }
+  return navigate(birds,ctx);
 }

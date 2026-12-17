@@ -1,9 +1,10 @@
-// Nightfall V. The match advances only from the current state, commands
+// Nightfall VI. The match advances only from the current state, commands
 // and the seeded stream. Rendering can consume one tick or an entire replay.
 import {createBattle,MAX_T} from '../../js/sim.js';
 import {STAR} from '../../js/data.js';
 import {champions} from './trials.mjs';
 import {makeCombatant,AirState as A} from './aerial-kernel.mjs';
+import {separateFlight} from './airspace.mjs';
 import {advanceFlight} from './battle-flight.mjs';
 import {advanceHunt} from './battle-hunt.mjs';
 
@@ -20,7 +21,7 @@ const radius=7.15;
 const caught=u=>u.state===A.GRAPPLED;
 const d3=(u,v)=>Math.hypot(dist(u,v),u.height-v.height);
 const variables=('x z height yaw pitch bank crouch arc run speed look stride stalk bound surge pounce leap claw '+
-  'stream fold effort beat flare breakaway scurry flail crumple hold cautious wind flip swipe paw turnHead').split(' ');
+  'stream fold effort beat flare breakaway scurry flail crumple hold cautious wind flip swipe paw turnHead watch watchPitch avoid').split(' ');
 const poseBase=Object.fromEntries(variables.map(k=>[k,0]));
 function snapshot(u){
   const {name,side,role,cid,star,hp,maxhp,mana,maxMana,shield,alive,clip,start,duration,
@@ -270,12 +271,14 @@ export function createMelee({seed=188,order=defaultOrder,equal=false}={}){
       setClip(u,u.mana>=u.maxMana?'attack2':'attack',wind*2.1);
     }
   }
-  function separate(){
+  function separate(flightPairs){
     const live=units.filter(u=>u.alive);
     for(let k=0;k<3;k++){
       for(const [i,u] of live.entries())for(let j=i+1;j<live.length;j++){
         const v=live[j];
-        if(Math.abs(u.height-v.height)>.85||u.grab===v.name||v.grab===u.name)continue;
+        // A somersault clears bodies at its apex. Arc affects physical
+        // separation only, so a vault never grants flight or immunity.
+        if(Math.abs((u.height+u.arc)-(v.height+v.arc))>.85||u.grab===v.name||v.grab===u.name)continue;
         const d=dist(u,v),gap=(u.radius+v.radius)*(u.height>.8?.85:1)-d;
         if(gap<=0)continue;
         const dx=d?(u.x-v.x)/d:1,dz=d?(u.z-v.z)/d:0;
@@ -285,6 +288,9 @@ export function createMelee({seed=188,order=defaultOrder,equal=false}={}){
         const force=gap/(a+b);
         u.x+=dx*force*a;u.z+=dz*force*a;v.x-=dx*force*b;v.z-=dz*force*b;
       }
+      // A ground shuffle at the bottom of a dive can push wings back
+      // together. Enforce their clearance in the same solver pass.
+      for(const [u,v] of flightPairs)separateFlight(u,v,now);
       for(const u of live)edge(u);
     }
   }
@@ -306,7 +312,7 @@ export function createMelee({seed=188,order=defaultOrder,equal=false}={}){
       }
       u.poison=u.poison.filter(p=>p.left>0);
     }
-    advanceFlight(ctx);
+    const flightPairs=advanceFlight(ctx);
     for(let i=orderOfAction.length-1;i>0;i--){
       const j=Math.floor(random()*(i+1));
       [orderOfAction[i],orderOfAction[j]]=[orderOfAction[j],orderOfAction[i]];
@@ -335,7 +341,7 @@ export function createMelee({seed=188,order=defaultOrder,equal=false}={}){
       if(caught(v)||d3(shot,v)>range+.8){emit('miss',u,v);continue}
       damage(u,v,raw,kind,type,{ranged:true});
     }
-    separate();
+    separate(flightPairs);
     for(const u of units){
       if(u.alive){
         if(u.role==='ground'||u.role==='hybrid'){

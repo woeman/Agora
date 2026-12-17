@@ -222,6 +222,88 @@ test('Full fights account for every HP change, respect 3D reach and exercise all
 const travel=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const motionSeeds=[188,7,91];
 
+// Let the simulation initialise flight profiles, then stage one approach.
+// Keep weapons cooling so a deliberate duel cannot mask a near miss.
+function flyby(positions){
+  const game=createMelee(),birds={};
+  for(const u of game.units){
+    if(positions[u.name])birds[u.name]=u;
+    else Object.assign(u,{alive:false,hp:0,deathAt:0,fall:0});
+  }
+  game.step();
+  for(const u of Object.values(birds)){
+    const [x,z,yaw]=positions[u.name],height=u.name==='Roc'?2.5:2.2;
+    Object.assign(u,{x,z,yaw,height,cd:3,state:A.AIRBORNE});
+    Object.assign(u.air,{x,z,y:height,mode:'cruise',altitude:height,settledAt:0});
+  }
+  return {game,birds};
+}
+
+test('Gliders watch and steer away from head-on and crossing traffic before contact',()=>{
+  const east=Math.PI/2,Simurgh=[-2.5,0,east];
+  for(const Roc of [[2.5,0,-east],[0,-2.5,0]]){
+    const {game,birds}=flyby({Simurgh,Roc});
+    const parallel=flyby({Simurgh,Roc:[2.5,0,east]});
+    const reacted=new Set();
+    let diverted=false;
+    for(let t=0;t<800;t+=tick){
+      game.step();
+      parallel.game.step();
+      const a=birds.Simurgh,b=birds.Roc;
+      const gap=Math.hypot(travel(a,b),a.height-b.height);
+      assert.ok(gap>2,'the gliders must pass with room for their wings');
+      // Measure the initial response, not a correction after the pass.
+      if(t<320&&gap>3){
+        for(const u of [a,b]){
+          if(u.avoid>.05&&Math.abs(u.watch)>.1)reacted.add(u.name);
+        }
+        const free=parallel.birds.Simurgh;
+        assert.ok(free.avoid<.05,'parallel traffic at a safe distance should not prompt a dodge');
+        if(Math.hypot(travel(a,free),a.height-free.height)>.05)diverted=true;
+      }
+    }
+    assert.equal(reacted.size,2,'both birds should visibly react while still apart');
+    assert.ok(diverted,'an incoming opponent must change the flight path');
+  }
+});
+
+test('A third glider between two ready opponents blocks their approach to a duel',()=>{
+  for(const z of [0,5]){
+    const {game,birds}=flyby({Simurgh:[-4,0,Math.PI/2],Roc:[4,0,-Math.PI/2],Huma:[0,z,Math.PI/2]});
+    const {Simurgh:a,Roc:b}=birds;
+    a.cd=b.cd=0;
+    game.step();
+    assert.equal(a.target===b.name&&b.target===a.name,z!==0,
+      'only a clear approach should allow the pair to commit');
+  }
+});
+
+test('Live battles leave wing room outside a duel and open a long gap before orbiting',()=>{
+  const exits=[];
+  let checks=0;
+  for(const seed of [188,192,201,218,225,249]){
+    const game=createMelee({seed,equal:true});
+    const birds=game.units.filter(u=>u.role==='pure');
+    while(!game.over){
+      game.step();
+      for(const [i,a] of birds.entries())for(const b of birds.slice(i+1)){
+        if(!a.alive||!b.alive||Math.min(a.height,b.height)<=.58)continue;
+        if(a.air.mode==='meet'&&b.air.mode==='meet'&&a.target===b.name&&b.target===a.name)continue;
+        const separating=a.air.mode==='peel'&&b.air.mode==='peel'&&a.air.since===b.air.since;
+        const age=game.now-a.air.since;
+        if(separating&&age<240)continue;
+        const gap=Math.hypot(travel(a,b),a.height-b.height);
+        assert.ok(gap>=1.6,seed+' at '+game.now+' ms, '+a.name+' and '+b.name+' too close');
+        checks++;
+        if(separating&&age===600)exits.push(gap);
+      }
+    }
+  }
+  exits.sort((a,b)=>a-b);
+  assert.ok(checks>1000&&exits.length>5);
+  assert.ok(exits[Math.floor(exits.length/2)]>6,'a typical break should open six units in 600 ms');
+});
+
 test('All three flyers climb quickly, settle into a glide, then leave wind streaks on interceptible dives',()=>{
   const fastDives=new Set();
   let intercepted=0;
