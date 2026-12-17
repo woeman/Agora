@@ -146,9 +146,9 @@ const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5, rate = 1) {
   if (!effects()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
   const cue=n==='damavand'?'zahhak':n==='nasnas'?'nasnas':null;
-  const url=n==='algol'?'../ranks/nocturne/ghoul-unmask.wav':cue?'../ranks/nocturne/'+cue+'-cast.wav':'../../audio/sfx/' + n + '.mp3';
+  const url=n==='ruby'?'../ranks/nocturne/bahamut-lance.wav':n==='algol'?'../ranks/nocturne/ghoul-unmask.wav':cue?'../ranks/nocturne/'+cue+'-cast.wav':'../../audio/sfx/' + n + '.mp3';
   const a = (SFX[n] = SFX[n] || new Audio(url)).cloneNode(); a.level=vol; a.volume=vol*effects();
-  if(cue)a.playbackRate=Math.max(.5,Math.min(4,rate));
+  if(cue||n==='ruby')a.playbackRate=Math.max(.5,Math.min(4,rate));
   playing.add(a);
   a.onended=a.onerror=()=>playing.delete(a);
   a.play().catch(()=>playing.delete(a));
@@ -671,6 +671,7 @@ export async function play3d(B, o, done) {
         roc=actor?.cid==='roc'?actor:null;
       }
       if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
+      else if(e.ruby && !b.still)sfx('ruby',.38,b.playbackRate);
       else if(e.t==='cast' && ev.some(x=>x.t==='spawn' && b.byUid(x.u)?.nasEcho && b.byUid(x.u).unit.originUid===e.u))sfx('nasnas',.4,b.playbackRate);
       else if (e.t === 'cast' && b.byUid(e.u)?.performance?.damavand) sfx('damavand',.32,b.playbackRate);
       else if (e.t === 'cast') {

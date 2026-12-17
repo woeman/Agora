@@ -363,7 +363,7 @@ export const CREATURES = [
     look: ['#3a4aa0', '#ffb040'], meshy: 'a towering spirit of blue smoke and flame rising from a brass lamp, muscular upper body, glowing eyes'},
   {id: 'bahamut', name: 'Bahamut', cost: 4, realm: 'arabia', kinds: ['guardian', 'beast'], range: 1, vellum: 'arabian',
     myth: 'In Arabian cosmology, the vast fish beneath the world: it carries a bull, which carries a ruby, which carries an angel, who holds up the earth.',
-    ab: {name: 'Holds Up the World', type: 'stomp', p: 240, r: 1, shieldAllies: 200, txt: 'Heaves for {p} on everything beside it and shields nearby allies for 200.'},
+    ab: {name: 'Holds Up the World', type: 'stomp', p: 240, r: 1, shieldAllies: 200, txt: 'Heaves for {p} on adjacent foes and shields nearby allies for 200. Every third basic attack can fire Ruby Lance at a flier, Mušḫuššu or Manticore within 3 tiles.'},
     look: ['#2a4a6a', '#c0d8f0'], meshy: 'a colossal ancient fish swimming in a dark sea, a bull standing on its back, glowing ruby, cosmic scale'},
   {id: 'roc', name: 'Roc', cost: 5, realm: 'arabia', kinds: ['winged', 'beast'], range: 1, vellum: 'arabian',
     myth: 'A bird so huge it hunts elephants and blots out the sun. Sinbad tied himself to its leg to escape a desert island.',

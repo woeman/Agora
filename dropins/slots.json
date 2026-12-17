@@ -1084,6 +1084,50 @@
         "index.html",
         "tools/check-sundering.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/first-blood-2026-12-17",
+      "requestedBy": "Will",
+      "pullRequest": 190,
+      "reason": "Will approved publishing the three ranks of Karkadann, Mušḫuššu and Bahamut, their matching shop and Bestiary portraits, the lower Karkadann stance and the bull’s Ruby Lance against flying and circling enemies. Includes model placement, combat and card regression checks.",
+      "files": [
+        "bestiary/art/portraits/bahamut-1.webp",
+        "bestiary/art/portraits/bahamut-2.webp",
+        "bestiary/art/portraits/bahamut-3.webp",
+        "bestiary/art/portraits/karkadann-1.webp",
+        "bestiary/art/portraits/karkadann-2.webp",
+        "bestiary/art/portraits/karkadann-3.webp",
+        "bestiary/art/portraits/mushussu-1.webp",
+        "bestiary/art/portraits/mushussu-2.webp",
+        "bestiary/art/portraits/mushussu-3.webp",
+        "bestiary/js/board.js",
+        "bestiary/js/data.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/ruby-lance.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/sim.js",
+        "bestiary/models/bahamut.glb",
+        "bestiary/models/karkadann.glb",
+        "bestiary/models/mushussu.glb",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/modes/js/shop-art.js",
+        "bestiary/ranks/nocturne/bahamut-2.glb",
+        "bestiary/ranks/nocturne/bahamut-3.glb",
+        "bestiary/ranks/nocturne/bahamut-lance.wav",
+        "bestiary/ranks/nocturne/karkadann-2.glb",
+        "bestiary/ranks/nocturne/karkadann-3.glb",
+        "bestiary/ranks/nocturne/mushussu-2.glb",
+        "bestiary/ranks/nocturne/mushussu-3.glb",
+        "dropins/slots.json",
+        "tools/test-court.mjs",
+        "tools/test-nocturne-combat.mjs",
+        "tools/test-ruby-lance.mjs"
+      ]
     }
   ]
 }

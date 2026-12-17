@@ -23,6 +23,13 @@ export function finishRank(root, form) {
       mesh.renderOrder=mat.name.endsWith('train')?2:1;
     }
     const kind=mat.name.split(' ').at(-1);
+    if(finish.firstBlood){
+      // Preserve the authored eye colour, light maps and translucent fins.
+      mesh.frustumCulled=false;
+      mat.envMapIntensity=mat.metalness>.4 ? finish.light*.78 : .78;
+      if(mat.transparent)mat.depthWrite=false;
+      return;
+    }
     if(finish.sky){
       // The feather atlas is multiplied by vertex colour. Reusing it as
       // emission would brighten even the dark tips of the primary feathers.
@@ -254,7 +261,7 @@ function butterfly(tri){
 }
 
 export function rankPerformance(root,form,lite=false){
-  if(!form?.finish)return null;
+  if(!form?.finish || form.finish.firstBlood)return null;
   if(form.id==='manticore')return ossuaryPerformance(root,form,lite);
   if(form.id==='kusarikku')return bullDust(root,form,lite);
   const id=form.id,wick=root.getObjectByName(id+'Wick');

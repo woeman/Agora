@@ -18,7 +18,7 @@ export function bindShopArtFallback(container = document) {
     if (!frame) return;
     const {portrait:id,rank} = frame.dataset;
     const form = rankForm(id,rank) || nightForm(id,rank);
-    const old = form && !form.strip && form.image !== img.src ? form.image :
+    const old = form && form.image !== img.src ? form.image :
       cutouts.has(id) && new URL('../../art/'+id+'.webp',import.meta.url).href;
     if (!old || img.classList.contains('card-fallback')) {
       img.outerHTML = '<span class="crest" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2"><path d="M32 3 56 15v18Q54 49 32 61 10 49 8 33V15Z M32 12l5 14 13 5-13 4-5 15-5-15-13-4 13-5Z"/><circle cx="32" cy="31" r="4"/></svg></span>';

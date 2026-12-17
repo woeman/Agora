@@ -19,18 +19,16 @@ const square = {
 const ranked = {
   girtablilu:[[49,39],[48,43],[50,45]],
   humbaba:[[50,42],[50,40],[50,45]],
-  mushussu:[[46,40],[52,44],[52,46]],
   pazuzu:[[55,56],[44,59],[51,59]],
   kraken:[[49,45],[50,46],[50,45]],
   kusarikku:[[52,42],[52,46],[51,46]],
   lamassu:[[50,41],[49,46],[49,51]],
   peri:[[51,41],[56,45],[48,53]],
   manticore:[[49,49],[53,52],[50,56]],
-  karkadann:[[45,63],[51,65],[50,67]],
 };
 const single = {
   jormungandr:[44,50], apep:[50,46], anzu:[49,45], tiamat:[48,57],
-  whitediv:[47,34], bahamut:[50,43], falak:[53,45], garuda:[51,42],
+  whitediv:[47,34], falak:[53,45], garuda:[51,42],
   draugr:[47,40], banshee:[46,35], shahmaran:[51,45], fenrir:[53,48],
   sleipnir:[55,37], sphinx:[49,41],
 };
@@ -55,21 +53,21 @@ const illustrated = {
 };
 
 const preserveHeight = new Set(['bahamut','karkadann','peri','pazuzu','mushussu','tiamat','whitediv']);
-const jpeg = new Set('mokele mummy mushussu naga nandibear ninki nue oni orochi pazuzu pegasus peri pixiu popobawa qilin rakshasa sasabonsam scarab shahmaran sleipnir sobek sphinx tengu tiamat tokoloshe vetala vritra whitediv yali zmey'.split(' '));
+const jpeg = new Set('mokele mummy naga nandibear ninki nue oni orochi pazuzu pegasus peri pixiu popobawa qilin rakshasa sasabonsam scarab shahmaran sleipnir sobek sphinx tengu tiamat tokoloshe vetala vritra whitediv yali zmey'.split(' '));
 
 export function painting({id}, base = '../art/', star = 1) {
   if (![1,2,3].includes(+star)) star = 1;
   const form = rankForm(id,star) || nightForm(id,star);
   const rank = form?.star || 1;
   const positions = square[id] || ranked[id];
-  const focus = positions?.[rank-1] || single[id] || illustrated[id];
+  const focus = form?.finish?.firstBlood ? [form.x,form.y] : positions?.[rank-1] || single[id] || illustrated[id];
   // Future drop-ins without a dedicated card can still use their cutout.
   if (!focus) return `<img src="${form?.image || base+id+'.webp'}" alt="" loading="lazy">`;
   const [x,y,zoom=1] = focus;
   const aspect = square[id] ? 1 : illustrated[id] ? 1.5 : 1.2;
   const filename = id + (positions ? '-'+rank : '') + (id==='girtablilu' ? '-portrait' : '');
   const extension = jpeg.has(id) ? '.jpg' : '.webp';
-  const url = square[id] ? form.image : new URL('../../art/portraits/'+filename+extension,import.meta.url).href;
+  const url = square[id] || form?.finish?.firstBlood ? form.image : new URL('../../art/portraits/'+filename+extension,import.meta.url).href;
   // Leave room for horns, crowns and both of Bahamut’s faces.
   const limit = preserveHeight.has(id) ? 1.2 : square[id] ? 1.23 : illustrated[id] ? 1.65 : 1.35;
   const vars = `--eye-x:${x}%;--eye-y:${y}%;--ratio:${aspect};--zoom:${zoom};--limit:${limit}`;
