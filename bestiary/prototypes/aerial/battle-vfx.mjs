@@ -8,7 +8,7 @@ const clamp=n=>max(0,min(1,n));
 const mix=(a,b,f)=>a+(b-a)*f;
 const noise=n=>Math.abs(sin(n*427.137+7.9)*3916.17)%1;
 const palette={
-  Roc:0xffaa56,Huma:0xf5a0ff,Simurgh:0x59efd3,Peri:0x95d5ff,
+  Roc:0xffaa56,Huma:0xe9ca91,Simurgh:0x59efd3,Peri:0x95d5ff,
   Ifrit:0xff5a17,Algol:0xf59a76,Fafnir:0xff9229,Pazuzu:0xabce64,
   Anzu:0xa0b8ff,Garuda:0xffca54,Mushussu:0xc1e272,Manticore:0xf57955
 };
@@ -21,7 +21,8 @@ const impacts=new Set([...contacts,'power','ember','spell','bolt']);
 
 // Batch the bright strokes, halos and dust separately. Only the active
 // prefix of each preallocated buffer is uploaded, even in a crowded fight.
-function batch(T,scene,limit,map,smoke=false){
+function batch(T,scene,limit,map,mode='light'){
+  const smoke=mode==='dust',floor=mode==='floor';
   const geo=new T.BufferGeometry(),idx=[],uv=[];
   const pos=new T.BufferAttribute(new Float32Array(limit*12),3).setUsage(T.DynamicDrawUsage);
   const rgba=new T.BufferAttribute(new Float32Array(limit*16),4).setUsage(T.DynamicDrawUsage);
@@ -37,8 +38,16 @@ function batch(T,scene,limit,map,smoke=false){
     depthWrite:false,toneMapped:false,forceSinglePass:true,
     blending:smoke?T.NormalBlending:T.AdditiveBlending
   });
+  // A ground flash multiplies the colour already in the framebuffer.
+  // The gold catches light, the deep seams stay dark, and the shadows
+  // drawn afterwards still anchor the birds to the floor.
+  if(floor)Object.assign(mat,{
+    premultipliedAlpha:true,blending:T.CustomBlending,
+    blendSrc:T.DstColorFactor,blendDst:T.OneFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor
+  });
   const mesh=new T.Mesh(geo,mat),color=new T.Color();
-  mesh.frustumCulled=false;mesh.renderOrder=smoke?3:map?4:5;
+  mesh.frustumCulled=false;mesh.renderOrder=floor?-1:smoke?3:map?4:5;
   scene.add(mesh);
   let n=0;
   return {
@@ -61,8 +70,9 @@ function batch(T,scene,limit,map,smoke=false){
   };
 }
 
-export function createBattleVFX(T,scene,map){
-  const lines=batch(T,scene,1100),glow=batch(T,scene,140,map),dust=batch(T,scene,140,map,true);
+export function createBattleVFX(T,scene,map,wingScale=1){
+  const lines=batch(T,scene,1100),glow=batch(T,scene,140,map),dust=batch(T,scene,140,map,'dust');
+  const floor=batch(T,scene,24,map,'floor');
   const v=()=>new T.Vector3();
   const a=v(),b=v(),c=v(),d=v(),up=v(),right=v(),forward=v(),wide=v();
   const start=v(),end=v(),p=v(),prev=v(),loc=v(),tip=v(),base=v();
@@ -99,6 +109,41 @@ export function createBattleVFX(T,scene,map){
       if(tip.y<.025)continue;
       base.set(tip.x-.10*f*sin(angle),tip.y-(.08*dy-.23*t)*f,tip.z-.1*f*cos(angle));
       stroke(base,tip,.003,.018*f,i%4?col:ivory,.96*f);
+    }
+  }
+
+  // World-aligned, with the same soft falloff as the existing light map.
+  function reflect(x,z,t,r,strength){
+    if(t>=.30)return;
+    const fade=1-t/.30;
+    r*=1+.22*(1-fade);
+    const y=.004;
+    a.set(x-r,y,z-r);b.set(x+r,y,z-r);c.set(x+r,y,z+r);d.set(x-r,y,z+r);
+    floor.quad(a,b,c,d,0xffc385,strength*fade*fade);
+  }
+
+  // At the paused impact frame a small fan of sparks has already cleared
+  // the talons. The fine hot tips lose speed, turn amber and fall away.
+  function clash(x,y,z,t,theta,key){
+    reflect(x,z,t,2.36,.90);
+    if(t>=.40)return;
+    const heat=clamp(1-t/.145);
+    flare(x,y,z,.85,0xffb459,.53*heat);
+    flare(x,y,z,.30,0xfff2d4,heat);
+    for(let i=0;i<24;i++){
+      const j=key+i,age=t+.041;
+      const life=.16+.23*noise(j+2),fade=clamp(1-t/life);
+      if(!fade)continue;
+      const angle=theta+2.4*i+.61*noise(j);
+      const speed=4.2+7.7*noise(j+9),vertical=sin(2.1*i+key)*.88+.20;
+      const vx=sin(angle)*speed,vz=cos(angle)*speed,vy=vertical*speed;
+      const trail=age-(.014+.020*noise(j+7))*fade;
+      const h=(1-Math.exp(-6*age))/6,k=(1-Math.exp(-6*trail))/6;
+      tip.set(x+h*vx,y+h*vy-6*age*age,z+h*vz);
+      base.set(x+k*vx,y+k*vy-6*trail*trail,z+k*vz);
+      const w=(.010+.013*noise(j+4))*fade;
+      stroke(base,tip,.002,w,i%3&&fade>.56?ivory:0xff9d49,fade);
+      if(i%3===0)flare(tip.x,tip.y,tip.z,.087,0xffae57,.62*fade);
     }
   }
 
@@ -139,7 +184,7 @@ export function createBattleVFX(T,scene,map){
       if(f>=1||!f)continue;
       const far=min(1,f*2.7),near=max(0,f*1.52-.52);
       for(let i=0;i<=8;i++){
-        const u=i/8,h=mix(near,far,u),r=(h-.5)*(id==='clash'?1.45:.94);
+        const u=i/8,h=mix(near,far,u),r=(h-.5)*.94;
         const offset=.13*cos(h*PI*2),sx=sin(theta),cz=cos(theta);
         p.set(x+cz*r+sx*offset,y+.11*k+(id==='snap'&&k?1:-1)*r*.65,z-sx*r+cz*offset);
         if(i)stroke(prev,p,.024*sin(PI*(u-.125)),.024*sin(PI*u),k?col:ivory,.91*(1-f));
@@ -184,7 +229,7 @@ export function createBattleVFX(T,scene,map){
   // survives the flare without attaching itself to the landed bird.
   const packet=()=>({center:v(),fringe:v(),strength:0});
   const wake=Array.from({length:10},packet),smoothed=[packet(),packet()];
-  function slipstream(ms,sim,units){
+  function slipstream(ms,at,units,duration){
     const first=Math.ceil(ms/tick)-1;
     const life=8*tick;
     for(let i=0;i<units.length;i++){
@@ -194,18 +239,18 @@ export function createBattleVFX(T,scene,map){
         for(let j=0;j<wake.length;j++){
           const time=j?(first-j+1)*tick:ms;
           if(time<0||ms-time>life)break;
-          const u=j?sim.at(time)[i]:units[i];
+          const u=j?at(time)[i]:units[i];
           const f=(ms-time)/life;
-          const power=u.alive&&time<=sim.duration?u.wind:0;
+          const power=u.alive&&time<=duration?u.wind:0;
           const point=wake[j];
           if(!power&&(!last||!last.strength)){last=tail=null;point.strength=0;continue}
           const sx=sin(u.yaw),cz=cos(u.yaw);
           const sweep=.18+.43*u.fold+.12*u.stream;
-          const radius=span[u.name]*(1-.42*u.fold)+.34*f*f;
+          const radius=wingScale*span[u.name]*(1-.42*u.fold)+.34*f*f;
           const lateral=sign*radius*cos(u.bank);
-          const y=u.height+chest[u.name]+.10+sweep*sin(u.pitch)+
+          const y=u.height+wingScale*(chest[u.name]+.10+sweep*sin(u.pitch))+
             sign*radius*sin(u.bank)+.08*sin(5*f+sign)*f;
-          const back=sweep*cos(u.pitch)+.22*f;
+          const back=wingScale*sweep*cos(u.pitch)+.22*f;
           point.center.set(u.x+cz*lateral-sx*back,max(.075,y),u.z-sx*lateral-cz*back);
           const curl=4.7*f+time*.012+sign;
           const edge=sign*(.13+.14*f+.045*cos(curl));
@@ -243,13 +288,13 @@ export function createBattleVFX(T,scene,map){
       }
     }
   }
-  function tracks(ms,sim,units){
+  function tracks(ms,at,units){
     // One history lookup per slice for the entire board. Dust stays at
     // the push-off point even when the attacker has already changed lane.
     for(let j=0;j<6;j++){
       const k=Math.floor(ms/80)-j;
       if(k<0)continue;
-      const h=sim.at(k*80),f=(ms-k*80)/480;
+      const h=at(k*80),f=(ms-k*80)/480;
       for(let i=0;i<units.length;i++){
         const u=h[i];
         if(!u.alive)continue;
@@ -270,18 +315,26 @@ export function createBattleVFX(T,scene,map){
     }
   }
 
-  function update(ms,sim,units,camera){
+  function update(ms,sim,units,camera,displayPoseAt=sim.at){
+    // One displayed pose per historical tick, shared by both wings of
+    // every flyer, the trails and any contact at the same instant.
+    const samples=new Map([[ms,units]]);
+    function at(time){
+      if(!samples.has(time))samples.set(time,displayPoseAt(time));
+      return samples.get(time);
+    }
     up.set(0,1,0).applyQuaternion(camera.quaternion);
     right.set(1,0,0).applyQuaternion(camera.quaternion);
     forward.set(0,0,1).applyQuaternion(camera.quaternion);
-    tracks(ms,sim,units);
-    slipstream(ms,sim,units);
+    tracks(ms,at,units);
+    slipstream(ms,at,units,sim.duration);
     const events=sim.events;
     let hi=events.length,lo=0;
     while(lo<hi){
       const m=(lo+hi)>>1;
       if(events[m].at<=ms)lo=m+1;else hi=m;
     }
+    let lastClash=-1;
     for(let i=lo-1;i>=0;i--){
       const e=events[i],t=(ms-e.at)/1000,id=e.kind;
       if(t>1.3)break;
@@ -291,7 +344,7 @@ export function createBattleVFX(T,scene,map){
       const target=units.find(u=>u.name===e.to);
       if(id==='shot'){
         if(t*1000<e.travel&&target){
-          const from=sim.at(e.at).find(u=>u.name===e.from);
+          const from=at(e.at).find(u=>u.name===e.from);
           if(from)bolt(from,target,t*1000/e.travel,col,key);
         }
         continue;
@@ -342,6 +395,7 @@ export function createBattleVFX(T,scene,map){
       }
       if(id==='stomp'||id==='slam'){
         const stomp=id==='stomp';
+        reflect(e.x,e.z,t,stomp?2.12:1.67,.56);
         shock(e.x,e.z,t,stomp?0xff842b:ivory,stomp?3.30:1.91,stomp,key);
         burst(e.x,.21,e.z,t,col,13,1.05,key);
         continue;
@@ -366,15 +420,29 @@ export function createBattleVFX(T,scene,map){
         continue;
       }
       if(!impacts.has(id))continue;
-      if(id==='clash'&&events[i-1]?.at===e.at&&events[i-1].kind===id&&events[i-1].from===e.to)continue;
-      const frame=sim.at(e.at),from=frame.find(u=>u.name===e.from);
+      const frame=at(e.at),from=frame.find(u=>u.name===e.from);
       if(!from)continue;
+      if(id==='clash'){
+        // Mutual hits count as one contact even with a heal in between.
+        if(lastClash===e.at)continue;
+        lastClash=e.at;
+        const other=frame.find(u=>u.name===e.to);
+        if(other){
+          // Huma's short feet reach less far beyond her breast.
+          const f=from.name==='Huma'?.32:other.name==='Huma'?.68:.5;
+          const dx=other.x-from.x,dz=other.z-from.z;
+          clash(from.x+f*dx,(from.height+other.height)/2+(f===.5?.46:.52)*wingScale,
+            from.z+f*dz,t,Math.atan2(dx,dz),key);
+        }
+        continue;
+      }
       const dx=e.x-from.x,dz=e.z-from.z,dist=hypot(dx,dz),angle=Math.atan2(dx,dz);
       const close=contacts.has(id);
-      const frac=id==='clash'?.5:close?min(.5,(target?.bodyRadius||.46)/max(.1,dist)):0;
-      const elevated=id==='clash'||id==='catch';
+      const frac=close?min(.5,(target?.bodyRadius||.46)/max(.1,dist)):0;
+      const elevated=id==='catch';
       const y=e.y+(elevated?.29:(chest[e.to]||.79));
       loc.set(e.x-dx*frac,y,e.z-dz*frac);
+      reflect(loc.x,loc.z,t,close?1.19:.97,close?.30:.20);
       if(t<.22){
         const f=1-t/.22;
         flare(loc.x,y,loc.z,.46+.27*f,col,.88*f);
@@ -383,8 +451,8 @@ export function createBattleVFX(T,scene,map){
       if(close&&t<.29)swipes(loc.x,y,loc.z,angle,t,id,col);
       burst(loc.x,y,loc.z,t,col,elevated?12:id==='power'?8:5,elevated?.81:.57,key);
     }
-    lines.flush();dust.flush();glow.flush();
+    lines.flush();dust.flush();glow.flush();floor.flush();
   }
-  update.dispose=()=>{lines.dispose();dust.dispose();glow.dispose()};
+  update.dispose=()=>{lines.dispose();dust.dispose();glow.dispose();floor.dispose()};
   return update;
 }

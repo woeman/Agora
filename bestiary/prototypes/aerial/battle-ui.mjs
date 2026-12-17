@@ -1,5 +1,5 @@
 import {defaultOrder,melee} from './battle.mjs';
-import {battleView} from './battle-view.mjs';
+import {battleView,impactHold} from './battle-view.mjs';
 import {champions} from './trials.mjs';
 import {createSound,score} from './sound.mjs';
 
@@ -19,7 +19,7 @@ const portrait=(name,rank)=>{
 const defaults={seed:188,equal:true,order:defaultOrder};
 const speeds=[1,2,.25,.5];
 let view,sim,options,buttons,moments,cues;
-let deploy=0;
+let deploy=0,hold=0;
 let speed=0,clock=0,prev=0,paused=true,dirty=false,loading=false,resume=false,enabled=false,audio,drag;
 function pause(b){
   paused=b;deploy=0;
@@ -31,7 +31,7 @@ function pause(b){
 }
 function jump(ms){
   pause(true);
-  clock=Math.min(sim.duration,Math.max(ms,0));
+  hold=0;clock=Math.min(sim.duration,Math.max(ms,0));
   dirty=true;
 }
 function replay(){jump(0);pause(false)}
@@ -120,7 +120,7 @@ function soundTrack(){
   const result=score({...sim,events:[],mode:'orbit'}).filter(([,k])=>['pad','gallop','feathers'].includes(k));
   const last=new Map();
   const keys={lift:'lift',dive:'stoop',vault:'vault',spring:'spring',catch:'catch',slam:'slam',strike:'strike',ember:'ember',
-    cast:'spell',swoop:'swoop',snap:'snap',rake:'rake',clash:'clash',stomp:'counter',death:'turn',dodge:'miss'};
+    cast:'spell',swoop:'swoop',snap:'snap',rake:'rake',clash:'skyHit',stomp:'counter',death:'turn',dodge:'miss'};
   for(const e of sim.events){
     const key=keys[e.kind];
     if(!key||e.at-(last.get(key)??-1000)<115)continue;
@@ -190,7 +190,7 @@ async function fight(spec,start=true){
     await view.prepare(sim,n=>bar.value=n);
     roster(sim.at(0));reset();
     moments=highlights();buildRail();cues=soundTrack();
-    clock=0;
+    hold=0;clock=0;
     render();
     $('wait').hidden=true;
     main.inert=false;
@@ -210,7 +210,18 @@ function frame(t){
     const before=clock;
     const elapsed=prev?Math.min(125,t-prev):0;
     if(deploy>0)deploy-=elapsed;
-    else clock+=elapsed*speeds[speed];
+    else{
+      // Stop on the resolved contact, even if this frame would skip it.
+      // Hold in real milliseconds so quarter-speed replay stays responsive.
+      // Keeping the clock fixed also prevents duplicate cues and HP changes.
+      const advance=Math.max(0,elapsed-hold)*speeds[speed];
+      hold=Math.max(0,hold-elapsed);
+      const hit=moments.find(e=>e.kind==='clash'&&e.at>before&&e.at<=before+advance);
+      if(hit){
+        clock=hit.at;
+        hold=Math.max(0,impactHold-(before+advance-hit.at)/speeds[speed]);
+      }else clock+=advance;
+    }
     if(enabled)for(const [at,key] of cues)if(at>before&&at<=clock)audio.play(key);
     if(clock>=sim.duration+1100)pause(true);
     if(clock!==before)dirty=true;

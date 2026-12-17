@@ -49,8 +49,28 @@ export function haloMap(){
   return new T.CanvasTexture(c);
 }
 
-export async function actor(name,shadeMap,rank){
+// Huma's breast, quills and train share a single vertex-painted surface.
+// Map the existing brushwork to antique gold and warm ivory in linear
+// light. Keep the ink-dark shaft markings and the bright vane edges.
+function giltPlumage(mesh){
+  const m=mesh.material,paint=mesh.geometry.getAttribute('color');
+  const silk=m.name==='Sunlit silk';
+  m.metalness=silk?.025:.32;
+  m.roughness=silk?.88:.62;
+  m.emissive.setHex(silk?0x181001:0xbb7721);
+  if(!paint)return;
+  for(let i=0;i<paint.count;i++){
+    const r=paint.getX(i),g=paint.getY(i),b=paint.getZ(i);
+    const light=(.24*r+.62*g+.14*b)**1.48;
+    const ivory=silk?fade(b-g,-.41,-.05):0;
+    paint.setXYZ(i,.009+light*mix(.84,.79,ivory),
+      .008+light*mix(.53,.755,ivory),.008+light*mix(.18,.67,ivory));
+  }
+}
+
+export async function actor(name,shadeMap,rank,battle=false){
   const [id,original]=champions[name],star=rank??original;
+  const gilt=battle&&id==='huma';
   const form=rankForm(id,star)??nightForm(id,star);
   const path=modelFile(form?.key??id);
   const gl=globalThis.readArenaGLB?
@@ -80,6 +100,7 @@ export async function actor(name,shadeMap,rank){
       const m=o.material;
       if(m.transparent){m.depthWrite=false;o.renderOrder=/train/.test(m.name)?2:1}
       if(m.metalness>.42)m.metalness*=.65;
+      if(gilt)giltPlumage(o);
       if(id==='mushussu')m.color.multiplyScalar(1.45);
       if(m.map && m.map===m.roughnessMap)m.roughnessMap=null;
     }
@@ -104,7 +125,14 @@ export async function actor(name,shadeMap,rank){
   const plumage=preparePlumage(model,bones,id,wings);
   const beast=id==='manticore'||id==='mushussu';
   const prowl=beast?prepareProwl(model,bones,id):null;
-  const eyes=skyFire(model,id,star,innerWidth<720);
+  // Keep the gaze pass alone. The third-rank wing shader and rain
+  // otherwise reintroduce violet light over the painted surface.
+  const eyes=skyFire(model,id,gilt?Math.min(star,2):star,innerWidth<720);
+  if(gilt&&eyes){
+    const glow=bones.head.getObjectByName('Living irises').material.uniforms;
+    glow.colour.value.set(1,.59,.19);
+    glow.height.value*=.74;
+  }
   const mixer=new T.AnimationMixer(model);
   const actions={};
   for(const clip of clips){
@@ -142,7 +170,7 @@ export async function actor(name,shadeMap,rank){
     // Huma's root is at the end of the long train, below her feet.
     // Put her weight on her talons and sweep the train back as she lands.
     const train=id==='huma'?mix(.655,.50,fade(u.height,0,1.22))*(1-u.crouch):0;
-    root.position.set(u.x,u.height+u.arc-train,u.z);
+    root.position.set(u.x,u.height+u.arc-train*root.scale.y,u.z);
     root.rotation.y=u.yaw;
     body.rotation.set(u.pitch,0,u.bank,'YXZ');
     body.scale.y=1-u.crouch;
@@ -204,7 +232,7 @@ export async function actor(name,shadeMap,rank){
     for(const r of resources){r.dispose();if(r.isTexture)r.image?.close?.()}
     shadow.geometry.dispose();shadow.material.dispose();group.removeFromParent();
   }
-  return {id,name,group,root,bones,pose,dispose};
+  return {id,name,group,root,shadow,bones,pose,dispose};
 }
 
 // Two-link, presentation-only IK. First aim the upper arm towards a

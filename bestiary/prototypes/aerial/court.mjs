@@ -40,7 +40,7 @@ function glow(ctx, x, y, r, colour, falloff = .3) {
   ctx.fillRect(x-r, y-r, r*2, r*2);
 }
 
-function stoneDisk(random, cloud, res) {
+function stoneDisk(random, cloud, res, battle) {
   const c = canvas(res);
   c.translate(res/2, res/2);
   c.scale(res/(2*radius), res/(2*radius));
@@ -105,26 +105,29 @@ function stoneDisk(random, cloud, res) {
   }
   const metal = '#af8653', bevel = '#ecd095', dark = '#171a1d';
   // A small, worn compass under the action, and a broader, brighter scale at the rim.
+  // Lower the compass inlay by about a quarter under battle lighting.
+  // Keep the underlying stone, outer dial and candle reflections intact.
+  const engraving = battle ? '#77572d' : metal;
   c.globalAlpha = .53;
-  for (const r of [.31,.84,.898,1.01,1.04,2.34,2.38,3.23,3.27,3.91]) ring(r, metal,.011);
+  for (const r of [.31,.84,.898,1.01,1.04,2.34,2.38,3.23,3.27,3.91]) ring(r, engraving,.011);
   for (let i=0;i<16;i++) {
     const length = i%4===0 ? 2.22 : i%2===0 ? 1.49 : .82;
     c.beginPath();
     c.moveTo(.19,-.124);
     c.lineTo(length,0);
     c.lineTo(.39,0);
-    c.fillStyle = '#b7a37a';
+    c.fillStyle = battle ? '#79653f' : '#b7a37a';
     c.fill();
-    line(metal,.012,[.19,-.124],[length,0],[.19,.124]);
+    line(engraving,.012,[.19,-.124],[length,0],[.19,.124]);
     c.rotate(TAU/16);
   }
   for(let i=0;i<8;i++) {
     c.rotate(TAU/8);
     c.save();
     c.translate(2.28, 0);
-    ring(.97,metal,.008, -2.46, 2.46);
+    ring(.97,engraving,.008, -2.46, 2.46);
     c.restore();
-    plate(3.25,4,.11,.044,bevel);
+    plate(3.25,4,.11,.044,battle ? '#a68755' : bevel);
     plate(3.25,4,.06,.02,dark);
   }
   c.globalAlpha=1;
@@ -468,7 +471,7 @@ function torches(T,lights,time) {
   return new T.Mesh(geometry,material);
 }
 
-export function createCourt(THREE,scene,scale=1) {
+export function createCourt(THREE,scene,scale=1,battle=false) {
   const T=THREE;
   let seed=13259;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -487,7 +490,7 @@ export function createCourt(THREE,scene,scale=1) {
     t.colorSpace=T.SRGBColorSpace;
     return t;
   }
-  const map=tex(stoneDisk(random,cloud, Math.min(innerWidth,innerHeight)<600?1024:2048));
+  const map=tex(stoneDisk(random,cloud, Math.min(innerWidth,innerHeight)<600?1024:2048,battle));
   map.anisotropy=4;
   const floor=make(new T.CircleGeometry(radius,128),{map});
   floor.rotation.x=-Math.PI/2;
