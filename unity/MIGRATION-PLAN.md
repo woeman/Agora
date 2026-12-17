@@ -6,7 +6,7 @@ The C# fight replays 3,000 of the web game's own seeded fights with identical re
 
 **Update (18 Dec 2026):** the current Agora match (`modes/js/agora/rules.js`) and all nine layers are ported as `Match`.
 CoreTests replays 98 whole web games (52 of them with a scripted player trying every move by hand), with matching shops, gold, pool, fights, damage and places after every round.
-`Match.Save` and `Match.Load` keep a match between decisions. `FightEffects` draws the fight events, but has not been seen running yet. `Game` and `Lobby`, from the older Bestiary loop, stay as well, because both first scenes are kept: `AgoraBestiary.unity` (Runtime/AgoraGame) plays the older loop, and `Agora.unity` (View/AgoraGame, joining this branch next) plays `Match`.
+`Match.Save` and `Match.Load` keep a match between decisions. `FightEffects` draws the fight events on the Sapphire court. `Game` and `Lobby`, from the older Bestiary loop, stay as well, because both first scenes are kept: `AgoraBestiary.unity` (Runtime/BestiaryGame) plays the older loop, and `Agora.unity` (View/AgoraGame, the main one) plays `Match`.
 The shop keeps to the 28 creatures with animated models for now and grows as more are rigged.
 
 The web game at https://woeman.github.io/Agora/ keeps going. Dragons and champions are still being tuned there, so

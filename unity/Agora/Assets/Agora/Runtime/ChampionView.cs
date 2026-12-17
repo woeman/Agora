@@ -36,7 +36,7 @@ namespace Agora
         {
             Tint = Look.Hex(Def.Look.Length > 0 ? Def.Look[0] : "#8899aa");
             var accent = Look.Hex(Def.Look.Length > 1 ? Def.Look[1] : "#e0c060");
-            var prefab = Resources.Load<GameObject>("AgoraModels/" + Def.Id);
+            var prefab = Resources.Load<GameObject>("AgoraBestiaryModels/" + Def.Id);
             float size = (Star == 1 ? 1f : Star == 2 ? 1.18f : 1.36f) * (Def.Dragon ? 1.55f : 1f) * (Def.Philosopher ? .8f : 1f);
             if (prefab != null)
             {

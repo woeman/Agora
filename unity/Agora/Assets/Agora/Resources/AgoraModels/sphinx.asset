@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d40dc033648a4ffbbd4e82ba043fc43, type: 3}
+  m_Name: sphinx
+  m_EditorClassIdentifier: Agora.View::Agora.View.ChampionModel
+  Id: sphinx
+  Model: {fileID: -8098169881513260187, guid: 8909509f19eb04b379cecd0e6af58fcb, type: 3}
+  Clips: []
+  Scale: 0.74340117
+  Offset: {x: -0.0061320066, y: 0.773988, z: 0.00031501055}
+  Height: 1.15

@@ -1,4 +1,3 @@
-# Unity: generated folders, never committed
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
@@ -8,15 +7,18 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
+/Screenshots/
 *.csproj
 *.sln
+*.slnx
 *.suo
 *.user
 *.pidb
 *.booproj
-*.apk
-*.aab
-*.unitypackage
 .vs/
 .idea/
 .DS_Store
+*.apk
+*.aab
+*.unitypackage
+crashlytics-build.properties

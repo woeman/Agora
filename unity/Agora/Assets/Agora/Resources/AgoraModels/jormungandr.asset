@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d40dc033648a4ffbbd4e82ba043fc43, type: 3}
+  m_Name: jormungandr
+  m_EditorClassIdentifier: Agora.View::Agora.View.ChampionModel
+  Id: jormungandr
+  Model: {fileID: -7981514964708312862, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  Clips:
+  - {fileID: 8452352639495353216, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -4832708865683171987, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -7634493501170814863, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: 5588467141641466669, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -2474113961476506421, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -8508792029809989984, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: 3723007598225210139, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -1316666956104161872, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -8851834377406193213, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -5541020594941148701, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: 3623634253518449719, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -2117104612971391772, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  - {fileID: -7633015044865952520, guid: c509071a73cd44f9498b03ccb49b475d, type: 3}
+  Scale: 0.781932
+  Offset: {x: -0.0043275356, y: 0.74070454, z: 0.0002899766}
+  Height: 1.15

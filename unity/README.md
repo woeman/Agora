@@ -14,27 +14,30 @@ unity/
   CoreTests/                   plain .NET checks of Agora.Core (no Unity needed)
   Agora/                       the Unity project (open this folder in Unity Hub)
     Assets/Agora/Core/         Agora.Core: data, shop, gold, levels, items, synergies, fights, rivals, the whole match. No UnityEngine.
-    Assets/Agora/Runtime/      AgoraGame (the playable game: floor, champions, fights, panels), Arena, ChampionView, ChampionRig
-    Assets/Agora/Editor/       first-open set-up (package, prefabs, scene) and the Agora menu
+    Assets/Agora/View/         the main game: AgoraGame (screens, board, fights), the Sapphire and Sundering courts, FightEffects
+    Assets/Agora/ViewEditor/   builds the main game's assets; an automatic match tester
+    Assets/Agora/Scenes/       Agora.unity, the main scene
+    Assets/Agora/Runtime/      AgoraData, and the second scene's code: BestiaryGame, Arena, ChampionView, ChampionRig
+    Assets/Agora/Editor/       the second scene's set-up, and the Agora menu
     Assets/Agora/Models/       champion and court .glb files
-    Assets/Agora/Resources/    AgoraData (JSON), AgoraArt (cards, items); AgoraModels and AgoraArenas prefabs are built on first open
-    Assets/Agora/Runtime/Effects/   FightEffects: draws the fight's events as light, sparks and dust (a look for each power)
+    Assets/Agora/Resources/    AgoraData (JSON), AgoraArt, AgoraModels, AgoraAudio, AgoraUI, and the courts' and effects' shaders
 ```
 
 ## Open it in Unity Hub (Mac)
 
-1. Pull the `unity-port` branch.
-2. In Unity Hub, go to **Projects → Add → Add project from disk** and choose the `unity/Agora` folder.
-3. No editor version is pinned, so Hub asks which one to use. Pick your Unity 6 LTS editor and open the project.
-4. Wait. The project sets itself up, and the Console says what it is doing:
-   - it adds the **glTFast** package (Unity's glTF importer), then Unity imports the 46 `.glb` models, which takes a few minutes the first time;
-   - it builds a prefab for each champion and each court;
-   - it creates `Assets/Agora/Scenes/AgoraBestiary.unity` and puts it first in the build list.
-   If any step did not happen, run **Agora → Set up project** from the menu. It only redoes what is missing.
-5. Open `Assets/Agora/Scenes/AgoraBestiary.unity` and press **Play**. Pick a region and a court, press Play, buy from the shop,
-   tap or drag champions onto your half of the floor, and press Fight.
-6. Commit what Unity generated: `ProjectSettings/`, `Packages/`, every `.meta` file, the prefabs and the scene, so the
-   project opens the same everywhere.
+1. Pull the `unity-port` branch. Keep a few GB of disk free: the first import of the models takes space and some minutes.
+2. In Unity Hub, go to **Projects → Add → Add project from disk** and choose the `unity/Agora` folder. It uses Unity 6000.7.1f1.
+3. Open `Assets/Agora/Scenes/Agora.unity` and press **Play**. This is the main scene, on the current Agora rules (`Match`).
+
+There is a second, simpler scene on the older Bestiary loop (`Game`). To make it, run **Agora → Set up the Bestiary scene**.
+It builds its own prefabs and `Assets/Agora/Scenes/AgoraBestiary.unity`; open that and press Play. It has not been run in Unity yet.
+
+### What has been seen working (18 Dec 2026)
+
+- In the editor at desktop size, on the Sapphire court: set-up, shop, bench, rival fights with effects, and round results.
+- One whole match with all nine layers, played by the automatic tester, not by clicking.
+- Not yet seen running: the Sundering court, dragging with a real pointer, save and continue, the phone layout, any build.
+- Six creatures (banshee, draugr, Fenrir, Shahmaran, Sleipnir, sphinx) have no idle animation, so they are not in the shop.
 
 **Agora → Check game data** logs the data counts and a sample fight without entering Play mode.
 
