@@ -31,6 +31,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
+import {moveOf} from './formation.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -288,6 +289,19 @@ function stepReach(f, dt) {
   b0.scale.set(th, s, th);
   return hit;
 } // smoothstep: every move starts and stops gently
+// Formation fights: ease out to the foe, hold for the blow, ease back. The simulation keeps the champion on its home cell.
+function sortieTo(f, dt) {
+  const S = f.sortie; S.t += dt;
+  const tgt = S.b.g.position, home = f.to;
+  if (!S.dest || S.t <= S.go) { // track the foe while closing; stop a body-length short (ranged: at their range)
+    const d = tgt.clone().sub(home).setY(0), L = d.length(), stop = S.range > 1 ? Math.min(L, S.range * .95) : Math.min(L, .78);
+    S.dest = home.clone().addScaledVector(d.normalize(), Math.max(0, L - stop));
+  }
+  const back = S.t - S.go - S.hold, k = S.t < S.go ? sm(S.t / S.go) : back < 0 ? 1 : 1 - sm(back / S.go);
+  if (back >= S.go) { f.sortie = null; return; }
+  S.lift = S.hop && S.t < S.go ? Math.sin(Math.PI * S.t / S.go) * (.5 + .25 * S.go / .14) : 0; // a half-winged champion bounds over the front row
+  f.to = home.clone().lerp(S.dest, k);
+}
 function aim(f, T, dt, still) {
   const U = f.an, x = f.g.position.x, z = f.g.position.z;
   const v = f.px === undefined ? 0 : Math.hypot(x - f.px, z - f.pz) / Math.max(dt, 1e-3); f.px = x; f.pz = z;
@@ -550,6 +564,7 @@ export class Board {
         f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : turn || 0;
       }
       if (!f.inBattle) f.g.position.copy(f.to);
+      this.homeMark(f, battle?.formation && u.unit ? cellPos(u.unit.hc ?? u.c, u.unit.hr ?? u.r) : null);
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
@@ -581,6 +596,11 @@ export class Board {
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
     // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
     const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
+    // Team ring (Will, Dec 17: sides must read at a glance): a broad, bright band on the floor in the team colour, with a soft halo.
+    const teamCol = u.side === 'A' ? 0x3a8dff : 0xff3d72;
+    const teamRing = new THREE.Mesh(new THREE.RingGeometry(.42, .6, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .95, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
+    const teamHalo = new THREE.Mesh(new THREE.RingGeometry(.6, .8, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .3, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide}));
+    for (const m of [teamRing, teamHalo]) { m.rotation.x = -Math.PI / 2; m.position.y = .046; m.renderOrder = 2; g.add(m); }
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
     if (fullRoster && !RIGGED.has(d.id)) body.add(buildFigure(d) || placeholder(d));
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -590,11 +610,20 @@ export class Board {
     this.ov.appendChild(el);
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
-    f.plinth=[disc,paint,carve,lip,band];
+    f.plinth=[disc,paint,carve,lip,band,teamRing,teamHalo]; f.teamCol=teamCol;
     f.foot=disc.material; f.cap=lip.material;
     if(this.arena?.nocturne)this.tintPlinth(f,true);
     this.rankPodium(f);
     return f;
+  }
+  // Formation fights: a faint ring stays on each champion's own cell while it steps out, so the shape of both lines stays visible.
+  homeMark(f, at) {
+    if (!at) { if (f.homeMk) { this.S.remove(f.homeMk); f.homeMk.geometry.dispose(); f.homeMk.material.dispose(); f.homeMk = null; } return; }
+    if (!f.homeMk) {
+      f.homeMk = new THREE.Mesh(new THREE.RingGeometry(.46, .54, 48), new THREE.MeshBasicMaterial({color: f.teamCol, transparent: true, opacity: .45, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
+      f.homeMk.rotation.x = -Math.PI / 2; f.homeMk.renderOrder = 1; this.S.add(f.homeMk);
+    }
+    f.homeMk.position.copy(at).setY(.044);
   }
   tintPlinth(f,night) {
     f.foot.color.set(night?0x584123:0x7a6a55);
@@ -617,7 +646,7 @@ export class Board {
       child.geometry.dispose();
       if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
     }
-    this.S.remove(f.g); f.el.remove();
+    this.homeMark(f, null); this.S.remove(f.g); f.el.remove();
   }
   trackPromotions(me){
     trackAlgol(this,me,graphics().lite);
@@ -788,6 +817,11 @@ export class Board {
     if(!this.still)for(const e of list)if(e.t==='spawn')splitNasnas(this,this.byUid(e.u),playClip);
     // The simulation owns the landing square. Slide a displaced champion
     // there quickly, without turning it around to walk away from the stomp.
+    // Formation fights: a champion steps out to its foe, strikes and walks back to its own cell.
+    for(const event of list)if(event.t==='sortie'){
+      const a=this.byUid(event.a),b=this.byUid(event.b);
+      if(a&&b&&!this.still)a.sortie={b,go:event.go,hold:event.hold,t:0,range:a.unit?.range||1,hop:event.hop,lift:0};
+    }
     if(!this.still)for(const event of list)if(event.t==='push'){
       const victim=this.byUid(event.u);
       if(victim)victim.pushed=.22;
@@ -856,7 +890,7 @@ export class Board {
           continue;
         }
         const swing = atkClip(a);
-        if(!this.still && this.battle && (winged(a)||e.clash)){
+        if(!this.still && this.battle && (winged(a)||e.clash) && !(this.battle.formation && moveOf(byId[a.cid])!=='flier')){
           playClip(a,swing);
           const next=list[list.indexOf(e)+1];
           const hit=next?.u===e.b && ['crit','dmg','block'].includes(next.t);
@@ -1150,10 +1184,12 @@ export class Board {
     for (const f of this.figs.values()) {
       const dt = elapsed;
       const u = f.unit;
-      if (u && this.battle) { f.to = cellPos(u.c, u.r); }
+      if (u && this.battle) { f.to = cellPos(u.c, u.r); if (f.sortie) sortieTo(f, dt); }
+      if (f.homeMk) f.homeMk.visible = !f.dead;
       // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
       // the others still ease in. Its pace speeds up only if it falls behind, and the stride rate follows the pace so the feet don't skate.
-      if (f.pushed>0 && !f.dead) {
+      if (f.sortie && !f.dead) f.g.position.copy(f.to);
+      else if (f.pushed>0 && !f.dead) {
         const portion=Math.min(1,dt/f.pushed);
         f.g.position.lerp(f.to,portion*(2-portion));
         f.pushed=Math.max(0,f.pushed-dt);
@@ -1173,6 +1209,7 @@ export class Board {
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
       f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
+      if (f.sortie?.lift) f.body.position.y += f.sortie.lift;
       f.body.rotation.x = Math.sin(f.bob * .47) * (fl ? .02 : .005) * idle; f.body.rotation.z = Math.sin(f.bob * .63 + 1.3) * (fl ? .03 : .01) * idle;
       if (f.lunge > 0) { // eases out to the target, then eases home, leaning only slightly into the blow
         f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .3), k = (p < .4 ? sm(p / .4) : 1 - sm((p - .4) / .6)) * (f.lungeK ?? .2);

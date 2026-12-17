@@ -1,0 +1,85 @@
+// =====================================================================
+// AGORA · BESTIARY — formation fights (prototype, Will, Dec 17).
+// Pure rules, no DOM. Read with sim.js, which calls these only when a battle has `formation` set.
+//
+// Every champion holds the cell it was placed on. To strike, it steps out to its foe, hits, and walks back,
+// so both lines keep their shape and you can see why a fight went the way it did.
+// Who a champion goes for depends only on how it moves:
+//   ground  – the closest enemy (as in TFT), and it keeps that foe until it falls.
+//   flier   – ignores the front line and dives the enemy's back row.
+//   hopper  – half-winged: hops over the enemy's front row for its first blow, then fights like ground.
+//   orbiter – circles the ally it guards and only hits whatever comes near it.
+// =====================================================================
+import {byId, isSkyborne} from './data.js';
+
+const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
+
+// One line per champion whose movement isn't obvious from its kinds. Everyone else: winged → flier, otherwise ground.
+export const MOVES = {
+  roc: 'flier', huma: 'flier', simurgh: 'flier', peri: 'flier',
+  anzu: 'hopper', garuda: 'hopper', pazuzu: 'hopper', lamassu: 'hopper', griffin: 'hopper', pegasus: 'hopper',
+  mushussu: 'orbiter', manticore: 'orbiter'
+};
+export const MOVE_NAMES = {ground: 'Ground: hits the closest enemy', flier: 'Flier: dives the back row',
+  hopper: 'Half-winged: hops the front row, then brawls', orbiter: 'Orbiter: guards an ally, hits what comes near'};
+export function moveOf(d) { return MOVES[d.id] || (isSkyborne(d) ? 'flier' : 'ground'); }
+
+// The query string can switch the old free-for-all back on: ?fights=classic
+export function formationWanted() {
+  try { return new URLSearchParams(location.search).get('fights') !== 'classic'; } catch { return false; }
+}
+
+// seconds to cross one cell when stepping out, and the pause at the foe before walking back
+export const STEP = {ground: .17, hopper: .14, flier: .11, orbiter: .12}, STRIKE_HOLD = .45;
+
+const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side && !v.hidden);
+const homeOf = u => ({c: u.hc ?? u.c, r: u.hr ?? u.r});
+// rows counted from the enemy's own edge: 0 is the row nearest their back wall
+const depth = v => v.side === 'A' ? 7 - v.r : v.r;
+function closest(u, list) {
+  const h = homeOf(u);
+  let best = null, s = Infinity;
+  for (const v of list) {
+    const q = cheb(h, v) + .01 * Math.abs(v.c - h.c) + .0001 * v.uid;
+    if (q < s) { s = q; best = v; }
+  }
+  return best;
+}
+
+// The ally an orbiter circles: the nearest one that isn't itself an orbiter, kept until it falls.
+function wardOf(B, u) {
+  if (u.ward?.alive) return u.ward;
+  const mates = B.units.filter(v => v.alive && v.side === u.side && v !== u && moveOf(v.d) !== 'orbiter');
+  return u.ward = closest(u, mates);
+}
+// Whatever "comes near" a ward: an enemy standing next to it or to the orbiter, or one stepping out to hit either.
+function nearThreats(B, u, ward) {
+  return foes(B, u).filter(v => cheb(v, ward) <= 1 || cheb(v, u) <= 1 || (v.out && (v.out.tgt === ward || v.out.tgt === u)));
+}
+
+export function formationTarget(B, u) {
+  const E = foes(B, u); if (!E.length) return null;
+  let move = moveOf(u.d);
+  if (move === 'orbiter') {
+    const ward = wardOf(B, u);
+    if (ward) { const near = nearThreats(B, u, ward); return u.target = near.includes(u.target) ? u.target : closest(ward, near); }
+    move = 'ground'; // nothing left to guard: it fights like anyone else
+  }
+  if (u.target?.alive && !u.target.hidden) return u.target;
+  if (move === 'flier') {
+    const back = Math.min(...E.map(depth));
+    return u.target = closest(u, E.filter(v => depth(v) === back));
+  }
+  if (move === 'hopper' && !u.hopped) {
+    const front = Math.max(...E.map(depth)), behind = E.filter(v => depth(v) < front);
+    if (behind.length) return u.target = closest(u, behind.filter(v => depth(v) === Math.max(...behind.map(depth))));
+  }
+  return u.target = closest(u, E);
+}
+
+// How many cells a champion must walk out before its blow lands: none if the foe is already in range.
+export function reachOf(u, t) {
+  const d = cheb(homeOf(u), t);
+  return Math.max(0, d - Math.max(1, u.range));
+}
+export const stepTime = u => STEP[moveOf(u.d)] || STEP.ground;
