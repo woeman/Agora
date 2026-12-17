@@ -16,6 +16,9 @@ import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boar
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 import {painting} from '../modes/js/portraits.js';
+import {promotionStar} from './rank-forms.js';
+import {bindShopArtFallback} from '../modes/js/shop-art.js';
+bindShopArtFallback();
 import {decorateRegionCards} from './region-motion.js';
 const ITEM_ART = a => '../art/items/' + a + '.jpg';
 // the picture of an item: one icon, or a full item's two components overlapping
@@ -31,8 +34,8 @@ const spd = x => x.toFixed(2).replace(/0$/, '');
 const statStrip = (cid, star = 1, items) => { const s = liveStats(cid, star, items);
   return `<span class="cs"><span><small>HP</small>${s.hp}</span><span><small>ATK</small>${s.atk}</span><span class="wx"><small>SPD</small>${spd(s.as)}</span><span class="wx"><small>ARM</small>${s.arm}</span><span><small>RNG</small>${s.range}</span></span>`; };
 // one card: art on its homeland's colour, cost, name, stats, trait chips
-const cardHtml = (d, cls, attrs) => `<button type="button" data-tier="${d.cost}" class="card ${cardCls(d)} ${cls || ''}" ${attrs || ''} style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d, 'art/')}</span>
+const cardHtml = (d, cls, attrs, star = 1) => `<button type="button" data-tier="${d.cost}" class="card ${cardCls(d)} ${cls || ''}" ${attrs || ''} style="--k1:${KINDS[d.kinds[0]].col};--rc:${REALMS[d.realm].col}">
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${painting(d, 'art/', star)}</span>
       <span class="cn">${esc(d.name)}</span><span class="cost">${d.cost}</span>
       ${statStrip(d.id)}
       <span class="ct">${chips(d)}</span>`;
@@ -584,10 +587,11 @@ function draw() {
   $('#bRoll').disabled = !plan || S.gold < 2; $('#bXP').disabled = !plan || S.gold < 4 || S.lvl >= MAXLVL; $('#bFight').disabled = !plan;
   $('#bLock').classList.toggle('on', S.lock); $('#bLock').setAttribute('aria-pressed', S.lock);
   // shop
+  const owned = all();
   $('#cards').innerHTML = S.shop.map((cid, i) => {
     if (!cid) return `<div class="card gone">Bought</div>`;
-    const d = byId[cid], have = all().filter(u => u.cid === cid).length;
-    return cardHtml(d, S.gold < d.cost ? 'poor' : '', `data-i="${i}"`) + `${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
+    const d = byId[cid], have = owned.filter(u => u.cid === cid).length;
+    return cardHtml(d, S.gold < d.cost ? 'poor' : '', `data-i="${i}"`, promotionStar(owned,cid)) + `${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
   }).join('');
   $('#cards').querySelectorAll('.card[data-i]').forEach(b => { b.onclick = () => buy(+b.dataset.i); b.oncontextmenu = e => { e.preventDefault(); folio(S.shop[+b.dataset.i]); }; });
   // synergies

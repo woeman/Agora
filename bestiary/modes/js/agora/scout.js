@@ -16,7 +16,7 @@ export function armyMap(army,side) {
   for(let r=enemy?0:HALF;r<(enemy?HALF:ROWS);r++)for(let c=0;c<COLS;c++){
     const unit=army.find(u=>u.c===c && u.r===r);
     if(!unit){cells.push('<span></span>');continue}
-    cells.push(`<span class="occupied">${portrait(byId[unit.cid])}<b>${'★'.repeat(unit.star)}</b></span>`);
+    cells.push(`<span class="occupied">${portrait(byId[unit.cid],undefined,unit.star)}<b>${'★'.repeat(unit.star)}</b></span>`);
   }
   const list=army.slice().sort((a,b)=>(enemy?b.r-a.r:a.r-b.r)||a.c-b.c).map(u=>{
     const row=enemy?HALF-u.r:u.r-HALF+1;

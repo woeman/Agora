@@ -1,97 +1,52 @@
-/* Frame the transparent cut-outs around their features, not the centre
-   of the source square. X is the focus, Y the top of the crop, H the
-   scale, all in percent. Portraits in circular tokens stay full length. */
-:is(#shop,#cards,.card,.sbc,.cxc) .art img[src$=".webp"]{
-  position:absolute;inset:0 auto auto 48.5%;
-  height:var(--portrait-h,160%);width:auto;max-width:none;
-  aspect-ratio:1;object-fit:contain;object-position:center;
-  transform:translate(calc(0% - var(--portrait-x,50%)),calc(0% - var(--portrait-y,0%)));
-  pointer-events:none
-}
-@media(max-width:600px){
-  :is(#shop,#cards,.card,.sbc,.cxc) .art img[src$=".webp"]{height:calc(var(--portrait-h,160%) * .89)}
-  :is(#shop,#cards) .card .art{min-height:52px}
-  #cards .card .cn{overflow-wrap:anywhere;text-align:center;white-space:normal;font:600 clamp(10px,2.85vw,13px)/1.15 system-ui;padding-inline:1px}
-}
-img[src$="/airavata.webp"]{--portrait-x:40%;--portrait-y:0%;--portrait-h:180%}
-img[src$="/ammit.webp"]{--portrait-x:29%;--portrait-y:18%;--portrait-h:192%}
-img[src$="/anzu.webp"]{--portrait-x:43%;--portrait-y:17%;--portrait-h:180%}
-img[src$="/apep.webp"]{--portrait-x:25%;--portrait-y:4%;--portrait-h:200%}
-img[src$="/bahamut.webp"]{--portrait-x:44%;--portrait-y:-3%;--portrait-h:145%}
-img[src$="/banshee.webp"]{--portrait-x:45%;--portrait-y:-4%;--portrait-h:213%}
-img[src$="/bennu.webp"]{--portrait-x:46%;--portrait-y:1%;--portrait-h:168%}
-img[src$="/djinn.webp"]{--portrait-x:50%;--portrait-y:-2%;--portrait-h:214%}
-img[src$="/draugr.webp"]{--portrait-x:61%;--portrait-y:-2%;--portrait-h:221%}
-img[src$="/fafnir.webp"]{--portrait-x:37%;--portrait-y:-3%;--portrait-h:175%}
-img[src$="/falak.webp"]{--portrait-x:26%;--portrait-y:3%;--portrait-h:202%}
-img[src$="/fenrir.webp"]{--portrait-x:24%;--portrait-y:11%;--portrait-h:190%}
-img[src$="/garuda.webp"]{--portrait-x:48%;--portrait-y:0%;--portrait-h:166%}
-img[src$="/ghoul.webp"]{--portrait-x:46%;--portrait-y:-2%;--portrait-h:220%}
-img[src$="/girtablilu.webp"]{--portrait-x:46%;--portrait-y:-1%;--portrait-h:194%}
-img[src$="/huma.webp"]{--portrait-x:43%;--portrait-y:2%;--portrait-h:160%}
-img[src$="/humbaba.webp"]{--portrait-x:47%;--portrait-y:0%;--portrait-h:185%}
-img[src$="/ifrit.webp"]{--portrait-x:52%;--portrait-y:-1%;--portrait-h:195%}
-img[src$="/jackal.webp"]{--portrait-x:54%;--portrait-y:-2%;--portrait-h:205%}
-img[src$="/jormungandr.webp"]{--portrait-x:26%;--portrait-y:2%;--portrait-h:204%}
-img[src$="/karkadann.webp"]{--portrait-x:26%;--portrait-y:11%;--portrait-h:127%}
-img[src$="/kinnara.webp"]{--portrait-x:51%;--portrait-y:0%;--portrait-h:185%}
-img[src$="/kraken.webp"]{--portrait-x:50%;--portrait-y:-3%;--portrait-h:137%}
-img[src$="/kusarikku.webp"]{--portrait-x:50%;--portrait-y:-2%;--portrait-h:203%}
-img[src$="/lamassu.webp"]{--portrait-x:32%;--portrait-y:0%;--portrait-h:156%}
-img[src$="/makara.webp"]{--portrait-x:35%;--portrait-y:18%;--portrait-h:153%}
-img[src$="/manticore.webp"]{--portrait-x:31%;--portrait-y:0%;--portrait-h:167%}
-img[src$="/marid.webp"]{--portrait-x:46%;--portrait-y:-1%;--portrait-h:188%}
-img[src$="/mummy.webp"]{--portrait-x:44%;--portrait-y:0%;--portrait-h:200%}
-img[src$="/mushussu.webp"]{--portrait-x:24%;--portrait-y:0%;--portrait-h:180%}
-img[src$="/naga.webp"]{--portrait-x:49%;--portrait-y:0%;--portrait-h:175%}
-img[src$="/nasnas.webp"]{--portrait-x:54%;--portrait-y:-1%;--portrait-h:219%}
-img[src$="/pazuzu.webp"]{--portrait-x:50%;--portrait-y:0%;--portrait-h:178%}
-img[src$="/peri.webp"]{--portrait-x:50%;--portrait-y:-1%;--portrait-h:198%}
-img[src$="/rakshasa.webp"]{--portrait-x:50%;--portrait-y:0%;--portrait-h:171%}
-img[src$="/roc.webp"]{--portrait-x:46%;--portrait-y:0%;--portrait-h:159%}
-img[src$="/scarab.webp"]{--portrait-x:51%;--portrait-y:10%;--portrait-h:130%}
-img[src$="/shahmaran.webp"]{--portrait-x:47%;--portrait-y:-1%;--portrait-h:214%}
-img[src$="/simurgh.webp"]{--portrait-x:46%;--portrait-y:1%;--portrait-h:158%}
-img[src$="/sleipnir.webp"]{--portrait-x:23%;--portrait-y:12%;--portrait-h:184%}
-img[src$="/sobek.webp"]{--portrait-x:27%;--portrait-y:13%;--portrait-h:132%}
-img[src$="/sphinx.webp"]{--portrait-x:32%;--portrait-y:4%;--portrait-h:163%}
-img[src$="/tiamat.webp"]{--portrait-x:41%;--portrait-y:0%;--portrait-h:170%}
-img[src$="/vetala.webp"]{--portrait-x:43%;--portrait-y:-2%;--portrait-h:194%}
-img[src$="/vritra.webp"]{--portrait-x:32%;--portrait-y:12%;--portrait-h:177%}
-img[src$="/whitediv.webp"]{--portrait-x:55%;--portrait-y:0%;--portrait-h:166%}
-img[src$="/yali.webp"]{--portrait-x:44%;--portrait-y:0%;--portrait-h:157%}
-img[src$="/zahhak.webp"]{--portrait-x:51%;--portrait-y:-2%;--portrait-h:197%}
-
-/* Keep the face in view on wide desktop cards and narrow phone cards.
-   Overscan the sheet edges to exclude the neighbouring painting. */
+/* The inner frame caps the amount of vertical crop on wide shop banners.
+   Use the native dimensions of each plate, including square rank paintings. */
 .art:has(.painting),.fart:has(.painting),.pic:has(.painting){position:relative;overflow:hidden}
 .painting{
   display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;
   pointer-events:none;container-type:size;
+  background:
+    linear-gradient(90deg,#05070e99,transparent 32% 68%,#05070e99),
+    repeating-linear-gradient(45deg,#d4b47916 0 1px,transparent 1px 9px),
+    repeating-linear-gradient(-45deg,#d4b47916 0 1px,transparent 1px 9px),
+    radial-gradient(ellipse,#3d3640,#121824 72%);
 }
-.painting>i{
-  display:block;position:absolute;left:50%;top:50%;width:104%;aspect-ratio:1.5;
-  transform:translate(-50%,-50%);background-size:200% 200%;background-repeat:no-repeat
+.painting .mount{
+  display:block;position:absolute;inset:0;margin:auto;overflow:hidden;
+  max-width:calc(var(--limit) * 100cqh);container-type:size;
+  mask-image:linear-gradient(90deg,transparent,#000 6% 94%,transparent);
+}
+/* Override cutout sizing used by the board, stats and unit tokens. The
+   painted surface must keep its aspect ratio even in a very shallow slot. */
+.painting .mount img.card-source, #box .painting .mount img.card-source{
+  display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;object-fit:cover;object-position:var(--eye-x) var(--eye-y);transform:none;filter:none;
 }
 @supports(width:1cqh){
-  .painting>i{
-    width:max(104cqw,156cqh);
+  .painting .mount img.card-source, #box .painting .mount img.card-source{
+    --plate:max(100cqw,calc(100cqh * var(--ratio)));
+    width:calc(var(--plate) * var(--zoom));
+    height:calc(var(--plate) * var(--zoom) / var(--ratio));
+    inset:50% auto auto 50%;
+    /* Centre the eyes horizontally, just above the midline vertically.
+       Stop when either edge reaches the frame, including for off-axis heads. */
     transform:translate(
-      clamp(calc(51cqw - 100%),calc(0% - var(--face-x)),-51cqw),
-      clamp(calc(51cqh - 100%),calc(-8cqh - var(--face-y)),-51cqh)
-    )
+      clamp(calc(50cqw - 100%),calc(0% - var(--eye-x)),-50cqw),
+      clamp(calc(50cqh - 100%),calc(-5cqh - var(--eye-y)),-50cqh)
+    );
   }
 }
-/* Small reserve tokens and meter rows need a tighter crop than a shop offer. */
-:is(.disc,.meter-art) img.rank-face {
-  width:100%;height:100%;object-fit:cover;object-position:var(--x) var(--y);
-  transform:scale(1.65);transform-origin:var(--x) 6%;
-}
+.painting .mount img.card-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:none}
+.painting .mount .crest{position:absolute;inset:20%;color:#cda773}
 .painting::before{
   content:"";position:absolute;inset:0;z-index:1;
-  background:linear-gradient(0deg,#02142770,transparent 23%),radial-gradient(ellipse at 50% 42%,transparent 48%,#02112344)
+  background:linear-gradient(0deg,#06060c99,transparent 20%),radial-gradient(ellipse at 50% 43%,transparent 48%,#0607136b);
+  box-shadow:inset 0 0 0 1px #f3d49b2b,inset 0 -3px 9px #06081555;
 }
 .offer.art:has(.painting){width:min(100%,350px);height:auto;aspect-ratio:1.6;border:1px solid #dbb47888;border-radius:10px 3px}
+@media(max-width:600px){
+  :is(#shop,#cards) .card .art{min-height:52px}
+  #cards .card .cn{overflow-wrap:anywhere;text-align:center;white-space:normal;font:600 clamp(10px,2.85vw,13px)/1.15 system-ui;padding-inline:1px}
+}
 /* A distinct silhouette for each high tier, even with colour turned off. */
 [data-tier="4"]{--metal:#d7a7ff;--alloy:#7646ad;--stone:#f8eaff;--crown:polygon(0 0,34% 16%,50% 66%,66% 16%,100% 0,73% 64%,50% 100%,27% 64%)}
 [data-tier="5"]{--metal:#ffd878;--alloy:#ba6221;--stone:#fff6c5}

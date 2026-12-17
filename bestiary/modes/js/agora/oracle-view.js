@@ -14,6 +14,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const Q = new URLSearchParams(location.search);
 import {portrait} from '../portraits.js';
+import {bindShopArtFallback} from '../shop-art.js';
+bindShopArtFallback();
 const initials = n => n.replace(/^(The|Great) /, '').split(/[\s-]+/).slice(0, 2).map(w => w[0]).join('');
 const costCls = c => 'c' + Math.min(6, c);
 const stars = s => '★'.repeat(s);
@@ -46,8 +48,8 @@ function sizeFloor() {
 }
 let CS = sizeFloor();
 addEventListener('resize', () => { CS = sizeFloor(); if (!busy) drawFloor(); });
-const disc = cid => { const d = byId[cid], [a, b] = d.look || ['#555', '#999']; return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${portrait(d)}</div>`; };
-const tokenHtml = (key, cid, star, side, extra, c, r, bars) => `<div class="u ${side} ${extra}" data-k="${key}" style="transform:translate(${c * CS}px,${r * CS}px)">${disc(cid)}${bars ? '<div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div>' : ''}<div class="st">${stars(star)}</div></div>`;
+const disc = (cid, star) => { const d = byId[cid], [a, b] = d.look || ['#555', '#999']; return `<div class="disc" style="--a:${a};--b:${b};--tc:${a}">${portrait(d,undefined,star)}</div>`; };
+const tokenHtml = (key, cid, star, side, extra, c, r, bars) => `<div class="u ${side} ${extra}" data-k="${key}" style="transform:translate(${c * CS}px,${r * CS}px)">${disc(cid,star)}${bars ? '<div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div>' : ''}<div class="st">${stars(star)}</div></div>`;
 
 // ------------------------------------------------------------------ your build
 let pick = {}, moved = {}, sel = null, busy = false, playSpeed = 1.5;
@@ -118,7 +120,7 @@ function drawShelf() {
     const nextCost = st === 0 ? d.cost : st === 1 ? d.cost * 2 : 0;
     const can = open && !done() && (st === 2 || (st === 0 ? n < P.places && cost + nextCost <= P.purse : cost + nextCost <= P.purse) || st === 1);
     return `<button class="card ${costCls(d.cost)} ${st ? 'on' : ''} ${open ? '' : 'locked'}" data-cid="${cid}" ${open ? '' : 'disabled'} ${can || st ? '' : 'aria-disabled="true"'}>
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d)}</span>
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${portrait(d,undefined,st || 1)}</span>
       ${open ? '' : `<span class="lk">🔒 Opens after ${O.OPEN_AT[i]} solves</span>`}
       <span class="take">${stars(st)}</span><span class="pr">${d.cost}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${esc(tr)}</span></button>`;

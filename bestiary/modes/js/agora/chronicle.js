@@ -2,7 +2,7 @@
 // Each entry owns its health reading and a copy of its own champion totals.
 import {byId} from '../../../js/data.js';
 import {portrait} from '../portraits.js';
-import {nightForm,rankPainting} from '../../../js/nocturne-ranks.js';
+import {nightForm} from '../../../js/nocturne-ranks.js';
 import {rankForm} from '../../../js/rank-forms.js';
 
 const metrics={dealt:'Damage',blocked:'Blocked',aid:'Aid'};
@@ -11,8 +11,7 @@ const number=n=>n.toLocaleString('en-AU');
 const stars=n=>'★'.repeat(n);
 const outcome=r=>r.won?'Victory':r.lost?'Defeat':'Draw';
 function face({cid,star}){
-  const form=nightForm(cid,star);
-  return '<span class="chron-face">'+(form?rankPainting(form):portrait(byId[cid],undefined,star))+'</span>';
+  return '<span class="chron-face">'+portrait(byId[cid],undefined,star)+'</span>';
 }
 export function logBattle(G,r){
   const last=G.history?.at(-1);

@@ -5,7 +5,6 @@ import {itemName} from '../../../js/items.js';
 import {icon, recommendations, reason, bonuses} from './equipment.js';
 import {castMap} from './cast-map.js';
 import {painting} from '../portraits.js';
-import {nocturneOffer} from './nocturne.js';
 import {nightForm} from '../../../js/nocturne-ranks.js';
 import {rankForm} from '../../../js/rank-forms.js';
 
@@ -47,7 +46,7 @@ export function highlights(u) {
 export function championFace(u) {
   // Use the entire painted bust, independent of the 3D rig. Multi-star
   // illustrations follow the same rank as the miniature on the floor.
-  const face=rankForm(u.cid,u.star) && u.star>1 ? painting(u.d,undefined,u.star) : nocturneOffer(u.d,u.star);
+  const face=painting(u.d,undefined,u.star);
   return '<span class="effigy" role="img" aria-label="'+escape(u.d.name)+' portrait">'+face+'</span>';
 }
 
