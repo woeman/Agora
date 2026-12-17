@@ -1,6 +1,83 @@
-# Agora Nightfall III
+# Agora Nightfall IV
 
-Isolated combat study for draft PR #188, 17 December 2026.
+Isolated combat prototype for draft PR #188, 17 December 2026.
+
+## Six against six
+
+Run `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root.
+Open [the autonomous battle](http://127.0.0.1:8000/bestiary/prototypes/aerial/battle.html) in a WebGL 2 browser. The downloaded standalone HTML edition also works offline.
+
+The opening battle uses seed 188. Both teams deploy all six champions at once.
+
+| Formation | Front row, left to right | Back row, left to right |
+| --- | --- | --- |
+| Sapphire | Pazuzu, Fafnir, Mušḫuššu | Ifrit, Simurgh, Anzu |
+| Garnet | Manticore, Algol, Garuda | Roc, Peri, Huma |
+
+All ranks match the earlier trials except Fafnir, who starts at two stars. **Formation** lets you restore his three-star model and stats, swap any two champions, shuffle the full roster, or enter a seed. **Fight** applies the new lineup. Closing the editor cancels changes. **Restore** returns the editor to the opening matchup.
+
+| Control | Action |
+| --- | --- |
+| New battle | Keep the lineup and ranks. Roll a fresh seed. |
+| Portrait | Follow a champion. A fallen champion replays their final exchange. |
+| Full board or double-click the court | Return to the overview. |
+| Drag, scroll | Rotate and tilt the camera, or zoom. |
+| Space, R | Play or pause, or restart the same match. |
+| S | Cycle through normal, double, quarter and half speed. |
+| C, L | Toggle overhead view or cycle health bars, names and clean view. |
+| Timeline | Scrub the replay. Blue and red diamonds mark casualties, gold marks slams and sky clashes. |
+| [ and ] | Pause at the previous or next major event. |
+| Report | See remaining HP, damage dealt, healing, casts and kills **so far**. Select a key moment to replay the approach. |
+
+Sound starts muted. The first match starts paused when the browser requests reduced motion.
+
+### What determines a fight
+
+The battle takes its champions, opening stats, rank multipliers, starting team bonuses, ability definitions, seeded random stream and 45-second limit from Agora. Each call to `createMelee().step()` advances the independent spatial simulation by 40 ms. `melee()` records a complete run in memory for immediate seeking. The renderer interpolates poses between ticks. Targets, damage, deaths and the result come from the simulation. No winner, encounter time or route is supplied by the replay.
+
+- Ground fighters choose opponents by distance, wounds, current focus and nearby allies. A queued attack can miss if its target leaves reach or takes off. Ranged shots take time to arrive.
+- Pure flyers look for an opponent in the sky or a low attack pass. Height, heading, speed, health and chance affect who gains the advantage. A hybrid needs to reach a diving bird to grab it. The victim is vulnerable after impact and selects an escape lane among the living fighters.
+- Peri glides at ground level. The two hunters stalk and commit to a moving target. Mušḫuššu pulls out after a bite. Manticore looks for room to run through.
+- Abilities use custom spatial rules for these twelve champions. Knockouts trigger target changes. An unresolved fight at 45 seconds is a draw.
+
+This is an equipment-free combat experiment. It omits the shop, economy and lobby. The live tile stepper and its complete set of ongoing trait interactions are outside the prototype. Limb and feather overlap is still possible when a crowd forms. The production simulator, champion registries, art and rigs are unchanged.
+
+### Balance check
+
+For the formation above, running seeds 188 through 287 inclusive gives the following results. The comparison changes only Fafnir’s rank. These are small samples of one matchup.
+
+| Fafnir | Sapphire wins | Garnet wins | Draws | Mean duration |
+| --- | ---: | ---: | ---: | ---: |
+| ★★ | 26 | 50 | 24 | 37.0 s |
+| ★★★ | 89 | 0 | 11 | 33.1 s |
+
+To reproduce from the repository root with Node 24, run the following.
+
+```sh
+node --test bestiary/prototypes/aerial/*.test.mjs
+node --input-type=module <<'JS'
+import {createMelee} from './bestiary/prototypes/aerial/battle.mjs'
+for (const equal of [true,false]) {
+  const wins={A:0,B:0,draw:0}
+  let time=0
+  for (let seed=188;seed<=287;seed++) {
+    const game=createMelee({seed,equal})
+    while (!game.over) game.step()
+    wins[game.winner]++
+    time+=game.now
+  }
+  console.log(equal ? 'Fafnir II' : 'Fafnir III', wins, time/100000)
+}
+JS
+```
+
+The tests compare a replay to each step of the same live simulation. They also check changed outcomes after moving a target, interruption of grabs, HP accounting, range, escapes, varied lineups, timeouts and the three earlier trials.
+
+---
+
+# Nightfall III · animation trials
+
+These earlier scenes remain available for close inspection of a single interaction.
 
 ## Try it
 
@@ -82,4 +159,4 @@ These encounters follow repeatable, authored trajectories. They use Agora’s `c
 
 Run `node --test bestiary/prototypes/aerial/aerial-kernel.test.mjs` with Node 24. The 19 tests cover all 27 trios on catches and misses, 15 ground pairings, 18 sky scenarios, approach and recovery, stalking and pouncing, contact and damage timing, immunity, turning, movement interpolation, replay and sound. Run the browser trial as well to inspect the actual animation.
 
-Timing and damage remain provisional. A full battle still needs landing-space selection, collision handling for additional champions, opponent selection and revalidation of queued attacks. No live menus, champion configuration, offline cache or gameplay code depend on this experiment.
+Timing and damage remain provisional. Nightfall IV adds the separate multi-champion rules described above. No live menus, champion configuration, offline cache or gameplay code depend on this experiment.

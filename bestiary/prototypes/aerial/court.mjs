@@ -468,12 +468,13 @@ function torches(T,lights,time) {
   return new T.Mesh(geometry,material);
 }
 
-export function createCourt(THREE,scene) {
+export function createCourt(THREE,scene,scale=1) {
   const T=THREE;
   let seed=13259;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const cloud=noiseMap(random);
   const group=new T.Group(), prev=scene.background;
+  group.scale.setScalar(scale);
   scene.background=new T.Color(0x080f1c);
   scene.add(group);
   function make(geometry,options) {

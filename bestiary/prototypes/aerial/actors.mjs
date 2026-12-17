@@ -49,8 +49,8 @@ export function haloMap(){
   return new T.CanvasTexture(c);
 }
 
-export async function actor(name,shadeMap){
-  const [id,star]=champions[name];
+export async function actor(name,shadeMap,rank){
+  const [id,original]=champions[name],star=rank??original;
   const form=rankForm(id,star)??nightForm(id,star);
   const path=modelFile(form?.key??id);
   const gl=globalThis.readArenaGLB?
@@ -129,7 +129,7 @@ export async function actor(name,shadeMap){
     idle.time=t%idle.getClip().duration;
     // Drive the gait by distance so a backstep reverses foot placement
     // and the stride speeds up during the dash.
-    const run=beast?u.run:0;
+    const run=(beast||mode==="battle"&&(u.role==="ground"||u.role==="hybrid"))&&actions.walk?u.run:0;
     if(run){
       actions.walk.time=((u.stride%1+1)%1)*actions.walk.getClip().duration;
       actions.walk.weight=(1-k)*run;
