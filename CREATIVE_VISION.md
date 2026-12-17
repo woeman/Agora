@@ -164,6 +164,10 @@ Confirm third pure-winged champion; identify the existing flight/attack animatio
 
 **Extra acceptance criterion:** Peri orbits at ground level without inheriting flight immunity, aerial height or invisible-tile targeting bugs. Verify ranged-versus-melee targeting using Algol and Ifrit; verify heavy contact and knockdown using Minotaur.
 
+## The Sundering — 17 December 2026
+
+**Exploration.** Let each lobby elimination extinguish one lantern. After the first knockout drops the court into the Drowned Shrine, let the darkness creep in from the edges. A vast shadow passes beneath the stone. Kelp bends against the current. Keep the tiles readable and the Saint asleep. Only the final grasp reveals what was there all along.
+
 ## Collaboration protocol
 
 - **Approved direction** = the creator explicitly likes or has locked the principle.
