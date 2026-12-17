@@ -7,6 +7,12 @@ import {byId,isSkyborne} from './data.js';
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{const k=clamp(x);return k*k*(3-2*k)};
 const phase=(a,b,t)=>ease((t-a)/(b-a));
+// Integrate a short push and a longer coast. Speed peaks one fifth of
+// the way through the stroke, with no position jump at either end.
+function pushOff(start,end,beat){
+  const t=clamp((beat-start)/(end-start));
+  return t<.2 ? t*t/.2 : 1-(1-t)*(1-t)/.8;
+}
 const tau=2*Math.PI;
 const hues={roc:0xff8b25,huma:0xb465ff,simurgh:0x3affe2,anzu:0xffb934,peri:0xffd5ab,pazuzu:0xb4e383,garuda:0xff8a42};
 const origin=new T.Vector3(), aim=new T.Vector3();
@@ -51,14 +57,17 @@ function ensure(f){
   // toward an enemy on the first beat. Smaller, faster wings clear it first.
   const beat=(flights[f.cid]||flights.griffin)[4];
   const rise=.405-.095*clamp((beat-4.6)/5.3);
-  const air=f.air={age:0,seed,entry,side,stroke:[],approach:0,
+  const air=f.air={age:0,seed,entry,side,stroke:[],joints:[],approach:0,
     liftX,liftZ,rise,watch:roc?1.64:.69+1.94*rise+.07*Math.sin(seed),
     yaw:f.g.rotation.y,bank:0,point:new T.Vector3(),last:null,pitch:0,drop:0,
     homeOrder:f.body.rotation.order,route:{},pathTime:0};
   f.body.rotation.order='YXZ';
   f.body.traverse(node=>{
-    if(node.isBone && node.name==='neck' && (roc||f.cid==='huma'||f.cid==='simurgh'))
-      air.neck={node,base:node.quaternion.clone()};
+    if(node.isBone && (roc||f.cid==='huma'||f.cid==='simurgh')){
+      if(node.name==='neck')air.neck={node,base:node.quaternion.clone()};
+      if(/^(chest|thigh_[LR]|talon_[LR]|tail0)$/.test(node.name))
+        air.joints.push({node,base:node.quaternion.clone()});
+    }
     const k=/^wing_([LR])_0?([1-4])$/.exec(node.name);
     if(k)air.stroke.push({node,s:k[1]==='L'?1:-1,i:Number(k[2]),base:node.quaternion.clone()});
     else if(/^wing_fold(_R)?$/.test(node.name))air.stroke.push({node,s:node.name.endsWith('_R')?-1:1,i:1,base:node.quaternion.clone()});
@@ -74,6 +83,10 @@ export function restoreWings(f){
     for(const part of f.air.stroke)part.node.quaternion.copy(part.base);
     const neck=f.air.neck;
     if(neck)neck.node.quaternion.copy(neck.base);
+    if(f.air.braced){
+      for(const part of f.air.joints)part.node.quaternion.copy(part.base);
+      f.air.braced=false;
+    }
     f.air.posed=false;
   }
 }
@@ -196,16 +209,18 @@ function circuit(f,a,beat){
   a.course=Math.atan2(tangent.x-route.x,tangent.z-route.z);
   const p=a.point.set(route.x,route.y,route.z);
   if(a.age<1.25){
-    const climb=phase(.04,1,beat),out=phase(.16,1.25,a.age);
+    const climb=pushOff(.14,.81,beat),out=phase(.16,1.25,a.age);
     p.x=a.liftX+(p.x-a.liftX)*out;
     if(f.cid==='roc'){
-      const back=.38*phase(.05,1.42,beat)+.62*phase(.10,1.12,a.age);
+      const back=.54*pushOff(.15,1.04,beat)+.46*phase(.13,1.12,a.age);
       p.z=a.liftZ+(p.z-a.liftZ)*back;
     }else{
-      const kick=.87*clamp(3.75-a.side*a.liftZ)*phase(.08,.81,beat);
+      const kick=1.12*clamp(3.75-a.side*a.liftZ)*pushOff(.14,.89,beat);
       p.z+=(a.liftZ+a.side*kick-p.z)*(1-out);
     }
-    p.y=.1+(p.y-.1)*climb+.13*climb*(1-phase(1,1.92,beat));
+    // Carry momentum above hover height, then catch the fall on the upstroke.
+    const crest=.22*(1-phase(.81,1.32,beat))-.052*(1-phase(1.32,1.80,beat));
+    p.y=.1+(p.y-.1+crest)*climb;
   }
   return p;
 }
@@ -297,14 +312,17 @@ export function fly(board,f,dt){
   if(board.battle.over)a.finish=(a.finish||0)+dt;
   const home=phase(.28,1.48,a.finish||0);
   const anchor=Math.max(a.drop,a.pin,home);
-  const glide=phase(0,.76,first)*(1-anchor);
+  const glide=phase(.14,.52,first)*(1-anchor);
   const turn=phase(a.watch,a.watch+.72,a.pathTime);
   const watch=(1-turn)*(1-focus)*glide;
   const launch=1-phase(.88,1.82,first);
+  const thrust=phase(.14,.43,first)*(1-phase(.45,.96,first));
+  const brake=phase(.55,.94,first)*(1-phase(.98,1.53,first));
+  const recoil=(-.26*thrust+.17*brake)*(1-anchor)*(1-focus);
   const [,,,,beat]=flights[f.cid]||flights.griffin;
   const wing=a.age*beat+a.seed;
   const effort=Math.min(1,.45+.29*Math.sin(a.age*1.86+a.seed)+.72*(1-turn)+.49*Number(t>hit));
-  p.y+=glide*effort*.069*Math.sin(wing)*(1-dive);
+  p.y+=glide*effort*.069*Math.sin(wing)*(1-dive)*phase(.70,1.4,first);
 
   // The parent can walk and turn while the model is a board-width away.
   // Invert its current yaw so turning the tile cannot whip the flier around.
@@ -330,7 +348,22 @@ export function fly(board,f,dt){
   a.pitch+=(pitch-a.pitch)*(1-Math.exp(-dt*12));
   f.body.rotation.z+=a.bank;
   f.body.rotation.y+=wrap(a.yaw-yaw)*glide;
-  f.body.rotation.x+=a.pitch;
+  f.body.rotation.x+=a.pitch+recoil;
+  // Load the chest without lowering the feet through the plinth. The
+  // talons and tail trail the initial thrust and fold on the recovery.
+  if(first<1.82 && a.joints.length){
+    const gather=phase(0,.14,first)*(1-phase(.14,.33,first));
+    const fold=phase(.29,.73,first)*(1-phase(.92,1.82,first));
+    const weight=(1-anchor)*(1-focus);
+    for(const {node,base} of a.joints){
+      base.copy(node.quaternion);
+      const bend=node.name==='chest' ? .26*gather-.11*thrust :
+        node.name==='tail0' ? -.23*thrust+.14*brake :
+        node.name.startsWith('thigh') ? .30*thrust-.49*fold : .38*fold;
+      node.rotateX(weight*bend);
+    }
+    a.braced=true;
+  }
   if(a.neck){
     const {node,base}=a.neck;
     base.copy(node.quaternion);
@@ -339,13 +372,15 @@ export function fly(board,f,dt){
       // line of attack. Let attack clips take over without a pose snap.
       const scan=.23*Math.sin(a.seed)*phase(.20,.58,a.age)*(1-phase(.64,1.23,a.age));
       node.rotateY(watch*(scan+Math.max(-.42,Math.min(.42,wrap(inward-a.yaw)))));
-      node.rotateX(watch*(.16+.16*phase(.43,1.08,a.age)));
+      node.rotateX(watch*(.16+.16*phase(.43,1.08,a.age)-.85*recoil));
     }
   }
 
   // Raise the leading edge before the body lifts, then drive the wing
   // tips down in sequence. Blend back to the individual's cruising rhythm.
-  const power=(f.acts?.cast?.isRunning()?.25:1)*phase(0,.22,first)*(1-anchor);
+  const power=(f.acts?.cast?.isRunning()?.25:1)*phase(0,.15,first)*(1-anchor);
+  // The longest primaries on crowned Roc would cross above his spine.
+  const crest=f.cid==='roc' && f.star===3 ? .37 : .60;
   for(const part of a.stroke){
     const {node,base,i,s}=part;
     base.copy(node.quaternion);
@@ -353,9 +388,10 @@ export function fly(board,f,dt){
     const lag=(i-1)*.46,q=wing-lag;
     let flap=effort*(.43*Math.sin(q)+.066*Math.sin(2*q)),sweep=.064*Math.cos(q);
     if(launch){
-      const stroke=Math.PI*(.26+1.29*first)-lag;
-      flap+=(.52*Math.sin(stroke)-flap)*launch;
-      sweep+=(.10*Math.cos(stroke)-sweep)*launch;
+      const stroke=first-.066*(i-1);
+      const down=phase(.13,.56,stroke),up=phase(.56,1.43,stroke);
+      flap+=(crest-(crest+.57)*down+1.02*up-flap)*launch;
+      sweep+=(.17-.34*down+.26*up-sweep)*launch;
     }
     node.rotateZ(s*power*(open+flap+.2*dive)/i);
     node.rotateY(s*power*(sweep+.32*dive)/i);

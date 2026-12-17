@@ -415,22 +415,30 @@ for(const night of [false,true]){
   await sync(duel);
   const tracks=[...board.figs.values()].map(f=>({f,previous:f.to.clone(),box:new T.Box3()}));
   const p=new T.Vector3(),forward=new T.Vector3();
-  board.playbackRate=2;
-  for(let i=1;i<=268;i++){
+  // Sample at 25 ms so we see the load, the impulse and the catch as
+  // separate poses. The ordinary circuit still has the same speed limit.
+  board.playbackRate=1;
+  for(let i=1;i<=536;i++){
+    const time=i/40;
     board.frame();
     for(const {f,previous,box} of tracks){
       const side=f.side==='A'?1:-1;
       f.body.getWorldPosition(p);
-      if(i<=32)assert(side*(p.z-previous.z)>-.001,'Roc reversed his retreat');
-      if(i>=23 && i<=32){
+      if(time===.05)assert(Math.abs(p.y-.1)<.01 && Math.abs(p.z-f.to.z)<.01,'Roc must brace on his tile');
+      if(time===.2){
+        assert(p.y>1.5 && (p.z-f.to.z)*side>(4.5-Math.abs(f.to.z))*.25,'Roc should lurch up and back');
+        assert(-side*f.body.getWorldDirection(forward).z>.6,'Roc should keep sight of his opponent');
+      }
+      if(time<=1.6)assert(side*(p.z-previous.z)>-.001,'Roc reversed his retreat');
+      if(time>=1.15 && time<=1.6){
         assert(side*p.z>4.5 && Math.abs(p.x-f.to.x)<1);
         assert(-side*f.body.getWorldDirection(forward).z>.67,'Roc must face the fight');
       }
-      if(i>=33){
+      if(time>=1.65){
         assert(Math.abs(p.x)>3.5 || Math.abs(p.z)>4.25,'Roc cut across a corner');
         box.expandByPoint(p);
       }
-      if(i>1)assert(p.distanceTo(previous)<.65,'Roc jumped on the way to his circuit');
+      if(i>1)assert(p.distanceTo(previous)<(time<=.25?.59:.325),'Roc jumped on the way to his circuit');
       previous.copy(p);
     }
   }

@@ -160,7 +160,9 @@ async function initialiseBoard() {
       // Ease out with takeoff. Nocturne also follows the landing back to
       // planning, while Classic keeps its existing victory close-up.
       if (b.battle && b.flightView != null && !b.still && (!b.battle.over || b.arena?.nocturne)) {
-        const advance=b.wideRoc ? dt*Math.min(4,b.playbackRate || 1)/.55 : dt/.85;
+        // Clear the rear rank before the first downstroke peaks. Roc's
+        // wider frame already allows for his folded wings at the start.
+        const advance=dt*Math.min(4,b.playbackRate || 1)/(b.wideRoc?.55:.26);
         const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+advance);
         const changed=t!==b.flightView;
         b.flightView=t;
