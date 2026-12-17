@@ -28,7 +28,7 @@ const ranked = {
 };
 const single = {
   jormungandr:[44,50], apep:[50,46], anzu:[49,45], tiamat:[48,57],
-  whitediv:[47,34], falak:[53,45], garuda:[51,42],
+  whitediv:[47,34], falak:[53,45],
   draugr:[47,40], banshee:[46,35], shahmaran:[51,45], fenrir:[53,48],
   sleipnir:[55,37], sphinx:[49,41],
 };
@@ -52,7 +52,7 @@ const illustrated = {
   zmey:[49,22], aido:[58,11], vritra:[57,27],
 };
 
-const preserveHeight = new Set(['bahamut','karkadann','peri','pazuzu','mushussu','tiamat','whitediv']);
+const preserveHeight = new Set(['garuda','bahamut','karkadann','peri','pazuzu','mushussu','tiamat','whitediv']);
 const jpeg = new Set('mokele mummy naga nandibear ninki nue oni orochi pazuzu pegasus peri pixiu popobawa qilin rakshasa sasabonsam scarab shahmaran sleipnir sobek sphinx tengu tiamat tokoloshe vetala vritra whitediv yali zmey'.split(' '));
 
 export function painting({id}, base = '../art/', star = 1) {
@@ -64,7 +64,7 @@ export function painting({id}, base = '../art/', star = 1) {
   // Future drop-ins without a dedicated card can still use their cutout.
   if (!focus) return `<img src="${form?.image || base+id+'.webp'}" alt="" loading="lazy">`;
   const [x,y,zoom=1] = focus;
-  const aspect = square[id] ? 1 : illustrated[id] ? 1.5 : 1.2;
+  const aspect = form?.finish?.portraitRatio ?? (square[id] ? 1 : illustrated[id] ? 1.5 : 1.2);
   const filename = id + (positions ? '-'+rank : '') + (id==='girtablilu' ? '-portrait' : '');
   const extension = jpeg.has(id) ? '.jpg' : '.webp';
   const url = square[id] || form?.finish?.firstBlood ? form.image : new URL('../../art/portraits/'+filename+extension,import.meta.url).href;

@@ -166,7 +166,9 @@ function tidyWingRoots(scene) {
 // or the bull's ruby mustn't move the centre of the figure on its tile.
 export function placeFirstBlood(root,form,k) {
   const i=form.star-1;
-  if(form.id==='karkadann')root.position.set(.19,.694,-.115);
+  // Garuda's root is at the soles, independent of the wings and crown.
+  if(form.id==='garuda')root.position.set(0,0,0);
+  else if(form.id==='karkadann')root.position.set(.19,.694,-.115);
   else if(form.id==='mushussu')root.position.set(0,.563,-[.387,.086,.095][i]);
   else root.position.set(0,[1.21,1.43,1.34][i],0); // fin clearance through the dive
   root.position.multiplyScalar(k);
