@@ -18,6 +18,7 @@ unity/
     Assets/Agora/Editor/       first-open set-up (package, prefabs, scene) and the Agora menu
     Assets/Agora/Models/       champion and court .glb files
     Assets/Agora/Resources/    AgoraData (JSON), AgoraArt (cards, items); AgoraModels and AgoraArenas prefabs are built on first open
+    Assets/Agora/Runtime/Effects/   FightEffects: draws the fight's events as light, sparks and dust (a look for each power)
 ```
 
 ## Open it in Unity Hub (Mac)
