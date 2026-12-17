@@ -111,4 +111,5 @@ while (m.Pending.Count > 0) m.Answer(0);                         // carousel, bl
 var fight = m.StartFight();                                      // null on the carousel round, which it plays out, or while a choice is pending
 while (!fight.B.Over) fight.B.Step(.05);                         // fixed steps, as the web game; draw fight.B.Units and fight.B.Events
 var result = m.FinishFight();                                    // damage, loot, income, and the next round; m.Over once you are out
+var text = m.Save();                                             // null during a fight; Match.Load(g, d, text) picks it up again
 ```

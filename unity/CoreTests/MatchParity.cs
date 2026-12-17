@@ -9,7 +9,7 @@ using Agora.Core;
 static class MatchParity
 {
     static int moves;
-    public static (int same, int total, int moves) Run(GameData g, MatchData d, string file)
+    public static (int same, int total, int moves) Run(GameData g, MatchData d, string file, bool reload = false)
     {
         int same = 0, total = 0;
         foreach (var game in J.A(Json.Parse(File.ReadAllText(file)), "games"))
@@ -27,7 +27,8 @@ static class MatchParity
                 if (n > 0)
                 {
                     var ops = J.Ss(want, "ops"); if (ops.Length == 0) m.AutoTurn();
-                    string wrong = ops.FirstOrDefault(op => !Do(m, op));
+                    string wrong = null; foreach (var op in ops) { if (reload) m = Reload(g, d, m); if (!Do(m, op)) { wrong = op; break; } }
+                    if (reload) m = Reload(g, d, m);
                     if (wrong != null) { ok = false; Console.WriteLine($"{name}: move differs in round {m.Now.Label}: {wrong}\n   {Line(m.You)}\n   prices {string.Join(" ", m.You.Shop.Select(x => x == null ? "-" : m.PriceOf(x).ToString()))}, law {(m.Law == null ? "none" : m.Law.Id + m.Law.Who)}"); break; }
                     moves += ops.Length; var F = m.StartFight();
                     if (F != null) { var r = m.FinishFight(); fight = $"{r.Kind};{r.Opponent};{(r.Won ? "won" : r.Lost ? "lost" : "draw")};{r.Damage};{string.Join(",", r.Loot)};{string.Join(",", r.Hatched)};{F.B.T.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)}"; }
@@ -41,6 +42,14 @@ static class MatchParity
         }
         return (same, total, moves);
     }
+
+    // save, load, and save again: the second save must be the first, and play goes on from the loaded match
+    static Match Reload(GameData g, MatchData d, Match m)
+    {
+        var text = m.Save(); if (text == null) return m; var n = Match.Load(g, d, text);
+        if (n.Save() != text) throw new Exception("a loaded match saves differently"); saves++; return n;
+    }
+    public static int saves;
 
     // one move by the scripted player, such as "place 12 3 5 +"; the last mark says whether the web game allowed it
     static bool Do(Match m, string op)

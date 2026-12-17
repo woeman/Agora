@@ -117,6 +117,16 @@ static class Program
         Console.WriteLine($"matches: {won}/{played} web games replay identically, round by round ({moves} moves by hand)");
         Check(played > 0 && won == played, "every reference match follows the web game");
 
+        // the same games again, saved and loaded before every move
+        var (kept, again, _) = MatchParity.Run(g, matches, Path.Combine(root, "unity/CoreTests/parity-matches.json"), true);
+        Console.WriteLine($"saves: {kept}/{again} games unchanged by {MatchParity.saves} saves and loads");
+        Check(kept == again, "saving and loading never changes a match");
+        foreach (var bad in new[] { "", "{}", "[]", "[1,2]", "[9]", "[1,5,\"mideast\"]" })
+        {
+            bool refused = false; try { Match.Load(g, matches, bad); } catch (FormatException) { refused = true; }
+            Check(refused, "a damaged save is refused: " + bad);
+        }
+
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
         return failures == 0 ? 0 : 1;
     }
