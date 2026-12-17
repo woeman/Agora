@@ -119,7 +119,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,21);
+assert.equal(variants.length,22);
+assert(variants.includes('garuda'));
 const jinn=['marid','djinn','ifrit'];
 for(const cid of jinn)assert(variants.includes(cid));
 const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
@@ -158,6 +159,15 @@ for(const cid of ids){
     assert.equal(f.modelKey,form?.key||cid);
     assert(f.acts?.idle,cid+' '+f.star);
     if(plumage[cid])checkBird(f);
+    if(cid==='garuda'){
+      const fire=f.body.getObjectByName('Fire on the primaries');
+      assert.equal(fire?.geometry.attributes.position.count ?? 0,[0,24,136][f.star-1]);
+      if(fire){
+        const joints=fire.material.uniforms.joints.value;
+        assert(joints.includes(f.body.getObjectByName('wing_L_4').matrixWorld));
+        assert(joints.includes(f.body.getObjectByName('wing_R_4').matrixWorld));
+      }
+    }
     const bounds=new T.Box3().setFromObject(f.body);
     assert(!bounds.isEmpty()&&Number.isFinite(bounds.max.y),cid+' bounds');
     if(cid==='kraken'){
@@ -192,8 +202,8 @@ for(const cid of ids){
   board.sync([]);
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
-// All three updated champions share their ranks with Classic and the Gallery.
-for(const cid of ['mushussu','karkadann','bahamut','humbaba']){
+// The updated champions share their ranks with Classic and the Gallery.
+for(const cid of ['mushussu','karkadann','bahamut','garuda','humbaba']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){

@@ -69,7 +69,7 @@ export function showcase(cv,progress) {
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){
     if(profile?.finish.firstBlood){
-      yaw=profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
+      yaw=profile.id==='garuda'?-.34:profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
       tilt=.145;zoom=1;dirty=true;return;
     }
     if(profile?.finish.jinn){yaw=.08;tilt=.13;zoom=1;dirty=true;return}
@@ -177,7 +177,13 @@ export function showcase(cv,progress) {
       // Fixed camera centres keep the moving extremities in frame without
       // following the tail or bobbing with individual footsteps.
       const i=profile.star-1;
-      if(profile.id==='karkadann'){
+      if(profile.id==='garuda'){
+        // Leave space for the crown and extended primaries during the lunge.
+        const lift=cast || clip.name==='catch' || clip.name==='miss';
+        const spread=lift || attack || clip.name==='display' || clip.name==='taunt';
+        y=[.54,.59,.66][i]+(lift ? .12 : 0);
+        range=spread ? [3.85,4.42,4.18][i] : [2.94,3.42,3.54][i];
+      }else if(profile.id==='karkadann'){
         y=[.365,.438,.516][i];range=[3.18,3.33,4.04][i]+(attack||cast ? .42 : 0);
       }else if(profile.id==='mushussu'){
         y=[.34,.55,.751][i];range=[3.5,3.24,3.93][i]+(attack||cast||clip.name==='walk' ? .61 : 0);
