@@ -61,6 +61,12 @@ namespace Agora.Core
         public string[] Realms, Champions, Dragons;
     }
 
+    public sealed class RivalDef
+    {
+        public string Name, Title, Home, Kind, Style;
+        public Dictionary<string, string[]> Lines = new Dictionary<string, string[]>();
+    }
+
     public sealed class Preset { public string Id, Name, Sub, Page; public string[] Layers; }
 
     public sealed class Rules
@@ -92,12 +98,15 @@ namespace Agora.Core
         public List<string> ComponentIds = new List<string>();
         public List<Region> Regions = new List<Region>();
         public List<Preset> Presets = new List<Preset>();
+        public List<RivalDef> Rivals = new List<RivalDef>();
+        public Dictionary<string, string[]> Announcer = new Dictionary<string, string[]>();
+        public string[] Tips = new string[0];
 
         public Champion this[string id] => ById[id];
 
         /// <summary>
-        /// Load from the six exported files. <paramref name="read"/> returns a file's text by name
-        /// ("champions.json", "synergies.json", "items.json", "dragons.json", "modes.json", "rules.json").
+        /// Load from the seven exported files. <paramref name="read"/> returns a file's text by name
+        /// ("champions.json", "synergies.json", "items.json", "dragons.json", "modes.json", "rivals.json", "rules.json").
         /// </summary>
         public static GameData Load(Func<string, string> read)
         {
@@ -130,6 +139,15 @@ namespace Agora.Core
                     Realms = J.Ss(o, "realms"), Champions = J.Ss(o, "champions"), Dragons = J.Ss(o, "dragons") });
             foreach (var o in J.A(modes, "presets"))
                 g.Presets.Add(new Preset { Id = J.S(o, "id"), Name = J.S(o, "name"), Sub = J.S(o, "sub"), Page = J.S(o, "page"), Layers = J.Ss(o, "layers") });
+            var rv = Json.Parse(read("rivals.json"));
+            foreach (var o in J.A(rv, "rivals"))
+            {
+                var r = new RivalDef { Name = J.S(o, "name"), Title = J.S(o, "title"), Home = J.S(o, "home"), Kind = J.S(o, "kind"), Style = J.S(o, "style") };
+                foreach (var l in J.A(o, "lines")) r.Lines[J.S(l, "when")] = J.Ss(l, "list");
+                g.Rivals.Add(r);
+            }
+            foreach (var l in J.A(rv, "announcer")) g.Announcer[J.S(l, "when")] = J.Ss(l, "list");
+            g.Tips = J.Ss(rv, "tips");
             return g;
         }
 

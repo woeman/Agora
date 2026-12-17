@@ -80,6 +80,38 @@ static class Program
         Console.WriteLine($"parity: {same}/{total} web fights replay identically");
         Check(total > 0 && same == total, "every reference fight matches the web game");
 
+        // ---------------------------------------------------------------- whole games against the lobby
+        int games = 0, wins = 0, rounds = 0;
+        foreach (var region in new[] { "mideast", "europe", "africa", "asia" })
+            for (uint seed = 1; seed <= 6; seed++)
+            {
+                var game = new Game(g, region, seed * 7919);
+                int guard = 0;
+                while (game.Phase != Phase.GameOver && guard++ < 400)
+                {
+                    if (game.Phase == Phase.Carousel) { game.PickCarousel(0); continue; }
+                    var me = game.Me;
+                    // a simple keeper: level when rich, buy what it can, field the dearest
+                    while (me.Gold >= 54 && me.BuyXp() == Refusal.None) { }
+                    for (int i = 0; i < me.Shop.Length; i++) if (me.Shop[i] != null && me.Gold - g[me.Shop[i]].Cost >= Math.Min(50, me.Gold - 1) - 8) me.Buy(i);
+                    foreach (var u in me.Bench.Where(u => u != null).OrderByDescending(u => g[u.Cid].Cost * u.Star).ToList())
+                    {
+                        bool done = false;
+                        for (int r = g.Rules.Half; r < g.Rules.Rows && !done; r++) for (int c = 0; c < g.Rules.Cols && !done; c++)
+                            if (!me.Board.Any(b => b.C == c && b.R == r)) { var why = me.Place(u, c, r); done = true; if (why != Refusal.None) break; }
+                    }
+                    if (me.ItemTray.Count > 0 && me.Board.Count > 0) me.GiveItem(0, me.Board[0].U);
+                    if (!game.StartFight()) { Check(false, "could not start a fight"); break; }
+                    game.Fight.Run();
+                    game.EndFight(); rounds++;
+                    Check(game.Pool.Left.Values.All(n => n >= 0), "pool never goes negative");
+                    Check(me.PlacesUsed <= me.Level, "floor within level");
+                }
+                Check(game.Phase == Phase.GameOver, $"game ends ({region} {seed})");
+                games++; if (game.Place == 1) wins++;
+            }
+        Console.WriteLine($"lobby: {games} whole games played to the end, {rounds} rounds, bot won {wins}");
+
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
         return failures == 0 ? 0 : 1;
     }

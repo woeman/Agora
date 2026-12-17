@@ -32,6 +32,7 @@ const S = await load('bestiary/js/sim.js');
 const {RIGGED} = await load('bestiary/js/roster.js');
 const LY = await load('bestiary/modes/js/agora/layers.js');
 const AR = await load('bestiary/modes/js/agora/rules.js');
+const LN = await load('bestiary/js/lines.js');
 
 const src = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const num = (text, re, what) => { const m = text.match(re); if (!m) throw new Error('could not read ' + what); return +m[1]; };
@@ -111,6 +112,13 @@ files['modes.json'] = {
     {id: 'sapphire', name: 'Sapphire (Night / Nocturne)', use: 'every Bestiary fight', web: 'bestiary/js/arena-sapphire.js'},
     {id: 'sundering', name: 'The Sundering', use: 'Agora-modes fights (custom court)', web: 'bestiary/js/sundering/'},
   ],
+};
+files['rivals.json'] = {
+  about: 'The rival keepers (names, styles and lines by Grok) and the announcer. Each rival favours one realm and one kind.',
+  rivals: LN.RIVALS.map(r => ({name: r.name, title: r.title || '', home: r.home || '', kind: r.kind || '', style: r.style || '',
+    lines: Object.entries(r.lines || {}).map(([when, list]) => ({when, list}))})),
+  announcer: Object.entries(LN.ANNOUNCER || {}).map(([when, list]) => ({when, list})),
+  tips: LN.TIPS || [],
 };
 files['rules.json'] = {
   about: 'Numbers the rules use. Shop, gold and level come from main.js, lobby.js and pool.js; stats and the fight from data.js, sim.js and formation.js.',
