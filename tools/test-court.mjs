@@ -16,39 +16,15 @@ import {framing} from '../bestiary/js/framing.js';
 import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
-import {readFileSync} from 'node:fs';
-import {nightForm} from '../bestiary/js/nocturne-ranks.js';
-import {shopPainting} from '../bestiary/modes/js/shop-art.js';
-
-// All surfaces should agree on the same portrait, including after a purchase
-// previews a promotion. Check the actual image rather than only its URL.
-{
-  const owners = new Map();
-  for (const d of CREATURES) {
-    const sources = new Set();
-    for (const star of [1,2,3]) {
-      const form = rankForm(d.id,star) || nightForm(d.id,star);
-      const html = painting(d,'art/',star);
-      assert.equal(html,portrait(d,undefined,star),d.id);
-      assert.equal(html,shopPainting(d,undefined,star),d.id);
-      assert.equal(html,nocturneOffer(d,star),d.id);
-      assert.ok(html.includes('data-rank="' + (form?.star || 1) + '"'),d.id);
-      assert.ok(html.includes('data-portrait="' + d.id + '"'),d.id);
-      const src = html.match(/src="([^"]+)"/)?.[1];
-      assert.ok(src,d.id);
-      if (!owners.has(src)) {
-        const file = readFileSync(new URL(src));
-        assert.ok(file.length > 12,src);
-        if (src.endsWith('.webp')) assert.equal(file.toString('ascii',8,12),'WEBP',src);
-        else assert.equal(file.readUInt16BE(0),0xffd8,src);
-        owners.set(src,d.id);
-      }
-      assert.equal(owners.get(src),d.id,src);
-      sources.add(src);
-    }
-    assert.equal(sources.size,rankForm(d.id) || nightForm(d.id) ? 3 : 1,d.id);
+// A promoting offer follows the same form as its new board portrait.
+for (const id of ['girtablilu','marid','pazuzu','kraken']) {
+  for (const star of [1,2,3]) {
+    const card = nocturneOffer(byId[id],star);
+    assert.equal(card,painting(byId[id],undefined,star));
+    assert.equal(card,portrait(byId[id],undefined,star));
+    assert.ok(card.includes('data-rank="' + rankForm(id,star).star + '"'));
+    assert.ok(card.includes('/'+id+'-'+star),id);
   }
-  console.log('PASS',owners.size,'portraits across',CREATURES.length,'champions');
 }
 
 const battle = {t:2,units:[

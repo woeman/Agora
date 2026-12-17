@@ -470,7 +470,7 @@ assert.equal(location.searchParams.get('arena'), 'regional'); assert.equal(locat
 assert.equal(localStorage.getItem('agora-arena-environment'), 'regional');
 
 const {setTableau, nocturneOffer, standingFace} = await import('../bestiary/modes/js/agora/nocturne.js');
-const {byId} = await import('../bestiary/js/data.js');
+const {byId,CREATURES} = await import('../bestiary/js/data.js');
 const demo = R.newGame({region:'mideast',layers:[],seed:17});
 setTableau(demo);
 const me = R.you(demo);
@@ -481,6 +481,47 @@ assert.equal(me.gold,30);
 assert(R.buy(demo,0)); assert.equal(me.gold,29);
 assert(R.startFight(demo).B.units.length >= 5);
 console.log('PASS Nocturne portraits, practice placement, purchase and combat');
+
+// All surfaces should agree on the same portrait, including after a purchase
+// previews a promotion. Check the actual image rather than only its URL.
+{
+  const {rankForm} = await import('../bestiary/js/rank-forms.js');
+  const {nightForm} = await import('../bestiary/js/nocturne-ranks.js');
+  const {painting,portrait} = await import('../bestiary/modes/js/portraits.js');
+  const {shopPainting} = await import('../bestiary/modes/js/shop-art.js');
+  const owners = new Map();
+  for (const d of CREATURES) {
+    const sources = new Set();
+    for (const star of [1,2,3]) {
+      const form = rankForm(d.id,star) || nightForm(d.id,star);
+      const html = painting(d,'art/',star);
+      assert.equal(html,portrait(d,undefined,star),d.id);
+      assert.equal(html,shopPainting(d,undefined,star),d.id);
+      assert.equal(html,nocturneOffer(d,star),d.id);
+      assert.ok(html.includes('data-rank="' + (form?.star || 1) + '"'),d.id);
+      assert.ok(html.includes('data-portrait="' + d.id + '"'),d.id);
+      const focus = html.match(/--eye-x:([\d.]+)%;--eye-y:([\d.]+)%/);
+      assert.ok(focus && focus.slice(1).every(n=>+n>0 && +n<100),d.id);
+      const src = html.match(/src="([^"]+)"/)?.[1];
+      assert.ok(src,d.id);
+      if (!owners.has(src)) {
+        const file = readFileSync(new URL(src));
+        assert.ok(file.length > 12,src);
+        if (src.endsWith('.webp')) {
+          assert.equal(file.toString('ascii',8,12),'WEBP',src);
+        } else {
+          assert.ok(src.endsWith('.jpg'),src);
+          assert.equal(file.readUInt16BE(0),0xffd8,src);
+        }
+        owners.set(src,d.id);
+      }
+      assert.equal(owners.get(src),d.id,src);
+      sources.add(src);
+    }
+    assert.equal(sources.size,rankForm(d.id) || nightForm(d.id) ? 3 : 1,d.id);
+  }
+  console.log('PASS',owners.size,'portraits across',CREATURES.length,'champions');
+}
 
 const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame: true, layers: ['scholarly']});
 R.answer(game, game.pending[0].options[0]);

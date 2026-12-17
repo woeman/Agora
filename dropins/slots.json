@@ -1036,7 +1036,8 @@
         "bestiary/modes/js/portraits.js",
         "bestiary/modes/js/shop-art.js",
         "dropins/slots.json",
-        "tools/test-court.mjs"
+        "tools/test-court.mjs",
+        "tools/test-sapphire-arena.mjs"
       ]
     }
   ]
