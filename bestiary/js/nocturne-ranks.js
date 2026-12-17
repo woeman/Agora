@@ -107,10 +107,3 @@ for(const [id,finish] of Object.entries(finishes)){
   }));
 }
 export function nightForm(id,star=1){return forms.get(id)?.[star-1]}
-export function rankPainting(form){
-  const {strip,image,star,x,y}=form;
-  // The three Ishtar forms share an illustration with unequal spacing.
-  const size=strip?[440,380,305][star-1]+'% auto':'cover';
-  const crop='background-size:'+size+';background-position:'+x+'% '+y+'%';
-  return '<span class="nocturne-face rank-paint" aria-hidden="true"><i style="background-image:url('+image+');'+crop+'"></i></span>';
-}

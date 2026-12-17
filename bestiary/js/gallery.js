@@ -7,6 +7,8 @@ import {ability,attributes} from './attributes.js';
 import {reducedMotion} from './display.js';
 import {rankForm} from './rank-forms.js';
 import {painting} from '../modes/js/portraits.js';
+import {bindShopArtFallback} from '../modes/js/shop-art.js';
+bindShopArtFallback();
 
 import {entries} from './mesopotamia.js';
 
@@ -74,6 +76,11 @@ for(const i of [1,2,3]){
   b.setAttribute('aria-label',i+' star');b.onclick=()=>{
     if(star===i || !active)return;
     star=i;
+    // Keep the whole filtered shelf in sync without moving focus or scroll.
+    for(const tile of $('gList').querySelectorAll('[data-id]')){
+      const id=tile.dataset.id;
+      if(rankForm(id,i))tile.querySelector('.art').innerHTML=painting({id},'art/',i);
+    }
     if(rankForm(active.id,i))show(active,true);
     else stats();
   };$('stars').append(b);
@@ -178,9 +185,7 @@ async function show(d,switchRank=false){
   play(false);viewer?.clear();
   $('clips').disabled=$('reset').disabled=true;
   $('take').replaceChildren();$('stamp').textContent='';$('scrub').value=0;
-  $('poster').innerHTML=painting(d,'art/',star);
-  const tile=$('gList').querySelector('[aria-pressed=true] .art');
-  if(tile && form)tile.innerHTML=$('poster').innerHTML;
+  $('poster').innerHTML=painting(d,'art/',rankForm(d.id,star)?.star);
   $('poster').hidden=false;
   $('gGl').style.visibility='hidden';
   $('status').textContent='Loading '+d.name+'…';
@@ -220,7 +225,7 @@ function filter(){
   group=creatures.filter(d=>(!realm||d.realm===realm)&&(!cost||d.cost===+cost)&&
     [d.name,...traitsOf(d).map(k=>TRAITS[k]?.name||'')].some(s=>s.toLowerCase().includes(query)));
   $('gList').innerHTML=group.map(d=>`<button class="gi" type="button" data-id="${d.id}" data-tier="${d.cost}" style="--tone:${tones[Math.min(d.cost,5)]}">
-    <span class="art">${painting(d,'art/',star)}</span><span class="gn">${d.name}</span><span class="cost">${d.cost}</span></button>`).join('');
+    <span class="art">${painting(d,'art/',rankForm(d.id,star)?.star)}</span><span class="gn">${d.name}</span><span class="cost">${d.cost}</span></button>`).join('');
   $('gPrev').disabled=$('gNext').disabled=group.length<2;
   if(!group.length){
     $('gList').innerHTML='<p>No creatures match. <button type="button">Clear filters</button></p>';

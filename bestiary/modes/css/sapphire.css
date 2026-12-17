@@ -154,45 +154,6 @@ body.court:has(#game:not([hidden])) #strip .chipx,#game .logbox {border-color:#8
 #game #shop .pair .tr {color:#f4ddab}
 #game #shop .art {border-bottom-color:#95b4c44a}
 
-/* The new paintings remain independent from price, rank and live labels.
-   Reset the legacy square-WebP crop only for these deliberate portraits. */
-.shop-painting {
-  position:absolute;
-  inset:0;
-  display:block;
-  overflow:hidden;
-  pointer-events:none;
-}
-#shop .art img.shop-painting-image {
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  max-width:none;
-  aspect-ratio:auto;
-  object-fit:cover;
-  object-position:var(--shop-face-x,50%) var(--shop-face-y,25%);
-  transform:scale(var(--shop-zoom,1));
-  transform-origin:var(--shop-face-x,50%) var(--shop-face-y,25%);
-}
-.offer.art:has(.shop-painting) {
-  width:min(100%,450px);
-  height:auto;
-  aspect-ratio:3/2;
-  border:1px solid #8ca7bb66;
-  border-radius:3px;
-}
-.offer.art img.shop-painting-image {
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  max-width:none;
-  aspect-ratio:auto;
-  object-fit:contain;
-  transform:none;
-}
-
 /* One stable contextual row: advice or selection, never both. Selection
    changes do not steal height from the board or obscure the reserve rail. */
 #game .exchange {

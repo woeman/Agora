@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import * as R from '../bestiary/modes/js/agora/rules.js';
 import {LAYERS} from '../bestiary/modes/js/agora/layers.js';
 import {byId} from '../bestiary/js/data.js';
-import {painting, PAINTINGS, portrait} from '../bestiary/modes/js/portraits.js';
+import {painting, portrait} from '../bestiary/modes/js/portraits.js';
 
 assert.equal(byId.girtablilu.name, 'Girtablilu');
 assert.match(portrait(byId.ifrit), /nocturne\/ifrit-1\.webp/);
-assert.match(portrait(byId.medusa), /keeper/);
+assert.match(portrait(byId.medusa), /art\/portraits\/medusa\.webp/);
 import {fightRows} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';
 import {rankForm} from '../bestiary/js/rank-forms.js';
@@ -16,33 +16,41 @@ import {framing} from '../bestiary/js/framing.js';
 import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
-for (const [i,id] of PAINTINGS.entries()) {
-  assert.equal(RIGGED.has(id), true, id);
-  if (id === 'girtablilu') {
-    // Girtablilu has three rank paintings. Only the one-star offer
-    // switches to the moonlit panel in the Nocturne shop.
-    assert.match(painting(byId[id]), /girtablilu-1-painting.webp/);
-    assert.match(nocturneOffer(byId[id],1), /nocturne-face/);
-    for (const star of [2,3]) {
-      const card = nocturneOffer(byId[id],star);
-      assert.ok(card.includes('girtablilu-' + star + '-painting.webp'));
-      assert.equal(card,painting(byId[id],undefined,star));
-    }
-  } else if (id === 'kraken' || id === 'pazuzu' || rankForm(id)) {
-    // New shared rank sets should agree across the gallery, classic board and shop.
+import {readFileSync} from 'node:fs';
+import {nightForm} from '../bestiary/js/nocturne-ranks.js';
+import {shopPainting} from '../bestiary/modes/js/shop-art.js';
+
+// All surfaces should agree on the same portrait, including after a purchase
+// previews a promotion. Check the actual image rather than only its URL.
+{
+  const owners = new Map();
+  for (const d of CREATURES) {
+    const sources = new Set();
     for (const star of [1,2,3]) {
-      const image = rankForm(id,star).image;
-      if (id === 'kraken' || id === 'pazuzu')
-        assert.ok(image.endsWith('/ranks/nocturne/' + id + '-' + star + '.webp'));
-      assert.ok(painting(byId[id],undefined,star).includes(image));
-      assert.ok(portrait(byId[id],undefined,star).includes(image));
-      assert.ok(nocturneOffer(byId[id],star).includes(image));
+      const form = rankForm(d.id,star) || nightForm(d.id,star);
+      const html = painting(d,'art/',star);
+      assert.equal(html,portrait(d,undefined,star),d.id);
+      assert.equal(html,shopPainting(d,undefined,star),d.id);
+      assert.equal(html,nocturneOffer(d,star),d.id);
+      assert.ok(html.includes('data-rank="' + (form?.star || 1) + '"'),d.id);
+      assert.ok(html.includes('data-portrait="' + d.id + '"'),d.id);
+      const src = html.match(/src="([^"]+)"/)?.[1];
+      assert.ok(src,d.id);
+      if (!owners.has(src)) {
+        const file = readFileSync(new URL(src));
+        assert.ok(file.length > 12,src);
+        if (src.endsWith('.webp')) assert.equal(file.toString('ascii',8,12),'WEBP',src);
+        else assert.equal(file.readUInt16BE(0),0xffd8,src);
+        owners.set(src,d.id);
+      }
+      assert.equal(owners.get(src),d.id,src);
+      sources.add(src);
     }
-  } else {
-    assert.ok(painting(byId[id]).includes('portraits-' + Math.floor(i/4) + '.jpg'),id);
+    assert.equal(sources.size,rankForm(d.id) || nightForm(d.id) ? 3 : 1,d.id);
   }
+  console.log('PASS',owners.size,'portraits across',CREATURES.length,'champions');
 }
-assert.equal(painting(byId.medusa), portrait(byId.medusa));
+
 const battle = {t:2,units:[
   {uid:2,side:'A',cid:'nasnas',dealt:15,alive:true},
   {uid:1,side:'A',cid:'nasnas',dealt:9,alive:false},

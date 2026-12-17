@@ -2,10 +2,11 @@ import {TRAITS,traitsOf} from './data.js';
 import {previewFormation} from './sim.js';
 import {emblem} from './synergies.js';
 import {metrics,ability} from './attributes.js';
+import {rankForm} from './rank-forms.js';
 import {painting} from '../modes/js/portraits.js';
 
 const specimen=(d,star)=>previewFormation([{cid:d.id,star,c:0,r:0,items:[]}],false).units[0];
-const heading=(d,star)=>`<th scope="col"><div class="art">${painting(d,'art/',star)}</div>${d.name}<small>${'★'.repeat(star)}</small></th>`;
+const heading=(d,star)=>`<th scope="col"><div class="art">${painting(d,'art/',rankForm(d.id,star)?.star)}</div>${d.name}<small>${'★'.repeat(star)}</small></th>`;
 
 export function comparison(a,b,starA,starB) {
   const left=specimen(a,starA),right=specimen(b,starB);
