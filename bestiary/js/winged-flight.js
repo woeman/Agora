@@ -346,9 +346,11 @@ export function fly(board,f,dt){
   a.bank+=(bank-a.bank)*(1-Math.exp(-dt*6));
   const pitch=.19*glide-(.19+.19*launch)*watch+focus*(cue?.ranged?Math.min(.48,Math.max(-.25,a.tilt)):.47*Math.sin(Math.PI*clamp(t/hit))-.19*dive);
   a.pitch+=(pitch-a.pitch)*(1-Math.exp(-dt*12));
-  f.body.rotation.z+=a.bank;
+  // The filtered angles can outlast a fast landing. Hand the whole pose
+  // back to the ground animation at contact, including pitch and roll.
+  f.body.rotation.z+=a.bank*(1-anchor);
   f.body.rotation.y+=wrap(a.yaw-yaw)*glide;
-  f.body.rotation.x+=a.pitch+recoil;
+  f.body.rotation.x+=a.pitch*(1-anchor)+recoil;
   // Load the chest without lowering the feet through the plinth. The
   // talons and tail trail the initial thrust and fold on the recovery.
   if(first<1.82 && a.joints.length){
