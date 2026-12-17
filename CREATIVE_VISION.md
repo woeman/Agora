@@ -60,6 +60,50 @@ Consider escalating environmental drama as matches progress—water, collapsing 
 4. What carries forward in Saga mode: one champion, cosmetic history, abilities, or something else?
 5. How do we measure whether each champion has a distinct, memorable visual fantasy?
 
+## Retrospective: where Agora has gone in the past week (approximately 10–17 December 2026)
+
+*Creative synthesis from our design conversations, not a verified release changelog. Some examples below were approved, others prototyped, and others remain requests or unfinished refinements. Check the build, commits and PRs before claiming implementation.*
+
+### From an auto-battler roster to a mythological world
+
+The addition of mythological creatures changed the project's centre of gravity. Agora began to feel less like an auto-battler with interchangeable units and more like a bestiary of distinct beings drawn from Mesopotamian, Persian, Egyptian, Norse and other traditions. The aspiration is not simply to reproduce TFT with different names: mythological identity should shape silhouettes, powers, movement and eventually combat systems.
+
+### From placeholder creatures to a coherent dark-fantasy visual language
+
+The biggest artistic shift has been away from cartoonish or balloon-like models toward gothic dark fantasy: credible anatomy, dramatic musculature, engraved or weathered materials, strong silhouettes and memorable faces. Concept art became an important design step before finalising 3D models and rigs. The work also exposed the importance of consistent 2D bestiary and shop portraits that match the 3D characters and are framed properly.
+
+**What has resonated:** Ifrit's muscular, fiery, youthful charisma; the three-star Ghoul's disturbing mask-off reveal; and the idea that each champion should be someone's favourite for a different reason. **Still in refinement:** three-star Djinn and several other creatures. No champion should be considered final merely because an interim version is in the game.
+
+### From three star labels to transformations with meaning
+
+One-, two- and three-star forms are becoming a visual storytelling system. Examples include Ghoul's unmasking and the rank-specific identities explored for Girtablilu. The goal is not just scale or more ornamentation; a star increase should alter what the creature *feels like*. Some units still need stronger differentiation, particularly where two ranks appear nearly identical.
+
+### From idle 3D figures to physically convincing creatures
+
+Animation work has expanded from having a rig and basic clips to thinking about each creature's weight, locomotion, personality and attack contact. The pipeline uses Meshy and Blender, with attention to stable root bones and viable idle, hit, attack and death behaviour. Recurring priorities include full-body swings, impact reactions, expressive arms and heads, better wings, distinct specials and less mechanical or floaty movement.
+
+Specific creative directions discussed: Pazuzu should be a feral wing-assisted lunging creature rather than a hovering flyer; Kraken should have persistent water presence and an enormous splash special; Roc and other true fliers should eventually have meaningful airborne behaviour. These are directions to validate, not blanket claims that the current build already achieves them.
+
+### From a static board to a staged, living spectacle
+
+The game's presentation has grown beyond champion models. Work and ideas have included underwater shrine and buried-city environments, animated water and sea life, shifting light, moving title scenes, environmental depth, cinematic transitions and more expressive star-upgrade podiums. The vision is that the arena and surrounding architecture feel alive, while remaining readable and performant on mobile.
+
+### From developer prototype to player-facing product
+
+The roster and asset work has also driven improvements and requests for the shop, bestiary, unit statistics, item presentation, camera controls, lobby clarity, theme variants and mobile legibility. A prototype restricted to 3D-ready champions and a broader secret/full-roster mode have been discussed or worked on. Iterative publication has been valuable, but has highlighted the need to separate *available in a prototype* from *artistically approved*.
+
+### What this week has taught us
+
+1. **A strong creature fantasy beats technical ornamentation.** The Ghoul's unmasking tells a story that extra polygons alone cannot.
+2. **An interim roster-wide pass is useful.** It gives the game a cohesive identity while leaving room for later refinement.
+3. **Star evolution should become a signature experience.** The extraordinary forms deserve to be seen, not buried behind extremely rare outcomes.
+4. **Combat must eventually express anatomy and mythology.** A wing-assisted lunge, an aerial dive and a colossal tentacle strike should not feel like interchangeable attack animations.
+5. **Agora is now exploring its own genre identity.** More accessible three-star armies, aerial combat and a possible champion-carrying Saga mode are promising ideas, not yet final decisions.
+
+### The next creative frontier
+
+The past week was predominantly about making the champions *look like beings worth caring about*. The next stage is deciding how the game lets players *experience their growth*: evolution pacing, attachment, aerial versus grounded tactics, mythological abilities and the choice between a competitive single-match arc and a longer Saga. Preserve the strong visual identity while testing these mechanics in small, reversible prototypes.
+
 ## Collaboration protocol
 
 - **Approved direction** = the creator explicitly likes or has locked the principle.
