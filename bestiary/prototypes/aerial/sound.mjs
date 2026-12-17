@@ -1,0 +1,78 @@
+// Short, original mono cues. Bake once at the playback sample rate.
+// Each layer has an offset, duration, attack, gain and a frequency sweep.
+const sounds={
+  lift:[['wind',0,.84,.23,.47,270,1260],['wind',.16,.64,.08,.60,390,84],['tone',.2,.48,.03,.08,104,48]],
+  turn:[['wind',0,.72,.13,.46,640,140],['wind',.09,.42,.06,.11,2090,470]],
+  dive:[['wind',0,.88,.56,.52,245,2180],['wind',.33,.55,.16,.34,105,960]],
+  catch:[['tone',0,.41,.003,.33,188,46],['wind',0,.23,.006,.89,2300,197],['wind',.07,.48,.11,.5,309,83]],
+  miss:[['wind',0,.5,.09,.6,1982,87]],
+  slam:[['wind',0,.44,.002,1.08,3560,262],['tone',0,.79,.004,.66,112,32],['wind',.018,1.12,.025,1.57,290,51],
+        ['wind',.12,.48,.005,.45,945,320],['tone',.22,.78,.027,.14,64,40]],
+  counter:[['wind',0,.36,.013,.78,3800,370],['tone',0,.3,.006,.32,178,68]],
+  strike:[['tone',0,.35,.004,.39,112,59],['wind',0,.37,.001,.97,1450,215]],
+  swoop:[['wind',0,.49,.005,1.02,1440,226],['tone',.01,.45,.006,.37,129,54]],
+  spell:[['tone',0,.87,.009,.11,783,781],['tone',.015,1.13,.002,.09,1175,1171],['wind',0,.49,.02,.35,3500,1180]],
+  ember:[['wind',0,.76,.024,.94,863,136],['tone',0,.47,.02,.24,92,46]],
+  clash:[['wind',0,.85,.003,1.1,2410,120],['tone',0,.56,.013,.32,193,57],['tone',.012,.86,.009,.088,1176,1162]]
+};
+
+export function score(sim){
+  const cues=sim.events.filter((e,i,all)=>!i||e.at!==all[i-1].at).map(e=>[e.at,e.kind]);
+  if(sim.mode!=='orbit')cues.push([170,'lift'],[1490,'turn']);
+  if(sim.mode==='catch')cues.push([2640,'dive']);
+  if(sim.mode==='sky')cues.push([2340,'dive'],[3840,'turn'],[5350,'turn']);
+  return cues.sort(([a],[b])=>a-b);
+}
+
+export function samples(key,rate){
+  const out=new Float32Array(Math.ceil(1.3*rate));
+  let seed=188;
+  function layer(kind,start,duration,attack,volume,from,to){
+    let phase=0,low=0,band=0;
+    for(let i=0,j=Math.floor(rate*start);i<duration*rate;i++,j++){
+      const t=i/rate,f=t/duration,frequency=from*(to/from)**f;
+      const envelope=Math.min(1,t/attack)*(1-Math.max(0,(t-attack)/(duration-attack)))**3;
+      const dt=2*Math.PI*frequency/rate;
+      if(kind==='wind'){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const alpha=Math.min(.78,dt);
+        low+=alpha*band;
+        band+=alpha*(seed/2147483648-1-low-1.14*band);
+        out[j]+=band*volume*envelope;
+      }else{
+        phase+=dt;
+        out[j]+=Math.sin(phase)*volume*envelope;
+      }
+    }
+  }
+  for(const args of sounds[key])layer(...args);
+  if(key==='slam'){
+    // Small chips of stone land after the heavy central impact.
+    for(let i=0;i<9;i++)layer('wind',.087+.012*i**1.9,.084,.002,.26-i*.024,4220-i*135,1480);
+  }
+  for(let i=0;i<out.length;i++)out[i]=.67*Math.tanh(out[i]);
+  return out;
+}
+
+export function createSound(){
+  const audio=new AudioContext(),bank=new Map(),playing=new Set();
+  const limiter=audio.createDynamicsCompressor();
+  limiter.threshold.value=-7;limiter.knee.value=6;
+  limiter.ratio.value=12;limiter.attack.value=.002;limiter.release.value=.13;
+  limiter.connect(audio.destination);
+  return {
+    resume(){return audio.resume()},
+    stop(){for(const s of playing)s.stop();playing.clear()},
+    play(key){
+      if(!bank.has(key)){
+        const pcm=samples(key,audio.sampleRate);
+        const buffer=audio.createBuffer(1,pcm.length,audio.sampleRate);
+        buffer.copyToChannel(pcm,0);
+        bank.set(key,buffer);
+      }
+      const source=audio.createBufferSource();
+      source.buffer=bank.get(key);source.connect(limiter);
+      playing.add(source);source.onended=()=>playing.delete(source);source.start();
+    }
+  };
+}
