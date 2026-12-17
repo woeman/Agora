@@ -16,6 +16,11 @@ export function createWake(scene,map){
     color:0xd9c6a5,transparent:true,opacity:.27,depthWrite:false,map
   }),36);
   ash.frustumCulled=false;
+  const grit=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    color:0xd6b589,transparent:true,opacity:.21,depthWrite:false,map
+  }),24);
+  grit.frustumCulled=false;
+  scene.add(grit);
   const lamp=new T.PointLight(0xffa450,0,4);
   const flash=new T.Sprite(new T.SpriteMaterial({map,color:0xffd38e,depthWrite:false,
     transparent:true,blending:T.AdditiveBlending,toneMapped:false}));
@@ -30,13 +35,29 @@ export function createWake(scene,map){
   }
   return function update(ms,sim,units,camera){
     const t=ms/1000;
-    ring.visible=flash.visible=false;lamp.intensity=0;pool.count=ash.count=0;
+    ring.visible=flash.visible=false;lamp.intensity=0;pool.count=ash.count=grit.count=0;
     for(let i=0;i<96;i++){
       const a=i*2.4+t*.14,r=1+seed(i)*4;
       spark(Math.sin(a)*r,(seed(i+1)*3+.12*t)%3,Math.cos(a)*r,
         .009*seed(i+2)*(.6+.4*Math.cos(i+t)),i%4?0xffcd8b:0x9ceeff);
     }
     for(const [i,u] of units.entries()){
+      // The small puffs stay where a paw or talon last pushed off.
+      // Sample the motion history so they retrace exactly on a seek.
+      if(u.run||u.scurry||u.flail){
+        for(let j=0;j<12;j++){
+          const step=Math.floor(ms/54)-j,age=(ms-step*54)/650;
+          const p=sim.at(step*54)[i];
+          const power=Math.max(p.run*(.30+.70*p.surge),p.scurry,.7*p.flail);
+          if(p.height>.01||!power||age>1||grit.count===24)continue;
+          const off=(step%2?-.21:.21)*(1+age),s=seed(21+step)-.5;
+          o.position.set(p.x+off*Math.cos(p.yaw)+s*age,.04+age*.18,p.z-off*Math.sin(p.yaw));
+          o.quaternion.copy(camera.quaternion);
+          const width=.72*power*(1-age**2);
+          o.scale.set(width*1.55,width,1);o.updateMatrix();
+          grit.setMatrixAt(grit.count++,o.matrix);
+        }
+      }
       if(u.name!=='Peri' && u.height<.2)continue;
       const peri=u.name==='Peri';
       for(let j=0;j<46;j++){
@@ -61,7 +82,9 @@ export function createWake(scene,map){
       }
       if(age<0||age>1.1)continue;
       const slam=e.kind==='slam',catching=e.kind==='catch';
-      const x=catching?e.x+.37:e.x,z=e.z,y=e.y+(slam?.08:catching?.1:.64);
+      const clash=e.kind==='clash';
+      const x=clash?0:catching?e.x+.37:e.x,z=clash?0:e.z;
+      const y=e.y+(slam?.08:catching?.1:clash?.35:.64);
       const warm=e.kind!=='spell';
       if(age<.25){
         lamp.position.set(x,y+.35,z+.32);lamp.color.setHex(warm?0xff9848:0x8affed);
@@ -92,5 +115,6 @@ export function createWake(scene,map){
     }
     pool.instanceMatrix.needsUpdate=pool.instanceColor.needsUpdate=true;
     if(ash.count)ash.instanceMatrix.needsUpdate=true;
+    if(grit.count)grit.instanceMatrix.needsUpdate=true;
   };
 }

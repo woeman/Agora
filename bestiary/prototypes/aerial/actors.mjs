@@ -2,6 +2,8 @@
 // performance is posed here. Each pose can be sampled directly on a seek.
 import * as T from 'three';
 import {GLTFLoader} from '../../js/vendor/addons/loaders/GLTFLoader.js';
+import {preparePlumage} from './plumage.mjs';
+import {nightForm} from '../../js/nocturne-ranks.js';
 import {rankForm,modelFile} from '../../js/rank-forms.js';
 import {prepareModel} from '../../js/pose.js';
 import {jinnMotion,prepareJinn} from '../../js/jinn.js';
@@ -11,7 +13,7 @@ import {champions,clamp,fade,mix} from './trials.mjs';
 
 const loader=new GLTFLoader();
 const scale={roc:.63,huma:.94,simurgh:1.31,pazuzu:1.04,anzu:.88,garuda:.89,
-             peri:.97,ghoul:.84,ifrit:1.65,fafnir:.97};
+             peri:.97,ghoul:.84,ifrit:1.65,fafnir:.97,mushussu:1.16,manticore:.98};
 const V=T.Vector3;
 const rot=new T.Quaternion();
 
@@ -24,8 +26,7 @@ function rememberPivot(model,bone,x,y,z){
   const world=model.localToWorld(new V(x,y,z));
   pivots.set(bone,{
     local:bone.worldToLocal(world.clone()),
-    parent:bone.parent.worldToLocal(world),
-    rest:bone.position.clone()
+    parent:bone.parent.worldToLocal(world)
   });
 }
 function anchor(bone){
@@ -50,7 +51,7 @@ export function haloMap(){
 
 export async function actor(name,shadeMap){
   const [id,star]=champions[name];
-  const form=rankForm(id,star);
+  const form=rankForm(id,star)??nightForm(id,star);
   const path=modelFile(form?.key??id);
   const gl=globalThis.readArenaGLB?
     await loader.parseAsync(await globalThis.readArenaGLB(path),''):
@@ -79,6 +80,7 @@ export async function actor(name,shadeMap){
       const m=o.material;
       if(m.transparent){m.depthWrite=false;o.renderOrder=/train/.test(m.name)?2:1}
       if(m.metalness>.42)m.metalness*=.65;
+      if(id==='mushussu')m.color.multiplyScalar(1.45);
       if(m.map && m.map===m.roughnessMap)m.roughnessMap=null;
     }
     if(!o.isBone)return;
@@ -87,7 +89,7 @@ export async function actor(name,shadeMap){
     if(w)wings.push({bone:o,side:w[1]==='L'?1:-1,i:+w[2]});
     const plume=id==='huma'&&/^(tail0|train_[1-5]_0)$/.test(o.name);
     if(plume)plumes.push(o);
-    if(plume||w||/^(arm_|neck$|spine_0|jaw|tail0|thigh_|talon_)/.test(o.name))saved.push([o,o.quaternion.clone()]);
+    saved.push([o,o.quaternion.clone(),o.position.clone()]);
   });
   if(id==='pazuzu'){
     for(const side of ['L','R']){
@@ -99,6 +101,7 @@ export async function actor(name,shadeMap){
       rememberPivot(model,bones['hand_'+side],.304*sign,-.745,.554);
     }
   }
+  const plumage=preparePlumage(model,bones,id,wings);
   const eyes=skyFire(model,id,star,innerWidth<720);
   const mixer=new T.AnimationMixer(model);
   const actions={};
@@ -110,10 +113,11 @@ export async function actor(name,shadeMap){
   let lastTime=0;
   function pose(u,ms,mode){
     const t=ms/1000;
-    for(const [node,q] of saved){
+    // Restore the mixer pose before applying a new sample. Never
+    // accumulate the last frame's neck, foot, grip or wing corrections.
+    for(const [node,q,p] of saved){
       node.quaternion.copy(q);
-      const p=pivots.get(node);
-      if(p)node.position.copy(p.rest);
+      node.position.copy(p);
     }
     const f=clamp((ms-u.start)/Math.max(1,u.duration));
     let active=actions[u.clip],k=u.duration?fade(f,0,.18)*(1-fade(f,.68,1)):0;
@@ -121,11 +125,19 @@ export async function actor(name,shadeMap){
     for(const a of Object.values(actions))a.weight=0;
     const idle=actions.idle;
     idle.time=t%idle.getClip().duration;
-    idle.weight=1-k;
+    const beast=id==='manticore'||id==='mushussu';
+    // Drive the gait by distance so a backstep reverses foot placement
+    // and the stride speeds up during the dash.
+    const run=beast?u.run:0;
+    if(run){
+      actions.walk.time=((u.stride%1+1)%1)*actions.walk.getClip().duration;
+      actions.walk.weight=(1-k)*run;
+    }
+    idle.weight=(1-k)*(1-run);
     if(active && k){active.weight=k;active.time=active.getClip().duration*f}
     mixer.update(0);
     fire?.seek(t);
-    for(const [node,q] of saved)q.copy(node.quaternion);
+    for(const [node,q,p] of saved){q.copy(node.quaternion);p.copy(node.position)}
     // Huma's root is at the end of the long train, below her feet.
     // Put her weight on her talons and sweep the train back as she lands.
     const train=id==='huma'?mix(.655,.50,fade(u.height,0,1.22))*(1-u.crouch):0;
@@ -153,6 +165,20 @@ export async function actor(name,shadeMap){
       if(plumes.length){
         const axis=new V(1,0,0).applyQuaternion(bones.body.quaternion.clone().invert());
         for(const plume of plumes)plume.rotateOnWorldAxis(axis,1.02*(1-air));
+      }
+      plumage(u,ms);
+    }else if(beast){
+      const charge=u.surge,look=u.look||0;
+      const sine=Math.sin(u.stride*2*Math.PI);
+      bones.neck.rotateY(look*.53);
+      bones.head.rotateY(look*.47);
+      bones.spine_01.rotateX((.04*sine-.065*charge)*run);
+      bones.neck.rotateX(.105*charge);
+      bones.head.rotateX(-.12*charge-.032*sine*run);
+      bones.mandible?.rotateX(.26*charge);
+      for(let i=1;i<=5;i++){
+        const joint=bones['tail_0'+i];
+        joint?.rotateY(run*.085*Math.sin(u.stride*3.14-i*.56)+.24*u.bank);
       }
     }else if(u.role==='hybrid'){
       for(const {bone,side,i} of wings){

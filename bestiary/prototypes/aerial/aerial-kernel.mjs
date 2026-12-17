@@ -9,7 +9,7 @@ export const Roles = Object.freeze({PURE:'pure', HYBRID:'hybrid', GROUND:'ground
 export const TEST_ROSTER = Object.freeze({
   Huma:Roles.PURE, Roc:Roles.PURE, Simurgh:Roles.PURE,
   Pazuzu:Roles.HYBRID, Anzu:Roles.HYBRID, Garuda:Roles.HYBRID,
-  Peri:Roles.ORBIT, Algol:Roles.GROUND, Ifrit:Roles.GROUND, Fafnir:Roles.GROUND
+  Peri:Roles.ORBIT, Mushussu:Roles.ORBIT, Manticore:Roles.ORBIT, Algol:Roles.GROUND, Ifrit:Roles.GROUND, Fafnir:Roles.GROUND
 });
 const A=AirState;
 const flying=new Set([A.TAKEOFF,A.AIRBORNE,A.DIVING,A.LANDING]);

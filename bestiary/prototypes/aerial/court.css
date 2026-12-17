@@ -53,7 +53,6 @@ h1{margin:4px 0 2px}
 .health{height:3px;background:#454754;width:98px;margin-top:3px;display:block}
 .health i{display:block;transform-origin:left;background:#8ec6d6;height:100%}
 .fighter:first-child .health i{background:#deb06f}
-.fighter:disabled>span:last-child{grid-area:2/2/3/3}
 .fighter svg{grid-area:1/3/3/4;width:15px;color:var(--gold)}
 .tactic{gap:20px;color:var(--gold);font:14px var(--type)}
 .primary,#retry{padding:0 23px;min-height:44px;border:1px solid #e6bf75;border-radius:2px;background:linear-gradient(#3c3026,#211a19);color:#ffe7b2;box-shadow:inset 0 0 0 3px #201c1c,inset 0 0 0 4px #99744573}
@@ -89,7 +88,7 @@ dialog b,dialog em{color:#ebca8a}
 #choices [aria-pressed=true]{color:var(--gold);background:#e4b76912}
 #choices .portrait{width:59px;height:59px}
 @media(min-width:1000px){
- .orders:has(#tactic[hidden]){justify-content:center}
+ .orders:has(#tactic[hidden]){justify-content:space-between}
 }
 @media(max-width:990px){
  #camera span{display:none}
@@ -156,3 +155,18 @@ dialog b,dialog em{color:#ebca8a}
 }
 
 @media(max-width:360px){.chapter{font-size:9px;letter-spacing:.14em}.fighter .name{padding-right:4px}}
+
+.patterns{display:flex;align-items:stretch;gap:0;border:1px solid var(--edge);border-radius:2px;color:#dfc496;font:14px var(--type);background:#0b1420}
+.patterns button{padding:0 17px;white-space:nowrap}
+.patterns button+button{border-left:1px solid var(--edge)}
+.patterns button[aria-pressed=true]{background:linear-gradient(#4d3a27,#241c18);color:#ffedc8;box-shadow:inset 0 0 0 1px #deb46d}
+dialog{max-height:87dvh;overflow:auto}
+@media(max-width:990px){.patterns button{font-size:13px;padding:0 12px}}
+@media(max-width:445px),(max-height:620px) and (orientation:landscape){
+ .patterns button{font-size:12px;min-height:37px;padding:0 10px}
+ .fighter .name{font-size:12px}
+}
+@media(max-width:360px),(max-width:620px) and (orientation:landscape){
+ .patterns button{font-size:11px;padding:0 6px}
+ .fighter .name{font-size:11px}
+}

@@ -27,7 +27,7 @@ function light(colour,power,x,y,z){
 light(0xffddae,2.84,-3,5,3);
 light(0x8bcaff,3.18,2,3,-4);
 light(0xffab6d,1.25,4,1,2);
-let settings={...defaults},sim,cast=[],clock=0,paused=reduced,speed=1,manual=false;
+let settings={...defaults,orbiter:'Mushussu',opponent:'Manticore',rival:'Simurgh',advantage:-1},sim,cast=[],clock=0,paused=reduced,speed=1,manual=false;
 let view=0,angle=0,tilt=0,drag,prev=0,dirty=true,audio,enabled=false,stop=0;
 const cache=new Map(),bars=[],numbers=[];
 const cameras=['Ringside','Tactical','Close'];
@@ -45,7 +45,7 @@ resize();
 function portrait(name){
   const [cid,rank]=champions[name];
   const path=cid==='garuda'||cid==='anzu'?'art/portraits/'+cid+'.webp':
-    cid==='peri'||cid==='pazuzu'?'art/portraits/'+cid+'-'+rank+'.jpg':'ranks/nocturne/'+cid+'-'+rank+'.webp';
+    cid==='peri'||cid==='pazuzu'||cid==='mushussu'?'art/portraits/'+cid+'-'+rank+'.jpg':'ranks/nocturne/'+cid+'-'+rank+'.webp';
   return '<span class="portrait"><img alt="" src="'+(globalThis.arenaPortrait?.(path)??'../../'+path)+'"></span>';
 }
 const icon=k=>'<svg aria-hidden="true"><use href="#'+k+'"/></svg>';
@@ -57,33 +57,67 @@ function switchPause(next){
   prev=performance.now();dirty=true;
 }
 function line(id,text){if($(id).textContent!==text)$(id).textContent=text}
-function info(t){
+function groundStory(t){
+  const [first,second]=sim.events;
+  if(!sim.encounter){
+    const h=sim.names[1];
+    if(t<1400)return ['Ground orbit','Peri circles '+h+' with her feet on the court.'];
+    if(t<2900)return ['Moonfire','Peri casts from the outer edge of her orbit.'];
+    if(t<second.at)return ['Closing in','Watch the gap as Peri turns towards '+h+'.'];
+    if(t<5900)return [h+' connects',h==='Ifrit'?'Ifrit reaches Peri with fire before she gets close.':'Peri passes within reach. '+h+' strikes on the inside turn.'];
+    return ['Breaking away','Peri widens the circle and casts again.'];
+  }
+  const hunters=sim.names.includes('Mushussu');
+  if(t<2290)return hunters?['Broken stride','Mushussu changes direction with each short burst.']:
+    ['On the prowl','Manticore circles wide, looking for an open flank.'];
+  if(t>4250&&t<6130)return ['Changing sides',second.from+' turns to line up the next pass.'];
+  if(t>8420)return ['Breaking away','The fighters separate and reset their distance.'];
+  const e=t<4250?first:second;
+  if(e.kind==='spell')return ['Moonfire','Peri keeps moving as she fires across the court.'];
+  if(e.kind==='snap')return ['Snap and retreat','Mushussu darts in for a bite and recoils.'];
+  if(e.kind==='rake')return ['Through the flank','Manticore rakes '+e.to+' and runs through to the far side.'];
+  return ['Reading the turn',e.from+' catches '+e.to+' on the second pass.'];
+}
+
+function skyStory(t){
+  const [f,h]=sim.names;
+  if(t<1480)return ['Two take flight',f+' and '+h+' push off from opposite sides.'];
+  if(t>=5550)return ['Back to earth','Both birds return to ground range.'];
+  if(!sim.advantage){
+    if(t<3220)return ['On a collision course','Both fliers commit with both feet.'];
+    if(t<4200)return ['Talons locked','Both strikes land at the crossing point.'];
+    return ['The break','The pair wheel apart and regain height.'];
+  }
+  const {from,to}=sim.events[0];
+  if(t<2550)return ['Closing the gap',from+' banks into the approach. '+to+' hesitates.'];
+  if(t<3220)return ['One foot forward',to+' reaches with one foot and keeps the other tucked.'];
+  if(t<4280)return [from+' drives through',to+' loses height as the clash carries both birds '+(sim.advantage>0?'right.':'left.')];
+  return ['Regaining height',to+' beats back up while '+from+' holds the high line.'];
+}
+
+function catchStory(t){
   const [f,h,g]=sim.names;
-  const label=sim.mode==='orbit'?
-    t<1400?['Ground orbit','Peri circles '+h+' with her feet on the court.']:
-    t<2900?['Moonfire','Peri casts from the outer edge of her orbit.']:
-    t<(h==='Ifrit'?4070:4440)?['Closing in','Watch the gap as Peri turns towards '+h+'.']:
-    t<5900?[h+' connects',h==='Ifrit'?'Ifrit reaches Peri with fire before she gets close.':'Peri passes within reach. '+h+' strikes on the inside turn.']:
-    ['Breaking away','Peri widens the circle and casts again.']:
-    sim.mode==='sky'?
-    t<1480?['Two take flight',f+' and '+h+' push off from opposite sides.']:
-    t<3220?['On a collision course','Both fliers bank towards the same altitude.']:
-    t<4200?['Talons locked','Both strikes land at the crossing point.']:
-    t<5550?['The break','The pair wheel apart and regain height.']:
-    ['Back to earth','Both birds land within reach of ground attacks.']:
-    t<1150?['Taking flight',f+' rises above the court. '+g+' holds position.']:
-    t<2640?['Above the fray',g+' waits for '+f+' to come within reach.']:
-    t<3600?['The dive',h+' braces as '+f+' folds into a dive.']:
-    t<4280?sim.caught?['Caught in flight',h+' catches '+f+' and twists towards the stone.']:
-      ['The catch misses',f+' slips past the guard and finishes the dive.']:
-    t<(sim.caught?4950:5350)?sim.caught?['Grounded',f+' hits the stone. '+g+' closes in.']:
-      ['A clean landing',f+' flares and lands under control.']:
-    t<6150?[g+' steps in',g==='Ifrit'?'Ifrit sends fire across the court.':g==='Fafnir'?'Fafnir lunges at the grounded '+f+'.':'Algol gets close enough to rake '+f+' with his claws.']:
-    t<7300?[f+' fights back','A short recovery leaves room for a counterattack.']:
-    ['Resetting the line','Change a portrait or replay the dive at half speed.'];
+  if(t<1150)return ['Taking flight',f+' rises above the court. '+g+' holds position.'];
+  if(t<2640)return ['Above the fray',g+' waits for '+f+' to come within reach.'];
+  if(t<3600)return ['The dive',f+' leads with the beak and tucks both feet back.'];
+  if(t<4280)return sim.caught?['Caught in flight',h+' catches '+f+' and twists towards the stone.']:
+    ['The catch misses',f+' slips past the guard and finishes the dive.'];
+  if(t<(sim.caught?4950:5350))return sim.caught?['Down on one wing',f+' crumples onto one wing. '+g+' closes in.']:
+    ['A clean landing',f+' flares and lands under control.'];
+  if(t<5830)return [g+' steps in',g==='Ifrit'?'Ifrit sends fire across the court.':g==='Fafnir'?'Fafnir lunges at the grounded '+f+'.':'Algol gets close enough to rake '+f+' with his claws.'];
+  if(!sim.caught&&t<7030)return [f+' fights back','The clean landing leaves time for another strike.'];
+  if(sim.caught&&t<6430)return ['Off balance',f+' beats unevenly and tries to get both feet under the body.'];
+  if(t<(sim.caught?7540:7930))return ['Scramble for space',f+' scurries between the defenders.'];
+  if(t<9640)return ['Back in the air',f+' clears the melee and climbs into a turn.'];
+  return ['The return',f+' banks back into the court and lands.'];
+}
+
+function info(t){
+  const label=sim.mode==='orbit'?groundStory(t):sim.mode==='sky'?skyStory(t):catchStory(t);
   line('title',label[0]);line('note',label[1]);
+  const status=t<3600?'Interception':t>=7540?'Recovery':sim.caught?'Captured':'Escaped';
   line('chapter',sim.mode==='catch'?(manual?(t<3600?'Your catch':sim.caught?'On time':'Missed'):'Trial I')+
-    '  ·  '+(t<3600?'Interception':sim.caught?'Captured':'Escaped'):sim.mode==='orbit'?'Trial II  ·  Peri':'Trial III  ·  Sky duel');
+    '  ·  '+status:sim.mode==='orbit'?'Trial II  ·  Ground orbit':'Trial III  ·  Sky duel');
   const live=manual&&!Number.isFinite(sim.jump)&&t<3600;
   const go=live&&t>=windowMs.open&&t<=windowMs.close;
   $('cue').hidden=!live;
@@ -96,37 +130,70 @@ function info(t){
   line('pass',!manual&&settings.launch===3240?'See a miss':'Auto catch');
 }
 function openPicker(i){
-  const key=sim.mode==='orbit'?'ground':i===0?'flier':sim.mode==='sky'?'rival':i===1?'hybrid':'ground';
-  const k=key==='hybrid'?1:key==='ground'?2:0;
-  line('role',['Choose a flier','Choose an interceptor','Choose a ground fighter'][k]);
+  const key=sim.mode==='orbit'?(i?'opponent':'orbiter'):i===0?'flier':sim.mode==='sky'?'rival':i===1?'hybrid':'ground';
+  const k=key==='hybrid'?1:key==='ground'?2:sim.mode==='orbit'?3:0;
+  line('role',key==='opponent'?'Choose an opponent':['Choose a flier','Choose an interceptor','Choose a ground fighter','Choose an orbiter'][k]);
   $('choices').replaceChildren();
-  for(const name of groups[k]){
+  const options=key==='opponent'?[...groups[3],...groups[2]]:groups[k];
+  for(const name of options){
+    if(key==='opponent'&&settings.orbiter===name)continue;
     const btn=document.createElement('button');
     btn.setAttribute('aria-pressed',name===settings[key]);
-    btn.innerHTML=portrait(name)+name+'<small>'+['Pure wing','Hybrid','Reach '+(name==='Ifrit'?2:1)][k]+'</small>';
+    const movement={Peri:'Glide',Mushussu:'Dart in',Manticore:'Run through'};
+    const role=movement[name]??(groups[2].includes(name)?'Reach '+(name==='Ifrit'?2:1):k===1?'Hybrid':'Pure wing');
+    btn.innerHTML=portrait(name)+name+'<small>'+role+'</small>';
     btn.onclick=()=>{
       $('picker').close();
       if(name===settings[key])return;
       if(key==='flier'&&name===settings.rival)settings.rival=settings.flier;
       if(key==='rival'&&name===settings.flier)settings.flier=settings.rival;
+      if(key==='orbiter'&&name===settings.opponent)settings.opponent=settings.orbiter;
       settings[key]=name;loadTrial();
     };
     $('choices').append(btn);
   }
   $('picker').showModal();
 }
+
+function patterns(){
+  const menu=$('patterns');
+  menu.replaceChildren();menu.hidden=sim.mode==='catch';
+  if(menu.hidden)return;
+  function choice(title,selected,action){
+    const btn=document.createElement('button');
+    btn.textContent=title;
+    if(selected!==null)btn.setAttribute('aria-pressed',selected);
+    btn.onclick=action;
+    menu.append(btn);
+  }
+  if(sim.mode==='sky'){
+    for(const lead of [1,0,-1]){
+      const label=lead===0?'Even':sim.names[lead===1?0:1]+' leads';
+      choice(label,settings.advantage===lead,()=>{
+        settings.advantage=lead;compile();patterns();rewind();
+      });
+    }
+  }else{
+    const presets=[['Mushussu','Manticore'],['Peri','Mushussu'],['Peri','Manticore'],['Peri','Algol']];
+    const current=presets.findIndex(([a,b])=>settings.orbiter===a&&settings.opponent===b);
+    const select=([a,b])=>{settings.orbiter=a;settings.opponent=b;loadTrial()};
+    choice('Beast duel',current===0,()=>select(presets[0]));
+    choice('Peri’s orbit',current===3,()=>select(presets[3]));
+    choice('Next pair',null,()=>select(presets[(current+1)%presets.length]));
+  }
+}
 function buildBars(){
   deck.replaceChildren();bars.length=0;
   sim.names.forEach((name,i)=>{
     const btn=document.createElement('button');
-    btn.className='fighter';btn.disabled=name==='Peri';
-    btn.setAttribute('aria-label',btn.disabled?'Peri':'Change '+name);
-    btn.innerHTML=portrait(name)+'<span class="name">'+name+'</span><span><span class="health"><i></i></span><small></small></span>'+(btn.disabled?'':icon('drop'));
+    btn.className='fighter';
+    btn.setAttribute('aria-label','Change '+name);
+    btn.innerHTML=portrait(name)+'<span class="name">'+name+'</span><span><span class="health"><i></i></span><small></small></span>'+icon('drop');
     btn.onclick=()=>openPicker(i);
     deck.append(btn);
     bars.push([btn.querySelector('i'),btn.querySelector('small')]);
   });
-  $('tactic').hidden=sim.mode!=='catch';
+  $('tactic').hidden=sim.mode!=='catch';patterns();
   for(const btn of document.querySelectorAll('nav button'))btn.setAttribute('aria-pressed',btn.dataset.mode===sim.mode);
 }
 function compile(){
@@ -175,15 +242,24 @@ function shoot(t,units){
     orbiting?0:fade(t,1930,3200)*(1-fade(t,3500,5400));
   const altitude=Math.max(...units.map(u=>u.height));
   const height=orbiting?.84:catching?.83+altitude*.55:.9+altitude*.85;
-  const focus=new T.Vector3(catching?mix(-.43,0,dive):0,height,0);
+  const clash=sim.encounter?Math.max(...[3170,7030].map(ms=>
+    fade(t,ms-1000,ms)*(1-fade(t,ms+160,ms+1230)))):0;
+  const centre=(units[0].x+units[1].x)*.5;
+  const escape=catching?fade(t,6120,7860)*(1-fade(t,9160,11100)):0;
+  const follow=sim.mode==='sky'?.66*centre:sim.encounter?(.24+.50*clash)*centre:0;
+  const focus=new T.Vector3(catching?mix(mix(-.43,0,dive),units[0].x*.46,escape):follow,height,0);
   // Fit the action to the narrower axis. Let the spectator at the
   // edge leave the frame briefly while the camera follows the grab.
   const midair=fade(t,2800,3560)*(1-fade(t,3810,4500));
-  const width=orbiting?8.1:catching?mix(7.9,7.6,dive)-2.95*midair:mix(8.3,5.1,dive);
+  const width=orbiting?(sim.encounter?8.9-2.8*clash:8.1):catching?mix(7.9,7.6,dive)-2.95*midair:mix(8.3,5.1,dive);
   const horizontal=width/(2*Math.tan(camera.fov*Math.PI/360));
-  const radius=Math.max(horizontal/ratio,low?mix(9.65,catching?7.4:8.9,dive):11.5)*(close?.79:1);
-  const theta=angle+(reduced?0:.09*Math.sin(t*.00069));
-  const elevation=Math.min(1.3,Math.max(.09,(low?(orbiting?.40:.226):.83)+tilt));
+  const radius=Math.max(horizontal/ratio,low?mix(9.65,catching?7.4:8.9,dive)-1.98*clash:11.5)*(close?.79:1);
+  // Look over the serpent's shoulder. From the opposite side the
+  // Manticore's mane hides the smaller body during the return pass.
+  const beasts=sim.encounter&&sim.names.includes('Mushussu')&&sim.names.includes('Manticore');
+  const sweep=beasts?.56*Math.sin((t-800)*Math.PI*2/sim.duration):.09*Math.sin(t*.00069);
+  const theta=angle+(beasts?Math.PI:0)+(reduced?0:sweep);
+  const elevation=Math.min(1.3,Math.max(.09,(low?(orbiting?sim.encounter?.51+.13*clash:.40:.226):.83)+tilt));
   const r=radius*Math.cos(elevation);
   camera.position.set(focus.x+r*Math.sin(theta),focus.y+radius*Math.sin(elevation),r*Math.cos(theta));
   const age=(t-4280)/1000;
@@ -243,7 +319,7 @@ function frame(at){
       clock+=dt*speed*slow;
       if(enabled)for(const [time,key] of cues)if(time>before&&time<=clock)audio.play(key);
       for(const e of sim.events)if(e.at>before&&e.at<=clock){
-        if(!reduced&&['slam','catch','clash'].includes(e.kind)){
+        if(!reduced&&['slam','catch','clash','rake','snap'].includes(e.kind)){
           stop=e.kind==='slam'?95:60;clock=e.at;
         }
       }

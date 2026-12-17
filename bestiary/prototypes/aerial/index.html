@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080e18">
-<title>Agora · Nightfall</title>
+<title>Agora · Nightfall II</title>
 <link rel="stylesheet" href="./court.css">
 <script type="importmap">{"imports":{"three":"../../js/vendor/three.module.min.js"}}</script>
 </head>
@@ -30,7 +30,7 @@
   <div id="numbers" aria-hidden="true"></div>
  </div>
  <header>
-  <div class="brand"><svg viewBox="0 0 80 46"><use href="#crest"/></svg><div>Agora<small>Nightfall</small></div></div>
+  <div class="brand"><svg viewBox="0 0 80 46"><use href="#crest"/></svg><div>Agora<small>Nightfall II</small></div></div>
   <nav aria-label="Combat trial">
     <button data-mode="catch" aria-pressed="true"><i>I</i> Intercept</button>
     <button data-mode="orbit" aria-pressed="false"><i>II</i> Ground orbit</button>
@@ -51,6 +51,7 @@
   </section>
   <div class="orders">
    <div id="fighters" aria-label="Select combatants"></div>
+   <div class="patterns" id="patterns" role="group" aria-label="Trial variations" hidden></div>
    <div class="tactic" id="tactic">
     <button id="take" class="primary">Time the catch</button>
     <button id="pass">See a miss</button>
@@ -64,14 +65,14 @@
    <span id="length">9.00</span><button id="speed" title="Change speed (S)" aria-label="Change speed">1×</button>
   </div>
  </section>
- <div id="loading" role="status"><svg viewBox="0 0 80 46"><use href="#crest"/></svg><strong>Nightfall</strong><span id="loadLabel">Preparing the court</span><button id="retry" hidden>Reload</button></div>
+ <div id="loading" role="status"><svg viewBox="0 0 80 46"><use href="#crest"/></svg><strong>Nightfall II</strong><span id="loadLabel">Preparing the court</span><button id="retry" hidden>Reload</button></div>
 </main>
 <dialog id="picker"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="role">Choose a champion</h2><div id="choices"></div></dialog>
 <dialog id="guide"><form method="dialog"><button aria-label="Close">×</button></form>
  <div class="chapter">Agora &nbsp; · &nbsp; Nightfall</div><h2>The three trials</h2>
  <p><b>Intercept</b> &nbsp; Watch the catch, then try it yourself. Tap <em>Time the catch</em> to restart. Press <em>Intercept</em> or F when the moving line enters the gold band. A mistimed leap leaves the defender exposed.</p>
- <p><b>Ground orbit</b> &nbsp; Peri circles on foot. Change her opponent to compare a short claw strike with Ifrit’s longer reach.</p>
- <p><b>Sky duel</b> &nbsp; Pick two birds to see them meet above the court and return to the floor.</p>
+ <p><b>Ground orbit</b> &nbsp; Select either portrait. Peri glides, Mushussu darts in and back, and Manticore strikes on the run. Try <em>Next pair</em> for a moving opponent.</p>
+ <p><b>Sky duel</b> &nbsp; Choose which bird commits with both feet. The other bird tests with one foot and loses ground. Pick <em>Even</em> to see two committed attacks.</p>
  <p>Pick a portrait to change the pairing. Drag the scene to rotate it. Tap a diamond to pause on contact or use the bracket keys to move between impacts. Each trial restarts with full health.</p>
  <div class="keys">Space &nbsp; Play / pause &nbsp; · &nbsp; R &nbsp; Replay &nbsp; · &nbsp; S &nbsp; Speed &nbsp; · &nbsp; C &nbsp; Camera</div>
 </dialog>

@@ -1,62 +1,73 @@
-# Agora Nightfall
+# Agora Nightfall II
 
-An isolated combat study for draft PR #188, 17 December 2026.
+Isolated combat study for draft PR #188, 17 December 2026.
 
 ## Try it
 
-From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1` and open
+From the repository root run `python3 -m http.server 8000 --bind 127.0.0.1`, then open
 [the court](http://127.0.0.1:8000/bestiary/prototypes/aerial/) in a WebGL 2 browser.
-Serve the repository root so the page can read Agora's existing modules, fonts and models.
-No build step or account is required. With reduced motion enabled the first scene starts paused.
-
-1. **Intercept** opens on Roc, Pazuzu and Algol. Watch once, then choose **See a miss** to compare the same dive. Use **Time the catch** to play. Press **F** or tap **Intercept** as the line crosses gold. The approach slows to 40% for this input.
-2. **Ground orbit** follows Peri around one opponent. Compare the inside turn against Algol or Fafnir with the earlier point where Ifrit can use fire.
-3. **Sky duel** lets two different birds take flight, cross at a matching altitude, trade hits, separate and land.
-
-Select a portrait to swap a champion. The eye cycles through three camera positions. Drag across the court to look around. Sound is opt-in.
+Serving from the root lets the page read Agora’s existing modules, fonts, portraits and GLBs.
+The first scene starts paused if the browser requests reduced motion. Sound is opt-in.
 
 | Control | Action |
 | --- | --- |
-| Space / R | Pause or resume / replay |
-| S | Cycle through normal, half and quarter speed |
+| Champion portrait | Change the selected fighter |
+| Space or R | Pause and resume, or restart the current trial |
+| S | Cycle between full, half and quarter speed |
 | C | Switch between ringside, tactical and close views |
+| Drag across court | Rotate the camera |
 | F | Start a timing attempt, intercept or retry |
-| [ / ] | Pause at the previous or next event |
-| Timeline | Tap a diamond to pause on contact. Drag to seek or focus the slider and use the arrow keys for 10 ms steps. |
+| [ and ] | Pause at the previous and next events |
+| Timeline | Tap a diamond to pause on contact. Drag to seek or use arrow keys for 10 ms steps. |
 
-## What to watch
+## I. Intercept
 
-| Scene time | Successful interception | Failed interception |
+Watch Roc, Pazuzu and Algol once, then choose **See a miss**. For a manual attempt, choose **Time the catch** and press **F** or tap **Intercept** during gold. The approach slows to 40% for the input.
+
+| Scene time | Successful interception | Missed interception |
 | --- | --- | --- |
-| 0.24–2.64 s | The bird takes off and banks. The ground fighter holds position. | Same approach. |
-| 3.10–3.38 s | Launch window. The hybrid makes a brief wing-assisted leap. | An early, late or absent input misses the window. |
-| 3.60 s | Contact checks height and horizontal distance. The pair lock onto a shared arc. No health comes off yet. | The bird continues its dive. |
-| 4.06–4.28 s | Both reach the floor at 4.28 s. The bird takes damage and staggers. | The bird strikes the exposed defender at 4.06 s and lands under its own control at 5.02 s. |
-| 5.22–5.65 s | The ally hits while the bird is staggered. Recovery starts at 5.56 s. | The ally waits for the landing and hits at 5.65 s. |
-| 6.21–6.60 s | The bird regains control, then counters. | The bird can also counter after a natural landing. |
+| 0.24–2.64 s | The bird lifts off, trails both feet and banks. The ground fighter holds position. | Same approach. |
+| 3.10–3.38 s | The hybrid leaps as the bird leads with its beak. | A launch outside this interval misses. |
+| 3.60 s | The bird opens its feet. Contact checks relative height and horizontal distance. The pair lock onto a shared arc without losing HP. | The bird continues the dive. |
+| 4.06–4.28 s | The bird takes impact damage at 4.28 s and crumples onto one shoulder. | The bird hits the exposed defender at 4.06 s and lands under its own control at 5.02 s. |
+| 5.22–5.65 s | The ally strikes while the bird flails. Recovery begins at 5.56 s. | The ally waits until the flier has landed and hits at 5.65 s. |
+| 6.21–7.93 s | The bird gets its feet under itself, scurries between defenders and takes off at 7.54 s. | The bird counters at 6.60 s, gets clear and takes off at 7.93 s. |
+| 9.64–11.40 s | The bird glides down and the group resets. | Same return. |
 
-The hybrid has a 4.3 s cooldown from a successful catch. The bird gets 2.3 s of protection against another catch after recovery. Ground attacks still work during that protection.
+A successful grab costs the hybrid a 4.3 s cooldown. The bird gets 2.3 s of protection against another catch after recovery. Ground attacks can still land during that protection.
 
-## Roster
+## II. Ground orbit
 
-| Role | Preview ranks | Behaviour |
-| --- | --- | --- |
-| Pure flight | Roc ★★, Huma ★★★, Simurgh ★★ | Leave the floor, dive or duel and return to ground range. |
-| Hybrid | Pazuzu ★, Anzu ★, Garuda ★ | Stand on the court and intercept briefly, with distinct lift and turn profiles. |
-| Ground orbit | Peri ★★ | Circle with zero altitude, close to strike range and widen the orbit again. |
-| Ground | Algol ★★★, Ifrit ★★, Fafnir ★★★ | Compare close claws, a longer fire attack and a larger melee body. Algol uses Agora's `ghoul` ID. |
+**Beast duel** opens on Mušḫuššu and Manticore. **Next pair** includes the two encounters with Peri. **Peri’s orbit** restores her original smooth circuit against Algol. Choose either portrait for other matchups, including Ifrit and Fafnir.
 
-## Boundaries and next decisions
+- Mušḫuššu changes direction in short runs. At 3.17 s in the beast duel, he lunges in, snaps and steps back out on the same side.
+- Manticore circles more widely, lowers its body and swipes on the move at 7.03 s. It keeps running past the opponent’s shoulder, then turns on the opposite flank.
+- Against a moving beast, Peri glides on a continuous floor path, casts at the first crossing and is vulnerable when the beast cuts inside on the second. She never gains flight immunity.
+- Against a stationary opponent, each beast initiates the first attack. The opponent intercepts the return pass. Peri’s original encounter retains her previous timing, path and ranged cast.
 
-These are repeatable staged encounters. They use `createBattle` for the game's roster and starting statistics and `orbit` for flight profiles. Within this scene the trial clock owns movement, contact, health and playback. It never steps the tile simulator. Changing the camera, display speed or scrub position cannot give a fighter a different result.
+The movement paths control facing and body lean. Distance travelled along the facing axis controls gait phase, including reverse steps. The history of planted feet drives the dust. Damage still requires range at impact.
 
-The kernel checks the distance between the two bodies when a blow lands. Melee also needs vertical reach. A ranged attack uses three-dimensional distance. A grappled bird cannot be hit until the slam. The floor shadow is visual only. Reach conversion, timing and damage use provisional values. The preview has no obstacles, line-of-sight test, equipment, team AI or full match economy.
+## III. Sky duel
 
-The catch uses the current character files and runtime poses. Pazuzu's hands follow the talons during the drop. The two shorter arm rigs use a simpler reach. Wing and tail overlap can still occur at close camera angles. There are no new clips or changes to meshes, rigs, textures or portraits. No game menu, live targeting, service worker or champion configuration imports this prototype.
+Choose a leader beneath the court or select **Even**. The leader commits both feet. The hesitant bird keeps one foot back and probes with the other. At 3.22 s the leader drives both bodies in the same direction. The defender takes damage, moves farther and drops below the attacker before climbing back. Reverse the lead to mirror the advantage. In an even clash both birds commit, trade damage and wheel apart.
 
-Before a game integration, review the timing band, how long a bird should stay vulnerable, and whether the hybrid should choose its own interception. A full battle needs one authoritative position per unit, an open landing spot, and a fresh reach check for every existing damage path, including queued attacks. Retest with multiple defenders and occupied landing spaces before considering a merge.
+Leadership is a review control. It deliberately isolates the approach and its consequences. It says nothing about which species should win in a match. A future test could let speed and approach angle determine who has the advantage.
 
-## Checks
+## Current assets
 
-Run `node --test bestiary/prototypes/aerial/aerial-kernel.test.mjs` with Node 24 from the repository root.
-The suite checks all 27 trios on catches and misses, all three Peri opponents, all six ordered aerial pairings, timing edges, position continuity, cooldowns, hit eligibility, damage timing, replay, loop boundaries and sound levels.
+| Role | Existing ranks |
+| --- | --- |
+| Pure flight | Roc ★★, Huma ★★★, Simurgh ★★ |
+| Hybrid | Pazuzu ★, Anzu ★, Garuda ★ |
+| Ground orbit | Peri ★★, Mušḫuššu ★★, Manticore ★★★ |
+| Ground | Algol ★★★, Ifrit ★★, Fafnir ★★★ |
+
+Algol uses Agora’s `ghoul` ID. The prototype reads Mušḫuššu’s existing second Nocturne form directly. It leaves the shared rank registry, ongoing redesigns, meshes, textures, rigs, portraits and animation files unchanged. The poses are applied to preview instances only. The short-armed interceptors use a simpler reach than Pazuzu. Close views can reveal feather, tail or limb overlap.
+
+## Boundaries and checks
+
+These encounters follow repeatable, authored trajectories. They use Agora’s `createBattle` for initial stats and `orbit` for flight profiles. The scene clock advances the contact rules, movement and health in 10 ms steps. It never advances the live tile simulator. The ground shadow is visual only. Melee needs horizontal and vertical reach. Ranged attacks use three-dimensional distance. A grappled target cannot be struck until the slam.
+
+Run `node --test bestiary/prototypes/aerial/aerial-kernel.test.mjs` with Node 24. The suite covers all 27 trios on catches and misses, 15 ground pairings, 18 sky scenarios, contact and damage timing, immunity, turning, continuity, replay and sound. Run the browser trial as well to inspect the actual animation.
+
+Timing and damage remain provisional. A full battle still needs landing-space selection, collision handling for additional champions, opponent selection and revalidation of queued attacks. No live menus, champion configuration, offline cache or gameplay code depend on this experiment.

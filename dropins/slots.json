@@ -1044,7 +1044,7 @@
       "branch": "prototype/aerial-grounding-isolated-20261217",
       "requestedBy": "Will",
       "pullRequest": 188,
-      "reason": "Will requested a standalone aerial combat prototype for the dive, interception, grounding and recovery, with Peri circling at ground level, a sky duel and grounded opponents. Keep champion assets and live gameplay unchanged.",
+      "reason": "Will requested an isolated combat prototype with dive interception, physical grounding and recovery, directional sky duels, one-footed strikes and floor encounters between Peri, Mušḫuššu and Manticore. Keep champion assets and live gameplay unchanged.",
       "files": [
         "bestiary/prototypes/aerial/actors.mjs",
         "bestiary/prototypes/aerial/aerial-kernel.mjs",
@@ -1053,6 +1053,8 @@
         "bestiary/prototypes/aerial/court.mjs",
         "bestiary/prototypes/aerial/index.html",
         "bestiary/prototypes/aerial/main.mjs",
+        "bestiary/prototypes/aerial/orbit.mjs",
+        "bestiary/prototypes/aerial/plumage.mjs",
         "bestiary/prototypes/aerial/sound.mjs",
         "bestiary/prototypes/aerial/trials.mjs",
         "bestiary/prototypes/aerial/wake.mjs",

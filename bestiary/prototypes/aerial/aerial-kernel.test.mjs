@@ -6,18 +6,24 @@ import {AirState as A, Roles, TEST_ROSTER, makeCombatant, isAirborne, setFlight,
 import {trial} from './trials.mjs';
 
 const fliers=['Roc','Huma','Simurgh'], hybrids=['Pazuzu','Anzu','Garuda'], ground=['Algol','Ifrit','Fafnir'];
+const orbiters=['Peri','Mushussu','Manticore'];
+const rotation=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} should equal ${b}`);
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const position=u=>[u.x,u.height,u.z];
 const timeline=s=>s.events.map(e=>[e.at,e.kind]);
 
-test('Only pure fliers sustain flight and only Peri can orbit on the floor',()=>{
-  for(const [role,names] of [[Roles.PURE,fliers],[Roles.HYBRID,hybrids],[Roles.GROUND,ground],[Roles.ORBIT,['Peri']]]){
+test('Flight and floor orbits are restricted to their respective rosters',()=>{
+  for(const [role,names] of [[Roles.PURE,fliers],[Roles.HYBRID,hybrids],[Roles.GROUND,ground],[Roles.ORBIT,orbiters]]){
     for(const name of names){
       assert.equal(TEST_ROSTER[name],role);
       const u=makeCombatant(name);
       if(role!==Roles.PURE)assert.throws(()=>setFlight(u,A.AIRBORNE,1));
       if(role!==Roles.ORBIT)assert.throws(()=>orbitGround(u,{x:0,z:0},0));
+      else{
+        orbitGround(u,{x:0,z:0},0,1);
+        assert.deepEqual(position(u),[1,0,0]);
+      }
     }
   }
   const bird=makeCombatant('Huma');
@@ -64,7 +70,7 @@ test('Only a live hybrid can intercept a reachable, diving flier',()=>{
   a.z=2;
   assert.equal(intercept(a,b,0),false);
   a.z=0;
-  for(const name of [...ground,'Peri','Huma'])assert.equal(intercept(makeCombatant(name),b,0),false);
+  for(const name of [...ground,...orbiters,'Huma'])assert.equal(intercept(makeCombatant(name),b,0),false);
   assert.equal(intercept({...a,alive:false},b,0),false);
   assert.equal(intercept(a,{...b,alive:false},0),false);
   assert.equal(a.readyAt,0);
@@ -127,20 +133,32 @@ function checkReplay(s){
     const key=e.at+'/'+e.to;
     events.set(key,(events.get(key)??0)+e.damage);
   }
-  for(const u of s.at(0)){
+  for(const [i,u] of s.at(0).entries()){
+    const end=s.at(s.duration)[i];
+    near(flat(u,end),0);near(u.height,end.height);
+    assert.ok(rotation(u.yaw,end.yaw)<.2,u.name+' should restart facing the same way');
     const stats=statsOf(u.cid,u.star);
     assert.equal(u.hp,stats.hp);
     assert.equal(u.range,stats.range);
   }
   for(let t=10;t<=s.duration;t+=10){
     const frame=s.at(t), prev=s.at(t-10);
+    // An orbit attack can pass the opposite shoulder, never through the torso.
+    if(s.mode==='orbit')assert.ok(flat(...frame)>.9,'Ground overlap at '+t+' ms');
     for(const [i,u] of frame.entries()){
       const label=u.name+' at '+t+' ms';
-      assert.ok(u.height>=0 && Number.isFinite(u.yaw),label);
+      assert.ok(u.height>=0,label);
+      // Compare headings modulo a full turn. A change through ±π is continuous.
+      for(const axis of ['yaw','pitch','bank']){
+        assert.ok(rotation(u[axis],prev[i][axis])<.25,label+' '+axis);
+      }
       // Even the fastest leap should never teleport between adjacent ticks.
       assert.ok(Math.hypot(flat(u,prev[i]),u.height-prev[i].height)<.12,label);
       assert.equal(prev[i].hp-u.hp,events.get(t+'/'+u.name)??0,label);
-      if(u.role===Roles.GROUND || u.role===Roles.ORBIT)assert.equal(u.height,0,label);
+      if(u.role===Roles.GROUND || u.role===Roles.ORBIT){
+        assert.equal(u.height,0,label);
+        assert.equal(u.state,A.GROUNDED,label);
+      }
     }
   }
 }
@@ -152,7 +170,7 @@ test('All 27 line-ups land clean catches and missed dives with different attack 
     const caught=trial(options), missed=trial({...options,launch:2940});
     assert.equal(caught.caught,true);
     assert.equal(missed.caught,false);
-    assert.deepEqual(timeline(caught),[[3600,'catch'],[4280,'slam'],[5220,strike],[6600,'strike']]);
+    assert.deepEqual(timeline(caught),[[3600,'catch'],[4280,'slam'],[5220,strike]]);
     assert.deepEqual(timeline(missed),[[3600,'miss'],[4060,'swoop'],[5650,strike],[6600,'strike']]);
     for(const s of [caught,missed]){
       checkReplay(s);
@@ -161,7 +179,10 @@ test('All 27 line-ups land clean catches and missed dives with different attack 
       assert.ok(isAirborne(s.at(2000)[0]));
       assert.equal(s.at(3590)[0].state,A.DIVING);
       assert.equal(s.at(s.caught?5210:5640)[2].clip,'attack');
-      assert.equal(s.at(6600)[0].clip,'attack');
+      assert.ok(s.at(3000)[0].stream>.9);
+      assert.ok(s.at(3000)[0].pitch>.4);
+      assert.equal(s.at(3600)[0].stream,0);
+      assert.ok(isAirborne(s.at(9100)[0]));
       assert.equal(s.at(s.duration)[0].state,A.GROUNDED);
     }
     assert.equal(caught.at(3600)[0].state,A.GRAPPLED);
@@ -169,6 +190,16 @@ test('All 27 line-ups land clean catches and missed dives with different attack 
     assert.equal(caught.at(4280)[0].state,A.STAGGERED);
     assert.equal(caught.at(5560)[0].state,A.RECOVERING);
     assert.equal(caught.at(6210)[0].state,A.GROUNDED);
+    const stunned=caught.at(4600)[0],running=caught.at(7100)[0];
+    assert.ok(stunned.crumple>.8 && Math.abs(stunned.bank)>.15);
+    assert.ok(caught.at(5360)[0].flail>.8);
+    assert.ok(running.scurry>.8 && flat(running,stunned)>.6);
+    assert.equal(running.height,0);
+    assert.equal(caught.at(7790)[0].state,A.TAKEOFF);
+    assert.equal(caught.at(9100)[0].flail,0);
+    assert.equal(caught.at(9100)[1].hp,caught.at(0)[1].hp);
+    assert.equal(missed.at(6600)[0].clip,'attack');
+    assert.equal(missed.at(4600)[0].crumple,0);
     assert.equal(missed.at(3600)[0].state,A.DIVING);
     assert.equal(missed.at(4280)[0].state,A.LANDING);
     assert.equal(missed.at(5020)[0].state,A.GROUNDED);
@@ -208,39 +239,102 @@ test('Peri circles at floor level and is reachable on the inner arc',()=>{
   }
 });
 
-test('All distinct sky pairings clash within reach, separate and land naturally',()=>{
+test('Mušḫuššu cuts in and out while Manticore carries through the strike',()=>{
+  // Count sustained changes of radial direction before either commits.
+  function feints(s){
+    let direction=0,count=0;
+    for(let t=100;t<=2500;t+=100){
+      const delta=flat(...s.at(t))-flat(...s.at(t-100));
+      if(Math.abs(delta)<.05)continue;
+      if(direction*delta<0)count++;
+      direction=delta;
+    }
+    return count;
+  }
+  for(const opponent of ground){
+    const serpent=trial({mode:'orbit',orbiter:'Mushussu',opponent});
+    const lion=trial({mode:'orbit',orbiter:'Manticore',opponent});
+    assert.ok(feints(serpent)>feints(lion));
+    for(const s of [serpent,lion]){
+      checkReplay(s);
+      const kind=s===serpent?'snap':'rake';
+      assert.deepEqual(timeline(s),[[3170,kind],[7030,opponent==='Ifrit'?'ember':'counter']]);
+      assert.deepEqual(s.events.map(e=>e.from),s.names);
+      assert.ok(s.at(3170)[0].surge>.6);
+      assert.ok(canHit(...s.at(3170),{range:1.25}));
+      assert.ok(flat(...s.at(2670))>2 && flat(...s.at(3670))>1.8);
+    }
+    assert.ok(serpent.at(2670)[0].x*serpent.at(3670)[0].x>0);
+    assert.ok(serpent.at(3670)[0].stride<serpent.at(3170)[0].stride);
+    assert.ok(lion.at(2670)[0].x*lion.at(3670)[0].x<0);
+    assert.ok(lion.at(3670)[0].stride>lion.at(3170)[0].stride);
+  }
+});
+
+test('Every orbit pairing meets twice on the floor and trades attacks in either roster order',()=>{
+  const strike={Peri:'spell',Mushussu:'snap',Manticore:'rake'};
+  for(const orbiter of orbiters)for(const opponent of orbiters){
+    const options={mode:'orbit',orbiter,opponent};
+    if(orbiter===opponent){assert.throws(()=>trial(options));continue}
+    const s=trial(options);
+    checkReplay(s);
+    const [first,second]=orbiters.filter(name=>s.names.includes(name));
+    assert.deepEqual(timeline(s),[[3170,strike[first]],[7030,strike[second]]]);
+    assert.deepEqual(s.events.map(e=>[e.from,e.to]),[[first,second],[second,first]]);
+    for(const e of s.events){
+      const i=s.names.indexOf(e.from), pair=s.at(e.at), attacker=pair[i];
+      assert.ok(canHit(attacker,pair[1-i],{range:attacker.range*1.25}));
+      if(attacker.name==='Peri')continue;
+      assert.ok(attacker.surge>.6);
+      const before=s.at(e.at-500)[i].x,after=s.at(e.at+500)[i].x;
+      assert.equal(before*after<0,attacker.name==='Manticore');
+    }
+    for(const [i,u] of s.at(0).entries())assert.ok(flat(u,s.at(2100)[i])>1);
+  }
+});
+
+test('All six sky pairings support an even clash and a push in either direction',()=>{
+  assert.throws(()=>trial({mode:'sky',advantage:2}));
   for(const flier of fliers)for(const rival of fliers){
     const options={mode:'sky',flier,rival};
     if(flier===rival){assert.throws(()=>trial(options));continue}
-    const s=trial(options);
-    checkReplay(s);
-    assert.deepEqual(timeline(s),[[3220,'clash'],[3220,'clash']]);
-    assert.deepEqual(s.events.map(e=>e.to),[rival,flier]);
-    const [a,b]=s.at(3220);
-    assert.ok(isAirborne(a) && isAirborne(b));
-    assert.ok(canHit(a,b,{range:1.13,verticalReach:.38}));
-    assert.ok(flat(...s.at(4800))>flat(a,b));
-    assert.ok(s.at(6000).every(u=>u.state===A.LANDING));
-    assert.ok(s.at(s.duration).every(u=>u.state===A.GROUNDED && u.height===0));
+    for(const advantage of [0,1,-1]){
+      const s=trial({...options,advantage});
+      checkReplay(s);
+      const contact=s.at(3220),after=s.at(4260);
+      assert.ok(contact.every(u=>isAirborne(u)&&u.claw>.9));
+      assert.ok(flat(...contact)>.7,'Both bodies need room to extend their feet');
+      assert.ok(canHit(...contact,{range:1.41,verticalReach:.38}));
+      assert.ok(flat(...s.at(4800))>flat(...contact));
+      assert.ok(s.at(6000).every(u=>u.state===A.LANDING));
+      assert.ok(s.at(s.duration).every(u=>u.state===A.GROUNDED && u.height===0));
+      if(!advantage){
+        assert.deepEqual(timeline(s),[[3220,'clash'],[3220,'clash']]);
+        assert.deepEqual(s.events.map(e=>e.to),[rival,flier]);
+        assert.ok(contact.every(u=>!u.cautious&&u.hp<u.maxhp));
+        continue;
+      }
+      const win=advantage>0?0:1,lose=1-win;
+      assert.deepEqual(timeline(s),[[3220,'clash']]);
+      assert.equal(s.events[0].from,contact[win].name);
+      assert.equal(s.events[0].to,contact[lose].name);
+      assert.equal(contact[win].cautious,0);
+      assert.equal(contact[lose].cautious,1);
+      assert.equal(after[win].hp,after[win].maxhp);
+      assert.ok(after[lose].hp<after[lose].maxhp);
+      const displacement=i=>advantage*(after[i].x-contact[i].x);
+      assert.ok(displacement(win)>0 && displacement(lose)>displacement(win));
+      assert.ok(after[lose].height<after[win].height && after[lose].flail>0);
+    }
   }
 });
 
 test('Seeking back and forth reproduces the same poses, health and events',()=>{
-  for(const options of [{},{launch:null},{mode:'orbit'},{mode:'sky'}]){
+  for(const options of [{},{launch:null},{mode:'orbit'},{mode:'sky'},{mode:'sky',advantage:-1},
+    {mode:'orbit',orbiter:'Mushussu',opponent:'Manticore'}]){
     const a=trial(options), b=trial(options);
     assert.deepEqual(a.events,b.events);
     for(const t of [a.duration,0,3270,4280,3390,3210,0,4280,a.duration])assert.deepEqual(a.at(t),b.at(t));
-  }
-});
-
-test('The end of each loop matches the opening positions',()=>{
-  for(const options of [{},{launch:null},{mode:'orbit'},{mode:'sky'}]){
-    const s=trial(options);
-    for(const [i,u] of s.at(0).entries()){
-      const final=s.at(s.duration)[i];
-      near(flat(u,final),0);
-      near(u.height,final.height);
-    }
   }
 });
 
@@ -254,10 +348,13 @@ test('A fractional frame immediately before impact cannot show damage',()=>{
 
 test('A simultaneous clash produces one sound, with finite bounded samples',async()=>{
   const {score,samples}=await import('./sound.mjs');
-  const events=[{}, {launch:2940}, {mode:'orbit'}, {mode:'orbit',ground:'Ifrit'}, {mode:'sky'}]
+  const events=[{}, {launch:2940}, {mode:'orbit'}, {mode:'orbit',ground:'Ifrit'}, {mode:'sky'},
+    {mode:'orbit',orbiter:'Mushussu',opponent:'Manticore'}]
     .flatMap(options=>score(trial(options)));
   assert.equal(events.filter(([,key])=>key==='clash').length,1);
-  for(const cue of new Set(events.map(([,key])=>key))){
+  const keys=new Set(events.map(([,key])=>key));
+  assert.ok(keys.has('snap')&&keys.has('rake'));
+  for(const cue of keys){
     const pcm=samples(cue,44100);
     assert.ok(pcm.some(s=>Math.abs(s)>.01),cue);
     assert.ok(pcm.every(s=>Number.isFinite(s)&&Math.abs(s)<.68),cue);

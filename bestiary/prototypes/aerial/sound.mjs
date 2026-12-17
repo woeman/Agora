@@ -13,13 +13,21 @@ const sounds={
   swoop:[['wind',0,.49,.005,1.02,1440,226],['tone',.01,.45,.006,.37,129,54]],
   spell:[['tone',0,.87,.009,.11,783,781],['tone',.015,1.13,.002,.09,1175,1171],['wind',0,.49,.02,.35,3500,1180]],
   ember:[['wind',0,.76,.024,.94,863,136],['tone',0,.47,.02,.24,92,46]],
+  snap:[['wind',0,.21,.003,.88,4010,680],['tone',.014,.18,.003,.28,236,111]],
+  rake:[['wind',0,.48,.018,.92,3590,285],['wind',.07,.56,.013,.67,810,187],['tone',.03,.43,.006,.36,138,51]],
   clash:[['wind',0,.85,.003,1.1,2410,120],['tone',0,.56,.013,.32,193,57],['tone',.012,.86,.009,.088,1176,1162]]
 };
 
 export function score(sim){
   const cues=sim.events.filter((e,i,all)=>!i||e.at!==all[i-1].at).map(e=>[e.at,e.kind]);
   if(sim.mode!=='orbit')cues.push([170,'lift'],[1490,'turn']);
-  if(sim.mode==='catch')cues.push([2640,'dive']);
+  if(sim.mode==='catch'){
+    cues.push([2640,'dive'],[sim.caught?7410:7800,'lift'],[8820,'turn']);
+    if(sim.caught)cues.push([4740,'turn'],[5320,'turn'],[5810,'turn']);
+  }
+  if(sim.encounter)for(const e of sim.events){
+    if(e.kind==='rake'||e.kind==='snap')cues.push([e.at-260,'turn']);
+  }
   if(sim.mode==='sky')cues.push([2340,'dive'],[3840,'turn'],[5350,'turn']);
   return cues.sort(([a],[b])=>a-b);
 }
