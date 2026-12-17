@@ -1,4 +1,5 @@
 import {nasnasGallery} from './nasnas-gallery.js';
+import {prepareJinn,jinnMotion} from './jinn.js';
 import {hoardFire} from './hoard-fire.js';
 import {winter} from './damavand.js';
 import {skyFire} from './sky-fire.js';
@@ -15,14 +16,14 @@ import {graphics} from './display.js';
 
 // Geometry and textures belong to a single GLTF load. Sprite maps for eyes
 // are shared by deepEyes and stay alive across model changes.
-function dispose(root) {
+function dispose(root,rigReleased=false) {
   const assets=new Set();
   root.traverse(o=>{
     if(o.geometry && !o.isSprite) assets.add(o.geometry);
-    if(o.skeleton) assets.add(o.skeleton);
+    if(o.skeleton && !rigReleased) assets.add(o.skeleton);
     for(const m of [].concat(o.material||[])) {
       if(!o.isSprite) for(const value of Object.values(m)) if(value?.isTexture) assets.add(value);
-      assets.add(m);
+      if(!rigReleased) assets.add(m);
     }
   });
   for (const asset of assets) asset.dispose?.();
@@ -67,6 +68,7 @@ export function showcase(cv,progress) {
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){
+    if(profile?.finish.jinn){yaw=.08;tilt=.13;zoom=1;dirty=true;return}
     if(profile?.finish.sky){yaw=.1;tilt=.143;zoom=1;dirty=true;return}
     yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak','nasnas'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
   function resize(){
@@ -90,13 +92,14 @@ export function showcase(cv,progress) {
     e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.63,1.5);dirty=true;
   },{passive:false});
   function tell(){if(action)progress(action.time,action.getClip().duration)}
-  let life=null,layer=null,profile=null,split=null,mirror=null,fire=null;
+  let life=null,layer=null,profile=null,split=null,mirror=null,fire=null,elements=null;
   function loop(now){
     requestAnimationFrame(loop);
     const dt=Math.min(.06,(now-last)/1000);last=now;
     if(!model || document.hidden || (!playing&&!dirty))return;
     if(playing){
       mixer.update(dt*rate);flameTick(dt*rate,renderer.domElement.height);
+      elements?.update(dt*rate);
       if(now-lastProgress>65){tell();lastProgress=now}
     }
     const clip=action.getClip(),attack=clip.name.startsWith('attack'),cast=clip.name==='cast';
@@ -108,6 +111,11 @@ export function showcase(cv,progress) {
     const running=profile?.id==='kusarikku' && (cast||attack);
     let range=running?(cast?4.75:4.22):profile?(cast?(tide?4.34:4.49):attack?(tide?4.14:3.91):tide?3.43:3.15):3.08;
     let y=running?.57:profile?(cast?.74:attack?.64:tide?.492:.56):.49;
+    if(elements){
+      // Keep a common field of view across ranks, including Ifrit's widest swing.
+      range=3.52;
+      y=profile.finish.galleryScale[profile.star-1]*(profile.id==='djinn'?.53:.5);
+    }
     if(split){
       const k=profile.finish.galleryScale[profile.star-1];
       range=k*(attack?5.15:clip.name==='idle'?4.45:4.7);
@@ -176,6 +184,10 @@ export function showcase(cv,progress) {
   }
   requestAnimationFrame(loop);
   function clear(){
+    // jinnMotion owns the cloned materials and skeletons. The gallery still
+    // owns their geometry and texture maps, unlike the shared board cache.
+    const rigReleased=!!elements;
+    elements?.dispose();elements=null;
     fire?.dispose();fire=null;
     life?.dispose();layer?.dispose();life=layer=profile=null;
     split?.dispose();split=null;
@@ -183,7 +195,7 @@ export function showcase(cv,progress) {
     playing=false;action=null;clips=[];
     if(!model)return;
     mixer.stopAllAction();mixer.uncacheRoot(model);
-    turn.remove(model);dispose(model);
+    turn.remove(model);dispose(model,rigReleased);
     model=mixer=null;
   }
   function choose(i){
@@ -211,7 +223,10 @@ export function showcase(cv,progress) {
     if(signal.aborted){dispose(gl.scene);return null}
     const rig=prepareModel(id,gl,ranked);
     const hollow=ranked?.id==='fafnir',nasnas=ranked?.id==='nasnas';
-    if(hollow||nasnas){
+    let jinn=null;
+    if(ranked?.finish.jinn){
+      jinn=prepareJinn(rig,ranked,gl.animations,true);
+    }else if(hollow||nasnas){
       const k=ranked.finish.galleryScale[star-1];
       rig.position.set(0,(nasnas?.95175:.955)*k,0);
       rig.scale.setScalar(k);
@@ -229,7 +244,7 @@ export function showcase(cv,progress) {
       rig.scale.setScalar(k);
     }
     const idle=CLIP_SWAP[id]?.idle||'idle';
-    const takes=gl.animations.filter(c=>c.duration>0 && !(hollow && c.name==='breath') && CLIP_SWAP[id]?.[c.name]!==null);
+    const takes=(jinn?.actions||gl.animations).filter(c=>c.duration>0 && !(hollow && c.name==='breath') && CLIP_SWAP[id]?.[c.name]!==null);
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
     let echo=null;
@@ -245,7 +260,7 @@ export function showcase(cv,progress) {
     clear();profile=ranked;mirror=echo;
     if(!keepCamera){
       reset();
-      if(ranked && !ranked.finish.sky && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
+      if(ranked && !ranked.finish.sky && !jinn && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
     }
     if(!keepCamera && ranked?.id==='ghoul'){yaw=.06;tilt=.105}
     key.intensity=ranked?3.09:2.55;
@@ -264,15 +279,21 @@ export function showcase(cv,progress) {
       if(!o.isMesh)return;
       o.castShadow=!(ranked?.id==='peri' && o.material?.transparent);
       o.receiveShadow=true;
+      if(jinn)return;
       if(hollow||nasnas){o.frustumCulled=false;return}
       for(const m of [].concat(o.material)) {
         // A painted metal texture needs a diffuse term without an HDR environment.
         if(m.isMeshStandardMaterial && m.metalnessMap) m.metalness*=.68;
       }
     });
-    if(!ranked||!['nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id,model);
-    flameIt(id,model);
-    if(nasnas){
+    if(!jinn){
+      if(!ranked||!['nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id,model);
+      flameIt(id,model);
+    }
+    if(jinn){
+      // Separate from the action mixer so a change of take keeps the current flowing.
+      elements=jinnMotion(model,jinn);
+    }else if(nasnas){
       renderer.localClippingEnabled=!!mirror;
       split=nasnasGallery(scene,turn,gl,mirror,quality.lite);
     }else if(ranked?.finish.sky)fire=skyFire(model,id,star,quality.lite);
@@ -294,6 +315,7 @@ export function showcase(cv,progress) {
     seek(f){
       if(!action)return;
       action.time=action.getClip().duration*Math.min(f,.99999);
+      elements?.seek(action.time);
       mixer.update(0);dirty=true;tell();
     }};
 }

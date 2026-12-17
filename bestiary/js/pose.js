@@ -166,6 +166,8 @@ export function prepareModel(id, gl, form) {
   // Algol was authored facing +Z and has its own drape and jaw channels.
   if(form?.id==='ghoul'){gl.scene.updateMatrixWorld(true);return gl.scene}
   const sc = gl.scene;
+  // These rigs already face forward. The old adjustments would twist their necks.
+  if(form?.finish?.jinn)return sc;
   // Both halves already face forward and share their own veil choreography.
   if(form?.id==='nasnas')return sc;
   if(id==='lamassu' && form?.id==='lamassu' && sc.getObjectByName('LamassuRig')?.userData.frontal){
@@ -196,9 +198,16 @@ export function prepareModel(id, gl, form) {
 
 // copy a model so a rigged one gets its own skeleton (a plain clone would still follow the original's bones)
 export function skinClone(src) {
-  const c = src.clone(true), bones = {};
+  const c = src.clone(true), bones = {}, skins = new Map();
   c.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  c.traverse(o => { if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses), o.bindMatrix); } });
+  // Meshes sharing a skin in the source share a single bone texture in
+  // this clone. A second figure still needs its own animated skeleton.
+  c.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const sk = o.skeleton;
+    if (!skins.has(sk)) skins.set(sk,new Skeleton(sk.bones.map(b => bones[b.name] || b), sk.boneInverses));
+    o.bind(skins.get(sk), o.bindMatrix);
+  });
   return c;
 }
 
