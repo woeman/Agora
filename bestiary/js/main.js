@@ -6,6 +6,8 @@ import {bonds,bondButton,bondDetail} from './synergies.js';
 import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf, shopPoolOf, dragonsOf, realmsOf, vellumLink, playable, hasTrait, traitsOf, placesOf, MAXLVL, START_LVL, XPNEED, LVL_ODDS} from './data.js';
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
+import {formationWanted} from './formation.js';
+const FORMATION = formationWanted(); // hold formation, step out to strike
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {flightCameraPose} from './camera-views.js';
@@ -135,6 +137,12 @@ function boot() {
     const line = (cid, r) => [1, 2, 3].map(star => ({cid, star, c: star * 2 - 1, r}));
     sandbox({side: 'A', A: line('girtablilu', HALF), B: line('humbaba', HALF - 1)});
     banner('Girtablilu', 'One to three stars, left to right. Move them or press Fight.');
+  } else if (new URLSearchParams(location.search).get('lineup') === 'formation') {
+    // Formation prototype (Dec 17): two lines a side, every movement type on both teams. Move them or press Fight.
+    const p = (cid, c, r, star = 1) => ({cid, star, c, r});
+    sandbox({side: 'A', A: [p('pazuzu', 2, 4), p('humbaba', 3, 4), p('mushussu', 4, 4), p('ifrit', 2, 6), p('simurgh', 3, 6), p('anzu', 4, 6)],
+      B: [p('manticore', 2, 3), p('ghoul', 3, 3, 2), p('garuda', 4, 3), p('roc', 2, 1, 2), p('peri', 3, 1), p('huma', 4, 1)]});
+    banner('Formations', 'Each side holds two lines. Fighters step out to strike, then return. Press Fight.');
   } else picker();
 }
 
@@ -213,7 +221,7 @@ function sbFight(keep) {
   if (!S.sb.A.length || !S.sb.B.length) return toast(!S.sb.A.length ? 'Put at least one champion on your side first.' : 'Switch to Their side and give them at least one champion.');
   S.save = keep || sbSave(); S.phase = 'fight'; S.sel = null;
   // the fight stays on the floor you set up on (Will, Dec 13)
-  battle = createBattle(sbArmy(S.sb.A), sbArmy(S.sb.B), S.seed);
+  battle = createBattle(sbArmy(S.sb.A), sbArmy(S.sb.B), S.seed, {formation: FORMATION});
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   S.startIn = 3.4; draw(); panBuild();
 }
@@ -233,7 +241,7 @@ function sbDraw() {
   if (!plan) return board.highlight(() => '');
   // the champion cards and the battle stats show while you set up too, not only once the fight starts (Will, Dec 13)
   const key = [...S.sb.A, ...S.sb.B].map(b => b.u.key + '@' + b.c + ',' + b.r).join(' ');
-  if (key !== S.previewKey) { S.previewKey = key; S.preview = key ? createBattle(sbArmy(S.sb.A), sbArmy(S.sb.B), S.seed) : null; panBuild(); }
+  if (key !== S.previewKey) { S.previewKey = key; S.preview = key ? createBattle(sbArmy(S.sb.A), sbArmy(S.sb.B), S.seed, {formation: FORMATION}) : null; panBuild(); }
   const at = sel && [...S.sb.A, ...S.sb.B].find(b => b.u === sel), pu = at && S.preview && S.preview.units.find(x => x.c === at.c && x.r === at.r);
   if (pu) panFocus({unit: pu}); else document.querySelectorAll('#pcards .pc.lit').forEach(x => x.classList.remove('lit'));
   const fig = (b, side) => ({key: b.u.key, cid: b.u.cid, star: b.u.star, side, zone: 'board', c: b.c, r: b.r});
@@ -427,7 +435,7 @@ function fight() {
   S.phase = 'fight'; S.sel = null;
   const mine = S.board.map(b => ({cid: b.u.cid, star: b.u.star, c: b.c, r: b.r, items: b.u.items}));
   S.itemSel = -1; S.foe = opponent(); toast('You face ' + S.foe.name, 1800);
-  battle = createBattle(mine, S.foe.army, S.seed + S.ri);
+  battle = createBattle(mine, S.foe.army, S.seed + S.ri, {formation: FORMATION});
   stopMeter = startMeter(battle,{base:'art/',compact:true});
   board.sync(battle.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u})), battle);
   draw();

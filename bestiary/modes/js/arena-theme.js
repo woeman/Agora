@@ -2,7 +2,8 @@
 // region, creature pool, rules or music.
 export const ARENA_PREFERENCE = 'agora-arena-environment';
 export const NOCTURNE = 'sapphire-nocturne';
-const valid = value => value === NOCTURNE || value === 'sapphire-night' || value === 'regional';
+// Will (Dec 17): the old regional courts are retired. Only Sapphire (Night or Nocturne) and The Sundering remain.
+const valid = value => value === NOCTURNE || value === 'sapphire-night';
 const query = new URLSearchParams(location.search).get('arena');
 const isAgora = /\/agora\.html$/.test(location.pathname);
 function savedArena() {
@@ -19,7 +20,7 @@ let babylon = false, sundering = false;
 // Travelling to another region during the match must not change the controls.
 export function useMatchArena(game) {
   sundering = !!game?.setup?.sundering;
-  babylon = game?.home === 'mideast' && !game.setup.lesson;
+  babylon = !!game && !game.setup?.lesson; // every match defaults to the Nocturne court
 }
 export const isNocturne = () => isAgora && (sundering || (choice ? choice === NOCTURNE : babylon));
 
@@ -36,10 +37,7 @@ export function syncQuickPlay(link, picker) {
 
 export function arenaThemeFor(region) {
   // The Oracle shares the renderer, but keeps its own regional presentation.
-  if (!isAgora) return query === 'sapphire-night' ? 'sapphire-night' : null;
-  if (sundering) return 'sapphire-night';
-  if (choice === 'regional') return null;
-  return isNocturne() || choice === 'sapphire-night' || region === 'mideast' ? 'sapphire-night' : null;
+  return 'sapphire-night';
 }
 
 export function applyArenaPresentation(region) {

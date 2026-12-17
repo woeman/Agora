@@ -6,6 +6,7 @@
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
+import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -47,12 +48,13 @@ function makeUnit(spec, side, uid = UID++) {
   return u;
 }
 
-export function createBattle(aSpecs, bSpecs, seed = 1) {
+export function createBattle(aSpecs, bSpecs, seed = 1, opts = {}) {
   const R = rng(seed);
-  const B = {t: 0, units: [], events: [], over: false, winner: null, R, side: {A: {}, B: {}}};
+  const B = {t: 0, units: [], events: [], over: false, winner: null, R, side: {A: {}, B: {}}, formation: !!opts.formation};
   for (const s of aSpecs) B.units.push(makeUnit(s, 'A'));
   for (const s of bSpecs) B.units.push(makeUnit(s, 'B'));
   for (const side of ['A', 'B']) applySynergies(B, side);
+  if (B.formation) for (const u of B.units) { u.hc = u.c; u.hr = u.r; }
   B.step = dt => step(B, dt);
   return B;
 }
@@ -177,6 +179,7 @@ function stepToward(B, u, t) {
   if (best) { u.c = best[0]; u.r = best[1]; emit(B, {t: 'move', u: u.uid}); }
 }
 function landBeside(B, u, t, far) {
+  if (B.formation) return true; // formation fights: nobody leaves their cell for good; the step-out shows the move
   const opts = [];
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const c = t.c + dc, r = t.r + dr; if ((dc || dr) && free(B, c, r)) opts.push([c, r]); }
   if (!opts.length) return false;
@@ -225,6 +228,7 @@ const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); 
 // and the double slam share one cast's power and mana gain for those struck.
 const footfalls = [[.4, .25], [1.2, .25], [2, .5]];
 function pushBack(B, u, v) {
+  if (B.formation) return;
   const dc = v.c - u.c, dr = v.r - u.r;
   // Try straight out, then the two nearest outward directions. Reserve each
   // landing immediately so simultaneous stomps cannot stack units on a cell.
@@ -328,7 +332,7 @@ function step(B, dt) {
   // the Kraken's arms: at the bell it drags the farthest rival into reach and holds it a moment (Will, Dec 13)
   if (B.t === 0) for (const u of B.units) if (u.d.grab && u.alive) { const E = foes(B, u).filter(v => !v.hidden); const f = E.length ? E.reduce((m, v) => cheb(v, u) > cheb(m, u) ? v : m) : null;
     if (f && cheb(f, u) > u.range) { landBeside(B, f, u); emit(B, {t: 'grab', a: u.uid, b: f.uid}); B.stunMul = 1; stun(B, f, u.d.grab); u.target = f; } }
-  if (B.t === 0) for (const u of B.units) if (u.flyIn) { const E = foes(B, u); const back = E.length ? E.reduce((m, v) => (u.side === 'A' ? v.r < m.r : v.r > m.r) ? v : m) : null; if (back) landBeside(B, u, back, true); }
+  if (B.t === 0 && !B.formation) for (const u of B.units) if (u.flyIn) { const E = foes(B, u); const back = E.length ? E.reduce((m, v) => (u.side === 'A' ? v.r < m.r : v.r > m.r) ? v : m) : null; if (back) landBeside(B, u, back, true); }
   B.t += dt;
   for (const side of ['A', 'B']) {
     const S = B.side[side];
@@ -343,6 +347,7 @@ function step(B, dt) {
     if (u.regen && u.hp < u.maxhp) { u.rAcc = (u.rAcc || 0) + u.maxhp * u.regen * dt; if (u.rAcc >= 25) { heal(B, u, u.rAcc); u.rAcc = 0; } }
     if (u.stun > 0) { u.stun -= dt; continue; }
     if (u.hoardFire) continue;
+    if (B.formation) { formationAct(B, u, dt); continue; }
     const t = pickTarget(B, u); if (!t) continue;
     if (u.mana >= u.maxMana && (u.cid !== 'fafnir' || cheb(u, t) <= u.d.ab.r)) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; continue; }
     if (cheb(u, t) > u.range) { u.moveCd -= dt; if (u.moveCd <= 0) { u.moveCd = .42; stepToward(B, u, t); } continue; }
@@ -350,22 +355,7 @@ function step(B, dt) {
     u.cd -= dt * asNow;
     if (u.cd <= 0) {
       u.cd += 1;
-      const ruby = rubyTarget(B, u);
-      const victim = ruby || basicTarget(B, u, t);
-      const clash = isSkyborne(u.d) && isSkyborne(victim.d);
-      if (clash) {
-        // Misses, dodges and blocks spend the same attack. No extra hit,
-        // crowd control or free counterattack. Spells retain their own rules.
-        u.groundAttacksDue = GROUND_ATTACKS;
-        victim.contestedUntil = B.t + INTERCEPT_WINDOW;
-        victim.challenger = u.uid;
-      } else if (u.groundAttacksDue > 0) u.groundAttacksDue--;
-      emit(B, {t: 'atk', a: u.uid, b: victim.uid, ranged: !!ruby || (!clash && u.range > 1), ...(ruby ? {ruby:true} : {}), ...(clash ? {clash: true} : {})});
-      const n = damage(B, u, victim, u.atk * u.atkMul, 'atk');
-      u.mana = Math.min(u.maxMana, u.mana + 10 * u.manaMul);
-      if (n && u.steal) heal(B, u, n * u.steal);
-      if (n && u.splash) { const s = foes(B, u).find(v => v !== victim && cheb(v, victim) === 1); if (s) damage(B, u, s, u.atk * u.atkMul * u.splash, 'splash'); }
-      if (n && u.venom) poison(victim, u.venom, 3, u);
+      strike(B, u, t);
     }
   }
   // Resolve after ordinary actions on both sides. A new stun gets its full
@@ -373,6 +363,47 @@ function step(B, dt) {
   for (const u of B.units) if (u.alive && u.hoardFire) advanceHoardFire(B, u);
   const aLive = B.units.some(u => u.alive && u.side === 'A'), bLive = B.units.some(u => u.alive && u.side === 'B');
   if (!aLive || !bLive || B.t >= MAX_T) { B.over = true; B.winner = aLive && !bLive ? 'A' : bLive && !aLive ? 'B' : 'draw'; emit(B, {t: 'end', w: B.winner}); }
+}
+
+function strike(B, u, t, extra = {}) {
+  const ruby = B.formation ? null : rubyTarget(B, u);
+  const victim = ruby || (B.formation ? t : basicTarget(B, u, t));
+  const clash = isSkyborne(u.d) && isSkyborne(victim.d);
+  if (clash) {
+    // Misses, dodges and blocks spend the same attack. No extra hit,
+    // crowd control or free counterattack. Spells retain their own rules.
+    u.groundAttacksDue = GROUND_ATTACKS;
+    victim.contestedUntil = B.t + INTERCEPT_WINDOW;
+    victim.challenger = u.uid;
+  } else if (u.groundAttacksDue > 0) u.groundAttacksDue--;
+  emit(B, {t: 'atk', a: u.uid, b: victim.uid, ranged: !!ruby || (!clash && u.range > 1), ...(ruby ? {ruby:true} : {}), ...(clash ? {clash: true} : {}), ...extra});
+  const n = damage(B, u, victim, u.atk * u.atkMul, 'atk');
+  u.mana = Math.min(u.maxMana, u.mana + 10 * u.manaMul);
+  if (n && u.steal) heal(B, u, n * u.steal);
+  if (n && u.splash) { const s = foes(B, u).find(v => v !== victim && cheb(v, victim) === 1); if (s) damage(B, u, s, u.atk * u.atkMul * u.splash, 'splash'); }
+  if (n && u.venom) poison(victim, u.venom, 3, u);
+}
+
+// Formation fights (formation.js): hold the cell, step out to strike, walk back.
+function formationAct(B, u, dt) {
+  const asNow = u.as * u.asMul * (1 + u.buffs.reduce((s, b) => s + (b.as || 0), 0));
+  if (u.cd > 0) u.cd -= dt * asNow; // the next swing winds up while walking, so distance costs travel, not a lost attack
+  const o = u.out;
+  if (o) { // out on a strike: land the blow on arrival, then walk home
+    if (!o.hit && B.t >= o.hitAt) { o.hit = true; if (o.tgt.alive && !o.tgt.hidden) { strike(B, u, o.tgt, {out: true}); if (moveOf(u.d) === 'hopper') u.hopped = true; } }
+    if (B.t >= o.backAt) { u.out = null; emit(B, {t: 'home', u: u.uid}); }
+    else return;
+  }
+  const t = forcedTarget(u) ? u.taunt : formationTarget(B, u);
+  if (!t) return;
+  if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
+  if (u.cd > 0) return;
+  u.cd += 1;
+  const cells = reachOf(u, t);
+  if (!cells) { strike(B, u, t); if (moveOf(u.d) === 'hopper') u.hopped = true; return; }
+  const go = sortieTime(u, cells);
+  u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
+  emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move: moveOf(u.d), hop: moveOf(u.d) === 'hopper' && !u.hopped});
 }
 
 // run a whole fight at once (tests, balance)

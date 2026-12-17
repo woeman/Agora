@@ -66,6 +66,8 @@ import {
 	InstancedBufferAttribute
 } from 'three';
 import { toTrianglesDrawMode } from '../utils/BufferGeometryUtils.js';
+// Agora: champion models are meshopt-compressed (tools/glb-smooth.mjs), so every loader can read them by default.
+import { MeshoptDecoder } from '../libs/meshopt_decoder.module.js';
 
 class GLTFLoader extends Loader {
 
@@ -75,7 +77,7 @@ class GLTFLoader extends Loader {
 
 		this.dracoLoader = null;
 		this.ktx2Loader = null;
-		this.meshoptDecoder = null;
+		this.meshoptDecoder = MeshoptDecoder;
 
 		this.pluginCallbacks = [];
 

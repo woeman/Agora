@@ -550,7 +550,7 @@ function hookStep(B) {
   };
 }
 export function makeBattle(G, aP, aSpecs, bP, bSpecs, seed) {
-  const B = createBattle(aSpecs, bSpecs, seed);
+  const B = createBattle(aSpecs, bSpecs, seed, {formation: true}); // formation fights (js/formation.js)
   applyLayers(G, B, 'A', aP, aSpecs); applyLayers(G, B, 'B', bP, bSpecs);
   for (const u of B.units) u.mana = Math.min(u.mana, u.maxMana);
   hookStep(B); return B;

@@ -498,6 +498,9 @@ function drawFloor3d(me, f, selU) {
   f.insertAdjacentHTML('beforeend', h+aimNote);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
     tileGuide(selU), false, watching(me))?.trackPromotions(me);
+  // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
+  if (planReady()) board3d().then(b => b?.preload?.([...me.bench, ...me.shop.filter(Boolean).map(cid => ({cid: cid.cid || cid, star: 1})),
+    ...G.players.filter(p => p !== me && p.hp > 0).flatMap(p => [...p.board, ...p.roster])]));
 }
 function tap3d(e) {
   if (cameraLooking()) return;
@@ -1098,7 +1101,6 @@ function menu() {
       '</p></fieldset>' : `<fieldset class="arena-choice"><legend>Environment</legend><div class="row">
       <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
-      <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
     </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury. Press T to explore traits.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>`}
     ${isNocturne()?soundPanel():''}
     ${isNocturne()&&G.history?.length&&!G.setup.lesson?'<button class="btn rank-compare" data-a="chronicle">Match chronicle (C)</button>':''}

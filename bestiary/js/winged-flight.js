@@ -5,6 +5,7 @@ import {hunter,stoopStart,pursuit,passArc,bindPass,slipstream,huntPose} from './
 import {prismWake} from './prism-wake.js';
 import {orbit,flights} from './sky-paths.js';
 import {byId,isSkyborne} from './data.js';
+import {moveOf} from './formation.js';
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{const k=clamp(x);return k*k*(3-2*k)};
@@ -215,13 +216,21 @@ export function meetGround(f,delay=.4){
 
 const wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
 const tangent={};
-function circuit(f,a,beat){
+function circuit(f,a,beat,formation){
   // Brake into a brief hover, then build forward speed from zero. An
   // attack can take over at any time, including during the backstroke.
   const run=Math.max(0,a.pathTime-a.watch);
   const t=run<.72?run*run/1.44:run-.36;
-  const route=orbit(f.cid,t,a.entry,a.side,a.route);
-  orbit(f.cid,t+.035,a.entry,a.side,tangent);
+  // Formation fights: hover in a small loop over the flier's own cell (which
+  // steps out to the target and back) instead of circling the whole court.
+  const hover=formation&&((id,tt,_e,_s,out)=>{
+    const h=.62,w=tt*1.7+a.seed;
+    out.x=f.g.position.x+.16*Math.cos(w);out.z=f.g.position.z+.12*Math.sin(w);out.y=h+.05*Math.sin(w*2);
+    out.bank=0;return out;
+  });
+  const route=(hover||orbit)(f.cid,t,a.entry,a.side,a.route);
+  if(hover){tangent.x=route.x;tangent.z=route.z-a.side*.1;}
+  else orbit(f.cid,t+.035,a.entry,a.side,tangent);
   a.course=Math.atan2(tangent.x-route.x,tangent.z-route.z);
   const p=a.point.set(route.x,route.y,route.z);
   if(a.age<1.25){
@@ -282,7 +291,8 @@ function intercept(f,a,target,attack,dive){
 }
 
 export function fly(board,f,dt){
-  if(!board.battle||!f.unit||board.still||!airborne(f)){
+  // Formation fights: only true fliers take to the air; half-winged champions stay on foot and hop.
+  if(!board.battle||!f.unit||board.still||!airborne(f)||(board.battle.formation&&moveOf(byId[f.cid])!=='flier')){
     land(f);
     return;
   }
@@ -301,7 +311,7 @@ export function fly(board,f,dt){
   a.age+=dt;
   a.pathTime+=dt*(pinned?.15:1);
   const first=a.age/a.rise;
-  const p=circuit(f,a,first);
+  const p=circuit(f,a,first,!!board.battle?.formation);
   const cue=a.strike;
   if(cue)cue.t+=dt;
   const t=cue?.t||0,hit=cue?.delay||.4,release=cue?.hold||hit;

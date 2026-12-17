@@ -26,6 +26,7 @@ jobs:
           node-version: 22
       - run: node tools/test.js
       - run: node tools/test-bestiary.mjs
+      - run: node tools/test-formation.mjs
       - run: node tools/test-sapphire-arena.mjs
       - run: node tools/test-sapphire-landscape.mjs
       - run: node tools/test-camera-views.mjs
