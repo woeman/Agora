@@ -154,6 +154,16 @@ Prototype behind a development toggle or isolated arena. Reuse existing rigs and
 ### Questions before production
 Confirm third pure-winged champion; identify the existing flight/attack animation clips and combat state code; choose prototype test arena; decide initial grounding duration and cooldown from playtesting rather than hard-coding design guesses.
 
+### Prototype roster refinement — 17 December 2026
+
+**Creator preference:** keep implementation isolated from normal matches. Add **Peri** as a ground-based orbiting magical champion, not a pure flyer. Her circling should resemble the elegant orbit of winged units while remaining physically near the ground and fully targetable by ordinary melee units. Do not treat orbit as an airborne state.
+
+**Grounded test opponents:** **Algol** and **Ifrit** (favoured appearances, different attack ranges) plus **Minotaur** (proposed third choice for heavy close-range grapple and grounding tests). The Minotaur could counter a descending Roc through a horn catch, throw or pin; this is a speculative animation concept, not a locked ability.
+
+**Current proposed test roster:** Huma, Roc, third pure-winged champion (identity unconfirmed); Pazuzu, Anzu, Garuda; Peri; Algol, Ifrit, Minotaur. Validate exact roster and combat capabilities before implementation.
+
+**Extra acceptance criterion:** Peri orbits at ground level without inheriting flight immunity, aerial height or invisible-tile targeting bugs. Verify ranged-versus-melee targeting using Algol and Ifrit; verify heavy contact and knockdown using Minotaur.
+
 ## Collaboration protocol
 
 - **Approved direction** = the creator explicitly likes or has locked the principle.
