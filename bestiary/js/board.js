@@ -612,12 +612,12 @@ export class Board {
     const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
     // Until its 3D model arrives, the champion stands on its plinth as its painted cut-out, so the board is never empty.
-    if (!body.children.length) {
+    if (!body.children.length && typeof Image !== 'undefined') try {
       const tex = this.standIns?.[u.cid] || ((this.standIns ||= {})[u.cid] = new THREE.TextureLoader().load(this.base + 'art/' + u.cid + '.webp', t => { t.colorSpace = THREE.SRGBColorSpace; }, undefined, () => {}));
       const stand = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthWrite: false}));
       stand.scale.set(1.05 * size, 1.05 * size, 1); stand.position.y = .1 + .52 * size; stand.center.set(.5, .5);
       g.add(stand); f.stand = stand;
-    }
+    } catch { /* a stand-in is optional */ }
     f.plinth=[disc,paint,carve,lip,band,teamRing,teamHalo]; f.teamCol=teamCol;
     f.foot=disc.material; f.cap=lip.material;
     if(this.arena?.nocturne)this.tintPlinth(f,true);
@@ -753,7 +753,7 @@ export class Board {
     const q = this.loads;
     while (q.busy < 2 && (q.now.length || q.later.length)) {
       const job = q.now.shift() || q.later.shift(); q.busy++;
-      const done = () => { job.m.job = null; q.busy--; setTimeout(() => this.pumpLoads(), 0); };
+      const done = () => { job.m.job = null; q.busy--; this.pumpLoads(); };
       this.loader.load(job.url, gl => { try { job.ok(gl); } finally { done(); } }, undefined, e => { try { job.fail(e); } finally { done(); } });
     }
   }
