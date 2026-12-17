@@ -140,7 +140,14 @@ export function sapphireMaterials({lite = false} = {}) {
         small.height = Math.max(1,Math.round(image.height*limit/image.width));
         ctx.drawImage(image, 0, 0, limit, small.height); image = small;
       }
-      for (const target of targets) { target.image = image; target.needsUpdate = true; }
+      for (const target of targets) {
+        // The first arena frame may already have uploaded the small fallback.
+        // WebGL2 cannot grow immutable texture storage with texSubImage2D.
+        const prior = target.image;
+        if (prior && (prior.width !== image.width || prior.height !== image.height)) target.dispose();
+        target.image = image;
+        target.needsUpdate = true;
+      }
       if(ready)ready.value=1;
       // The frozen preview observes the tile version. A late decorative map
       // must repaint once too, without resuming water, fire or the camera.

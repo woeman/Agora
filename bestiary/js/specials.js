@@ -115,7 +115,10 @@ export function fireShot(B, a, b) {
   const from = at(a, .95), to = at(b, .55), life = Math.min(.42, .2 + from.distanceTo(to) * .06), g = fireball(.16);
   put(B, g, life, (x, k) => { const q = Math.max(0, k); g.position.lerpVectors(from, to, q).setY(from.y + (to.y - from.y) * q + Math.sin(q * Math.PI) * .35); flick(g, x.t, 1); });
   if (!B.still) trail(B, g, 5, life);
-  later(B, life, () => { if (!B.figs.has(b.key)) return; burst(B, to, 0xff8a2a, .6); fireRing(B, b.g.position, .55, B.still ? 6 : 10); shake(B, .08); });
+  B.schedule(() => {
+    if (B.figs.get(b.key) !== b) return;
+    burst(B, to, 0xff8a2a, .6); fireRing(B, b.g.position, .55, B.still ? 6 : 10); shake(B, .08);
+  }, life * 1000);
 }
 // Ifrit's Smokeless Fire (Will, Dec 13): arms up, a great fireball swells over his head with embers swirling into it, he hurls it,
 // it bursts over the foe and its neighbours, the view flashes and shakes, and flames cling to everyone it hit. Returns when it lands.
@@ -130,15 +133,16 @@ export function ifritCast(B, a, tg) {
     for (let i = 0; i < 14; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 4), glow(0xffb040)); const a0 = Math.random() * Math.PI * 2, r0 = .7 + Math.random() * .4, y0 = Math.random() * .6 - .2;
       put(B, e, chg, (x, k) => { const q = Math.max(0, k); const r = r0 * (1 - q), an = a0 + q * 6; e.position.copy(top()).add(new THREE.Vector3(Math.cos(an) * r, y0 * (1 - q), Math.sin(an) * r)); e.material.opacity = q < .9 ? 1 : (1 - q) * 10; }); }
     trail(B, g, 6, fly);
-    later(B, chg, () => shake(B, .06));
+    B.schedule(() => shake(B, .06), chg * 1000);
   }
-  later(B, land, () => {
-    if (!B.figs.has(main.key) && !main.g) return; const c = main.g.position.clone();
+  B.schedule(() => {
+    if (B.figs.get(main.key) !== main) return;
+    const c = main.g.position.clone();
     burst(B, c.clone().setY(.6), 0xffc060, 1.6); burst(B, c.clone().setY(.4), 0xff4a10, 1.2, .05);
     fireRing(B, c, 1.25, B.still ? 8 : 24); sparks(B, c.clone().setY(.5), 0xffa040, B.still ? 0 : 24, 3, .7);
     tg.forEach(v => { if (v !== main && alive(B, v)) fireRing(B, v.g.position, .5, 8, .08); burning(B, v, 3); });
     shake(B, .4); if (B.flash) B.flash(0xff8a3a, .35);
-  });
+  }, land * 1000);
   return land;
 }
 

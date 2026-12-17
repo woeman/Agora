@@ -119,7 +119,9 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,17);
+assert.equal(variants.length,20);
+const jinn=['marid','djinn','ifrit'];
+for(const cid of jinn)assert(variants.includes(cid));
 const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
 function checkBird(f){
   const eyes=f.body.getObjectByName('Living irises');
@@ -228,11 +230,12 @@ board.sync([]);
 
 // The shared ranks must also load on the classic board.
 board.arena.nocturne=false;
-for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Object.keys(plumage)]){
+for(const cid of ['humbaba','kraken','pazuzu','peri','lamassu','fafnir',...Object.keys(plumage),...jinn]){
   board.sync(lineup(cid));await loaded();advance(2);
   for(const f of board.figs.values()){
     assert.equal(f.modelKey,nightForm(cid,f.star).key);
     if(plumage[cid])checkBird(f);
+    else if(jinn.includes(cid))assert(f.jinn);
     else assert(f.combat);
     for(const name of ['attack','attack2','attack3','attack4','cast'])assert(f.acts[name],cid+' '+name);
   }

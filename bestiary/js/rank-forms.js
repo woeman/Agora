@@ -17,7 +17,7 @@ for(const [id, ranks] of forms) {
 }
 forms.set('kusarikku',[1,2,3].map(n=>nightForm('kusarikku',n)));
 // The Gallery and the classic boards share the Nocturne assets for these ranks.
-for(const id of ['roc','huma','simurgh','humbaba','nasnas','zahhak','kraken','pazuzu','peri','manticore','lamassu','fafnir'])forms.set(id,[1,2,3].map(n=>nightForm(id,n)));
+for(const id of ['marid','djinn','ifrit','roc','huma','simurgh','humbaba','nasnas','zahhak','kraken','pazuzu','peri','manticore','lamassu','fafnir'])forms.set(id,[1,2,3].map(n=>nightForm(id,n)));
 forms.set('ghoul',[1,2,3].map(n=>nightForm('ghoul',n)));
 export function rankForm(id,star=1){return forms.get(id)?.[star-1]}
 export function modelFile(key){return (key.startsWith('ranks/') ? key : 'models/'+key)+'.glb'}
