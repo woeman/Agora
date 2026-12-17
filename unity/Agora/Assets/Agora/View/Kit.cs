@@ -16,7 +16,7 @@ namespace Agora.View
             { Kit.Hex("#4b86b0"), Kit.Hex("#193953") }, { Kit.Hex("#f0e8c4"), Kit.Hex("#c9b988") }, { Kit.Hex("#050b1680"), Kit.Hex("#02050da8") },
         };
         readonly Look look; Color edge = Kit.Hex("#95aec459"); float width = 1;
-        public Pane(Look l = Look.Panel, params string[] classes) { look = l; foreach (var c in classes) AddToClassList(c); if (l == Look.Scrim) width = 0; generateVisualContent += Draw; }
+        public Pane(Look l = Look.Panel, params string[] classes) { look = l; foreach (var c in classes) AddToClassList(c); if (l == Look.Scrim) { width = 0; style.backgroundColor = Kit.Hex("#040914a0"); return; } generateVisualContent += Draw; }
         public void Edge(Color c, float w = 1) { if (edge == c && width == w) return; edge = c; width = w; MarkDirtyRepaint(); }
 
         void Draw(MeshGenerationContext ctx)

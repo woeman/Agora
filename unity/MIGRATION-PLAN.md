@@ -56,25 +56,19 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
 
 ## 3. The order
 
-1. **Data and core rules** ✅. Export script, C# data and loader, shop/gold/level/merge/items/eggs,
-   formation fights, and a parity test against the web sim.
-2. **A Unity project that opens.** *Written, needs the editor.* Opening `unity/Agora` runs `Editor/AgoraSetup.cs`, which adds
-   glTFast, builds the prefabs and creates the scene. Unity generates `ProjectSettings/`, `Packages/` and `.meta` files; commit them.
-3. **Models in.** *Files in, needs the editor.* 43 champion GLBs are in `Assets/Agora/Models/Champions` with meshopt
-   compression removed (`tools/sync-assets.mjs`), plus 48 card paintings and 8 item pictures. The set-up builds a prefab per
-   champion keyed by id. To check in the editor: facing, scale, and that each `idle` clip plays.
-4. **First playable.** *Written, needs the editor.* `Runtime/AgoraGame` builds the 7×8 floor, bench, shop, gold, levels,
-   synergies, items, sell, and plays `Battle.Events` back with health bars and simple effects.
-5. **The Sapphire court.** *Stone exported, needs the editor.* `tools/export-arenas.mjs` runs the web scene code headless and
-   writes the court as a GLB, with its lights, fog and colours in `arenas.json`. Still to rebuild in Unity: water, sky,
-   clouds and flames, which are web shaders.
-6. **The full game loop.** *Rules done and tested.* `lobby.js` is ported (`Core/Lobby.cs`, `Core/Game.cs`): seven rival
-   keepers, pairings, wild rounds, carousel, ghost fights, knock-outs. The test plays 24 whole matches. Still to do:
-   dragon hatching panels, announcer lines on screen, music, saves.
-7. **The Sundering.** *Both maps exported (gate and shrine), needs the editor.* Then the Agora-modes layers (scholarly, divine, mythic and the rest), presets first.
-8. **Desktop release build** (Mac and Windows), tuned for 60 fps.
-9. **Phones**: Android first (Will plays on a Pixel), then iPhone. This means touch controls, the portrait layout,
-   lighter scenery levels (as the web's `lite` mode) and texture compression.
+Where each step stands on 18 Dec 2026. The project is built in one place and published here as snapshots.
+
+1. **Data and core rules** ✅. Checked against recorded web games by `CoreTests`.
+2. **A Unity project that opens** ✅. Unity 6000.7, URP, glTFast.
+3. **Models in** ✅. 43 champions, in Git LFS. The 28 with animation are in the shop; more join by data alone (see README).
+   The 66 rank models are not in yet.
+4. **First playable** ✅. `Assets/Agora/View`: shop, bench, synergies, items, fights with effects, results.
+5. **The Sapphire court** ✅, with its own water, sky and planting. Drifting stream leaves and distant birds are not ported.
+6. **The full game loop** ✅. Rivals, all nine layers, hatching, announcer lines, music, save and continue.
+7. **The Sundering** ✅. Both depths, the fall and the closing hand.
+8. **Desktop release build.** Not started. Windows needs its build module installed.
+9. **Phones.** The portrait layout exists in the editor. Touch, speed, texture compression and builds are still to do;
+   Android needs its build module.
 10. **Retire the web game, or keep it** as a lighter version once Unity is at feature parity. That is Will's call.
 
 ## 4. Target platforms
@@ -97,11 +91,8 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
 
 - **Two sources of truth.** Data is tuned in the web game and exported. If Unity ever needs to lead, flip that around and
   generate the web data from the JSON instead.
-- **Unity version.** No `ProjectVersion.txt` is committed, so Unity Hub asks which installed editor to use. Use a Unity 6 LTS.
 - **Model size on phones.** The web models are about 1–2 MB each after shrinking, which is fine. Rank models add 168 MB in total,
   so load them through Addressables, not all at start.
 - **Philosopher guests.** Their powers fizzle on purpose (a joke in the web prototype). They are kept in the data, but not in any shop.
-- **Repository size.** The champion models (85 MB) and the three courts (51 MB) are committed as plain files. If this
-  grows, with rank models for example, move `unity/Agora/Assets/Agora/Models` to Git LFS.
-- **Render pipeline.** The code works on either the built-in pipeline or URP. The plan is URP; choosing it is a project
-  setting made in the editor.
+- **Model storage.** Model files are in Git LFS from 18 Dec 2026. Earlier commits on the branch still hold them as plain files.
+- **Render pipeline.** URP. The courts' and effects' shaders are written for it.

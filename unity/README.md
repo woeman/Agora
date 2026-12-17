@@ -17,49 +17,29 @@ unity/
     Assets/Agora/View/         the main game: AgoraGame (screens, board, fights), the Sapphire and Sundering courts, FightEffects
     Assets/Agora/ViewEditor/   builds the main game's assets; an automatic match tester
     Assets/Agora/Scenes/       Agora.unity, the main scene
-    Assets/Agora/Runtime/      AgoraData, and the second scene's code: BestiaryGame, Arena, ChampionView, ChampionRig
-    Assets/Agora/Editor/       the second scene's set-up, and the Agora menu
+    Assets/Agora/Runtime/      AgoraData, which loads the JSON
     Assets/Agora/Models/       champion and court .glb files
     Assets/Agora/Resources/    AgoraData (JSON), AgoraArt, AgoraModels, AgoraAudio, AgoraUI, and the courts' and effects' shaders
 ```
 
 ## Open it in Unity Hub (Mac)
 
-1. Pull the `unity-port` branch. Keep a few GB of disk free: the first import of the models takes space and some minutes.
-2. In Unity Hub, go to **Projects → Add → Add project from disk** and choose the `unity/Agora` folder. It uses Unity 6000.7.1f1.
-3. Open `Assets/Agora/Scenes/Agora.unity` and press **Play**. This is the main scene, on the current Agora rules (`Match`).
+1. Install [Git LFS](https://git-lfs.com) first: the `.glb` models are stored with it. Without it they arrive as tiny text files.
+2. Get the `unity-port` branch. Keep a few GB of disk free for the first import.
+3. In Unity Hub, choose **Projects > Add > Add project from disk** and pick the `unity/Agora` folder. It uses Unity 6000.7.1f1 and URP.
+4. Open `Assets/Agora/Scenes/Agora.unity` and press **Play**.
 
-There is a second, simpler scene on the older Bestiary loop (`Game`). To make it, run **Agora → Set up the Bestiary scene**.
-It builds its own prefabs and `Assets/Agora/Scenes/AgoraBestiary.unity`; open that and press Play. It has not been run in Unity yet.
+**Agora > Build view assets** re-measures the models and rebuilds the catalogue, materials and scene. Run it after adding a model.
 
-### What has been seen working (18 Dec 2026)
+## Adding a champion
 
-- In the editor at desktop size, on the Sapphire court: set-up, shop, bench, rival fights with effects, and round results.
-- One whole match with all nine layers, played by the automatic tester, not by clicking.
-- Not yet seen running: the Sundering court, dragging with a real pointer, save and continue, the phone layout, any build.
-- Six creatures (banshee, draugr, Fenrir, Shahmaran, Sleipnir, sphinx) have no idle animation, so they are not in the shop.
+The roster is data. Nothing in the game's code names a shop creature.
 
-**Agora → Check game data** logs the data counts and a sample fight without entering Play mode.
+1. Add it to the web game's data and run `node unity/tools/export-data.mjs`. Its `rigged` flag decides whether the shop sells it (28 do today).
+2. Put `<id>.glb` in `Assets/Agora/Models/Champions` and its painting `<id>.png` in `Assets/Agora/Resources/AgoraArt/cards`.
+3. Run **Agora > Build view assets**.
 
-### Things to look at on the first run
-
-These could not be checked without the editor, and each has a one-line fix:
-
-- **Which way the models face.** Your champions should face away from the camera, towards the rivals. If they face the
-  camera, set `ChampionView.ModelYaw = 180` (top of `Runtime/ChampionView.cs`).
-- **Which way the court sits.** The export carries hidden markers and `Arena` turns the court if the importer mirrored
-  it, so it should be right. The 7×8 tiles should sit on the court's floor.
-- **Materials.** Everything picks URP shaders if the project uses URP and the built-in ones if not. A pink object means
-  a shader was not found: say which one and it gets fixed in `Runtime/Look.cs`.
-- **Animations.** `ChampionRig` plays the clips glTFast imports (`idle`, attack, cast, hit, death where a model has them).
-- **Water, sky, clouds and flames.** The web game draws these with its own shaders, which do not export. The Unity
-  court has a plain sky dome, fog, the same lights and simple flames for now.
-
-The panels are Unity's immediate-mode GUI, so they need no fonts, UI assets or input set-up. They are a working
-first pass, to be replaced with UI Toolkit once the game has been seen in the editor.
-
-`Agora.Core` is in its own assembly with no engine references, so it compiles anywhere. Unity needs no extra packages
-for it. The models need glTFast, which the set-up adds. URP and the Input System come later (see the plan).
+A region sells only its own creatures once it has 15 rigged ones covering every cost. Until then visitors fill its shop.
 
 ## Keep the data in step with the web game
 

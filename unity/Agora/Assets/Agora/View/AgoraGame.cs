@@ -90,6 +90,7 @@ namespace Agora.View
         bool Drowned => M.Players.Any(p => p.Out > 1);
         void Cinema(string kind, Action then)
         {
+            if (court.Cinema) return; // one at a time: the round goes on when it ends
             Banner(kind == "fall" ? "The court gives way" : "It takes what it is owed"); hud.AddToClassList("cinema"); var skip = new Btn("Skip", () => court.Drowned.Skip(), Pane.Look.Button, "skip"); root.Add(skip);
             court.Play(kind, () => { skip.RemoveFromHierarchy(); hud.RemoveFromClassList("cinema"); then(); });
         }

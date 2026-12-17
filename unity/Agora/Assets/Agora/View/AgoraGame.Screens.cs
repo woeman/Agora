@@ -114,7 +114,7 @@ namespace Agora.View
         void ShowScout(MatchPlayer p)
         {
             if (modal != null) return; var body = Open(p.Bot ? p.Name : "Your court", p.Bot ? p.Title + (string.IsNullOrEmpty(p.Style) ? "" : "\n" + p.Style) : null, Shut, "choice"); var units = M.Fielded(p);
-            body.Add(Kit.Text($"Level {p.Level}   {Mathf.Max(0, p.Hp)} health   {p.PvpWins} rival fights won", "advice"));
+            body.Add(Kit.Text($"Level {p.Level}, {Mathf.Max(0, p.Hp)} health, {p.PvpWins} rival fights won", "advice"));
             body.Add(Row(Synergies.Counts(G, units.Select(u => u.Cid)).Where(k => Synergies.Tier(G, k.Key, k.Value) > 0).Select(k => { var c = new Pane(Pane.Look.Card, "chip"); c.Add(Kit.Text($"{G.Synergies[k.Key].Name} {k.Value}", "chip-text")); Tip(c, TraitTip(G.Synergies[k.Key], Synergies.Tier(G, k.Key, k.Value))); return (VisualElement)c; }).ToArray()));
             var row = Kit.Box("cards").Untouched(); body.Add(row); foreach (var u in units) { var c = G[u.Cid]; var v = new Pane(Pane.Look.Card, "pick", "small-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, "ring-art"), new Stars(u.Star), Kit.Text(c.Name, "pick-name"), Carried(u)); Tip(v, CreatureText(c, u.Star)); row.Add(v); }
             if (units.Count == 0) row.Add(Kit.Text("No one on the floor.", "advice")); body.Add(new Btn("Done", Shut, Pane.Look.Primary, "wide-btn"));
@@ -134,7 +134,7 @@ namespace Agora.View
         {
             var o = M.Over; Session.Forget(); Sound.Cue(o.Won ? "victory" : "title", true); var body = Open(o.Won ? "The last keeper standing" : $"You finished {Place(o.Place)}", o.Won ? "The myths are yours. The others have gone quiet." : "Your creatures walk back into their stories.", null, "choice");
             var first = M.Players.FirstOrDefault(p => p.Alive && p.Bot); if (!o.Won && first?.Keeper != null && first.Keeper.Lines.TryGetValue("first", out var l)) body.Add(Kit.Text($"<b>{first.Name}</b>  “{Kit.Pick(l)}”", "advice"));
-            int won = M.History.Count(h => h.Won), lost = M.History.Count(h => h.Lost); body.Add(Kit.Text($"Round {M.Now.Label}   {won} fights won, {lost} lost   Level {M.You.Level}", "advice"));
+            int won = M.History.Count(h => h.Won), lost = M.History.Count(h => h.Lost); body.Add(Kit.Text($"Round {M.Now.Label}. {won} fights won, {lost} lost. Level {M.You.Level}", "advice"));
             var row = Kit.Box("cards").Untouched(); body.Add(row); foreach (var u in M.You.Board) { var c = G[u.Cid]; var v = new Pane(Pane.Look.Card, "pick", "small-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, "ring-art"), new Stars(u.Star), Kit.Text(c.Name, "pick-name")); row.Add(v); }
             body.Add(new Btn("PLAY AGAIN", () => { CloseModal(); Leave(); }, Pane.Look.Primary, "wide-btn"));
         }

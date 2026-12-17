@@ -5,7 +5,7 @@ namespace Agora.View
 {
     public sealed class Court : MonoBehaviour
     {
-        ModelCatalog cat; Light sun; Camera cam; GameObject place; BoardView board;
+        ModelCatalog cat; Light sun; Camera cam; GameObject place, host; BoardView board;
         bool? sundering;
 
         public void Build(AgoraGame game, ModelCatalog c, CourtCamera view, Light s) { cat = c; sun = s; cam = view.GetComponent<Camera>(); board = game.Board; Use(false); }
@@ -19,19 +19,20 @@ namespace Agora.View
         public void Use(bool sunder)
         {
             if (sundering == sunder) return; sundering = sunder;
-            if (Living) { Living.Dispose(); Destroy(Living); Living = null; } if (Drowned) { Drowned.Dispose(); Destroy(Drowned); Drowned = null; }
+            if (Living) { Living.Dispose(); Living = null; } if (Drowned) { Drowned.Dispose(); Drowned = null; }
+            if (host) Destroy(host); host = new GameObject("Court"); // the courts tidy up after themselves thoroughly, so they never sit on the game's own object
             if (place) { place.SetActive(false); Destroy(place); }
             place = new GameObject(sunder ? "Sundering" : "Sapphire"); place.transform.SetParent(board.transform, false); sun.enabled = false;
             if (sunder)
             {
                 // the Sundering draws its own slate; our tiles only light up for placing
                 Model("sundering-gate"); Model("sundering-shrine"); board.OwnFloor(false); cam.backgroundColor = Kit.Hex("#153a40"); cam.farClipPlane = 260;
-                Drowned = gameObject.AddComponent<SunderingCourt>(); Drowned.View = cam; Drowned.Build(place.transform, AgoraGame.Lite); Drowned.SetLevel(false);
+                Drowned = host.AddComponent<SunderingCourt>(); Drowned.View = cam; Drowned.Build(place.transform, AgoraGame.Lite); Drowned.SetLevel(false);
             }
             else
             {
                 Model("sapphire"); board.OwnFloor(true); board.Colours(new[] { "#c1cddd", "#9baec7", "#c8c4cf", "#a6a5bb" }); cam.backgroundColor = Kit.Hex("#2b355a"); cam.farClipPlane = 160;
-                Living = gameObject.AddComponent<SapphireCourt>(); Living.Build(place.transform, AgoraGame.Lite);
+                Living = host.AddComponent<SapphireCourt>(); Living.Build(place.transform, AgoraGame.Lite);
             }
             cat.Release();
         }

@@ -212,4 +212,4 @@ Label { white-space: normal; margin: 0; padding: 0; }
 .tall .result { right: 95px; top: 134px; }
 .tall .choice { min-width: 0; width: 440px; } .tall .menu { width: 420px; } .tall .box { padding: 12px; }
 .tall .pick { width: 98%; margin: 4px 0; padding: 12px; } .tall .ring-pick { width: 31%; margin: 3px; padding: 5px; } .tall .small-pick { width: 94px; margin: 3px; } .tall .ring-art { height: 70px; } .tall .ring-pick .pick-name { font-size: 13px; }
-.tall .setup { width: 460px; padding: 16px 12px; margin: 6px 0; } .tall .game-name { font-size: 42px; } .tall .region { width: 212px; }
+.tall .setup { width: 460px; padding: 16px 12px; margin: 6px 0; } .tall .game-name { font-size: 42px; } .tall .region { width: 47%; margin: 3px 1%; padding: 8px; }
