@@ -29,9 +29,9 @@ unity/
 4. Wait. The project sets itself up, and the Console says what it is doing:
    - it adds the **glTFast** package (Unity's glTF importer), then Unity imports the 46 `.glb` models, which takes a few minutes the first time;
    - it builds a prefab for each champion and each court;
-   - it creates `Assets/Agora/Scenes/Agora.unity` and puts it first in the build list.
+   - it creates `Assets/Agora/Scenes/AgoraBestiary.unity` and puts it first in the build list.
    If any step did not happen, run **Agora → Set up project** from the menu. It only redoes what is missing.
-5. Open `Assets/Agora/Scenes/Agora.unity` and press **Play**. Pick a region and a court, press Play, buy from the shop,
+5. Open `Assets/Agora/Scenes/AgoraBestiary.unity` and press **Play**. Pick a region and a court, press Play, buy from the shop,
    tap or drag champions onto your half of the floor, and press Fight.
 6. Commit what Unity generated: `ProjectSettings/`, `Packages/`, every `.meta` file, the prefabs and the scene, so the
    project opens the same everywhere.

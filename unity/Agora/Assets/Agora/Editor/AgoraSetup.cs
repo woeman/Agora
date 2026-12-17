@@ -2,7 +2,7 @@
 //   1. adds the glTFast package (Unity's own glTF importer) if it is missing, so the .glb models import;
 //   2. turns each champion model into a prefab in Resources/AgoraModels (stood on the ground, 1.15 tall, clips listed
 //      on a ChampionRig) and each court into a prefab in Resources/AgoraArenas;
-//   3. creates Assets/Agora/Scenes/Agora.unity with the game object in it and puts it first in the build list.
+//   3. creates Assets/Agora/Scenes/AgoraBestiary.unity with the game object in it and puts it first in the build list.
 // It runs once per editor session after scripts compile, and only does the steps that are missing or out of date.
 // Everything is also on the Agora menu. Nothing here names a glTFast type, so it compiles before the package arrives.
 using System.IO;
@@ -21,7 +21,7 @@ namespace Agora.EditorTools
         const string GltfPackage = "com.unity.cloud.gltfast";
         const string Champions = "Assets/Agora/Models/Champions", Arenas = "Assets/Agora/Models/Arenas";
         const string ChampionPrefabs = "Assets/Agora/Resources/AgoraModels", ArenaPrefabs = "Assets/Agora/Resources/AgoraArenas";
-        const string ScenePath = "Assets/Agora/Scenes/Agora.unity";
+        const string ScenePath = "Assets/Agora/Scenes/AgoraBestiary.unity";
         const string DoneKey = "Agora.Setup.RanThisSession", OffKey = "Agora.Setup.Off";
 
         static ListRequest listing; static AddRequest adding;
