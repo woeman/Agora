@@ -386,6 +386,8 @@ function strike(B, u, t, extra = {}) {
 
 // Formation fights (formation.js): hold the cell, step out to strike, walk back.
 function formationAct(B, u, dt) {
+  const asNow = u.as * u.asMul * (1 + u.buffs.reduce((s, b) => s + (b.as || 0), 0));
+  if (u.cd > 0) u.cd -= dt * asNow; // the next swing winds up while walking, so distance costs travel, not a lost attack
   const o = u.out;
   if (o) { // out on a strike: land the blow on arrival, then walk home
     if (!o.hit && B.t >= o.hitAt) { o.hit = true; if (o.tgt.alive && !o.tgt.hidden) { strike(B, u, o.tgt, {out: true}); if (moveOf(u.d) === 'hopper') u.hopped = true; } }
@@ -395,8 +397,6 @@ function formationAct(B, u, dt) {
   const t = forcedTarget(u) ? u.taunt : formationTarget(B, u);
   if (!t) return;
   if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
-  const asNow = u.as * u.asMul * (1 + u.buffs.reduce((s, b) => s + (b.as || 0), 0));
-  u.cd -= dt * asNow;
   if (u.cd > 0) return;
   u.cd += 1;
   const cells = reachOf(u, t);

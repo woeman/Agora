@@ -367,8 +367,9 @@ export class Board {
   // Each region has its own ground, sky, light, trees and ruins; the hall is the dark room the picker sits over.
   // When a region starts the camera sweeps in low over the scenery, then settles on the floor.
   setArena(mode, theme = null, custom = null) {
-    theme = custom ? 'sundering' : theme === 'sapphire-night' ? theme : null;
-    if (this.arenaMode === mode && this.arenaTheme === theme) return;
+    // Will (Dec 17): every court is Sapphire or The Sundering; the old regional arenas never show.
+    theme = custom ? 'sundering' : 'sapphire-night';
+    if ((this.arenaMode === mode || theme === 'sapphire-night') && this.arenaTheme === theme) { this.arenaMode = mode; return; } // one Sapphire court serves every region
     this.endBattleLight();
     this.arenaMode = mode; this.arenaTheme = theme; this.arenaTime = 0;
     this.gardenLight = null;

@@ -107,11 +107,15 @@ function trial(reverse) {
   const fight = R.startFight(g);
   assert.equal(R.snapshot(g),null);
   const result = R.finishFight(g);
-  assert.equal(result.won,!reverse);
-  assert.equal(result.lost,reverse);
+  // Formation fights (Dec 17): the rival's Peri is a flier, so it always dives our back row, whoever stands there.
+  const peri = fight.B.units.find(u => u.cid === 'peri'), first = fight.B.events.find(e => (e.t === 'sortie' || e.t === 'atk') && e.a === peri.uid);
+  assert.equal(fight.B.units.find(u => u.uid === first.b).r, 7);
+  // So placement decides it: with Ifrit at the back it is dived and the fight is lost; guarding the back row wins.
+  assert.equal(result.won, reverse);
+  assert.equal(result.lost, !reverse);
   return fight.B.units.find(u => u.side === 'A' && u.cid === 'ifrit').dealt;
 }
-assert.ok(trial(false) > trial(true));
+assert.ok(trial(true) > trial(false));
 
 function step(g) {
   const f = R.startFight(g);

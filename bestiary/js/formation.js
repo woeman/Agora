@@ -24,13 +24,11 @@ export const MOVE_NAMES = {ground: 'Ground: hits the closest enemy', flier: 'Fli
   hopper: 'Half-winged: hops the front row, then brawls', orbiter: 'Orbiter: guards an ally, hits what comes near'};
 export function moveOf(d) { return MOVES[d.id] || (isSkyborne(d) ? 'flier' : 'ground'); }
 
-// The query string can switch the old free-for-all back on: ?fights=classic
-export function formationWanted() {
-  try { return new URLSearchParams(location.search).get('fights') !== 'classic'; } catch { return false; }
-}
+// Every fight in the game uses formations (Will, Dec 17). The old free-for-all stays in sim.js only for its tests.
+export const formationWanted = () => true;
 
 // seconds to cross one cell when stepping out, and the pause at the foe before walking back
-export const STEP = {ground: .17, hopper: .14, flier: .11, orbiter: .12}, STRIKE_HOLD = .45;
+export const STEP = {ground: .11, hopper: .09, flier: .07, orbiter: .08}, STRIKE_HOLD = .3;
 
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side && !v.hidden);
 const homeOf = u => ({c: u.hc ?? u.c, r: u.hr ?? u.r});

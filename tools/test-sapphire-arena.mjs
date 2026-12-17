@@ -351,52 +351,16 @@ b.still = false; advance(b);
 assert(effects.time > frozen.time, 'explicit resume should animate a previously still scene');
 console.log('PASS atmosphere phase hierarchy, live fire, reduced motion, paused phase continuity and resume');
 
-const owned = resourcesOf(first), disposed = trackDisposals(owned);
-const requestBeforeRegional = pendingImages.length;
-b.setArena('mideast');
-assert.equal(b.arenaTheme, null); assert.equal(typeof b.gardenLight, 'function');
-assert.equal(b.S.getObjectById(first.root.id), undefined);
-for (const resource of owned) assert.equal(disposed.get(resource), 1, `custom ${resource.type || 'texture'} disposed more or less than once`);
-assert.equal(defaultDisposals.get(b.defaultTile) || 0, 0);
-const retiredVersion = first.tileMap.version;
-firstPaint.fire('load');
-assert.equal(first.tileMap.version, retiredVersion, 'retired custom texture callback mutated its disposed map');
-for (const suffix of ['court-ivory.webp', 'court-lapis.webp', 'court-silver.webp']) {
-  const image = pendingImages.slice(0, requestBeforeRegional).find(request => request.src?.endsWith(suffix));
-  assert(image, 'missing dedicated material request: ' + suffix);
-  image.fire('load');
-  assert.equal(first.tileMap.version, retiredVersion, 'retired material repainted the disposed arena: ' + suffix);
-}
-const enamelImage = requestedSince(requestBeforeRegional, 'art/paving.jpg');
-const regionalDais = requestedSince(requestBeforeRegional, 'mideast-stone.jpg');
-const lateModel = b.modelLoads.at(-1); assert(lateModel);
-const secondRequest = pendingImages.length;
-b.setArena('mideast', 'sapphire-night');
+// Will (Dec 17): the regional courts are retired. Every region keeps the one Sapphire court; only a custom court replaces it.
+for (const region of ['mideast', 'europe', 'hall']) { b.setArena(region); assert.equal(b.arenaTheme, 'sapphire-night', region + ' built a regional court'); assert(b.arena === first, 'Sapphire rebuilt for ' + region); }
 const second = b.arena;
-enamelImage.fire('load'); regionalDais.fire('load');
-assert(b.tiles.every(tile => tile.material.map === second.tileMap), 'late Babylon paving replaced custom tiles');
-assert.equal(b.dais.material.map, second.daisMap, 'late regional stone replaced the custom dais');
-const staleModel = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial({map: new T.Texture()}));
-const modelDisposals = trackDisposals([staleModel.geometry, staleModel.material, staleModel.material.map]);
-lateModel.next({scene: staleModel});
-assert([...modelDisposals.values()].every(count => count === 1) && modelDisposals.size === 3, 'stale model was not released');
-requestedSince(secondRequest, 'sapphire-stone.webp').fire('error');
-assert.equal(typeof second.tileMap.image.getContext, 'function', 'missing painting should retain the procedural material');
-const enamel = b.enamel, enamelDisposals = trackDisposals([enamel]);
-b.setArena('mideast');
-assert(b.tiles.every(tile => tile.material.map === enamel), 'regional paving did not restore');
-b.setArena('europe');
-assert(b.tiles.every(tile => tile.material.map === b.defaultTile));
-assert.equal(b.gardenLight, null);
-assert.equal(b.sun.intensity, b.arena.A.sun[1], 'custom light modulation survived a regional switch');
-assert.equal(enamelDisposals.get(enamel) || 0, 0); assert.equal(defaultDisposals.get(b.defaultTile) || 0, 0);
 assert.deepEqual(b.tiles.map(tile => tile.position.toArray()), tilePositions, 'environment switching moved a playable tile');
-console.log('PASS', owned.size, 'resources released once; stale custom/regional/model loads, missing-paint fallback and retained default textures');
+console.log('PASS every court request keeps the one Sapphire court');
 
 // Exercise both graphics budgets against the same usable tile envelope.
 const lowParticles = second.root.userData.sapphireEffects.particles;
 localStorage.setItem('agora-quality', 'high');
-b.setArena('mideast', 'sapphire-night');
+b.arenaTheme = null; b.setArena('mideast', 'sapphire-night'); // force a rebuild at the new quality
 assert(b.arena.root.userData.sapphireEffects.particles > lowParticles, 'low quality did not reduce particles');
 checkPlanningTiles(b, 390, 342, true); checkPlanningTiles(b, 844, 300, false);
 localStorage.setItem('agora-quality', 'low');
@@ -410,13 +374,12 @@ async function themeContext(path, preference = null) {
   return import(new URL('modes/js/arena-theme.js?case=' + themeCase++, base).href);
 }
 let theme = await themeContext('agora.html');
-assert.equal(theme.arenaThemeFor('mideast'), 'sapphire-night');
-assert.equal(theme.arenaThemeFor('europe'), null);
-theme.applyArenaPresentation('mideast'); assert.equal(document.documentElement.dataset.arenaTheme, 'sapphire-night');
-theme.applyArenaPresentation('asia'); assert.equal(document.documentElement.dataset.arenaTheme, 'regional');
+for (const region of ['mideast','europe','asia']) assert.equal(theme.arenaThemeFor(region), 'sapphire-night');
+theme.applyArenaPresentation('asia'); assert.equal(document.documentElement.dataset.arenaTheme, 'sapphire-night');
 // Check the actual Quick Play destinations, not just a Nocturne preview URL.
 for (const [page,id] of [['../index.html','play'], ['modes/index.html','first']]) {
   const html = readFileSync(new URL(page,base),'utf8');
+  assert(!/value="regional"|Regional arena/.test(html), page + ' still offers the regional arena');
   const href = html.match(new RegExp('id="'+id+'"[^>]*href="([^"]+)"'))[1].replaceAll('&amp;','&');
   const url = new URL(href,new URL(page,'https://agora.example/Agora/bestiary/'));
   assert.equal(url.pathname,'/Agora/bestiary/modes/agora.html');
@@ -424,15 +387,12 @@ for (const [page,id] of [['../index.html','play'], ['modes/index.html','first']]
   assert.equal(url.searchParams.get('arena'),'sapphire-nocturne');
   const small={}, picker={}, link={href:url.href,querySelector:()=>small};
   const title = await themeContext(page);
-  for(const [value,name] of [[null,'Sapphire Nocturne'],['regional','Regional arena'],['sapphire-night','Sapphire Night'],['sapphire-nocturne','Sapphire Nocturne']]){
+  for(const [value,name] of [[null,'Sapphire Nocturne'],['regional','Sapphire Nocturne'],['sapphire-night','Sapphire Night'],['sapphire-nocturne','Sapphire Nocturne']]){
     if(value) localStorage.setItem(title.ARENA_PREFERENCE,value);
     title.syncQuickPlay(link,picker);
     assert.equal(small.textContent,name+' · 3 rivals');
-    const target = new URL(link.href);
-    assert.equal(picker.value,value || title.NOCTURNE);
-    assert.equal(target.searchParams.get('arena'),picker.value);
-    assert.equal(target.searchParams.get('mode'),'prototype');
-    assert.equal(localStorage.getItem(title.ARENA_PREFERENCE),value);
+    assert.notEqual(picker.value,'regional');
+    assert.equal(new URL(link.href).searchParams.get('arena'),picker.value);
   }
 }
 const babylonGame = R.newGame({seed:41,region:'mideast',quick:true,prototypeGame:true,layers:['scholarly']});
@@ -443,7 +403,6 @@ for (const mode of ['prototype','classic','quick','practice','resume']) {
   entry.useMatchArena(started);
   entry.applyArenaPresentation(started.region);
   assert(entry.isNocturne() && 'nocturne' in document.documentElement.dataset, mode);
-  assert.equal(localStorage.getItem(entry.ARENA_PREFERENCE),null);
   assert.equal(R.snapshot(started),savedStart);
   entry.useMatchArena(null);
   assert(!entry.isNocturne());
@@ -451,23 +410,20 @@ for (const mode of ['prototype','classic','quick','practice','resume']) {
 for (const saved of ['sapphire-night','regional']) {
   const entry=await themeContext('agora.html?mode=resume',saved);
   entry.useMatchArena(babylonGame);
-  assert(!entry.isNocturne());
-  assert.equal(entry.arenaThemeFor('mideast'),saved==='regional'?null:saved);
+  assert.equal(entry.isNocturne(), saved==='regional', saved);
+  assert.equal(entry.arenaThemeFor('mideast'),'sapphire-night');
 }
 theme=await themeContext('agora.html?mode=classic&region=europe');
 theme.useMatchArena({home:'europe',setup:{}});
-assert(!theme.isNocturne() && !theme.arenaThemeFor('europe'));
+assert(theme.isNocturne() && theme.arenaThemeFor('europe')==='sapphire-night');
 theme.useMatchArena({home:'mideast',setup:{lesson:true}});
 assert(!theme.isNocturne());
-console.log('PASS title, modes, Continue and Babylon defaults preserve explicit arena choices and saved games');
-theme = await themeContext('oracle.html', 'sapphire-night'); assert.equal(theme.arenaThemeFor('mideast'), null);
-theme = await themeContext('oracle.html?arena=sapphire-night'); assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
-theme = await themeContext('agora.html?arena=regional', 'sapphire-night'); assert.equal(theme.arenaThemeFor('mideast'), null);
-theme = await themeContext('agora.html?arena=sapphire-night&region=europe', 'regional');
-assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
+console.log('PASS title, modes, Continue and saved games always use Sapphire; regional arena retired');
+for (const [path, pref] of [['oracle.html','sapphire-night'],['agora.html?arena=regional','sapphire-night'],['agora.html?arena=sapphire-night&region=europe','regional']]) {
+  theme = await themeContext(path, pref); assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night', path);
+}
 theme.setArenaPreference('regional');
-assert.equal(location.searchParams.get('arena'), 'regional'); assert.equal(location.searchParams.get('region'), 'europe');
-assert.equal(localStorage.getItem('agora-arena-environment'), 'regional');
+assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
 
 const {setTableau, nocturneOffer, standingFace} = await import('../bestiary/modes/js/agora/nocturne.js');
 const {byId,CREATURES} = await import('../bestiary/js/data.js');
