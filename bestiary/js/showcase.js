@@ -180,7 +180,7 @@ export function showcase(cv,progress) {
       if(profile.id==='garuda'){
         // Leave space for the crown and extended primaries during the lunge.
         const lift=cast || clip.name==='catch' || clip.name==='miss';
-        const spread=lift || attack || clip.name==='display' || clip.name==='taunt';
+        const spread=lift || attack || clip.name.startsWith('hit') || clip.name==='display' || clip.name==='taunt';
         y=[.54,.59,.66][i]+(lift ? .12 : 0);
         range=spread ? [3.85,4.42,4.18][i] : [2.94,3.42,3.54][i];
       }else if(profile.id==='karkadann'){
