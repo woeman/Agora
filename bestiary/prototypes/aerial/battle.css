@@ -139,3 +139,5 @@ tr:nth-child(even){background:#ffffff04}
  .rail{height:18px;margin:0}.controls button,#toggle{min-height:29px;font-size:12px}#toggle{width:30px}
 }
 #marks .pending{--hue:#778293}
+
+@media(max-width:480px){.tabs{gap:14px;font-size:12px}}

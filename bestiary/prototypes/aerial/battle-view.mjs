@@ -102,17 +102,18 @@ export function battleView(canvas,layer){
     const center=new T.Vector3();
     let total=0,zoom=0;
     for(let k=-5;k<=5;k++){
-      const time=t+k*180,p=sim.at(time),weight=6-Math.abs(k);
+      // Fast passes need a shorter tracking window than the overview.
+      const time=t+k*(track?94:180),p=sim.at(time),weight=6-Math.abs(k);
       const focus=p.find(u=>u.name===track&&(u.alive||time-u.deathAt<900));
       const active=p.filter(u=>u.alive||time-u.deathAt<420);
       let x=0,z=0,y=0;
       for(const u of active){x+=u.x;z+=u.z;y+=u.height}
       const n=max(1,active.length);
-      const c=focus?new T.Vector3(focus.x,focus.height+.83,focus.z):
+      const c=focus?new T.Vector3(focus.x,focus.height+.83+.69*focus.arc,focus.z):
         new T.Vector3(.65*x/n,1.07+.82*y/n,.65*z/n);
       let radius=focus?max(track==='Fafnir'?10.4:8.9,6.55/camera.aspect):12.8;
       if(!focus)for(const u of active){
-        vector.set(u.x,u.height+.93,u.z).sub(c);
+        vector.set(u.x,u.height+.93+u.arc,u.z).sub(c);
         const side=(Math.abs(vector.dot(right))+1.60)/camera.aspect;
         // The long train hangs behind a grounded bird. Leave room
         // for it at deployment and for a raised wing at the far rim.

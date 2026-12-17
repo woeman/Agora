@@ -36,9 +36,13 @@ function advance(u,target,speed,stop,dt){
 function wings(u,dt,pose){
   for(const key of ['effort','pitch','bank','stream','fold','claw','breakaway','flail','scurry','crouch','flare','crumple','hold']){
     const dest=pose[key]||0;
-    u[key]+=limit(dest-u[key],dt*(key==='bank'?4.8:8));
+    u[key]+=limit(dest-u[key],dt*(key==='bank'?8.6:13.6));
   }
-  u.beat+=dt*flights[u.cid][4]*(1.02+u.effort*1.05);
+  // A loaded stroke runs at 3.8–4.7 Hz. Let the wrists settle into a
+  // nearly fixed plane as lift takes over from the powered climb.
+  const rate=flights[u.cid][4];
+  u.beat+=dt*(rate*.69+u.effort*(13.2+rate*1.68));
+  u.wind=clamp(pose.wind||0);
 }
 
 const pure=u=>u.role==='pure';
@@ -52,7 +56,7 @@ const phase=(u,mode,now,target=null)=>{
 function init(u,{now,random}){
   const hand=random()<.5?1:-1;
   const altitude=flights[u.cid][3]+.05+random()*.54;
-  u.air={hand,altitude,since:now,mode:'rise',launch:now+80+random()*200,
+  u.air={hand,altitude,since:now,mode:'rise',launch:now+40+random()*110,
     duelAt:0,phase:random()*2*PI,guard:null};
 }
 
@@ -73,29 +77,41 @@ function escape(u,{now,units}){
   phase(u,'run',now);
 }
 
-function takeOff(u,{now,dt}){
+// Reserve time to level the wings after each effort. Both duel pairing
+// and target acquisition respect the same window. The slight variation
+// between birds prevents repeated synchronised attacks.
+function level(u,now){
+  phase(u,'cruise',now);
+  u.air.settledAt=now+820+170*sin(u.air.phase+now*.003);
+  u.state=A.AIRBORNE;
+}
+
+function takeOff(u,{now,dt,emit}){
   const a=u.air,t=now-a.launch;
-  const progress=clamp(t/820);
+  const progress=clamp(t/360);
+  if(t>0&&u.state!==A.TAKEOFF)emit('lift',u);
   u.state=t<=0?A.GROUNDED:A.TAKEOFF;
   u.height=a.altitude*(1-(1-progress)**2);
   let line=atan2(-u.x,-u.z)+a.hand*.58;
-  if(a.out!=null)line=a.out+wrap(line-a.out)*ramp(t,30,660);
-  const bank=turn(u,line,dt,4);
-  shift(u,u.yaw,dt*mix(a.out==null?0:2.5,3.5,ramp(t,-40,450)));
-  wings(u,dt,{effort:1-.52*ramp(progress,.62,1),crouch:.17*(1-ramp(t,0,150)),
-    bank:-bank*.095,pitch:-.32+.46*progress,stream:ramp(progress,.31,1)});
-  if(progress===1){phase(u,'cruise',now);u.state=A.AIRBORNE;a.out=null}
+  if(a.out!=null)line=a.out+wrap(line-a.out)*ramp(t,10,330);
+  const bank=turn(u,line,dt,8.2);
+  const launch=ramp(t,-15,120),tail=ramp(progress,.55,1);
+  shift(u,u.yaw,dt*mix(a.out==null?0:4.9,7.6-4.3*tail,launch));
+  wings(u,dt,{effort:1-.84*ramp(progress,.75,1),crouch:.20*(1-ramp(t,-15,54)),
+    bank:-bank*.066,pitch:-.44+.58*progress,stream:.76*ramp(progress,0,.37)-.4*tail,
+    wind:.35*arc(progress)});
+  if(progress===1){level(u,now);a.out=null}
 }
 
 function cruise(u,{now,dt}){
   const a=u.air;
   const r=hypot(u.x,u.z);
   const inward=atan2(-u.x,-u.z);
-  const bank=turn(u,inward+a.hand*(PI*.83-ramp(r,1.4,6.4)*PI*.62),dt,4.25);
-  shift(u,u.yaw,3.46*dt);
-  const rhythm=sin(now*.003+a.phase);
-  u.height+=limit(a.altitude+.22*rhythm-u.height,dt*2);
-  wings(u,dt,{bank:-.12*bank,pitch:.19,effort:.33+.26*rhythm,stream:.86});
+  const bank=turn(u,inward+a.hand*(PI*.83-ramp(r,1.4,6.4)*PI*.62),dt,2.28);
+  const rhythm=sin(now*.0024+a.phase);
+  shift(u,u.yaw,(3.12+.23*rhythm)*dt);
+  u.height+=limit(a.altitude+.16*rhythm-u.height,dt*1.36);
+  wings(u,dt,{bank:-.11*bank,pitch:.105+.035*rhythm,effort:.045+.028*rhythm,stream:.19});
 }
 
 // A challenger spends the next attack on its rival. Score the approach
@@ -124,20 +140,20 @@ function meet(a,b,ctx){
   const age=now-a.air.since;
   for(const [u,v] of [[a,b],[b,a]]){
     const top=u.air.lead;
-    const yawRate=turn(u,bearing(u,v),dt,8.5);
+    const yawRate=turn(u,bearing(u,v),dt,13.4);
     const align=max(0,cos(bearing(u,v)-u.yaw));
-    const speed=(4.7+top*.34)*align*(1-.44*closing);
+    const speed=(10.8+top*.78)*align*(1-.44*closing);
     shift(u,u.yaw,min(travel,speed*dt));
     const desired=mix(u.air.altitude+.25*top,1.92,closing);
-    u.height+=limit(desired-u.height,dt*3.8);
-    const reach=ramp(d,lock+(top<0?2.56:2.08),lock+.16)*ramp(age,0,300);
-    wings(u,dt,{pitch:.24-.61*reach,claw:reach,bank:-.054*yawRate,
+    u.height+=limit(desired-u.height,dt*7.8);
+    const reach=ramp(d,lock+(top<0?2.56:2.08),lock+.16)*ramp(age,0,160);
+    wings(u,dt,{pitch:.24-.61*reach,claw:reach,bank:-.039*yawRate,wind:.5*(1-closing)*align,
       fold:.44*(1-closing),stream:1-closing,effort:.28+.43*reach});
   }
   const gap=distance(a,b);
-  if(age<300||gap>lock+.11||abs(a.height-b.height)>.4||min(a.claw,b.claw)<.74){
-    if(age>2450)for(const u of [a,b]){
-      phase(u,'cruise',now);u.air.duelAt=now+800;u.cautious=0;
+  if(age<160||gap>lock+.11||abs(a.height-b.height)>.4||min(a.claw,b.claw)<.74){
+    if(age>1330)for(const u of [a,b]){
+      level(u,now);u.air.duelAt=now+800;u.cautious=0;
     }
     return;
   }
@@ -160,21 +176,25 @@ function meet(a,b,ctx){
 function peel(u,{now,dt}){
   const a=u.air,t=now-a.since;
   const down=a.lead<0,even=!a.lead;
-  const fall=ramp(t,0,600)*(1-ramp(t,600,1220));
-  const curve=ramp(t,110,1080);
+  const fall=ramp(t,0,285)*(1-ramp(t,285,620));
+  const curve=ramp(t,50,570);
   const side=a.hand*(down?-1:1);
   const drift=a.push+side*curve*1.71;
-  const targetYaw=down?drift+side*PI*(1-ramp(t,140,820)):drift;
-  turn(u,targetYaw,dt,7);
-  shift(u,drift,dt*((down?5.5:even?4:2.9)*(1-curve)+curve*3.32));
-  u.height=max(.4,mix(a.alt,a.altitude,ramp(t,670,1220))+fall*(down?-1.39:.49));
-  if(t>360)u.cautious=0;
+  const targetYaw=down?drift+side*PI*(1-ramp(t,66,460)):drift;
+  turn(u,targetYaw,dt,13.5);
+  shift(u,drift,dt*((down?10.6:even?7.5:5.45)*(1-curve)+curve*3.32));
+  u.height=max(.4,mix(a.alt,a.altitude,ramp(t,330,620))+fall*(down?-1.39:.49));
+  if(t>180)u.cautious=0;
   wings(u,dt,{bank:side*fall*(down?.97:.54),pitch:down?-.41*fall:.21,
-    flail:down?.88*fall:0,breakaway:down?fall:0,claw:1-ramp(t,30,360),
-    effort:.12+.82*ramp(t,410,670)*(1-ramp(t,880,1250)),stream:ramp(t,670,1150)});
-  if(t>=1220)phase(u,'cruise',now);
+    flail:down?.88*fall:0,breakaway:down?fall:0,claw:1-ramp(t,16,172),
+    wind:.54*fall,effort:.08+.91*ramp(t,190,300)*(1-ramp(t,450,615)),stream:.7*fall});
+  if(t>=620)level(u,now);
 }
 
+// The slam, pin and scramble share the battle clock. Keep one clear
+// attack window for the grounded side before the bird kicks free.
+const dragTime=440;
+const releaseTiming={staggerDuration:800,recovery:360};
 const leapHeight={pazuzu:.96,anzu:.82,garuda:1.15};
 function release(u,ctx){
   const a=u.air,guard=a.guard;
@@ -196,7 +216,7 @@ function release(u,ctx){
 function interceptDive(u,target,ctx){
   const {now,dt,units,random,emit}=ctx;
   const f=u.air,t=now-f.since;
-  if(!f.attempt&&t>=110&&t<340&&now>=u.immuneUntil){
+  if(!f.attempt&&t>=40&&t<=120&&now>=u.immuneUntil){
     // A defender can only cover a neighbour if it can reach the
     // descending talons before the bird clears the last body length.
     const line=bearing(target,u);
@@ -213,24 +233,24 @@ function interceptDive(u,target,ctx){
       f.guard=guard;f.leapAt=now;
       guard.grab=u.name;
       guard.target=u.name;
-      guard.lockedUntil=now+650;
+      guard.lockedUntil=now+420;
     }
   }
   const g=f.guard;
   if(!g)return false;
   if(!free(g)){release(u,ctx);return false}
   const age=now-f.leapAt;
-  const q=clamp((age-40)/560);
-  g.crouch=.2*(1-ramp(age,0,145));g.leap=arc(q);
+  const q=clamp((age-20)/320);
+  g.crouch=.2*(1-ramp(age,0,84));g.leap=arc(q);
   g.height=leapHeight[g.cid]*g.leap;
-  turn(g,bearing(g,u),dt,10);
-  if(age>40)advance(g,u,5.50,.94,dt);
-  if(age>590){release(u,ctx);return false}
-  if(age<140||distance(g,u)<.57||u.height<.66)return false;
+  turn(g,bearing(g,u),dt,15);
+  if(age>20)advance(g,u,8.94,.94,dt);
+  if(age>345){release(u,ctx);return false}
+  if(age<80||distance(g,u)<.57||u.height<.66)return false;
   // intercept() consumes the guard cooldown only on real contact.
-  if(!intercept(g,u,now))return false;
+  if(!intercept(g,u,now,{duration:dragTime}))return false;
   phase(u,'held',now,g);
-  g.lockedUntil=now+680;
+  g.lockedUntil=now+dragTime;
   g.hold=u.hold=1;
   f.bind=bindPair(g,u,now);
   emit('catch',g,u);
@@ -239,13 +259,13 @@ function interceptDive(u,target,ctx){
 
 function held(u,ctx){
   const {now,dt}=ctx,a=u.air,g=a.guard;
-  const q=clamp((now-a.since)/680);
+  const q=clamp((now-a.since)/dragTime);
   a.bind(now);
   turn(g,bearing(g,u),dt,11);
   turn(u,bearing(u,g),dt,11);
   g.leap=1-q;
   wings(u,dt,{hold:1,bank:-.52*arc(q),pitch:.34*q,claw:.67*(1-q),crumple:ramp(q,.86,1)});
-  if(tickGrounding(u,now)!=='slam')return;
+  if(tickGrounding(u,now,releaseTiming)!=='slam')return;
   a.bind=null;
   release(u,ctx);
   phase(u,'down',now);
@@ -255,33 +275,45 @@ function held(u,ctx){
 
 function struggle(u,ctx){
   const t=ctx.now-u.air.since;
-  const flail=ramp(t,230,640)*(1-ramp(t,1520,1940));
-  const fold=1-ramp(t,380,1100);
-  const down=1-ramp(t,1260,1910);
+  const flail=ramp(t,125,350)*(1-ramp(t,860,1160));
+  const fold=1-ramp(t,200,630);
+  const down=1-ramp(t,780,1150);
   wings(u,ctx.dt,{crumple:fold,flail,crouch:.24*down,
-    pitch:.31*down+.10*sin(t*.021)*flail,bank:-.36*fold+.21*flail*sin(t*.024)});
-  if(tickGrounding(u,ctx.now)==='release')escape(u,ctx);
+    pitch:.31*down+.10*sin(t*.030)*flail,bank:-.36*fold+.21*flail*sin(t*.034)});
+  if(tickGrounding(u,ctx.now,releaseTiming)==='release')escape(u,ctx);
 }
 
 function hunt(u,ctx){
   const {now,dt,foes,choose}=ctx,f=u.air;
-  if(now-f.since<300){cruise(u,ctx);return}
+  if(now<f.settledAt+190){cruise(u,ctx);return}
   const ground=foes(u).filter(v=>!sky(v)&&v.state!==A.GRAPPLED&&v.height<.5);
-  let target=ground.find(v=>v.name===u.target)||choose(u,ground);
-  if(!target||u.cd>.54){u.target=null;cruise(u,ctx);return}
+  // Prefer a crossing run with enough room to build up speed. If the
+  // last foe is directly below, bank out first rather than dropping
+  // vertically in place. A rim or a chase can shorten that run.
+  const lane=ground.filter(v=>distance(u,v)>=3.9&&distance(u,v)<6.6);
+  const target=ground.find(v=>v.name===u.target)||choose(u,lane.length?lane:ground);
+  if(!target||u.cd>.31){u.target=null;cruise(u,ctx);return}
   u.target=target.name;
   const d=distance(u,target),line=bearing(u,target);
-  const yawRate=turn(u,line,dt,5.25);
+  if(d<3.52&&now-f.settledAt<780&&hypot(u.x,u.z)<6){
+    const roll=turn(u,line+f.hand*2.35,dt,10.8);
+    shift(u,u.yaw,dt*7.4);
+    wings(u,dt,{stream:.79,bank:-.069*roll,effort:.72,pitch:.09});
+    return;
+  }
+  const yawRate=turn(u,line,dt,11.6);
   const bearingError=wrap(line-u.yaw);
-  const speed=4.45*max(.17,cos(bearingError));
-  shift(u,u.yaw,min(max(0,d-2.48),dt*speed));
-  u.height+=limit(f.altitude+.28-u.height,dt*1.8);
-  wings(u,dt,{stream:.94,bank:-.08*yawRate,effort:.37,pitch:.16});
-  if(d<5.74&&abs(bearingError)<.48){
+  const speed=8.46*max(.17,cos(bearingError));
+  shift(u,u.yaw,min(max(0,d-4.21),dt*speed));
+  u.height+=limit(f.altitude+.28-u.height,dt*3.4);
+  wings(u,dt,{stream:.94,bank:-.052*yawRate,effort:.74,pitch:.16});
+  if(d<6.12&&abs(bearingError)<.48){
     f.top=u.height;
+    f.drive=clamp((distance(u,target)-1.13)/4.5);
     f.attempt=false;
     u.state=A.DIVING;
     phase(u,'dive',now,target);
+    ctx.emit('dive',u,target);
   }
 }
 
@@ -290,29 +322,29 @@ function dive(u,ctx){
   const target=ctx.units.find(v=>v.name===u.target);
   if(!target?.alive||sky(target)||target.state===A.GRAPPLED){
     release(u,ctx);
-    if(u.height>.94){u.state=A.AIRBORNE;phase(u,'cruise',now)}
+    if(u.height>.94)level(u,now);
     else{u.state=A.LANDING;phase(u,'land',now)}
     return;
   }
-  const heading=bearing(u,target),q=clamp(t/780);
+  const heading=bearing(u,target),q=clamp(t/360);
   const reach=target.radius+u.radius+.5;
-  const yawRate=turn(u,heading,dt);
+  const yawRate=turn(u,heading,dt,12.6);
   // A fast-moving target can clear the stoop after the bird commits.
   // Check the live distance again at the bottom of the trajectory.
-  const drive=4.2+4.6*arc(q);
+  const drive=(8.2+11.95*arc(q))*(.27+.73*f.drive);
   advance(u,target,drive,max(1,reach-.26),dt);
   u.height=mix(f.top,.23,ramp(q,.10,1));
-  const flare=ramp(q,.55,.94);
-  wings(u,dt,{stream:1-flare,bank:-.055*yawRate,pitch:.20+.49*arc(q)-.41*flare,
+  const flare=ramp(q,.63,.935);
+  wings(u,dt,{stream:1-flare,bank:-.039*yawRate,pitch:.21+.57*arc(q)-.44*flare,wind:arc(q),
     fold:arc(q)*(1-flare),claw:flare,flare:flare*.41,effort:flare*.24});
   if(interceptDive(u,target,ctx))return;
-  if(q<.89)return;
+  if(q<.87)return;
   // Huma and Simurgh can loose a shot from the low pass if their
   // opponent outruns talon range. Roc must make physical contact.
   const ranged=u.range>1&&distance(u,target)>reach;
   if(!ctx.strike(u,target,ranged?'bolt':'swoop',ranged?
     {range:1.39*u.range,ranged:true,travel:240}:{range:reach,vertical:.56})){
-    if(t<900)return;
+    if(t<440)return;
     u.cd=max(u.cd,.39);
     ctx.emit('miss',u,target);
   }
@@ -323,10 +355,10 @@ function dive(u,ctx){
 
 function land(u,ctx){
   const {now,dt}=ctx,t=now-u.air.since;
-  u.height=max(0,u.height-dt*3.2);
+  u.height=max(0,u.height-dt*6.8);
   u.state=u.height>0?A.LANDING:A.GROUNDED;
-  wings(u,dt,{claw:1-ramp(t,0,260),crouch:.16*arc(t/380),flare:1-ramp(t,0,380)});
-  if(t<430)return;
+  wings(u,dt,{claw:1-ramp(t,0,144),crouch:.16*arc(t/200),flare:1-ramp(t,0,200)});
+  if(t<215)return;
   if(u.cd<=0){
     const list=ctx.foes(u).filter(v=>canHit(u,v,{range:u.radius+v.radius+.39,verticalReach:.5}));
     const target=ctx.choose(u,list);
@@ -338,13 +370,13 @@ function land(u,ctx){
 
 function run(u,ctx){
   const {now,dt}=ctx,t=now-u.air.since;
-  turn(u,u.air.out,dt,8.5);
-  const pace=ramp(t,60,370);
-  shift(u,u.yaw,dt*(.47+pace*3.1));
-  wings(u,dt,{pitch:.22,scurry:ramp(t,0,140),crouch:.12*pace});
-  if(t>685){
+  turn(u,u.air.out,dt,13.4);
+  const pace=ramp(t,20,152);
+  shift(u,u.yaw,dt*(.77+pace*6.1));
+  wings(u,dt,{pitch:.22,scurry:ramp(t,0,75),crouch:.12*pace});
+  if(t>=320){
     phase(u,'rise',now);
-    u.air.launch=now+100;
+    u.air.launch=now+40;
   }
 }
 
@@ -354,7 +386,7 @@ function interrupted(u,ctx){
   u.grappledBy=null;
   u.cautious=0;
   phase(u,'stunned',ctx.now);
-  u.height=max(0,u.height-ctx.dt*3.8);
+  u.height=max(0,u.height-ctx.dt*7.8);
   u.state=u.height>0?A.LANDING:A.GROUNDED;
   wings(u,ctx.dt,{flail:u.height>.1?.66:0,crouch:.13});
   if(free(u)&&u.height===0)escape(u,ctx);
@@ -377,6 +409,7 @@ export function advanceFlight(ctx){
   for(const u of birds){
     if(!u.air)init(u,ctx);
     const a=u.air;
+    u.wind=0;
     if(!u.alive){release(u,ctx);continue}
     a.speed=hypot(u.x-(a.x??u.x),u.z-(a.z??u.z))/ctx.dt;
     a.x=u.x;a.z=u.z;
@@ -387,10 +420,10 @@ export function advanceFlight(ctx){
     if(a.mode==='meet'){
       const other=birds.find(b=>b.name===u.target);
       if(!other||!free(other)||other.air.mode!=='meet'||other.target!==u.name){
-        phase(u,'cruise',now);u.cautious=0;
+        level(u,now);u.cautious=0;
       }
     }
-    if(a.mode==='cruise'&&u.cd<=.22&&(now>=a.duelAt||ctx.foes(u).every(sky)))airborne.push(u);
+    if(a.mode==='cruise'&&now>=a.settledAt&&u.cd<=.16&&(now>=a.duelAt||ctx.foes(u).every(sky)))airborne.push(u);
   }
   while(airborne.length>1){
     // In a two-on-one finish, give the free wing a chance to break in

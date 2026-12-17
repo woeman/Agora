@@ -79,6 +79,9 @@ function roster(units){
 }
 function label(e){
   switch(e.kind){
+    case 'vault':return e.from+' somersaults';
+    case 'lift':return e.from+' takes off';
+    case 'dive':return e.from+' dives on '+e.to;
     case 'cast':return e.from+' casts '+e.ability;
     case 'clash':return e.from+' clashes with '+e.to;
     case 'catch':return e.from+' catches '+e.to;
@@ -115,7 +118,7 @@ function soundTrack(){
   // cycles, then add contact sounds from resolved events only.
   const result=score({...sim,events:[],mode:'orbit'}).filter(([,k])=>['pad','gallop','feathers'].includes(k));
   const last=new Map();
-  const keys={spring:'spring',catch:'catch',slam:'slam',strike:'strike',ember:'ember',
+  const keys={lift:'lift',dive:'stoop',vault:'vault',spring:'spring',catch:'catch',slam:'slam',strike:'strike',ember:'ember',
     cast:'spell',swoop:'swoop',snap:'snap',rake:'rake',clash:'clash',stomp:'counter',death:'turn',dodge:'miss'};
   for(const e of sim.events){
     const key=keys[e.kind];
@@ -152,7 +155,7 @@ function render(){
   const focus=units.find(u=>u.name===view.settings.track);
   const over=clock>=sim.duration;
   const cue=moments.findLast(e=>e.at<=clock&&clock-e.at<1550);
-  const hit=cue??sim.events.findLast(e=>e.at<=clock&&clock-e.at<1300&&label(e));
+  const hit=cue??sim.events.findLast(e=>e.at<=clock&&clock-e.at<1100&&e.kind!=='lift'&&label(e));
   const note=focus?focus.name+' '+stars(focus.star)+' · '+focus.hp+' HP':
     'Battle '+options.seed;
   $('kicker').textContent=note;
@@ -279,21 +282,27 @@ $('next').onclick=()=>{
   fight({...options,seed});
 };
 function ledger(log){
+  const moves=log==='moves';
   $('summary').setAttribute('aria-pressed',!log);
-  $('chronicle').setAttribute('aria-pressed',log);
+  $('chronicle').setAttribute('aria-pressed',Boolean(log)&&!moves);
+  $('moves').setAttribute('aria-pressed',moves);
   const list=$('ledger');
   list.scrollTop=0;list.replaceChildren();
   const units=sim.at(clock);
   if(log){
-    for(const e of moments){
+    for(const e of moves?sim.events:moments){
       if(e.at>clock)break;
+      if(moves&&!['lift','dive','vault','snap','rake','clash'].includes(e.kind))continue;
       const b=document.createElement('button');
       b.className=units.find(u=>u.name===e.from).side;
       b.innerHTML='<span>'+seconds(e.at)+'</span>'+label(e);
-      b.title='Replay this moment';
+      b.title=moves?'Follow '+e.from+' at the selected speed':'Replay this moment';
       b.onclick=()=>{
         resume=false;$('report').close();
-        reset();jump(e.at-830);pause(false);
+        reset();
+        jump(e.at-(moves?e.kind==='lift'?160:520:830));
+        if(moves){view.follow(sim,e.from,clock);viewChanged()}
+        pause(false);
       };
       list.append(b);
     }
@@ -312,6 +321,7 @@ $('statsBtn').onclick=$('result').onclick=()=>{
 };
 $('summary').onclick=()=>ledger(false);
 $('chronicle').onclick=()=>ledger(true);
+$('moves').onclick=()=>ledger('moves');
 slider.oninput=()=>jump(slider.valueAsNumber);
 slider.onpointerup=()=>{
   const tolerance=sim.duration*7/slider.clientWidth;

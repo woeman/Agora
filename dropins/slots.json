@@ -1044,7 +1044,7 @@
       "branch": "prototype/aerial-grounding-isolated-20261217",
       "requestedBy": "Will",
       "pullRequest": 188,
-      "reason": "Will requested isolated flight, interception, grounding and hunting trials, followed by a full autonomous six-against-six battle for the twelve champions with replay and lineup controls. Keep champion assets and live gameplay unchanged.",
+      "reason": "Will requested isolated flight, interception, grounding and hunting trials, followed by a full autonomous six-against-six battle for the twelve champions with replay and lineup controls. Refine fast flight, wing wakes, ground pursuit, reaching swipes and somersaults in this same isolated battle. Keep champion assets and live gameplay unchanged.",
       "files": [
         "bestiary/prototypes/aerial/actors.mjs",
         "bestiary/prototypes/aerial/aerial-kernel.mjs",

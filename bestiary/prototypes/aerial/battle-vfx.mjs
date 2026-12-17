@@ -1,5 +1,7 @@
 // Every mark is reconstructed from the fight clock. Seeking never leaves
 // old projectiles on the board or spends a draw from the combat RNG.
+import {tick} from './battle.mjs';
+
 const {sin,cos,PI,hypot,max,min}=Math;
 const tau=2*PI;
 const clamp=n=>max(0,min(1,n));
@@ -13,6 +15,7 @@ const palette={
 const chest={Pazuzu:.88,Anzu:.80,Garuda:1.14,Peri:1.06,Ifrit:1.21,
   Fafnir:.86,Algol:.80,Roc:.59,Huma:.48,Simurgh:.58,Manticore:.93,Mushussu:.80};
 const ivory=0xffeac0;
+const span={Roc:1.38,Huma:.91,Simurgh:1.08};
 const contacts=new Set(['strike','clash','catch','swoop','snap','rake']);
 const impacts=new Set([...contacts,'power','ember','spell','bolt']);
 
@@ -176,6 +179,70 @@ export function createBattleVFX(T,scene,map){
       }
     }
   }
+  // Sample the swept primaries in world space. Each packet of air stays
+  // where it was shed, rolling outwards as the bird passes. A short wake
+  // survives the flare without attaching itself to the landed bird.
+  const packet=()=>({center:v(),fringe:v(),strength:0});
+  const wake=Array.from({length:10},packet),smoothed=[packet(),packet()];
+  function slipstream(ms,sim,units){
+    const first=Math.ceil(ms/tick)-1;
+    const life=8*tick;
+    for(let i=0;i<units.length;i++){
+      if(units[i].role!=='pure')continue;
+      for(let sign=-1;sign<=1;sign+=2){
+        let last=null,tail=null;
+        for(let j=0;j<wake.length;j++){
+          const time=j?(first-j+1)*tick:ms;
+          if(time<0||ms-time>life)break;
+          const u=j?sim.at(time)[i]:units[i];
+          const f=(ms-time)/life;
+          const power=u.alive&&time<=sim.duration?u.wind:0;
+          const point=wake[j];
+          if(!power&&(!last||!last.strength)){last=tail=null;point.strength=0;continue}
+          const sx=sin(u.yaw),cz=cos(u.yaw);
+          const sweep=.18+.43*u.fold+.12*u.stream;
+          const radius=span[u.name]*(1-.42*u.fold)+.34*f*f;
+          const lateral=sign*radius*cos(u.bank);
+          const y=u.height+chest[u.name]+.10+sweep*sin(u.pitch)+
+            sign*radius*sin(u.bank)+.08*sin(5*f+sign)*f;
+          const back=sweep*cos(u.pitch)+.22*f;
+          point.center.set(u.x+cz*lateral-sx*back,max(.075,y),u.z-sx*lateral-cz*back);
+          const curl=4.7*f+time*.012+sign;
+          const edge=sign*(.13+.14*f+.045*cos(curl));
+          point.fringe.copy(point.center);
+          point.fringe.x+=cz*edge;point.fringe.z-=sx*edge;
+          point.fringe.y+=.07*sin(curl)+.12*f;
+          point.strength=(power||0)*(1-f*f);
+          if(last){
+            // Corner cutting smooths the 40 ms samples into curved
+            // filaments, even when the next tick changes heading.
+            if(!power&&j>1&&wake[j-2].strength){
+              point.center.lerpVectors(wake[j-2].center,last.center,1.65);
+              point.fringe.lerpVectors(wake[j-2].fringe,last.fringe,1.65);
+            }
+            tail??=last;
+            for(let k=0;k<2;k++){
+              const r=k?.75:.25,cut=smoothed[k];
+              cut.center.lerpVectors(last.center,point.center,r);
+              cut.fringe.lerpVectors(last.fringe,point.fringe,r);
+              cut.strength=mix(last.strength,point.strength,r);
+              const lo=tail.strength,hi=cut.strength,m=(lo+hi)/2;
+              // Thin silver core and a broader, translucent edge. Use the
+              // existing depth-tested stroke batch, no additional draws.
+              stroke(tail.center,cut.center,.090*lo,.090*hi,0xADD6EE,.19*m);
+              stroke(tail.center,cut.center,.027*lo,.027*hi,0xEDFBFF,.81*m);
+              if(m>.28){
+                const fragment=clamp(.58+.79*sin(7*f+ms*.017+sign));
+                stroke(tail.fringe,cut.fringe,.014*lo,.014*hi,0xDBF5FF,.64*m*fragment);
+              }
+              tail=cut;
+            }
+          }
+          last=point;
+        }
+      }
+    }
+  }
   function tracks(ms,sim,units){
     // One history lookup per slice for the entire board. Dust stays at
     // the push-off point even when the attacker has already changed lane.
@@ -208,6 +275,7 @@ export function createBattleVFX(T,scene,map){
     right.set(1,0,0).applyQuaternion(camera.quaternion);
     forward.set(0,0,1).applyQuaternion(camera.quaternion);
     tracks(ms,sim,units);
+    slipstream(ms,sim,units);
     const events=sim.events;
     let hi=events.length,lo=0;
     while(lo<hi){

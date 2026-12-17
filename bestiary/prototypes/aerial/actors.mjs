@@ -147,6 +147,7 @@ export async function actor(name,shadeMap,rank){
     body.rotation.set(u.pitch,0,u.bank,'YXZ');
     body.scale.y=1-u.crouch;
     body.position.y=pivot*body.scale.y;
+    body.position.z=0;
     if(u.role==='pure'){
       const air=fade(u.height,0,.8);
       if(plumes.length){
@@ -156,6 +157,17 @@ export async function actor(name,shadeMap,rank){
       plumage(u,ms);
     }else if(beast){
       prowl(u,ms);
+      if(u.flip>0){
+        // The leg solver works in the animal's upright frame. Rotate the
+        // whole tucked pose about its ribs afterwards. The angular speed
+        // peaks when the limbs are closest to the axis of rotation.
+        const phase=u.flip*2*Math.PI;
+        const roll=phase-.62*Math.sin(phase);
+        const centre=id==='mushussu'?.24:.04;
+        body.rotation.x+=roll;
+        body.position.y+=centre*Math.sin(roll);
+        body.position.z=centre*(1-Math.cos(roll));
+      }
     }else if(u.role==='hybrid'){
       for(const {bone,side,i} of wings){
         const lift=Math.max(u.leap,u.hold);

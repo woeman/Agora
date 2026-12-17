@@ -216,3 +216,109 @@ test('Full fights account for every HP change, respect 3D reach and exercise all
     'Huma flew','Roc flew','Simurgh flew','Peri moved','Manticore stalked','Manticore pounced',
     'Mushussu stalked','Mushussu pounced'])assert.ok(seen.has(action),action);
 });
+
+// Check the motion on the actual opening teams. Distances come from
+// positions after collision resolution, independent of the speed controls.
+const travel=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const motionSeeds=[188,7,91];
+
+test('All three flyers climb quickly, settle into a glide, then leave wind streaks on interceptible dives',()=>{
+  const fastDives=new Set();
+  let intercepted=0;
+  for(const seed of motionSeeds){
+    const run=melee({seed,equal:true});
+    if(run.events.some(e=>e.kind==='slam'))intercepted++;
+    for(const name of ['Huma','Roc','Simurgh']){
+      const i=run.names.indexOf(name),get=t=>run.at(t)[i];
+      const launch=run.events.find(e=>e.from===name&&e.kind==='lift');
+      assert.ok(launch);
+      let t=launch.at;
+      while(t<run.duration&&get(t).state===A.TAKEOFF)t+=tick;
+      const top=get(t),glide=get(t+480);
+      assert.equal(top.state,A.AIRBORNE);
+      assert.ok(t-launch.at<500&&top.height>1);
+      assert.ok(top.beat-get(launch.at-tick).beat>2*Math.PI);
+      assert.ok(glide.beat-top.beat<Math.PI);
+      assert.ok(travel(glide,top)>.6&&Math.abs(glide.height-top.height)<.35);
+      for(let dt=120;dt<=480;dt+=tick){
+        const u=get(t+dt);
+        assert.equal(u.state,A.AIRBORNE);
+        assert.ok(u.effort<.2&&u.wind<.1);
+      }
+      let start=0;
+      for(;t<=run.duration;t+=tick){
+        const a=get(t-tick),b=get(t);
+        assert.ok(b.wind>=0&&b.wind<=1);
+        if(!b.alive)break;
+        if(b.state!==A.DIVING)continue;
+        if(a.state!==A.DIVING)start=t;
+        assert.ok(t-start<550,'a dive should resolve in well under a second');
+        if(b.wind>.75&&travel(a,b)>12*tick/1000)fastDives.add(name);
+      }
+    }
+  }
+  assert.equal(fastDives.size,3);
+  assert.ok(intercepted>=2,'fast dives must still leave a window to intercept');
+});
+
+test('Mušḫuššu cuts across the court while Manticore reaches and turns through her rake',()=>{
+  const paws=new Set();
+  let distance=0,aliveMs=0,cuts=0;
+  for(const seed of motionSeeds){
+    const run=melee({seed,equal:true});
+    const cat=run.names.indexOf('Manticore'),snake=run.names.indexOf('Mushussu');
+    for(let t=tick;t<=run.duration;t+=tick){
+      const a=run.at(t-tick)[snake],b=run.at(t)[snake];
+      if(!b.alive)break;
+      aliveMs+=tick;
+      const step=travel(a,b);
+      distance+=step;
+      const prev=run.at(t-2*tick)[snake];
+      // A sharp change of direction with speed on both sides of the cut.
+      const dot=(a.x-prev.x)*(b.x-a.x)+(a.z-prev.z)*(b.z-a.z);
+      const last=travel(prev,a);
+      if(Math.min(last,step)>3*tick/1000&&dot<.8*last*step)cuts++;
+    }
+    for(const e of run.events.filter(e=>e.kind==='rake')){
+      const hit=run.at(e.at)[cat],exit=run.at(e.at+160)[cat];
+      if(!hit.alive||!exit.alive||exit.stun>0)continue;
+      assert.equal(Math.abs(hit.paw),1);
+      assert.ok(hit.swipe>.65);
+      if(exit.turnHead*hit.paw>.5&&travel(hit,exit)>.6)paws.add(hit.paw);
+    }
+  }
+  assert.ok(distance>5*aliveMs/1000);
+  assert.ok(cuts>aliveMs/2000);
+  assert.equal(paws.size,2);
+});
+
+test('Each hunter can complete a travelling somersault without reversing on the replay frame after landing',()=>{
+  const landed=new Set();
+  for(const seed of motionSeeds){
+    const run=melee({seed,equal:true});
+    for(const e of run.events.filter(e=>e.kind==='vault')){
+      const i=run.names.indexOf(e.from),get=t=>run.at(t)[i];
+      const launch=get(e.at);
+      assert.equal(launch.flip,0);
+      assert.equal(launch.arc,0);
+      let t=e.at,peak=0;
+      while(t<run.duration&&get(t).flip<1){
+        t+=tick;
+        const u=get(t),last=get(t-tick);
+        if(!u.alive)break;
+        assert.ok(u.flip>last.flip&&u.flip<=1);
+        assert.ok(u.arc>=0);
+        peak=Math.max(peak,u.arc);
+        const half=run.poseAt(t-tick/2)[i];
+        assert.ok(half.flip>last.flip&&half.flip<u.flip);
+      }
+      if(t>=run.duration||!get(t).alive)continue;
+      assert.ok(peak>.9&&travel(launch,get(t))>1.5);
+      assert.equal(get(t).arc,0);
+      assert.equal(get(t+tick).flip,0);
+      assert.ok(run.poseAt(t+tick/2)[i].flip>.95,'a completed turn must not rewind');
+      landed.add(e.from);
+    }
+  }
+  assert.deepEqual(landed,new Set(['Manticore','Mushussu']));
+});

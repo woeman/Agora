@@ -112,7 +112,10 @@ export function preparePlumage(model,bones,id,wings){
       pitch=0,bank=0,height=0,leadSide=sin(u.yaw)>0?-1:1,
       effort=0,beat=0,flare=0,breakaway=0,fold=0
     }=u;
-    const t=ms/1000,step=turn*spec.pace*t;
+    const t=ms/1000;
+    // Match the short escape sprint in the free battle. Trials retain
+    // their own escape speed and do not have a wind channel.
+    const step=turn*spec.pace*t*(u.wind===undefined?1:1.48);
     const air=smooth(height/.67);
     const power=effort*(1-fold)*(1-.63*claw);
     const opening=max(air,effort,flare);

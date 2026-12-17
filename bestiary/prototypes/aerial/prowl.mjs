@@ -7,6 +7,12 @@ const {sin,cos,hypot,atan2,acos,min,max,PI}=Math;
 const clamp=n=>max(0,min(1,n));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const tau=2*PI;
+function ease(n){const f=clamp(n);return f*f*(3-2*f)}
+// The forelegs fold on the rise and reach for the floor before the
+// hind legs unwind. Zero at both ends leaves the running pose intact.
+function foldAt(t,delay=0){
+  return ease((t-delay)/.29)*(1-ease((t-.61-delay)/.30));
+}
 
 // Side profiles in court units, from shoulder/hip to wrist/ankle.
 // Each consecutive pair is height and distance along the animal.
@@ -89,7 +95,7 @@ export function prepareProwl(model,bones,id){
     const sole=profile.at(-2),rest=profile.at(-1);
     const centre=lion?(fore?.46:-.49):(fore?.59:-.084);
 
-    return function poseLeg(u){
+    return function poseLeg(u,flip,swipe,side){
       const {stride,run,bound,pounce,stalk}=u;
       const walk=step(stride+.5*(left===fore),.56,lion?1.28:1.04,.126);
       const gallop=step(stride-(fore?0:.47)-(left?.105:0),.286,lion?2.18:1.84,.248);
@@ -99,13 +105,19 @@ export function prepareProwl(model,bones,id){
       // land. Both back legs finish the push with the hocks extended.
       const extension=fore?(lion?.63:.475)+(left?.035:-.09):-.49;
       const lift=fore?(lion?.44:.24)+(left?.105:-.075):.205;
-      const footY=sole+lerp(y*run,lift,pounce);
+      const tuck=foldAt(flip,fore?0:.078);
+      const lead=fore&&side===(left?1:-1)?swipe:0;
+      const gather=fore&&!lead?swipe:0;
+      const footY=lerp(sole+lerp(y*run,lift,pounce)+.18*lead-.11*gather,
+        sole+(fore?.295:.253),tuck);
       const swept=fore?max(-.29,z):min(.282,z);
-      const footZ=lerp(lerp(rest,centre+swept,run),centre+extension,pounce);
-      const toe=lerp(run*lerp(walk.toe,gallop.toe,bound),fore?-.26:.43,pounce);
+      const footZ=lerp(lerp(lerp(rest,centre+swept,run),centre+extension,pounce)
+        +.23*lead-.29*gather,centre+(fore?-.146:.115),tuck);
+      const toe=lerp(lerp(run*lerp(walk.toe,gallop.toe,bound),fore?-.26:.43,pounce)
+        +.34*lead,fore?.83:.59,tuck);
       const hip=a.origin();
       let dy=hip.y-footY,dz=footZ-hip.z;
-      const hock=atan2(dz,dy)+.21+.24*stalk-.62*pounce;
+      const hock=atan2(dz,dy)+.21+.24*stalk-.62*pounce-.36*tuck;
       if(!fore){
         dy-=c.len*cos(hock);dz-=c.len*sin(hock);
       }
@@ -115,17 +127,25 @@ export function prepareProwl(model,bones,id){
       const axis=atan2(dz,dy),bend=fore?-1:1;
       const alpha=acos((a.len*a.len+d*d-b.len*b.len)/(2*a.len*d));
       const beta=acos((b.len*b.len+d*d-a.len*a.len)/(2*b.len*d));
-      a.set(a.angle-axis-bend*alpha,0,0,true);
-      b.set(b.angle-axis+bend*beta,0,0,true);
+      // Turn the entire reach plane from the shoulder rather than
+      // stretching the wrist. The paw sweeps out as the prey slips past.
+      const rake=lead*(.34*side+.82*(u.turnHead||0));
+      a.set(a.angle-axis-bend*alpha,rake,0,true);
+      b.set(b.angle-axis+bend*beta,rake,0,true);
       if(!fore)c.set(c.angle-hock,0,0,true);
-      ankle.set(toe,0,0,true);
+      ankle.set(toe,rake*1.07,side*lead*.25,true);
     };
   });
 
   return function pose(u,ms){
     const {stalk,pounce,bound,run,bank,look=0}=u;
+    const flip=u.flip||0,tuck=foldAt(flip,.026);
+    const swipe=lion?u.swipe||0:0,side=Math.sign(u.paw||0);
+    const gaze=lion?u.turnHead||0:0;
+    const sight=lerp(look,gaze,Math.abs(gaze))*(1-tuck);
+    const twist=.27*swipe*side+.22*gaze;
     const phase=u.stride*tau,t=ms/1000;
-    const movement=run*(1-pounce)*(1-.76*stalk);
+    const movement=run*(1-pounce)*(1-.76*stalk)*(1-tuck);
     const swing=movement*lerp(sin(2*phase),cos(phase+.4),bound);
     const breath=sin(4.1*t)*(1-run)*(1-pounce);
     const hurt=u.clip==='hit'?sin(PI*clamp((ms-u.start)/u.duration))**2:0;
@@ -137,12 +157,14 @@ export function prepareProwl(model,bones,id){
     const load=(lion?.134:.172)*stalk+.062*recoil+.062*hurt;
     const bounce=.052*swing+.009*breath-.087*movement+.037*hurt;
     const arch=(lion?.045:.108)*stalk+.088*swing+.09*hurt-.075*pounce;
-    pelvis.set(arch,.04*sin(phase)*movement);
+    pelvis.set(arch+.14*tuck,.04*sin(phase)*movement-.24*twist);
     bones.spine_01.position.y+=(bounce-load)/model.scale.y;
     bones.spine_01.position.z+=(-.09*stalk-.092*hurt+.065*pounce)/model.scale.z;
-    chest.set(-.67*arch+.06*stalk,.19*look);
-    neck.set((lion?-.18:.84)*stalk+(lion?.04:.97)*pounce-.18*hurt,.34*look);
-    head.set((lion?.065:-.79)*stalk+(lion?.04:-.31)*pounce+.21*hurt,.47*look,-.6*bank+.17*hurt);
+    chest.set(-.67*arch+.06*stalk+.16*tuck,.19*sight+twist,-.28*side*swipe);
+    neck.set((lion?-.18:.84)*stalk+(lion?.04:.97)*pounce-.18*hurt+(lion?.24:.71)*tuck,
+      .34*sight+.18*gaze,.11*side*swipe);
+    head.set((lion?.065:-.79)*stalk+(lion?.04:-.31)*pounce+.21*hurt+.24*tuck,
+      .47*sight+.18*gaze-.085*side*swipe,-.6*bank+.17*hurt+.12*side*swipe);
     jaw?.set(.04+.075*stalk+.38*pounce-.22*recoil*pounce);
     // Alternate compression and release along the flexible tail.
     for(let i=0;i<tail.length;i++){
@@ -151,8 +173,10 @@ export function prepareProwl(model,bones,id){
       const uncurl=i===0?.115-.65*arch+1.62*load-.83*bounce+.18*movement+.49*movement*(1-movement):
         -.047+.275*movement+.32*pounce;
       const coil=lion?.051*stalk-.071*pounce:uncurl;
-      tail[i].set(coil+.018*wave,sweep);
+      const wrap=foldAt(flip,i*.009);
+      const curl=lion?(i<2?-.06:.09):(i===0?.37:-.049);
+      tail[i].set(lerp(coil,curl,wrap)+.018*wave,sweep-.13*twist);
     }
-    for(const leg of legs)leg(u);
+    for(const leg of legs)leg(u,flip,swipe,side);
   };
 }

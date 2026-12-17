@@ -1,4 +1,4 @@
-# Agora Nightfall IV
+# Agora Nightfall V
 
 Isolated combat prototype for draft PR #188, 17 December 2026.
 
@@ -31,6 +31,32 @@ All ranks match the earlier trials except Fafnir, who starts at two stars. **For
 
 Sound starts muted. The first match starts paused when the browser requests reduced motion.
 
+### Flight and pursuit
+
+Select **Report → Moves** to list the launches, dives, clashes, bites, swipes and rolls seen so far. Select a row to follow the actor from just before the move. The chosen playback speed is preserved. The bracket keys still step through major battle events. Try the default formation on seed 188 at normal speed first, then half or quarter speed.
+
+| Battle clock | What to watch |
+| --- | --- |
+| 0–1.8 s | Roc powers upward, stretches into a glide, then folds into a dive on Fafnir. |
+| 3.44–4.04 s | The two hunters independently find space to roll. Use the two separate entries in Moves for close views. |
+| 6.16–6.60 s | Anzu intercepts Roc and drives him down. |
+| 8.36–8.80 s | Garuda brings Simurgh down. Watch how he turns across the dive. |
+| 12.52–14.04 s | Manticore swipes past Fafnir, vaults across the court and attacks Mušḫuššu. |
+
+- The pure flyers climb in roughly 360 ms and level off for 650–990 ms. A ground attack requires another 190 ms to line up. Fast air duels use approach angle, relative height and speed. A clear stoop can connect after 320 ms. Silver wakes trace the swept wings, dispersing over 320 ms. They are reconstructed from the replay at each seek.
+- A successful grapple lasts 440 ms, followed by an 800 ms pin and a 360 ms recovery. The escape sprint lasts about 320 ms. A guard can miss or lose the grip. Faster movement changes the outcome of a given seed compared with Nightfall IV.
+- Mušḫuššu changes radius, reverses direction and breaks away diagonally. Manticore selects the leading paw from the attack lane. Her chest twists, the foreleg extends and the head follows the opponent through the exit.
+- A hunter needs momentum, space to land and a ready cooldown to attempt a roll. Mušḫuššu takes 480 ms and Manticore takes 560 ms. They tuck the limbs and curl the tail through one full rotation. A vault grants no extra damage, invulnerability or sustained flight.
+
+### Art compatibility for Anzu and Garuda
+
+Both are grounded hybrids in the battle. Their existing one-star GLBs and source animations are unchanged. A separate art branch can use this draft as a read-only reference.
+
+- Maintain a stationary root, forward +Z, independent wings and arms, and the observed clip names. Check idle, walk, attack, hit and cast in place. Check footprint and scaling on the board before replacing any asset.
+- The current rigs provide `arm_L` and `hand_L` with right-hand counterparts, independent `wing_L_1` through `wing_L_4` and the matching right wing. There is no separate elbow. For a new articulated arm the preview's two-link solver recognises `arm_L_01`, `arm_L_02`, `hand_L` and their right-hand counterparts. Verify pose and naming in both the production loader and the isolated preview before adoption.
+- In a catch the hands aim for the opposite talons. Allow the wings to fold without wrapping over those hands. Test both contact and a missed leap. Leave travel and hit timing to the simulation.
+- Anzu has the lower leap and a shorter turn. A planted stance, mantle of feathers and dust can emphasise his weight. Garuda leaps higher and turns farther. Independent wing braking and a pivot through one planted foot can emphasise his agility. These visual suggestions leave Stolen Tablet and Serpent Slayer intact.
+
 ### What determines a fight
 
 The battle takes its champions, opening stats, rank multipliers, starting team bonuses, ability definitions, seeded random stream and 45-second limit from Agora. Each call to `createMelee().step()` advances the independent spatial simulation by 40 ms. `melee()` records a complete run in memory for immediate seeking. The renderer interpolates poses between ticks. Targets, damage, deaths and the result come from the simulation. No winner, encounter time or route is supplied by the replay.
@@ -46,10 +72,12 @@ This is an equipment-free combat experiment. It omits the shop, economy and lobb
 
 For the formation above, running seeds 188 through 287 inclusive gives the following results. The comparison changes only Fafnir’s rank. These are small samples of one matchup.
 
+Across the same 100 seeds with two-star Fafnir, Mušḫuššu covered an average of 134.85 court units per match, up from 62.56 in Nightfall IV. His total travel divided by time alive rose from 2.94 to 6.67 units per second. The first completed climb averaged 517 ms from the bell across the three flyers, down from 1,062 ms. Successful slams rose from 2.51 to 3.36 per match.
+
 | Fafnir | Sapphire wins | Garnet wins | Draws | Mean duration |
 | --- | ---: | ---: | ---: | ---: |
-| ★★ | 26 | 50 | 24 | 37.0 s |
-| ★★★ | 89 | 0 | 11 | 33.1 s |
+| ★★ | 27 | 51 | 22 | 37.6 s |
+| ★★★ | 87 | 0 | 13 | 34.2 s |
 
 To reproduce from the repository root with Node 24, run the following.
 
@@ -159,4 +187,4 @@ These encounters follow repeatable, authored trajectories. They use Agora’s `c
 
 Run `node --test bestiary/prototypes/aerial/aerial-kernel.test.mjs` with Node 24. The 19 tests cover all 27 trios on catches and misses, 15 ground pairings, 18 sky scenarios, approach and recovery, stalking and pouncing, contact and damage timing, immunity, turning, movement interpolation, replay and sound. Run the browser trial as well to inspect the actual animation.
 
-Timing and damage remain provisional. Nightfall IV adds the separate multi-champion rules described above. No live menus, champion configuration, offline cache or gameplay code depend on this experiment.
+Timing and damage remain provisional. Nightfall V includes the separate multi-champion rules described above. No live menus, champion configuration, offline cache or gameplay code depend on this experiment.

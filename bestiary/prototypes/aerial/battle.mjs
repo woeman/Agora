@@ -1,4 +1,4 @@
-// Nightfall IV. The match advances only from the current state, commands
+// Nightfall V. The match advances only from the current state, commands
 // and the seeded stream. Rendering can consume one tick or an entire replay.
 import {createBattle,MAX_T} from '../../js/sim.js';
 import {STAR} from '../../js/data.js';
@@ -20,7 +20,7 @@ const radius=7.15;
 const caught=u=>u.state===A.GRAPPLED;
 const d3=(u,v)=>Math.hypot(dist(u,v),u.height-v.height);
 const variables=('x z height yaw pitch bank crouch arc run speed look stride stalk bound surge pounce leap claw '+
-  'stream fold effort beat flare breakaway scurry flail crumple hold cautious').split(' ');
+  'stream fold effort beat flare breakaway scurry flail crumple hold cautious wind flip swipe paw turnHead').split(' ');
 const poseBase=Object.fromEntries(variables.map(k=>[k,0]));
 function snapshot(u){
   const {name,side,role,cid,star,hp,maxhp,mana,maxMana,shield,alive,clip,start,duration,
@@ -129,7 +129,8 @@ export function createMelee({seed=188,order=defaultOrder,equal=false}={}){
           held.state=A.LANDING;held.hold=0;held.grappledBy=null;
         }
         v.alive=false;v.deathAt=now;v.target=null;v.grab=null;v.queue=null;
-        v.fall=v.height;v.deathYaw=v.yaw;
+        v.fall=v.height;
+        v.wind=v.flip=v.swipe=v.turnHead=0;
         v.hold=v.stalk=v.arc=v.pounce=v.brace=v.run=v.bound=v.surge=0;u.kills++;
         setClip(v,'hit',810);emit('death',u,v);
       }
@@ -315,7 +316,13 @@ export function createMelee({seed=188,order=defaultOrder,equal=false}={}){
       if(u.stomp){stomp(u);continue}
       if(busy(u)){
         u.queue=null;
-        if(u.role==='orbit')u.stalk=u.arc=u.pounce=u.brace=u.run=u.bound=u.surge=0;
+        // A stun stops the next attack. A committed vault still has
+        // to land, so keep the current trajectory under the hunter.
+        if(u.hunt?.phase==='vault')advanceHunt(ctx,u);
+        else if(u.role==='orbit'){
+          u.stalk=u.arc=u.pounce=u.brace=u.run=u.bound=u.surge=0;
+          u.flip=u.swipe=u.turnHead=0;
+        }
         continue;
       }
       if(u.role==='orbit')advanceHunt(ctx,u);else ground(u);
@@ -364,6 +371,10 @@ export function melee(options={}){
       const out={...u},v=b[i];
       if(dist(u,v)>1.5)return out;
       for(const k of variables)if(u[k]!==v[k])out[k]=u[k]+f*(v[k]-u[k]);
+      // One turn is the same orientation as zero. Wrapping the tail
+      // of a roll linearly back to zero would spin the rig backwards.
+      if(u.flip>.5&&v.flip===0)out.flip=u.flip+f*(1-u.flip);
+      out.paw=v.swipe>u.swipe?v.paw:u.paw;
       out.yaw=u.yaw+f*yawDelta(v.yaw-u.yaw);
       return out;
     });
