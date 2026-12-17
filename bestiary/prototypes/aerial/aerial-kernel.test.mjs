@@ -1,0 +1,17 @@
+import {strict as assert} from 'node:assert';
+import {AirState, makeCombatant, setFlight, canHit, intercept, tickGrounding, orbitGround} from './aerial-kernel.mjs';
+const roc=makeCombatant('Roc'), pazuzu=makeCombatant('Pazuzu'), ifrit=makeCombatant('Ifrit');
+setFlight(roc, AirState.DIVING, 4);
+assert.equal(canHit(ifrit,roc,{range:2}),false,'ground melee cannot hit thin air');
+assert.equal(canHit(ifrit,roc,{range:5,antiAir:true}),true,'anti-air can hit in range');
+assert.equal(intercept(pazuzu,roc,100),true,'hybrid can catch nearby flier');
+assert.equal(tickGrounding(roc,1099),null);
+assert.equal(tickGrounding(roc,1100),'slam');
+assert.equal(canHit(ifrit,roc,{range:2}),true,'melee can hit after slam');
+assert.equal(tickGrounding(roc,1800),'recover');
+const peri=makeCombatant('Peri');
+orbitGround(peri,{x:0,z:0},Math.PI/2,1);
+assert.equal(peri.height,0);
+assert.equal(canHit(ifrit,peri,{range:2}),true,'orbiting Peri remains melee-targetable');
+assert.throws(()=>setFlight(peri,AirState.AIRBORNE,4));
+console.log('Aerial kernel: 9 assertions passed');
