@@ -1162,6 +1162,30 @@
         "docs/prototypes/AERIAL_COMBAT_ISOLATED.md",
         "dropins/slots.json"
       ]
+    },
+    {
+      "branch": "chatgpt/garuda-embers-2026-12-17",
+      "requestedBy": "Will",
+      "pullRequest": 192,
+      "reason": "Will approved pushing and merging Garuda’s three ranked models with feather-tip flames and matching two-dimensional shop cards. Register the models, frame the gallery and verify rank changes and card selection.",
+      "files": [
+        "bestiary/art/portraits/garuda-1.webp",
+        "bestiary/art/portraits/garuda-2.webp",
+        "bestiary/art/portraits/garuda-3.webp",
+        "bestiary/js/garuda-fire.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/models/garuda.glb",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/ranks/nocturne/garuda-2.glb",
+        "bestiary/ranks/nocturne/garuda-3.glb",
+        "dropins/slots.json",
+        "tools/test-court.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

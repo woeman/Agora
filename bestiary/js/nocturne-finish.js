@@ -7,6 +7,7 @@ import * as T from 'three';
 import {bullDust} from './last-door.js';
 import {eyeColour} from './figures.js';
 import {byId} from './data.js';
+import {garudaFire} from './garuda-fire.js';
 import {sunMetal} from './sun-metal.js';
 
 export function finishRank(root, form) {
@@ -261,6 +262,7 @@ function butterfly(tri){
 }
 
 export function rankPerformance(root,form,lite=false){
+  if(form?.id==='garuda')return garudaFire(root,form.star,lite);
   if(!form?.finish || form.finish.firstBlood)return null;
   if(form.id==='manticore')return ossuaryPerformance(root,form,lite);
   if(form.id==='kusarikku')return bullDust(root,form,lite);

@@ -29,6 +29,11 @@ const finishes = {
     boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
     sky:true, motif:'prism', colour:0x48ffe2, light:3.15
   },
+  garuda: {
+    ranks:[['The Serpent Hunter',46,27],['The Golden Vanguard',53,31],['The Immortal King of Birds',49,38]],
+    firstBlood:true, boardScale:[.66,.67,.645], galleryScale:[.645,.62,.555],
+    portraitRatio:1, motif:'garuda', colour:0xffa13b, light:3.4
+  },
   ghoul: {
     ranks:[['The Lost Guide',50,45],['The Borrowed Face',50,45],['The Demon Star',50,45]],
     boardScale:[.49,.55,.61], galleryScale:[.86,.95,1.055],
