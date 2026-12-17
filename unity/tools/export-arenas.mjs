@@ -110,10 +110,12 @@ async function inPage(which) {
     tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
     const mesh = new T.Mesh(g, o.material); mesh.name = o.name || 'mesh'; out.add(mesh);
   });
+  const box = new T.Box3().setFromObject(out);
+  // Two hidden markers, so Unity can tell which way an importer turned the court: __north is on the rivals' side, __east on web +x.
+  for (const [name, x, z] of [['__north', 0, -30], ['__east', 30, 0]]) { const m = new T.Mesh(new T.BoxGeometry(.2, .2, .2), new T.MeshBasicMaterial({color: 0x000000})); m.name = name; m.position.set(x, -60, z); out.add(m); }
   const buffer = await new GLTFExporter().parseAsync(out, {binary: true, maxTextureSize: 1024, onlyVisible: true});
   const bytes = new Uint8Array(buffer); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  const box = new T.Box3().setFromObject(out);
-  return {glb: btoa(s), meta: {...meta, meshes: out.children.length, triangles: Math.round(tris), bounds: {min: box.min.toArray().map(v => +v.toFixed(2)), max: box.max.toArray().map(v => +v.toFixed(2))}, lights, shaderOnly, skipped}};
+  return {glb: btoa(s), meta: {...meta, meshes: out.children.length - 2, triangles: Math.round(tris), bounds: {min: box.min.toArray().map(v => +v.toFixed(2)), max: box.max.toArray().map(v => +v.toFixed(2))}, lights, shaderOnly, skipped}};
 }
 
 // ------------------------------------------------------------------ run

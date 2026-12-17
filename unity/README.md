@@ -6,13 +6,16 @@ The Unity port of the Bestiary. The plan and the order of work are in [MIGRATION
 unity/
   MIGRATION-PLAN.md
   tools/export-data.mjs        web game data -> Agora/Assets/Agora/Resources/AgoraData/*.json
+  tools/sync-assets.mjs        web models and painted art -> Assets/Agora/Models/Champions, Resources/AgoraArt
+  tools/export-arenas.mjs      the Sapphire court and both Sundering maps -> Assets/Agora/Models/Arenas/*.glb + arenas.json
   tools/parity-fights.mjs      records reference fights from the web sim -> CoreTests/parity-fights.json
   CoreTests/                   plain .NET checks of Agora.Core (no Unity needed)
   Agora/                       the Unity project (open this folder in Unity Hub)
-    Assets/Agora/Core/         Agora.Core: data, loader, shop, gold, levels, items, synergies, fights. No UnityEngine.
-    Assets/Agora/Runtime/      AgoraData (loads the JSON from Resources), AgoraBoot (a test component)
-    Assets/Agora/Editor/       the menu item Agora > Check game data
-    Assets/Agora/Resources/AgoraData/   the exported JSON
+    Assets/Agora/Core/         Agora.Core: data, shop, gold, levels, items, synergies, fights, rivals, the whole match. No UnityEngine.
+    Assets/Agora/Runtime/      AgoraGame (the playable game: floor, champions, fights, panels), Arena, ChampionView, ChampionRig
+    Assets/Agora/Editor/       first-open set-up (package, prefabs, scene) and the Agora menu
+    Assets/Agora/Models/       champion and court .glb files
+    Assets/Agora/Resources/    AgoraData (JSON), AgoraArt (cards, items); AgoraModels and AgoraArenas prefabs are built on first open
 ```
 
 ## Open it in Unity Hub (Mac)
@@ -20,14 +23,37 @@ unity/
 1. Pull the `unity-port` branch.
 2. In Unity Hub, go to **Projects → Add → Add project from disk** and choose the `unity/Agora` folder.
 3. No editor version is pinned, so Hub asks which one to use. Pick your Unity 6 LTS editor and open the project.
-   On first open, Unity creates `Library/` (ignored by git), `ProjectSettings/`, `Packages/` and a `.meta` file beside
-   every asset. Commit `ProjectSettings/`, `Packages/` and the `.meta` files, so the project opens the same everywhere.
-4. Check the console for errors, then use the menu **Agora → Check game data**. It should log about 105 champions, 30 synergies,
-   44 items and 6 regions, plus a sample fight.
-5. Optional: add the **AgoraBoot** component to any GameObject in an empty scene and press Play. It starts a shop and logs a fight.
+4. Wait. The project sets itself up, and the Console says what it is doing:
+   - it adds the **glTFast** package (Unity's glTF importer), then Unity imports the 46 `.glb` models, which takes a few minutes the first time;
+   - it builds a prefab for each champion and each court;
+   - it creates `Assets/Agora/Scenes/Agora.unity` and puts it first in the build list.
+   If any step did not happen, run **Agora → Set up project** from the menu. It only redoes what is missing.
+5. Open `Assets/Agora/Scenes/Agora.unity` and press **Play**. Pick a region and a court, press Play, buy from the shop,
+   tap or drag champions onto your half of the floor, and press Fight.
+6. Commit what Unity generated: `ProjectSettings/`, `Packages/`, every `.meta` file, the prefabs and the scene, so the
+   project opens the same everywhere.
+
+**Agora → Check game data** logs the data counts and a sample fight without entering Play mode.
+
+### Things to look at on the first run
+
+These could not be checked without the editor, and each has a one-line fix:
+
+- **Which way the models face.** Your champions should face away from the camera, towards the rivals. If they face the
+  camera, set `ChampionView.ModelYaw = 180` (top of `Runtime/ChampionView.cs`).
+- **Which way the court sits.** The export carries hidden markers and `Arena` turns the court if the importer mirrored
+  it, so it should be right. The 7×8 tiles should sit on the court's floor.
+- **Materials.** Everything picks URP shaders if the project uses URP and the built-in ones if not. A pink object means
+  a shader was not found: say which one and it gets fixed in `Runtime/Look.cs`.
+- **Animations.** `ChampionRig` plays the clips glTFast imports (`idle`, attack, cast, hit, death where a model has them).
+- **Water, sky, clouds and flames.** The web game draws these with its own shaders, which do not export. The Unity
+  court has a plain sky dome, fog, the same lights and simple flames for now.
+
+The panels are Unity's immediate-mode GUI, so they need no fonts, UI assets or input set-up. They are a working
+first pass, to be replaced with UI Toolkit once the game has been seen in the editor.
 
 `Agora.Core` is in its own assembly with no engine references, so it compiles anywhere. Unity needs no extra packages
-for it. Later steps add URP, the Input System and glTFast (see the plan).
+for it. The models need glTFast, which the set-up adds. URP and the Input System come later (see the plan).
 
 ## Keep the data in step with the web game
 
@@ -36,13 +62,22 @@ From the repository root:
 ```sh
 node unity/tools/export-data.mjs            # regenerate the JSON after a data or balance change on main
 node unity/tools/export-data.mjs --check    # fails if the committed JSON is out of date
+node unity/tools/sync-assets.mjs --modules <dir>     # copy new or changed models and card art across
+node unity/tools/export-arenas.mjs --modules <dir>   # rebuild the three courts from the web scene code
 node unity/tools/parity-fights.mjs          # re-record the web game's reference fights (400 by default)
 dotnet run --project unity/CoreTests        # load the data, check the shop rules, replay the fights in C#
 ```
 
+`<dir>` is a `node_modules` folder outside the repository holding `@gltf-transform/core`, `@gltf-transform/extensions`,
+`@gltf-transform/functions`, `meshoptimizer`, `sharp` and `three@0.170.0`; `export-arenas` also needs Playwright's Chromium.
+`sync-assets` undoes the web models' meshopt compression, so Unity needs no experimental package to read them.
+
 The last command needs the .NET 8 SDK (`brew install dotnet` on a Mac). Unity doesn't need it.
 
 ## Using the core from a scene
+
+`Agora.Core.Game` runs a whole match (shop, rounds, rivals, carousel); `AgoraGame` is the scene side of it. The pieces underneath:
+
 
 ```csharp
 var g = Agora.AgoraData.Get();                                   // all the data, loaded once

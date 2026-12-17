@@ -25,7 +25,7 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
 | Modes: the 6 regions and their pools, Agora-modes presets and layers, which arena each uses | `data.js` MODES, `modes/js/agora/layers.js` | `modes.json` | exported (layer rules not yet ported) |
 | Shop, gold, levels, pool, rounds, damage | `main.js`, `lobby.js`, `pool.js` | `rules.json`, `PlayerState`, `Pool`, `Economy` | exported + ported |
 | Formation fights (hold the cell, step out, strike, walk back; ground, flier, hopper, orbiter) | `sim.js`, `formation.js` | `Battle` | ported; parity-tested |
-| 3D models: 43 champion GLBs and 66 star-rank GLBs (Meshy, rigged, `idle` clip, meshopt-compressed) | `bestiary/models/`, `bestiary/ranks/nocturne/` | `Assets/Agora/Models/` | import with glTFast (step 3) |
+| 3D models: 43 champion GLBs and 66 star-rank GLBs (Meshy, rigged, `idle` clip, meshopt-compressed) | `bestiary/models/`, `bestiary/ranks/nocturne/` | `Assets/Agora/Models/` | champions copied by `sync-assets.mjs`; rank models wait (`--ranks`) |
 | Painted art: shop cards, item icons, region art | `bestiary/art/`, `art/items/` | `Assets/Agora/Art/` | copy (step 4) |
 | Music and sound | `bestiary/music/`, `audio/` | `Assets/Agora/Audio/` | copy (step 6) |
 | Tips, announcer and rival-keeper lines | `bestiary/js/lines.js`, `bestiary/text/` | later export | step 6 |
@@ -47,23 +47,26 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
   power effects (`specials.js`, `hoard-fire.js`, `ruby-lance.js`…) are rebuilt as VFX Graph or particle effects.
 - **Cameras**: planning and fight cameras, as in `camera-views.js` and `framing.js`.
 - **Saves and settings**: rebuilt on `PlayerPrefs` or a JSON file. Web saves don't carry over.
-- **Rival keepers and the lobby**: the AI rivals' shopping, pairings, carousel and ghost fights (`lobby.js`). The rules
-  for these are next in line to port to C#, after the first playable scene.
+- **Rival keepers and the lobby**: the rules are ported (`Core/Lobby.cs`). Their portraits, lines and the scouting view are still to draw.
 
 ## 3. The order
 
-1. **Data and core rules** ✅ *(this step)*. Export script, C# data and loader, shop/gold/level/merge/items/eggs,
+1. **Data and core rules** ✅. Export script, C# data and loader, shop/gold/level/merge/items/eggs,
    formation fights, and a parity test against the web sim.
-2. **A Unity project that opens.** Open `unity/Agora` in Unity Hub, let Unity generate `ProjectSettings/`, `Packages/`
-   and `.meta` files, and commit them. Add URP, the Input System and glTFast. *Agora → Check game data* should log the counts.
-3. **Models in.** Import the champion GLBs with glTFast, plus `com.unity.meshopt.decompress`, because the web models are
-   meshopt-compressed. Check that each `idle` clip plays, and build a prefab per champion keyed by id.
-4. **First playable on a plain floor.** A 7×8 grid, the bench, a shop row and a Fight button, driving `PlayerState` and
-   replaying `Battle.Events` with the real models. The goal is one full round of buy, place, fight and get paid.
-5. **The Sapphire court** around that floor, with the planning and fight cameras.
-6. **The full game loop**: port `lobby.js` (seven rival keepers, carousel, wild rounds, pairings), dragons hatching in the
-   shop, synergy and item panels, then announcer lines, music and saves.
-7. **The Sundering** and the Agora-modes layers (scholarly, divine, mythic and the rest), presets first.
+2. **A Unity project that opens.** *Written, needs the editor.* Opening `unity/Agora` runs `Editor/AgoraSetup.cs`, which adds
+   glTFast, builds the prefabs and creates the scene. Unity generates `ProjectSettings/`, `Packages/` and `.meta` files; commit them.
+3. **Models in.** *Files in, needs the editor.* 43 champion GLBs are in `Assets/Agora/Models/Champions` with meshopt
+   compression removed (`tools/sync-assets.mjs`), plus 48 card paintings and 8 item pictures. The set-up builds a prefab per
+   champion keyed by id. To check in the editor: facing, scale, and that each `idle` clip plays.
+4. **First playable.** *Written, needs the editor.* `Runtime/AgoraGame` builds the 7×8 floor, bench, shop, gold, levels,
+   synergies, items, sell, and plays `Battle.Events` back with health bars and simple effects.
+5. **The Sapphire court.** *Stone exported, needs the editor.* `tools/export-arenas.mjs` runs the web scene code headless and
+   writes the court as a GLB, with its lights, fog and colours in `arenas.json`. Still to rebuild in Unity: water, sky,
+   clouds and flames, which are web shaders.
+6. **The full game loop.** *Rules done and tested.* `lobby.js` is ported (`Core/Lobby.cs`, `Core/Game.cs`): seven rival
+   keepers, pairings, wild rounds, carousel, ghost fights, knock-outs. The test plays 24 whole matches. Still to do:
+   dragon hatching panels, announcer lines on screen, music, saves.
+7. **The Sundering.** *Both maps exported (gate and shrine), needs the editor.* Then the Agora-modes layers (scholarly, divine, mythic and the rest), presets first.
 8. **Desktop release build** (Mac and Windows), tuned for 60 fps.
 9. **Phones**: Android first (Will plays on a Pixel), then iPhone. This means touch controls, the portrait layout,
    lighter scenery levels (as the web's `lite` mode) and texture compression.
@@ -93,3 +96,7 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
 - **Model size on phones.** The web models are about 1–2 MB each after shrinking, which is fine. Rank models add 168 MB in total,
   so load them through Addressables, not all at start.
 - **Philosopher guests.** Their powers fizzle on purpose (a joke in the web prototype). They are kept in the data, but not in any shop.
+- **Repository size.** The champion models (85 MB) and the three courts (51 MB) are committed as plain files. If this
+  grows, with rank models for example, move `unity/Agora/Assets/Agora/Models` to Git LFS.
+- **Render pipeline.** The code works on either the built-in pipeline or URP. The plan is URP; choosing it is a project
+  setting made in the editor.
