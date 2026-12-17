@@ -27,8 +27,9 @@ export function moveOf(d) { return MOVES[d.id] || (isSkyborne(d) ? 'flier' : 'gr
 // Every fight in the game uses formations (Will, Dec 17). The old free-for-all stays in sim.js only for its tests.
 export const formationWanted = () => true;
 
-// seconds to cross one cell when stepping out, and the pause at the foe before walking back
-export const STEP = {ground: .11, hopper: .09, flier: .07, orbiter: .08}, STRIKE_HOLD = .3;
+// how long a step out takes: a fixed wind-up plus time per cell, and the pause at the foe before walking back.
+// Kept slow enough that no champion moves faster than about 10 cells a second on screen (faster read as teleporting).
+export const STEP = {ground: [.2, .12], hopper: [.2, .1], flier: [.25, .09], orbiter: [.2, .1]}, STRIKE_HOLD = .3;
 
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side && !v.hidden);
 const homeOf = u => ({c: u.hc ?? u.c, r: u.hr ?? u.r});
@@ -80,4 +81,4 @@ export function reachOf(u, t) {
   const d = cheb(homeOf(u), t);
   return Math.max(0, d - Math.max(1, u.range));
 }
-export const stepTime = u => STEP[moveOf(u.d)] || STEP.ground;
+export const sortieTime = (u, cells) => { const [a, b] = STEP[moveOf(u.d)] || STEP.ground; return a + b * cells; };

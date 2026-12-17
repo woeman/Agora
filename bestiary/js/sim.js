@@ -6,7 +6,7 @@
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
-import {formationTarget, reachOf, stepTime, STRIKE_HOLD, moveOf} from './formation.js';
+import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -401,7 +401,7 @@ function formationAct(B, u, dt) {
   u.cd += 1;
   const cells = reachOf(u, t);
   if (!cells) { strike(B, u, t); if (moveOf(u.d) === 'hopper') u.hopped = true; return; }
-  const go = cells * stepTime(u);
+  const go = sortieTime(u, cells);
   u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
   emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move: moveOf(u.d), hop: moveOf(u.d) === 'hopper' && !u.hopped});
 }
