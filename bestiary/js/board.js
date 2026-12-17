@@ -1,4 +1,5 @@
 import {skyFire} from './sky-fire.js';
+import {evade} from './sky-hunt.js';
 import {prepareJinn,jinnMotion} from './jinn.js';
 import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
@@ -836,11 +837,15 @@ export class Board {
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
         const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         const swing = atkClip(a);
-        if(!this.still && this.battle && winged(a)){
+        if(!this.still && this.battle && (winged(a)||e.clash)){
           playClip(a,swing);
           const next=list[list.indexOf(e)+1];
           const hit=next?.u===e.b && ['crit','dmg','block'].includes(next.t);
-          const at=airStrike(this,a,b,swing,e.ranged,hit);
+          const at=airStrike(this,a,b,swing,hit,e);
+          if(next?.t==='dodge' && next.u===e.b && b.cid==='huma'){
+            evade(b,at);
+            timed.set(next,at);
+          }
           a.lastAct=this.clock.elapsedTime;
           if(alignImpact(list,e,at,timed)){
             this.schedule(()=>{
@@ -920,7 +925,7 @@ export class Board {
         else if (f.nasLink?.source===f && f.nasLink.age===0) playClip(f,'cast');
         else if (this.battle && f.cid==='roc' && tg[0]){
           playClip(f,'cast');
-          lag=airStrike(this,f,tg[0],'cast',false,true,true);
+          lag=airStrike(this,f,tg[0],'cast',true,{special:true});
           if(legendary(f))legendCast(this,f,list,e,timed);
         }
         else if (f.performance?.ossuary || f.performance?.damavand) {
@@ -1003,7 +1008,10 @@ export class Board {
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
       else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
-      else if (e.t === 'dodge' && f) this.num(f, 'dodge', 'mi');
+      else if (e.t === 'dodge' && f) {
+        if(!this.still && !e.illustrated)evade(f,.19);
+        this.num(f, 'dodge', 'mi');
+      }
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
       else if (e.t==='block' && f) {
         if (!this.still) this.ringFx(f,'#91e5ff',.52);
@@ -1306,7 +1314,17 @@ export class Board {
   paintBoard(rect,v) {
     this.arena?.placeShadows?.(this.figs);
     this.battleLight?.paint(this.C);
-    this.R.render(this.S, this.C);
+    // On a phone the perimeter view can put the camera more than forty
+    // units from the court. Keep the fog at the same depth past the tiles.
+    const fog=this.wideRoc && this.battle ? this.S?.fog : null;
+    const retreat=fog && this.look && !this.cameraChoices?.orbit
+      ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
+    if(retreat){
+      const {near,far}=fog;
+      fog.near=near+retreat;fog.far=far+retreat;
+      try{this.R.render(this.S,this.C)}
+      finally{fog.near=near;fog.far=far}
+    }else this.R.render(this.S,this.C);
     for (const f of this.figs.values()) {
       airPoint(f,v,f.air?.94:1.25).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;

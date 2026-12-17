@@ -21,7 +21,7 @@ export const KINDS = {
     txt: ['Beasts heal for 15% of the damage they deal', '25%', '40%']},
   serpent:   {name: 'Serpent',   col: '#7fd18a', th: [2, 4, 6], about: 'Venom that keeps on hurting',
     txt: ['Serpents’ attacks poison for 20 a second over 3 seconds', '35 a second', '60 a second']},
-  winged:    {name: 'Winged',    col: '#9fc8ff', th: [2, 4, 6], about: 'Fliers that slip past the front line',
+  winged:    {name: 'Winged',    col: '#9fc8ff', th: [2, 4, 6], about: 'Fliers clash in melee, then attack ground foes in reach twice before the next pass.',
     txt: ['Winged dodge 15% of attacks', '25%, and they fly to the back row as the fight opens', '40%']},
   guardian:  {name: 'Guardian',  col: '#d7c27a', th: [2, 4, 6], about: 'Walls that protect those behind',
     txt: ['Guardians gain 20 armour', '45 armour, and allies beside a Guardian gain 15', '80 armour']},
@@ -633,6 +633,8 @@ if (MESHY_ONLY) for (const m of MODES) if (m.ready) {
 export const shopPoolOf = mode => poolOf(mode).filter(c => !c.dragon);
 export const dragonsOf = mode => poolOf(mode).filter(c => c.dragon);
 export const hasTrait = (d, k) => d.realm === k || d.kinds.includes(k) || d.role === k || (k === 'dragonkin' && !!d.dragonkin);
+// Lamassu flies, but still contributes Guardian rather than Winged synergy.
+export const isSkyborne = d => !!d && (d.id === 'lamassu' || hasTrait(d, 'winged'));
 export const traitsOf = d => [d.realm, d.kinds[0], d.role, ...(d.dragonkin ? ['dragonkin'] : [])];
 // floor places a list of creatures takes: a dragon takes two
 export const placesOf = list => list.reduce((s, u) => s + (byId[u.cid].dragon ? 2 : 1), 0);

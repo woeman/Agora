@@ -149,6 +149,7 @@ async function initialiseBoard() {
     arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
+    b.onRocDive=()=>{if(!skip&&b3on)sfx(pick3('whoosh'),.35)};
     b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
@@ -160,7 +161,10 @@ async function initialiseBoard() {
       // Ease out with takeoff. Nocturne also follows the landing back to
       // planning, while Classic keeps its existing victory close-up.
       if (b.battle && b.flightView != null && !b.still && (!b.battle.over || b.arena?.nocturne)) {
-        const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+dt/.85);
+        // Clear the rear rank before the first downstroke peaks. Roc's
+        // wider frame already allows for his folded wings at the start.
+        const advance=dt*Math.min(4,b.playbackRate || 1)/(b.wideRoc?.55:.26);
+        const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+advance);
         const changed=t!==b.flightView;
         b.flightView=t;
         if (changed && !choices?.orbit && !choices?.rotating) {
@@ -221,13 +225,13 @@ function compose(b,whole,court) {
     aimCamera(b,pose);
     b.C.zoom = nocturneZoom(b.C,court.width,court.height);
     b.C.updateProjectionMatrix();
-    if (!b.battle || !b.flightView) return;
+    if (!b.battle || (!b.flightView && !b.wideRoc)) return;
   }
   poseCamera(b,pose);
 }
 function poseCamera(b,pose) {
-  if (b.battle && b.flightView && !b.cameraChoices?.orbit)
-    pose=flightCameraPose(pose,b.C.aspect,b.C.getEffectiveFOV(),b.flightView);
+  if (b.battle && (b.flightView || b.wideRoc) && !b.cameraChoices?.orbit)
+    pose=flightCameraPose(pose,b.C.aspect,b.C.getEffectiveFOV(),b.flightView,b.wideRoc);
   aimCamera(b,pose);
 }
 function aimCamera(b,pose) {
@@ -587,6 +591,11 @@ export async function play3d(B, o, done) {
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;
+  b.wideRoc=b.flightView!=null && B.units.some(u=>u.cid==='roc');
+  // The pre-fight look is in wall time. Keep the first wingbeat and camera
+  // on that clock even when the player has selected accelerated combat.
+  const aerialOpening=b.flightView!=null && !o.auto;
+  if(aerialOpening)b.playbackRate=1;
   b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
@@ -597,21 +606,40 @@ export async function play3d(B, o, done) {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
-    b.playbackRate=spd();
+    b.playbackRate=aerialOpening && hold>0 ? 1 : spd();
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
     if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
     if (o.timeLimit && !B.over && B.t > o.timeLimit) { B.over = true; B.winner = 'draw'; }
     if (B.units.some(u => !b.figs.has('b' + u.uid))) b.sync(list(), B);
     const ev = B.events.splice(0); if (skip) ev.length = 0;
+    // Classic usually plays sounds immediately. Keep Roc's hit and KO
+    // with the dive, using the same clock as the pose and damage label.
+    let delayed=null,roc=null;
     for (const e of ev) {
+      if(!b.still&&!b.arena?.nocturne && (e.t==='cast'||e.t==='atk')){
+        const actor=b.byUid(e.t==='cast'?e.u:e.a);
+        roc=actor?.cid==='roc'?actor:null;
+      }
       if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
       else if(e.t==='cast' && ev.some(x=>x.t==='spawn' && b.byUid(x.u)?.nasEcho && b.byUid(x.u).unit.originUid===e.u))sfx('nasnas',.4,b.playbackRate);
       else if (e.t === 'cast' && b.byUid(e.u)?.performance?.damavand) sfx('damavand',.32,b.playbackRate);
-      else if (e.t === 'cast') sfx(pick3('whoosh'), .35);
+      else if (e.t === 'cast') {
+        // Roc's rush of air belongs to the fold, after his silent glide.
+        if(b.still||b.byUid(e.u)?.cid!=='roc')sfx(pick3('whoosh'),.35);
+      }
+      else if (roc && (e.t==='crit'||e.t==='block'||e.t==='die'||(e.t==='dmg'&&(e.how==='atk'||e.how==='ab')))) {
+        (delayed??=[]).push([roc,e]);
+      }
       else if (!b.arena?.nocturne) contactSound(e);
     }
     b.events(ev);
+    if(delayed)for(const [actor,event] of delayed){
+      const cue=actor.air?.strike;
+      if(cue && cue.target?.unit?.uid===event.u)
+        b.schedule(()=>{if(!skip&&b3on&&b.battle===B)contactSound(event)},cue.delay*1000);
+      else contactSound(event);
+    }
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
     $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     if (B.over) {

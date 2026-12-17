@@ -2,7 +2,7 @@
 // simulation seconds. These profiles affect presentation only.
 // period, lateral radius, depth radius, altitude, wing frequency, bank, path
 export const flights={
-  roc:        [8.7,3.01,3.39,1.79,5.3,.40,'soar'],
+  roc:        [11.1,4.43,5.12,2.18,5.3,.41,'perimeter'],
   huma:       [9.3,2.92,2.69,1.85,6.7,.43,'eight'],
   simurgh:    [10.1,2.79,3.14,2.16,4.6,.26,'thermal'],
   pazuzu:     [5.8,2.66,3.03,1.47,9.5,.57,'dart'],
@@ -28,10 +28,16 @@ export function orbit(id,age,seed,side=1,out={}){
   // A separate harmonic varies the spacing of multiple copies of one species.
   const drift=seed*2.71;
   const t=seed+side*age*tau/period;
-  const a=t+.07*Math.sin(2*t+drift);
+  const a=path==='perimeter'?t:t+.07*Math.sin(2*t+drift);
   const c=Math.cos(a),s=Math.sin(a);
   let x=c*rx,z=s*rz,y=h+.115*Math.cos(a+drift),roll=bank;
   switch(path){
+    // Round the corners out past the end ranks. A plain oval of the
+    // same width would still cross the corner tiles twice on each turn.
+    case 'perimeter':
+      x*=1+.44*s*s;z*=1+.44*c*c;
+      y+=.10*Math.sin(2*a);roll*=.44+.64*Math.sin(2*a)**2;
+      break;
     case 'eight': z=rz*Math.sin(2*a);y+=.26*s;roll*=-Math.tanh(3*c);break;
     case 'thermal': x*=.945+.055*Math.cos(3*a);y+=.15*Math.sin(2*a);break;
     case 'dart': x+=.31*Math.sin(4*a);z+=.19*Math.sin(5*a);y+=.23*Math.cos(4*a);roll*=.62+.68*Math.cos(4*a);break;
@@ -40,7 +46,7 @@ export function orbit(id,age,seed,side=1,out={}){
     case 'serpent': x+=.27*Math.sin(3*a);z+=.29*Math.sin(2*a);y+=.19*Math.sin(3*a);roll*=.7+.64*Math.cos(3*a);break;
     default: y+=.12*Math.sin(2*a);roll*=.79+.21*Math.cos(2*a);break;
   }
-  const lane=.963+.037*Math.sin(drift);
+  const lane=path==='perimeter'?.985+.015*Math.sin(drift):.963+.037*Math.sin(drift);
   out.x=x*lane;out.y=y+.087*Math.sin(drift)-.082*side;out.z=z*lane;
   out.bank=side*roll;
   return out;

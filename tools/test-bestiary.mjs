@@ -93,6 +93,7 @@ for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
   const pool = makePool(poolOf(m.id)), total = Object.values(pool).reduce((s, v) => s + v, 0), L = makeLobby(m.id, pool, seed); let i = 1;
   ok(L.rivals.length === 7 && L.rivals.every(r => r.hp === START_HP && r.roster.length === 1), m.id + ' lobby starts with seven rivals');
   ok(new Set(L.rivals.map(r => r.name)).size === 7 && L.rivals.every(r => r.title && ['greeting', 'win', 'lose', 'out', 'first'].every(k => r.lines[k].length) && realmsOf(m.id).includes(r.realm)), m.id + ' seven named rivals with lines and a realm of this region');
+  const dragonBuyers = new Set();
   while (alive(L).length > 1 && i < 90) {
     const R = roundOf(i), results = {};
     if (R.kind === 'pvp') {
@@ -107,7 +108,12 @@ for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
       ok(off.length === n - order.length, 'each rival takes one'); for (const c of off) give(pool, c, 1, byId[c].cost);
     }
     knockOut(L, pool, alive(L).length + 1);
-    if (R.kind !== 'carousel') rivalsEndRound(L, pool, R.stage, results);
+    if (R.kind !== 'carousel') {
+      rivalsEndRound(L, pool, R.stage, results);
+      // Knockout empties a rival's roster. Count each buyer at the shop
+      // even if a later battle eliminates them before the lobby ends.
+      for (const r of alive(L)) if (r.egg && r.roster.some(u => u.cid === r.egg && byId[u.cid].dragon)) dragonBuyers.add(r.id);
+    }
     i++;
   }
   ok(alive(L).length === 1, m.id + ' lobby ends with one keeper (' + seed + ')');
@@ -117,7 +123,7 @@ for (const m of MODES.filter(m => m.ready)) for (const seed of [1, 2]) {
   ok(Object.values(pool).reduce((s, v) => s + v, 0) + held === total, m.id + ' every copy is in the pool or a roster');
   ok(boardOf(alive(L)[0]).length >= 5, m.id + ' winner fields an army');
   for (const r of L.rivals) { const b = boardOf(r); ok(placesOf(b) <= Math.min(r.lvl, 9) && b.filter(u => byId[u.cid].dragon).length <= 1, m.id + ' a rival fields one dragon at most, within its places'); }
-  dragonsSeen += L.rivals.filter(r => r.roster.some(u => byId[u.cid].dragon)).length;
+  dragonsSeen += dragonBuyers.size;
   lobbies++;
 }
 // four rows a side: a rival's army fills only its own half, one creature to a place, melee in front
