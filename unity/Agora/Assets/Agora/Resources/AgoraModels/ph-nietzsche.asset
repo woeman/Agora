@@ -15,12 +15,14 @@ MonoBehaviour:
   Id: ph-nietzsche
   Model: {fileID: 2107409826236812522, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
   Clips:
-  - {fileID: -7633015044865952520, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
+  - {fileID: -7634493501170814863, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
   - {fileID: -2474113961476506421, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
   - {fileID: 3723007598225210139, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
-  - {fileID: -7634493501170814863, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
-  - {fileID: -8851834377406193213, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
   - {fileID: 7718827398164767274, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
+  - {fileID: -8851834377406193213, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
+  - {fileID: -7633015044865952520, guid: f884db7a7ad434ad0b2acfaba5850e33, type: 3}
   Scale: 0.5547013
   Offset: {x: -0, y: 0.0000069737434, z: -0.00000014901161}
+  HeadTurn: 0
+  Yaw: 0
   Height: 0.94299996

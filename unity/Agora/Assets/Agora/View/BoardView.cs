@@ -66,7 +66,7 @@ namespace Agora.View
                     var v = CreatureView.Make(cat, u.Cid, g[u.Cid].Cost, u.Star, 'A', figures); if (v == null) continue;
                     f = Yours[u.Uid] = new Figure { V = v, Owned = u, D = g[u.Cid] }; v.StandAt(Cells.At(u.C, u.R)); v.Act("display");
                 }
-                if (f.V.Star != u.Star) { f.V.Resize(g[u.Cid].Cost, u.Star); f.V.Act("taunt"); }
+                if (f.V.Star != u.Star) { var v = CreatureView.Make(cat, u.Cid, g[u.Cid].Cost, u.Star, 'A', figures); v.StandAt(f.V.Home); Destroy(f.V.gameObject); f.V = v; v.Act("taunt"); }
                 f.Owned = u; f.V.Home = Cells.At(u.C, u.R); f.V.gameObject.SetActive(u.Uid != lifted);
             }
         }
@@ -85,7 +85,7 @@ namespace Agora.View
             if (u.Side == 'A' && u.Source != null && Yours.TryGetValue(u.Source.Value, out f) && f.Unit == null) { f.V.gameObject.SetActive(true); }
             else
             {
-                var v = CreatureView.Make(cat, u.Cid, u.D.Cost, u.Star, u.Side, figures); if (v == null) return null;
+                var v = CreatureView.Make(cat, u.Cid, u.D.Cost, u.Star, u.Side, figures, u.Clone); if (v == null) return null;
                 f = new Figure { V = v, D = u.D }; v.StandAt(Cells.At(u.C, u.R));
             }
             f.Unit = u; f.ShownHp = 1; return Fighters[u.Uid] = f;

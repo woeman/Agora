@@ -41,7 +41,7 @@ namespace Agora.View
             foreach (var l in Layers) { var b = Toggle(l.name, layers.Contains(l.id), v => { if (v) layers.Add(l.id); else layers.Remove(l.id); SaveLayers(); ShowTitle(); }); Tip(b, $"<b>{l.name}</b>  {l.line}\n{l.text}"); own.Add(b); }
             box.Add(Kit.Text("COURT", "head")); box.Add(Row(Toggle("Sapphire", !sunder, _ => { sunder = false; court.Use(false); ShowTitle(); }), Toggle("The Sundering", sunder, _ => { sunder = true; court.Use(true); ShowTitle(); }), Toggle("Quick game", quick, v => { quick = v; PlayerPrefs.SetInt("quick", v ? 1 : 0); ShowTitle(); }), Toggle("Practice: more gold", relaxed, v => { relaxed = v; ShowTitle(); })));
             box.Add(new Btn("BEGIN", () => NewGame(new MatchSetup { Layers = layers.ToArray(), Region = region, Seed = (uint)UnityEngine.Random.Range(1, int.MaxValue), Quick = quick, Relaxed = relaxed, Sundering = sunder }), Pane.Look.Primary, "wide-btn"));
-            box.Add(new Btn("Settings", ShowSettings, Pane.Look.Button, "wide-btn", "quiet-btn"));
+            box.Add(Kit.Box("row", "pair-btns").With(new Btn("The codex", ShowCodex, Pane.Look.Button, "wide-btn", "quiet-btn"), new Btn("Settings", ShowSettings, Pane.Look.Button, "wide-btn", "quiet-btn")));
         }
         void SaveLayers() => PlayerPrefs.SetString("layers", string.Join(",", layers));
         static Btn Toggle(string text, bool on, Action<bool> set) { var b = new Btn(text, () => set(!on), on ? Pane.Look.Primary : Pane.Look.Button, "toggle"); return b; }
@@ -116,7 +116,7 @@ namespace Agora.View
             if (modal != null) return; var body = Open(p.Bot ? p.Name : "Your court", p.Bot ? p.Title + (string.IsNullOrEmpty(p.Style) ? "" : "\n" + p.Style) : null, Shut, "choice"); var units = M.Fielded(p);
             body.Add(Kit.Text($"Level {p.Level}, {Mathf.Max(0, p.Hp)} health, {p.PvpWins} rival fights won", "advice"));
             body.Add(Row(Synergies.Counts(G, units.Select(u => u.Cid)).Where(k => Synergies.Tier(G, k.Key, k.Value) > 0).Select(k => { var c = new Pane(Pane.Look.Card, "chip"); c.Add(Kit.Text($"{G.Synergies[k.Key].Name} {k.Value}", "chip-text")); Tip(c, TraitTip(G.Synergies[k.Key], Synergies.Tier(G, k.Key, k.Value))); return (VisualElement)c; }).ToArray()));
-            var row = Kit.Box("cards").Untouched(); body.Add(row); foreach (var u in units) { var c = G[u.Cid]; var v = new Pane(Pane.Look.Card, "pick", "small-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, "ring-art"), new Stars(u.Star), Kit.Text(c.Name, "pick-name"), Carried(u)); Tip(v, CreatureText(c, u.Star)); row.Add(v); }
+            var row = Kit.Box("cards").Untouched(); body.Add(row); foreach (var u in units) { var c = G[u.Cid]; var v = new Pane(Pane.Look.Card, "pick", "small-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, u.Star, "ring-art"), new Stars(u.Star), Kit.Text(c.Name, "pick-name"), Carried(u)); Tip(v, CreatureText(c, u.Star)); row.Add(v); }
             if (units.Count == 0) row.Add(Kit.Text("No one on the floor.", "advice")); body.Add(new Btn("Done", Shut, Pane.Look.Primary, "wide-btn"));
         }
 
@@ -135,7 +135,7 @@ namespace Agora.View
             var o = M.Over; Session.Forget(); Sound.Cue(o.Won ? "victory" : "title", true); var body = Open(o.Won ? "The last keeper standing" : $"You finished {Place(o.Place)}", o.Won ? "The myths are yours. The others have gone quiet." : "Your creatures walk back into their stories.", null, "choice");
             var first = M.Players.FirstOrDefault(p => p.Alive && p.Bot); if (!o.Won && first?.Keeper != null && first.Keeper.Lines.TryGetValue("first", out var l)) body.Add(Kit.Text($"<b>{first.Name}</b>  “{Kit.Pick(l)}”", "advice"));
             int won = M.History.Count(h => h.Won), lost = M.History.Count(h => h.Lost); body.Add(Kit.Text($"Round {M.Now.Label}. {won} fights won, {lost} lost. Level {M.You.Level}", "advice"));
-            var row = Kit.Box("cards").Untouched(); body.Add(row); foreach (var u in M.You.Board) { var c = G[u.Cid]; var v = new Pane(Pane.Look.Card, "pick", "small-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, "ring-art"), new Stars(u.Star), Kit.Text(c.Name, "pick-name")); row.Add(v); }
+            var row = Kit.Box("cards").Untouched(); body.Add(row); foreach (var u in M.You.Board) { var c = G[u.Cid]; var v = new Pane(Pane.Look.Card, "pick", "small-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, u.Star, "ring-art"), new Stars(u.Star), Kit.Text(c.Name, "pick-name")); row.Add(v); }
             body.Add(new Btn("PLAY AGAIN", () => { CloseModal(); Leave(); }, Pane.Look.Primary, "wide-btn"));
         }
         static string Place(int n) => n == 1 ? "first" : n == 2 ? "second" : n == 3 ? "third" : n + "th";
@@ -148,8 +148,8 @@ namespace Agora.View
             body.Add(Slide("Music", Sound.MusicVolume, v => Sound.MusicVolume = v)); body.Add(Slide("Sounds", Sound.EffectVolume, v => Sound.EffectVolume = v));
             body.Add(Row(Toggle("Full scenery", PlayerPrefs.GetInt("lite", 0) == 0, v => { PlayerPrefs.SetInt("lite", v ? 0 : 1); Toast("Takes effect the next time you open the game"); ShowSettings(); })));
             if (S != null && log.Count > 0) body.Add(Kit.Text(string.Join("\n", log.Skip(Math.Max(0, log.Count - 10))), "log"));
-            body.Add(Kit.Text("Keys: 1 to 5 buy, D roll, F experience, E sell the chosen creature, Space fight or change speed, Esc this menu", "hint"));
-            body.Add(new Btn(S != null ? "Back to the match" : "Done", Done, Pane.Look.Primary, "wide-btn")); if (S != null && !Fighting) body.Add(new Btn("Save and leave", () => { Time.timeScale = 1; CloseModal(); Leave(); }, Pane.Look.Button, "wide-btn")); else if (S == null && !Application.isMobilePlatform) body.Add(new Btn("Quit", Application.Quit, Pane.Look.Button, "wide-btn"));
+            if (!tall) body.Add(Kit.Text("Keys: 1 to 5 buy, D roll, F experience, E sell the chosen creature, Space fight or change speed, Esc this menu", "hint"));
+            body.Add(new Btn(S != null ? "Back to the match" : "Done", Done, Pane.Look.Primary, "wide-btn")); if (S != null && !Fighting) body.Add(new Btn("The codex", () => { Time.timeScale = 1; ShowCodex(); }, Pane.Look.Button, "wide-btn")); if (S != null && !Fighting) body.Add(new Btn("Save and leave", () => { Time.timeScale = 1; CloseModal(); Leave(); }, Pane.Look.Button, "wide-btn")); else if (S == null && !Application.isMobilePlatform) body.Add(new Btn("Quit", Application.Quit, Pane.Look.Button, "wide-btn"));
         }
         static VisualElement Slide(string name, float v, Action<float> set) { var s = new Slider(0, 1) { value = v }; s.AddToClassList("slide"); s.RegisterValueChangedCallback(e => set(e.newValue)); return Kit.Box("row").With(Kit.Text(name, "slide-name"), s); }
     }

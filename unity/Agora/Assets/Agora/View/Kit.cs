@@ -94,9 +94,10 @@ namespace Agora.View
 
         static readonly Dictionary<string, Texture2D> art = new Dictionary<string, Texture2D>();
         static Texture2D Art(string path) { if (!art.TryGetValue(path, out var t)) art[path] = t = Resources.Load<Texture2D>("AgoraArt/" + path); return t; }
-        public static VisualElement Portrait(string cid, string name, params string[] classes)
+        public static VisualElement Portrait(string cid, string name, params string[] classes) => Portrait(cid, name, 1, classes);
+        public static VisualElement Portrait(string cid, string name, int star, params string[] classes)
         {
-            var v = Box(classes); v.AddToClassList("portrait-art"); v.pickingMode = PickingMode.Ignore; var t = Art("cards/" + cid);
+            var v = Box(classes); v.AddToClassList("portrait-art"); v.pickingMode = PickingMode.Ignore; Texture2D t = null; for (int s = star; s > 1 && !t; s--) t = Art("ranks/" + cid + "-" + s); if (!t) t = Art("cards/" + cid);
             if (t) v.style.backgroundImage = t; else v.Add(Text(name.Substring(0, Math.Min(2, name.Length)), "initials")); return v;
         }
         /// <summary>An item's picture: a component's own, or a full item's two halves side by side.</summary>

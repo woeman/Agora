@@ -31,14 +31,14 @@ namespace Agora.View
 
         public static float SizeOf(int cost, int star) => .92f + cost * .052f + (star - 1) * .12f;
 
-        public static CreatureView Make(ModelCatalog cat, string cid, int cost, int star, char side, Transform parent)
+        public static CreatureView Make(ModelCatalog cat, string cid, int cost, int star, char side, Transform parent, bool echo = false)
         {
-            var e = cat.Find(cid); if (e == null || e.Model == null) return null;
+            var e = cat.Find(cid, star, echo); if (e == null || e.Model == null) return null;
             var go = new GameObject(cid); go.transform.SetParent(parent, false);
             var v = go.AddComponent<CreatureView>(); v.entry = e; v.Cid = cid; v.Star = star; v.Side = side;
             v.yaw = side == 'B' ? 180 : 0; go.transform.localRotation = Quaternion.Euler(0, v.yaw, 0);
             v.body = new GameObject("Body").transform; v.body.SetParent(go.transform, false);
-            var m = Instantiate(e.Model, v.body, false); m.transform.localPosition += e.Offset * e.Scale; m.transform.localScale *= e.Scale;
+            var m = Instantiate(e.Model, v.body, false); m.transform.localRotation = Quaternion.Euler(0, e.Yaw, 0) * m.transform.localRotation; m.transform.localPosition = Quaternion.Euler(0, e.Yaw, 0) * m.transform.localPosition * e.Scale + e.Offset * e.Scale; m.transform.localScale *= e.Scale; v.Neck(m.transform);
             foreach (var r in m.GetComponentsInChildren<SkinnedMeshRenderer>()) { r.updateWhenOffscreen = true; r.receiveShadows = true; }
             v.Resize(cost, star); v.Plinth(cat); v.Wire(m.GetComponentInChildren<Animator>());
             return v;
@@ -54,6 +54,18 @@ namespace Agora.View
             Tint(Side == 'A' ? new Color(.31f, .76f, 1f, .75f) : new Color(1f, .3f, .37f, .75f));
         }
         public void Tint(Color c) { if (ring == null) return; var b = new MaterialPropertyBlock(); b.SetColor("_BaseColor", c); ring.SetPropertyBlock(b); }
+
+        // the web game turns some heads to look straight ahead, sharing a large turn between neck and head
+        Transform neck, head; float neckTurn, headTurn;
+        void Neck(Transform m)
+        {
+            if (entry.HeadTurn == 0) return; foreach (var t in m.GetComponentsInChildren<Transform>()) if (t.name == "head") { head = t; break; } if (!head) return; headTurn = entry.HeadTurn;
+            if (Mathf.Abs(headTurn) >= 22 && head.parent.name.StartsWith("neck")) { neck = head.parent; neckTurn = headTurn * .4f; headTurn *= .6f; }
+        }
+        void LateUpdate()
+        {
+            if (!animated || !head) return; var up = body.up; if (neck) neck.rotation = Quaternion.AngleAxis(neckTurn, up) * neck.rotation; head.rotation = Quaternion.AngleAxis(headTurn, up) * head.rotation;
+        }
 
         void Wire(Animator an)
         {

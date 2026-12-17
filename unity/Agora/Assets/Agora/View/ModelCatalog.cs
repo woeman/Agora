@@ -15,6 +15,12 @@ namespace Agora.View
             if (!loadedModels.TryGetValue(id, out var x) || x == null) loadedModels[id] = x = Resources.Load<ChampionModel>("AgoraModels/" + id);
             return x;
         }
+        /// <summary>The model a creature wears at this many stars; its plain one if it has no other.</summary>
+        public ChampionModel Find(string id, int star, bool echo = false)
+        {
+            for (int s = star; s >= 1; s--) if (CreatureLooks.Of(id, s) is RankLook r) { var m = echo && !string.IsNullOrEmpty(r.echo) ? Find(CreatureLooks.Asset(r.echo)) : null; if (!m) m = Find(CreatureLooks.Asset(r.model)); if (m) return m; }
+            return Find(id);
+        }
         public GameObject Arena(string name) => Find(name)?.Model;
         /// <summary>Let go of every creature not on screen, between matches.</summary>
         public void Release() { loadedModels.Clear(); Resources.UnloadUnusedAssets(); }

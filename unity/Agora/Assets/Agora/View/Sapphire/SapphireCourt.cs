@@ -45,7 +45,7 @@ namespace Agora.View
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>(); readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         readonly List<(Renderer renderer, Material[] original)> dressed = new List<(Renderer, Material[])>(); readonly List<(Transform ring, CourtOrbit orbit)> rings = new List<(Transform, CourtOrbit)>();
         readonly List<(Light light, int brazier)> fires = new List<(Light, int)>(); readonly Vector4[] fire = new Vector4[6], flame = new Vector4[6];
-        Transform root; Light key, back; CourtRavens ravens; MeshRenderer ravenRenderer; CourtEvent echo; float echoAt = -100, phase = .18f, phaseGoal = .18f; bool lite;
+        Transform root; Light key, back; CourtRavens ravens; CourtDrift drift; MeshRenderer ravenRenderer; CourtEvent echo; float echoAt = -100, phase = .18f, phaseGoal = .18f; bool lite;
         AmbientMode oldMode; Color oldSky, oldEquator, oldGround, oldFogColour; bool oldFog, sceneLit; FogMode oldFogMode; float oldFogNear, oldFogFar; Light oldSun;
 
         static readonly int IdTime = Shader.PropertyToID("_CourtTime"), IdCover = Shader.PropertyToID("_CourtCover"), IdPhase = Shader.PropertyToID("_CourtPhase"), IdEcho = Shader.PropertyToID("_CourtEcho"),
@@ -90,6 +90,7 @@ namespace Agora.View
                 Transform s = Child("Star", star, Stone(o.Band == 2 ? "crystal" : "gilt", true)).transform; s.SetParent(ring, false); s.localPosition = Vector3.right; s.localScale = Vector3.one * (float)(.048 / o.Radius); rings.Add((ring, o));
             }
             ravens = new CourtRavens(lite); Own(ravens.Mesh); var m = Stone("raven", true, new Finish(0xffffff, 1, 0)); m.SetFloat("_Cull", 0); ravenRenderer = Child("Ravens", ravens.Mesh, m); ravenRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            drift = new CourtDrift(b.Routes, lite); Own(drift.Mesh); Child("Leaves and far birds", drift.Mesh, m).shadowCastingMode = ShadowCastingMode.Off;
         }
 
         // ---- making things -------------------------------------------------------------------------
@@ -228,7 +229,7 @@ namespace Agora.View
             }
             foreach (var (ring, o) in rings)
             { Quaternion q = CourtMath.EulerXYZ(.55 + o.Band * .68, .41 * o.Side + Clock * .22 * o.Side * (o.Band == 1 ? -1 : 1), Clock * (.19 + .05 * o.Band) + o.Band * .67); ring.localRotation = new Quaternion(-q.x, -q.y, q.z, q.w); }
-            if (ravens != null) { ravens.Fly(Clock); ravenRenderer.enabled = ravens.Visible; }
+            if (ravens != null) { ravens.Fly(Clock); ravenRenderer.enabled = ravens.Visible; } drift?.Move(at);
             Shader.SetGlobalFloat(IdTime, at); Shader.SetGlobalFloat(IdCover, cover); Shader.SetGlobalFloat(IdPhase, phase); Shader.SetGlobalVector(IdEcho, tint * pulse); Shader.SetGlobalVectorArray(IdFires, fire); Shader.SetGlobalVectorArray(IdFlame, flame);
             Shader.SetGlobalMatrix(IdToWeb, Matrix4x4.Scale(new Vector3(1, 1, -1)) * root.worldToLocalMatrix);
         }
@@ -243,7 +244,7 @@ namespace Agora.View
                 RenderSettings.fogColor = oldFogColour; RenderSettings.fogStartDistance = oldFogNear; RenderSettings.fogEndDistance = oldFogFar; RenderSettings.sun = oldSun; sceneLit = false;
             }
             if (root) Remove(root.gameObject); foreach (var o in owned) if (o) Remove(o);
-            dressed.Clear(); owned.Clear(); materials.Clear(); rings.Clear(); fires.Clear(); ravens = null; ravenRenderer = null; key = back = null; Moon = null; Dial = null; root = null;
+            dressed.Clear(); owned.Clear(); materials.Clear(); rings.Clear(); fires.Clear(); ravens = null; drift = null; ravenRenderer = null; key = back = null; Moon = null; Dial = null; root = null;
         }
         static void Remove(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
         void OnDestroy() => Dispose();

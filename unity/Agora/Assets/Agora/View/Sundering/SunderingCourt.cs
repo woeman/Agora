@@ -351,6 +351,6 @@ namespace Agora.View
             RenderSettings.fog = fogOn; RenderSettings.fogColor = fogColour; RenderSettings.fogMode = fogMode; RenderSettings.fogStartDistance = fogNear; RenderSettings.fogEndDistance = fogFar; RenderSettings.fogDensity = fogDensity;
             RenderSettings.ambientMode = ambientMode; RenderSettings.ambientSkyColor = ambientSky; RenderSettings.ambientEquatorColor = ambientMid; RenderSettings.ambientGroundColor = ambientLow;
         }
-        void OnDestroy() { done = null; if (built) Dispose(); }
+        void OnDestroy() { done = null; if (!built) return; gate = shrine = tide = null; sunkHome.Clear(); Dispose(); } // the scene is closing: the models go with it
     }
 }

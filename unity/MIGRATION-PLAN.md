@@ -30,7 +30,7 @@ Its ten philosophers come over only as the Bestiary's guest "prototype" champion
 | Modes: the 6 regions and their pools, Agora-modes presets and layers, which arena each uses | `data.js` MODES, `modes/js/agora/layers.js` | `modes.json` | exported; layer rules ported in `MatchLayers.cs` |
 | Shop, gold, levels, pool, rounds, damage | `main.js`, `lobby.js`, `pool.js` | `rules.json`, `PlayerState`, `Pool`, `Economy` | exported + ported |
 | Formation fights (hold the cell, step out, strike, walk back; ground, flier, hopper, orbiter) | `sim.js`, `formation.js` | `Battle` | ported; parity-tested |
-| 3D models: 43 champion GLBs and 66 star-rank GLBs (Meshy, rigged, `idle` clip, meshopt-compressed) | `bestiary/models/`, `bestiary/ranks/nocturne/` | `Assets/Agora/Models/` | champions copied by `sync-assets.mjs`; rank models wait (`--ranks`) |
+| 3D models: 43 champion GLBs and 66 star-rank GLBs (Meshy, rigged, `idle` clip, meshopt-compressed) | `bestiary/models/`, `bestiary/ranks/nocturne/` | `Assets/Agora/Models/` | both are in; `AgoraLooks.json` says which model, painting and title each star uses |
 | Painted art: shop cards, item icons, region art | `bestiary/art/`, `art/items/` | `Assets/Agora/Art/` | copy (step 4) |
 | Music and sound | `bestiary/music/`, `audio/` | `Assets/Agora/Audio/` | copy (step 6) |
 | Tips, announcer and rival-keeper lines | `bestiary/js/lines.js`, `bestiary/text/` | later export | step 6 |
@@ -61,19 +61,20 @@ Where each step stands on 18 Dec 2026. The project is built in one place and pub
 1. **Data and core rules** ✅. Checked against recorded web games by `CoreTests`.
 2. **A Unity project that opens** ✅. Unity 6000.7, URP, glTFast.
 3. **Models in** ✅. 43 champions, in Git LFS. The 28 with animation are in the shop; more join by data alone (see README).
-   The 66 rank models are not in yet.
+   The rank models are in too: a creature changes model, painting and title as it gains stars.
 4. **First playable** ✅. `Assets/Agora/View`: shop, bench, synergies, items, fights with effects, results.
-5. **The Sapphire court** ✅, with its own water, sky and planting. Drifting stream leaves and distant birds are not ported.
+5. **The Sapphire court** ✅, with its own water, sky and planting.
 6. **The full game loop** ✅. Rivals, all nine layers, hatching, announcer lines, music, save and continue.
 7. **The Sundering** ✅. Both depths, the fall and the closing hand.
-8. **Desktop release build.** Not started. Windows needs its build module installed.
-9. **Phones.** The portrait layout exists in the editor. Touch, speed, texture compression and builds are still to do;
-   Android needs its build module.
-10. **Retire the web game, or keep it** as a lighter version once Unity is at feature parity. That is Will's call.
+8. **Desktop release build.** The Mac app builds (465 MB) and holds 60 frames a second on both courts on an M2. It is not signed.
+   Windows needs its build module installed.
+9. **Phones.** The portrait layout, touch and compressed textures are done, and the iPhone project builds without errors.
+   It has not run on a phone: that needs Xcode, and Android needs its build module. Speed there is unknown.
+10. **Retire the web game, or keep it** as a lighter version once Unity is at feature parity. That is the owner's call.
 
 ## 4. Target platforms
 
-- **Desktop first**: macOS (Will develops on a Mac) and Windows, through Unity 6 with URP.
+- **Desktop first**: macOS and Windows, through Unity 6 with URP.
 - **Then phone**: Android (Pixel), then iOS. `Agora.Core` already has no engine or platform dependency, and its data
   ships inside the build as Resources, so the rules need no changes for phones.
 
@@ -91,8 +92,8 @@ Where each step stands on 18 Dec 2026. The project is built in one place and pub
 
 - **Two sources of truth.** Data is tuned in the web game and exported. If Unity ever needs to lead, flip that around and
   generate the web data from the JSON instead.
-- **Model size on phones.** The web models are about 1–2 MB each after shrinking, which is fine. Rank models add 168 MB in total,
-  so load them through Addressables, not all at start.
+- **Model size on phones.** The web models are about 1–2 MB each after shrinking, which is fine. The whole game is about 400 MB of data.
+  If that is too much for a phone, move the rank models to Addressables.
 - **Philosopher guests.** Their powers fizzle on purpose (a joke in the web prototype). They are kept in the data, but not in any shop.
 - **Model storage.** Model files are in Git LFS from 18 Dec 2026. Earlier commits on the branch still hold them as plain files.
 - **Render pipeline.** URP. The courts' and effects' shaders are written for it.

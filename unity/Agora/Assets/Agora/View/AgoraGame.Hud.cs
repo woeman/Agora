@@ -19,7 +19,7 @@ namespace Agora.View
             root.Clear(); modal = null; barOf.Clear(); numbers.Clear(); log.Clear();
             hud = Kit.Box("hud").Untouched(); root.Add(hud);
             world = Kit.Box("world"); hud.Add(world); bars = Kit.Box("world").Untouched(); hud.Add(bars);
-            world.RegisterCallback<PointerDownEvent>(e => { if (!Fighting) FloorDown(e); });
+            world.RegisterCallback<PointerDownEvent>(FloorDown);
             world.RegisterCallback<PointerMoveEvent>(e => { if (!Fighting && drag == null) Hover(e.position); });
 
             round = Kit.Text("", "round"); chips = Kit.Box("chips").Untouched(); hpText = Kit.Text("", "hp"); hpBar = new Bar("hp-bar");
@@ -131,8 +131,8 @@ namespace Agora.View
             for (int i = 0; i < Session.Data.Bench; i++)
             {
                 var slot = Kit.Box("slot"); bench.Add(slot); if (i >= me.Bench.Count) continue;
-                var u = me.Bench[i]; var c = G[u.Cid]; slot.AddToClassList("filled"); slot.EnableInClassList("picked", selected == u.Uid); slot.style.borderBottomColor = Kit.Cost(c.Cost); slot.With(Kit.Portrait(u.Cid, c.Name, "fill"), new Stars(u.Star), Carried(u));
-                slot.style.opacity = drag?.Uid == u.Uid ? .35f : 1; slot.RegisterCallback<PointerDownEvent>(e => { e.StopPropagation(); if (Fighting) return; if (pickedItem is int it) { Give(it, u.Uid); return; } if (Relic(u.Uid)) return; StartDrag(new Drag { Uid = u.Uid, Art = Kit.Portrait(u.Cid, c.Name, "ghost-art") }, e); });
+                var u = me.Bench[i]; var c = G[u.Cid]; slot.AddToClassList("filled"); slot.EnableInClassList("picked", selected == u.Uid); slot.style.borderBottomColor = Kit.Cost(c.Cost); slot.With(Kit.Portrait(u.Cid, c.Name, u.Star, "fill"), new Stars(u.Star), Carried(u));
+                slot.style.opacity = drag?.Uid == u.Uid ? .35f : 1; slot.RegisterCallback<PointerDownEvent>(e => { e.StopPropagation(); if (Fighting) return; if (pickedItem is int it) { Give(it, u.Uid); return; } if (Relic(u.Uid)) return; StartDrag(new Drag { Uid = u.Uid, Art = Kit.Portrait(u.Cid, c.Name, u.Star, "ghost-art") }, e); });
                 slot.userData = u.Uid;
             }
         }
@@ -153,7 +153,7 @@ namespace Agora.View
         string CreatureText(Champion c, int star)
         {
             var s = Battle.StatsOf(G, c.Id, star); string traits = string.Join(", ", c.Traits.Where(G.Synergies.ContainsKey).Select(t => G.Synergies[t].Name));
-            return $"<b>{c.Name}</b>  <color=#93a7ba>{c.Epithet}</color>\n{traits}\n<color=#93a7ba>Health</color> {s.hp}   <color=#93a7ba>Attack</color> {s.atk}   <color=#93a7ba>Armour</color> {s.arm}   <color=#93a7ba>Reach</color> {s.range}\n<color=#f6dca0>{c.Ability.Name}</color>  {Kit.Say(G, c.Ability, star)}";
+            return $"<b>{c.Name}</b>  <color=#93a7ba>{CreatureLooks.Title(c.Id, star) ?? c.Epithet}</color>\n{traits}\n<color=#93a7ba>Health</color> {s.hp}   <color=#93a7ba>Attack</color> {s.atk}   <color=#93a7ba>Armour</color> {s.arm}   <color=#93a7ba>Reach</color> {s.range}\n<color=#f6dca0>{c.Ability.Name}</color>  {Kit.Say(G, c.Ability, star)}";
         }
         // one steady row over the bench: what is selected, or a word of advice
         void Status()
@@ -161,7 +161,7 @@ namespace Agora.View
             status.Clear(); info.style.display = DisplayStyle.None; var u = selected is int id ? M.You.Owned.FirstOrDefault(x => x.Uid == id) : null; status.EnableInClassList("chosen", u != null);
             if (u == null) { status.Add(Kit.Text(pickedItem != null || pickedRelic != null ? "Now tap the creature that should carry it." : M.You.Board.Count == 0 ? "Drag creatures from the bench onto your half of the floor." : M.Places(M.You.Board) < M.You.Level && M.You.Bench.Count > 0 ? "There is room on the floor for another creature." : "Tap a creature to see its power. Three alike make it rise a star.", "advice")); return; }
             var c = G[u.Cid]; bool on = M.You.Board.Contains(u);
-            info.style.display = DisplayStyle.Flex; info.Clear(); info.Add(new Pane(Pane.Look.Panel, "info").With(Kit.Portrait(c.Id, c.Name, "info-art"), Kit.Box("info-text").Untouched().With(Kit.Text(CreatureText(c, u.Star), "info-body"), Carried(u)),
+            info.style.display = DisplayStyle.Flex; info.Clear(); info.Add(new Pane(Pane.Look.Panel, "info").With(Kit.Portrait(c.Id, c.Name, u.Star, "info-art"), Kit.Box("info-text").Untouched().With(Kit.Text(CreatureText(c, u.Star), "info-body"), Carried(u)),
                 Kit.Box("info-acts").Untouched().With(new Btn($"Sell  <color=#f6dca0>{M.SellValue(u)}g</color>", () => Sell(u.Uid)), on ? new Btn("To bench", () => { Try(S.ToBench(u.Uid), "place"); }) : new Btn("Place", () => { PlaceAnywhere(u); }))));
         }
         void PlaceAnywhere(MatchUnit u)
@@ -197,7 +197,7 @@ namespace Agora.View
         Drag drag;
         void StartDrag(Drag d, PointerDownEvent e)
         {
-            if (Fighting || drag != null || modal != null) return; e.StopPropagation(); HideTip(); d.From = e.position; d.Pointer = e.pointerId; drag = d; ghost.Clear(); ghost.Add(d.Art); hud.CapturePointer(e.pointerId);
+            if (Fighting || drag != null || modal != null || court.Cinema) return; e.StopPropagation(); HideTip(); d.From = e.position; d.Pointer = e.pointerId; drag = d; ghost.Clear(); ghost.Add(d.Art); hud.CapturePointer(e.pointerId);
         }
         void DragMove(PointerMoveEvent e)
         {
@@ -234,14 +234,14 @@ namespace Agora.View
         /// <summary>The creature under a point, judged by its body as well as its tile.</summary>
         BoardView.Figure Under(Vector2 p)
         {
-            if (Cell(p, out int c, out int r) && Board.At(c, r) is BoardView.Figure f) return f; BoardView.Figure best = null; float near = 1e9f;
-            foreach (var x in Board.Yours.Values) { var a = ToPanel(x.V.transform.position); var b = ToPanel(x.V.Head); float h = Mathf.Abs(a.y - b.y); var q = root.WorldToLocal(p); if (q.y < b.y || q.y > a.y || Mathf.Abs(q.x - a.x) > h * .42f) continue; float d = Mathf.Abs(q.x - a.x); if (d < near) { near = d; best = x; } }
+            if (!Fighting && Cell(p, out int c, out int r) && Board.At(c, r) is BoardView.Figure f) return f; BoardView.Figure best = null; float near = 1e9f;
+            foreach (var x in Fighting ? Board.Fighters.Values : (IEnumerable<BoardView.Figure>)Board.Yours.Values) { if (!x.V || x.V.Gone) continue; var a = ToPanel(x.V.transform.position); var b = ToPanel(x.V.Head); float h = Mathf.Abs(a.y - b.y); var q = root.WorldToLocal(p); if (q.y < b.y || q.y > a.y || Mathf.Abs(q.x - a.x) > h * .42f) continue; float d = Mathf.Abs(q.x - a.x); if (d < near) { near = d; best = x; } }
             return best;
         }
         void FloorDown(PointerDownEvent e)
         {
-            if (modal != null) return; var f = Under(e.position);
-            if (f != null) { if (pickedItem is int it) { Give(it, f.Owned.Uid); return; } if (Relic(f.Owned.Uid)) return; StartDrag(new Drag { Uid = f.Owned.Uid, Art = Kit.Portrait(f.D.Id, f.D.Name, "ghost-art") }, e); return; }
+            if (modal != null) return; if (Fighting) { Watch(Under(e.position)); return; } var f = Under(e.position);
+            if (f != null) { if (pickedItem is int it) { Give(it, f.Owned.Uid); return; } if (Relic(f.Owned.Uid)) return; StartDrag(new Drag { Uid = f.Owned.Uid, Art = Kit.Portrait(f.D.Id, f.D.Name, f.Owned.Star, "ghost-art") }, e); return; }
             if (selected is int uid && Cell(e.position, out int c, out int r) && r >= Cells.Half) { Try(S.Place(uid, c, r), "place"); return; }
             Select(null);
         }
@@ -303,7 +303,7 @@ namespace Agora.View
             plan.style.display = DisplayStyle.None; fightBar.style.display = DisplayStyle.Flex; hud.AddToClassList("fighting"); var opp = f.Opponent is int o ? M.Players[o] : null;
             versus.text = opp != null ? $"{opp.Name} <color=#93a7ba>{opp.Title}</color>" : "Wild creatures"; if (opp?.Keeper != null) { if (opp.Keeper.Lines.TryGetValue("greeting", out var l)) Toast($"<b>{opp.Name}</b>  “{Kit.Pick(l)}”"); } Lobby(); SpeedLabel();
         }
-        void HideFight() { plan.style.display = DisplayStyle.Flex; fightBar.style.display = DisplayStyle.None; hud.RemoveFromClassList("fighting"); }
+        void HideFight() { Unwatch(); plan.style.display = DisplayStyle.Flex; fightBar.style.display = DisplayStyle.None; hud.RemoveFromClassList("fighting"); }
         void CycleSpeed() { FightSpeed = FightSpeed >= 3 ? 1 : FightSpeed + 1; Board.Speed = FightSpeed; SpeedLabel(); }
         void SpeedLabel() => ((Btn)fightBar[1]).Text = "Speed ×" + FightSpeed;
 

@@ -41,6 +41,20 @@ The roster is data. Nothing in the game's code names a shop creature.
 
 A region sells only its own creatures once it has 15 rigged ones covering every cost. Until then visitors fill its shop.
 
+**A model for each star.** `Resources/AgoraLooks.json` lists them, with their titles and paintings. `Tools/export-ranks.sh <web clone>` in the
+project's home writes it from the web game's code; it copies no files. Put the models in `Models/Ranks` as `<id>-<star>.glb` and the
+paintings in `Resources/AgoraArt/ranks` as `<id>-<star>.jpg`, then run **Agora > Build view assets**.
+
+## Builds
+
+**Agora > Build for Mac** and **Agora > Build the iPhone project** write to `Builds/`. A Mac build can play and check itself:
+
+```sh
+open -n Builds/Mac/Agora.app --args -agoraCheck <folder> -rounds 7 -NSAppSleepDisabled YES   # add -sundering for the other court
+```
+
+It saves pictures and a `report.txt` with frame rates and any errors, then quits. The last option stops macOS slowing a hidden window.
+
 ## Keep the data in step with the web game
 
 From the repository root:

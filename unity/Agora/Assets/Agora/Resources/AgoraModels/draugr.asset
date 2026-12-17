@@ -16,5 +16,7 @@ MonoBehaviour:
   Model: {fileID: -8098169881513260187, guid: 0dba5a783b61444c1bda678a86bf7da3, type: 3}
   Clips: []
   Scale: 0.6045291
-  Offset: {x: -0.0015870333, y: 0.951288, z: 0.004204005}
+  Offset: {x: -0.04140401, y: 0.951288, z: 0.0051698983}
+  HeadTurn: -0
+  Yaw: 20
   Height: 1.15

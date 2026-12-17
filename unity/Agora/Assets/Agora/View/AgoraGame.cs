@@ -36,7 +36,7 @@ namespace Agora.View
 
         void Update()
         {
-            Reflow(false); if (S != null) { TickBars(); TickNumbers(); Keys(); }
+            Reflow(false); if (S != null) { TickBars(); TickNumbers(); TickWatch(); Keys(); }
             for (int i = later.Count - 1; i >= 0; i--) if (Time.unscaledTime >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
         }
         readonly List<(float at, Action act)> later = new List<(float, Action)>();
@@ -72,9 +72,12 @@ namespace Agora.View
         void OnApplicationPause(bool paused) { if (paused && S != null && !Fighting) S.Save(); }
         void OnApplicationQuit() { if (S != null && !Fighting) S.Save(); }
 
+        /// <summary>For the self-check: redraw, or start the fight.</summary>
+        public void Check(bool fight) { if (fight) Fight(); else { CloseModal(); Refresh(); } }
+        public bool Busy => Fighting || court.Cinema;
         void Fight()
         {
-            if (Fighting || S == null || M.Pending.Count > 0 || M.Over != null) return;
+            if (Fighting || S == null || court.Cinema || M.Pending.Count > 0 || M.Over != null) return;
             var f = S.StartFight();
             if (f == null) { NextRound(); return; } // the carousel round
             Select(null); Board.Sync(M.You); Board.Begin(f.B); Board.Speed = FightSpeed; Sound.Play("horn", .6f); ShowFight(f); Frame();
@@ -112,7 +115,7 @@ namespace Agora.View
                 switch (e.T)
                 {
                     case "log": log.Add(e.Text); if (log.Count > 60) log.RemoveAt(0); break;
-                    case "merge": if (you) { Sound.Play("combine", .8f); Toast($"{G[e.Cid].Name} rose to {e.N} stars"); } break;
+                    case "merge": if (you) { Sound.Play("combine", .8f); Toast(CreatureLooks.Title(e.Cid, e.N) is string t ? $"{G[e.Cid].Name} rises to {e.N} stars: <b>{t}</b>" : $"{G[e.Cid].Name} rose to {e.N} stars"); } break;
                     case "level": if (you) { Sound.Play("levelup", .6f); Toast($"Level {e.N}. One more place on the floor"); } break;
                     case "hatch": Sound.Cue("dragon-quest", true); Toast($"{G[e.Cid].Name}’s egg hatches. {G[e.Cid].Quest?.Unlock}"); break;
                     case "out": if (!you) { Toast($"{M.Players[e.P].Name} is out"); Speak(M.Players[e.P], "out"); } break;
@@ -137,7 +140,7 @@ namespace Agora.View
 
         void Keys()
         {
-            var k = UnityEngine.InputSystem.Keyboard.current; if (k == null || modal != null) return;
+            var k = UnityEngine.InputSystem.Keyboard.current; if (k == null || modal != null || court.Cinema) return;
             if (k.escapeKey.wasPressedThisFrame) { if (selected != null || pickedItem != null) { Select(null); } else ShowSettings(); }
             if (Fighting) { if (k.spaceKey.wasPressedThisFrame) CycleSpeed(); return; }
             if (k.dKey.wasPressedThisFrame) Roll(); if (k.fKey.wasPressedThisFrame) Xp(); if (k.spaceKey.wasPressedThisFrame) Fight();

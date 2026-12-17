@@ -177,13 +177,24 @@ Label { white-space: normal; margin: 0; padding: 0; }
 .title-scroll { flex-grow: 1; }
 .setup { align-self: center; width: 900px; margin: 24px 0; padding: 22px 34px; }
 .game-name { font-size: 54px; letter-spacing: 16px; -unity-text-align: middle-center; color: #f5ecd2; }
-.region { width: 196px; min-height: 78px; padding: 10px 13px; margin: 4px; transition-duration: 0.12s; }
+.region { align-self: stretch; width: 196px; min-height: 78px; padding: 10px 13px; margin: 4px; transition-duration: 0.12s; }
 .region:hover { translate: 0 -3px; }
 .region-name { font-size: 15px; color: #f5ecd2; }
 .region-sub { font-size: 12px; color: #b8c8d9; }
 .toggle { min-height: 36px; }
 
 /* upright phones */
+.codex { width: 900px; }
+.codex-text { font-size: 14px; color: #dfe9f2; white-space: normal; margin: 5px 4px; flex-shrink: 1; }
+.myth { color: #b8c8d9; }
+.bond { flex-direction: row; align-items: center; margin: 3px 4px; }
+.form-pick { width: 200px; padding: 8px; } .form-pick .pick-name { font-size: 15px; -unity-text-align: middle-center; } .form-pick .stars { align-self: center; margin-top: 4px; }
+.form-art { height: 180px; border-radius: 3px; }
+.pair-btns > .wide-btn { flex-grow: 1; flex-basis: 0; margin-left: 4px; margin-right: 4px; }
+.watch { position: absolute; left: 230px; bottom: 70px; width: 290px; }
+.watch .info-art { height: 92px; }
+.tall .codex { width: 464px; } .tall .form-pick { width: 31%; margin: 3px; padding: 5px; } .tall .form-art { height: 110px; } .tall .form-pick .pick-name { font-size: 12px; white-space: normal; }
+.tall .watch { left: 4px; right: 4px; width: auto; bottom: 74px; }
 .tall .top { height: 48px; padding: 0 6px; }
 .tall .brand { display: none; }
 .tall .round { font-size: 13px; margin-right: 6px; }
@@ -213,3 +224,16 @@ Label { white-space: normal; margin: 0; padding: 0; }
 .tall .choice { min-width: 0; width: 440px; } .tall .menu { width: 420px; } .tall .box { padding: 12px; }
 .tall .pick { width: 98%; margin: 4px 0; padding: 12px; } .tall .ring-pick { width: 31%; margin: 3px; padding: 5px; } .tall .small-pick { width: 94px; margin: 3px; } .tall .ring-art { height: 70px; } .tall .ring-pick .pick-name { font-size: 13px; }
 .tall .setup { width: 460px; padding: 16px 12px; margin: 6px 0; } .tall .game-name { font-size: 42px; } .tall .region { width: 47%; margin: 3px 1%; padding: 8px; }
+
+.unity-scroller--vertical { width: 10px; background-color: rgba(0,0,0,0); border-width: 0; }
+.unity-scroller--vertical > .unity-scroller__low-button, .unity-scroller--vertical > .unity-scroller__high-button { display: none; }
+.unity-scroller--vertical > .unity-scroller__slider { margin: 0; width: 10px; min-width: 10px; }
+.unity-scroller--vertical .unity-base-slider__tracker { background-color: rgba(120,150,180,0.12); border-width: 0; border-radius: 4px; }
+.unity-scroller--vertical .unity-base-slider__dragger { background-color: rgba(150,180,210,0.55); border-width: 0; border-radius: 4px; width: 8px; left: 1px; }
+.tall .codex .cards { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; height: auto; }
+.tall .codex .form-pick { width: 31%; max-width: 31%; min-height: 0; margin: 1%; padding: 4px; flex-grow: 0; flex-shrink: 0; flex-direction: column; }
+.tall .codex .form-pick .form-art { width: 100%; height: 120px; }
+.tall .codex .form-pick .pick-name { font-size: 12px; white-space: normal; }
+.tall .codex .small-pick .pick-name { font-size: 11px; white-space: nowrap; }
+.codex-text, .bond { flex-shrink: 0; }
+.bond > .codex-text { flex-shrink: 1; }

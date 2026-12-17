@@ -1,0 +1,899 @@
+{
+ "creatures": [
+  {
+   "id": "anzu",
+   "yaw": 0,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "apep",
+   "yaw": 15,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "bahamut",
+   "yaw": 2,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Lantern Below",
+     "model": "bahamut",
+     "scale": 0.49,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ff3946",
+     "at": [
+      0,
+      1.21,
+      0
+     ]
+    },
+    {
+     "title": "The Silver Tide",
+     "model": "ranks/bahamut-2",
+     "scale": 0.54,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ff3946",
+     "at": [
+      0,
+      1.43,
+      0
+     ]
+    },
+    {
+     "title": "The Eclipse",
+     "model": "ranks/bahamut-3",
+     "scale": 0.6,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ff3946",
+     "at": [
+      0,
+      1.34,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "banshee",
+   "yaw": -23,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "djinn",
+   "yaw": 16,
+   "head": 9,
+   "ranks": [
+    {
+     "title": "The Whisper",
+     "model": "ranks/djinn-1",
+     "scale": 0.5129257283545343,
+     "fit": "height",
+     "turn": false,
+     "colour": "#adc4ff",
+     "at": [
+      -0.05233,
+      1.26383916,
+      -0.02674
+     ]
+    },
+    {
+     "title": "The Tempest",
+     "model": "ranks/djinn-2",
+     "scale": 0.5022557835845339,
+     "fit": "height",
+     "turn": false,
+     "colour": "#adc4ff",
+     "at": [
+      -0.00348,
+      1.26824043,
+      -0.00804
+     ]
+    },
+    {
+     "title": "Eye of the Hurricane",
+     "model": "ranks/djinn-3",
+     "scale": 0.44570188357491664,
+     "fit": "height",
+     "turn": false,
+     "colour": "#adc4ff",
+     "at": [
+      0.03899,
+      1.2810458,
+      0.11665
+     ]
+    }
+   ]
+  },
+  {
+   "id": "draugr",
+   "yaw": -20,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "fafnir",
+   "yaw": 17,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Barrow Wyrm",
+     "model": "ranks/fafnir-1",
+     "scale": 0.724,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ff912e",
+     "at": [
+      0,
+      0.955,
+      0
+     ]
+    },
+    {
+     "title": "The Red Thane",
+     "model": "ranks/fafnir-2",
+     "scale": 0.81,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ff912e",
+     "at": [
+      0,
+      0.955,
+      0
+     ]
+    },
+    {
+     "title": "The Hollow King",
+     "model": "ranks/fafnir-3",
+     "scale": 0.908,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ff912e",
+     "at": [
+      0,
+      0.955,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "falak",
+   "yaw": 16,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "fenrir",
+   "yaw": 0,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "garuda",
+   "yaw": -29,
+   "head": -17,
+   "ranks": [
+    {
+     "title": "The Serpent Hunter",
+     "model": "garuda",
+     "scale": 0.66,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ffa13b",
+     "at": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "title": "The Golden Vanguard",
+     "model": "ranks/garuda-2",
+     "scale": 0.67,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ffa13b",
+     "at": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "title": "The Immortal King of Birds",
+     "model": "ranks/garuda-3",
+     "scale": 0.645,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ffa13b",
+     "at": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ghoul",
+   "yaw": 20,
+   "head": -6,
+   "ranks": [
+    {
+     "title": "The Lost Guide",
+     "model": "ranks/ghoul-1",
+     "scale": 0.49,
+     "fit": "feet",
+     "turn": false,
+     "colour": "#ffbd66"
+    },
+    {
+     "title": "The Borrowed Face",
+     "model": "ranks/ghoul-2",
+     "scale": 0.55,
+     "fit": "feet",
+     "turn": false,
+     "colour": "#ffbd66"
+    },
+    {
+     "title": "The Demon Star",
+     "model": "ranks/ghoul-3",
+     "scale": 0.61,
+     "fit": "feet",
+     "turn": false,
+     "colour": "#ffbd66"
+    }
+   ]
+  },
+  {
+   "id": "girtablilu",
+   "yaw": -35,
+   "head": 42,
+   "ranks": [
+    {
+     "title": "First Watch",
+     "model": "girtablilu",
+     "scale": 1,
+     "fit": "box",
+     "turn": true,
+     "colour": "#ffb45a"
+    },
+    {
+     "title": "The Broken Gate",
+     "model": "ranks/girtablilu-2",
+     "scale": 1,
+     "fit": "box",
+     "turn": true,
+     "colour": "#ffb45a"
+    },
+    {
+     "title": "Eater of the Sun",
+     "model": "ranks/girtablilu-3",
+     "scale": 1,
+     "fit": "box",
+     "turn": true,
+     "colour": "#ffb45a"
+    }
+   ]
+  },
+  {
+   "id": "humbaba",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "Outer Grove",
+     "model": "ranks/humbaba-1",
+     "scale": 0.99,
+     "fit": "box",
+     "turn": true,
+     "colour": "#68ffae"
+    },
+    {
+     "title": "The Forest Wakes",
+     "model": "ranks/humbaba-2",
+     "scale": 1.115,
+     "fit": "box",
+     "turn": true,
+     "colour": "#68ffae"
+    },
+    {
+     "title": "The Cedar God",
+     "model": "ranks/humbaba-3",
+     "scale": 1.26,
+     "fit": "box",
+     "turn": true,
+     "colour": "#68ffae"
+    }
+   ]
+  },
+  {
+   "id": "ifrit",
+   "yaw": -25,
+   "head": 8,
+   "ranks": [
+    {
+     "title": "The Bound",
+     "model": "ranks/ifrit-1",
+     "scale": 0.5095665582545351,
+     "fit": "height",
+     "turn": false,
+     "colour": "#ff975a",
+     "at": [
+      0.03131,
+      -0.0005336320000000009,
+      -0.12142
+     ]
+    },
+    {
+     "title": "The Chainbreaker",
+     "model": "ranks/ifrit-2",
+     "scale": 0.47769179325499184,
+     "fit": "height",
+     "turn": false,
+     "colour": "#ff975a",
+     "at": [
+      -0.01968,
+      -0.00017221600000000108,
+      -0.12407
+     ]
+    },
+    {
+     "title": "The Sun Devourer",
+     "model": "ranks/ifrit-3",
+     "scale": 0.454023238093734,
+     "fit": "height",
+     "turn": false,
+     "colour": "#ff975a",
+     "at": [
+      -0.01459,
+      0.00012898399999999952,
+      0.10501
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jormungandr",
+   "yaw": -12,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "karkadann",
+   "yaw": -6,
+   "head": -10,
+   "ranks": [
+    {
+     "title": "The Chainbreaker",
+     "model": "karkadann",
+     "scale": 0.435,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ffac48",
+     "at": [
+      0.19,
+      0.694,
+      -0.115
+     ]
+    },
+    {
+     "title": "The Iron Steppe",
+     "model": "ranks/karkadann-2",
+     "scale": 0.47,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ffac48",
+     "at": [
+      0.19,
+      0.694,
+      -0.115
+     ]
+    },
+    {
+     "title": "The Mountain Breaker",
+     "model": "ranks/karkadann-3",
+     "scale": 0.49,
+     "fit": "true",
+     "turn": false,
+     "colour": "#ffac48",
+     "at": [
+      0.19,
+      0.694,
+      -0.115
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kraken",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Deep",
+     "model": "ranks/kraken-1",
+     "scale": 0.87,
+     "fit": "box",
+     "turn": true,
+     "colour": "#4ae8ff"
+    },
+    {
+     "title": "The Sunken Fleet",
+     "model": "ranks/kraken-2",
+     "scale": 1.055,
+     "fit": "box",
+     "turn": true,
+     "colour": "#4ae8ff"
+    },
+    {
+     "title": "The Abyssal King",
+     "model": "ranks/kraken-3",
+     "scale": 1.21,
+     "fit": "box",
+     "turn": true,
+     "colour": "#4ae8ff"
+    }
+   ]
+  },
+  {
+   "id": "kusarikku",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Last Sentry",
+     "model": "ranks/kusarikku-1",
+     "scale": 0.86,
+     "fit": "boxz",
+     "turn": true,
+     "colour": "#ffbf4e"
+    },
+    {
+     "title": "The Brazen Yoke",
+     "model": "ranks/kusarikku-2",
+     "scale": 1,
+     "fit": "boxz",
+     "turn": true,
+     "colour": "#ffbf4e"
+    },
+    {
+     "title": "Bull of Shamash",
+     "model": "ranks/kusarikku-3",
+     "scale": 1.144,
+     "fit": "boxz",
+     "turn": true,
+     "colour": "#ffbf4e"
+    }
+   ]
+  },
+  {
+   "id": "lamassu",
+   "yaw": -37,
+   "head": 73,
+   "ranks": [
+    {
+     "title": "The Lapis Gate",
+     "model": "ranks/lamassu-1",
+     "scale": 0.755,
+     "fit": "boxz",
+     "turn": false,
+     "colour": "#ffd17b"
+    },
+    {
+     "title": "The Alabaster Sepulchre",
+     "model": "ranks/lamassu-2",
+     "scale": 0.767,
+     "fit": "boxz",
+     "turn": false,
+     "colour": "#ffd17b"
+    },
+    {
+     "title": "The Black Gate",
+     "model": "ranks/lamassu-3",
+     "scale": 0.79,
+     "fit": "boxz",
+     "turn": false,
+     "colour": "#ffd17b"
+    }
+   ]
+  },
+  {
+   "id": "manticore",
+   "yaw": -21,
+   "head": -41,
+   "ranks": [
+    {
+     "title": "The Red Vigil",
+     "model": "ranks/manticore-1",
+     "scale": 0.87,
+     "fit": "boxz",
+     "turn": false,
+     "colour": "#c4edff"
+    },
+    {
+     "title": "The First Vault",
+     "model": "ranks/manticore-2",
+     "scale": 1,
+     "fit": "boxz",
+     "turn": false,
+     "colour": "#c4edff"
+    },
+    {
+     "title": "The Ossuary",
+     "model": "ranks/manticore-3",
+     "scale": 1.14,
+     "fit": "boxz",
+     "turn": false,
+     "colour": "#c4edff"
+    }
+   ]
+  },
+  {
+   "id": "marid",
+   "yaw": -17,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Pearl Diver",
+     "model": "ranks/marid-1",
+     "scale": 0.4782162119454251,
+     "fit": "height",
+     "turn": false,
+     "colour": "#91ded6",
+     "at": [
+      -0.01677,
+      1.328141448,
+      -0.01602
+     ]
+    },
+    {
+     "title": "The Drowned Sultan",
+     "model": "ranks/marid-2",
+     "scale": 0.4616378912381128,
+     "fit": "height",
+     "turn": false,
+     "colour": "#91ded6",
+     "at": [
+      -0.00272,
+      1.3399087120000002,
+      0.00425
+     ]
+    },
+    {
+     "title": "Sovereign of the Abyss",
+     "model": "ranks/marid-3",
+     "scale": 0.41905192235514466,
+     "fit": "height",
+     "turn": false,
+     "colour": "#91ded6",
+     "at": [
+      0.03268,
+      1.346426296,
+      -0.01067
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mushussu",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "Kilnscale",
+     "model": "mushussu",
+     "scale": 0.49,
+     "fit": "true",
+     "turn": false,
+     "colour": "#66bfff",
+     "at": [
+      0,
+      0.563,
+      -0.387
+     ]
+    },
+    {
+     "title": "The Glazed Guard",
+     "model": "ranks/mushussu-2",
+     "scale": 0.655,
+     "fit": "true",
+     "turn": false,
+     "colour": "#66bfff",
+     "at": [
+      0,
+      0.563,
+      -0.086
+     ]
+    },
+    {
+     "title": "Warden of Ishtar",
+     "model": "ranks/mushussu-3",
+     "scale": 0.735,
+     "fit": "true",
+     "turn": false,
+     "colour": "#66bfff",
+     "at": [
+      0,
+      0.563,
+      -0.095
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nasnas",
+   "yaw": -10,
+   "head": 5,
+   "ranks": [
+    {
+     "title": "The Wanderer",
+     "model": "ranks/nasnas-1",
+     "scale": 0.47,
+     "fit": "true",
+     "turn": false,
+     "colour": "#bb82ff",
+     "echo": "ranks/nasnas-1-echo",
+     "at": [
+      0,
+      0.95175,
+      0
+     ]
+    },
+    {
+     "title": "The Veil Thief",
+     "model": "ranks/nasnas-2",
+     "scale": 0.51,
+     "fit": "true",
+     "turn": false,
+     "colour": "#bb82ff",
+     "echo": "ranks/nasnas-2-echo",
+     "at": [
+      0,
+      0.95175,
+      0
+     ]
+    },
+    {
+     "title": "Prince of Absence",
+     "model": "ranks/nasnas-3",
+     "scale": 0.555,
+     "fit": "true",
+     "turn": false,
+     "colour": "#bb82ff",
+     "echo": "ranks/nasnas-3-echo",
+     "at": [
+      0,
+      0.95175,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pazuzu",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Starved",
+     "model": "ranks/pazuzu-1",
+     "scale": 0.72,
+     "fit": "box",
+     "turn": true,
+     "colour": "#cc7dff"
+    },
+    {
+     "title": "The Defiler",
+     "model": "ranks/pazuzu-2",
+     "scale": 1.01,
+     "fit": "box",
+     "turn": true,
+     "colour": "#cc7dff"
+    },
+    {
+     "title": "King of the Western Wind",
+     "model": "ranks/pazuzu-3",
+     "scale": 1.28,
+     "fit": "box",
+     "turn": true,
+     "colour": "#cc7dff"
+    }
+   ]
+  },
+  {
+   "id": "peri",
+   "yaw": -5,
+   "head": -25,
+   "ranks": [
+    {
+     "title": "Morning Dew",
+     "model": "ranks/peri-1",
+     "scale": 0.85,
+     "fit": "box",
+     "turn": true,
+     "colour": "#bac9df"
+    },
+    {
+     "title": "The Perfumed Garden",
+     "model": "ranks/peri-2",
+     "scale": 1.065,
+     "fit": "box",
+     "turn": true,
+     "colour": "#bac9df"
+    },
+    {
+     "title": "The Last Spring",
+     "model": "ranks/peri-3",
+     "scale": 1.258,
+     "fit": "box",
+     "turn": true,
+     "colour": "#bac9df"
+    }
+   ]
+  },
+  {
+   "id": "shahmaran",
+   "yaw": -12,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "sleipnir",
+   "yaw": -57,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "sphinx",
+   "yaw": 0,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "tiamat",
+   "yaw": 34,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "whitediv",
+   "yaw": -12,
+   "head": 0,
+   "ranks": []
+  },
+  {
+   "id": "zahhak",
+   "yaw": -12,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "The Usurper",
+     "model": "ranks/zahhak-1",
+     "scale": 0.8,
+     "fit": "box",
+     "turn": true,
+     "colour": "#db5132"
+    },
+    {
+     "title": "The Serpent King",
+     "model": "ranks/zahhak-2",
+     "scale": 0.865,
+     "fit": "box",
+     "turn": true,
+     "colour": "#db5132"
+    },
+    {
+     "title": "The Prisoner of Damavand",
+     "model": "ranks/zahhak-3",
+     "scale": 0.91,
+     "fit": "box",
+     "turn": true,
+     "colour": "#db5132"
+    }
+   ]
+  },
+  {
+   "id": "roc",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "Roc",
+     "model": "roc",
+     "scale": 0.685,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#ff8d2c"
+    },
+    {
+     "title": "The Elephant Hunter",
+     "model": "ranks/roc-2",
+     "scale": 0.75,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#ff8d2c"
+    },
+    {
+     "title": "The Sun Eater",
+     "model": "ranks/roc-3",
+     "scale": 0.955,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#ff8d2c"
+    }
+   ]
+  },
+  {
+   "id": "huma",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "Huma",
+     "model": "huma",
+     "scale": 0.755,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#c46eff",
+     "lift": 0.105
+    },
+    {
+     "title": "Shadow of Kings",
+     "model": "ranks/huma-2",
+     "scale": 0.845,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#c46eff",
+     "lift": 0.105
+    },
+    {
+     "title": "The Unlanded Queen",
+     "model": "ranks/huma-3",
+     "scale": 0.925,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#c46eff",
+     "lift": 0.105
+    }
+   ]
+  },
+  {
+   "id": "simurgh",
+   "yaw": 0,
+   "head": 0,
+   "ranks": [
+    {
+     "title": "Simurgh",
+     "model": "simurgh",
+     "scale": 0.7,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#48ffe2"
+    },
+    {
+     "title": "The Healing Feather",
+     "model": "ranks/simurgh-2",
+     "scale": 0.71,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#48ffe2"
+    },
+    {
+     "title": "Mother of the Mountain",
+     "model": "ranks/simurgh-3",
+     "scale": 0.856,
+     "fit": "boxfeet",
+     "turn": true,
+     "colour": "#48ffe2"
+    }
+   ]
+  }
+ ]
+}

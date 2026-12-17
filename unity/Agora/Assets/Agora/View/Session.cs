@@ -35,14 +35,17 @@ namespace Agora.View
 
         // ------------------------------------------------------------ saving
         static string FilePath => Path.Combine(Application.persistentDataPath, "match.json");
+        /// <summary>Off while the self-check plays, so it leaves your own match alone.</summary>
+        public static bool Keep = true;
         public void Save()
         {
+            if (!Keep) return;
             if (M.Over != null) { Forget(); return; }
             var text = M.Save(); if (text == null) return;
             try { File.WriteAllText(FilePath + ".new", text); if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(FilePath + ".new", FilePath); }
             catch (IOException e) { Debug.LogWarning("Could not save the match: " + e.Message); }
         }
-        public static void Forget() { if (File.Exists(FilePath)) File.Delete(FilePath); }
+        public static void Forget() { if (Keep && File.Exists(FilePath)) File.Delete(FilePath); }
         public static bool HasSave => File.Exists(FilePath);
         /// <summary>The saved match, or null if there is none or it can't be read.</summary>
         public static Session Load()

@@ -17,4 +17,6 @@ MonoBehaviour:
   Clips: []
   Scale: 0.74340117
   Offset: {x: -0.0061320066, y: 0.773988, z: 0.00031501055}
+  HeadTurn: -0
+  Yaw: -0
   Height: 1.15

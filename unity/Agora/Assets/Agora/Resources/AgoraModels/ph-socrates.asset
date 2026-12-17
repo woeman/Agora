@@ -23,4 +23,6 @@ MonoBehaviour:
   - {fileID: -7633015044865952520, guid: 39a121b539a244c16961f4c62a49fcb6, type: 3}
   Scale: 0.5547012
   Offset: {x: -0.00000011920929, y: 0.0000074505806, z: -0.000000029802322}
-  Height: 0.943
+  HeadTurn: 0
+  Yaw: 0
+  Height: 0.9430001

@@ -15,12 +15,14 @@ MonoBehaviour:
   Id: ph-diogenes
   Model: {fileID: 2107409826236812522, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
   Clips:
-  - {fileID: -7634493501170814863, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
-  - {fileID: -2474113961476506421, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
-  - {fileID: 3723007598225210139, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
   - {fileID: 7718827398164767274, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
-  - {fileID: -8851834377406193213, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
+  - {fileID: 3723007598225210139, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
   - {fileID: -7633015044865952520, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
+  - {fileID: -2474113961476506421, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
+  - {fileID: -8851834377406193213, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
+  - {fileID: -7634493501170814863, guid: de4b12caa61a74a04abacb47692a3664, type: 3}
   Scale: 0.5547012
   Offset: {x: 0.000000059604645, y: 0.0000074505806, z: 0.000000029802322}
-  Height: 0.943
+  HeadTurn: 0
+  Yaw: 0
+  Height: 0.9430001
