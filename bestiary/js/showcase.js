@@ -69,7 +69,7 @@ export function showcase(cv,progress) {
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){
     if(profile?.finish.firstBlood){
-      yaw=profile.id==='garuda'?-.34:profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
+      yaw=profile.id==='whitediv'?.13:profile.id==='garuda'?-.34:profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
       tilt=.145;zoom=1;dirty=true;return;
     }
     if(profile?.finish.jinn){yaw=.08;tilt=.13;zoom=1;dirty=true;return}
@@ -177,7 +177,12 @@ export function showcase(cv,progress) {
       // Fixed camera centres keep the moving extremities in frame without
       // following the tail or bobbing with individual footsteps.
       const i=profile.star-1;
-      if(profile.id==='garuda'){
+      if(profile.id==='whitediv'){
+        const k=profile.finish.galleryScale[i];
+        const wide=attack || cast || ['judgment','walk','taunt','death'].includes(clip.name);
+        y=[.975,1.08,1.32][i]*k;
+        range=(wide ? [6.5,6.4,6.8] : [4.7,5.55,6.1])[i]*k;
+      }else if(profile.id==='garuda'){
         // Leave space for the crown and extended primaries during the lunge.
         const lift=cast || clip.name==='catch' || clip.name==='miss';
         const spread=lift || attack || clip.name.startsWith('hit') || clip.name==='display' || clip.name==='taunt';

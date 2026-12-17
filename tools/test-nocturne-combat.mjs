@@ -119,8 +119,9 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,22);
+assert.equal(variants.length,23);
 assert(variants.includes('garuda'));
+assert(variants.includes('whitediv'));
 const jinn=['marid','djinn','ifrit'];
 for(const cid of jinn)assert(variants.includes(cid));
 const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
@@ -159,6 +160,23 @@ for(const cid of ids){
     assert.equal(f.modelKey,form?.key||cid);
     assert(f.acts?.idle,cid+' '+f.star);
     if(plumage[cid])checkBird(f);
+    if(cid==='whitediv'){
+      const light=f.body.getObjectByName('Violet Dominion');
+      assert(light?.parent?.isBone && light.parent.name==='root');
+      const geo=light.geometry, rest=geo.drawRange.count;
+      assert(rest>0 && !shared.has(geo));
+      shared.add(geo);
+      assert.equal(!!f.acts.cast,f.star>1);
+      if(f.star>1){
+        f.performance.update(f.acts.cast.getClip().name,.41);
+        assert(geo.drawRange.count>rest,'no charge at rank '+f.star);
+        f.performance.update(f.acts.cast.getClip().name,.68);
+        assert(geo.drawRange.count>rest,'no impact at rank '+f.star);
+      }
+      for(const a of Object.values(geo.attributes))assert(a.array.every(Number.isFinite));
+      f.performance.update('death',1);
+      assert.equal(geo.drawRange.count,0);
+    }
     if(cid==='garuda'){
       const fire=f.body.getObjectByName('Fire on the primaries');
       assert.equal(fire?.geometry.attributes.position.count ?? 0,[0,24,136][f.star-1]);
@@ -203,7 +221,7 @@ for(const cid of ids){
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
 // The updated champions share their ranks with Classic and the Gallery.
-for(const cid of ['mushussu','karkadann','bahamut','garuda','humbaba']){
+for(const cid of ['mushussu','karkadann','bahamut','garuda','whitediv','humbaba']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){
@@ -214,7 +232,8 @@ for(const cid of ['mushussu','karkadann','bahamut','garuda','humbaba']){
       assert.equal(rankForm(cid,f.star),form);
       if(cid!=='humbaba'){
         assert.equal(f.acts.idle.getClip().name,'idle');
-        assert(f.acts.attack && f.acts.cast);
+        assert(f.acts.attack);
+        assert.equal(!!f.acts.cast,cid!=='whitediv'||f.star>1);
         continue;
       }
       f.performance.update('taunt',.46);

@@ -168,6 +168,12 @@ export function placeFirstBlood(root,form,k) {
   const i=form.star-1;
   // Garuda's root is at the soles, independent of the wings and crown.
   if(form.id==='garuda')root.position.set(0,0,0);
+  else if(form.id==='whitediv'){
+    // Centre the stance of all three ranks. Neither the mace nor the orrery
+    // contributes to this pivot, and the stationary root bone stays intact.
+    root.rotation.y=-.265;
+    root.position.set(-.1056,.9502,.0263);
+  }
   else if(form.id==='karkadann')root.position.set(.19,.694,-.115);
   else if(form.id==='mushussu')root.position.set(0,.563,-[.387,.086,.095][i]);
   else root.position.set(0,[1.21,1.43,1.34][i],0); // fin clearance through the dive

@@ -53,7 +53,7 @@ export function genericCast(B, f, col, tg) {
 // then sink back. Returns how long until the spikes reach the foes, so the board can hold the hit flashes till then.
 export function rockCast(B, f, tg) {
   const lines = tg.filter(Boolean).sort((a, b) => a.g.position.distanceTo(f.g.position) - b.g.position.distanceTo(f.g.position)).slice(0, 5);
-  const o = f.g.position.clone().setY(0), stoneCol = [0x6b6258, 0x5a5149, 0x7a6e62];
+  const o = f.g.position.clone().setY(0), stoneCol = [0x392943, 0x281e38, 0x59466d];
   let reach = .35;
   lines.forEach((v, li) => {
     const d = v.g.position.clone().setY(0).sub(o), L = d.length(); if (L < .1) return; d.normalize();
@@ -62,22 +62,23 @@ export function rockCast(B, f, tg) {
       const s = (i + 1) / n, delay = .3 + i * .055 + li * .02, h = .35 + .45 * s + Math.random() * .2, r = .11 + .07 * s;
       const p = o.clone().addScaledVector(d, .35 + (L - .35) * s).addScaledVector(side, (Math.random() - .5) * .22 + (i % 2 ? .1 : -.1));
       const g = new THREE.Group(); g.position.copy(p);
-      const rock = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), new THREE.MeshStandardMaterial({color: stoneCol[i % 3], roughness: .95, flatShading: true}));
+      const rock = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), new THREE.MeshStandardMaterial({color: stoneCol[i % 3], emissive: 0x7013cd, roughness: .68, flatShading: true}));
       rock.castShadow = !B.still; rock.rotation.set((Math.random() - .5) * .35 + d.z * .25, Math.random() * Math.PI, (Math.random() - .5) * .35 - d.x * .25);
       const shard = new THREE.Mesh(new THREE.ConeGeometry(r * .55, h * .6, 4), rock.material.clone()); shard.position.set(r * .9, -h * .2, 0); shard.rotation.z = -.5; rock.add(shard);
       g.add(rock);
       const life = 1.25 - i * .05;
       put(B, g, life, (x, k) => { g.visible = k > 0; if (k <= 0) return; const tm = k * life;
         const up = tm < .12 ? sm(tm / .12) * 1.12 : tm < .2 ? 1.12 - .12 * sm((tm - .12) / .08) : 1, down = sm((k - .72) / .28); // shoots up past its height, settles, later sinks
+        rock.material.emissiveIntensity = shard.material.emissiveIntensity = .14 + (1 - k) ** 3 * (.72 + .32 * f.star);
         rock.position.y = h * (up - .5) - h * 1.05 * down; }, delay);
       if (i % 2 === 0 || i === n - 1) { // dust kicked up round the rocks
-        const dust = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({color: 0x9a8b78, transparent: true, opacity: .45, depthWrite: false})); dust.position.copy(p).setY(.12);
+        const dust = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({color: 0x8e53cc, transparent: true, opacity: .45, depthWrite: false})); dust.position.copy(p).setY(.12);
         put(B, dust, .7, (x, k) => { dust.visible = k > 0; const q = Math.max(0, k); dust.scale.set(1 + 2.4 * q, .6 + 1.2 * q, 1 + 2.4 * q); dust.position.y = .12 + .25 * q; dust.material.opacity = .45 * (1 - q); }, delay);
       }
-      if (i === n - 1) { reach = Math.max(reach, delay + .1); later(B, delay + .08, () => { shake(B, .3); if (alive(B, v)) burst(B, at(v, .3), 0xc9b79a, .8); }); }
+      if (i === n - 1) { reach = Math.max(reach, delay + .1); later(B, delay + .08, () => { shake(B, .3); if (alive(B, v)) burst(B, at(v, .3), 0xe4baff, .8); }); }
     }
   });
-  if (!B.still) charge(B, f, new THREE.Color(0xd9c6a0), .3, .9, .22);
+  if (!B.still) charge(B, f, new THREE.Color(0xb456ff), .3, .9, .22);
   return reach;
 }
 
