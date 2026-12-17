@@ -1,0 +1,196 @@
+/* Processional Gate. Keep the water accessible through the empty parts of the menu. */
+body.procession {
+  --tarnish:linear-gradient(116deg,#55432c 2%,#bca06d 13%,#665738 16%,#968463 20%,#645434 28%,#443927 44%,#af8855 55%,#d2b981 62%,#80603a 68%,#4c4a36 79%,#bd9b67 92%,#54472f);
+  --basalt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='105'%3E%3Cfilter id='p' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .065' numOctaves='5' seed='19' stitchTiles='stitch' result='pore'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.73 .65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeComposite in2='pore' operator='arithmetic' k2='.62' k3='.8' k4='-.2'/%3E%3CfeColorMatrix type='saturate' values='.07'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.55' intercept='-.28'/%3E%3CfeFuncG type='linear' slope='1.55' intercept='-.28'/%3E%3CfeFuncB type='linear' slope='1.55' intercept='-.28'/%3E%3CfeFuncA type='linear' slope='0' intercept='.58'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --w:clamp(286px,27.6vw,468px);
+  min-height:100vh;min-height:100dvh;align-items:center;
+  background:#031014;
+}
+.procession .dusk{z-index:-4}
+.procession #embers{display:none}
+.procession #gateScene {
+  position:fixed;inset:0;z-index:-3;display:block;width:100%;height:100%;touch-action:none;
+}
+.procession #gateScene[hidden]{display:none}
+body.procession::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:linear-gradient(90deg,#01090d82,transparent 43%),
+    radial-gradient(ellipse 25% 51% at 17% 50%,#020b0ba6,transparent),
+    radial-gradient(ellipse 78% 70% at 59% 45%,transparent 62%,#000b106e);
+}
+.procession header,.procession main,body.procession::before{
+  transition:opacity .45s ease;
+}
+body.procession.diving::before,.procession.diving main,.procession.diving header,
+.procession.diving main a{opacity:0;pointer-events:none}
+.procession header{gap:8px;right:max(2vw,env(safe-area-inset-right),12px);top:max(2vh,env(safe-area-inset-top),12px)}
+.procession header .round{
+  --bronze:var(--tarnish);--shine:#99987982;--face:linear-gradient(155deg,#294141,#0c181a 70%);
+  --text:#d6c6a5;--edge:#6a6549a6;
+}
+.procession main{
+  width:var(--w);min-height:0;align-self:center;
+  padding:max(16px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom));
+  margin:0 0 0 max(2.25vw,env(safe-area-inset-left),12px);
+  display:block;pointer-events:none;text-shadow:0 2px 5px #000;
+}
+.procession .seal{width:57%;margin:0 auto;filter:drop-shadow(0 2px 2px #050706)}
+.procession h1{
+  font:500 calc(var(--w)*.218)/1.03 Cinzel,Georgia,serif;letter-spacing:.052em;
+  padding-left:.052em;text-shadow:none;margin:0;
+  background:var(--basalt) 0 8%,linear-gradient(#b2976a 6%,#f6e5c0 31%,#ecdbb9 44%,#bba17a 75%,#dac8a0);
+  background-blend-mode:soft-light;background-clip:text;-webkit-background-clip:text;
+  filter:drop-shadow(0 2px 0 #473319) drop-shadow(0 4px 12px #000);
+}
+.procession .subtitle{
+  width:84%;font:500 clamp(12px,calc(var(--w)*.038),17px)/1.3 Cinzel,Georgia,serif;
+  letter-spacing:.28em;color:#dac49e;white-space:nowrap;gap:9px;
+}
+.procession .subtitle::before,.procession .subtitle::after{opacity:.75}
+.procession nav {
+  width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(7px,1.36vh,16px) 0;
+  margin:clamp(18px,4.3vh,58px) auto 0;padding:0;filter:drop-shadow(0 4px 6px #0009);
+}
+.procession main a {
+  pointer-events:auto;touch-action:manipulation;text-decoration:none;
+  color:#e2d3af;min-height:44px;-webkit-tap-highlight-color:transparent;
+  transition:filter .18s ease, transform .14s ease;
+}
+.procession .tablet {
+  --rim:polygon(0 16px,6px 12px,12px 0,calc(100% - 12px) 0,calc(100% - 6px) 12px,100% 16px,100% calc(100% - 16px),calc(100% - 6px) calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,6px calc(100% - 12px),0 calc(100% - 16px));
+  --patina:#324d49;--reflex:#a1d3bd36;--deep:#0a1a1c;
+  --plate:clamp(65px,calc(var(--w)*.205),95px);
+  grid-column:1/-1;position:relative;isolation:isolate;display:flex;align-items:center;
+  flex-direction:column;justify-content:center;gap:3px;
+  padding:6px 6% 7px 18%;height:var(--plate);white-space:nowrap;
+  clip-path:var(--rim);background:var(--basalt),var(--tarnish);background-blend-mode:soft-light;
+  box-shadow:inset 0 1px #ffeecc66,inset 0 -2px #231b14;
+  text-shadow:0 -1px #000,0 1px #000,0 2px 6px #02070b;
+}
+.procession #play{
+  --patina:#314356;--deep:#0c151f;--reflex:#b3d6fd32;
+  --tarnish:linear-gradient(124deg,#403d31,#a59470 16%,#665743 21%,#46483f 43%,#ada179 58%,#665f50 79%,#9b8e6f);
+}
+.procession .tablet::before,.procession .tablet::after{
+  content:"";position:absolute;pointer-events:none;clip-path:inherit;z-index:-1;
+}
+.procession .tablet::before{
+  inset:2px 2px 3px;
+  background:var(--basalt) 52% 72% / 212px 84px,
+    radial-gradient(ellipse 28% 145% at 14% 5%,var(--reflex),transparent),
+    linear-gradient(153deg,transparent 13%,#442a1930 15%,transparent 16%,#0506075e 23%,transparent 35%,#05080921 67%,#6d855d24 84%,#1413116e),
+    linear-gradient(178deg,var(--patina),var(--deep) 72%,#03090d);
+  background-blend-mode:soft-light,normal,normal,normal;
+  box-shadow:inset 0 1px 2px #030709,inset 0 -2px 1px #090807,inset 0 3px #ebe4bc4f,inset 0 0 7px 2px #040606;
+}
+.procession .tablet::after{
+  inset:6px 7px 7px;
+  background:
+    linear-gradient(90deg,transparent,#d8bf8d91 12%,#d2ae7122 36%,#d2cb9950 73%,#c2ad7477 88%,transparent) 0 0/100% 1px,
+    linear-gradient(90deg,transparent,#b6ab7477 22%,#967c4d33 49%,#e1b35f88 80%,transparent) 0 100%/100% 1px,
+    linear-gradient(118deg,transparent 80%,#c2ad7461 81%,transparent 84%) left top/18px 50%,
+    linear-gradient(61deg,transparent 80%,#c2ad7461 81%,transparent 84%) left bottom/18px 50%;
+  background-repeat:no-repeat;
+}
+.procession .tablet .die {
+  position:absolute;height:74%;width:16%;left:6%;top:13%;overflow:visible;
+  filter:drop-shadow(0 -1px #010405) drop-shadow(0 1px 1px #050503);
+}
+.procession #play .die{filter:grayscale(.54) drop-shadow(0 1px 1px #020304)}
+.procession .tablet span{
+  font:600 clamp(18px,calc(var(--w)*.057),27px)/1.14 Cinzel,Georgia,serif;letter-spacing:.022em;
+  color:#f0dfbc;
+}
+.procession .tablet small{
+  font:normal clamp(12px,calc(var(--w)*.039),17px)/1.14 Georgia,serif;
+  letter-spacing:.016em;color:#c4c6b4;
+}
+.procession #play small{color:#b4c2cc}
+.procession .inscription,.procession .returning{
+  display:flex;align-items:center;justify-content:center;
+  font:600 clamp(13px,calc(var(--w)*.044),20px)/1.2 Cinzel,Georgia,serif;
+  letter-spacing:.032em;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#d0b98480,transparent) 0 0/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,#d0b98465,transparent) 0 100%/100% 1px no-repeat,
+    radial-gradient(ellipse at center,#040a0bbf,transparent 72%);
+}
+.procession .returning{grid-column:1/-1;gap:14px}
+.procession .returning small{font:italic 16px Georgia,serif}
+.procession .learn{
+  justify-self:center;grid-column:1/-1;
+  display:inline-flex;align-items:center;font:italic 600 clamp(17px,calc(var(--w)*.048),22px) 'Cormorant Garamond',Georgia,serif;
+  color:#c6bda4;
+}
+@media (hover:hover){
+  .procession main a:hover{filter:brightness(1.24);color:#fff2cd}
+  .procession .tablet:hover::before{background-position:52% 72%,32% 0,0 0,0 0}
+}
+.procession main a:active{filter:brightness(.87);transform:translateY(1px)}
+.procession main a:focus-visible{outline:2px solid #f4ddb0;outline-offset:-3px;filter:brightness(1.4)}
+.procession .tablet:focus-visible::after{border:2px solid #ffefc3}
+@media(max-aspect-ratio:1/1), (max-height:490px){
+  .procession .returning{grid-column:auto;gap:1px;flex-direction:column;font-size:13px}
+  .procession .returning small{font-size:13px}
+  .procession .returning:not([hidden]) + .learn{grid-column:auto;padding:3px;font-size:17px}
+}
+@media(max-height:670px){
+  .procession main{--w:clamp(266px,29vw,347px)}
+  .procession nav{margin-top:15px;row-gap:7px}
+  .procession .tablet{--plate:60px}
+}
+@media(max-aspect-ratio:1/1){
+  .procession main{
+    --w:min(86vw,365px);
+    margin:auto auto 0;align-self:end;
+    padding:62px 0 max(1.5svh,env(safe-area-inset-bottom));
+  }
+  .procession .seal{width:34%}
+  .procession h1{font-size:calc(var(--w)*.169)}
+  .procession nav{margin-top:clamp(10px,1.6svh,24px);row-gap:7px}
+  .procession .tablet{--plate:clamp(56px,7.5svh,74px)}
+  body.procession::before{
+    background:linear-gradient(transparent 44%,#03101680 59%,#02090bda 96%),
+      radial-gradient(ellipse 50% 30% at 50% 73%,#01080ae3,transparent);
+  }
+}
+@media(max-aspect-ratio:1/1) and (max-height:775px){
+  .procession main{--w:min(86vw,320px);padding-bottom:max(4px,env(safe-area-inset-bottom))}
+  .procession main .seal{width:21%}
+  .procession main h1{font-size:calc(var(--w)*.141)}
+  .procession nav{margin-top:9px;row-gap:4px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:635px){
+  .procession .subtitle{display:none}
+  .procession main .seal{height:0;overflow:hidden}
+  .procession .tablet{--plate:51px;gap:1px}
+  .procession nav{margin-top:5px;row-gap:3px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .procession main{
+    --w:clamp(246px,34vw,314px);
+    padding:max(6px,env(safe-area-inset-top)) 0 max(4px,env(safe-area-inset-bottom));
+  }
+  .procession .seal{width:33%}
+  .procession h1{font-size:calc(var(--w)*.158)}
+  .procession nav{margin-top:8px;row-gap:5px}
+  .procession .tablet{--plate:54px}
+  .procession .tablet span{font-size:16px}
+  .procession .tablet small{font-size:12px}
+  .procession .inscription{font-size:12px;letter-spacing:0}
+}
+@media(max-height:376px) and (orientation:landscape){
+  .procession .seal{height:0;overflow:hidden}
+  .procession .subtitle{display:none}
+  .procession nav{row-gap:3px;margin-top:4px}
+  .procession .tablet{--plate:50px}
+  .procession .tablet small{line-height:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .procession main a,.procession header,.procession main,body.procession::before{transition:none;transform:none}
+}
+:root.calm .procession main a,:root.calm .procession main,:root.calm .procession header,
+:root.calm body.procession::before{transition:none;transform:none}
+@media(forced-colors:active){
+  .procession h1{color:CanvasText;background:none}
+  .procession main a{border:1px solid LinkText;color:LinkText}
+}

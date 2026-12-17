@@ -13,14 +13,15 @@ function savedArena() {
   return null;
 }
 let choice = valid(query) ? query : savedArena();
-let babylon = false;
+let babylon = false, sundering = false;
 
 // Resolve defaults from the actual match, including Continue and Play again.
 // Travelling to another region during the match must not change the controls.
 export function useMatchArena(game) {
+  sundering = !!game?.setup?.sundering;
   babylon = game?.home === 'mideast' && !game.setup.lesson;
 }
-export const isNocturne = () => isAgora && (choice ? choice === NOCTURNE : babylon);
+export const isNocturne = () => isAgora && (sundering || (choice ? choice === NOCTURNE : babylon));
 
 // Both title screens return from matches via the browser's back cache.
 export function syncQuickPlay(link, picker) {
@@ -36,6 +37,7 @@ export function syncQuickPlay(link, picker) {
 export function arenaThemeFor(region) {
   // The Oracle shares the renderer, but keeps its own regional presentation.
   if (!isAgora) return query === 'sapphire-night' ? 'sapphire-night' : null;
+  if (sundering) return 'sapphire-night';
   if (choice === 'regional') return null;
   return isNocturne() || choice === 'sapphire-night' || region === 'mideast' ? 'sapphire-night' : null;
 }

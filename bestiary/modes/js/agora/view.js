@@ -4,6 +4,8 @@
 // URL: ?mode=classic|scholar|pantheon|agora  &layers=a,b  &region=mideast  &seed=1  &auto=1 (plays itself)
 // =====================================================================
 import * as R from './rules.js';
+import {depth, cuts} from './sundering-state.js';
+import {openSundering, crossSundering} from './fight3d.js';
 import * as L from './layers.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
@@ -178,13 +180,18 @@ function begin(opts = {}) {
   }
   close();
   G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed});
+  if (!opts.resume && opts.sundering) G.setup.sundering=true;
   useMatchArena(G);
+  const initialDepth=depth(G);
+  const opening=openSundering(initialDepth);
+  if(initialDepth) document.documentElement.dataset.sundering=initialDepth;
+  else delete document.documentElement.dataset.sundering;
   if (previewOnly && isNocturne() && Q.get('tableau') === '1' && !G.setup.lesson && !layers.length && !opts.resume) setTableau(G);
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
   $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
-  $('sub').textContent = G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  $('sub').textContent = initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Drowned Shrine') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
   if(exhibition && isNocturne() && !layers.length && !G.setup.lesson){
@@ -200,7 +207,14 @@ function begin(opts = {}) {
     }
     if(G.over){G.sample=true;render()}
   }
-  next();
+  if(initialDepth && !flatOn()) {
+    busy=true;
+    const game=G;
+    opening.then(()=>{
+      if(G!==game)return;
+      busy=false;next();
+    });
+  } else next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
 }
 function change(fn) {
@@ -318,7 +332,7 @@ function drawStats() {
   $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span>`;
 }
 function drawLobby() {
-  if (isNocturne() && !reducedMotion()) mountFalls();
+  if (isNocturne() && !G.setup.sundering && !reducedMotion()) mountFalls();
   const fighting = G.fight && G.fight.opp;
   const sorted=G.players.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id);
   const mine=R.you(G);
@@ -1079,11 +1093,13 @@ function menu() {
   const on = L.LAYERS.filter(l => G.on[l.id]);
   const sapphire = arenaThemeFor(G.region || G.home) === 'sapphire-night';
   modal(`<h2>Menu</h2><p>Layers in play: ${on.length ? on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : 'none (Classic)'}.</p>
-    <fieldset class="arena-choice"><legend>Environment</legend><div class="row">
+    ${G.setup.sundering ? '<fieldset class="arena-choice"><legend>The Sundering</legend><p class="fine">'+
+      (depth(G)==='gate'?'The court will fall when the first keeper is eliminated.':'The surviving keepers fight at the Drowned Shrine.')+
+      '</p></fieldset>' : `<fieldset class="arena-choice"><legend>Environment</legend><div class="row">
       <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
       <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
       <button class="btn" data-a="arena" data-arena="regional" aria-pressed="${!sapphire}">Regional arena</button>
-    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury. Press T to explore traits.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>
+    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury. Press T to explore traits.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>`}
     ${isNocturne()?soundPanel():''}
     ${isNocturne()&&G.history?.length&&!G.setup.lesson?'<button class="btn rank-compare" data-a="chronicle">Match chronicle (C)</button>':''}
     ${isNocturne()&&planReady()&&!G.setup.lesson?'<button class="btn rank-compare" data-a="star-ranks">Star ranks · 3D (S)</button>':''}
@@ -1142,13 +1158,15 @@ function showChronicle(state={}){
 function leaveGame(){
   G=null;
   useMatchArena(null);
+  openSundering(null);
+  delete document.documentElement.dataset.sundering;
   soundPhase('');
   $('game').hidden=true;$('setup').hidden=false;$('menuBtn').hidden=true;
   $('stats').innerHTML='';$('sub').textContent='Custom game';scrollTo(0,0);drawSetup();
 }
 function gameOver(returning=false) {
   if (!previewOnly && !auto && !G.setup.lesson) { try { localStorage.removeItem(SLOT); } catch {} }
-  const o = G.over, me = R.you(G), preset = G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
+  const o = G.over, me = R.you(G), preset = G.setup.sundering ? 'sundering' : G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
   const {r, newBest, first} = G.sample ? {} : G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
   const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
   const syn = Object.keys(n).filter(k => TRAITS[k] && tierOf(k, n[k])).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]).slice(0, 3);
@@ -1187,8 +1205,27 @@ function fight() {
   banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
   const opening=openingOf(F.B);
   soundPhase('combat');
-  busy = true; drawLobby(); play(F.B, () => {
-    const res = R.finishFight(G); busy = false;
+  busy = true; drawLobby(); play(F.B, async () => {
+    const before = depth(G);
+    const res = R.finishFight(G);
+    const sequence = cuts(G,before);
+    if (sequence.length) {
+      // The lobby has settled. Commit the planning checkpoint before the
+      // camera moves so a reload cannot repeat that elimination.
+      if(!previewOnly && !auto) {
+        try {
+          if(G.over)localStorage.removeItem(SLOT);
+          else {
+            const saved = R.snapshot(G);
+            if(saved) { localStorage.setItem(SLOT,saved); lastSave=saved; }
+          }
+        } catch { /* persist() handles unavailable local storage */ }
+      }
+      await crossSundering(sequence,depth(G),auto);
+      document.documentElement.dataset.sundering=G.over?'ended':'shrine';
+      $('sub').textContent='Drowned Shrine';
+    }
+    busy = false;
     if (res) {
       recordBattle(F.B,res,rd.label,opening);
       if (G.setup.lesson){soundPhase('planning');return lessonResult(reversed)}
@@ -1196,8 +1233,8 @@ function fight() {
       if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.report.gold) parts.push('+' + G.report.gold + ' gold');
-      toast(parts.join(' · '), 3200);
-      if (res.lost) setTimeout(() => tipOnce('loss'), 3400);
+      if (!G.over || !before) toast(parts.join(' · '), 3200);
+      if (res.lost && !G.over) setTimeout(() => tipOnce('loss'), 3400);
       if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
     }
     render(); next();
@@ -1308,7 +1345,7 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, relaxed: G.setup.relaxed});
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -1580,6 +1617,8 @@ document.addEventListener('keydown', e => {
 // ------------------------------------------------------------------ start
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();
+else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,sundering:true,
+  seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 else if (qm === 'quick' || qm === 'practice') begin({layers: [], region: 'mideast', quick: qm === 'quick', relaxed: qm === 'practice'});

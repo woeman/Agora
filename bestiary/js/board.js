@@ -349,8 +349,8 @@ export class Board {
   // ------------------------------------------------------------------ the setting round the floor
   // Each region has its own ground, sky, light, trees and ruins; the hall is the dark room the picker sits over.
   // When a region starts the camera sweeps in low over the scenery, then settles on the floor.
-  setArena(mode, theme = null) {
-    theme = theme === 'sapphire-night' ? theme : null;
+  setArena(mode, theme = null, custom = null) {
+    theme = custom ? 'sundering' : theme === 'sapphire-night' ? theme : null;
     if (this.arenaMode === mode && this.arenaTheme === theme) return;
     this.endBattleLight();
     this.arenaMode = mode; this.arenaTheme = theme; this.arenaTime = 0;
@@ -370,7 +370,7 @@ export class Board {
       else disposeArenaAssets(old.root, [old.daisMap, this.daisMap], [this.defaultTile, this.enamel]);
     }
     this.daisMap = null;
-    const a = this.arena = theme ? buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base}) :
+    const a = this.arena = custom ? custom(this) : theme ? buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base}) :
       buildArena(mode, (url, root, use) => this.loader.load(url, g => {
         if (this.arena?.root !== root) { disposeArenaAssets(g.scene); return; }
         g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -1319,7 +1319,8 @@ export class Board {
     const fog=this.wideRoc && this.battle ? this.S?.fog : null;
     const retreat=fog && this.look && !this.cameraChoices?.orbit
       ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
-    if(retreat){
+    if(this.arena?.paint) this.arena.paint();
+    else if(retreat){
       const {near,far}=fog;
       fog.near=near+retreat;fog.far=far+retreat;
       try{this.R.render(this.S,this.C)}
