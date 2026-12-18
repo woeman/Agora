@@ -99,22 +99,37 @@ namespace Agora.View
         }
         readonly float[] rates = { 1, 1, 1, 1 };
 
-        public void Attack(float within)
+        // the frame each strike lands on, at 30 frames a second, as the web game's nocturne-combat.js times it
+        static readonly int[] Release = { 9, 12, 11, 14 };
+        static readonly System.Collections.Generic.Dictionary<string, int[]> Strikes = new System.Collections.Generic.Dictionary<string, int[]>
+        { { "humbaba", new[] { 13, 15 } }, { "kusarikku", new[] { 13, 15 } }, { "mushussu", new[] { 6, 8 } }, { "manticore", new[] { 6, 8 } }, { "lamassu", new[] { 6, 8 } },
+          { "ghoul", new[] { 6, 8 } }, { "peri", new[] { 7, 9 } }, { "marid", new[] { 7, 9 } }, { "djinn", new[] { 7, 9 } } };
+
+        /// <summary>Swing one of its attack clips. Returns the seconds until the blow lands.</summary>
+        public float Attack(float within) { int k = PickSwing(); return Swing(k, within); }
+        int PickSwing() { int n = 1; while (n < 4 && Has("attack" + (n + 1))) n++; return Random.Range(0, n) + 1; }
+        float Swing(int k, float within)
         {
-            int n = 1; while (n < 4 && Has("attack" + (n + 1))) n++;
-            int k = Random.Range(0, n) + 1; Act(k == 1 ? "attack" : "attack" + k, within);
+            if (Act(k == 1 ? "attack" : "attack" + k, within) == 0) return 0;
+            return Landing(k) / rates[act];
         }
+        float Landing(int k) => (Strikes.TryGetValue(Cid, out var two) ? two[(k - 1) % 2] : Release[k - 1]) / 30f;
+        int swingClip; float swingIn = -1;
+        /// <summary>Start a swing so that its blow lands <paramref name="after"/> seconds from now.</summary>
+        public void SwingToLand(float after) { swingClip = PickSwing(); swingIn = Mathf.Max(0, after - Landing(swingClip)); }
         public void Hit() { if (!acting && !Falling && Act(Has("hit2") && Random.value < .5f ? "hit2" : "hit") == 0) flinch = .2f; else flinch = .12f; }
 
         /// <summary>Step out to strike at <paramref name="at"/>, reaching it after <paramref name="go"/> seconds, then walk home.</summary>
-        public void Sortie(Vector3 at, float go, bool leap, int target, int place)
+        /// <remarks>A ranged fighter only steps up to its range; a melee one goes to the foe, several on one target standing round it.</remarks>
+        public void Sortie(Vector3 at, float go, bool leap, int target, int place, float range)
         {
-            // several on one target stand round it rather than inside each other
-            var away = Home - at; away.y = 0; float turn = (place % 2 == 0 ? 1 : -1) * ((place + 1) / 2) * 46f; Target = target;
-            sortieTo = at + Quaternion.Euler(0, turn, 0) * (away.sqrMagnitude < .01f ? Vector3.back : away.normalized) * .86f;
-            sortieAt = at; sortieGo = Mathf.Max(.05f, go); sortieT = 0; hop = leap;
+            var away = Home - at; away.y = 0; Target = target; float far = away.magnitude;
+            if (range > 1) sortieTo = at + (far < .01f ? Vector3.back : away / far) * Mathf.Min(far, range * .95f);
+            else { float turn = (place % 2 == 0 ? 1 : -1) * ((place + 1) / 2) * 46f; sortieTo = at + Quaternion.Euler(0, turn, 0) * (far < .01f ? Vector3.back : away / far) * .86f; }
+            sortieAt = at; sortieGo = Mathf.Max(.05f, go); sortieT = 0; hop = leap; leapHeight = Mathf.Min(1.2f, .5f + .25f * sortieGo / .14f);
         }
-        public void Fall() { if (Falling) return; Falling = true; sortieT = -1; Target = -1; if (Act("death") == 0) { Act("hit"); } if (ring) ring.enabled = false; }
+        float leapHeight = .7f;
+        public void Fall() { if (Falling) return; Falling = true; sortieT = -1; swingIn = -1; Target = -1; if (Act("death") == 0) { Act("hit"); } if (ring) ring.enabled = false; }
         public void StandAt(Vector3 p) { Home = p; transform.localPosition = p; }
         public void Face(Vector3 p) { var d = p - transform.localPosition; d.y = 0; if (d.sqrMagnitude > .01f) yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
         public void FaceFront() { yaw = Side == 'B' ? 180 : 0; }
@@ -124,12 +139,13 @@ namespace Agora.View
         void Update()
         {
             float dt = Time.deltaTime * Speed; born = Mathf.Min(1, born + dt * 4);
+            if (swingIn >= 0 && (swingIn -= dt) < 0 && !Falling) Swing(swingClip, 0);
             var was = transform.localPosition; var goal = Home; float lift = 0; bool moving;
             if (sortieT >= 0)
             {
                 sortieT += dt; float hold = .3f, back = sortieT - sortieGo - hold;
                 float k = sortieT < sortieGo ? Smooth(sortieT / sortieGo) : back < 0 ? 1 : 1 - Smooth(back / sortieGo);
-                goal = Vector3.Lerp(Home, sortieTo, k); if (hop && (sortieT < sortieGo || back > 0)) lift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(k)) * .7f;
+                goal = Vector3.Lerp(Home, sortieTo, k); if (hop && sortieT < sortieGo) lift = Mathf.Sin(Mathf.PI * sortieT / sortieGo) * leapHeight; // it bounds over on the way out and walks back
                 if (back >= sortieGo) { sortieT = -1; Target = -1; FaceFront(); } else Face(back > 0 ? Home : sortieAt);
                 transform.localPosition = goal + Vector3.up * lift; moving = back > 0 || sortieT < sortieGo;
             }

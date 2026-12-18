@@ -75,7 +75,7 @@ namespace Agora.View
         // ------------------------------------------------------------ the fight
         public void Begin(Battle b)
         {
-            Battle = b; read = b.Events.Count; owed = 0; overFor = 0; told = false; Fighters.Clear(); Light(null);
+            Battle = b; later.Clear(); blowLands = 0; read = b.Events.Count; owed = 0; overFor = 0; told = false; Fighters.Clear(); Light(null);
             foreach (var u in b.Units) Add(u);
             foreach (var f in Yours.Values.Where(f => f.Unit == null)) f.V.gameObject.SetActive(false);
         }
@@ -96,13 +96,14 @@ namespace Agora.View
             effects.Clear(); if (Camera) Camera.Shake = Vector3.zero;
             foreach (var f in Fighters.Values) if (f.V) Destroy(f.V.gameObject);
             foreach (var f in Yours.Values) if (f.V) Destroy(f.V.gameObject);
-            Fighters.Clear(); Yours.Clear(); Battle = null;
+            Fighters.Clear(); Yours.Clear(); later.Clear(); Battle = null;
         }
-        public void Skip() { if (Battle == null || Battle.Over) return; Battle.Run(); read = Battle.Events.Count; foreach (var f in Fighters.Values) if (!f.Unit.Alive) f.V.Fall(); overFor = .6f; }
+        public void Skip() { if (Battle == null || Battle.Over) return; later.Clear(); blowLands = 0; Battle.Run(); read = Battle.Events.Count; foreach (var f in Fighters.Values) if (!f.Unit.Alive) f.V.Fall(); overFor = .6f; }
 
         void Update()
         {
             float dt = Time.deltaTime; effects.Speed = Speed; if (Battle == null) return;
+            Settle(dt * Speed);
             if (!Battle.Over)
             {
                 owed = Math.Min(owed + dt * Speed, .5);
@@ -125,14 +126,41 @@ namespace Agora.View
         Figure Of(int uid) => Fighters.TryGetValue(uid, out var f) ? f : null;
         static Vector3 Feet(Figure f) { var p = f.V.transform.position; p.y = 0; return p; }
 
-        void Show(BattleEvent e)
+        // A strike's outcome (the hit, the flash, the number) waits until its blow lands, as nocturne-combat.js times it.
+        readonly List<(float at, BattleEvent e)> later = new List<(float, BattleEvent)>(); float blowLands;
+        static readonly HashSet<string> Starts = new HashSet<string> { "atk", "cast", "stomp", "grab", "sky", "zap", "end" };
+        static readonly HashSet<string> Outcomes = new HashSet<string> { "dmg", "crit", "block", "miss", "dodge", "heal", "die", "rise" };
+        void Later(float wait, BattleEvent e) => later.Add((wait, e));
+        void Settle(float dt)
         {
+            for (int i = 0; i < later.Count; i++) later[i] = (later[i].at - dt, later[i].e);
+            var due = later.Where(x => x.at <= 0).Select(x => x.e).ToList(); later.RemoveAll(x => x.at <= 0);
+            foreach (var e in due) Show(e, true);
+        }
+
+        void Show(BattleEvent e) => Show(e, false);
+        void Show(BattleEvent e, bool due)
+        {
+            if (!due)
+            {
+                if (Starts.Contains(e.T)) blowLands = 0;
+                else if (blowLands > 0 && Outcomes.Contains(e.T) && e.How != "poison" && e.How != "light") { Later(blowLands, e); return; }
+            }
             var f = Of(e.U); var a = Of(e.A); var b = Of(e.B);
             switch (e.T)
             {
-                case "sortie": if (a != null && b != null) { a.V.Sortie(Feet(b), (float)e.N, e.How == "hopper" || e.How == "flier", e.B, Fighters.Values.Count(x => x != a && x.V.Target == e.B)); a.V.Attack((float)e.N * 1.6f + .5f); Sound.Play("whoosh*", .35f); } break;
+                // it walks (or bounds) out and swings so the blow lands as it arrives, when the rules strike
+                case "sortie": if (a != null && b != null) { a.V.Sortie(Feet(b), (float)e.N, e.How == "hopper" && !a.Unit.Hopped, e.B, Fighters.Values.Count(x => x != a && x.V.Target == e.B), (float)a.Unit.Range); a.V.SwingToLand((float)e.N); Sound.Play("whoosh*", .35f); } break;
                 case "atk":
-                    if (a != null && b != null && e.How != "out") { a.V.Face(Feet(b)); a.V.Attack((float)Math.Max(.35, 1 / Math.Max(.3, a.Unit.As * a.Unit.AsMul))); }
+                    if (!due && a != null && b != null && e.How != "out")
+                    {   // a strike from its own cell: what it does to the foe waits for the blow, as in the web game
+                        a.V.Face(Feet(b)); float land = a.V.Attack((float)Math.Max(.35, 1 / Math.Max(.3, a.Unit.As * a.Unit.AsMul)));
+                        if (land > 0) { blowLands = land + (e.How == "ranged" ? .21f : 0); Later(land, e); return; }
+                    }
+                    if (!due && e.How == "out" && a != null && a.Unit.Range > 1)
+                    {   // a ranged fighter that stepped up to its range still shoots: the rules call that strike "out", so the bolt is drawn here
+                        e = new BattleEvent { T = e.T, U = e.U, A = e.A, B = e.B, N = e.N, How = "ranged" }; blowLands = .21f;
+                    }
                     Sound.Play("punch*", .45f); break;
                 case "cast": if (f != null) { if (b != null) f.V.Face(Feet(b)); if (f.V.Act("cast") == 0) f.V.Attack(1); Sound.Play("rally", .35f); } break;
                 case "dmg": if (f != null && e.N > f.Unit.MaxHp * .04) f.V.Hit(); break;
