@@ -14,6 +14,7 @@ import {combatLayer} from './combat-layer.js';
 // until then it is a placeholder figure built from simple shapes in the creature's colours.
 // =====================================================================
 import * as THREE from 'three';
+const MAX_PIXELS = 6.3e6;
 import {nocturneEffects} from './nocturne-effects.js';
 import {hoardFire} from './hoard-fire.js';
 import {playNocturne,fafnirStrike} from './nocturne-combat.js';
@@ -327,7 +328,9 @@ export class Board {
     const quality=graphics();
     this.lite=quality.lite;
     this.R = new THREE.WebGLRenderer({canvas, antialias: !quality.lite, alpha: false, powerPreference: 'high-performance'});
-    this.R.setPixelRatio(quality.ratio);
+    this.topQuality = quality.ratio;
+    this.R.setPixelRatio(this.ratioTop());
+    this.watchContext(canvas);
     // three.js reads every shader's info log after linking by default, which makes the browser finish each compile
     // on the spot and stalls the frame. Only check while debugging (?shaders=check).
     this.R.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]shaders=check/.test(location.search);
@@ -1313,14 +1316,47 @@ export class Board {
   // Resolution follows the frame rate: when frames run slow for two seconds (under ~40 fps), render a quarter fewer
   // pixels per point, down to 1; when they run fast again for a while, step back up to the chosen quality. A sharp
   // screen keeps its full detail whenever it can afford it; a struggling one stays smooth.
+  // The most pixels per point this screen may draw: the chosen quality, any cap an arena sets for its heavier
+  // lighting (board.ratioCap), and a budget of about 6.3 million pixels in all. A big desktop monitor at a high
+  // ratio would otherwise draw 8 to 15 million pixels a frame, and a fast graphics card kept climbing to it.
+  ratioTop() {
+    const w = this.cv.clientWidth || globalThis.innerWidth || 1, h = this.cv.clientHeight || globalThis.innerHeight || 1;
+    return Math.max(.25, Math.min(this.topQuality ?? graphics().ratio, this.ratioCap ?? Infinity, Math.sqrt(MAX_PIXELS / (w * h))));
+  }
+  // A graphics driver can reset (Windows does it when one frame takes too long) and take the 3D view with it.
+  // Say so and offer a reload instead of leaving a frozen picture; three.js redraws by itself if it comes back.
+  watchContext(canvas) {
+    if (!canvas?.addEventListener || typeof document === 'undefined') return;
+    let note = null, timer = 0;
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault(); this.contextLost = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!this.contextLost || note) return;
+        note = document.createElement('button'); note.type = 'button';
+        note.textContent = 'The graphics card reset. Tap to reload.';
+        note.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;padding:14px 20px;font:600 16px/1.3 serif;color:#f7dea7;background:#14100c;border:1px solid #b8914a;border-radius:8px;cursor:pointer';
+        note.onclick = () => location.reload();
+        document.body.appendChild(note);
+      }, 2500);
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false; clearTimeout(timer); note?.remove(); note = null;
+      if (this.paceState) this.paceState.hold = 30; // come back gently
+      this.R.setPixelRatio(Math.min(this.R.getPixelRatio(), 1, this.ratioTop()));
+    });
+  }
   pace(raw) {
-    if (raw > .25 || this.still || !this.R.getPixelRatio) return; // a hidden tab or a stalled frame says nothing about the steady rate
-    const top = this.topRatio ??= graphics().ratio, now = this.R.getPixelRatio(), P = this.paceState ||= {avg: 1 / 60, slow: 0, fast: 0, hold: 0};
+    if (raw > .25 || !this.R.getPixelRatio) return; // a hidden tab or a stalled frame says nothing about the steady rate
+    const top = this.ratioTop(), now = this.R.getPixelRatio(), P = this.paceState ||= {avg: 1 / 60, slow: 0, fast: 0, hold: 0};
+    if (now > top + .01) { this.R.setPixelRatio(top); return; } // the window grew, or an arena set a lower cap
+    if (this.still) return;
     P.avg += (raw - P.avg) * .05; P.hold = Math.max(0, P.hold - raw);
     P.slow = P.avg > 1 / 40 ? P.slow + raw : 0; P.fast = P.avg < 1 / 56 ? P.fast + raw : 0;
     let next = now;
-    if (P.slow > 2 && now > 1) next = Math.max(1, now - .25);
-    else if (P.fast > 8 && now < top && !P.hold) next = Math.min(top, now + .25);
+    const floor = Math.min(1, top);
+    if (P.slow > 2 && now > floor) next = Math.max(floor, now - .25);
+    else if (P.fast > 8 && now < top - .01 && !P.hold) next = Math.min(top, now + .25);
     if (next === now) return;
     this.R.setPixelRatio(next); P.slow = P.fast = 0; P.avg = 1 / 50;
     if (next < now) P.hold = 20; // after easing off, wait before trying full detail again
