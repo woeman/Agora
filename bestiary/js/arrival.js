@@ -23,7 +23,6 @@ function syncPreferences() {
   el('quality').value=read('agora-quality')||'auto';
   el('calm').checked=quietMotion();
   document.documentElement.classList.toggle('calm',quietMotion());
-  el('sky').value=read('agora-garden-sky') || 'cycle';
   el('use3d').checked = read('agora-modes-flat') !== '1';
 }
 el('options').onclick = () => el('settings').showModal();
@@ -43,7 +42,6 @@ el('calm').onchange=e=>{
   window.dispatchEvent(new Event('motionchange'));
 };
 el('quality').onchange=e=>write('agora-quality',e.target.value);
-el('sky').onchange=e=>write('agora-garden-sky',e.target.value);
 el('use3d').onchange = e => write('agora-modes-flat', e.target.checked ? '0' : '1');
 
 async function refresh() {
@@ -73,3 +71,10 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     field.append(spark);
   }
 }
+
+// The two big tablets always start a new game (Continue resumes a save), so
+// tell the match page not to stop on its "Game in progress" prompt. A reload of
+// the match page carries no such note, so a saved game is never lost by one.
+for (const id of ['sundering','play']) el(id).addEventListener('click', () => {
+  try { sessionStorage.setItem('agora-new-game', String(Date.now())); } catch {}
+});

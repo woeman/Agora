@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const template = readFileSync(new URL('./sw-template.js', import.meta.url), 'utf8');
 const base = 'https://example.org/Agora/';
 const home = 'index.html', rig = 'bestiary/ranks/nocturne/lamassu-3.glb';
-const art = 'bestiary/art/babylon-dusk.jpg', song = 'bestiary/music/a song.mp3';
+const art = 'bestiary/art/sundering-gate.jpg', song = 'bestiary/music/a song.mp3';
 const manifest = {
   [home]: 'home1', 'bestiary/index.html': 'board', 'js/platform.js': 'shell',
   [rig]: 'black1', [art]: 'sky', [song]: 'music', 'bestiary/models/anzu.glb': 'anzu'

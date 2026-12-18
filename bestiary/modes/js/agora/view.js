@@ -1618,10 +1618,12 @@ document.addEventListener('keydown', e => {
 
 // ------------------------------------------------------------------ start
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
+// Sent from the front page's new-game tablets (bestiary/js/arrival.js): start fresh, no prompt.
+const fresh = (() => { try { const at = +sessionStorage.getItem('agora-new-game'); sessionStorage.removeItem('agora-new-game'); return Date.now() - at < 30000; } catch { return false; } })();
 if (qm === 'lesson') lesson();
-else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,sundering:true,
+else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,sundering:true,confirmed:fresh,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
-else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,
+else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,confirmed:fresh,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 else if (qm === 'quick' || qm === 'practice') begin({layers: [], region: 'mideast', quick: qm === 'quick', relaxed: qm === 'practice'});
 else if (qm === 'resume') {

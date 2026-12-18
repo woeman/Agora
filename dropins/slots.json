@@ -261,7 +261,6 @@
         "bestiary/js/sapphire-materials.js",
         "bestiary/js/sapphire-preview.js",
         "bestiary/js/board.js",
-        "bestiary/js/garden-motion.js",
         "bestiary/modes/css/sapphire.css",
         "bestiary/modes/js/agora/fight3d.js",
         "bestiary/modes/js/agora/view.js",
