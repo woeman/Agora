@@ -277,7 +277,7 @@ function advanceHoardFire(B, u) {
 function cast(B, u, t) {
   const a = u.d.ab, P = (a.p || 0) * STAR.ab[u.star], E = foes(B, u), A = friends(B, u);
   u.casts=(u.casts||0)+1;
-  emit(B, {t: 'cast', u: u.uid, name: a.name, ...((u.cid === 'fafnir' || u.cid === 'falak') ? {target: t.uid} : {})});
+  emit(B, {t: 'cast', u: u.uid, name: a.name, ...((u.cid === 'fafnir' || u.cid === 'falak' || u.cid === 'tiamat') ? {target: t.uid} : {})});
   B.stunMul = u.stunMul; const SH = B.side[u.side].healMul || 1; // Juggernauts' stuns and Mystics' shields
   const near = (x, r) => E.filter(v => cheb(v, x) <= r);
   switch (u.clone ? 'strike' : a.type) {

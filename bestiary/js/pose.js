@@ -32,7 +32,7 @@ const facing = {
   shahmaran: [-12],
   sleipnir: [-57],
   sphinx: [0],
-  tiamat: [34],
+  tiamat: [0],
   whitediv: [-12],
   zahhak: [-12],
 };
@@ -168,6 +168,10 @@ export function placeFirstBlood(root,form,k) {
   const i=form.star-1;
   // Both hybrids have a fixed sole pivot, independent of the wings and regalia.
   if(form.id==='garuda'||form.id==='anzu')root.position.set(0,0,0);
+  else if(form.id==='tiamat'){
+    // Use the planted feet or the coil as the pivot, independent of the tail mace.
+    root.position.set(i===2?.12:0,0,[-.11,.09,.12][i]);
+  }
   else if(form.id==='falak'){
     // Resting bounds only. Opening the seven jaws must never move the base.
     root.position.set([.10288,-.15747,.05152][i],[.00816,.01742,.02672][i],[-.09302,-.01144,-.16612][i]);
