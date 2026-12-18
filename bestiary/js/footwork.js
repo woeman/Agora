@@ -1,0 +1,70 @@
+// Footwork (Will, Dec 18: make combat movement visible). Three purely visual moves, drawn on the figure's body
+// above its cell, so the simulation, its random numbers and every tile stay exactly as they were:
+//  - a dodge is a real sidestep (a low, leaning roll for the small and quick) out of the line of the blow, then back;
+//  - a heavy blow (a critical hit, or one that takes an eighth of a champion's life) staggers it back a step;
+//  - a melee fighter holding beside its foe circles it slowly between swings instead of standing still.
+// True fliers keep their own flight; a champion that is stunned, walking, leaping or striking does not circle.
+import {byId} from './data.js';
+import {airborne} from './winged-flight.js';
+import {moveOf} from './formation.js';
+
+const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+const flying=(board,f)=>airborne(f)&&!!f.air&&!(board.battle?.formation&&moveOf(byId[f.cid])!=='flier');
+
+export function sidestep(f,delay=.19){
+  if(!f||f.dead||f.air||f.unit?.stun>0)return;
+  f.dodgeSide=-(f.dodgeSide||1);
+  f.step={t:-Math.max(0,delay-.14),T:.5,side:f.dodgeSide,roll:(byId[f.cid]?.size??f.size??1)<1.05};
+}
+export function heavy(f,n,crit){
+  const max=f?.unit?.maxhp||0;
+  return !!crit||(max>0&&n>=max/8);
+}
+export function stagger(f){
+  if(!f||f.dead||f.air)return;
+  f.reel={t:0,T:.62};
+}
+
+// Called once a frame after the board has placed the body over its cell. cy and sy are the cosine and sine of the
+// figure's yaw; a world offset (x, z) becomes (x*cy - z*sy, x*sy + z*cy) in the body's own frame, as for lunges.
+export function footwork(board,f,dt,cy,sy,T){
+  const b=f.body,s=f.size||1;
+  if(f.step){
+    const st=f.step;st.t+=dt;
+    if(st.t>=st.T)f.step=null;
+    else if(st.t>0){
+      const p=st.t/st.T,k=p<.3?sm(p/.3):1-sm((p-.42)/.58);   // out fast, a beat away, then back
+      b.position.x+=st.side*.34*s*k;
+      b.rotation.z-=st.side*(st.roll?.42:.18)*k;               // the quick ones throw themselves sideways
+      b.position.y-=(st.roll?.07:.03)*s*Math.sin(Math.PI*Math.min(1,p/.6));
+    }
+  }
+  if(f.reel){
+    const r=f.reel;r.t+=dt;
+    if(r.t>=r.T)f.reel=null;
+    else{
+      const p=r.t/r.T,k=p<.22?sm(p/.22):1-sm((p-.22)/.78);
+      b.position.z-=.3*s*k;b.rotation.x-=.16*k;              // knocked back a step, then it finds its feet again
+    }
+  }
+  // Circling: only melee champions holding beside a living foe, in a fight that is running.
+  const u=f.unit,want=(()=>{
+    if(!u||!board.battle||board.still||board.battle.over||f.dead||u.stun>0||(u.range||1)>1)return 0;
+    if(flying(board,f)||f.leap||f.sortie||f.pushed>0||f.pulled>0||f.hold>0||f.rubyLock||f.bullStrike||f.ossuaryStrike)return 0;
+    const t=u.target,tf=t&&t.alive&&board.figs.get('b'+t.uid);
+    if(!tf||tf.dead)return 0;
+    const dx=f.g.position.x-tf.g.position.x,dz=f.g.position.z-tf.g.position.z,d=Math.hypot(dx,dz);
+    if(d>1.9||d<.3||Math.hypot(f.to.x-f.g.position.x,f.to.z-f.g.position.z)>.05)return 0;
+    f.circleFrom={dx,dz};
+    return f.lunge>0||f.bite>0||f.step||f.reel?0:1;
+  })();
+  f.circleW=(f.circleW||0)+(want-(f.circleW||0))*Math.min(1,dt*(want?1.6:7));
+  if(f.circleW>.001&&f.circleFrom){
+    f.circleSeed??=((Number(u?.uid)||1)*2.39996)%(Math.PI*2);
+    const a=.27*Math.sin(T*.72+f.circleSeed)+.08*Math.sin(T*1.9+2*f.circleSeed); // a slow, uneven prowl to and fro
+    const {dx,dz}=f.circleFrom,c=Math.cos(a)-1,sn=Math.sin(a),w=f.circleW;
+    const ox=(dx*c+dz*sn)*w,oz=(dz*c-dx*sn)*w;                                    // the cell's offset swung round the foe
+    b.position.x+=ox*cy-oz*sy;b.position.z+=ox*sy+oz*cy;
+    b.rotation.y-=a*w;                                                            // keep facing the foe as it moves round
+  }
+}

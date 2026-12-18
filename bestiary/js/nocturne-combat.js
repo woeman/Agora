@@ -1,5 +1,6 @@
 import {fireRuby} from './ruby-lance.js';
 import {evade} from './sky-hunt.js';
+import {sidestep,stagger,heavy} from './footwork.js';
 import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
@@ -94,6 +95,7 @@ export function playNocturne(B,list,choose,play){
           f.recoil=d;
           f.knock=f.knockT=crit?.34:.27;
           f.recoilStrength=crit?.146:spell?.092:.065;
+          if(heavy(f,e.n,crit))stagger(f);
           play(f,f.acts?.hit2&&((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit');
           const heading=Math.atan2(d.z,d.x);
           // Begin at the near surface rather than the occluded centre.
@@ -300,7 +302,7 @@ export function playNocturne(B,list,choose,play){
     const lag=follow?last.lag:linked?current.targets?.get(f)??current.lag:0;
     const info={crit:crit===f&&e.t==='dmg',ranged:current?.ranged};
     if(outcome(e)){last={f,lag};crit=null}
-    if(e.t==='dodge' && !B.still)evade(f,lag||.19);
+    if(e.t==='dodge' && !B.still){evade(f,lag||.19);sidestep(f,lag||.19);}
     at(lag,f,()=>aftermath(src,f,e,info));
   }
 }
