@@ -4,7 +4,7 @@
 // entry in a multi-rank set must never quietly resolve to another rank.
 const paintings = {
   anzu:[[40,22],[43,31],[39,30]],
-  apep:[[43,35]],
+  apep:[[55,49],[56,31],[52,35]],
   bahamut:[[42,38],[39,36],[41,38]],
   djinn:[[51,34],[53,30],[49,39]],
   fafnir:[[43,55],[37,46],[40,42]],

@@ -76,7 +76,7 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  const expected={humbaba:'Seven Auras',fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
+  const expected={apep:'ApepEclipse',humbaba:'Seven Auras',fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
   const figure=board.byUid(f.uid);
   let peak=0,seen=false;
   for(let k=0;k<40;k++){
@@ -84,6 +84,7 @@ for(const cid of ids){
     if(expected){
       const spell=figure.g.getObjectByName(expected);
       if(cid==='fafnir' && spell?.visible)seen=true;
+      if(cid==='apep' && spell?.visible && spell.material.opacity>.5)seen=true;
       if(spell)for(const mesh of spell.children){
         if(cid==='humbaba' && mesh.name==='Rising basalt' &&
           new T.Matrix4().fromArray(mesh.instanceMatrix.array).getMaxScaleOnAxis()>.05)seen=true;
@@ -119,7 +120,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,25);
+assert.equal(variants.length,26);
+assert(variants.includes('apep'));
 assert(variants.includes('jormungandr'));
 assert(variants.includes('anzu'));
 assert(variants.includes('garuda'));
@@ -241,7 +243,7 @@ for(const cid of ids){
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
 // The updated champions share their ranks with Classic and the Gallery.
-for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba','jormungandr']){
+for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba','jormungandr','apep']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){

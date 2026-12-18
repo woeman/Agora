@@ -52,6 +52,7 @@ const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
+import {eclipseMotion} from './apep-eclipse.js';
 import {tidalMotion} from './jormungandr-tide.js';
 import {nightForm} from './nocturne-ranks.js';
 import {divBattleClips} from './div-violet.js';
@@ -227,7 +228,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
-  if((f.tide || f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
+  if((f.eclipse || f.tide || f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -548,7 +549,7 @@ export class Board {
     if((this.algolCues?.size || this.algolPending) && (battle || this.comparing))cancelUnmask(this);
     if (this.battle && this.battle !== battle) {
       for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
-      for(const old of this.figs.values()){land(old);old.tide?.cancel()}
+      for(const old of this.figs.values()){land(old);old.tide?.cancel();old.eclipse?.cancel()}
       this.battleLight?.reset();
       this.pendingFX = [];
       this.shake = 0;
@@ -660,7 +661,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
-    land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose();
+    land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
@@ -798,6 +799,7 @@ export class Board {
     f.skyFire?.dispose(); f.skyFire=null;
     f.jinn?.dispose(); f.jinn=null;
     f.tide?.dispose(); f.tide=null;
+    f.eclipse?.dispose(); f.eclipse=null;
     f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
     f.coating?.dispose(); f.coating=null;
@@ -815,7 +817,7 @@ export class Board {
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
-    if (SLITHER.has(f.cid) && !(custom && f.cid==='jormungandr')) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    if (SLITHER.has(f.cid) && !(custom && (f.cid==='jormungandr'||f.cid==='apep'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     f.nasRig=custom && form.id==='nasnas' ? s.children[0] : null;
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
@@ -824,6 +826,12 @@ export class Board {
         // Match this copy's idle phase once. Strikes and casts never reset the current.
         f.jinn=jinnMotion(s,m.jinn);
         f.jinn.seek(f.acts.idle.time);
+      }else if(custom && form.id==='apep'){
+        // The eclipse peaks at half the clip, on the existing 600 ms contact.
+        f.acts.cast?.setDuration(1.2);
+        f.eclipse=eclipseMotion(this,f,this.lite);
+        f.mouthB=f.eclipse.source; // Both arenas launch the ember from the jaws.
+        f.look=f.froth=null;
       }else if(custom && f.cid==='jormungandr'){
         f.acts.cast?.setDuration(1.05);
         f.tide=tidalMotion(this,f,this.lite);
@@ -838,8 +846,8 @@ export class Board {
       }
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
-    if (f.cid === 'apep' && f.mouthB && !legendary(f)) froth(f);
-    if(!f.hollow && !f.nasRig && !f.jinn)looks(f,s);
+    if (f.cid === 'apep' && !f.eclipse && f.mouthB && !legendary(f)) froth(f);
+    if(!f.eclipse && !f.hollow && !f.nasRig && !f.jinn)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
@@ -931,7 +939,7 @@ export class Board {
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
       if (e.t !== 'cast') return; const tg = []; let main = null;
       const effects=this.byUid(e.u)?.performance;
-      if(this.byUid(e.u)?.tide || effects?.ossuary || effects?.damavand){
+      if(this.byUid(e.u)?.eclipse || this.byUid(e.u)?.tide || effects?.ossuary || effects?.damavand){
         // Only this volley waits for the strike. A later attack in the same
         // batch, even against the same victim, keeps its own contact time.
         e.volley=[];
@@ -1032,7 +1040,16 @@ export class Board {
         }
         playClip(a, swing); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken' && !legendary(a)) krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
-        if (!this.still && legendary(a)) {
+        if (a.eclipse) {
+          const release=({attack:.30,attack2:.40,attack3:.367,attack4:.467})[swing]??.30;
+          const contact=release+(e.ranged?.212:0);
+          if(!this.still && alignImpact(list,e,contact,timed)){
+            if(e.ranged)this.schedule(()=>{
+              if(this.figs.get(a.key)===a && this.figs.get(b.key)===b && !a.dead)this.shot(a,b);
+            },release*1000);
+            this.schedule(()=>{if(this.figs.get(b.key)===b&&!b.dead)this.flashFx(b,'atk')},contact*1000);
+          }
+        } else if (!this.still && legendary(a)) {
           legendShot(this,a,b,swing,list,e,timed);
         } else if (!this.still && finalRig(a)) {
           finalShot(this,a,b,swing,list,e,timed);
@@ -1074,6 +1091,15 @@ export class Board {
           playClip(f,'cast');
           lag=airStrike(this,f,tg[0],'cast',true,{special:true});
           if(legendary(f))legendCast(this,f,list,e,timed);
+        }
+        else if (f.eclipse) {
+          playClip(f,'cast');
+          if(f.eclipse.start(tg)){
+            for(const hit of e.volley)timed.set(hit,.60);
+            for(const victim of tg)this.schedule(()=>{
+              if(this.figs.get(victim.key)===victim&&!victim.dead)this.flashFx(victim,'ab');
+            },600);
+          }
         }
         else if (f.tide) {
           playClip(f,'cast');
@@ -1209,11 +1235,12 @@ export class Board {
   flash(col, s = .3) { if (this.still) return; const el = document.createElement('div'); el.className = 'scrflash'; el.style.background = `radial-gradient(circle, #${new THREE.Color(col).getHexString()}cc, transparent 70%)`; this.ov.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 0; }); setTimeout(() => el.remove(), s * 1000 + 400); }
   byUid(uid) { if (uid == null) return null; for (const f of this.figs.values()) if (f.unit && f.unit.uid === uid) return f; return null; }
   shot(a, b) {
-    const col = new THREE.Color(KINDS[byId[a.cid].kinds[0]].col);
+    const col = new THREE.Color(a.eclipse ? 0xff963a : KINDS[byId[a.cid].kinds[0]].col);
     const m = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
     const halo = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false})); m.add(halo);
     const from=airPoint(a,undefined,.7), to=airPoint(b,undefined,.55);
-    this.S.add(m); this.fx.push({m, t: 0, life: Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, target:b, kind: 'shot'});
+    if(a.eclipse)a.mouthB.getWorldPosition(from);
+    this.S.add(m); this.fx.push({m, t: 0, life: a.eclipse ? .212 : Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, target:b, kind: 'shot'});
   }
   // a quick bright burst where a blow lands, in the colour of the blow
   flashFx(f, how) {
@@ -1429,7 +1456,8 @@ export class Board {
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
       }
       f.tide?.update(dt);
-      if (!this.still && f.acts && !f.tide && !f.nasRig && !f.hollow && !f.jinn && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
+      f.eclipse?.update(dt);
+      if (!this.still && f.acts && !f.eclipse && !f.tide && !f.nasRig && !f.hollow && !f.jinn && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
       if (f.rankAura) {
         if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
         else {
@@ -1515,12 +1543,12 @@ export class Board {
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
     for (const f of this.figs.values()) {
-      airPoint(f,v,f.tide ? f.tide.tagHeight/f.size : f.air?.94:1.25).project(this.C);
+      airPoint(f,v,f.eclipse ? f.eclipse.tagHeight/f.size : f.tide ? f.tide.tagHeight/f.size : f.air?.94:1.25).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
     }
     for (const x of this.fx) if (x.kind === 'num') {
       const k = Math.min(1, x.t / x.life);
-      airPoint(x.f,v,x.f.tide ? x.f.tide.tagHeight/x.f.size : x.f.air?.83:1.1).project(this.C);
+      airPoint(x.f,v,x.f.eclipse ? x.f.eclipse.tagHeight/x.f.size : x.f.tide ? x.f.tide.tagHeight/x.f.size : x.f.air?.83:1.1).project(this.C);
       x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`;
       x.el.style.opacity = 1 - k * k;
     }
