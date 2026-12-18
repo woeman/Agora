@@ -29,6 +29,11 @@ const finishes = {
     boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
     sky:true, motif:'prism', colour:0x48ffe2, light:3.15
   },
+  falak: {
+    ranks:[['The Lure',67,63],['The Abyssal Hunter',39,29],['The Last Heaven',51,39]],
+    firstBlood:true, boardScale:[.353,.41,.429], galleryScale:[.448,.514,.444],
+    portraitRatio:1, motif:'void', colour:0xba8deb, light:2.95
+  },
   apep: {
     ranks:[['The Fettered Viper',55,49],['The Unbinding',56,31],['The Eclipse',52,35]],
     firstBlood:true, boardScale:[.397,.445,.43], galleryScale:[.476,.525,.446],

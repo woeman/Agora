@@ -1,3 +1,4 @@
+import {falakRelease} from './falak-void.js';
 import {fireRuby} from './ruby-lance.js';
 import {evade} from './sky-hunt.js';
 import {sidestep,stagger,heavy,impact as weigh} from './footwork.js';
@@ -139,7 +140,7 @@ export function playNocturne(B,list,choose,play){
     const [col,path,field,castTime]=spells[a.cid]||[amber,'quill',null,.48];
     const clip=e.ruby?'idle':cast?(a.cid==='fafnir'&&!a.combat&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
     const index=Math.max(0,basic.indexOf(clip));
-    const release=(strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
+    const release=a.voidFx && !cast && a.acts?.[clip] ? falakRelease(a.acts[clip].getClip()) : (strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
     let lag=cast?castTime:release+(e.ranged?.212:0);
     const missed=tail[0]?.t==='miss'||tail[0]?.t==='dodge';
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
@@ -158,6 +159,11 @@ export function playNocturne(B,list,choose,play){
     if(cast && a.nasLink?.source===a && a.nasLink.age===0){
       play(a,clip);
       return {a,v,lag:0,cast};
+    }
+    if(cast && a.voidFx && a.voidFx.start(v ? [v] : [],lag)){
+      play(a,clip);
+      a.faceT=lag;
+      return {a,v,lag,cast};
     }
     if(cast && a.eclipse){
       const rivals=[...new Set(victims.map(hit=>B.byUid(hit.u)).filter(Boolean))];
@@ -212,7 +218,7 @@ export function playNocturne(B,list,choose,play){
       play(a,clip);
       if(a.jewel)a.jewel.up=.67;
       if(a.froth)a.froth.up=.46;
-      if(v&&!cast&&!a.eclipse){
+      if(v&&!cast&&!a.eclipse&&!a.voidFx){
         a.lungeDir=direction(a,v);
         a.lunge=a.lungeT=release/.4;
         const dist=a.g.position.distanceTo(v.g.position);

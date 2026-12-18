@@ -51,6 +51,16 @@ export function finishRank(root, form) {
       mesh.frustumCulled=false;
       mat.envMapIntensity=mat.metalness>.4 ? finish.light*.78 : .78;
       if(form.id==='jormungandr')glacialLight(mat,star);
+      if(form.id==='falak' && /keratin|skin/.test(mat.name)){
+        // A narrow silver edge separates overlapping coils under blue court light.
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+            float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+            outgoingLight+=diffuseColor.rgb*vec3(.55,.49,.69)+vec3(.063,.052,.092)*edge;
+            #include <opaque_fragment>`);
+        };
+        mat.customProgramCacheKey=()=>'falak-scales';
+      }
       if(form.id==='apep'){
         // Grazing light on the ridges keeps the scale rows visible under the blue court light.
         if(/keratin|scutes|skin|horn|bronze/.test(mat.name)){
