@@ -6,7 +6,7 @@
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
-import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf} from './formation.js';
+import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -399,7 +399,9 @@ function formationAct(B, u, dt) {
   if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
   if (u.cd > 0) return;
   u.cd += 1;
-  const cells = reachOf(u, t);
+  // Ranged champions (range 3+) shoot from their own cell, and fliers strike from the air on their
+  // circuit over the court (Will, Dec 18: neither should run up to the foe and back).
+  const cells = holdsRange(u) ? 0 : reachOf(u, t);
   if (!cells) { strike(B, u, t); if (moveOf(u.d) === 'hopper') u.hopped = true; return; }
   const go = sortieTime(u, cells);
   u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
