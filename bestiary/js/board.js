@@ -1313,10 +1313,20 @@ export class Board {
     g.add(pit, rim, glow, em); this.S.add(g); this.fx.push({m: g, t: 0, life: 1.3, kind: 'hell'});
   }
   boltFx(p, q, col) { const g = new THREE.BufferGeometry().setFromPoints([p, p.clone().lerp(q, .33).add(new THREE.Vector3(.2, 0, -.1)), p.clone().lerp(q, .66).add(new THREE.Vector3(-.2, 0, .1)), q]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({color: col, transparent: true})); this.S.add(m); this.fx.push({m, t: 0, life: .25, kind: 'bolt'}); }
+  // Floating numbers (Will, Dec 18: in a busy fight they piled on top of each other). Quick small hits on the same
+  // champion merge into one running total; each new label takes the next free row above the last instead of a random
+  // spot; and a hit that takes an eighth of a champion's life or more is drawn large.
   num(f, txt, cls) {
     if (this.ov.childElementCount > 160) return;
-    const el = document.createElement('div'); el.className = 'num ' + cls; el.textContent = txt; this.ov.appendChild(el);
-    this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : .8, kind: 'num', dx: (Math.random() - .5) * 24});
+    const m = /^([-−])(\d+)$/.exec(txt), n = m ? +m[2] : 0, mine = this.fx.filter(x => x.kind === 'num' && x.f === f && x.t < x.life);
+    const big = n && f?.unit?.maxhp && n >= f.unit.maxhp / 8;
+    if (m && !big) {
+      const run = mine.find(x => x.val && !x.big && x.cls === cls && x.t < .35);
+      if (run) { run.val += n; run.el.textContent = m[1] + run.val; run.t = Math.min(run.t, .08); run.big = run.val >= (f.unit?.maxhp || Infinity) / 8; run.el.classList.toggle('big', run.big); return; }
+    }
+    const used = new Set(mine.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+    const el = document.createElement('div'); el.className = 'num ' + cls + (big ? ' big' : ''); el.textContent = txt; this.ov.appendChild(el);
+    this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : big ? 1 : .8, kind: 'num', dx: (Math.random() - .5) * 8, slot, val: m ? n : 0, cls, big});
   }
 
   // Resolution follows the frame rate: when frames run slow for two seconds (under ~40 fps), render a quarter fewer
@@ -1601,7 +1611,7 @@ export class Board {
     for (const x of this.fx) if (x.kind === 'num') {
       const k = Math.min(1, x.t / x.life);
       airPoint(x.f,v,x.f.eclipse ? x.f.eclipse.tagHeight/x.f.size : x.f.tide ? x.f.tide.tagHeight/x.f.size : x.f.air?.83:1.1).project(this.C);
-      x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`;
+      x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40 - (x.slot || 0) * 17}px)${x.big ? ` scale(${1 + .35 * Math.max(0, 1 - x.t / .18)})` : ''}`;
       x.el.style.opacity = 1 - k * k;
     }
   }
