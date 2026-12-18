@@ -33,7 +33,7 @@ import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
-import {sidestep,stagger,heavy,footwork,impact} from './footwork.js';
+import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -1195,11 +1195,11 @@ export class Board {
         }
         else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
-      else if (e.t === 'die' && f) { impact(this, f, true); playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
+      else if (e.t === 'die' && f) { impact(this, f, true); fell(this, f); playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) {
         if(!this.still && !e.illustrated)evade(f,.19);
-        if(!this.still)sidestep(f,e.illustrated?0:.19);
+        if(!this.still){sidestep(f,e.illustrated?0:.19);this.onMove?.('dodge',f,e.illustrated?0:.19);}
         this.num(f, 'dodge', 'mi');
       }
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -1215,7 +1215,7 @@ export class Board {
       else if (e.t === 'feint' && f) this.num(f, 'Feint', 'mi');
       else if (e.t === 'lock' && a && b) { // blades lock: both lean in, sparks fly between them
         if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = y.g.position.clone().sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
-          const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); }
+          const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); this.onMove?.('lock', a, .12); }
         this.num(this.byUid(e.w) || a, 'Blade lock', 'cast'); }
       else if (e.t === 'shove' && f) { f.knock = f.knockT = .4; f.pushed = .35; if (!this.still) playClip(f, 'hit'); }
       else if (e.t === 'crit' && f) this.num(f, 'Critical', 'cast');
@@ -1384,6 +1384,7 @@ export class Board {
     let elapsed = dt * rate;
     this.lastDt = dt;
     if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
+    else if (this.slowMo > 0) { this.slowMo -= dt; elapsed *= .3 + .7 * Math.max(0, 1 - this.slowMo / .7) ** 2; } // the round's final blow, in slow motion
     if (this.pendingFX?.length) {
       const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
       this.pendingFX=this.pendingFX.filter(x=>x.remaining>0);
@@ -1503,9 +1504,11 @@ export class Board {
       if(f.skyFire && f.g.visible)f.skyFire.update(this.still?0:dt);
       if(f.jinn && !this.still && f.g.visible)f.jinn.update(dt);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
-        f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
-        const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
-        f.body.rotation.y = s * 1.2; if (t > .8) f.g.visible = false; } else f.g.position.y = 0;
+        // First it buckles (knees go, it pitches over to one side) so the blow reads as fatal; then it drops through.
+        f.deadT = (f.deadT || 0) + dt * (this.slowMo > 0 ? .6 : 1); const t = f.deadT, b = f.slump ? sm(Math.min(1, t / .42)) : 0;
+        f.body.rotation.x = b * .5; f.body.rotation.z = b * .38 * (f.slump || 0);
+        const s = t < .45 ? 0 : sm(Math.min(1, (t - .45) / .55)); f.g.position.y = -b * .14 * (f.size || 1) - s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
+        f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else f.g.position.y = 0;
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';

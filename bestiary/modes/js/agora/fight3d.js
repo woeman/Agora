@@ -158,13 +158,54 @@ export function sfx(n, vol = .5, rate = 1) {
 }
 export const pick3 = n => n + Math.floor(Math.random() * 3);
 
+// Sounds for the footwork (Will, Dec 18): drawn in Web Audio, so they need no files. A dodge is a short rush of air,
+// a block or a blade lock rings like steel on steel (a lock grinds as well), and a heavy blow lands with a low thud.
+let hiss, voiceAt={};
+function noise(ctx){
+  if(hiss?.sampleRate===ctx.sampleRate)return hiss;
+  const n=ctx.sampleRate*.6|0;hiss=ctx.createBuffer(1,n,ctx.sampleRate);const d=hiss.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  return hiss;
+}
+export function moveSound(kind,delay=0,strength=1){
+  const ctx=instrument,v=effects()*strength;
+  if(!v||!ctx||ctx.state!=='running')return;
+  const t0=ctx.currentTime+Math.max(0,delay);
+  if(voiceAt[kind]>t0-.08)return;voiceAt[kind]=t0;
+  const out=ctx.createGain();out.gain.value=v;out.connect(ctx.destination);
+  const nodes=[out],end=at=>setTimeout(()=>nodes.forEach(x=>x.disconnect()),(at-ctx.currentTime)*1000+80);
+  const env=(g,at,peak,attack,life)=>{g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(peak,at+attack);g.gain.exponentialRampToValueAtTime(.0001,at+life)};
+  const air=(at,life,from,to,q,peak,type='bandpass')=>{
+    const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+    src.buffer=noise(ctx);f.type=type;f.Q.value=q;f.frequency.setValueAtTime(from,at);f.frequency.exponentialRampToValueAtTime(to,at+life);
+    env(g,at,peak,Math.min(.06,life*.4),life);src.connect(f).connect(g).connect(out);src.start(at);src.stop(at+life+.02);nodes.push(src,f,g);
+  };
+  const tone=(at,hz,to,life,peak,type='sine')=>{
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(hz,at);
+    if(to!==hz)o.frequency.exponentialRampToValueAtTime(to,at+life*.6);
+    env(g,at,peak,.004,life);o.connect(g).connect(out);o.start(at);o.stop(at+life+.02);nodes.push(o,g);
+  };
+  let last=t0+.3;
+  if(kind==='dodge'){const up=Math.random()<.5;air(t0,.24,up?520:2300,up?2300:600,1.3,.16);}
+  else if(kind==='block'||kind==='lock'){
+    const f=(kind==='lock'?430:560)*(.94+Math.random()*.12);
+    for(const [r,a,l] of [[1,.05,.55],[2.76,.034,.36],[5.4,.022,.22],[8.93,.012,.14]])tone(t0,f*r,f*r,l*(kind==='lock'?1.4:1),a,'triangle');
+    air(t0,.05,6000,3000,.7,.07,'highpass');
+    if(kind==='lock'){tone(t0+.07,f*1.03,f*1.03,.5,.03,'triangle');air(t0+.04,.45,2600,1800,6,.05);last=t0+.9;}
+  }
+  else if(kind==='heavy'){tone(t0,120,42,.4,.34);air(t0,.16,900,180,.8,.18,'lowpass');last=t0+.5;}
+  end(last);
+}
+
 // In Nocturne this runs on the contact frame, including when a player
 // pauses a spell in flight or changes the replay rate.
 function contactSound(e,critical=false){
   if(critical)accent('crit');
-  if (e.t==='block' || e.t==='crit' || e.t==='rise') accent(e.t);
+  if (e.t==='block') moveSound('block');
+  if (e.t==='crit' || e.t==='rise') accent(e.t);
   else if (e.t === 'die') sfx('ko', .35);
-  else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) sfx(pick3('punch'), .3);
+  else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) { sfx(pick3('punch'), .3); if (critical || e.n >= (B3?.byUid?.(e.u)?.unit?.maxhp || Infinity) / 8) moveSound('heavy'); }
+  else if (e.t === 'dmg' && (critical || e.n >= (B3?.byUid?.(e.u)?.unit?.maxhp || Infinity) / 8)) { sfx(pick3('thud'), .2); moveSound('heavy', 0, .8); }
   else if (e.t === 'dmg') sfx(pick3('thud'), .14);
 }
 
@@ -187,6 +228,7 @@ async function initialiseBoard() {
     b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
     b.onRocDive=()=>{if(!skip&&b3on)sfx(pick3('whoosh'),.35)};
     b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
+    b.onMove=(kind,f,delay)=>{if(!skip&&b3on)moveSound(kind,delay)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
     b.cameraChoices = GAME_CAMERAS ? createCameraChoices() : null;
@@ -707,6 +749,7 @@ export async function play3d(B, o, done) {
       b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
       if (!skip && !b.still && w!=='draw') b.observe?.react?.(w==='A'?'win':'loss',b.clock.elapsedTime);
+      if (!skip && !b.still && w!=='draw') b.rival?.observe?.react?.(w==='B'?'win':'loss',b.clock.elapsedTime); // the rival's counsel gloats or slumps too
       if(b.arena?.nocturne){
         if(!skip && !o.auto)b.arena.respond?.(w);
         soundResult(w);
