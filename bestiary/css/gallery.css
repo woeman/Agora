@@ -29,7 +29,7 @@ body{height:100dvh;display:flex;flex-direction:column}
 .gi:hover{border-color:#ffdfa0;filter:brightness(1.1)}
 .exhibit{border-inline:1px solid var(--line);position:relative}
 #gStage{position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#385168,#061325 75%)}
-#gStage:before{content:'';position:absolute;inset:-16px;background:linear-gradient(#1720376e,#081526cf 78%),url(../art/babylon-dusk.jpg) center/cover;opacity:.64;filter:blur(6px)}
+#gStage:before{content:'';position:absolute;inset:-16px;background:linear-gradient(#1720376e,#081526cf 78%),url(../art/sundering-gate.jpg) center/cover;opacity:.64;filter:blur(6px)}
 #gGl,#poster{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #gGl{cursor:grab}#gGl:active{cursor:grabbing}
 #poster{mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent)}

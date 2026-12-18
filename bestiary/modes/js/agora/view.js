@@ -157,11 +157,16 @@ $('start').onclick = () => begin();
 $('menuBtn').onclick = () => { if (G && !busy && (!G.pending.length || R.openingCounsel(G))) menu(); };
 
 const SLOT = saveSlot;
+// Saving matches is switched off for now (Will, 18 Dec 2026): every visit starts a
+// fresh game, so throw away any match an older version left behind. ?saves=1 keeps
+// the save machinery working for the automated layout tests.
+const SAVING = Q.get('saves') === '1';
+if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-v1'])) { try { localStorage.removeItem(key); } catch {} }
 let inspecting = false;
 let lastSave, previous = [], saveFailed = false, comparison = null;
-function saved() { if (previewOnly) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
+function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
-  if (previewOnly || auto || busy || G.setup.lesson || (G.pending.length && !R.openingCounsel(G))) return;
+  if (!SAVING || previewOnly || auto || busy || G.setup.lesson || (G.pending.length && !R.openingCounsel(G))) return;
   try {
     const data = R.snapshot(G);
     if (data && data !== lastSave) { localStorage.setItem(SLOT, data); lastSave = data; }
@@ -1214,7 +1219,7 @@ function fight() {
     if (sequence.length) {
       // The lobby has settled. Commit the planning checkpoint before the
       // camera moves so a reload cannot repeat that elimination.
-      if(!previewOnly && !auto) {
+      if(SAVING && !previewOnly && !auto) {
         try {
           if(G.over)localStorage.removeItem(SLOT);
           else {
@@ -1626,7 +1631,8 @@ else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:
 else if (qm === 'quick' || qm === 'practice') begin({layers: [], region: 'mideast', quick: qm === 'quick', relaxed: qm === 'practice'});
 else if (qm === 'resume') {
   const resume = saved();
-  if (resume) begin({resume}); else { drawSetup(); toast('No saved game found.'); }
+  if (resume) begin({resume});
+  else begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true}); // old Continue links
 } else if (qm || ql) {
   const p = L.PRESETS.find(p => p.id === qm);
   if (p && p.page === 'oracle') location.replace(fullRoster ? 'oracle.html?roster=full' : 'oracle.html');

@@ -99,8 +99,9 @@ t('epithet(): none at Mortal, set at 2 and 3', () => { eq(ST.epithet('kant', 1),
 console.log('page wiring');
 const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const html = home + '\n' + fs.readFileSync(path.join(ROOT, 'sixty-minds.html'), 'utf8');
-t('quick play and saved matches have direct entry points', () => {
-  for (const mode of ['prototype','resume']) ok(home.includes('bestiary/modes/agora.html?mode=' + mode));
+t('quick play has a direct entry point and, with saving off, there is no Continue', () => {
+  for (const mode of ['prototype','sundering']) ok(home.includes('bestiary/modes/agora.html?mode=' + mode));
+  ok(!home.includes('mode=resume'));
   ok(!home.includes('src="js/game.js"'));
   for (const [,link] of home.matchAll(/<a [^>]*href="([^"?#]+)/g)) {
     ok(fs.existsSync(path.join(ROOT, link)), link);

@@ -23,7 +23,6 @@ function syncPreferences() {
   el('quality').value=read('agora-quality')||'auto';
   el('calm').checked=quietMotion();
   document.documentElement.classList.toggle('calm',quietMotion());
-  el('sky').value=read('agora-garden-sky') || 'cycle';
   el('use3d').checked = read('agora-modes-flat') !== '1';
 }
 el('options').onclick = () => el('settings').showModal();
@@ -43,24 +42,9 @@ el('calm').onchange=e=>{
   window.dispatchEvent(new Event('motionchange'));
 };
 el('quality').onchange=e=>write('agora-quality',e.target.value);
-el('sky').onchange=e=>write('agora-garden-sky',e.target.value);
 el('use3d').onchange = e => write('agora-modes-flat', e.target.checked ? '0' : '1');
 
-async function refresh() {
-  syncPreferences();
-  const link = el('resume');
-  link.hidden = true;
-  const data = read('agora-court-rigs-v1');
-  if (!data) return;
-  try {
-    const {restore,label} = await import('../modes/js/agora/rules.js');
-    const game = restore(data);
-    link.querySelector('small').textContent = 'Round ' + label(game);
-    link.hidden = false;
-  } catch { /* An invalid snapshot must not block starting a new match. */ }
-}
-addEventListener('pageshow', refresh);
-addEventListener('storage', refresh);
+addEventListener('pageshow', syncPreferences);
 
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const field = el('embers');
