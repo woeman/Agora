@@ -7,7 +7,7 @@ const rise = document.getElementById('play') || document.getElementById('first')
 const fallback = document.querySelector('.dusk, .gateway');
 let renderer, gate, frameId, time = 5.5, last = 0, start = 0, travelling = false;
 let width = 0, height = 0, slow = 0, budget = 0, departure, swirl, route = 'dive';
-const ASCENT = 3900;
+const ASCENT = 6400; // Will (Dec 18): much slower than the first cut
 const pointer = {x:0,y:0,vx:0,vy:0,power:0};
 function fail(error) {
   if (error) console.warn('Processional Gate unavailable', error);
@@ -103,8 +103,10 @@ function travel(e,kind){
 }
 link?.addEventListener('click',e=>travel(e,'dive'));
 rise?.addEventListener('click',e=>travel(e,'rise'));
-// The purple whirl the ascent passes through: rippling, swirling water that thickens until it fills the picture.
-function makeSwirl(T,renderer){
+// The light the ascent rises into (Will, Dec 18: realistic, not the earlier painted purple swirl). Sunlight
+// breaking through the surface far above: soft shafts that fan down from a bright source, a faint shimmer of
+// caustics, and a glow that grows until it fills the picture. The turning comes from the camera itself (gate.js).
+function makeLight(T,renderer){
   const cam=new T.OrthographicCamera(-1,1,1,-1,0,1),u={time:{value:0},k:{value:0},ratio:{value:1}},size=new T.Vector2();
   const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,transparent:true,depthTest:false,depthWrite:false,
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -112,22 +114,19 @@ function makeSwirl(T,renderer){
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
       void main(){
-        vec2 p=(v-.5)*vec2(ratio,1.);float r=length(p),a=atan(p.y,p.x);
-        float spin=a+k*(5.5/(r+.25))+time*(.6+2.4*k);
-        vec2 ring=vec2(cos(spin),sin(spin));                              // seamless all the way round
-        float ripple=sin(r*34.-time*7.+3.*sin(spin*3.));
-        float flow=n(ring*1.7+vec2(r*6.-time*1.3,0.))*.6+n(ring*4.3+vec2(0.,r*13.+time))*.4;
-        vec3 deep=vec3(.11,.03,.24),violet=vec3(.47,.18,.86),lilac=vec3(.86,.62,1.),teal=vec3(.18,.62,.78);
-        vec3 c=mix(deep,violet,flow);c=mix(c,lilac,smoothstep(.55,1.,flow)*(.5+.5*ripple));
-        c=mix(c,teal,.18*(1.-k)*smoothstep(.3,.9,n(ring*2.2+r*9.)));
-        c+=vec3(.9,.7,1.)*pow(max(0.,1.-r*1.6),3.)*smoothstep(.6,1.,k); // the light we rise into
-        float edge=smoothstep(1.15-k*1.2,.05,r)+k*k;                     // creeps in from the rim, then floods the centre
-        float alpha=clamp(smoothstep(.12,.95,k)*(.35+.65*edge)+.1*ripple*k,0.,1.);
-        gl_FragColor=vec4(c,alpha);
+        vec2 p=(v-vec2(.5,.62))*vec2(ratio,1.);float r=length(p);
+        vec2 dir=p/max(r,1e-3);                                            // seamless: no angle, no seam
+        float shafts=n(dir*5.+vec2(time*.15,0.))*.65+n(dir*11.-vec2(0.,time*.11))*.35;
+        shafts=smoothstep(.35,.95,shafts)*smoothstep(1.3,.05,r);
+        float caustic=n(p*9.+vec2(time*.6,time*.4))*n(p*13.-vec2(time*.5,time*.7));
+        float core=exp(-r*r/(.02+.5*k*k));                                 // the bright source, widening as we near it
+        vec3 c=vec3(.86,.95,1.)*(core*1.6+shafts*.55+caustic*.25*(1.-k))+vec3(1.,.99,.95)*k*k;
+        float alpha=clamp(k*(core+.45*shafts+.12*caustic)+smoothstep(.55,1.,k),0.,1.);
+        gl_FragColor=vec4(min(c,vec3(1.)),alpha);
         #include <colorspace_fragment>
       }`}));
   mesh.frustumCulled=false;
-  return {draw(t,leg,ratio){u.time.value=t;u.k.value=Math.min(1,Math.max(0,(leg-.32)/.68));u.ratio.value=ratio;
+  return {draw(t,leg,ratio){u.time.value=t;u.k.value=Math.min(1,Math.max(0,(leg-.6)/.4));u.ratio.value=ratio;
     const prev=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(null);renderer.setScissorTest(false);
     renderer.getDrawingBufferSize(size);renderer.setViewport(0,0,size.x/renderer.getPixelRatio(),size.y/renderer.getPixelRatio());
     try{renderer.render(mesh,cam)}finally{renderer.autoClear=prev}}};
@@ -142,7 +141,7 @@ function makeSwirl(T,renderer){
     budget=low?580000:1280000;
     renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false});
     gate=createGate(renderer,low?0:1);
-    swirl=makeSwirl(T,renderer);
+    swirl=makeLight(T,renderer);
     refresh();
   } catch(error) { fail(error); }
 })();

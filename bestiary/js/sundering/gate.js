@@ -21,7 +21,7 @@ export function createGate(renderer,q){
  court.position.set(4.91,.836,-1.27);court.scale.setScalar(.68);
  const plunge=createPlunge(scene,court,q);
  const look=new T.Vector3();
- const rushTo=new T.Vector3(8.9,7.1,-3.4),faceAt=new T.Vector3(11.2,7.7,-11.3),riseTo=new T.Vector3(10.4,17.5,-9.8),lightAt=new T.Vector3(10.6,32,-13.5);
+ const drift=new T.Vector3();
  function frame(t,dt,dive,pointer,settings={}){
   renderer.getDrawingBufferSize(size);const aspect=size.x/size.y;
   const {still=false,specimen=0,turn=0,pass=-1,blue=false}=settings;
@@ -43,16 +43,22 @@ export function createGate(renderer,q){
   cam.position.set(mix(x,4.91,glide)-.47*bank,mix(y,4.406,d)-.558*bank,mix(18+lift,4.306,d));
   look.set(mix(lift*6.02+(1-lift)*max(0,1.53-aspect)*3.82,4.91,glide)+bank*.61,
    mix(4.436-5.18*lift,.836,d)+bank*.45,-1.04*lift*(1-d)-bank*.84);
-  // Quick Play's ascent (Will, Dec 18): rush forward at the sleeping face, then rise up past it towards the light,
-  // turning slowly, while the water swirls purple over the picture (title.js) and carries us to the Sapphire Nocturne.
+  // Quick Play's ascent (Will, Dec 18, second pass: the first rushed straight at the face and looked like a cartoon).
+  // Now it plays like swimming: drift back a little, slowly; swim off to the left; kick upwards fast; the camera
+  // rises into the bright light under the surface and, as it does, we turn over (a roll of the camera itself, no
+  // painted swirl). title.js draws the light; the match page carries on the turn and fades from it into the court.
   const ascend=settings.ascend||0;
+  let roll=0;
   if(ascend>0){
-   const p1=ease(ascend/.5),p2=ease((ascend-.38)/.62);
-   cam.position.lerp(rushTo,p1).lerp(riseTo,p2);
-   look.lerp(faceAt,p1).lerp(lightAt,p2);
-   cam.fov+=9*sin(PI*p1)+14*p2;cam.updateProjectionMatrix();
+   const out=ease(ascend/.3),swim=ease((ascend-.2)/.38),up=ease((ascend-.5)/.32)**1.6,turn=ease((ascend-.62)/.38);
+   const stroke=sin(ascend*tau*2.6)*swim*(1-up);                    // the slow pulse of each stroke
+   drift.set(-3*swim,.15*out-.35*swim+.12*stroke+19*up,2.4*out-.5*swim);
+   cam.position.add(drift);
+   look.add(drift).add(new T.Vector3(-2.2*swim,-2.2*out*(1-up)+9*up,-2.5*up));     // look where we swim, a little down so the plain tops of the stonework stay out of frame, then up to the light
+   cam.fov+=12*up;cam.updateProjectionMatrix();
+   roll=-.16*swim*(1-up)+.05*stroke+2.6*turn**1.7;                  // lean into the swim, then turn over
   }
-  cam.lookAt(look);cam.rotateZ(.0041*cos(.321*t)*float-.019*sin(d*tau)*bank+(ascend>0?1.25*ease((ascend-.45)/.55)**2:0));
+  cam.lookAt(look);cam.rotateZ(.0041*cos(.321*t)*float-.019*sin(d*tau)*bank+roll);
   cam.updateMatrixWorld(true);
   sun.intensity=(1.93+.241*sin(t*.657)+.193*cos(t*.273))*(1-.721*eclipse);
   sun.position.x=-6+1.61*cos(.417*t);rim.intensity=1.02+.16*sin(.338*t);
