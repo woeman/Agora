@@ -72,3 +72,13 @@ export function footwork(board,f,dt,cy,sy,T){
   const v=dt>0?Math.hypot(fx-last.x,fz-last.z)/dt:0;last.x=fx;last.z=fz;
   f.footSpeed=(f.footSpeed||0)+(v-(f.footSpeed||0))*Math.min(1,dt*10);
 }
+
+// Weight on the big hits (Will, Dec 18): a critical or heavy blow, or a killing one, freezes the picture for a few
+// hundredths of a second, jolts the camera a touch and throws a splash ring out across the floor where it lands.
+export function impact(board,f,kill=false){
+  if(!board||board.still||!f)return;
+  board.hitStop=Math.max(board.hitStop||0,kill?.11:.07);
+  board.jolt=Math.max(board.jolt||0,kill?.26:.17);
+  board.ringFx?.(f,'#eaf6ff',kill?1.25:.9);
+  board.ringFx?.(f,'#7fd3ff',kill?.85:.6,.05);
+}

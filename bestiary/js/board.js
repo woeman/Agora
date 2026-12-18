@@ -32,7 +32,7 @@ import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
-import {sidestep,stagger,heavy,footwork} from './footwork.js';
+import {sidestep,stagger,heavy,footwork,impact} from './footwork.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -1081,7 +1081,7 @@ export class Board {
           }
         }
       }
-      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; if (!this.still && e.how !== 'poison' && heavy(f, e.n, list[list.indexOf(e) - 1]?.t === 'crit')) stagger(f); playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; if (!this.still && e.how !== 'poison' && heavy(f, e.n, list[list.indexOf(e) - 1]?.t === 'crit')) { stagger(f); impact(this, f); } playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
@@ -1188,7 +1188,7 @@ export class Board {
         }
         else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
-      else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
+      else if (e.t === 'die' && f) { impact(this, f, true); playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) {
         if(!this.still && !e.illustrated)evade(f,.19);
@@ -1331,7 +1331,9 @@ export class Board {
     const raw = this.clock.getDelta(), dt = Math.min(.05, raw); const T = this.clock.elapsedTime;
     this.pace(raw);
     const rate = this.battle ? Math.min(4,this.playbackRate || 1) : 1;
-    const elapsed = dt * rate;
+    let elapsed = dt * rate;
+    this.lastDt = dt;
+    if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
     if (this.pendingFX?.length) {
       const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
       this.pendingFX=this.pendingFX.filter(x=>x.remaining>0);
@@ -1540,6 +1542,10 @@ export class Board {
     const fog=this.wideRoc && this.battle ? this.S?.fog : null;
     const retreat=fog && this.look && !this.cameraChoices?.orbit
       ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
+    // the camera's jolt on a heavy blow: offset for this frame's render only, so no camera mode is ever moved
+    const jolt = this.jolt > 0 && !this.still ? this.jolt : 0, shift = this._jolt ??= new THREE.Vector3();
+    if (jolt) { this.jolt -= this.lastDt || .016; const a = .06 * Math.min(1, jolt / .17); shift.set((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a * .5); this.C.position.add(shift); this.C.updateMatrixWorld(); }
+    try {
     if(this.arena?.paint) this.arena.paint();
     else if(retreat){
       const {near,far}=fog;
@@ -1547,6 +1553,7 @@ export class Board {
       try{this.R.render(this.S,this.C)}
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
+    } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,f.eclipse ? f.eclipse.tagHeight/f.size : f.tide ? f.tide.tagHeight/f.size : f.air?.94:1.25).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;

@@ -67,7 +67,11 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   // a heavy blow: the body is knocked back (its own -z) by a step
   B.circleW=0;const before=frames(1)[0].z;
   board.events([{t:'atk',a:a.uid,b:b.uid},{t:'crit',u:b.uid},{t:'dmg',u:b.uid,n:Math.round(b.maxhp/6)}]);
-  const reel=Math.min(...frames(40).map(p=>p.z));
+  const cam=board.C.position.clone();
+  let weight=0;const reels=[];for(let i=0;i<40;i++){board.frame();reels.push(B.body.position.z);if(board.hitStop>0&&board.jolt>0)weight++;}
+  assert(weight>0,`${name}: a heavy blow neither paused the picture nor jolted the camera`);
+  const reel=Math.min(...reels);
+  assert(board.C.position.distanceTo(cam)<1e-9,`${name}: the jolt moved the camera for good`);
   assert(before-reel>.16,`${name}: a heavy blow moved it back only ${(before-reel).toFixed(2)}`);
   board.sync([]);
 }
