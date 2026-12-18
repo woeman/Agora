@@ -22,7 +22,7 @@ async function exercise(){
     localStorage.setItem('agora-bestiary-music-v1','off');
     const loaded=new Promise(resolve=>frame.onload=resolve);
     // The original list and unit detail selectors below belong to Sapphire Night.
-    frame.src='/bestiary/modes/agora.html?mode=resume&arena=sapphire-night&flat=1&tut=0';
+    frame.src='/bestiary/modes/agora.html?mode=resume&saves=1&arena=sapphire-night&flat=1&tut=0';
     await loaded;
     const d=frame.contentDocument;
     await d.fonts.ready;
@@ -235,7 +235,7 @@ async function exercise(){
     log.push('chronicles, nine ranks and origins');
     localStorage.removeItem('agora-court-rigs-v1');
     const fresh=new Promise(resolve=>frame.onload=resolve);
-    frame.src='/bestiary/modes/agora.html?mode=classic&region=mideast&seed=14&flat=1&tut=0';
+    frame.src='/bestiary/modes/agora.html?mode=classic&saves=1&region=mideast&seed=14&flat=1&tut=0';
     await fresh;
     const classic=s=>frame.contentDocument.querySelector(s);
     check(classic('html[data-nocturne]'),'Nocturne default in Classic');

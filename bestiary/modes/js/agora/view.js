@@ -158,8 +158,9 @@ $('menuBtn').onclick = () => { if (G && !busy && (!G.pending.length || R.opening
 
 const SLOT = saveSlot;
 // Saving matches is switched off for now (Will, 18 Dec 2026): every visit starts a
-// fresh game, so throw away any match an older version left behind.
-const SAVING = false;
+// fresh game, so throw away any match an older version left behind. ?saves=1 keeps
+// the save machinery working for the automated layout tests.
+const SAVING = Q.get('saves') === '1';
 if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-v1'])) { try { localStorage.removeItem(key); } catch {} }
 let inspecting = false;
 let lastSave, previous = [], saveFailed = false, comparison = null;
