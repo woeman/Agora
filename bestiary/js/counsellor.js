@@ -93,7 +93,9 @@ export function seat(board,id) {
     board.guest.clear();
   }
   if(!id||!RIGGED.has('ph-'+id))return;
-  if(!board.terrace){
+  const underwater=board.arenaTheme==='sundering';
+  if(board.terrace && board.terraceKind!==(underwater?'bubble':'terrace')){board.S.remove(board.terrace);board.terrace=null;board.bubble=null;}
+  if(!board.terrace && !underwater){
     const group=board.terrace=new T.Group();board.S.add(group);
     for(const [r,y,h,c] of [[.57,.03,.27,0x10284a],[.6,.17,.06,0xf3be69],[.5,.24,.105,0x196775],[.49,.31,.04,0xf9ce79],[.44,.34,.04,0x163353]]){
       const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),new T.MeshStandardMaterial({color:c,metalness:.22,roughness:.54}));
@@ -105,6 +107,54 @@ export function seat(board,id) {
     group.add(glow);
     const guest=board.guest=new T.Group();guest.position.y=.36;guest.rotation.y=1.02;guest.scale.setScalar(1.66);group.add(guest);
     group.position.set(-4.37,.02,1.43);
+    board.terraceKind='terrace';
+  }
+  if(!board.terrace){
+    // The philosopher's air bubble (Will, Dec 18: standing on a little terrace at the side looked awkward). Underwater,
+    // the counsel is sealed in a floating bubble of air: a clear skin with a bright rim, a sheen, and a thread of small
+    // bubbles escaping from the top. It bobs slowly. It never enters picking, combat or stats.
+    const group=board.terrace=new T.Group();board.S.add(group);
+    const skin=new T.Mesh(new T.SphereGeometry(1,48,32),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.FrontSide,
+      uniforms:{tint:{value:new T.Color(0xbfefff)},time:{value:0}},
+      vertexShader:`varying vec3 n;varying vec3 v;varying vec3 p;void main(){vec4 w=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-w.xyz);p=position;gl_Position=projectionMatrix*w;}`,
+      fragmentShader:`uniform vec3 tint;uniform float time;varying vec3 n;varying vec3 v;varying vec3 p;
+        void main(){float f=1.-max(0.,dot(normalize(n),normalize(v)));
+          float rim=pow(f,2.4);
+          float film=.5+.5*sin(9.*p.y+4.*p.x+time*1.3);           // a faint soap-film shimmer at the rim
+          vec3 rainbow=mix(vec3(.75,.95,1.),vec3(.85,.75,1.),film);
+          float sheen=pow(max(0.,dot(normalize(n),normalize(vec3(-.45,.6,.65)))),48.); // the window of light on the skin
+          float a=.035+.6*rim+.75*sheen;
+          gl_FragColor=vec4(mix(tint,rainbow,rim)*(.75+.6*rim)+sheen,clamp(a,0.,.9));}`}));
+    skin.renderOrder=3;group.add(skin);
+    const air=new T.Mesh(new T.CircleGeometry(.6,32),new T.MeshBasicMaterial({color:0xd8f6ff,transparent:true,opacity:.14,depthWrite:false}));
+    air.rotation.x=-Math.PI/2;group.add(air); // the pocket of air the philosopher stands on
+    const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xe6fbff,transparent:true,opacity:.55,depthWrite:false}),9);
+    beads.frustumCulled=false;group.add(beads);
+    const glow=new T.PointLight(0xdff4ff,2.2,2.6,1.6);group.add(glow);
+    const guest=board.guest=new T.Group();guest.rotation.y=1.02;guest.scale.setScalar(1.66);group.add(guest);
+    group.position.set(-4.37,.3,1.43);
+    const dummy=new T.Object3D();
+    board.bubble={skin,air,beads,glow,guest,size:1,fit(){
+      // A fixed size: skinned models report loose bounds. The philosopher stands on the air near the bottom of the skin.
+      const r=.95;this.size=r;
+      skin.scale.setScalar(r);skin.position.y=r;
+      guest.position.y=.2;air.position.y=.2;air.scale.setScalar(.85);
+      glow.position.set(.3*r,1.6*r,.4*r);
+    },tick(t){
+      group.position.y=.3+.07*Math.sin(t*.8)+.025*Math.sin(t*1.9+1);
+      group.rotation.z=.025*Math.sin(t*.55);
+      skin.material.uniforms.time.value=t;
+      const r=this.size;
+      for(let i=0;i<9;i++){
+        const k=(t*.22+i/9)%1,sway=.08*Math.sin(t*2.1+i*1.7);
+        dummy.position.set(.15*Math.sin(i*2.3)+sway,2*r+.05+k*1.9,.1*Math.cos(i*1.9));
+        dummy.scale.setScalar((.025+.03*((i*7)%3)/2)*(1-k*.5)*(k<.04?k/.04:1));
+        dummy.updateMatrix();beads.setMatrixAt(i,dummy.matrix);
+      }
+      beads.instanceMatrix.needsUpdate=true;
+    }};
+    board.terraceKind='bubble';board.bubble.fit();board.bubble.tick(0);
   }
   board.terrace.visible=true;
   board.loadModel('ph-'+id,m=>{
@@ -112,7 +162,9 @@ export function seat(board,id) {
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
     board.guest.clear();board.guest.add(guest);
-    board.observe=observe(guest,id);
+        const pose=observe(guest,id),bubble=board.bubble;
+    board.observe=bubble?t=>{pose(t);bubble.tick(t);}:pose;
+    if(bubble)board.observe.react=pose.react;
     const t=board.still?0:board.clock?.elapsedTime||0;
     board.observe(t); if(!board.still) board.observe.react('choose',t);
   });
