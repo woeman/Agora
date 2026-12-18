@@ -32,8 +32,16 @@ namespace Agora.View
         }
         void ShowCreature(Champion c)
         {
-            var body = Open(c.Name, c.Epithet, ShowCodex, "codex"); var row = Kit.Box("cards").Untouched(); body.Add(row); bool forms = CreatureLooks.Of(c.Id, 2) != null;
-            for (int star = 1; star <= (forms ? 3 : 1); star++) { var v = new Pane(Pane.Look.Card, "pick", "form-pick"); v.Edge(Kit.Cost(c.Cost), 2); v.With(Kit.Portrait(c.Id, c.Name, star, "form-art"), forms ? new Stars(star) : null, forms ? Kit.Text(CreatureLooks.Title(c.Id, star), "pick-name") : null); row.Add(v); }
+            var body = Open(c.Name, c.Epithet, ShowCodex, "codex"); var row = Kit.Box("cards").Untouched(); body.Add(row); bool forms = CardArt.HasRanks(c.Id);
+            for (int star = 1; star <= (forms ? 3 : 1); star++)
+            {
+                var v = new Pane(Pane.Look.Card, "pick", "form-pick");
+                v.Edge(Kit.Cost(c.Cost), 2);
+                string title = forms ? CreatureLooks.Title(c.Id, star) : null;
+                v.With(Kit.Portrait(c.Id, c.Name, star, "form-art"), forms ? new Stars(star) : null,
+                    string.IsNullOrEmpty(title) ? null : Kit.Text(title, "pick-name"));
+                row.Add(v);
+            }
             body.Add(Kit.Text($"{c.Cost} gold.  {string.Join(", ", c.Traits.Where(G.Synergies.ContainsKey).Select(t => G.Synergies[t].Name))}", "codex-text"));
             if (!string.IsNullOrEmpty(c.Myth)) body.Add(Kit.Text(c.Myth, "codex-text", "myth"));
             if (c.Ability != null) body.Add(Kit.Text($"<color=#f6dca0>{c.Ability.Name}</color>  {Kit.Say(G, c.Ability, 1)}", "codex-text"));
