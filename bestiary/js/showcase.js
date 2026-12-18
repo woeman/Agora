@@ -1,3 +1,5 @@
+import {seaGallery} from './tiamat-sea.js';
+import {falakVoid} from './falak-void.js';
 import {apepSun} from './apep-eclipse.js';
 import {nasnasGallery} from './nasnas-gallery.js';
 import {prepareJinn,jinnMotion} from './jinn.js';
@@ -68,7 +70,12 @@ export function showcase(cv,progress) {
   scene.add(ticks);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
+  // Each Falak rank has a different profile. Preserve manual orbit adjustments on rank changes.
+  const falakYaw=[.733,-.593,-.105],falakTilt=[.296,.209,.157];
   function reset(){
+    if(profile?.id==='tiamat'||profile?.id==='falak'){
+      yaw=0;tilt=.19;zoom=1;dirty=true;return;
+    }
     if(profile?.id==='apep'){
       const i=profile.star-1;
       yaw=[.35,.18,.08][i];tilt=[.37,.19,.145][i];zoom=1;dirty=true;return;
@@ -187,6 +194,18 @@ export function showcase(cv,progress) {
         const wide=attack || cast || ['judgment','walk','taunt','death'].includes(clip.name);
         y=[.975,1.08,1.32][i]*k;
         range=(wide ? [6.5,6.4,6.8] : [4.7,6.24,6.3])[i]*k;
+      }else if(profile.id==='tiamat'){
+        // Protect the arching mace and both wing pairs through a full strike.
+        const k=profile.finish.galleryScale[i],fall=clip.name==='death';
+        const wide=attack || ['taunt','display','walk'].includes(clip.name);
+        y=(fall?[1.26,1.66,2.06]:[1.03,1.97,2.36])[i]*k;
+        range=(cast?[11.68,12.72,11.62]:fall?[11.12,12.36,12.19]:wide?[10.53,11.95,11.41]:[8.72,9.72,10.54])[i]*k;
+      }else if(profile.id==='falak'){
+        // Allow the lure to swing forward and the seven jaws to flare during the bite.
+        const k=profile.finish.galleryScale[i];
+        const wide=cast || clip.name==='death';
+        y=(attack?[.69,1.53,1.98]:wide?[.79,1.62,2.02]:[.29,1.38,1.92])[i]*k;
+        range=(attack?[9.68,9.19,9.37]:wide?[7.84,8.06,9.18]:[7.29,7.29,8.99])[i]*k;
       }else if(profile.id==='apep'){
         // The low first rank strikes along the plinth. The later heads rise vertically.
         const k=profile.finish.galleryScale[i];
@@ -221,12 +240,31 @@ export function showcase(cv,progress) {
         y=[.66,.805,.833][i]+(cast ? .22 : 0);range=[3.37,3.79,4.03][i]+(cast ? .9 : attack ? .53 : 0);
       }
     }
-    const dist=range*zoom/Math.min(1,camera.aspect*.94);
     turn.rotation.y=yaw;
+    let elevation=tilt;
+    if(profile?.id==='tiamat'){
+      const i=profile.star-1;
+      turn.rotation.y+=[.673,.836,.062][i];
+      elevation=T.MathUtils.clamp(tilt-.19+[.179,.153,.093][i],-.06,1.05);
+      const orbit=[12.45,14.54,15.04][i]*profile.finish.galleryScale[i];
+      const offset=2*Math.abs(Math.sin(yaw/2))+Math.abs(tilt-.19);
+      range=T.MathUtils.lerp(range,Math.max(range,orbit),T.MathUtils.smoothstep(offset,0,.456));
+    }
+    if(profile?.id==='falak'){
+      const i=profile.star-1;
+      turn.rotation.y+=falakYaw[i];
+      elevation=T.MathUtils.clamp(tilt-.19+falakTilt[i],-.06,1.05);
+      // As the coil turns broadside, ease out to its swept radius at neutral zoom.
+      const wide=cast || clip.name==='death';
+      const orbit=(attack?[12.16,9.78,11.12]:wide?[9.93,8.31,10.36]:[9.22,8.24,10.11])[i];
+      const turnAmount=2*Math.abs(Math.sin(yaw/2))+Math.abs(tilt-.19);
+      range=T.MathUtils.lerp(range,orbit*profile.finish.galleryScale[i],T.MathUtils.smoothstep(turnAmount,0,.47));
+    }
+    const dist=range*zoom/Math.min(1,camera.aspect*.94);
     const focus=profile?.id==='fafnir'?(cast?2.15*profile.finish.galleryScale[profile.star-1]:.14):
       profile?.id==='manticore'&&cast?.65:0;
     const x=focus*Math.sin(yaw),z=focus*Math.cos(yaw);
-    camera.position.set(x,y+Math.sin(tilt)*dist,z+Math.cos(tilt)*dist);
+    camera.position.set(x,y+Math.sin(elevation)*dist,z+Math.cos(elevation)*dist);
     camera.lookAt(x,y,z);
     if(split){
       camera.updateMatrixWorld();
@@ -353,6 +391,8 @@ export function showcase(cv,progress) {
       renderer.localClippingEnabled=!!mirror;
       split=nasnasGallery(scene,turn,gl,mirror,quality.lite);
     }else if(ranked?.finish.sky)fire=skyFire(model,id,star,quality.lite);
+    else if(ranked?.id==='tiamat')life=seaGallery(model,ranked.star,quality.lite);
+    else if(ranked?.id==='falak')life=falakVoid(model,ranked.star,quality.lite);
     else if(ranked?.id==='apep')life=apepSun(model,star,quality.lite);
     else if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);
     else if(ranked){

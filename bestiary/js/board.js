@@ -54,6 +54,8 @@ const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
 const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.3}; // Karkadann much bigger (Will, Dec 18; with the size pass it stands about 1.45x its old size) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
+import {seaMotion,tiamatRelease} from './tiamat-sea.js';
+import {voidMotion,falakRelease} from './falak-void.js';
 import {eclipseMotion} from './apep-eclipse.js';
 import {tidalMotion} from './jormungandr-tide.js';
 import {nightForm} from './nocturne-ranks.js';
@@ -63,6 +65,10 @@ import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 // Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
 const figureSize=(id,star)=>.84+Math.min(10,byId[id].cost)*.08+(star-1)*.12;
+function tagHeight(f,fallback){
+  const effect=f.seaFx || f.voidFx || f.eclipse || f.tide;
+  return effect ? effect.tagHeight/f.size : fallback;
+}
 // Cast the main silhouette only. Fire, water, particles and small ornaments
 // add hundreds of shadow draws to a full board, often for subpixel details.
 function jinnShadow(material){
@@ -188,7 +194,7 @@ function jewelTick(f, dt) {
   J.halo.material.opacity = .18 + .55 * pulse + .7 * u; J.halo.scale.setScalar(1 + .8 * pulse + 2.2 * u); J.core.material.opacity = .45 + .5 * Math.max(pulse, u);
 }
 // a few of ChatGPT's rigged moves don't suit the board, so those creatures play a calmer clip of their own in that slot (Dec 13 review):
-// Garuda's taunt flies off the floor, Falak's crawl smears its tail
+// Garuda's taunt flies off the floor
 export {CLIP_SWAP} from './pose.js';
 function clipSet(f, root, clips) {
   f.mixer = new THREE.AnimationMixer(root); const by = Object.fromEntries(clips.map(c => [c.name, c]));
@@ -231,7 +237,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
-  if((f.eclipse || f.tide || f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
+  if((f.seaFx || f.voidFx || f.eclipse || f.tide || f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -556,7 +562,7 @@ export class Board {
     if((this.algolCues?.size || this.algolPending) && (battle || this.comparing))cancelUnmask(this);
     if (this.battle && this.battle !== battle) {
       for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
-      for(const old of this.figs.values()){land(old);old.tide?.cancel();old.eclipse?.cancel()}
+      for(const old of this.figs.values()){land(old);old.tide?.cancel();old.eclipse?.cancel();old.voidFx?.cancel();old.seaFx?.cancel()}
       this.battleLight?.reset();
       this.pendingFX = [];
       this.shake = 0;
@@ -668,7 +674,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
-    land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose();
+    land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
@@ -810,6 +816,8 @@ export class Board {
     f.jinn?.dispose(); f.jinn=null;
     f.tide?.dispose(); f.tide=null;
     f.eclipse?.dispose(); f.eclipse=null;
+    f.voidFx?.dispose(); f.voidFx=null;
+    f.seaFx?.dispose(); f.seaFx=null;
     f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
     f.coating?.dispose(); f.coating=null;
@@ -827,7 +835,9 @@ export class Board {
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
-    if (SLITHER.has(f.cid) && !(custom && (f.cid==='jormungandr'||f.cid==='apep'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
+    // A failed rank request can still resolve to the skinned one-star model.
+    const seaRig=form?.id==='tiamat' && (custom || f.modelKey==='tiamat');
+    if (SLITHER.has(f.cid) && !seaRig && !(custom && (f.cid==='jormungandr'||f.cid==='apep'||f.cid==='falak'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
     f.nasRig=custom && form.id==='nasnas' ? s.children[0] : null;
     if (f.modelKey === rankForm('girtablilu', 3)?.key) eclipse(s);
     if (m.clips?.length) {
@@ -836,6 +846,18 @@ export class Board {
         // Match this copy's idle phase once. Strikes and casts never reset the current.
         f.jinn=jinnMotion(s,m.jinn);
         f.jinn.seek(f.acts.idle.time);
+      }else if(seaRig){
+        // The wave hits at 69% of the cast. Change only board playback speed.
+        f.acts.cast?.setDuration(.60/.69);
+        f.seaFx=seaMotion(this,f,this.lite);
+        f.mouthB=f.seaFx.source;
+        f.look=null;
+      }else if(custom && form.id==='falak'){
+        // Close at 64% of the clip on the existing 600 ms impact.
+        f.acts.cast?.setDuration(.60/.64);
+        f.voidFx=voidMotion(this,f,this.lite);
+        f.mouthB=f.voidFx.source;
+        f.look=null;
       }else if(custom && form.id==='apep'){
         // The eclipse peaks at half the clip, on the existing 600 ms contact.
         f.acts.cast?.setDuration(1.2);
@@ -857,7 +879,7 @@ export class Board {
       f.mixer.update(0); // a posed first frame, including reduced motion
     }
     if (f.cid === 'apep' && !f.eclipse && f.mouthB && !legendary(f)) froth(f);
-    if(!f.eclipse && !f.hollow && !f.nasRig && !f.jinn)looks(f,s);
+    if(!f.seaFx && !f.voidFx && !f.eclipse && !f.hollow && !f.nasRig && !f.jinn)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
@@ -948,8 +970,8 @@ export class Board {
     list=list.map(e=>e.t==='cast'?{...e}:e);
     list.forEach((e, i) => { // each special's targets: the ability's blows that follow it, up to the next special
       if (e.t !== 'cast') return; const tg = []; let main = null;
-      const effects=this.byUid(e.u)?.performance;
-      if(this.byUid(e.u)?.eclipse || this.byUid(e.u)?.tide || effects?.ossuary || effects?.damavand){
+      const caster=this.byUid(e.u),effects=caster?.performance;
+      if(caster?.seaFx || caster?.voidFx || caster?.eclipse || caster?.tide || effects?.ossuary || effects?.damavand){
         // Only this volley waits for the strike. A later attack in the same
         // batch, even against the same victim, keeps its own contact time.
         e.volley=[];
@@ -1050,8 +1072,9 @@ export class Board {
         }
         playClip(a, swing); a.faceT = .5; if (a.jewel) a.jewel.up = .7; if (a.cid === 'kraken' && !legendary(a)) krakenSplash(this, b, 1, .4); // snaps square on to its foe as it strikes
         a.lastAct = this.clock.elapsedTime;
-        if (a.eclipse) {
-          const release=({attack:.30,attack2:.40,attack3:.367,attack4:.467})[swing]??.30;
+        if (a.eclipse || a.voidFx || a.seaFx) {
+          const strike=a.seaFx ? tiamatRelease : a.voidFx ? falakRelease : null;
+          const release=strike && a.acts[swing] ? strike(a.acts[swing].getClip()) : ({attack:.30,attack2:.40,attack3:.367,attack4:.467})[swing]??.30;
           const contact=release+(e.ranged?.212:0);
           if(!this.still && alignImpact(list,e,contact,timed)){
             if(e.ranged)this.schedule(()=>{
@@ -1102,9 +1125,13 @@ export class Board {
           lag=airStrike(this,f,tg[0],'cast',true,{special:true});
           if(legendary(f))legendCast(this,f,list,e,timed);
         }
-        else if (f.eclipse) {
+        else if (f.eclipse || f.voidFx || f.seaFx) {
           playClip(f,'cast');
-          if(f.eclipse.start(tg)){
+          // The primary tile can differ from the first damage or block event.
+          const area=f.seaFx || f.voidFx;
+          const centre=area && this.byUid(e.target);
+          if((area || f.eclipse).start(centre ? [centre] : tg)){
+            if(f.seaFx)f.faceT=.60;
             for(const hit of e.volley)timed.set(hit,.60);
             for(const victim of tg)this.schedule(()=>{
               if(this.figs.get(victim.key)===victim&&!victim.dead)this.flashFx(victim,'ab');
@@ -1246,12 +1273,12 @@ export class Board {
   flash(col, s = .3) { if (this.still) return; const el = document.createElement('div'); el.className = 'scrflash'; el.style.background = `radial-gradient(circle, #${new THREE.Color(col).getHexString()}cc, transparent 70%)`; this.ov.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 0; }); setTimeout(() => el.remove(), s * 1000 + 400); }
   byUid(uid) { if (uid == null) return null; for (const f of this.figs.values()) if (f.unit && f.unit.uid === uid) return f; return null; }
   shot(a, b) {
-    const col = new THREE.Color(a.eclipse ? 0xff963a : KINDS[byId[a.cid].kinds[0]].col);
+    const col = new THREE.Color(a.seaFx ? 0x78cfdc : a.voidFx ? (a.star===3 ? 0xff6176 : 0xd4bcff) : a.eclipse ? 0xff963a : KINDS[byId[a.cid].kinds[0]].col);
     const m = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
     const halo = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false})); m.add(halo);
     const from=airPoint(a,undefined,.7), to=airPoint(b,undefined,.55);
-    if(a.eclipse)a.mouthB.getWorldPosition(from);
-    this.S.add(m); this.fx.push({m, t: 0, life: a.eclipse ? .212 : Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, target:b, kind: 'shot'});
+    if(a.seaFx || a.voidFx || a.eclipse)a.mouthB.getWorldPosition(from);
+    this.S.add(m); this.fx.push({m, t: 0, life: a.seaFx || a.voidFx || a.eclipse ? .212 : Math.min(.32, .12 + from.distanceTo(to) * .05), from, to, target:b, kind: 'shot'});
   }
   // a quick bright burst where a blow lands, in the colour of the blow
   flashFx(f, how) {
@@ -1412,11 +1439,13 @@ export class Board {
       else f.g.position.lerp(f.to, Math.min(1, dt * (f.pulled ? 4 : 9))); if (f.pulled > 0) f.pulled -= dt; // a grabbed creature waits for the arm, then is hauled in
       // Calm motion (Will, Dec 13): every creature moves as one solid piece, with no squash or stretch. At rest it barely
       // hovers and sways, each on its own slow timing; attacks step in and back, hits slide it back a touch, and every move eases.
-      const fl = byId[f.cid]?.float, idle = this.still || f.dead ? 0 : 1;
+      const fl = byId[f.cid]?.float, idle = this.still || f.dead || f.seaFx ? 0 : 1;
       // in a fight every champion turns to face the one it is fighting (Will, Dec 13), easing round rather than snapping
       if (u && this.battle && !f.dead) { const tf = f.rubyLock || f.bullStrike?.target || f.ossuaryStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
         const mv = !f.pushed && f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
-        const want = mv ? Math.atan2(f.to.x - f.g.position.x, f.to.z - f.g.position.z) : tf ? Math.atan2(tf.g.position.x - f.g.position.x, tf.g.position.z - f.g.position.z) : (f.side === 'A' ? Math.PI : 0);
+        // Primeval Sea stays aimed at the flooded tile even after a retarget.
+        const aim=f.seaFx?.targetPoint || (mv ? f.to : tf?.g?.position);
+        const want=aim ? Math.atan2(aim.x-f.g.position.x,aim.z-f.g.position.z) : (f.side==='A' ? Math.PI : 0);
         let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
@@ -1517,7 +1546,9 @@ export class Board {
       }
       f.tide?.update(dt);
       f.eclipse?.update(dt);
-      if (!this.still && f.acts && !f.eclipse && !f.tide && !f.nasRig && !f.hollow && !f.jinn && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
+      f.voidFx?.update(dt);
+      f.seaFx?.update(dt);
+      if (!this.still && f.acts && !f.seaFx && !f.voidFx && !f.eclipse && !f.tide && !f.nasRig && !f.hollow && !f.jinn && !(f.combat && f.cid==='kraken')) fourthAura(this, f, T);
       if (f.rankAura) {
         if (f.dead) { f.rankAura.dispose(); f.rankAura = null; }
         else {
@@ -1608,12 +1639,12 @@ export class Board {
     }else this.R.render(this.S,this.C);
     } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
-      airPoint(f,v,f.eclipse ? f.eclipse.tagHeight/f.size : f.tide ? f.tide.tagHeight/f.size : f.air?.94:1.25).project(this.C);
+      airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
     }
     for (const x of this.fx) if (x.kind === 'num') {
       const k = Math.min(1, x.t / x.life);
-      airPoint(x.f,v,x.f.eclipse ? x.f.eclipse.tagHeight/x.f.size : x.f.tide ? x.f.tide.tagHeight/x.f.size : x.f.air?.83:1.1).project(this.C);
+      airPoint(x.f,v,tagHeight(x.f,x.f.air?.83:1.1)).project(this.C);
       x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40 - (x.slot || 0) * 17}px)${x.big ? ` scale(${1 + .35 * Math.max(0, 1 - x.t / .18)})` : ''}`;
       x.el.style.opacity = 1 - k * k;
     }

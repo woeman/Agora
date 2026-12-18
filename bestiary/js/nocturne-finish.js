@@ -51,6 +51,31 @@ export function finishRank(root, form) {
       mesh.frustumCulled=false;
       mat.envMapIntensity=mat.metalness>.4 ? finish.light*.78 : .78;
       if(form.id==='jormungandr')glacialLight(mat,star);
+      if(form.id==='tiamat'){
+        // Warm light on worn keratin, cool sea reflection at grazing angles.
+        if(/aqua|coal|rift/.test(kind))mat.emissiveIntensity=1.32;
+        if(/^(skin|ice|claw|rock|custom_web)$/.test(kind)){
+          mat.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+              float shore=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+              float sunlit=max(dot(normal,normalize(vec3(-.58,.71,.52))),0.);
+              outgoingLight+=diffuseColor.rgb*(vec3(.46,.57,.62)+sunlit*vec3(1.14,.94,.72));
+              outgoingLight+=mix(vec3(.046,.097,.119),vec3(.159,.118,.064),sunlit)*shore;
+              #include <opaque_fragment>`);
+          };
+          mat.customProgramCacheKey=()=>'tiamat-scales';
+        }
+      }
+      if(form.id==='falak' && /keratin|skin/.test(mat.name)){
+        // A narrow silver edge separates overlapping coils under blue court light.
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+            float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+            outgoingLight+=diffuseColor.rgb*vec3(.55,.49,.69)+vec3(.063,.052,.092)*edge;
+            #include <opaque_fragment>`);
+        };
+        mat.customProgramCacheKey=()=>'falak-scales';
+      }
       if(form.id==='apep'){
         // Grazing light on the ridges keeps the scale rows visible under the blue court light.
         if(/keratin|scutes|skin|horn|bronze/.test(mat.name)){

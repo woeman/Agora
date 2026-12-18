@@ -29,6 +29,16 @@ const finishes = {
     boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
     sky:true, motif:'prism', colour:0x48ffe2, light:3.15
   },
+  tiamat: {
+    ranks:[['The Brine Bastion',64,49],['The Winged Deluge',33,35],['Mother of the Abyss',51,29]],
+    firstBlood:true, boardScale:[.397,.394,.406], galleryScale:[.395,.404,.412],
+    portraitRatio:1, motif:'primeval', colour:0x72e4d9, light:2.95
+  },
+  falak: {
+    ranks:[['The Lure',67,63],['The Abyssal Hunter',39,29],['The Last Heaven',51,39]],
+    firstBlood:true, boardScale:[.353,.41,.429], galleryScale:[.448,.514,.444],
+    portraitRatio:1, motif:'void', colour:0xba8deb, light:2.95
+  },
   apep: {
     ranks:[['The Fettered Viper',55,49],['The Unbinding',56,31],['The Eclipse',52,35]],
     firstBlood:true, boardScale:[.397,.445,.43], galleryScale:[.476,.525,.446],
