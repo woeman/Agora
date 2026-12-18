@@ -166,8 +166,8 @@ function tidyWingRoots(scene) {
 // or the bull's ruby mustn't move the centre of the figure on its tile.
 export function placeFirstBlood(root,form,k) {
   const i=form.star-1;
-  // Garuda's root is at the soles, independent of the wings and crown.
-  if(form.id==='garuda')root.position.set(0,0,0);
+  // Both hybrids have a fixed sole pivot, independent of the wings and regalia.
+  if(form.id==='garuda'||form.id==='anzu')root.position.set(0,0,0);
   else if(form.id==='whitediv'){
     // Centre the stance of all three ranks. Neither the mace nor the orrery
     // contributes to this pivot, and the stationary root bone stays intact.

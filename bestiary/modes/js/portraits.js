@@ -3,7 +3,7 @@
 // A single entry means the illustration is shared by all ranks. A missing
 // entry in a multi-rank set must never quietly resolve to another rank.
 const paintings = {
-  anzu:[[49,36]],
+  anzu:[[40,22],[43,31],[39,30]],
   apep:[[43,35]],
   bahamut:[[42,38],[39,36],[41,38]],
   djinn:[[51,34],[53,30],[49,39]],

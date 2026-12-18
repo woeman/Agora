@@ -34,6 +34,11 @@ const finishes = {
     firstBlood:true, boardScale:[.68,.706,.728], galleryScale:[.68,.68,.645],
     portraitRatio:1, motif:'violet', colour:0xb15bff, light:2.6
   },
+  anzu: {
+    ranks:[['Oathbreaker',40,22],['Black Squall',43,31],['Eclipse Regent',39,30]],
+    firstBlood:true, boardScale:[.60,.625,.645], galleryScale:[.60,.61,.62],
+    portraitRatio:1, motif:'tablet', colour:0xffc86b, light:2.85
+  },
   garuda: {
     ranks:[['The Serpent Hunter',46,27],['The Golden Vanguard',53,31],['The Immortal King of Birds',49,38]],
     firstBlood:true, boardScale:[.66,.67,.645], galleryScale:[.645,.62,.555],

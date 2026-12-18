@@ -22,7 +22,7 @@ const origin=new T.Vector3(), aim=new T.Vector3();
 export const winged=f=>!!byId[f?.cid]?.kinds.includes('winged');
 
 // Lamassu travels with the flock but retains Guardian targeting and its gate.
-export const airborne=f=>isSkyborne(byId[f?.cid]);
+export const airborne=f=>f?.cid!=='anzu' && isSkyborne(byId[f?.cid]);
 
 export function airPoint(f,out=new T.Vector3(),height=.48){
   out.copy(f.g.position);
@@ -144,6 +144,7 @@ export function airStrike(board,a,b,clip,landed,{ranged,special,clash}){
 // A pass has two poses, even when only one champion attacks. Both use fixed
 // world-space contact points so neither chases last frame's correction.
 function cross(a,b,delay){
+  if(b.cid==='anzu')return false; // never pull the grounded interceptor into an orbit
   const x=a.air,y=ensure(b);
   const active=s=>s?.meet && s.t<=s.hold;
   // Never pull a pinned defender, a gate cast or an existing attack away
