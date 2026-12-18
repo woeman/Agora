@@ -155,6 +155,12 @@ function reveal(button){
 }
 async function show(d,switchRank=false){
   if(!d)return;
+  // Moving to another champion always opens on its one-star form (Will, Dec 18), so the shelf shows one stars too.
+  if(!switchRank && active && d.id!==active.id && star!==1){
+    star=1;
+    for(const tile of $('gList').querySelectorAll('[data-id]'))
+      if(rankForm(tile.dataset.id,2)||rankForm(tile.dataset.id,3))tile.querySelector('.art').innerHTML=painting({id:tile.dataset.id},'art/',1);
+  }
   // Keep a paused pose, camera and chosen attack while comparing ranks.
   // A fast second click must preserve the pose from the last completed load.
   if(!switchRank){
