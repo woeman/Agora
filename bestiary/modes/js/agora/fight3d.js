@@ -325,6 +325,9 @@ export function returnToBoard() {
 const pointers=new Map();
 let moved=false, blockClick=false, blockTimer;
 function clearPointers(){pointers.clear();moved=false;}
+// view.js says whether a press lands on something it will pick up (a champion, a tray item): that press is a drag, not an orbit.
+let grabTest=null;
+export function setGrabTest(fn){grabTest=fn;}
 function canLook(){
   return !!(B3?.cameraChoices && b3on && isNocturne() &&
     (planHost || $('arena3d').classList.contains('on')) && !$('modal').classList.contains('show'));
@@ -369,20 +372,24 @@ export function cameraKey(e) {
 }
 function bindOrbit(){
   const active=()=>canLook() && (cameraLooking() || !$('restoreHud').hidden || B3.cameraChoices.phase==='combat');
-  const valid=e=>active() && !e.target.closest('button:not(#restoreHud),.camera-look,.battle-camera,[data-camera-action]');
   const gap=()=>{
     const [a,b]=pointers.values();
     return Math.max(8,Math.hypot(a.x-b.x,a.y-b.y));
   };
+  // Pinch and the scroll wheel always zoom, in every view (Will, Dec 18). A one-finger drag still belongs to the
+  // formation on the plain board view, and to whatever champion it starts on in any view.
+  const zoomable=e=>canLook() && !e.target.closest('button:not(#restoreHud),.camera-look,.battle-camera,[data-camera-action]');
   function start(e){
-    if(!valid(e) || e.button!==0 || pointers.size>=2)return;
+    if(!zoomable(e) || e.button!==0 || pointers.size>=2)return;
+    if(!pointers.size && grabTest?.(e))return;
     if(!pointers.size){moved=false;blockClick=false;}
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
   function move(e){
     const p=pointers.get(e.pointerId);
-    if(!p || !active())return;
+    if(!p || !canLook())return;
+    if(pointers.size===1 && !active())return; // the plain board view: one finger places champions
     const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(!moved && pointers.size===1 && Math.hypot(dx,dy)<5)return;
     moved=true;
@@ -404,7 +411,7 @@ function bindOrbit(){
     el.addEventListener('pointermove',move);
     for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,end);
     el.addEventListener('wheel',e=>{
-      if(!valid(e))return;
+      if(!zoomable(e))return;
       e.preventDefault();
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
       turnOrbit(0,0,Math.exp(Math.max(-.45,Math.min(.45,delta*.0014))));
@@ -620,7 +627,7 @@ export function celebrate(uid,star) {
   }
   B3.num(f,'★'.repeat(star),'cast');
 }
-export function pick3d(x, y) { return planHost && B3 && !cameraLooking() ? B3.pick(x, y) : null; }
+export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; } // works from any camera view (Will, Dec 18)
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
 export async function scene(region, list, drift = .3) {

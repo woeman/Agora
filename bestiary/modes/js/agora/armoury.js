@@ -96,6 +96,7 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
           <input type="search" data-search aria-label="Search items, effects and ingredients" placeholder="Search by name, effect or ingredient" autocomplete="off">
           <select data-filter aria-label="Filter items">${sections.map(k=>'<option value="'+k+'">'+(k==='Build'?'Suggested':k==='All'?'All items':k)+'</option>').join('')}</select>
         </div>
+        <button class="arm-chart-toggle" data-chart aria-pressed="false">Recipe chart: every pair at a glance</button>
         <div class="component-title">Choose a component to see its eight recipes</div>
         <div class="component-rail">${parts}</div>
         <div class="arm-count"><span aria-live="polite"></span><button data-reset>Clear</button></div>
@@ -111,7 +112,19 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
     details.innerHTML=chosen?inspectItem(G,unit,chosen):'';
     details.scrollTop=0;
   };
+  // The recipe chart (Will, Dec 18: easier to see how items combine): the eight components across and down, the
+  // full item where they meet. Lit: you hold both parts in your tray right now.
+  function chart(){
+    const have=c=>count(c), key=(a,b)=>[a,b].sort().join('+');
+    const head='<th></th>'+COMP_IDS.map(c=>`<th><button data-material="${c}" title="${itemName(c)}">${icon(c)}${have(c)?'<em>'+have(c)+'</em>':''}</button></th>`).join('');
+    const rows=COMP_IDS.map(a=>'<tr><th><button data-material="'+a+'" title="'+itemName(a)+'">'+icon(a)+(have(a)?'<em>'+have(a)+'</em>':'')+'</button></th>'+
+      COMP_IDS.map(b=>{const k=key(a,b),lit=a===b?have(a)>=2:have(a)&&have(b);
+        return `<td><button data-item="${k}" class="${lit?'lit':''}" title="${itemName(a)} + ${itemName(b)} = ${itemName(k)} · ${bonuses(k)}">${icon(k)}</button></td>`;}).join('')+'</tr>').join('');
+    return '<table class="recipe-chart"><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table><p class="arm-hint">Lit: you hold both parts. Tap an item for its full effect.</p>';
+  }
   function refresh(show=false){
+    q('[data-chart]').setAttribute('aria-pressed',String(!!state.chart));
+    if(state.chart){ q('.arm-count span').textContent='36 items · 8 components'; grid.innerHTML=chart(); detail(show&&chosen); return; }
     const keys=fits();
     if(!keys.includes(chosen))chosen=keys.find(stateFor)||keys[0];
     const intro=state.part?itemName(state.part)+' · '+keys.length+' combinations':
@@ -156,13 +169,14 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
       }
       return back();
     }
-    if(d.reset!=null)return reset();
-    if(d.material)return reset(d.material===state.part&&b.closest('.component-rail')?'':d.material);
+    if(d.chart!=null){state.chart=!state.chart;chosen=null;return refresh();}
+    if(d.reset!=null){state.chart=false;return reset();}
+    if(d.material){state.chart=false;return reset(d.material===state.part&&b.closest('.component-rail')?'':d.material);}
     if(d.give!=null)return equip(+d.give);
     if(d.item){
       chosen=d.item;
       for(const el of grid.querySelectorAll('[data-item]'))el.setAttribute('aria-pressed',String(el.dataset.item===chosen));
-      detail(narrow());
+      detail(state.chart||narrow());
       if(narrow())exit.focus({preventScroll:true});
     }
     if(d.forge&&d.forge===chosen&&unit&&change(()=>craft(G,unit.uid,chosen)))complete(unit,chosen);

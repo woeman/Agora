@@ -16,7 +16,7 @@ import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest} from './fight3d.js';
 import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
 import {championPanel, championFace, highlights, statLine} from './champion.js';
@@ -467,7 +467,7 @@ function previewTile(target) {
   hint.textContent=reason || `${String.fromCharCode(65+c)}${r-HALF+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}${changes.length?' · '+describeChanges(changes):''}`;
 }
 function tileAt(el,x,y) {
-  if(cameraLooking() || !el?.closest('#floor')) return null;
+  if(!el?.closest('#floor')) return null;
   const t=pick3d(x,y) || el.closest('.cell')?.dataset ||
     R.you(G).board.find(u=>u.uid===+el.closest('.u')?.dataset.uid);
   return t && (!t.zone || t.zone==='board')?{c:+t.c,r:+t.r}:null;
@@ -483,7 +483,8 @@ function drawFloor() {
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
   const guide=tileGuide(selU);
   if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
-  for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
+  const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
+  for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : fit ? 'fit-' + fit(u) : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
   const rd = roundOf(G.round);
   h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
@@ -502,13 +503,13 @@ function drawFloor3d(me, f, selU) {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
-    tileGuide(selU), false, watching(me))?.trackPromotions(me);
+    sel?.type==='item' ? itemGuide(sel.idx) : tileGuide(selU), false, watching(me))?.trackPromotions(me);
   // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
   if (planReady()) board3d().then(b => b?.preload?.([...me.bench, ...me.shop.filter(Boolean).map(cid => ({cid: cid.cid || cid, star: 1})),
     ...G.players.filter(p => p !== me && p.hp > 0).flatMap(p => [...p.board, ...p.roster])]));
 }
+// Any camera view works for placing and tapping champions (Will, Dec 18): the chosen view is kept, never snapped back.
 function tap3d(e) {
-  if (cameraLooking()) return;
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
   if (!s || s.zone !== 'board') return;
   const u = me.board.find(x => x.c === s.c && x.r === s.r);
@@ -523,7 +524,6 @@ function destination(u) {
 function placeAt(uid, c, r) {
   // A destination from a scenic view must never become a placement. Restore
   // the stable board first, then let the player choose the square afresh.
-  if (cameraLooking()) { returnToBoard(); render(); return toast('Board view restored. Choose a square.'); }
   const {reason,changes}=previewMove(G,uid,c,r);
   if(reason) {render();return toast(reason)}
   if(!change(()=>R.place(G,uid,c,r))) return;
@@ -531,7 +531,7 @@ function placeAt(uid, c, r) {
   if(changes.length)toast(describeChanges(changes));
 }
 $('floor').onclick = e => {
-  if (busy || !G || cameraLooking() || e.target.closest('[data-camera-action]')) return;
+  if (busy || !G || e.target.closest('[data-camera-action]')) return;
   if (courtHit(e.target)) return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (tok) return destination(R.you(G).board.find(u => u.uid === +tok.dataset.uid));
@@ -539,10 +539,9 @@ $('floor').onclick = e => {
 };
 $('floor').addEventListener('camera-viewchange', () => { if (G && !busy) planning(); });
 function tapUnit(uid) {
-  returnToBoard();
   const me = R.you(G);
   if (inspecting && isNocturne() && !sel) return showUnitDetails(uid);
-  if (sel?.type === 'item') return equipPreview(uid,sel.idx);
+  if (sel?.type === 'item') return equipNow(uid,sel.idx);
   if (sel && sel.type === 'relic') { change(() => R.equipRelic(G, sel.id, uid)); toast(`${L.RELIC_BY[sel.id].name} is given.`); sel = null; render(); return; }
   sel = sel && sel.uid === uid ? null : {type: 'unit', uid}; render();
 }
@@ -551,7 +550,8 @@ function tapUnit(uid) {
 function drawBench() {
   const me = R.you(G), selU = sel && sel.type === 'unit' ? sel.uid : null, onBoard = selU != null && me.board.some(u => u.uid === selU);
   let h = '';
-  for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}" data-i="${i}" ${!u && onBoard ? 'role="button" tabindex="0" aria-label="Move selected creature to reserves"' : ''}>${u ? token(u, '', u.uid === selU ? 'sel' : '') : isNocturne() ? sockets(i) : ''}</div>`; }
+  const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
+  for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}${u && fit ? ' fit-' + fit(u) : ''}" data-i="${i}" ${!u && onBoard ? 'role="button" tabindex="0" aria-label="Move selected creature to reserves"' : ''}>${u ? token(u, '', u.uid === selU ? 'sel' : '') : isNocturne() ? sockets(i) : ''}</div>`; }
   $('bench').innerHTML = h;
   $('bench').dataset.count = `${me.bench.length}/${R.BENCH}`;
   $('bench').setAttribute('aria-label', `Reserves, ${me.bench.length} of ${R.BENCH} occupied. Swipe sideways for more reserves.`);
@@ -560,6 +560,31 @@ $('bench').onclick = e => {
   if (busy || !G) return; const tok = e.target.closest('.u'); if (tok) return tapUnit(+tok.dataset.uid);
   const s = e.target.closest('.slot.drop'); if (s && sel) { change(() => R.toBench(G, sel.uid)); sel = null; render(); }
 };
+// Items (Will, Dec 18: too much clicking): tap an item then a champion, or drag the item onto it, and it is equipped
+// at once. No confirm step: Undo (Z) takes it back. The court lights who can take it (gold: forges a full item).
+function equipNow(uid,idx) {
+  const p=R.you(G), u=[...p.board,...p.bench].find(x=>x.uid===uid), it=p.tray[idx];
+  if (!u || !it) { sel=null; render(); return; }
+  const result=giveItem(u.items,it);
+  if (!result) { toast('All three slots are full. Choose another champion.'); return; }
+  const ok=change(()=>R.giveItemTo(G,idx,uid));
+  sel=null;
+  if (ok) { sfx('coin',.35); toast(byId[u.cid].name+(result.made?' forged '+itemName(result.made):' took '+itemName(it))+' · Undo (Z)',3200); }
+  render();
+}
+// What a tray item would do to each champion: 'forge' (makes a full item), 'hold' (takes the component), 'full' (no room).
+function itemFit(idx) {
+  const it=R.you(G).tray[idx];
+  return u=>{ if(!it) return ''; const r=giveItem(u.items,it); return !r?'full':r.made?'forge':'hold'; };
+}
+function itemGuide(idx) {
+  const me=R.you(G), fit=itemFit(idx);
+  return ({zone,c,r})=>{
+    if(zone!=='board') return '';
+    const u=me.board.find(x=>x.c===c&&x.r===r); if(!u) return '';
+    const f=fit(u); return f==='forge'?'target':f==='hold'?'ok':'blocked';
+  };
+}
 function equipPreview(uid,idx) {
   const p=R.you(G), u=[...p.board,...p.bench].find(x=>x.uid===uid), it=p.tray[idx];
   if (!u || !it) return;
@@ -584,7 +609,7 @@ function showTip(b) {
   const tip=$('itemTip'), it=b && R.you(G).tray[+b.dataset.i];
   if (!it || busy || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
   const r=b.getBoundingClientRect();
-  tip.innerHTML=itemLine(it)+'<small>Choose a creature to preview equipment.</small>';
+  tip.innerHTML=itemLine(it)+'<small>Tap or drag it onto a champion. Gold: forges a full item.</small>';
   tip.hidden=false;
   tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2))+'px';
   tip.style.top=(r.top>tip.offsetHeight+10?r.top-tip.offsetHeight-7:r.bottom+7)+'px';
@@ -614,12 +639,12 @@ function armoury(unit,id,back=close) {
   const target=unit||[...p.board,...p.bench].find(x=>x.uid===sel?.uid);
   openArmoury({G,modal,box:$('box'),unit:target,id,back,change,
     equip(idx){
-      close();returnToBoard();inspecting=false;
+      close();inspecting=false;
       sel={type:'item',idx};render();
-      toast('Select a champion to preview '+itemName(p.tray[idx])+'.');
+      toast('Tap a champion to give it '+itemName(p.tray[idx])+'. Gold: forges a full item.');
     },
     complete(u,it){
-      close();returnToBoard();inspecting=false;
+      close();inspecting=false;
       sel={type:'unit',uid:u.uid};sfx('coin',.35);render();
       toast(byId[u.cid].name+' equipped '+itemName(it)+'.');
     }
@@ -688,7 +713,7 @@ $('traits').addEventListener('focusin',e=>{
 $('traits').addEventListener('focusout',dismissReadout);
 $('traits').addEventListener('scroll',dismissReadout);
 function readUnit(e) {
-  if(!isNocturne() || locked() || drag || cameraLooking() ||
+  if(!isNocturne() || locked() || drag ||
       e.buttons || e.pointerType==='touch' || innerWidth<760 || innerHeight<530) return dismissReadout();
   const bond=e.target.closest('#traits [data-bond]');
   if(bond)return readTrait(bond);
@@ -716,7 +741,7 @@ $('game').addEventListener('pointerleave',dismissReadout);
 $('game').addEventListener('pointerdown',dismissReadout);
 window.addEventListener('blur',dismissReadout);
 for(const node of [$('floor'),$('bench')])node.addEventListener('contextmenu',e=>{
-  if(!isNocturne() || locked() || cameraLooking())return;
+  if(!isNocturne() || locked())return;
   const uid=+e.target.closest('.u')?.dataset.uid;
   const tile=!uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
   const id=uid || (tile && R.you(G).board.find(u=>u.c===tile.c&&u.r===tile.r)?.uid);
@@ -786,7 +811,6 @@ $('inspect').onclick = () => {
   if (busy || !G || G.setup.lesson) return;
   inspecting = !inspecting; sel = null;
   if(isNocturne()) {
-    returnToBoard();
     if(inspecting)toast('Tap a champion on the board, bench or in the shop.');
   }
   render();
@@ -1488,7 +1512,6 @@ function planning() {
     $('shopbar').querySelector('[data-a=fight]').disabled = !ready;
   }
   if (R.openingCounsel(G) && !sel) hint = 'Choose your adviser and recruit from the shop.';
-  if (cameraLooking()) hint = 'Looking around. Return to board, or choose a reserve to place.';
   $('advice').textContent = inspecting ? 'Choose a shop card to read its abilities before buying.' : hint;
   $('inspect').hidden = !!G.setup.lesson;
   $('inspect').textContent=inspecting?'Done':'Inspect';
@@ -1512,22 +1535,27 @@ $('tools').onclick = e => {
     $('planningView')?.focus(); return;
   }
   if (b.hasAttribute('data-undo')) undo();
-  if (b.hasAttribute('data-fill')) { returnToBoard(); change(() => R.autoPlace(G)); sel = null; render(); }
+  if (b.hasAttribute('data-fill')) { change(() => R.autoPlace(G)); sel = null; render(); }
   if (b.hasAttribute('data-report')) recap();
   if (b.hasAttribute('data-switch')) arrangeLesson(R.you(G).board.some(u => u.cid === 'ifrit' && u.r !== HALF));
   if (b.hasAttribute('data-bonds')) return teamSheet();
   if (b.hasAttribute('data-scout')) return standings();
 };
+// A press on one of your champions picks it up, whatever the camera view; anywhere else on the court may turn the view.
+setGrabTest(e => { if (!G || busy || locked() || e.pointerType === 'mouse' && e.button !== 0) return false;
+  if (e.target.closest('.u')) return true;
+  const pos = courtHit(e.target) && pick3d(e.clientX, e.clientY);
+  return !!(pos && pos.zone === 'board' && R.you(G).board.some(u => u.c === pos.c && u.r === pos.r)); });
 // Pointer capture keeps a drag alive across the bench / canvas boundary.
 let drag = null, suppress = false;
 const locked = () => !$('restoreHud').hidden || !G || busy || G.setup.lesson || $('modal').classList.contains('show') || T?.busy();
 $('game').addEventListener('pointerdown', e => {
-  if (locked() || !e.isPrimary || e.button !== 0 || !e.target.closest('#floor,#bench')) return;
+  if (!e.isPrimary && drag) { drag.el?.remove(); document.body.classList.remove('carrying'); drag = null; sel = null; render(); return; } // a pinch: zoom, not a drag
+  if (locked() || !e.isPrimary || e.button !== 0) return;
+  const trayItem = e.target.closest('#tray [data-i]');
+  if (trayItem) { drag = {item: +trayItem.dataset.i, x: e.clientX, y: e.clientY}; return; }
+  if (!e.target.closest('#floor,#bench')) return;
   if (e.target.closest('[data-camera-action]')) return;
-  if (cameraLooking()) {
-    if (e.target.closest('#floor')) return;
-    returnToBoard();
-  }
   const pos = courtHit(e.target) && pick3d(e.clientX,e.clientY);
   const uid = +(e.target.closest('.u')?.dataset.uid || 0) || (pos && R.you(G).board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
   if (uid && !(isNocturne() && inspecting) && (!sel || sel.type === 'unit')) drag = {uid, x:e.clientX, y:e.clientY,
@@ -1545,12 +1573,21 @@ window.addEventListener('pointermove', e => {
     // A sideways swipe browses the reserve rail; lift vertically to drag a
     // creature to the board. Do not capture a native horizontal scroll.
     if (drag.scrollBench && Math.abs(e.clientX-drag.x) > Math.abs(e.clientY-drag.y) * 1.15) { drag = null; return; }
+    if (drag.item != null) { // an item lifted off the tray: the court lights who can take it
+      const it = R.you(G).tray[drag.item]; if (!it) { drag = null; return; }
+      sel = {type:'item', idx:drag.item}; hideTip(); drawFloor(); drawBench();
+      drag.el = document.createElement('div'); drag.el.className = 'carried carried-item'; drag.el.innerHTML = icon(it); document.body.append(drag.el);
+      $('game').setPointerCapture(e.pointerId);
+      drag.el.style.transform = 'translate(' + (e.clientX-28) + 'px,' + (e.clientY-55) + 'px)';
+      return;
+    }
     sel = {type:'unit',uid:drag.uid}; drawFloor();
     const u = [...R.you(G).board,...R.you(G).bench].find(u => u.uid === drag.uid);
     drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid,u.star); document.body.append(drag.el);
     $('shop').dataset.sell = 'Drop here to sell · +' + R.sellValue(G,u) + ' gold'; document.body.classList.add('carrying');
     $('game').setPointerCapture(e.pointerId);
   }
+  if (drag.el && drag.item != null) { drag.el.style.transform = 'translate(' + (e.clientX-28) + 'px,' + (e.clientY-55) + 'px)'; return; }
   if (drag.el) { const over = document.elementFromPoint(e.clientX,e.clientY); previewTile(tileAt(over,e.clientX,e.clientY)); $('shop').classList.toggle('sell-over', !!over?.closest('#shop')); }
   if (drag.el) drag.el.style.transform = 'translate(' + (e.clientX-28) + 'px,' + (e.clientY-55) + 'px)';
 });
@@ -1560,7 +1597,13 @@ function endDrag(e) {
   d.el.remove(); suppress = true; setTimeout(() => { suppress = false; }, 0);
   document.body.classList.remove('carrying'); $('shop').classList.remove('sell-over');
   if (locked()) return;
-  if (cameraLooking()) { returnToBoard(); sel = null; render(); return; }
+  if (d.item != null) { // dropped an item: onto a champion equips it, anywhere else puts it back
+    const el = e.type === 'pointerup' && document.elementFromPoint(e.clientX,e.clientY), me = R.you(G);
+    const pos = el && courtHit(el) && pick3d(e.clientX,e.clientY);
+    const uid = +(el?.closest?.('.u')?.dataset.uid || 0) || (pos && me.board.find(u => u.c === pos.c && u.r === pos.r)?.uid);
+    if (uid) return equipNow(uid, d.item);
+    sel = null; render(); return;
+  }
   if (e.type === 'pointerup') {
     const el = document.elementFromPoint(e.clientX,e.clientY);
     if (el?.closest('#shop')) { unitAction('sell', d.uid); return; }
