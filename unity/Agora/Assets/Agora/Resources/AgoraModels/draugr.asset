@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d40dc033648a4ffbbd4e82ba043fc43, type: 3}
+  m_Name: draugr
+  m_EditorClassIdentifier: Agora.View::Agora.View.ChampionModel
+  Id: draugr
+  Model: {fileID: -8098169881513260187, guid: 0dba5a783b61444c1bda678a86bf7da3, type: 3}
+  Clips: []
+  Scale: 0.6045291
+  Offset: {x: -0.04140401, y: 0.951288, z: 0.0051698983}
+  HeadTurn: -0
+  Yaw: 20
+  Height: 1.15

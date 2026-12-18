@@ -1,0 +1,540 @@
+{
+ "source": "woeman/Agora web game",
+ "generator": "unity/tools/export-data.mjs",
+ "about": "The 30 synergies: 13 realms (homelands), 6 kinds, 10 roles and Dragonkin. A dragon counts 3 toward its realm. Effects are coded in Agora.Core (Synergies.cs), as in sim.js.",
+ "synergies": [
+  {
+   "id": "olympus",
+   "group": "realm",
+   "name": "Olympus",
+   "colour": "#e9dd8a",
+   "thresholds": [
+    3,
+    5,
+    7,
+    9
+   ],
+   "about": "",
+   "tiers": [
+    "Hero’s Bane: your side deals 10% more damage",
+    "20% more",
+    "35% more",
+    "55% more"
+   ],
+   "region": "europe"
+  },
+  {
+   "id": "norse",
+   "group": "realm",
+   "name": "Norse",
+   "colour": "#8fc4e6",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "",
+   "tiers": [
+    "Fimbulwinter: rivals attack 10% slower",
+    "20% slower",
+    "35% slower"
+   ],
+   "region": "europe"
+  },
+  {
+   "id": "wild",
+   "group": "realm",
+   "name": "Wildwood",
+   "colour": "#7fbf8a",
+   "thresholds": [
+    2,
+    4
+   ],
+   "about": "",
+   "tiers": [
+    "Old Forest: Wildwood creatures gain 25 armour and heal 2% of their health a second",
+    "50 armour and 4% a second"
+   ],
+   "region": "europe"
+  },
+  {
+   "id": "nile",
+   "group": "realm",
+   "name": "The Nile",
+   "colour": "#e8c46a",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "The Weighing: the first ally to fall returns at 40% health",
+    "the first two allies return",
+    "the first three return",
+    "the first four return"
+   ],
+   "region": "africa"
+  },
+  {
+   "id": "west",
+   "group": "realm",
+   "name": "West Africa",
+   "colour": "#e98a4f",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "Told by the Fire: when any ally uses a power, West Africans gain 10 power",
+    "20 power",
+    "30 power",
+    "45 power"
+   ],
+   "region": "africa"
+  },
+  {
+   "id": "central",
+   "group": "realm",
+   "name": "Central and East",
+   "colour": "#8fcf7a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "",
+   "tiers": [
+    "Great Rivers: Central and East creatures gain 20% health",
+    "45% health",
+    "80% health"
+   ],
+   "region": "africa"
+  },
+  {
+   "id": "south",
+   "group": "realm",
+   "name": "Southern Africa",
+   "colour": "#9fa8ff",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "",
+   "tiers": [
+    "Sky Fire: every 4 seconds lightning strikes a rival for 80",
+    "for 180",
+    "for 320"
+   ],
+   "region": "africa"
+  },
+  {
+   "id": "mesopotamia",
+   "group": "realm",
+   "name": "Mesopotamia",
+   "colour": "#d9a35a",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "Code of Laws: rivals deal 10% less damage",
+    "20% less",
+    "30% less",
+    "45% less"
+   ],
+   "region": "mideast"
+  },
+  {
+   "id": "persia",
+   "group": "realm",
+   "name": "Persia",
+   "colour": "#4ab0a8",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "Book of Kings: your side attacks 10% faster",
+    "20% faster",
+    "35% faster",
+    "55% faster"
+   ],
+   "region": "mideast"
+  },
+  {
+   "id": "arabia",
+   "group": "realm",
+   "name": "Arabia",
+   "colour": "#e8c07a",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "Desert Mirage: Arabian creatures dodge 15% of attacks",
+    "25%",
+    "35%",
+    "45%"
+   ],
+   "region": "mideast"
+  },
+  {
+   "id": "india",
+   "group": "realm",
+   "name": "India",
+   "colour": "#f0a040",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "The Churning: every ally starts with a 100 shield",
+    "a 200 shield",
+    "a 320 shield",
+    "a 480 shield"
+   ],
+   "region": "asia"
+  },
+  {
+   "id": "china",
+   "group": "realm",
+   "name": "China and Korea",
+   "colour": "#e8584a",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "Mandate of Heaven: Chinese and Korean creatures hit 15% harder",
+    "30% harder",
+    "50% harder",
+    "75% harder"
+   ],
+   "region": "asia"
+  },
+  {
+   "id": "japan",
+   "group": "realm",
+   "name": "Japan",
+   "colour": "#f0f0f0",
+   "thresholds": [
+    2,
+    4,
+    6,
+    8
+   ],
+   "about": "",
+   "tiers": [
+    "Morning Mist: rivals miss 10% of their attacks",
+    "15%",
+    "22%",
+    "30%"
+   ],
+   "region": "asia"
+  },
+  {
+   "id": "beast",
+   "group": "kind",
+   "name": "Beast",
+   "colour": "#e0895a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Front-line brutes that hit hard",
+   "tiers": [
+    "Beasts heal for 15% of the damage they deal",
+    "25%",
+    "40%"
+   ]
+  },
+  {
+   "id": "serpent",
+   "group": "kind",
+   "name": "Serpent",
+   "colour": "#7fd18a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Venom that keeps on hurting",
+   "tiers": [
+    "Serpents’ attacks poison for 20 a second over 3 seconds",
+    "35 a second",
+    "60 a second"
+   ]
+  },
+  {
+   "id": "winged",
+   "group": "kind",
+   "name": "Winged",
+   "colour": "#9fc8ff",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Fliers clash in melee, then attack ground foes in reach twice before the next pass.",
+   "tiers": [
+    "Winged dodge 15% of attacks",
+    "25%, and they fly to the back row as the fight opens",
+    "40%"
+   ]
+  },
+  {
+   "id": "guardian",
+   "group": "kind",
+   "name": "Guardian",
+   "colour": "#d7c27a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Walls that protect those behind",
+   "tiers": [
+    "Guardians gain 20 armour",
+    "45 armour, and allies beside a Guardian gain 15",
+    "80 armour"
+   ]
+  },
+  {
+   "id": "trickster",
+   "group": "kind",
+   "name": "Trickster",
+   "colour": "#c49bff",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Shape-shifters and schemers",
+   "tiers": [
+    "Tricksters start with 35% of their power filled",
+    "65%",
+    "Full power, so they act at once"
+   ]
+  },
+  {
+   "id": "deathless",
+   "group": "kind",
+   "name": "Deathless",
+   "colour": "#b9c3c9",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Things that do not stay dead",
+   "tiers": [
+    "Deathless rise once at 25% health",
+    "40%",
+    "60%"
+   ]
+  },
+  {
+   "id": "bulwark",
+   "group": "role",
+   "name": "Bulwark",
+   "colour": "#c9b07a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Taunts and shields",
+   "tiers": [
+    "Bulwarks gain 20% health",
+    "40% health",
+    "70% health"
+   ]
+  },
+  {
+   "id": "juggernaut",
+   "group": "role",
+   "name": "Juggernaut",
+   "colour": "#b98a5e",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Stomps, kicks and stampedes",
+   "tiers": [
+    "Juggernauts gain 15 armour and their stuns last 30% longer",
+    "30 armour, stuns 60% longer",
+    "50 armour, stuns twice as long"
+   ]
+  },
+  {
+   "id": "brawler",
+   "group": "role",
+   "name": "Brawler",
+   "colour": "#e07a5a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Front-line fighters",
+   "tiers": [
+    "Brawlers hit 15% harder",
+    "30% harder",
+    "50% harder"
+   ]
+  },
+  {
+   "id": "assassin",
+   "group": "role",
+   "name": "Assassin",
+   "colour": "#a77ad9",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Leap to the back line",
+   "tiers": [
+    "Assassins have a 15% chance to deal double damage",
+    "30%",
+    "45%"
+   ]
+  },
+  {
+   "id": "devourer",
+   "group": "role",
+   "name": "Devourer",
+   "colour": "#c0504d",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Drain and devour",
+   "tiers": [
+    "Devourers heal for 10% of all the damage they deal",
+    "20%",
+    "35%"
+   ]
+  },
+  {
+   "id": "hunter",
+   "group": "role",
+   "name": "Hunter",
+   "colour": "#9ccc65",
+   "thresholds": [
+    2,
+    4
+   ],
+   "about": "Bite and shoot several rivals",
+   "tiers": [
+    "Hunters’ attacks also hit a rival beside the target for 35%",
+    "for 70%"
+   ]
+  },
+  {
+   "id": "sorcerer",
+   "group": "role",
+   "name": "Sorcerer",
+   "colour": "#6fa8ff",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Storms, lightning and curses",
+   "tiers": [
+    "Sorcerers’ powers deal 20% more damage",
+    "45% more",
+    "80% more"
+   ]
+  },
+  {
+   "id": "hexer",
+   "group": "role",
+   "name": "Hexer",
+   "colour": "#8e7cc3",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Silence, blind and scream",
+   "tiers": [
+    "Rivals build power 15% slower",
+    "30% slower",
+    "45% slower"
+   ]
+  },
+  {
+   "id": "trapper",
+   "group": "role",
+   "name": "Trapper",
+   "colour": "#7fb7a8",
+   "thresholds": [
+    2,
+    4
+   ],
+   "about": "Pull, web and root",
+   "tiers": [
+    "Rivals hit by a Trapper’s power are held for 0.6 seconds",
+    "1.2 seconds"
+   ]
+  },
+  {
+   "id": "mystic",
+   "group": "role",
+   "name": "Mystic",
+   "colour": "#f2d07a",
+   "thresholds": [
+    2,
+    4,
+    6
+   ],
+   "about": "Heal, hasten and protect",
+   "tiers": [
+    "Healing and shields on your side are 25% stronger",
+    "50% stronger",
+    "90% stronger"
+   ]
+  },
+  {
+   "id": "dragonkin",
+   "group": "dragonkin",
+   "name": "Dragonkin",
+   "colour": "#f0b44a",
+   "thresholds": [
+    2,
+    3
+   ],
+   "about": "Dragons and the serpents of their blood",
+   "tiers": [
+    "Dragonkin take 15% less damage from powers",
+    "30% less"
+   ]
+  }
+ ]
+}

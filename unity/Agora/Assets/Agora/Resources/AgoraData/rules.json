@@ -1,0 +1,343 @@
+{
+ "source": "woeman/Agora web game",
+ "generator": "unity/tools/export-data.mjs",
+ "about": "Numbers the rules use. Shop, gold and level come from main.js, lobby.js and pool.js; stats and the fight from data.js, sim.js and formation.js.",
+ "board": {
+  "cols": 7,
+  "rows": 8,
+  "half": 4,
+  "maxFightSeconds": 45,
+  "bench": 8,
+  "boardCap": 9
+ },
+ "player": {
+  "startHp": 100,
+  "startGold": 4,
+  "startLevel": 3,
+  "maxLevel": 9,
+  "players": 8
+ },
+ "shop": {
+  "slots": 5,
+  "rollCost": 2,
+  "xpCost": 4,
+  "xpPerBuy": 4,
+  "xpPerRound": 2,
+  "xpNeed": [
+   0,
+   2,
+   2,
+   6,
+   10,
+   16,
+   24,
+   36,
+   48,
+   0
+  ],
+  "levelOdds": [
+   [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    100,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    100,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    75,
+    25,
+    0,
+    0,
+    0
+   ],
+   [
+    55,
+    30,
+    15,
+    0,
+    0
+   ],
+   [
+    45,
+    33,
+    20,
+    2,
+    0
+   ],
+   [
+    30,
+    40,
+    25,
+    5,
+    0
+   ],
+   [
+    19,
+    30,
+    35,
+    15,
+    1
+   ],
+   [
+    17,
+    24,
+    32,
+    24,
+    3
+   ],
+   [
+    10,
+    18,
+    25,
+    35,
+    12
+   ]
+  ],
+  "copies": [
+   0,
+   30,
+   25,
+   18,
+   10,
+   9,
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "starCopies": [
+   0,
+   1,
+   3,
+   9
+  ]
+ },
+ "gold": {
+  "base": 5,
+  "interestPer": 10,
+  "interestMax": 5,
+  "streak": [
+   {
+    "at": 2,
+    "gold": 1
+   },
+   {
+    "at": 4,
+    "gold": 2
+   },
+   {
+    "at": 5,
+    "gold": 3
+   }
+  ],
+  "winBonus": 1,
+  "stageDamage": [
+   0,
+   0,
+   2,
+   5,
+   8,
+   10,
+   12,
+   17
+  ]
+ },
+ "stats": {
+  "baseHp": [
+   0,
+   560,
+   660,
+   800,
+   960,
+   1150,
+   1800,
+   1950,
+   2100,
+   2250,
+   2450
+  ],
+  "baseAtk": [
+   0,
+   48,
+   58,
+   70,
+   84,
+   100,
+   130,
+   140,
+   150,
+   160,
+   175
+  ],
+  "starHp": [
+   0,
+   1,
+   1.8,
+   3.2
+  ],
+  "starAtk": [
+   0,
+   1,
+   1.8,
+   3.2
+  ],
+  "starAbility": [
+   0,
+   1,
+   1.6,
+   2.6
+  ],
+  "kinds": [
+   {
+    "kind": "beast",
+    "hp": 1.1,
+    "atk": 1.12,
+    "as": 0.75,
+    "arm": 0
+   },
+   {
+    "kind": "serpent",
+    "hp": 1,
+    "atk": 1,
+    "as": 0.7,
+    "arm": 0
+   },
+   {
+    "kind": "winged",
+    "hp": 0.9,
+    "atk": 1,
+    "as": 0.85,
+    "arm": 0
+   },
+   {
+    "kind": "guardian",
+    "hp": 1.35,
+    "atk": 0.8,
+    "as": 0.6,
+    "arm": 25
+   },
+   {
+    "kind": "trickster",
+    "hp": 0.85,
+    "atk": 1,
+    "as": 0.8,
+    "arm": 0
+   },
+   {
+    "kind": "deathless",
+    "hp": 1,
+    "atk": 1,
+    "as": 0.7,
+    "arm": 0
+   }
+  ]
+ },
+ "formation": {
+  "strikeHold": 0.3,
+  "steps": [
+   {
+    "move": "ground",
+    "windUp": 0.2,
+    "perCell": 0.12
+   },
+   {
+    "move": "hopper",
+    "windUp": 0.2,
+    "perCell": 0.1
+   },
+   {
+    "move": "flier",
+    "windUp": 0.25,
+    "perCell": 0.09
+   },
+   {
+    "move": "orbiter",
+    "windUp": 0.2,
+    "perCell": 0.1
+   }
+  ],
+  "moves": [
+   {
+    "id": "roc",
+    "move": "flier"
+   },
+   {
+    "id": "huma",
+    "move": "flier"
+   },
+   {
+    "id": "simurgh",
+    "move": "flier"
+   },
+   {
+    "id": "peri",
+    "move": "flier"
+   },
+   {
+    "id": "anzu",
+    "move": "hopper"
+   },
+   {
+    "id": "garuda",
+    "move": "hopper"
+   },
+   {
+    "id": "pazuzu",
+    "move": "hopper"
+   },
+   {
+    "id": "lamassu",
+    "move": "hopper"
+   },
+   {
+    "id": "griffin",
+    "move": "hopper"
+   },
+   {
+    "id": "pegasus",
+    "move": "hopper"
+   },
+   {
+    "id": "mushussu",
+    "move": "orbiter"
+   },
+   {
+    "id": "manticore",
+    "move": "orbiter"
+   }
+  ],
+  "names": [
+   {
+    "move": "ground",
+    "text": "Ground: hits the closest enemy"
+   },
+   {
+    "move": "flier",
+    "text": "Flier: dives the back row"
+   },
+   {
+    "move": "hopper",
+    "text": "Half-winged: hops the front row, then brawls"
+   },
+   {
+    "move": "orbiter",
+    "text": "Orbiter: guards an ally, hits what comes near"
+   }
+  ]
+ }
+}

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d40dc033648a4ffbbd4e82ba043fc43, type: 3}
+  m_Name: nasnas-3-echo
+  m_EditorClassIdentifier: Agora.View::Agora.View.ChampionModel
+  Id: nasnas-3-echo
+  Model: {fileID: -7981514964708312862, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  Clips:
+  - {fileID: 8452352639495353216, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -4832708865683171987, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -7634493501170814863, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: 5588467141641466669, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -2474113961476506421, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -8508792029809989984, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: 3723007598225210139, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -1316666956104161872, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -8851834377406193213, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -5541020594941148701, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: 3623634253518449719, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -2117104612971391772, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  - {fileID: -7633015044865952520, guid: bcdb282b2c9a14a4e9d9c0eedcad0e06, type: 3}
+  Scale: 0.4579208
+  Offset: {x: -0, y: 0.95175, z: 0}
+  HeadTurn: 0
+  Yaw: 0
+  Height: 0.8459074

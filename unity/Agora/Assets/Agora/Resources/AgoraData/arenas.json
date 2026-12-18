@@ -1,0 +1,714 @@
+{
+ "source": "woeman/Agora web game",
+ "generator": "unity/tools/export-arenas.mjs",
+ "about": "Light, sky and fog for each exported arena, and the shader-only pieces Unity must re-make. Web coordinates: x right, y up, z toward the player.",
+ "arenas": {
+  "sapphire": {
+   "sky": [
+    "#101735",
+    "#6a7099"
+   ],
+   "fog": {
+    "colour": "#354565",
+    "near": 22,
+    "far": 78
+   },
+   "sun": {
+    "colour": "#d2ddff",
+    "intensity": 2.35,
+    "position": [
+     -3,
+     14,
+     -32
+    ]
+   },
+   "hemi": {
+    "sky": "#bdc9ef",
+    "ground": "#373152",
+    "intensity": 1.48
+   },
+   "exposure": 1.12,
+   "dais": "#a2b0c6",
+   "tileColours": [
+    "#c1cddd",
+    "#9baec7",
+    "#c8c4cf",
+    "#a6a5bb"
+   ],
+   "meshes": 85,
+   "triangles": 216528,
+   "bounds": {
+    "min": [
+     -57.5,
+     -3.65,
+     -57.5
+    ],
+    "max": [
+     57.5,
+     17.3,
+     57.5
+    ]
+   },
+   "lights": [
+    {
+     "type": "PointLight",
+     "colour": "#ff9542",
+     "intensity": 3.19841416919063,
+     "position": [
+      -4.632712537811315,
+      1.093776647038269,
+      -3.65
+     ]
+    },
+    {
+     "type": "PointLight",
+     "colour": "#ff9341",
+     "intensity": 2.803091540036124,
+     "position": [
+      4.6450553130748915,
+      1.0827347098187887,
+      -3.65
+     ]
+    },
+    {
+     "type": "PointLight",
+     "colour": "#ff9643",
+     "intensity": 3.4101610213761995,
+     "position": [
+      -4.644063575074817,
+      1.092761525394114,
+      3.65
+     ]
+    },
+    {
+     "type": "PointLight",
+     "colour": "#ff9340",
+     "intensity": 2.680498961228755,
+     "position": [
+      4.659997223281227,
+      1.0792530139386363,
+      3.65
+     ]
+    }
+   ],
+   "shaderOnly": [
+    {
+     "name": "sapphire-night-sky",
+     "geometry": "SphereGeometry",
+     "min": [
+      -68,
+      -68,
+      -68
+     ],
+     "max": [
+      68,
+      68,
+      68
+     ],
+     "colours": {
+      "zenith": "#101735",
+      "horizon": "#6a7099"
+     },
+     "transparent": false
+    },
+    {
+     "name": "sapphire-water",
+     "geometry": "BufferGeometry",
+     "min": [
+      -12.85,
+      -2.1,
+      -19.27
+     ],
+     "max": [
+      12.96,
+      4.25,
+      19.68
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-cascade-wakes",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -12.61,
+      -1.03,
+      -13.54
+     ],
+     "max": [
+      12.41,
+      2.13,
+      9.96
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-brazier-flames",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -4.89,
+      0.85,
+      -6.41
+     ],
+     "max": [
+      4.89,
+      2.67,
+      3.86
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-cloud-bank-0",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -35,
+      8,
+      -25
+     ],
+     "max": [
+      35,
+      22,
+      -25
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-cloud-bank-1",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -28,
+      4.8,
+      -26.5
+     ],
+     "max": [
+      42,
+      18.8,
+      -26.5
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-cloud-bank-2",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -35,
+      11.5,
+      -28
+     ],
+     "max": [
+      35,
+      25.5,
+      -28
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-moon-halo",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -10.23,
+      7.59,
+      -35.4
+     ],
+     "max": [
+      4.14,
+      20.83,
+      -29.56
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-climbing-mist",
+     "geometry": "BufferGeometry",
+     "min": [
+      -11.33,
+      -1.46,
+      -15.34
+     ],
+     "max": [
+      11.34,
+      3.44,
+      12.33
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-distant-birds",
+     "geometry": "BufferGeometry",
+     "min": [
+      -0.27,
+      0,
+      -0.17
+     ],
+     "max": [
+      0.27,
+      0,
+      0.15
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "sapphire-stream-leaves",
+     "geometry": "BufferGeometry",
+     "min": [
+      -11.7,
+      -1.42,
+      -2.44
+     ],
+     "max": [
+      11.06,
+      -0.51,
+      12.2
+     ],
+     "colours": {},
+     "transparent": true
+    }
+   ],
+   "skipped": {
+    "Points": 2
+   }
+  },
+  "sundering-gate": {
+   "camera": {
+    "position": [
+     4.91,
+     4.406,
+     4.306000000000001
+    ],
+    "quaternion": [
+     -0.3392411748582027,
+     -0.00015301061032371718,
+     -0.0004242910019844182,
+     0.9406993259515631
+    ],
+    "fov": 46.632084412652446,
+    "near": 0.08,
+    "far": 140
+   },
+   "background": "#153a40",
+   "fog": {
+    "colour": "#062330",
+    "near": 0,
+    "far": 0,
+    "density": 0.0129
+   },
+   "meshes": 8,
+   "triangles": 443846,
+   "bounds": {
+    "min": [
+     -41.82,
+     -167.37,
+     -103.12
+    ],
+    "max": [
+     52.78,
+     27.9,
+     13.21
+    ]
+   },
+   "lights": [
+    {
+     "type": "HemisphereLight",
+     "colour": "#bde8d9",
+     "intensity": 1.194585400148626,
+     "position": [
+      -8.867389060887511,
+      0.30528667163067746,
+      2.441368704344483
+     ],
+     "ground": "#224751"
+    },
+    {
+     "type": "DirectionalLight",
+     "colour": "#fff5d8",
+     "intensity": 2.137322863086472,
+     "position": [
+      -19.985490476349717,
+      20.78183172002978,
+      13.97539407920031
+     ]
+    },
+    {
+     "type": "DirectionalLight",
+     "colour": "#92eedd",
+     "intensity": 1.1761855071140435,
+     "position": [
+      0.16253869969040302,
+      17.05882352941176,
+      -18.704344482891194
+     ]
+    },
+    {
+     "type": "PointLight",
+     "colour": "#fff5e4",
+     "intensity": 76.8589167435836,
+     "position": [
+      -0.766258461074047,
+      21.090107567319485,
+      -2.172241445597847
+     ]
+    },
+    {
+     "type": "PointLight",
+     "colour": "#a2e7eb",
+     "intensity": 51.364732755695314,
+     "position": [
+      16.41640866873065,
+      20.78183172002978,
+      -16.782006920415224
+     ]
+    }
+   ],
+   "shaderOnly": [
+    {
+     "name": "Tarnished stained glass",
+     "geometry": "BufferGeometry",
+     "min": [
+      -39.83,
+      -21.53,
+      -98.95
+     ],
+     "max": [
+      51.4,
+      15.92,
+      13.1
+     ],
+     "colours": {},
+     "transparent": false
+    },
+    {
+     "name": "Astronomical brass • 7 × 8 drowned slate",
+     "geometry": "BufferGeometry",
+     "min": [
+      -3.5,
+      -0.19,
+      -4.25
+     ],
+     "max": [
+      3.5,
+      0,
+      4.25
+     ],
+     "colours": {},
+     "transparent": false
+    },
+    {
+     "name": "Amber refraction",
+     "geometry": "PlaneGeometry",
+     "min": [
+      -5,
+      -0.37,
+      -4.55
+     ],
+     "max": [
+      5,
+      2.07,
+      4.55
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "The submerged locks",
+     "geometry": "BufferGeometry",
+     "min": [
+      -12.88,
+      -13.61,
+      -25.38
+     ],
+     "max": [
+      28.97,
+      23.29,
+      1.92
+     ],
+     "colours": {},
+     "transparent": false
+    },
+    {
+     "name": "The torn pall",
+     "geometry": "BufferGeometry",
+     "min": [
+      -10.56,
+      -12.42,
+      -26.82
+     ],
+     "max": [
+      28.7,
+      25.93,
+      1.32
+     ],
+     "colours": {},
+     "transparent": true
+    }
+   ],
+   "skipped": {
+    "Points": 4
+   }
+  },
+  "sundering-shrine": {
+   "camera": {
+    "position": [
+     5.986853651588199e-9,
+     8.21912532120502,
+     15.788792830572348
+    ],
+    "quaternion": [
+     -0.2376858923261731,
+     -1.5132390839260932e-10,
+     -6.184097716182534e-10,
+     0.9713420698132614
+    ],
+    "fov": 27.29440561293921,
+    "near": 0.08,
+    "far": 140
+   },
+   "background": "#06141a",
+   "fog": {
+    "colour": "#0b303f",
+    "near": 18.60000000259568,
+    "far": 36.20000000259568,
+    "density": 0
+   },
+   "meshes": 43,
+   "triangles": 325071,
+   "bounds": {
+    "min": [
+     -28.65,
+     -27.33,
+     -31.65
+    ],
+    "max": [
+     31.57,
+     9.42,
+     27.31
+    ]
+   },
+   "lights": [
+    {
+     "type": "PointLight",
+     "colour": "#ffac65",
+     "intensity": 1.7323303910497787,
+     "position": [
+      -1.48,
+      -0.31000000000000005,
+      -5.74
+     ]
+    },
+    {
+     "type": "PointLight",
+     "colour": "#d2f0eb",
+     "intensity": 29.764515832245085,
+     "position": [
+      -2.2985558495691634,
+      3.37,
+      -4.109999999999999
+     ]
+    },
+    {
+     "type": "DirectionalLight",
+     "colour": "#d8e7ec",
+     "intensity": 1.75,
+     "position": [
+      -7.363621873188922,
+      10.1,
+      2.450795692368587
+     ]
+    },
+    {
+     "type": "HemisphereLight",
+     "colour": "#799aaa",
+     "intensity": 0.32,
+     "position": [
+      0,
+      1,
+      0
+     ],
+     "ground": "#02080e"
+    },
+    {
+     "type": "DirectionalLight",
+     "colour": "#8ad9ff",
+     "intensity": 2.28,
+     "position": [
+      3.61,
+      3.64,
+      -7.68
+     ]
+    },
+    {
+     "type": "DirectionalLight",
+     "colour": "#a1b6b9",
+     "intensity": 0.18,
+     "position": [
+      1.7,
+      1.52,
+      5.8
+     ]
+    }
+   ],
+   "shaderOnly": [
+    {
+     "name": "The submerged locks",
+     "geometry": "BufferGeometry",
+     "min": [
+      -2.28,
+      -0.95,
+      -6.95
+     ],
+     "max": [
+      2.22,
+      2.54,
+      -5.11
+     ],
+     "colours": {},
+     "transparent": false
+    },
+    {
+     "name": "The torn pall",
+     "geometry": "BufferGeometry",
+     "min": [
+      -2.02,
+      -0.57,
+      -7.22
+     ],
+     "max": [
+      2.35,
+      2.8,
+      -5.15
+     ],
+     "colours": {},
+     "transparent": true
+    },
+    {
+     "name": "Silversides",
+     "geometry": "BufferGeometry",
+     "min": [
+      -10.21,
+      -1.27,
+      -7.33
+     ],
+     "max": [
+      9.15,
+      2.63,
+      5.84
+     ],
+     "colours": {
+      "current": "#b8d6cb"
+     },
+     "transparent": false
+    },
+    {
+     "name": "Glass bells",
+     "geometry": "BufferGeometry",
+     "min": [
+      -4.68,
+      -0.13,
+      -8.38
+     ],
+     "max": [
+      7.82,
+      2.08,
+      9.54
+     ],
+     "colours": {
+      "current": "#b8d6cb"
+     },
+     "transparent": true
+    },
+    {
+     "name": "Meadow of ribbon worms",
+     "geometry": "BufferGeometry",
+     "min": [
+      -7.28,
+      -1.41,
+      -4.91
+     ],
+     "max": [
+      7.24,
+      0.6,
+      5.96
+     ],
+     "colours": {},
+     "transparent": false
+    },
+    {
+     "name": "",
+     "geometry": "BufferGeometry",
+     "min": [
+      -3.5,
+      -0.13,
+      -4.25
+     ],
+     "max": [
+      3.5,
+      0,
+      4.25
+     ],
+     "colours": {
+      "lo": "#0b1518",
+      "hi": "#555f5e",
+      "metal": "#c3a571",
+      "flare": "#68d1be",
+      "lightTint": "#ffffff"
+     },
+     "transparent": false
+    },
+    {
+     "name": "",
+     "geometry": "BufferGeometry",
+     "min": [
+      -3.49,
+      -0.14,
+      -0.24
+     ],
+     "max": [
+      3.49,
+      -0.02,
+      0.24
+     ],
+     "colours": {
+      "lo": "#0b1518",
+      "hi": "#555f5e",
+      "metal": "#c3a571",
+      "flare": "#68d1be",
+      "lightTint": "#ffffff"
+     },
+     "transparent": false
+    },
+    {
+     "name": "",
+     "geometry": "SphereGeometry",
+     "min": [
+      -90,
+      -81.78,
+      -74.21
+     ],
+     "max": [
+      90,
+      98.22,
+      105.79
+     ],
+     "colours": {
+      "dawn": "#0c3343",
+      "topC": "#06141a",
+      "low": "#02080e",
+      "light": "#d8e7ec"
+     },
+     "transparent": false
+    }
+   ],
+   "skipped": {
+    "LineSegments": 1,
+    "Points": 4
+   }
+  }
+ }
+}

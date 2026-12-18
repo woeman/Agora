@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs Agora.Core outside Unity. From the repo root: dotnet run, project unity/CoreTests -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- net8.0 by default; with only Unity's bundled .NET 10 SDK, build with -p:AgoraTfm=net10.0 -->
+    <AgoraTfm Condition="'$(AgoraTfm)' == ''">net8.0</AgoraTfm>
+    <TargetFramework>$(AgoraTfm)</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Agora/Assets/Agora/Core/**/*.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+</Project>

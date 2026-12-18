@@ -1,0 +1,348 @@
+{
+ "source": "woeman/Agora web game",
+ "generator": "unity/tools/export-data.mjs",
+ "about": "Regions are the Bestiary modes (each has its own shop pool). Presets and layers are the Agora-modes setup screen. Every fight is on the Sapphire court, or the Sundering for Agora modes; the old regional arenas are retired.",
+ "regions": [
+  {
+   "id": "europe",
+   "name": "Europe and the North",
+   "sub": "Greek, Roman, Norse, Celtic and Slavic",
+   "ready": true,
+   "colour": "#9fb7e8",
+   "art": "../art/bestiary/region-europe-north.jpg",
+   "realms": [
+    "olympus",
+    "norse",
+    "wild"
+   ],
+   "champions": [
+    "cyclops",
+    "minotaur",
+    "pegasus",
+    "cerberus",
+    "medusa",
+    "hydra",
+    "chimera",
+    "griffin",
+    "harpy",
+    "centaur",
+    "draugr",
+    "kelpie",
+    "sleipnir",
+    "banshee",
+    "hut",
+    "firebird",
+    "koschei",
+    "fenrir",
+    "jormungandr",
+    "leshy",
+    "kraken"
+   ],
+   "dragons": [
+    "ladon",
+    "zmey",
+    "fafnir"
+   ]
+  },
+  {
+   "id": "africa",
+   "name": "Africa",
+   "sub": "The Nile, West, Central, East and Southern Africa",
+   "ready": true,
+   "colour": "#e3a857",
+   "art": "../art/bestiary/region-africa.jpg",
+   "realms": [
+    "nile",
+    "west",
+    "central",
+    "south"
+   ],
+   "champions": [
+    "sphinx",
+    "ammit",
+    "bennu",
+    "mummy",
+    "jackal",
+    "scarab",
+    "sobek",
+    "anansi",
+    "ijapa",
+    "adze",
+    "ninki",
+    "sasabonsam",
+    "buffalo",
+    "aziza",
+    "mamiwata",
+    "abada",
+    "kishi",
+    "arwe",
+    "popobawa",
+    "nandibear",
+    "tokoloshe",
+    "impundulu",
+    "kholumolumo",
+    "hai-uri",
+    "grootslang",
+    "mamlambo"
+   ],
+   "dragons": [
+    "apep",
+    "mokele",
+    "inkanyamba",
+    "aido"
+   ]
+  },
+  {
+   "id": "mideast",
+   "name": "The Middle East",
+   "sub": "Mesopotamia, Persia and Arabia",
+   "ready": true,
+   "colour": "#d98b6a",
+   "art": "../art/bestiary/region-south-asia-middle-east.jpg",
+   "realms": [
+    "mesopotamia",
+    "persia",
+    "arabia"
+   ],
+   "champions": [
+    "girtablilu",
+    "anzu",
+    "mushussu",
+    "humbaba",
+    "lamassu",
+    "kusarikku",
+    "pazuzu",
+    "peri",
+    "shahmaran",
+    "manticore",
+    "simurgh",
+    "huma",
+    "karkadann",
+    "whitediv",
+    "ghoul",
+    "nasnas",
+    "djinn",
+    "bahamut",
+    "roc",
+    "ifrit",
+    "marid"
+   ],
+   "dragons": [
+    "tiamat",
+    "zahhak",
+    "falak"
+   ]
+  },
+  {
+   "id": "asia",
+   "name": "Asia",
+   "sub": "India, China, Korea and Japan",
+   "ready": true,
+   "colour": "#e46a6a",
+   "art": "../art/bestiary/region-east-asia.jpg",
+   "realms": [
+    "india",
+    "china",
+    "japan"
+   ],
+   "champions": [
+    "vetala",
+    "naga",
+    "makara",
+    "rakshasa",
+    "garuda",
+    "airavata",
+    "kinnara",
+    "yali",
+    "jiangshi",
+    "haetae",
+    "gumiho",
+    "jiutou",
+    "qilin",
+    "fenghuang",
+    "pixiu",
+    "baize",
+    "kappa",
+    "baku",
+    "tengu",
+    "oni",
+    "kitsune",
+    "bakeneko",
+    "jorogumo",
+    "nue"
+   ],
+   "dragons": [
+    "long",
+    "orochi",
+    "vritra"
+   ]
+  },
+  {
+   "id": "americas",
+   "name": "The Americas",
+   "sub": "North, Mesoamerica, South and Across the Atlantic",
+   "ready": false,
+   "colour": "#6ac9a8",
+   "art": "../art/bestiary/region-americas-oceania.jpg",
+   "realms": [],
+   "champions": [],
+   "dragons": []
+  },
+  {
+   "id": "fusion",
+   "name": "Fusion",
+   "sub": "Four regions drawn at random, and the philosophers too",
+   "ready": false,
+   "colour": "#f0d48a",
+   "art": "",
+   "realms": [],
+   "champions": [],
+   "dragons": []
+  }
+ ],
+ "agoraRegions": [
+  "mideast",
+  "europe",
+  "africa",
+  "asia"
+ ],
+ "presets": [
+  {
+   "id": "classic",
+   "name": "Classic",
+   "sub": "Build a team, combine items and hatch dragons. Last keeper standing wins.",
+   "layers": [],
+   "page": ""
+  },
+  {
+   "id": "scholar",
+   "name": "Scholar",
+   "sub": "Classic, with philosophers as counsel.",
+   "layers": [
+    "scholarly"
+   ],
+   "page": ""
+  },
+  {
+   "id": "pantheon",
+   "name": "Pantheon",
+   "sub": "Scholar, plus a god’s blessing and mythic relics. Big, flashy builds.",
+   "layers": [
+    "scholarly",
+    "divine",
+    "mythic"
+   ],
+   "page": ""
+  },
+  {
+   "id": "agora",
+   "name": "The Agora",
+   "sub": "Everything: markets, trade, the senate, wonders, lands and dice, on a journey through every region.",
+   "layers": [
+    "scholarly",
+    "divine",
+    "mythic",
+    "mercantile",
+    "caravans",
+    "political",
+    "monumental",
+    "terrestrial",
+    "odyssey"
+   ],
+   "page": ""
+  },
+  {
+   "id": "oracle",
+   "name": "The Oracle",
+   "sub": "Today’s puzzle: one fixed enemy board, a twist, six tries. The same for everyone.",
+   "layers": [],
+   "page": "oracle"
+  },
+  {
+   "id": "parliament",
+   "name": "Parliament",
+   "sub": "The philosophers take their seats on facing benches and fire their arguments across the floor.",
+   "layers": [],
+   "page": "parliament"
+  }
+ ],
+ "layers": [
+  {
+   "id": "scholarly",
+   "name": "Scholarly",
+   "icon": "📜",
+   "line": "Philosophers as counsel",
+   "text": "Three times a game (rounds 2-1, 3-2 and 4-2), pick one of three philosophers. Each gives your whole side a small boon, and a big one when your board fits their thinking."
+  },
+  {
+   "id": "divine",
+   "name": "Divine",
+   "icon": "⚡",
+   "line": "A god’s blessing",
+   "text": "Before the first round, pick one blessing from three ancient pantheons. It sets the big rule of your game, and creatures from the same culture make it stronger."
+  },
+  {
+   "id": "mythic",
+   "name": "Mythic",
+   "icon": "🏺",
+   "line": "Relics",
+   "text": "Mythic relics that stay with a creature all game: Mjolnir, the Golden Fleece, the Ring of Gyges, Pandora’s box. One is offered at the carousels of stages 2, 4 and 6."
+  },
+  {
+   "id": "mercantile",
+   "name": "Mercantile",
+   "icon": "⚖",
+   "line": "A market that moves",
+   "text": "Prices follow demand. When the lobby buys a creature up, it costs more; when no one wants it, it gets cheaper. Sell high."
+  },
+  {
+   "id": "caravans",
+   "name": "Caravans",
+   "icon": "🐪",
+   "line": "Trade routes",
+   "text": "Field two creatures from each end of a trade route (the Royal Road, the Silk Road…) and the route pays gold every round."
+  },
+  {
+   "id": "political",
+   "name": "Political",
+   "icon": "🏛",
+   "line": "The senate and statesmen",
+   "text": "Every stage the lobby votes on a law from three. Buy votes, take bribes, and seat a statesman with extra votes and one special move. Win fights to unlock a greater statesman."
+  },
+  {
+   "id": "monumental",
+   "name": "Monumental",
+   "icon": "🗿",
+   "line": "Wonders",
+   "text": "Each region has wonders. Chip gold into one over several rounds; the first player to finish it keeps its power for good, and it rises behind your floor."
+  },
+  {
+   "id": "terrestrial",
+   "name": "Terrestrial",
+   "icon": "🎲",
+   "line": "Lands and dice",
+   "text": "Pick a home tile: coast, desert, river, mountain or forest, each with a number. Two dice roll every round; your tile pays when its number comes up. A seven brings a raid."
+  },
+  {
+   "id": "odyssey",
+   "name": "Odyssey",
+   "icon": "🧭",
+   "line": "A journey through the regions",
+   "text": "The long game: 150 health, and every stage moves to a new region, with its own shop, wonders and lands. Your creatures travel with you."
+  }
+ ],
+ "arenas": [
+  {
+   "id": "sapphire",
+   "name": "Sapphire (Night / Nocturne)",
+   "use": "every Bestiary fight",
+   "web": "bestiary/js/arena-sapphire.js"
+  },
+  {
+   "id": "sundering",
+   "name": "The Sundering",
+   "use": "Agora-modes fights (custom court)",
+   "web": "bestiary/js/sundering/"
+  }
+ ]
+}
