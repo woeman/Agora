@@ -325,6 +325,9 @@ export class Board {
     this.lite=quality.lite;
     this.R = new THREE.WebGLRenderer({canvas, antialias: !quality.lite, alpha: false, powerPreference: 'high-performance'});
     this.R.setPixelRatio(quality.ratio);
+    // three.js reads every shader's info log after linking by default, which makes the browser finish each compile
+    // on the spot and stalls the frame. Only check while debugging (?shaders=check).
+    this.R.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]shaders=check/.test(location.search);
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
@@ -604,14 +607,18 @@ export class Board {
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
     // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
     const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
-    // Team ring (Will, Dec 17: sides must read at a glance): a broad, bright band on the floor in the team colour, with a soft halo.
+    // Team ring (Will, Dec 17: sides must read at a glance; Dec 18: the broad glowing discs were too big and cartoony).
+    // A slim band hugging the plinth plus a faint edge, both well inside the champion's own tile (a tile is 1 wide).
     const teamCol = u.side === 'A' ? 0x3a8dff : 0xff3d72;
-    const teamRing = new THREE.Mesh(new THREE.RingGeometry(.42, .6, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .95, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
-    const teamHalo = new THREE.Mesh(new THREE.RingGeometry(.6, .8, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .3, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide}));
+    const teamRing = new THREE.Mesh(new THREE.RingGeometry(.385, .43, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .85, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
+    const teamHalo = new THREE.Mesh(new THREE.RingGeometry(.43, .465, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .14, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide}));
     for (const m of [teamRing, teamHalo]) { m.rotation.x = -Math.PI / 2; m.position.y = .046; m.renderOrder = 2; g.add(m); }
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
     if (fullRoster && !RIGGED.has(d.id)) body.add(buildFigure(d) || placeholder(d));
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    // The flat trim on the plinth (paint band, carving, inlay, lip, team ring) lies on the stone or the floor, so its shadow
+    // can't be seen; leaving it out of the shadow pass saves six draws per champion every frame.
+    for (const m of [paint, carve, lip, band, teamRing, teamHalo]) m.castShadow = false;
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
@@ -635,7 +642,7 @@ export class Board {
   homeMark(f, at) {
     if (!at) { if (f.homeMk) { this.S.remove(f.homeMk); f.homeMk.geometry.dispose(); f.homeMk.material.dispose(); f.homeMk = null; } return; }
     if (!f.homeMk) {
-      f.homeMk = new THREE.Mesh(new THREE.RingGeometry(.46, .54, 48), new THREE.MeshBasicMaterial({color: f.teamCol, transparent: true, opacity: .45, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
+      f.homeMk = new THREE.Mesh(new THREE.RingGeometry(.39, .43, 48), new THREE.MeshBasicMaterial({color: f.teamCol, transparent: true, opacity: .35, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
       f.homeMk.rotation.x = -Math.PI / 2; f.homeMk.renderOrder = 1; this.S.add(f.homeMk);
     }
     f.homeMk.position.copy(at).setY(.044);
@@ -1220,8 +1227,24 @@ export class Board {
     this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : .8, kind: 'num', dx: (Math.random() - .5) * 24});
   }
 
+  // Resolution follows the frame rate: when frames run slow for two seconds (under ~40 fps), render a quarter fewer
+  // pixels per point, down to 1; when they run fast again for a while, step back up to the chosen quality. A sharp
+  // screen keeps its full detail whenever it can afford it; a struggling one stays smooth.
+  pace(raw) {
+    if (raw > .25 || this.still || !this.R.getPixelRatio) return; // a hidden tab or a stalled frame says nothing about the steady rate
+    const top = this.topRatio ??= graphics().ratio, now = this.R.getPixelRatio(), P = this.paceState ||= {avg: 1 / 60, slow: 0, fast: 0, hold: 0};
+    P.avg += (raw - P.avg) * .05; P.hold = Math.max(0, P.hold - raw);
+    P.slow = P.avg > 1 / 40 ? P.slow + raw : 0; P.fast = P.avg < 1 / 56 ? P.fast + raw : 0;
+    let next = now;
+    if (P.slow > 2 && now > 1) next = Math.max(1, now - .25);
+    else if (P.fast > 8 && now < top && !P.hold) next = Math.min(top, now + .25);
+    if (next === now) return;
+    this.R.setPixelRatio(next); P.slow = P.fast = 0; P.avg = 1 / 50;
+    if (next < now) P.hold = 20; // after easing off, wait before trying full detail again
+  }
   frame() {
-    const dt = Math.min(.05, this.clock.getDelta()); const T = this.clock.elapsedTime;
+    const raw = this.clock.getDelta(), dt = Math.min(.05, raw); const T = this.clock.elapsedTime;
+    this.pace(raw);
     const rate = this.battle ? Math.min(4,this.playbackRate || 1) : 1;
     const elapsed = dt * rate;
     if (this.pendingFX?.length) {

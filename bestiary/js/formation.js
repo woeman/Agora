@@ -2,8 +2,9 @@
 // AGORA · BESTIARY — formation fights (prototype, Will, Dec 17).
 // Pure rules, no DOM. Read with sim.js, which calls these only when a battle has `formation` set.
 //
-// Every champion holds the cell it was placed on. To strike, it steps out to its foe, hits, and walks back,
-// so both lines keep their shape and you can see why a fight went the way it did.
+// Every champion holds the cell it was placed on. To strike, a melee champion steps out to its foe, hits, and walks back,
+// so both lines keep their shape and you can see why a fight went the way it did. Ranged champions shoot from their cell
+// and fliers strike from their circuit in the air (holdsRange).
 // Who a champion goes for depends only on how it moves:
 //   ground  – the closest enemy (as in TFT), and it keeps that foe until it falls.
 //   flier   – ignores the front line and dives the enemy's back row.
@@ -81,4 +82,8 @@ export function reachOf(u, t) {
   const d = cheb(homeOf(u), t);
   return Math.max(0, d - Math.max(1, u.range));
 }
+// Who never steps out: true fliers (they circle the court and strike from the air) and ranged champions
+// (range 3 or more), who shoot from their own cell at any distance. Melee and reach (range 1-2) still step out.
+export const RANGED_FROM_CELL = 3;
+export const holdsRange = u => moveOf(u.d) === 'flier' || u.range >= RANGED_FROM_CELL;
 export const sortieTime = (u, cells) => { const [a, b] = STEP[moveOf(u.d)] || STEP.ground; return a + b * cells; };

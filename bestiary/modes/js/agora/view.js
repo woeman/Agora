@@ -866,6 +866,7 @@ function drawSel() {
         <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
         <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
         ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
+        <button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>
         <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
       </div>
       ${statLine(highlights(stats).rows)}
@@ -877,7 +878,8 @@ function drawSel() {
     <p class="selection-hint">${field ? 'Tap a lit tile to move or swap.' : 'Tap a lit tile to place your reserve.'}</p>
     <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
     <button type="button" class="btn" data-a="moves" aria-label="Compare placements" aria-haspopup="dialog">Place</button>
-    ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}</div>`;
+    ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}
+    <button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button></div>`;
   box.dataset.uid = String(u.uid);
 }
 function showUnitDetails(uid,level) {
@@ -1546,19 +1548,22 @@ window.addEventListener('pointermove', e => {
     sel = {type:'unit',uid:drag.uid}; drawFloor();
     const u = [...R.you(G).board,...R.you(G).bench].find(u => u.uid === drag.uid);
     drag.el = document.createElement('div'); drag.el.className = 'carried'; drag.el.innerHTML = disc(u.cid,u.star); document.body.append(drag.el);
+    $('shop').dataset.sell = 'Drop here to sell · +' + R.sellValue(G,u) + ' gold'; document.body.classList.add('carrying');
     $('game').setPointerCapture(e.pointerId);
   }
-  if (drag.el) previewTile(tileAt(document.elementFromPoint(e.clientX,e.clientY),e.clientX,e.clientY));
+  if (drag.el) { const over = document.elementFromPoint(e.clientX,e.clientY); previewTile(tileAt(over,e.clientX,e.clientY)); $('shop').classList.toggle('sell-over', !!over?.closest('#shop')); }
   if (drag.el) drag.el.style.transform = 'translate(' + (e.clientX-28) + 'px,' + (e.clientY-55) + 'px)';
 });
 function endDrag(e) {
   if (!e.isPrimary) return;
   const d = drag; drag = null; if (!d?.el) return;
   d.el.remove(); suppress = true; setTimeout(() => { suppress = false; }, 0);
+  document.body.classList.remove('carrying'); $('shop').classList.remove('sell-over');
   if (locked()) return;
   if (cameraLooking()) { returnToBoard(); sel = null; render(); return; }
   if (e.type === 'pointerup') {
     const el = document.elementFromPoint(e.clientX,e.clientY);
+    if (el?.closest('#shop')) { unitAction('sell', d.uid); return; }
     if (el?.closest('#bench')) change(() => R.toBench(G,d.uid));
     else if (el?.closest('#floor')) {
       const t = pick3d(e.clientX,e.clientY) || el.closest('.cell')?.dataset ||
@@ -1582,6 +1587,8 @@ document.addEventListener('keydown', e => {
   if(e.key.toLowerCase()==='s'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
       isNocturne()&&planReady()&&!e.target.matches('input,textarea,select')){e.preventDefault();return compareRanks()}
   if(e.key==='Escape' && reading!=null){dismissReadout();e.preventDefault();return;}
+  if(e.key.toLowerCase()==='e'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
+      sel?.type==='unit'&&!e.target.matches('input,textarea,select')){e.preventDefault();return unitAction('sell',sel.uid);}
   if(e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
       isNocturne()&&!e.target.matches('input,textarea,select')){e.preventDefault();return teamSheet();}
   if(e.key.toLowerCase()==='a'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
