@@ -16,6 +16,10 @@ const smooth = T.MathUtils.smoothstep;
 // pointer rays, damage numbers, flight paths and sideline figures untouched.
 const upper = new T.Matrix4().makeScale(.68*5.7/7,.68*.79,.68*.765).setPosition(4.91,.836,-1.27);
 const lower = new T.Matrix4();
+const fromUpper = upper.clone().invert();
+// The title's dive ends on this court. When the page was opened from it, start
+// on the dive's last view and glide into the playing camera (see agora.html).
+const glide = {hold:.45, span:1.9};
 export function makeArena(board, level, volume) {
   const R = board.R, size = new T.Vector2(), root = new T.Group();
   const previousRatio = R.getPixelRatio();
@@ -23,6 +27,10 @@ export function makeArena(board, level, volume) {
   const q = lite ? 0 : 1;
   const score = createSound(), foam = spray(R,q);
   let gate, shrine, dust, age = 9, cutoff = false, last = 0, clock = 10;
+  let arriving = level==='gate' && document.documentElement.dataset.arriving==='hold' ? 0 : -1;
+  if (arriving===0 && Number.isFinite(window.sunderingArrival?.t)) clock = window.sunderingArrival.t;
+  const between = new T.PerspectiveCamera();
+  between.matrixAutoUpdate = false;
   const front = new T.Matrix4(), pos = new T.Vector3(), scale = new T.Vector3(), rot = new T.Quaternion();
   function match(camera, mapping, k) {
     if (k<=0) return;
@@ -77,7 +85,7 @@ export function makeArena(board, level, volume) {
       if (!below) {
         const scene=getGate();
         resetCamera(scene.cam);
-        const weight=fall?1-smooth(seconds,0,.54):1;
+        const weight=fall?1-smooth(seconds,0,.54):arriving>=0?smooth(arriving,glide.hold,glide.hold+glide.span):1;
         scene.frame(clock,dt,1,zero,{still,fall:fall?seconds:0,lens:c=>match(c,upper,weight)});
       } else {
         const scene=getShrine();
@@ -107,8 +115,22 @@ export function makeArena(board, level, volume) {
     const dt=Math.min(.1,(now-last)/1000);
     last=now;
     age+=dt;
+    let view=board.C;
     try {
+      if (arriving>=0 && (level!=='gate' || board.still || reducedMotion())) arriving=-1;
       background(dt);
+      if (arriving>=0) {
+        // Draw the live board from the same in-between camera as the water.
+        const cam=getGate().cam;
+        between.matrix.multiplyMatrices(fromUpper,cam.matrixWorld);
+        between.matrixWorldNeedsUpdate=true;
+        between.projectionMatrix.copy(cam.projectionMatrix);
+        between.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+        view=between;
+        if (arriving===0) dispatchEvent(new Event('sundering-arrived'));
+        arriving+=dt;
+        if (arriving>glide.hold+glide.span) arriving=-1;
+      }
     } catch (error) {
       console.warn('Could not draw the submerged court',error);
       cutoff=true;
@@ -127,7 +149,7 @@ export function makeArena(board, level, volume) {
       board.S.background=null;
       R.autoClear=false;
       R.clearDepth();
-      R.render(board.S,board.C);
+      R.render(board.S,view);
     } finally {
       hiding.forEach((o,i)=>o.visible=visible[i]);
       board.S.background=bg;
