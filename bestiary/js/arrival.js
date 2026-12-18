@@ -44,21 +44,7 @@ el('calm').onchange=e=>{
 el('quality').onchange=e=>write('agora-quality',e.target.value);
 el('use3d').onchange = e => write('agora-modes-flat', e.target.checked ? '0' : '1');
 
-async function refresh() {
-  syncPreferences();
-  const link = el('resume');
-  link.hidden = true;
-  const data = read('agora-court-rigs-v1');
-  if (!data) return;
-  try {
-    const {restore,label} = await import('../modes/js/agora/rules.js');
-    const game = restore(data);
-    link.querySelector('small').textContent = 'Round ' + label(game);
-    link.hidden = false;
-  } catch { /* An invalid snapshot must not block starting a new match. */ }
-}
-addEventListener('pageshow', refresh);
-addEventListener('storage', refresh);
+addEventListener('pageshow', syncPreferences);
 
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const field = el('embers');
@@ -71,10 +57,3 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     field.append(spark);
   }
 }
-
-// The two big tablets always start a new game (Continue resumes a save), so
-// tell the match page not to stop on its "Game in progress" prompt. A reload of
-// the match page carries no such note, so a saved game is never lost by one.
-for (const id of ['sundering','play']) el(id).addEventListener('click', () => {
-  try { sessionStorage.setItem('agora-new-game', String(Date.now())); } catch {}
-});

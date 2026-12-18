@@ -25,7 +25,6 @@
     <h1>Game Modes</h1>
     <p>Choose your battle beneath the drowned gate.</p>
     <nav aria-label="Play">
-      <a id="resume" class="stone sun" href="agora.html?mode=resume" hidden>Continue <small></small></a>
       <a class="stone" href="agora.html?mode=sundering">The Sundering <small>Processional Gate · 3 rivals</small></a>
       <a id="first" class="stone sun" href="agora.html?mode=prototype&amp;arena=sapphire-nocturne">Quick Play <small>Sapphire Nocturne · 3 rivals</small></a>
       <a class="stone" href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
@@ -49,22 +48,11 @@
   </section>
 </main>
 <script type="module">
-import {restore, label} from './js/agora/rules.js';
 import {syncQuickPlay} from './js/arena-theme.js';
 const refreshArena = () => syncQuickPlay(document.querySelector('#first'));
 addEventListener('pageshow', refreshArena);
 addEventListener('storage', refreshArena);
 const more=document.querySelector('#more');
 more.ontoggle=()=>{ if(more.open) more.scrollIntoView({block:'nearest'}); };
-try {
-  const data = localStorage.getItem('agora-court-rigs-v1');
-  if (data) {
-    const game = restore(data);
-    const link = document.querySelector('#resume');
-    link.hidden = false;
-    link.querySelector('small').textContent = 'Round ' + label(game) + ' · ' + game.players[0].hp + ' health';
-    document.querySelector('#first').classList.remove('sun');
-  }
-} catch { /* No usable save on this device. */ }
 </script>
 </body></html>
