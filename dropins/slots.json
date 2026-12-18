@@ -1320,6 +1320,7 @@
         "dropins/slots.json",
         "tools/test-algol.mjs",
         "tools/test-court.mjs",
+        "tools/test-phone.mjs",
         "tools/test-sapphire-arena.mjs"
       ]
     }
