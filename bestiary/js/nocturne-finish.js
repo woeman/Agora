@@ -12,6 +12,26 @@ import {garudaFire} from './garuda-fire.js';
 import {anzuStorm} from './anzu-storm.js';
 import {sunMetal} from './sun-metal.js';
 
+// The sea reflects a different colour at each rank. Keep that reflection
+// on the scales and ice and preserve the amber eyes and throat emission.
+function glacialLight(mat,star) {
+  if(/aqua|amber|eye|jaws|coal|light|spark/.test(mat.name)){
+    mat.emissiveIntensity=1.5;
+    return;
+  }
+  const hue=['','.080,.135,.160','.055,.174,.219','.04,.273,.335'][star];
+  const boost=/ice|claw|horn/.test(mat.name)?'1.23':/dermis/.test(mat.name)?'1.15':'.82';
+  mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float seaRim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.67);
+      float seaSky=.5+.5*dot(normal,normalize(vec3(-.6,.7,.52)));
+      outgoingLight+=vec3(${hue})*(.23+.77*seaSky)*seaRim;
+      outgoingLight+=diffuseColor.rgb*vec3(.82,.94,1.)*(.58+1.38*seaSky)*${boost};
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey=()=>`brine-${star}-${boost}`;
+}
+
 export function finishRank(root, form) {
   if (!form?.finish) return;
   const {star,finish}=form;
@@ -30,6 +50,7 @@ export function finishRank(root, form) {
       // Preserve the authored eye colour, light maps and translucent fins.
       mesh.frustumCulled=false;
       mat.envMapIntensity=mat.metalness>.4 ? finish.light*.78 : .78;
+      if(form.id==='jormungandr')glacialLight(mat,star);
       if(mat.transparent)mat.depthWrite=false;
       return;
     }
