@@ -50,6 +50,9 @@ export async function crossSundering(sequence, next, auto=false) {
   }
   branch=next;
   arena?.align(next);
+  // Re-frame for the new depth at once: the shrine's framing keeps the sleeping face on the wall in view. Without this
+  // the gate's framing stayed on after the fall and cropped the face off the top (Will, Dec 18).
+  if (B3 && b3on) { if (planHost) framePlan(B3, planWhole); else frameFight(B3); }
 }
 function setSceneArena(board, region, phase) {
   if(board.cameraChoices?.phase!==phase)clearPointers();
