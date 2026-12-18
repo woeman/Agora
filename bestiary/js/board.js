@@ -28,7 +28,7 @@ import {secondRig,secondCast,secondBlow} from './bestiary-batch-two.js';
 import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {seat} from './counsellor.js';
+import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
@@ -506,6 +506,7 @@ export class Board {
   }
   // a creature's fitted model, loaded once and shared with the figures
   seat(id) { seat(this,id); }
+  seatRival(id) { seatRival(this,id); }
   loadModel(id, cb) {
     const m = this.models[id];
     if (m && m.state === 'ok') return cb(m);
@@ -1129,6 +1130,17 @@ export class Board {
         if (!this.still) this.ringFx(f,'#91e5ff',.52);
         this.num(f,'Shield','mi');
       }
+      // The schools' fighting styles (Dec 18)
+      else if (e.t === 'guard' && f) { if (!this.still) { this.ringFx(f, '#f3cf7a', .5); f.lunge = f.lungeT = .25; f.lungeK = -.12; } this.num(f, 'Guard', 'mi'); }
+      else if (e.t === 'shrug' && f) { if (!this.still) this.ringFx(f, '#d9d2c0', .6); this.num(f, 'Shrugs it off', 'cast'); }
+      else if (e.t === 'freeze' && f) { if (!this.still) { this.ringFx(f, '#cfe8ff', .7); f.hold = .55; } this.num(f, '?', 'cast'); }
+      else if (e.t === 'taunt' && f) this.num(f, 'Missed me!', 'cast');
+      else if (e.t === 'feint' && f) this.num(f, 'Feint', 'mi');
+      else if (e.t === 'lock' && a && b) { // blades lock: both lean in, sparks fly between them
+        if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = y.g.position.clone().sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
+          const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); }
+        this.num(this.byUid(e.w) || a, 'Blade lock', 'cast'); }
+      else if (e.t === 'shove' && f) { f.knock = f.knockT = .4; f.pushed = .35; if (!this.still) playClip(f, 'hit'); }
       else if (e.t === 'crit' && f) this.num(f, 'Critical', 'cast');
       else if ((e.t === 'sky') && f) this.boltFx(f.g.position.clone().setY(6), f.g.position.clone().setY(.6), 0xbfd4ff);
       else if (e.t === 'bolt' && a && b) this.boltFx(a.g.position.clone().setY(.7), b.g.position.clone().setY(.7), 0xe8f0ff);
@@ -1413,6 +1425,7 @@ export class Board {
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.observe && !this.still) this.observe(T);
+    if (this.rival?.observe && !this.still) this.rival.observe(T);
     if (this.arena && !this.still) {
       this.arenaTime = T;
       this.arena.lighting?.(this,T);

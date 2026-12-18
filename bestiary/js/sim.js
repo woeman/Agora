@@ -190,16 +190,25 @@ function landBeside(B, u, t, far) {
 function damage(B, src, tgt, amt, how, manaShare = 1) {
   if (!tgt.alive) return 0;
   if (how === 'atk') {
-    if (tgt.dodge && B.R() < tgt.dodge) { emit(B, {t: 'dodge', u: tgt.uid}); return 0; }
+    if (tgt.dodge && B.R() < tgt.dodge) {
+      emit(B, {t: 'dodge', u: tgt.uid});
+      // Cynics (Diogenes' counsel) dodge, then jeer: the attacker can't look away for a moment.
+      if (tgt.jeer && src && src.alive && src.side !== tgt.side && !(src.tauntT > 0)) { src.taunt = tgt; src.tauntT = 1.5; emit(B, {t: 'taunt', u: tgt.uid, a: src.uid}); }
+      return 0;
+    }
     if (src.missT > 0 && B.R() < src.miss) { emit(B, {t: 'miss', u: src.uid}); return 0; }
   }
   let n = amt * (src ? src.dmgMul * (src.weakT > 0 ? 1 - src.weak : 1) : 1);
+  // Stoics (Marcus Aurelius' or Epictetus' counsel) raise a guard: a share of blows glance off for 40%.
+  if (how === 'atk' && tgt.guard && B.R() < tgt.guard) { n *= .4; emit(B, {t: 'guard', u: tgt.uid}); }
   if (src && src.crit && (how === 'atk' || how === 'ab') && B.R() < src.crit) { n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
   if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
   const raw = n;
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
   n = Math.max(1, Math.round(n)); tgt.blocked = (tgt.blocked || 0) + Math.max(0, Math.round(raw) - n);
   if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
+  // Diogenes shrugs: once a fight, a heavy blow (an eighth of its health or more) simply doesn't matter to it.
+  if (tgt.shrug && n >= tgt.maxhp * .125 && src) { tgt.shrug = 0; emit(B, {t: 'shrug', u: tgt.uid}); return 0; }
   tgt.hp -= n; if (src) src.dealt = (src.dealt || 0) + n; tgt.taken = (tgt.taken || 0) + n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
   if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * manaShare * tgt.manaMul);
   if (src) {
@@ -422,7 +431,32 @@ function formationAct(B, u, dt) {
   if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
   if (u.cd > 0) return;
   u.cd += 1;
-  strike(B, u, t); if (move === 'hopper') u.hopped = true;
+  blow(B, u, t); if (move === 'hopper') u.hopped = true;
+}
+// One blow in a formation fight, with the schools' fighting styles (Will, Dec 18: "build all those").
+function blow(B, u, t) {
+  // Sophists feint: a Trickster's every fourth swing is a feint, and it turns on the weakest foe in reach instead.
+  if (u.d.kinds?.[0] === 'trickster' && !forcedTarget(u) && (u.swings = (u.swings || 0) + 1) % 4 === 0) {
+    const reach = Math.max(1, u.range), weak = foes(B, u).filter(v => !v.hidden && cheb(u, v) <= reach).sort((a, b) => a.hp - b.hp)[0];
+    if (weak && weak !== t) { emit(B, {t: 'feint', u: u.uid, a: u.uid, b: weak.uid}); u.target = t = weak; }
+  }
+  // Blade lock: two melee champions swinging at each other sometimes catch blades. They strain; the stronger
+  // shoves the weaker back a square, staggering it, and lands the blow.
+  if (u.range <= 1 && t.range <= 1 && t.target === u && cheb(u, t) === 1 && !isSkyborne(u.d) && !isSkyborne(t.d) &&
+      !(u.lockT > B.t) && !(t.lockT > B.t) && !(t.stun > 0) && B.R() < .14) {
+    u.lockT = t.lockT = B.t + 4;
+    const pu = u.atk * u.atkMul * (u.hp / u.maxhp + .5), pt = t.atk * t.atkMul * (t.hp / t.maxhp + .5);
+    const [win, lose] = pu >= pt ? [u, t] : [t, u];
+    emit(B, {t: 'lock', a: u.uid, b: t.uid, w: win.uid});
+    if (win === u) strike(B, u, t, {lock: true}); // the attacker wins the bind and lands its blow; losing it, it lands nothing
+    const dc = Math.sign(lose.c - win.c), dr = Math.sign(lose.r - win.r);
+    if (lose.alive && free(B, lose.c + dc, lose.r + dr)) { lose.c += dc; lose.r += dr; emit(B, {t: 'shove', a: win.uid, u: lose.uid}); }
+    stun(B, lose, .45);
+    return;
+  }
+  // Socrates' counsel: each champion's first blow of the fight asks a question its target can't answer. It freezes mid-swing.
+  if (u.question && !u.asked) { u.asked = true; emit(B, {t: 'freeze', u: t.uid, a: u.uid}); stun(B, t, .6); }
+  strike(B, u, t);
 }
 // A half-winged champion's one bound over the front row, to the free cell beside its target nearest to it.
 function hopBeside(B, u, t) {

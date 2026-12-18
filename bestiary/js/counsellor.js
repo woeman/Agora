@@ -83,20 +83,20 @@ function balustrade(group) {
 }
 
 // This group never enters board.figs, picking, combat, pathfinding or stats.
-export function seat(board,id) {
-  if(board.observerId===id)return;
-  board.observerId=id;
-  board.observe=null;
-  if(board.terrace) {
-    board.terrace.visible=false;
-    board.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
-    board.guest.clear();
+function seatIn(world,h,id,rival) {
+  if(h.observerId===id)return;
+  h.observerId=id;
+  h.observe=null;
+  if(h.terrace) {
+    h.terrace.visible=false;
+    h.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
+    h.guest.clear();
   }
   if(!id||!RIGGED.has('ph-'+id))return;
-  const underwater=board.arenaTheme==='sundering';
-  if(board.terrace && board.terraceKind!==(underwater?'bubble':'terrace')){board.S.remove(board.terrace);board.terrace=null;board.bubble=null;}
-  if(!board.terrace && !underwater){
-    const group=board.terrace=new T.Group();board.S.add(group);
+  const underwater=world.arenaTheme==='sundering';
+  if(h.terrace && h.terraceKind!==(underwater?'bubble':'terrace')){world.S.remove(h.terrace);h.terrace=null;h.bubble=null;}
+  if(!h.terrace && !underwater){
+    const group=h.terrace=new T.Group();world.S.add(group);
     for(const [r,y,h,c] of [[.57,.03,.27,0x10284a],[.6,.17,.06,0xf3be69],[.5,.24,.105,0x196775],[.49,.31,.04,0xf9ce79],[.44,.34,.04,0x163353]]){
       const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),new T.MeshStandardMaterial({color:c,metalness:.22,roughness:.54}));
       m.position.y=y;m.castShadow=m.receiveShadow=true;group.add(m);
@@ -105,15 +105,15 @@ export function seat(board,id) {
     const glow=new T.PointLight(0xffdfa6,2.6,2.45,1.55);
     glow.position.set(.95,1.96,.97);
     group.add(glow);
-    const guest=board.guest=new T.Group();guest.position.y=.36;guest.rotation.y=1.02;guest.scale.setScalar(1.66);group.add(guest);
-    group.position.set(-4.37,.02,1.43);
-    board.terraceKind='terrace';
+    const guest=h.guest=new T.Group();guest.position.y=.36;guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
+    group.position.set(rival?4.37:-4.37,.02,rival?-1.43:1.43);
+    h.terraceKind='terrace';
   }
-  if(!board.terrace){
+  if(!h.terrace){
     // The philosopher's air bubble (Will, Dec 18: standing on a little terrace at the side looked awkward). Underwater,
     // the counsel is sealed in a floating bubble of air: a clear skin with a bright rim, a sheen, and a thread of small
     // bubbles escaping from the top. It bobs slowly. It never enters picking, combat or stats.
-    const group=board.terrace=new T.Group();board.S.add(group);
+    const group=h.terrace=new T.Group();world.S.add(group);
     const skin=new T.Mesh(new T.SphereGeometry(1,48,32),new T.ShaderMaterial({
       transparent:true,depthWrite:false,side:T.FrontSide,
       uniforms:{tint:{value:new T.Color(0xbfefff)},time:{value:0}},
@@ -132,10 +132,10 @@ export function seat(board,id) {
     const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xe6fbff,transparent:true,opacity:.55,depthWrite:false}),9);
     beads.frustumCulled=false;group.add(beads);
     const glow=new T.PointLight(0xdff4ff,2.2,2.6,1.6);group.add(glow);
-    const guest=board.guest=new T.Group();guest.rotation.y=1.02;guest.scale.setScalar(1.66);group.add(guest);
-    group.position.set(-4.37,.3,1.43);
+    const guest=h.guest=new T.Group();guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
+    group.position.set(rival?4.37:-4.37,.3,rival?-1.43:1.43);
     const dummy=new T.Object3D();
-    board.bubble={skin,air,beads,glow,guest,size:1,fit(){
+    h.bubble={skin,air,beads,glow,guest,size:1,fit(){
       // A fixed size: skinned models report loose bounds. The philosopher stands on the air near the bottom of the skin.
       const r=.95;this.size=r;
       skin.scale.setScalar(r);skin.position.y=r;
@@ -154,18 +154,23 @@ export function seat(board,id) {
       }
       beads.instanceMatrix.needsUpdate=true;
     }};
-    board.terraceKind='bubble';board.bubble.fit();board.bubble.tick(0);
+    h.terraceKind='bubble';h.bubble.fit();h.bubble.tick(0);
   }
-  board.terrace.visible=true;
-  board.loadModel('ph-'+id,m=>{
-    if(board.observerId!==id)return;
+  h.terrace.visible=true;
+  world.loadModel('ph-'+id,m=>{
+    if(h.observerId!==id)return;
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
-    board.guest.clear();board.guest.add(guest);
-        const pose=observe(guest,id),bubble=board.bubble;
-    board.observe=bubble?t=>{pose(t);bubble.tick(t);}:pose;
-    if(bubble)board.observe.react=pose.react;
-    const t=board.still?0:board.clock?.elapsedTime||0;
-    board.observe(t); if(!board.still) board.observe.react('choose',t);
+    h.guest.clear();h.guest.add(guest);
+        const pose=observe(guest,id),bubble=h.bubble;
+    h.observe=bubble?t=>{pose(t);bubble.tick(t);}:pose;
+    if(bubble)h.observe.react=pose.react;
+    const t=world.still?0:world.clock?.elapsedTime||0;
+    h.observe(t); if(!world.still) h.observe.react('choose',t);
   });
 }
+
+// Your counsel watches from your side of the court; the rival's sits across the water from it (Will, Dec 18:
+// "why doesn't the enemy have a philosopher?"). The rival's is seated as each fight opens, and leaves after it.
+export function seat(board,id){seatIn(board,board,id,0);}
+export function seatRival(board,id){seatIn(board,board.rival??={},id,1);}

@@ -577,7 +577,7 @@ export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   a.classList.remove('on', 'bg');
   a.classList.toggle('planning',isNocturne());
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
-  b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
+  b.seat(counsel); b.seatRival?.(null); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
@@ -638,7 +638,7 @@ export async function scene(region, list, drift = .3) {
   const b = await board3d(); if (!b) return null;
   if (!$('arena3d').classList.contains('bg')) { show3d('bg'); b.fit(); }
   b.drift = drift; setSceneArena(b,region,'preview'); playFor(region);
-  b.seat(null); b.sync(list); frameFight(b, tall() ? .9 : .84); return b;
+  b.seat(null); b.seatRival?.(null); b.sync(list); frameFight(b, tall() ? .9 : .84); return b;
 }
 
 // play a battle on the 3D floor. o: {region, foe (name shown), you (label), auto, speed: () => n, setSpeed, timeLimit,
@@ -655,7 +655,7 @@ export async function play3d(B, o, done) {
   // on that clock even when the player has selected accelerated combat.
   const aerialOpening=b.flightView!=null && !o.auto;
   if(aerialOpening)b.playbackRate=1;
-  b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
+  b.intro = null; b.seat(o.counsel || null); b.seatRival?.(o.rivalCounsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
   $('h3t').textContent = o.foe || '';

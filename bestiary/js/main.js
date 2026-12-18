@@ -142,7 +142,7 @@ function boot() {
     const p = (cid, c, r, star = 1) => ({cid, star, c, r});
     sandbox({side: 'A', A: [p('pazuzu', 2, 4), p('humbaba', 3, 4), p('mushussu', 4, 4), p('ifrit', 2, 6), p('simurgh', 3, 6), p('anzu', 4, 6)],
       B: [p('manticore', 2, 3), p('ghoul', 3, 3, 2), p('garuda', 4, 3), p('roc', 2, 1, 2), p('peri', 3, 1), p('huma', 4, 1)]});
-    banner('Formations', 'Each side holds two lines. Fighters step out to strike, then return. Press Fight.');
+    banner('Formations', 'Melee fighters advance and hold; ranged champions and fliers keep their place. Press Fight.');
   } else picker();
 }
 

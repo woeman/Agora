@@ -18,7 +18,9 @@ const rivals = [p('humbaba', 3, 3), p('kusarikku', 2, 3), p('ifrit', 3, 1), p('d
 // Advance and hold (Will, Dec 18): melee champions walk out to their foe and stay; nobody walks home between blows,
 // and only orbiters make guarding sorties.
 for (const seed of [1, 2, 3]) {
-  const b = run([p('fenrir', 3, 4), p('roc', 3, 6), p('anzu', 2, 6), p('mushussu', 4, 4), p('huma', 4, 6), p('kusarikku', 2, 7)], rivals, seed);
+  // (no Humbaba here: its taunt rightly drags fighters across to it)
+  const b = run([p('fenrir', 3, 4), p('roc', 3, 6), p('anzu', 2, 6), p('mushussu', 4, 4), p('huma', 4, 6), p('kusarikku', 2, 7)],
+    [p('ghoul', 3, 3), p('kusarikku', 2, 3), p('ifrit', 3, 1), p('djinn', 5, 2)], seed);
   const kus = b.units.find(u => u.cid === 'kusarikku' && u.side === 'A');
   assert.ok(b.events.some(e => e.t === 'move' && e.u === kus.uid), 'a back-row brawler walks out to fight');
   for (const e of b.events.filter(e => e.t === 'sortie')) assert.equal(b.units.find(u => u.uid === e.a).cid, 'mushussu', 'only orbiters sortie');
@@ -28,6 +30,7 @@ for (const seed of [1, 2, 3]) {
     for (const e of b.events) {
       if (e.t === 'atk' && e.a === u.uid) { foe = e.b; pos = 'set'; }
       if (e.t === 'die' && e.u === foe) foe = null;
+      if (e.t === 'shove' && (e.u === u.uid || e.a === u.uid || e.u === foe)) foe = null; // a blade lock shoved someone back a square: the gap closes again
       if (e.t === 'move' && e.u === u.uid && foe != null) assert.fail(u.cid + ' walked away from a living foe');
     }
   }
@@ -67,4 +70,18 @@ for (const seed of [1, 2, 3]) {
 const c = createBattle([p('fenrir', 3, 7)], [p('humbaba', 3, 0)], 1); while (!c.over) c.step(.05);
 assert.ok(c.events.some(e => e.t === 'move'), 'classic still walks');
 
+// Fighting styles (Dec 18): blade locks shove the loser back a square; Socrates' counsel freezes on the first blow;
+// Stoic guards and Cynic jeers fire from their flags.
+{
+  let locks = 0, shoves = 0;
+  for (let seed = 1; seed <= 30; seed++) { const b = run([p('fenrir', 3, 4), p('humbaba', 2, 4), p('kusarikku', 4, 4)], [p('humbaba', 3, 3), p('kusarikku', 2, 3), p('fenrir', 4, 3)], seed);
+    locks += b.events.filter(e => e.t === 'lock').length; shoves += b.events.filter(e => e.t === 'shove').length; }
+  assert.ok(locks > 0 && shoves > 0, 'blade locks happen between brawlers, and shove');
+  const b = createBattle([p('fenrir', 3, 4)], [p('humbaba', 3, 3)], 1, {formation: true});
+  const f = b.units[0]; f.question = 1; b.units[1].guard = 1; b.units[1].jeer = 1; b.units[1].dodge = .5;
+  while (!b.over) b.step(.05);
+  assert.ok(b.events.some(e => e.t === 'freeze' && e.a === f.uid), 'Socratic first blow freezes');
+  assert.ok(b.events.some(e => e.t === 'guard'), 'Stoic guard');
+  assert.ok(b.events.some(e => e.t === 'taunt'), 'Cynic jeer after a dodge');
+}
 console.log('Formation fights: all checks pass');
