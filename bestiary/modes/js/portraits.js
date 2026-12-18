@@ -1,37 +1,40 @@
-import {rankForm} from '../../js/rank-forms.js';
-import {nightForm} from '../../js/nocturne-ranks.js';
+// One catalogue for the shop, the Bestiary, inspection and the Unity importer.
+// Each row is the focal point of the original concept painting, in percent.
+// A single entry means the illustration is shared by all ranks. A missing
+// entry in a multi-rank set must never quietly resolve to another rank.
+const paintings = {
+  anzu:[[49,36]],
+  apep:[[43,35]],
+  bahamut:[[42,38],[39,36],[41,38]],
+  djinn:[[51,34],[53,30],[49,39]],
+  fafnir:[[43,55],[37,46],[40,42]],
+  falak:[[39,37]],
+  garuda:[[44,33],[49,33],[52,37]],
+  ghoul:[[50,44],[46,34],[51,44]],
+  girtablilu:[[52,32],[50,32],[50,34]],
+  huma:[[66,38],[61,32],[48,27]],
+  humbaba:[[46,35],[52,31],[51,33]],
+  ifrit:[[58,37],[52,31],[45,37]],
+  jormungandr:[[37,47]],
+  karkadann:[[38,42],[39,55],[37,54]],
+  kraken:[[50,51],[50,50],[52,49]],
+  kusarikku:[[62,42],[65,40],[64,31]],
+  lamassu:[[49,34],[60,35],[52,35]],
+  manticore:[[28,51],[25,28],[42,38]],
+  marid:[[51,34],[52,33],[48,28]],
+  mushussu:[[32,61],[33,28],[42,27]],
+  nasnas:[[50,39],[43,28],[42,26]],
+  pazuzu:[[58,48],[62,48],[62,41]],
+  peri:[[58,19],[58,20],[59,19]],
+  roc:[[66,45],[65,45],[51,42]],
+  simurgh:[[64,31],[59,28],[55,29]],
+  tiamat:[[45,39]],
+  whitediv:[[44,35],[49,26],[49,35]],
+  zahhak:[[49,37],[51,38],[48,38]],
+  banshee:[[43,22]], draugr:[[42,35]], fenrir:[[32,42]],
+  shahmaran:[[46,28]], sleipnir:[[25,30]], sphinx:[[46,45]],
+};
 
-// Eye positions in source percentages, followed by an optional magnification.
-// The ten square rank sets already match their models. Use the original files.
-const square = {
-  marid:[[53,35,1.26],[47,39,1.2],[51,45,1.12]],
-  djinn:[[47,36,1.28],[54,39,1.24],[50,48,1.12]],
-  ifrit:[[54,37,1.18],[47,38,1.16],[50,46,1.1]],
-  nasnas:[[50,42,1.16],[48,42,1.16],[49,42,1.16]],
-  ghoul:[[50,45],[50,45],[50,45]],
-  roc:[[57,47],[55,48],[49,49]],
-  huma:[[55,47],[52,48],[48,45]],
-  simurgh:[[54,49],[53,47],[48,45]],
-  fafnir:[[51,53],[51,55],[48,55]],
-  zahhak:[[54,37,1.33],[49,40,1.18],[50,40,1.1]],
-};
-// Portraits rendered directly from the remaining 6:5 model plates.
-const ranked = {
-  girtablilu:[[49,39],[48,43],[50,45]],
-  humbaba:[[50,42],[50,40],[50,45]],
-  pazuzu:[[55,56],[44,59],[51,59]],
-  kraken:[[49,45],[50,46],[50,45]],
-  kusarikku:[[52,42],[52,46],[51,46]],
-  lamassu:[[50,41],[49,46],[49,51]],
-  peri:[[51,41],[56,45],[48,53]],
-  manticore:[[49,49],[53,52],[50,56]],
-};
-const single = {
-  jormungandr:[44,50], apep:[50,46], anzu:[49,45], tiamat:[48,57],
-  falak:[53,45],
-  draugr:[47,40], banshee:[46,35], shahmaran:[51,45], fenrir:[53,48],
-  sleipnir:[55,37], sphinx:[49,41],
-};
 // Full-roster illustrations (3:2). Follow the subject even on a narrow phone.
 const illustrated = {
   cyclops:[53,15], minotaur:[54,34], pegasus:[52,18], cerberus:[56,22],
@@ -52,26 +55,57 @@ const illustrated = {
   zmey:[49,22], aido:[58,11], vritra:[57,27],
 };
 
-const preserveHeight = new Set(['garuda','bahamut','karkadann','peri','pazuzu','mushussu','tiamat','whitediv']);
-const jpeg = new Set('mokele mummy naga nandibear ninki nue oni orochi pazuzu pegasus peri pixiu popobawa qilin rakshasa sasabonsam scarab shahmaran sleipnir sobek sphinx tengu tiamat tokoloshe vetala vritra yali zmey'.split(' '));
+const jpeg = new Set('mokele mummy naga nandibear ninki nue oni orochi pegasus pixiu popobawa qilin rakshasa sasabonsam scarab sobek tengu tokoloshe vetala vritra yali zmey'.split(' '));
 
-export function painting({id}, base = '../art/', star = 1) {
-  if (![1,2,3].includes(+star)) star = 1;
-  const form = rankForm(id,star) || nightForm(id,star);
-  const rank = form?.star || 1;
-  const positions = square[id] || ranked[id];
-  const focus = form?.finish?.firstBlood ? [form.x,form.y] : positions?.[rank-1] || single[id] || illustrated[id];
-  // Future drop-ins without a dedicated card can still use their cutout.
-  if (!focus) return `<img src="${form?.image || base+id+'.webp'}" alt="" loading="lazy">`;
-  const [x,y,zoom=1] = focus;
-  const aspect = form?.finish?.portraitRatio ?? (square[id] ? 1 : illustrated[id] ? 1.5 : 1.2);
-  const filename = id + (positions ? '-'+rank : '') + (id==='girtablilu' ? '-portrait' : '');
-  const extension = jpeg.has(id) ? '.jpg' : '.webp';
-  const url = square[id] || form?.finish?.firstBlood ? form.image : new URL('../../art/portraits/'+filename+extension,import.meta.url).href;
-  // Leave room for horns, crowns and both of Bahamut’s faces.
-  const limit = preserveHeight.has(id) ? 1.2 : square[id] ? 1.23 : illustrated[id] ? 1.65 : 1.35;
-  const vars = `--eye-x:${x}%;--eye-y:${y}%;--ratio:${aspect};--zoom:${zoom};--limit:${limit}`;
-  return `<span class="painting nocturne-face" aria-hidden="true" data-rank="${rank}" data-portrait="${id}" style="${vars}"><span class="mount"><img class="card-source rank-face" src="${url}" alt="" loading="lazy" decoding="async"></span></span>`;
+// File paths are rooted at the project, so offline bundles and Unity can
+// import the same assets independently of the current HTML page.
+export const cardCatalogue = Object.create(null);
+for (const [id, poses] of Object.entries(paintings)) {
+  cardCatalogue[id] = poses.map(([x,y], i) => ({
+    file:'bestiary/art/paintings/'+id+'-'+(i+1)+'.jpg',
+    x,y,ratio:1,zoom:1,limit:1.35
+  }));
+}
+for (const [id, [x,y]] of Object.entries(illustrated)) {
+  cardCatalogue[id] = [{
+    file:'bestiary/art/portraits/'+id+(jpeg.has(id)?'.jpg':'.webp'),
+    x,y,ratio:1.5,zoom:1,limit:1.65
+  }];
 }
 
+const root = new URL('../../../',import.meta.url);
+const back = '<span class="painting" aria-hidden="true"><span class="mount"></span></span>';
+export function painting({id}, _base, star = 1) {
+  const cards = cardCatalogue[id];
+  if (!cards) return back;
+  const rank = cards.length === 1 ? 1 : Number(star);
+  const card = cards[rank-1];
+  if (!card) return back;
+  const {file,x,y,ratio,zoom,limit} = card;
+  const url = new URL(file,root).href;
+  const vars = `--eye-x:${x}%;--eye-y:${y}%;--ratio:${ratio};--zoom:${zoom};--limit:${limit}`;
+  return `<span class="painting nocturne-face" aria-hidden="true" data-rank="${rank}" data-portrait="${id}" style="${vars}"><span class="mount"><img class="card-source rank-face" src="${url}" alt="" loading="lazy" decoding="async"></span></span>`;
+}
 export const portrait = painting;
+
+// Every draw creates a fresh image. Never look up a slot by position when
+// a request resolves: a reroll may already have replaced that entire card.
+const bound = new WeakSet();
+export function bindShopArtFallback(container = document) {
+  if (bound.has(container)) return;
+  bound.add(container);
+  container.addEventListener('load', async ({target: img}) => {
+    if (!img?.matches?.('img.card-source')) return;
+    const url = img.src;
+    try {
+      if (img.decode) await img.decode();
+    } catch { return; } // Undecodable art leaves the engraved back in place.
+    if (img.isConnected && img.naturalWidth && img.src === url && img.currentSrc === url)
+      img.classList.add('ready');
+  }, true);
+  container.addEventListener('error', ({target: img}) => {
+    if (img?.matches?.('img.card-source')) img.remove();
+  }, true);
+}
+// Lanes and Quest also use the portrait helper without importing the shop.
+if (typeof document !== 'undefined' && document.addEventListener) bindShopArtFallback();

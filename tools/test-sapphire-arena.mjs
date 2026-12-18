@@ -479,6 +479,51 @@ console.log('PASS Nocturne portraits, practice placement, purchase and combat');
   console.log('PASS',owners.size,'portraits across',CREATURES.length,'champions');
 }
 
+// Never fetch a rank render or a legacy cutout to cover slow / failed artwork.
+{
+  const {cardCatalogue, painting, bindShopArtFallback} = await import('../bestiary/modes/js/portraits.js');
+  const {RIGGED} = await import('../bestiary/js/roster.js');
+  assert.deepEqual(Object.keys(cardCatalogue).sort(), CREATURES.map(d => d.id).sort());
+  for (const {id} of CREATURES.filter(d=>RIGGED.has(d.id))) {
+    for (const [i, entry] of cardCatalogue[id].entries()) {
+      assert.equal(entry.file, 'bestiary/art/paintings/'+id+'-'+(i+1)+'.jpg');
+      assert.ok(painting({id},undefined,i+1).includes(entry.file));
+    }
+  }
+  assert.doesNotMatch(painting({id:'unpainted'}), /src=/);
+  const listeners = {};
+  const host = {addEventListener(type, fn, capture) {
+    assert.ok(capture && !listeners[type]);
+    listeners[type]=fn;
+  }};
+  bindShopArtFallback(host);
+  bindShopArtFallback(host);
+  function image(id) {
+    const url = cardCatalogue[id][0].file;
+    return {matches:sel=>sel==='img.card-source', src:url, currentSrc:url, naturalWidth:400,
+      isConnected:true, remove(){this.isConnected=false}, decode:async()=>{},
+      classList:new Set()};
+  }
+  const first=image('peri'), second=image('roc');
+  let resolve;
+  first.decode=()=>new Promise(done=>{resolve=done});
+  const late=listeners.load({target:first});
+  first.remove();
+  assert.equal(first.classList.size,0);
+  await listeners.load({target:second});
+  resolve(); await late;
+  assert.equal(first.classList.size,0);
+  assert.ok(second.classList.has('ready'));
+  const broken=image('pazuzu'), original=broken.src;
+  broken.decode=async()=>{throw new Error('invalid image')};
+  await listeners.load({target:broken});
+  assert.equal(broken.classList.size,0);
+  listeners.error({target:broken});
+  assert.equal(broken.src,original);
+  assert.equal(broken.isConnected,false);
+  console.log('PASS painting catalogue, out-of-order completion, reroll, decode and network failures');
+}
+
 const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame: true, layers: ['scholarly']});
 R.answer(game, game.pending[0].options[0]);
 const checkpoint = R.snapshot(game); assert(checkpoint);

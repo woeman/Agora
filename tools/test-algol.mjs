@@ -123,7 +123,9 @@ for(const night of [true,false]){
     assert.equal(form,nightForm(id,star));
     assert.equal(modelFile(form.key),name+'.glb');
     assert.equal(readFileSync(new URL(form.image)).toString('ascii',8,12),'WEBP');
-    assert(painting(d,undefined,star).includes(form.image)&&nocturneOffer(d,star).includes(form.image));
+    const card = painting(d,undefined,star);
+    assert.equal(nocturneOffer(d,star),card);
+    assert(card.includes('/art/paintings/ghoul-'+star+'.jpg') && !card.includes(form.image));
     const list=[row(star),row(star,'peer')];
     list[1].c=5;
     board.sync(list);
