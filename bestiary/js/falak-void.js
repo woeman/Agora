@@ -103,7 +103,7 @@ function drift(head,maw,lite) {
   return {update,dispose(){shards.removeFromParent();mat.dispose();geom.dispose()}};
 }
 
-export function falakVoid(model,star,lite=false) {
+export function falakVoid(model,star,lite=false,lureScale=1) {
   const head=model.getObjectByName('head')||model, jaw=head.getObjectByName('jaw');
   const beacon=head.getObjectByName('beacon'), maw=star===3;
   const map=maw?null:glowMap('light',lite,false);
@@ -134,8 +134,8 @@ export function falakVoid(model,star,lite=false) {
       source.material.opacity=fade*(1-shut)*(.63+.37*power);
     }else{
       if(lure){
-        lure.scale.setScalar(.73+.05*cos(2*tau*u)+.31*power);
-        lure.material.opacity=fade*(.73+.13*cos(2*tau*u-.8)+.05*sin(4*tau*u)+.19*power);
+        lure.scale.setScalar(lureScale*(.73+.05*cos(2*tau*u)+.31*power));
+        lure.material.opacity=fade*Math.min(1,.78+.13*cos(2*tau*u-.8)+.05*sin(4*tau*u)+.19*power);
         lure.visible=lure.material.opacity>0;
       }
       // The lower hinge slides forward and down as the serpent opens its
@@ -166,8 +166,8 @@ export function falakRelease(clip) {
 // Only the board adds the target-side rift. Capture the struck tile once,
 // leaving the simulation's targets, impact times and movement untouched.
 export function voidMotion(board,f,lite=false) {
-  const life=falakVoid(f.body,f.star,lite);
-  const rest=[0,1.40,1.96,2.22][f.star], lift=[0,.18,.22,.16][f.star];
+  const life=falakVoid(f.body,f.star,lite,f.star===1 ? 1.65 : 1.4);
+  const rest=[0,1.70,2.17,2.32][f.star], lift=[0,.18,.22,.16][f.star];
   let age=0,duration=0,rift=null,placed=false;
   const api={active:false,source:life.source,tagHeight:rest,start,update,cancel,dispose};
   function start(targets=[],impact=.60){
