@@ -73,7 +73,26 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   const reel=Math.min(...reels);
   assert(board.C.position.distanceTo(cam)<1e-9,`${name}: the jolt moved the camera for good`);
   assert(before-reel>.16,`${name}: a heavy blow moved it back only ${(before-reel).toFixed(2)}`);
+  // the round's last blow: the last champion on its side buckles, then drops, with the board in slow motion
+  for(const x of board.figs.values())if(x!==B&&x.side===B.side)x.dead=true;
+  board.slowMo=0;board.hitStop=0;if(B.acts)delete B.acts.death;
+  board.events([{t:'die',u:b.uid}]);
+  let slow=0,tilt=0;for(let i=0;i<60;i++){board.frame();slow=Math.max(slow,board.slowMo||0);if(B.dead)tilt=Math.max(tilt,Math.hypot(B.body.rotation.x,B.body.rotation.z));}
+  assert(B.dead,`${name}: the killing blow did not land`);
+  assert(slow>.3,`${name}: the round's final blow was not slowed`);
+  assert(tilt>.3,`${name}: the dying champion did not buckle (${tilt.toFixed(2)})`);
   board.sync([]);
 }
-console.log('Footwork: dodges sidestep, heavy blows stagger, melee circles between swings.');
+// Damage numbers: quick small hits on one champion merge into a running total, labels stack in rows, big hits are big.
+{
+  const kids=[],ov={get childElementCount(){return kids.length},appendChild(e){kids.push(e)}};
+  globalThis.document.createElement=()=>{const cls=new Set();return {style:{},textContent:'',set className(v){cls.clear();v.split(' ').forEach(x=>x&&cls.add(x))},get className(){return [...cls].join(' ')},classList:{toggle(k,on){on?cls.add(k):cls.delete(k)},contains:k=>cls.has(k)}}};
+  const b={ov,fx:[]},f={unit:{maxhp:800}};
+  for(const n of [12,9,14])Board.prototype.num.call(b,f,'−'+n,'');
+  assert.equal(kids.length,1,'quick small hits were not merged');assert.equal(kids[0].textContent,'−35');
+  Board.prototype.num.call(b,f,'dodge','mi');Board.prototype.num.call(b,f,'−150','');
+  assert.equal(kids.length,3);assert.deepEqual(b.fx.map(x=>x.slot),[0,1,2],'labels did not stack');
+  assert(kids[2].className.includes('big'),'a heavy hit was not drawn large');
+}
+console.log('Footwork: dodges sidestep, heavy blows stagger, melee circles, deaths buckle, numbers stack.');
 process.exit(0);

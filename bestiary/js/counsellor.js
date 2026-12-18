@@ -28,35 +28,37 @@ export function observe(model, id) {
   function pose(t) {
     const slow=Math.sin(t*.71+phase), look=Math.sin(t*.39+phase);
     const pause=(.5+.5*Math.cos(t*.61+phase))**4;
-    const elapsed=t-start, p=Math.min(1,Math.max(0,elapsed/(cue==='choose'?2.4:1.62)));
-    const beat=cue?Math.sin(Math.PI*p)**2:0, bow=cue==='loss'?beat:0;
-    const nod=cue==='win'||cue==='upgrade'?beat*(.55-.45*Math.cos(p*4*Math.PI)):0;
+    // The end of a fight is held, not nodded at (Will, Dec 18): the winner's philosopher throws its chin and its hand
+    // up and gloats, the loser's slumps and hangs its head, for a few seconds.
+    const held=cue==='win'||cue==='loss', elapsed=t-start, p=Math.min(1,Math.max(0,elapsed/(cue==='choose'?2.4:held?3.4:1.62)));
+    const beat=!cue?0:held?Math.min(1,p*6)*Math.min(1,(1-p)*3.5):Math.sin(Math.PI*p)**2, bow=cue==='loss'?beat:0, gloat=cue==='win'?beat:0;
+    const nod=cue==='upgrade'?beat*(.55-.45*Math.cos(p*4*Math.PI)):cue==='win'?beat*.25*(.5-.5*Math.cos(p*6*Math.PI)):0;
     // Long intervals of observation, then an unhurried, open-handed aside.
     const wave=(.5+.5*Math.cos(t*tempo+phase))**5;
     const sweep=wave*(thoughtful?.7:.94)*(1-beat)+(cue==='loss'?0:beat*.96);
     for(const key of joints) if(bones[key])bones[key].b.quaternion.copy(bones[key].rest);
     const spine=bones.Spine?.b, head=bones.Head?.b;
     if(spine){
-      spine.rotateX(.045+.018*slow+.12*bow-.047*sweep);
+      spine.rotateX(.045+.018*slow+.34*bow-.13*gloat-.047*sweep);
       spine.rotateZ(.032+.023*look);
       spine.rotateY(.055*look+.083*sweep);
     }
     if(head){
       head.rotateY(.09+.24*look+.17*sweep);
-      head.rotateX(.14+.105*pause+.024*slow+.23*nod+.18*bow-.1*sweep);
-      head.rotateZ(-.055+.055*slow-.08*bow);
+      head.rotateX(.14+.105*pause+.024*slow+.23*nod+.38*bow-.32*gloat-.1*sweep);
+      head.rotateZ(-.055+.055*slow-.08*bow+.12*gloat);
     }
     for(const side of ['Left','Right']){
       const s=side==='Left'?1:-1, wide=id==='confucius'?.44:.21;
       if(side===raised){
         // Keep the elbow outside the sleeve as the forearm unfolds.
-        aim(side+'Arm',side+'ForeArm',s*(wide+.19*sweep),-.68-.18*bow,(thoughtful?.82:.48)+.13*sweep);
+        aim(side+'Arm',side+'ForeArm',s*(wide+.19*sweep),-.68-.3*bow+.95*gloat,(thoughtful?.82:.48)+.13*sweep);
         aim(side+'ForeArm',side+'Hand',s*(-.76+.06*slow+.84*sweep),
-          (thoughtful?.86+.18*pause:.32+.22*pause)*(1-.79*sweep),.16+.065*look+.92*sweep);
+          (thoughtful?.86+.18*pause:.32+.22*pause)*(1-.79*sweep)+.7*gloat,.16+.065*look+.92*sweep);
         bones[side+'Hand']?.b.rotateY(s*(.08+.44*sweep));
         bones[side+'Hand']?.b.rotateX(-.09*sweep);
       }else{
-        aim(side+'Arm',side+'ForeArm',s*(wide+.025*slow),-1,.035+.04*bow);
+        aim(side+'Arm',side+'ForeArm',s*(wide+.025*slow-.08*bow),-1,.035+.12*bow);
         aim(side+'ForeArm',side+'Hand',s*.055,-1,.24+.04*slow+.16*sweep);
       }
     }

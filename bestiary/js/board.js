@@ -32,7 +32,7 @@ import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
-import {sidestep,stagger,heavy,footwork,impact} from './footwork.js';
+import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -50,7 +50,7 @@ import {buildSapphireArena} from './arena-sapphire.js';
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.45}; // Karkadann much bigger (Will, Dec 18) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.3}; // Karkadann much bigger (Will, Dec 18; with the size pass it stands about 1.45x its old size) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {seaMotion,tiamatRelease} from './tiamat-sea.js';
 import {voidMotion,falakRelease} from './falak-void.js';
@@ -61,7 +61,8 @@ import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
-const figureSize=(id,star)=>.92+byId[id].cost*.052+(star-1)*.12;
+// Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
+const figureSize=(id,star)=>.84+Math.min(10,byId[id].cost)*.08+(star-1)*.12;
 function tagHeight(f,fallback){
   const effect=f.seaFx || f.voidFx || f.eclipse || f.tide;
   return effect ? effect.tagHeight/f.size : fallback;
@@ -716,7 +717,10 @@ export class Board {
           if(form)finishRank(sc,form);
           if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
           const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-          const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75);
+          // Upright champions stand 1.15 tall. Long, low beasts (rhinos, serpents, great birds) were held to the same
+          // box and came out small; they may now stretch to 1.7 along the floor before their height is capped.
+          const fit = id.startsWith('ph-') ? Math.max(sz.y, sz.x * .75, sz.z * .75) : Math.max(sz.y, Math.max(sz.x, sz.z) * 1.15 / 1.7);
+          const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / fit;
           sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
           if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
           if(form?.finish?.sky){
@@ -1189,11 +1193,11 @@ export class Board {
         }
         else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
-      else if (e.t === 'die' && f) { impact(this, f, true); playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
+      else if (e.t === 'die' && f) { impact(this, f, true); fell(this, f); playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) {
         if(!this.still && !e.illustrated)evade(f,.19);
-        if(!this.still)sidestep(f,e.illustrated?0:.19);
+        if(!this.still){sidestep(f,e.illustrated?0:.19);this.onMove?.('dodge',f,e.illustrated?0:.19);}
         this.num(f, 'dodge', 'mi');
       }
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -1209,7 +1213,7 @@ export class Board {
       else if (e.t === 'feint' && f) this.num(f, 'Feint', 'mi');
       else if (e.t === 'lock' && a && b) { // blades lock: both lean in, sparks fly between them
         if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = y.g.position.clone().sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
-          const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); }
+          const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); this.onMove?.('lock', a, .12); }
         this.num(this.byUid(e.w) || a, 'Blade lock', 'cast'); }
       else if (e.t === 'shove' && f) { f.knock = f.knockT = .4; f.pushed = .35; if (!this.still) playClip(f, 'hit'); }
       else if (e.t === 'crit' && f) this.num(f, 'Critical', 'cast');
@@ -1307,10 +1311,20 @@ export class Board {
     g.add(pit, rim, glow, em); this.S.add(g); this.fx.push({m: g, t: 0, life: 1.3, kind: 'hell'});
   }
   boltFx(p, q, col) { const g = new THREE.BufferGeometry().setFromPoints([p, p.clone().lerp(q, .33).add(new THREE.Vector3(.2, 0, -.1)), p.clone().lerp(q, .66).add(new THREE.Vector3(-.2, 0, .1)), q]); const m = new THREE.Line(g, new THREE.LineBasicMaterial({color: col, transparent: true})); this.S.add(m); this.fx.push({m, t: 0, life: .25, kind: 'bolt'}); }
+  // Floating numbers (Will, Dec 18: in a busy fight they piled on top of each other). Quick small hits on the same
+  // champion merge into one running total; each new label takes the next free row above the last instead of a random
+  // spot; and a hit that takes an eighth of a champion's life or more is drawn large.
   num(f, txt, cls) {
     if (this.ov.childElementCount > 160) return;
-    const el = document.createElement('div'); el.className = 'num ' + cls; el.textContent = txt; this.ov.appendChild(el);
-    this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : .8, kind: 'num', dx: (Math.random() - .5) * 24});
+    const m = /^([-−])(\d+)$/.exec(txt), n = m ? +m[2] : 0, mine = this.fx.filter(x => x.kind === 'num' && x.f === f && x.t < x.life);
+    const big = n && f?.unit?.maxhp && n >= f.unit.maxhp / 8;
+    if (m && !big) {
+      const run = mine.find(x => x.val && !x.big && x.cls === cls && x.t < .35);
+      if (run) { run.val += n; run.el.textContent = m[1] + run.val; run.t = Math.min(run.t, .08); run.big = run.val >= (f.unit?.maxhp || Infinity) / 8; run.el.classList.toggle('big', run.big); return; }
+    }
+    const used = new Set(mine.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+    const el = document.createElement('div'); el.className = 'num ' + cls + (big ? ' big' : ''); el.textContent = txt; this.ov.appendChild(el);
+    this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : big ? 1 : .8, kind: 'num', dx: (Math.random() - .5) * 8, slot, val: m ? n : 0, cls, big});
   }
 
   // Resolution follows the frame rate: when frames run slow for two seconds (under ~40 fps), render a quarter fewer
@@ -1368,6 +1382,7 @@ export class Board {
     let elapsed = dt * rate;
     this.lastDt = dt;
     if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
+    else if (this.slowMo > 0) { this.slowMo -= dt; elapsed *= .3 + .7 * Math.max(0, 1 - this.slowMo / .7) ** 2; } // the round's final blow, in slow motion
     if (this.pendingFX?.length) {
       const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
       this.pendingFX=this.pendingFX.filter(x=>x.remaining>0);
@@ -1489,9 +1504,11 @@ export class Board {
       if(f.skyFire && f.g.visible)f.skyFire.update(this.still?0:dt);
       if(f.jinn && !this.still && f.g.visible)f.jinn.update(dt);
       if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
-        f.deadT = (f.deadT || 0) + dt; const t = f.deadT; f.body.rotation.x = 0; f.body.rotation.z = 0;
-        const s = t < .25 ? 0 : sm(Math.min(1, (t - .25) / .55)); f.g.position.y = -s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
-        f.body.rotation.y = s * 1.2; if (t > .8) f.g.visible = false; } else f.g.position.y = 0;
+        // First it buckles (knees go, it pitches over to one side) so the blow reads as fatal; then it drops through.
+        f.deadT = (f.deadT || 0) + dt * (this.slowMo > 0 ? .6 : 1); const t = f.deadT, b = f.slump ? sm(Math.min(1, t / .42)) : 0;
+        f.body.rotation.x = b * .5; f.body.rotation.z = b * .38 * (f.slump || 0);
+        const s = t < .45 ? 0 : sm(Math.min(1, (t - .45) / .55)); f.g.position.y = -b * .14 * (f.size || 1) - s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
+        f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else f.g.position.y = 0;
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';
@@ -1599,7 +1616,7 @@ export class Board {
     for (const x of this.fx) if (x.kind === 'num') {
       const k = Math.min(1, x.t / x.life);
       airPoint(x.f,v,tagHeight(x.f,x.f.air?.83:1.1)).project(this.C);
-      x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40}px)`;
+      x.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width + x.dx}px,${(1 - v.y) / 2 * rect.height - k * 40 - (x.slot || 0) * 17}px)${x.big ? ` scale(${1 + .35 * Math.max(0, 1 - x.t / .18)})` : ''}`;
       x.el.style.opacity = 1 - k * k;
     }
   }

@@ -13,6 +13,7 @@
 #ov3 .num{position:absolute;left:0;top:0;font:700 14px 'Cinzel',serif;color:#ffd0c8;text-shadow:0 1px 3px #000;white-space:nowrap;transform-origin:center}
 #ov3 .num.ab{color:#ffb06a;font-size:16px}#ov3 .num.po{color:#8fe08a;font-size:12px}#ov3 .num.li{color:#cfe0ff}#ov3 .num.he{color:#8fffb0}#ov3 .num.mi{color:#ccc;font-style:italic;font-size:12px}
 #ov3 .num.cast{font:italic 600 15px 'Cormorant Garamond',serif;color:#f0d48a;margin-left:-40px}
+#ov3 .num.big{font-size:21px;color:#fff0d8;text-shadow:0 0 6px #ff6a3a,0 1px 3px #000}
 #ov3 .scrflash{position:absolute;inset:0;pointer-events:none;opacity:.55;transition:opacity .45s ease-out}
 .hud3{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:5px 14px;background:rgba(7,6,10,.78);border:1px solid var(--line);border-radius:6px;font:600 15px 'Cinzel',serif;white-space:nowrap}
 .hud3 .a{color:#8fe0ff}.hud3 .b{color:#ff8a96}.hud3 #h3t{font:italic 14px 'Cormorant Garamond',serif;color:var(--mut,#bbb)}
