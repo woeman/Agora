@@ -76,15 +76,15 @@ for(const cid of ids){
   if(battle.units.length>5)await sync(battle);
   const before=structuredClone(battle.units),state=battle.R.state();
   board.events(Object.freeze(list.map(x=>Object.freeze(x))));
-  const expected={apep:'ApepEclipse',humbaba:'Seven Auras',fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
+  const expected={falak:'FalakRift',apep:'ApepEclipse',humbaba:'Seven Auras',fafnir:'Hoard Fire',peri:'Bright Wings',kraken:'Deep Grasp',pazuzu:'West Wind'}[cid];
   const figure=board.byUid(f.uid);
   let peak=0,seen=false;
   for(let k=0;k<40;k++){
     board.frame();peak=Math.max(peak,valid());
     if(expected){
-      const spell=figure.g.getObjectByName(expected);
+      const spell=(cid==='falak'?board.S:figure.g).getObjectByName(expected);
       if(cid==='fafnir' && spell?.visible)seen=true;
-      if(cid==='apep' && spell?.visible && spell.material.opacity>.5)seen=true;
+      if((cid==='apep'||cid==='falak') && spell?.visible && spell.material.opacity>.5)seen=true;
       if(spell)for(const mesh of spell.children){
         if(cid==='humbaba' && mesh.name==='Rising basalt' &&
           new T.Matrix4().fromArray(mesh.instanceMatrix.array).getMaxScaleOnAxis()>.05)seen=true;
@@ -111,7 +111,7 @@ for(const cid of ids){
   assert.deepEqual(battle.units,before,'presentation mutated simulation for '+cid);
   assert.equal(battle.R.state(),state,'presentation consumed simulation randomness');
   board.sync([]);
-  if(expected)assert(!figure.g.getObjectByName(expected),'cast survived removal');
+  if(expected)assert(!(cid==='falak'?board.S:figure.g).getObjectByName(expected),'cast survived removal');
   assert.equal(valid(),0);assert.equal(board.pendingFX.length,0);
   assert(board.battleLight.group.children.every(x=>!x.isPointLight||!x.intensity));
 }
@@ -120,7 +120,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,26);
+assert.equal(variants.length,27);
+assert(variants.includes('falak'));
 assert(variants.includes('apep'));
 assert(variants.includes('jormungandr'));
 assert(variants.includes('anzu'));
@@ -243,7 +244,7 @@ for(const cid of ids){
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
 // The updated champions share their ranks with Classic and the Gallery.
-for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba','jormungandr','apep']){
+for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba','jormungandr','apep','falak']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){

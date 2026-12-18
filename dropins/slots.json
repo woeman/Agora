@@ -1413,6 +1413,37 @@
         "tools/test-court.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/falak-void-2026-12-18",
+      "requestedBy": "Will",
+      "pullRequest": 210,
+      "reason": "Will approved the third Falak pass for merge. Register three articulated ranks and matching painted shop and Bestiary portraits, fit the gallery and board, and synchronise the lure, vortex and rift using the original cast target ID with existing combat events. Preserve all simulation rules.",
+      "files": [
+        "bestiary/art/paintings/falak-1.jpg",
+        "bestiary/art/paintings/falak-2.jpg",
+        "bestiary/art/paintings/falak-3.jpg",
+        "bestiary/art/portraits/falak-1.webp",
+        "bestiary/art/portraits/falak-2.webp",
+        "bestiary/art/portraits/falak-3.webp",
+        "bestiary/js/falak-void.js",
+        "bestiary/js/board.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/sim.js",
+        "bestiary/models/falak.glb",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/ranks/nocturne/falak-2.glb",
+        "bestiary/ranks/nocturne/falak-3.glb",
+        "dropins/slots.json",
+        "tools/test-falak.mjs",
+        "tools/test-court.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
