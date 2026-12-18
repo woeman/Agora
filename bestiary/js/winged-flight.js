@@ -348,6 +348,9 @@ export function fly(board,f,dt){
     a.dipAge+=dt;
     a.drop=(a.dipStart+(1-a.dipStart)*phase(0,a.dipIn,a.dipAge))*phase(0,.47,a.approach);
   }
+  // Coming down to strike on foot, it kicks up a puff of dust as it touches the floor.
+  if(a.drop>.9&&!a.dusted){a.dusted=true;board.onLand?.(f);}
+  else if(a.drop<.3)a.dusted=false;
   a.stagger=clamp((a.stagger||0)+dt*(pinned?2.55:-1.85));
   a.pin=ease(a.stagger);
   if(board.battle.over)a.finish=(a.finish||0)+dt;
@@ -382,8 +385,12 @@ export function fly(board,f,dt){
   }
   if(target)heading+=wrap(a.bearing-heading)*focus*(cue.ranged?1-.39*turn:1);
   heading+=wrap(yaw-heading)*(1-glide);
+  const was=a.yaw;
   a.yaw+=wrap(heading-a.yaw)*(1-Math.exp(-dt*(focus?13:8)));
-  const bank=a.route.bank*glide*turn*(1-.82*focus);
+  // Lean into the turn (Will, Dec 18): roll with how fast the heading is swinging, like a bird carving round.
+  a.turnRate=(a.turnRate||0)+((dt>0?wrap(a.yaw-was)/dt:0)-(a.turnRate||0))*(1-Math.exp(-dt*5));
+  const carve=Math.min(.5,Math.abs(a.turnRate)*.2)*Math.sign(a.turnRate)*glide*(1-.7*focus);
+  const bank=a.route.bank*glide*turn*(1-.82*focus)-carve;
   a.bank+=(bank-a.bank)*(1-Math.exp(-dt*6));
   const pitch=.19*glide-(.19+.19*launch)*watch+focus*(cue?.ranged?Math.min(.48,Math.max(-.25,a.tilt)):.47*Math.sin(Math.PI*clamp(t/hit))-.19*dive);
   a.pitch+=(pitch-a.pitch)*(1-Math.exp(-dt*12));

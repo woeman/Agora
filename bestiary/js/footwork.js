@@ -92,6 +92,7 @@ export function lastStanding(board,f){
 }
 export function fell(board,f){
   if(!board||board.still||!f)return;
+  board.lastKill=f;
   f.slump=f.acts?.death?0:(Math.random()<.5?-1:1); // a model with its own death clip plays that; the rest buckle
   if(lastStanding(board,f))board.slowMo=Math.max(board.slowMo||0,.7);
 }

@@ -275,3 +275,5 @@ body.sandbox #cards:hover .sbwrap{max-height:min(62vh,560px);box-shadow:0 -14px 
  #ladder{top:calc(75px + env(safe-area-inset-top))}#say{top:calc(115px + env(safe-area-inset-top))}
 }
 @media(max-width:480px){#top .brand{display:none}#top .tb{grid-column:2/-1;justify-content:flex-end}#top .tb>*{padding-inline:4px}}
+.tag.ready .mp{animation:manaReady .45s ease-in-out infinite alternate}
+@keyframes manaReady{from{box-shadow:0 0 2px 0 rgba(201,166,255,.5)}to{box-shadow:0 0 7px 2px rgba(214,186,255,.95)}}

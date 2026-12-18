@@ -8,6 +8,8 @@ import {readMix,createSoundscape} from './nocturne-sound.js';
 import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
+import {byId} from '../../../js/data.js';
+import {showTarget, finale} from '../../../js/readability.js';
 import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
 import {createCameraChoices, matchCameraPose, courtCameraPose, flightCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
 import {flights} from '../../../js/sky-paths.js';
@@ -446,6 +448,8 @@ function bindOrbit(){
   }
   function end(e){
     if(!pointers.delete(e.pointerId))return;
+    // A tap on a champion mid-fight draws a line to whoever it is attacking (Dec 18).
+    if(!moved && e.type==='pointerup' && B3?.battle && b3on && !planHost) { const f=B3.figAt(e.clientX,e.clientY); if(f) showTarget(B3,f); }
     if(moved){
       blockClick=true;
       clearTimeout(blockTimer);blockTimer=setTimeout(()=>{blockClick=false;},400);
@@ -750,6 +754,12 @@ export async function play3d(B, o, done) {
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
       if (!skip && !b.still && w!=='draw') b.observe?.react?.(w==='A'?'win':'loss',b.clock.elapsedTime);
       if (!skip && !b.still && w!=='draw') b.rival?.observe?.react?.(w==='B'?'win':'loss',b.clock.elapsedTime); // the rival's counsel gloats or slumps too
+      if (!skip && !o.auto) finale(b, B, w, top => { // the camera eases in, the winners cheer, the top damage dealer is named
+        let el = $('mvp3'); if (!el) { el = document.createElement('div'); el.id = 'mvp3'; $('arena3d').appendChild(el); }
+        const name = byId[top.cid]?.name || top.cid;
+        el.innerHTML = `${w === 'A' ? 'Your' : 'Their'} top damage: <b>${name}</b> ${'★'.repeat(top.star || 1)} · ${Math.round(top.dealt).toLocaleString()}`;
+        el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+      });
       if(b.arena?.nocturne){
         if(!skip && !o.auto)b.arena.respond?.(w);
         soundResult(w);

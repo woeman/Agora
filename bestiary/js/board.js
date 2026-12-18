@@ -34,6 +34,7 @@ import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
 import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
+import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -348,6 +349,7 @@ export class Board {
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
+    this.onLand = f => dust(this, f); // a flier touching down to strike kicks up dust
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor();
     // Embedded boards open directly into a region. Don't request the hall's
@@ -674,6 +676,7 @@ export class Board {
     f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
   }
   dropFigure(f){
+    dropWind(this,f); if (this.aim?.f === f) this.aim = null;
     land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
@@ -1111,7 +1114,7 @@ export class Board {
           }
         }
       }
-      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; if (!this.still && e.how !== 'poison' && heavy(f, e.n, list[list.indexOf(e) - 1]?.t === 'crit')) { stagger(f); impact(this, f); } playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; const crit = list[list.indexOf(e) - 1]?.t === 'crit'; if (!this.still && e.how !== 'poison' && heavy(f, e.n, crit)) { stagger(f); impact(this, f); } else if (!this.still && e.how !== 'poison') flinch(f); if (crit) critFlash(this, f); playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
@@ -1473,7 +1476,7 @@ export class Board {
           f.body.position.z+=(d.x*sy+d.z*cy)*s;
         } else if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
         f.body.rotation.x -= k * .06; }
-      if (this.battle && !this.still) footwork(this, f, dt, cy, sy, T);
+      if (this.battle && !this.still) { footwork(this, f, dt, cy, sy, T); flinchFrame(f, dt); }
       if (f.rear > 0) { // Fafnir rears up and back, holds, then pitches forward as the fire comes
         f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .5 ? sm(p / .5) : (q => 1 - 1.25 * sm(Math.min(1, q / .45)) + .25 * sm(Math.max(0, (q - .45) / .55)))((p - .5) / .5);
         f.body.rotation.x += -.3 * k; f.body.position.y += .1 * Math.max(0, k); }
@@ -1537,13 +1540,14 @@ export class Board {
         f.deadT = (f.deadT || 0) + dt * (this.slowMo > 0 ? .6 : 1); const t = f.deadT, b = f.slump ? sm(Math.min(1, t / .42)) : 0;
         f.body.rotation.x = b * .5; f.body.rotation.z = b * .38 * (f.slump || 0);
         const s = t < .45 ? 0 : sm(Math.min(1, (t - .45) / .55)); f.g.position.y = -b * .14 * (f.size || 1) - s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
-        f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else f.g.position.y = 0;
+        f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else { f.g.position.y = 0; if (f.cheer) cheerFrame(f, dt); }
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';
         f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
         f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
-      }
+        windup(this, f, u, T);
+      } else if (f.wind) dropWind(this, f);
       f.tide?.update(dt);
       f.eclipse?.update(dt);
       f.voidFx?.update(dt);
@@ -1627,6 +1631,8 @@ export class Board {
     const retreat=fog && this.look && !this.cameraChoices?.orbit
       ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
     // the camera's jolt on a heavy blow: offset for this frame's render only, so no camera mode is ever moved
+    targetLine(this, this.lastDt || .016);
+    const pulled = pullIn(this, this.lastDt || .016, this._pull ??= new THREE.Vector3());
     const jolt = this.jolt > 0 && !this.still ? this.jolt : 0, shift = this._jolt ??= new THREE.Vector3();
     if (jolt) { this.jolt -= this.lastDt || .016; const a = .06 * Math.min(1, jolt / .17); shift.set((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a * .5); this.C.position.add(shift); this.C.updateMatrixWorld(); }
     try {
@@ -1637,7 +1643,7 @@ export class Board {
       try{this.R.render(this.S,this.C)}
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
-    } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } }
+    } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } if (pulled) { this.C.position.sub(this._pull); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
