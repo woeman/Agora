@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as R from '../bestiary/modes/js/agora/rules.js';
 import {LAYERS} from '../bestiary/modes/js/agora/layers.js';
 import {byId} from '../bestiary/js/data.js';
-import {painting, portrait} from '../bestiary/modes/js/portraits.js';
+import {cardCatalogue, painting, portrait} from '../bestiary/modes/js/portraits.js';
 
 assert.equal(byId.girtablilu.name, 'Girtablilu');
-assert.match(portrait(byId.ifrit), /nocturne\/ifrit-1\.webp/);
+assert.match(portrait(byId.ifrit), /art\/paintings\/ifrit-1\.jpg/);
 assert.match(portrait(byId.medusa), /art\/portraits\/medusa\.webp/);
 import {fightRows} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';
@@ -23,15 +23,16 @@ for (const id of ['girtablilu','marid','pazuzu','kraken','bahamut','karkadann','
     assert.equal(card,painting(byId[id],undefined,star));
     assert.equal(card,portrait(byId[id],undefined,star));
     assert.ok(card.includes('data-rank="' + rankForm(id,star).star + '"'));
-    assert.ok(card.includes('/'+id+'-'+star),id);
+    assert.ok(card.includes('/art/paintings/'+id+'-'+star+'.jpg'),id);
     const form=rankForm(id,star);
     if(id==='garuda'||id==='whitediv'){
       assert.equal(form.key,star===1?id:'ranks/nocturne/'+id+'-'+star);
       assert.ok(card.includes('--ratio:1;'));
     }
     if(form.finish?.firstBlood){
-      assert.ok(card.includes(form.image) && form.image.endsWith('/portraits/'+id+'-'+star+'.webp'));
-      assert.ok(card.includes('--eye-x:'+form.x+'%;--eye-y:'+form.y+'%'));
+      const pose=cardCatalogue[id][star-1];
+      assert.ok(!card.includes(form.image), 'Do not show the 3D plate for '+id);
+      assert.ok(card.includes('--eye-x:'+pose.x+'%;--eye-y:'+pose.y+'%'));
     }
   }
 }

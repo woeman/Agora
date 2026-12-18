@@ -239,10 +239,10 @@ async function exercise(){
     await fresh;
     const classic=s=>frame.contentDocument.querySelector(s);
     check(classic('html[data-nocturne]'),'Nocturne default in Classic');
-    check(classic('#bench img.rank-face')?.src.includes('girtablilu-1-'),'Classic starter');
+    check(classic('#bench img.rank-face')?.src.endsWith('/art/paintings/girtablilu-1.jpg'),'Classic starter');
     classic('#shop button.card[aria-label^="Girtablilu"] .nocturne-face').closest('button').click();
     classic('#shop button.card[aria-label^="Girtablilu"] [data-rank="2"]').closest('button').click();
-    check(classic('#bench img.rank-face')?.src.includes('girtablilu-2-'),'Classic upgraded reserve');
+    check(classic('#bench img.rank-face')?.src.endsWith('/art/paintings/girtablilu-2.jpg'),'Classic upgraded reserve');
     log.push('Classic rank art');
     result.textContent='PASS '+log.join(' ');
   }catch(err){result.textContent='FAIL '+log.join(' ')+' '+err.message+' '+err.stack}
@@ -358,7 +358,7 @@ async function quickPlay(damavand=false){
     }
     await visit('/bestiary/modes/agora.html?mode=prototype&seed=50&tut=0');
     check(one('html[data-nocturne]'),'Nocturne default in Quick Play');
-    check(one('#bench img.rank-face')?.src.includes('girtablilu-1-'),'starter');
+    check(one('#bench img.rank-face')?.src.endsWith('/art/paintings/girtablilu-1.jpg'),'starter');
     one('[data-invite]').click();
     one('[data-fill]').click();
     const player=()=>Array.from(win().__b3?.figs.values()||[]).find(f=>f.cid==='girtablilu' && f.side==='A');
