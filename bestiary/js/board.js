@@ -575,7 +575,7 @@ export class Board {
         f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : turn || 0;
       }
       if (!f.inBattle) f.g.position.copy(f.to);
-      this.homeMark(f, battle?.formation && u.unit ? cellPos(u.unit.hc ?? u.c, u.unit.hr ?? u.r) : null);
+      this.homeMark(f, null); // advance and hold (Dec 18): champions leave their starting cell for good, so no ring is left behind
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
@@ -875,6 +875,8 @@ export class Board {
     // The simulation owns the landing square. Slide a displaced champion
     // there quickly, without turning it around to walk away from the stomp.
     // Formation fights: a champion steps out to its foe, strikes and walks back to its own cell.
+    // a half-winged champion's one bound over the front row (formation fights: advance and hold)
+    for(const event of list)if(event.t==='hop'){const f=this.byUid(event.u);if(f&&!this.still){f.leap={from:f.g.position.clone(),t:0,T:event.go||.6,h:.55+.12*(event.cells||1)};playClip(f,'attack');}}
     for(const event of list)if(event.t==='sortie'){
       const a=this.byUid(event.a),b=this.byUid(event.b);
       if(a&&b&&!this.still)a.sortie={b,go:event.go,hold:event.hold,t:0,range:a.unit?.range||1,hop:event.hop,lift:0};
@@ -1261,7 +1263,8 @@ export class Board {
       if (f.homeMk) f.homeMk.visible = !f.dead;
       // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
       // the others still ease in. Its pace speeds up only if it falls behind, and the stride rate follows the pace so the feet don't skate.
-      if (f.sortie && !f.dead) f.g.position.copy(f.to);
+      if (f.leap && !f.dead) { const L = f.leap; L.t += dt; const p = Math.min(1, L.t / L.T); f.g.position.lerpVectors(L.from, f.to, sm(p)); L.lift = Math.sin(Math.PI * p) * L.h; if (p >= 1) f.leap = null; }
+      else if (f.sortie && !f.dead) f.g.position.copy(f.to);
       else if (f.pushed>0 && !f.dead) {
         const portion=Math.min(1,dt/f.pushed);
         f.g.position.lerp(f.to,portion*(2-portion));
@@ -1283,6 +1286,7 @@ export class Board {
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
       f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
       if (f.sortie?.lift) f.body.position.y += f.sortie.lift;
+      if (f.leap?.lift) f.body.position.y += f.leap.lift;
       f.body.rotation.x = Math.sin(f.bob * .47) * (fl ? .02 : .005) * idle; f.body.rotation.z = Math.sin(f.bob * .63 + 1.3) * (fl ? .03 : .01) * idle;
       if (f.lunge > 0) { // eases out to the target, then eases home, leaning only slightly into the blow
         f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .3), k = (p < .4 ? sm(p / .4) : 1 - sm((p - .4) / .6)) * (f.lungeK ?? .2);

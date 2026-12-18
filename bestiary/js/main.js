@@ -7,7 +7,7 @@ import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf,
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {formationWanted} from './formation.js';
-const FORMATION = formationWanted(); // hold formation, step out to strike
+const FORMATION = formationWanted(); // formation fights: advance and hold
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {flightCameraPose} from './camera-views.js';

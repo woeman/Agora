@@ -6,7 +6,7 @@
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
-import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange} from './formation.js';
+import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange, STEP_CELL, HOP_TIME} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -384,28 +384,59 @@ function strike(B, u, t, extra = {}) {
   if (n && u.venom) poison(victim, u.venom, 3, u);
 }
 
-// Formation fights (formation.js): hold the cell, step out to strike, walk back.
+// Formation fights (formation.js), "advance and hold" (Will, Dec 18): a melee champion walks out once, stands beside its
+// foe and trades blows until it falls, then picks the closest foe from where it stands. Ranged champions (range 3+) and
+// true fliers never leave their cell. Half-winged hoppers bound over the front row once, then brawl. Orbiters guard.
 function formationAct(B, u, dt) {
   const asNow = u.as * u.asMul * (1 + u.buffs.reduce((s, b) => s + (b.as || 0), 0));
-  if (u.cd > 0) u.cd -= dt * asNow; // the next swing winds up while walking, so distance costs travel, not a lost attack
+  if (u.cd > 0) u.cd -= dt * asNow;
   const o = u.out;
-  if (o) { // out on a strike: land the blow on arrival, then walk home
-    if (!o.hit && B.t >= o.hitAt) { o.hit = true; if (o.tgt.alive && !o.tgt.hidden) { strike(B, u, o.tgt, {out: true}); if (moveOf(u.d) === 'hopper') u.hopped = true; } }
+  if (o) { // an orbiter out on a guarding strike: land the blow on arrival, then return to its ward
+    if (!o.hit && B.t >= o.hitAt) { o.hit = true; if (o.tgt.alive && !o.tgt.hidden) strike(B, u, o.tgt, {out: true}); }
     if (B.t >= o.backAt) { u.out = null; emit(B, {t: 'home', u: u.uid}); }
     else return;
   }
+  if (u.leapT > 0) { u.leapT -= dt; return; } // in the air on a hop
   const t = forcedTarget(u) ? u.taunt : formationTarget(B, u);
   if (!t) return;
+  const move = moveOf(u.d), reach = Math.max(1, u.range);
+  if (!holdsRange(u) && cheb(u, t) > reach) {
+    if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
+    if (move === 'orbiter') { // guards from beside its ward: a short sortie and back, as before
+      if (u.cd > 0) return; u.cd += 1;
+      const cells = reachOf(u, t), go = sortieTime(u, cells);
+      u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
+      emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move});
+      return;
+    }
+    if (move === 'hopper' && !u.hopped && hopBeside(B, u, t)) return;
+    u.moveCd -= dt;
+    if (u.moveCd <= 0) {
+      u.moveCd = STEP_CELL;
+      const c = u.c, r = u.r; stepToward(B, u, t);
+      if (u.c === c && u.r === r && (u.stuck = (u.stuck || 0) + 1) >= 3) { u.stuck = 0; u.target = null; } // boxed in: rethink
+    }
+    return;
+  }
+  u.stuck = 0;
   if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
   if (u.cd > 0) return;
   u.cd += 1;
-  // Ranged champions (range 3+) shoot from their own cell, and fliers strike from the air on their
-  // circuit over the court (Will, Dec 18: neither should run up to the foe and back).
-  const cells = holdsRange(u) ? 0 : reachOf(u, t);
-  if (!cells) { strike(B, u, t); if (moveOf(u.d) === 'hopper') u.hopped = true; return; }
-  const go = sortieTime(u, cells);
-  u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
-  emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move: moveOf(u.d), hop: moveOf(u.d) === 'hopper' && !u.hopped});
+  strike(B, u, t); if (move === 'hopper') u.hopped = true;
+}
+// A half-winged champion's one bound over the front row, to the free cell beside its target nearest to it.
+function hopBeside(B, u, t) {
+  let best = null, bd = Infinity;
+  for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+    const c = t.c + dc, r = t.r + dr; if ((!dc && !dr) || !free(B, c, r)) continue;
+    const d = cheb({c, r}, u) + .01 * Math.abs(c - u.c); if (d < bd) { bd = d; best = [c, r]; }
+  }
+  u.hopped = true;
+  if (!best) return false;
+  const cells = cheb({c: best[0], r: best[1]}, u);
+  u.c = best[0]; u.r = best[1]; u.leapT = HOP_TIME; u.cd = Math.min(u.cd, 0);
+  emit(B, {t: 'hop', u: u.uid, b: t.uid, go: HOP_TIME, cells});
+  return true;
 }
 
 // run a whole fight at once (tests, balance)

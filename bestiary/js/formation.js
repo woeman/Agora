@@ -2,9 +2,10 @@
 // AGORA · BESTIARY — formation fights (prototype, Will, Dec 17).
 // Pure rules, no DOM. Read with sim.js, which calls these only when a battle has `formation` set.
 //
-// Every champion holds the cell it was placed on. To strike, a melee champion steps out to its foe, hits, and walks back,
-// so both lines keep their shape and you can see why a fight went the way it did. Ranged champions shoot from their cell
-// and fliers strike from their circuit in the air (holdsRange).
+// Advance and hold (Will, Dec 18): a melee champion walks out once to its foe, stands beside it and trades blows until it
+// falls, then turns to the closest foe from where it now stands. It never walks home mid-fight (the old step-out-and-back
+// on every swing read as running away and jumping back in). Ranged champions shoot from their cell and fliers strike from
+// their circuit in the air (holdsRange); neither moves. Orbiters still make a short guarding sortie and come back.
 // Who a champion goes for depends only on how it moves:
 //   ground  – the closest enemy (as in TFT), and it keeps that foe until it falls.
 //   flier   – ignores the front line and dives the enemy's back row.
@@ -21,7 +22,7 @@ export const MOVES = {
   anzu: 'hopper', garuda: 'hopper', pazuzu: 'hopper', lamassu: 'hopper', griffin: 'hopper', pegasus: 'hopper',
   mushussu: 'orbiter', manticore: 'orbiter'
 };
-export const MOVE_NAMES = {ground: 'Ground: hits the closest enemy', flier: 'Flier: dives the back row',
+export const MOVE_NAMES = {ground: 'Ground: walks to the closest enemy and holds', flier: 'Flier: dives the back row',
   hopper: 'Half-winged: hops the front row, then brawls', orbiter: 'Orbiter: guards an ally, hits what comes near'};
 export function moveOf(d) { return MOVES[d.id] || (isSkyborne(d) ? 'flier' : 'ground'); }
 
@@ -31,13 +32,15 @@ export const formationWanted = () => true;
 // how long a step out takes: a fixed wind-up plus time per cell, and the pause at the foe before walking back.
 // Kept slow enough that no champion moves faster than about 10 cells a second on screen (faster read as teleporting).
 export const STEP = {ground: [.2, .12], hopper: [.2, .1], flier: [.25, .09], orbiter: [.2, .1]}, STRIKE_HOLD = .3;
+// Advancing: seconds per cell walked (a steady, readable walk), and how long a hopper's bound over the front row lasts.
+export const STEP_CELL = .3, HOP_TIME = .6;
 
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side && !v.hidden);
-const homeOf = u => ({c: u.hc ?? u.c, r: u.hr ?? u.r});
+const here = u => ({c: u.c, r: u.r}); // champions advance, so "closest" is measured from where they stand now
 // rows counted from the enemy's own edge: 0 is the row nearest their back wall
 const depth = v => v.side === 'A' ? 7 - v.r : v.r;
 function closest(u, list) {
-  const h = homeOf(u);
+  const h = here(u);
   let best = null, s = Infinity;
   for (const v of list) {
     const q = cheb(h, v) + .01 * Math.abs(v.c - h.c) + .0001 * v.uid;
@@ -52,9 +55,11 @@ function wardOf(B, u) {
   const mates = B.units.filter(v => v.alive && v.side === u.side && v !== u && moveOf(v.d) !== 'orbiter');
   return u.ward = closest(u, mates);
 }
-// Whatever "comes near" a ward: an enemy standing next to it or to the orbiter, or one stepping out to hit either.
+// Whatever "comes near" a ward: an enemy standing next to it or to the orbiter, or one in reach and going for either.
 function nearThreats(B, u, ward) {
-  return foes(B, u).filter(v => cheb(v, ward) <= 1 || cheb(v, u) <= 1 || (v.out && (v.out.tgt === ward || v.out.tgt === u)));
+  const on = v => v.target === ward || v.target === u;
+  return foes(B, u).filter(v => cheb(v, ward) <= 1 || cheb(v, u) <= 1 || (v.out && (v.out.tgt === ward || v.out.tgt === u)) ||
+    (on(v) && cheb(v, v.target) <= Math.max(1, v.range)));
 }
 
 export function formationTarget(B, u) {
@@ -79,7 +84,7 @@ export function formationTarget(B, u) {
 
 // How many cells a champion must walk out before its blow lands: none if the foe is already in range.
 export function reachOf(u, t) {
-  const d = cheb(homeOf(u), t);
+  const d = cheb(here(u), t);
   return Math.max(0, d - Math.max(1, u.range));
 }
 // Who never steps out: true fliers (they circle the court and strike from the air) and ranged champions
