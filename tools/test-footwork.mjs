@@ -24,6 +24,7 @@ const {Board}=await import('../bestiary/js/board.js');
 const {createBattle}=await import('../bestiary/js/sim.js');
 const {nocturneEffects}=await import('../bestiary/js/nocturne-effects.js');
 const {airPoint}=await import('../bestiary/js/winged-flight.js');
+const {showTarget,finale}=await import('../bestiary/js/readability.js');
 const loader=new GLTFLoader(),pending=[];
 for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   const name=arena.nocturne?'Nocturne':'Classic';
@@ -73,6 +74,19 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   const reel=Math.min(...reels);
   assert(board.C.position.distanceTo(cam)<1e-9,`${name}: the jolt moved the camera for good`);
   assert(before-reel>.16,`${name}: a heavy blow moved it back only ${(before-reel).toFixed(2)}`);
+  // reading the fight: a nearly full mana bar winds up, a tap shows the target line, light hits flinch
+  {
+    const A=board.byUid(a.uid);a.mana=a.maxMana||100;a.maxMana||=100;a.target=b;
+    for(let i=0;i<8;i++)board.frame();
+    assert(A.wind?.self.visible&&A.wind.mark.visible,`${name}: a full mana bar did not wind up`);
+    a.mana=0;for(let i=0;i<20;i++)board.frame();
+    assert(!A.wind,`${name}: the wind-up outlived the cast`);
+    assert(showTarget(board,A));board.frame();
+    assert(board.aimLine?.g.visible&&board.aimLine.strip.visible,`${name}: a tapped champion showed no target line`);
+    const z0=B.body.position.z;board.events([{t:'dmg',u:b.uid,n:1}]);let flinched=0;
+    for(let i=0;i<12;i++){board.frame();flinched=Math.max(flinched,z0-B.body.position.z);}
+    assert(flinched>.02,`${name}: a light hit did not flinch`);
+  }
   // the round's last blow: the last champion on its side buckles, then drops, with the board in slow motion
   for(const x of board.figs.values())if(x!==B&&x.side===B.side)x.dead=true;
   board.slowMo=0;board.hitStop=0;if(B.acts)delete B.acts.death;
@@ -81,6 +95,14 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   assert(B.dead,`${name}: the killing blow did not land`);
   assert(slow>.3,`${name}: the round's final blow was not slowed`);
   assert(tilt>.3,`${name}: the dying champion did not buckle (${tilt.toFixed(2)})`);
+  // the end of the round: the winners cheer and the camera eases in on the last blow
+  const winner=a.side,won={units:[...board.figs.values()].filter(x=>x.unit).map(x=>x.unit)};a.dealt=500;
+  const top=finale(board,won,winner,()=>{});
+  assert.equal(top,a,`${name}: the top damage dealer was not named`);
+  const cam0=board.C.position.clone();let hop=0,moved=0;const W=board.byUid(a.uid);
+  for(let i=0;i<30;i++){board.frame();hop=Math.max(hop,W.g.position.y);moved=Math.max(moved,board.pull?board.pull.t:0);}
+  assert(hop>.1,`${name}: the winners did not cheer`);assert(moved>0,`${name}: the camera did not ease in`);
+  assert(board.C.position.distanceTo(cam0)<1e-6,`${name}: the ease-in moved the camera for good`);
   board.sync([]);
 }
 // Damage numbers: quick small hits on one champion merge into a running total, labels stack in rows, big hits are big.
@@ -94,5 +116,5 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   assert.equal(kids.length,3);assert.deepEqual(b.fx.map(x=>x.slot),[0,1,2],'labels did not stack');
   assert(kids[2].className.includes('big'),'a heavy hit was not drawn large');
 }
-console.log('Footwork: dodges sidestep, heavy blows stagger, melee circles, deaths buckle, numbers stack.');
+console.log('Footwork: dodges sidestep, heavy blows stagger, melee circles, deaths buckle, numbers stack, wind-ups, target lines, flinches and the finale.');
 process.exit(0);

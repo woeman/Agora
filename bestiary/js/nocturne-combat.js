@@ -3,6 +3,7 @@ import {falakRelease} from './falak-void.js';
 import {fireRuby} from './ruby-lance.js';
 import {evade} from './sky-hunt.js';
 import {sidestep,stagger,heavy,impact as weigh, fell} from './footwork.js';
+import {flinch, critFlash} from './readability.js';
 import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
@@ -97,7 +98,8 @@ export function playNocturne(B,list,choose,play){
           f.recoil=d;
           f.knock=f.knockT=crit?.34:.27;
           f.recoilStrength=crit?.146:spell?.092:.065;
-          if(heavy(f,e.n,crit)){stagger(f);weigh(B,f);}
+          if(heavy(f,e.n,crit)){stagger(f);weigh(B,f);}else if(!poison)flinch(f);
+          if(crit)critFlash(B,f);
           play(f,f.acts?.hit2&&((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit');
           const heading=Math.atan2(d.z,d.x);
           // Begin at the near surface rather than the occluded centre.

@@ -42,3 +42,14 @@ main{position:relative;z-index:1}
 .floor.in3d .hint.low{top:auto;bottom:20px;font-size:15px}
 .floor.in3d .foecap{background:rgba(7,6,10,.6);padding:2px 6px;border-radius:3px}
 .floor.in3d #ov3 .tag .hp,.floor.in3d #ov3 .tag .mp{display:none}
+/* A spell about to go off: the full mana bar pulses (Dec 18) */
+#ov3 .tag.ready .mp{animation:manaReady .45s ease-in-out infinite alternate}
+#ov3 .tag.ready .mp i{background:#e6d2ff}
+@keyframes manaReady{from{box-shadow:0 0 2px 0 rgba(201,166,255,.5)}to{box-shadow:0 0 7px 2px rgba(214,186,255,.95)}}
+/* The round's top damage dealer, named as the fight ends */
+#mvp3{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);padding:6px 16px;border-radius:999px;background:rgba(10,14,30,.72);border:1px solid rgba(240,212,138,.6);
+  font:700 clamp(13px,3.4vw,18px) 'Cinzel',serif;color:#f6dca0;letter-spacing:.04em;white-space:nowrap;pointer-events:none;opacity:0;z-index:6}
+#mvp3.show{animation:mvp 2.6s ease-out forwards}
+#mvp3 b{color:#fff}
+@keyframes mvp{0%{opacity:0;transform:translate(-50%,-30%)}12%{opacity:1;transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#ov3 .tag.ready .mp{animation:none;box-shadow:0 0 5px 1px rgba(214,186,255,.9)}}
