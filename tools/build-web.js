@@ -6,6 +6,7 @@
 // publishing a new build makes installed copies offer a one-tap update.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const {addModulePreloads} = require('./modulepreload.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'www'));
 const INCLUDE = ['index.html', 'sixty-minds.html', 'parliament.html', 'manifest.webmanifest', 'LICENSING.md', 'js', 'art', 'assets', 'audio', 'fonts', 'icons', 'bestiary', 'dropins/dropins.js', 'dropins/manifest.json'];
@@ -27,6 +28,7 @@ let bytes = 0;
 for (const p of files) {
   const buf = p === 'bestiary/js/roster.js'
     ? Buffer.from('export const RIGGED = new Set(' + JSON.stringify(rigs) + ');\n')
+    : p.endsWith('.html') ? Buffer.from(addModulePreloads(ROOT, p, fs.readFileSync(path.join(ROOT, p), 'utf8')))
     : fs.readFileSync(path.join(ROOT, p));
   const h = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
   list[p] = h; all.update(p + h); bytes += buf.length;

@@ -439,6 +439,9 @@ export class Board {
     this.intro = A.ground && !this.still ? 0 : null;
     this.podiums(mode === 'hall' && !theme);
     a.setPhase?.(this.arenaPhase || 'preview');
+    // A night court's battle lamps join the scene now, not at the first blow: adding a light later
+    // makes the renderer rebuild every champion and court shader in one frame (a 1-2 s freeze mid-fight).
+    if (a.nocturne && !this.still && !this.battleLight) this.battleLight = nocturneEffects(this.S, graphics().lite);
     a.lighting?.(this,0);
     a.update(0,this.gardenLight?.(0) || 0); // visible water and fire even with reduced motion
   }
@@ -726,8 +729,12 @@ export class Board {
           if(!form || !['roc','huma','simurgh','nasnas','zahhak','pazuzu','peri','kusarikku','manticore','lamassu','fafnir'].includes(id))deepEyes(id, wrap);
           flameIt(id, wrap);
         }
-        m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; m.state = 'ok';
-        m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        // Build the model's shaders before it is shown (in parallel where the browser allows), so a champion
+        // arriving on the board doesn't freeze the frame while 10-30 programs compile.
+        this.warm(wrap).then(() => {
+          m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; m.state = 'ok';
+          m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
+        });
       }, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -757,6 +764,12 @@ export class Board {
       const done = () => { job.m.job = null; q.busy--; this.pumpLoads(); };
       this.loader.load(job.url, gl => { try { job.ok(gl); } finally { done(); } }, undefined, e => { try { job.fail(e); } finally { done(); } });
     }
+  }
+  // Compile an object's shaders for this scene's lights and fog without blocking a frame (KHR_parallel_shader_compile).
+  // Never waits more than 4 s: if the browser can't report progress the model still appears.
+  warm(obj) {
+    if (!this.R.compileAsync) return Promise.resolve();
+    return Promise.race([this.R.compileAsync(obj, this.C, this.S).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
   }
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
   preload(list) {
