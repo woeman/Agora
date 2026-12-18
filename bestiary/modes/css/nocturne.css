@@ -726,3 +726,15 @@ html[data-nocturne] #box:has(.chronicle) {
   #box .chron-trail {margin:8px 0}
   #box .chron-actions .btn {min-width:0;flex:1}
 }
+
+/* The extra round chips (region, relics, blessings...) sit in a bar just
+   under the crest. A selected champion's panel opens in the same place, so
+   the bar steps aside while a champion or the council is open; otherwise it
+   covered Stats, Place, Sell and the close button. */
+@media (orientation:landscape), (aspect-ratio:1/1) {
+  html[data-nocturne] body.court:has(#arena3d.planning):has(#game :is(#sel,#council):not([hidden])) .top #strip:has(.chipx + .chipx) {
+    background:none;pointer-events:none;
+    > .chipx:not(.round) {display:none}
+    > .round {pointer-events:auto}
+  }
+}

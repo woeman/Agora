@@ -44,7 +44,7 @@ export const BASICS = [
 ];
 // the same basics on one page, for the bigger modes
 const BASICS_SHORT = {icon: '📖', title: 'The basics',
-  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['◈', 'Traits', 'shows bonuses for shared realms, kinds and roles. Tap an emblem for details.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
+  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['⛁', 'Sell', 'a creature: tap it, then Sell. Or drag it onto the shop, or press E.'], ['◈', 'Traits', 'shows bonuses for shared realms, kinds and roles. Tap an emblem for details.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
   after: 'Classic’s guide teaches each of these slowly.'};
 
 // ------------------------------------------------------------------ a page for each layer

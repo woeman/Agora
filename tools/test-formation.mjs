@@ -39,6 +39,18 @@ const firstMush = b.events.findIndex(e => e.a === mush.uid && (e.t === 'atk' || 
 const firstThreat = b.events.findIndex(e => e.t === 'sortie' && e.b === huma.uid);
 assert.ok(firstThreat >= 0 && firstMush > firstThreat, 'orbiter waits for a threat to its ward');
 
+// Ranged champions shoot from their own cell and fliers strike from their circuit in the air: neither steps out (Will, Dec 18).
+for (const seed of [1, 2, 3]) {
+  b = run([p('centaur', 3, 7), p('peri', 1, 7), p('roc', 5, 6), p('fenrir', 3, 4)], rivals, seed);
+  for (const cid of ['centaur', 'peri', 'roc']) {
+    const u = b.units.find(x => x.cid === cid);
+    assert.ok(!b.events.some(e => e.t === 'sortie' && e.a === u.uid), cid + ' ran out to strike');
+    assert.ok(b.events.some(e => e.t === 'atk' && e.a === u.uid), cid + ' never attacked');
+  }
+  const centaurShots = b.events.filter(e => e.t === 'atk' && e.a === b.units.find(x => x.cid === 'centaur').uid);
+  assert.ok(centaurShots.every(e => e.ranged), 'centaur shots are ranged');
+}
+
 // Classic fights are untouched: without the flag, units still walk.
 const c = createBattle([p('fenrir', 3, 7)], [p('humbaba', 3, 0)], 1); while (!c.over) c.step(.05);
 assert.ok(c.events.some(e => e.t === 'move'), 'classic still walks');
