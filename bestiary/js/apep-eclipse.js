@@ -81,7 +81,8 @@ export function apepSun(model,rank,lite=false) {
 // querying targets, and never delay a subsequent basic attack in that batch.
 export function eclipseMotion(board,f,lite) {
   const sun=apepSun(f.body,f.star,lite);
-  const rest=[0,.72,1.49,1.82][f.star];
+  // The isometric view projects the back of the coil above the low head.
+  const rest=[0,1.43,2.00,2.17][f.star];
   let elapsed=0, duration=1.2;
   const api={active:false,tagHeight:rest,source:sun.source,start,update,cancel,dispose};
   function start(_targets,impact=.6){
@@ -108,7 +109,7 @@ export function eclipseMotion(board,f,lite) {
     if(elapsed>=duration){cancel();return}
     const u=elapsed/duration;
     sun.update('cast',u);
-    api.tagHeight=rest+.42*smooth(u,.02,.34)*(1-smooth(u,.56,.92));
+    api.tagHeight=rest+.26*smooth(u,.02,.34)*(1-smooth(u,.56,.92));
   }
   function dispose(){cancel();sun.dispose()}
   return api;
