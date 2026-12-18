@@ -32,6 +32,7 @@ import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
+import {sidestep,stagger,heavy,footwork} from './footwork.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -1078,7 +1079,7 @@ export class Board {
           }
         }
       }
-      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; if (!this.still && e.how !== 'poison' && heavy(f, e.n, list[list.indexOf(e) - 1]?.t === 'crit')) stagger(f); playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
@@ -1189,6 +1190,7 @@ export class Board {
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) {
         if(!this.still && !e.illustrated)evade(f,.19);
+        if(!this.still)sidestep(f,e.illustrated?0:.19);
         this.num(f, 'dodge', 'mi');
       }
       else if (e.t === 'miss' && f) this.num(f, 'miss', 'mi');
@@ -1387,6 +1389,7 @@ export class Board {
           f.body.position.z+=(d.x*sy+d.z*cy)*s;
         } else if (f.lungeDir) { f.body.position.x -= lx * k * .07; f.body.position.z -= lz * k * .07; }
         f.body.rotation.x -= k * .06; }
+      if (this.battle && !this.still) footwork(this, f, dt, cy, sy, T);
       if (f.rear > 0) { // Fafnir rears up and back, holds, then pitches forward as the fire comes
         f.rear -= dt; const p = 1 - Math.max(0, f.rear) / f.rearT, k = p < .5 ? sm(p / .5) : (q => 1 - 1.25 * sm(Math.min(1, q / .45)) + .25 * sm(Math.max(0, (q - .45) / .55)))((p - .5) / .5);
         f.body.rotation.x += -.3 * k; f.body.position.y += .1 * Math.max(0, k); }
