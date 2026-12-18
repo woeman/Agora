@@ -1,3 +1,4 @@
+import {tiamatRelease} from './tiamat-sea.js';
 import {falakRelease} from './falak-void.js';
 import {fireRuby} from './ruby-lance.js';
 import {evade} from './sky-hunt.js';
@@ -78,7 +79,7 @@ export function playNocturne(B,list,choose,play){
   function passage(a,b,path,arrive,col,r){
     if(!fx||!path||!b||b===a)return;
     const reach=path==='grasp',beam=path==='bolt';
-    const span=Math.min(arrive,reach?.36:beam?.12:path==='quill'?.214:.39);
+    const span=Math.min(arrive,a.seaFx && path==='tide' ? .212 : reach?.36:beam?.12:path==='quill'?.214:.39);
     at(arrive-span,a,()=>{
       if(impact(b,B))fx.add('passage',path,body(a),span*(reach?2:beam?1.56:1.24),col,r,a,b);
     });
@@ -140,7 +141,8 @@ export function playNocturne(B,list,choose,play){
     const [col,path,field,castTime]=spells[a.cid]||[amber,'quill',null,.48];
     const clip=e.ruby?'idle':cast?(a.cid==='fafnir'&&!a.combat&&a.acts?.breath?'breath':a.acts?.cast?'cast':'attack'):choose(a);
     const index=Math.max(0,basic.indexOf(clip));
-    const release=a.voidFx && !cast && a.acts?.[clip] ? falakRelease(a.acts[clip].getClip()) : (strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
+    const strike=a.seaFx ? tiamatRelease : a.voidFx ? falakRelease : null;
+    const release=strike && !cast && a.acts?.[clip] ? strike(a.acts[clip].getClip()) : (strikes[a.cid]?.[index%2]??[9,12,11,14][index])/30;
     let lag=cast?castTime:release+(e.ranged?.212:0);
     const missed=tail[0]?.t==='miss'||tail[0]?.t==='dodge';
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
@@ -160,7 +162,8 @@ export function playNocturne(B,list,choose,play){
       play(a,clip);
       return {a,v,lag:0,cast};
     }
-    if(cast && a.voidFx && a.voidFx.start(v ? [v] : [],lag)){
+    const area=a.seaFx || a.voidFx;
+    if(cast && area && area.start(v ? [v] : [],lag)){
       play(a,clip);
       a.faceT=lag;
       return {a,v,lag,cast};
@@ -218,7 +221,7 @@ export function playNocturne(B,list,choose,play){
       play(a,clip);
       if(a.jewel)a.jewel.up=.67;
       if(a.froth)a.froth.up=.46;
-      if(v&&!cast&&!a.eclipse&&!a.voidFx){
+      if(v&&!cast&&!a.eclipse&&!a.voidFx&&!a.seaFx){
         a.lungeDir=direction(a,v);
         a.lunge=a.lungeT=release/.4;
         const dist=a.g.position.distanceTo(v.g.position);

@@ -1,3 +1,4 @@
+import {seaGallery} from './tiamat-sea.js';
 import {falakVoid} from './falak-void.js';
 import {apepSun} from './apep-eclipse.js';
 import {nasnasGallery} from './nasnas-gallery.js';
@@ -72,7 +73,7 @@ export function showcase(cv,progress) {
   // Each Falak rank has a different profile. Preserve manual orbit adjustments on rank changes.
   const falakYaw=[.733,-.593,-.105],falakTilt=[.296,.209,.157];
   function reset(){
-    if(profile?.id==='falak'){
+    if(profile?.id==='tiamat'||profile?.id==='falak'){
       yaw=0;tilt=.19;zoom=1;dirty=true;return;
     }
     if(profile?.id==='apep'){
@@ -193,6 +194,12 @@ export function showcase(cv,progress) {
         const wide=attack || cast || ['judgment','walk','taunt','death'].includes(clip.name);
         y=[.975,1.08,1.32][i]*k;
         range=(wide ? [6.5,6.4,6.8] : [4.7,6.24,6.3])[i]*k;
+      }else if(profile.id==='tiamat'){
+        // Protect the arching mace and both wing pairs through a full strike.
+        const k=profile.finish.galleryScale[i],fall=clip.name==='death';
+        const wide=attack || ['taunt','display','walk'].includes(clip.name);
+        y=(fall?[1.26,1.66,2.06]:[1.03,1.97,2.36])[i]*k;
+        range=(cast?[11.68,12.72,11.62]:fall?[11.12,12.36,12.19]:wide?[10.53,11.95,11.41]:[8.72,9.72,10.54])[i]*k;
       }else if(profile.id==='falak'){
         // Allow the lure to swing forward and the seven jaws to flare during the bite.
         const k=profile.finish.galleryScale[i];
@@ -235,6 +242,14 @@ export function showcase(cv,progress) {
     }
     turn.rotation.y=yaw;
     let elevation=tilt;
+    if(profile?.id==='tiamat'){
+      const i=profile.star-1;
+      turn.rotation.y+=[.673,.836,.062][i];
+      elevation=T.MathUtils.clamp(tilt-.19+[.179,.153,.093][i],-.06,1.05);
+      const orbit=[12.45,14.54,15.04][i]*profile.finish.galleryScale[i];
+      const offset=2*Math.abs(Math.sin(yaw/2))+Math.abs(tilt-.19);
+      range=T.MathUtils.lerp(range,Math.max(range,orbit),T.MathUtils.smoothstep(offset,0,.456));
+    }
     if(profile?.id==='falak'){
       const i=profile.star-1;
       turn.rotation.y+=falakYaw[i];
@@ -376,6 +391,7 @@ export function showcase(cv,progress) {
       renderer.localClippingEnabled=!!mirror;
       split=nasnasGallery(scene,turn,gl,mirror,quality.lite);
     }else if(ranked?.finish.sky)fire=skyFire(model,id,star,quality.lite);
+    else if(ranked?.id==='tiamat')life=seaGallery(model,ranked.star,quality.lite);
     else if(ranked?.id==='falak')life=falakVoid(model,ranked.star,quality.lite);
     else if(ranked?.id==='apep')life=apepSun(model,star,quality.lite);
     else if(hollow)layer=hoardFire(rig,ranked,quality.lite,false);

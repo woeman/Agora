@@ -1444,6 +1444,37 @@
         "tools/test-court.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/tiamat-primeval-sea-2026-12-18",
+      "requestedBy": "Will",
+      "pullRequest": 211,
+      "reason": "Will approved all three Tiamat III models for merge, with matching painted shop and Bestiary portraits, water around the feet and coil, and Primeval Sea in combat. Register the ranks and align the gallery, board and effects with the existing primary target and impact timing. Combat rules are unchanged.",
+      "files": [
+        "bestiary/art/paintings/tiamat-1.jpg",
+        "bestiary/art/paintings/tiamat-2.jpg",
+        "bestiary/art/paintings/tiamat-3.jpg",
+        "bestiary/art/portraits/tiamat-1.webp",
+        "bestiary/art/portraits/tiamat-2.webp",
+        "bestiary/art/portraits/tiamat-3.webp",
+        "bestiary/js/tiamat-sea.js",
+        "bestiary/js/board.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/sim.js",
+        "bestiary/models/tiamat.glb",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/ranks/nocturne/tiamat-2.glb",
+        "bestiary/ranks/nocturne/tiamat-3.glb",
+        "dropins/slots.json",
+        "tools/test-tiamat.mjs",
+        "tools/test-court.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }
