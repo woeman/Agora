@@ -52,7 +52,9 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   const frames=n=>{const out=[];for(let i=0;i<n;i++){board.frame();out.push(B.body.position.clone())}return out};
   frames(60);                                 // settle; both stand on their cells, side by side
   // circling: with no swing for a while, the body drifts round its foe and back
-  const prowl=frames(200).map(p=>Math.hypot(p.x,p.z));
+  let strode=0;const prowl=[];for(let i=0;i<200;i++){board.frame();prowl.push(Math.hypot(B.body.position.x,B.body.position.z));if(B.walking)strode++;}
+  assert(B.acts?.walk,`${name}: the ghoul has no walk clip to test with`);
+  assert(strode>20,`${name}: the legs never stepped while circling`);
   assert(Math.max(...prowl)>.12,`${name}: no circling between swings (max ${Math.max(...prowl).toFixed(3)})`);
   // a dodge: the body moves sideways (its own x), well clear of the line of the blow, then comes back
   board.events([{t:'atk',a:a.uid,b:b.uid},{t:'dodge',u:b.uid}]);

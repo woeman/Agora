@@ -239,8 +239,10 @@ function playClip(f, n) {
 function walkClip(f) {
   if (f.pushed || !f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
-  const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
-  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
+  const travel = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04;
+  // footwork (circling a foe, a sidestep, a stagger) moves the body over the cell: the legs step with it (Will, Dec 18)
+  const foot = !travel && (f.footSpeed || 0) > .07, go = travel || foot; f.walkHold = travel ? .35 : foot ? .2 : Math.max(0, (f.walkHold || 0) - f.dtLast);
+  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = foot ? Math.min(1.7, Math.max(.45, f.footSpeed / .7)) : Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
   if (mv === !!f.walking) return;
   f.walking = mv;
   const a = f.acts.walk, b = f.acts.idle;
