@@ -51,6 +51,20 @@ export function finishRank(root, form) {
       mesh.frustumCulled=false;
       mat.envMapIntensity=mat.metalness>.4 ? finish.light*.78 : .78;
       if(form.id==='jormungandr')glacialLight(mat,star);
+      if(form.id==='apep'){
+        // Grazing light on the ridges keeps the scale rows visible under the blue court light.
+        if(/keratin|scutes|skin|horn|bronze/.test(mat.name)){
+          mat.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+              float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+              float warm=.5+.5*dot(normal,normalize(vec3(-.6,.6,.53)));
+              outgoingLight+=diffuseColor.rgb*vec3(1.,.84,.79)*(.49+1.1*warm);
+              outgoingLight+=mix(vec3(.046,.046,.069),vec3(.15,.083,.031),warm)*edge;
+              #include <opaque_fragment>`);
+          };
+          mat.customProgramCacheKey=()=>'apep-scales';
+        }
+      }
       if(mat.transparent)mat.depthWrite=false;
       return;
     }

@@ -16,7 +16,7 @@ import {cueGate} from './sun-gate.js';
 // Basic attacks use the four authored strikes, with exceptions for older rigs.
 export const spells={
   anzu:       [0xffc86b,'quill','blessing',.60],
-  apep:       [0xa6c975,'wind','abyss',.60],
+  apep:       [0xffac57,'fire','abyss',.60],
   bahamut:    [0x7dcce8,null,'fissure',.55],
   djinn:      [0x82c6ff,'bolt',null,.48],
   fafnir:     [0xff762d,'fire',null,.58],
@@ -156,6 +156,14 @@ export function playNocturne(B,list,choose,play){
       play(a,clip);
       return {a,v,lag:0,cast};
     }
+    if(cast && a.eclipse){
+      const rivals=[...new Set(victims.map(hit=>B.byUid(hit.u)).filter(Boolean))];
+      if(a.eclipse.start(rivals,lag)){
+        play(a,clip);
+        a.faceT=lag;
+        return {a,v,lag,cast};
+      }
+    }
     if(cast && a.tide){
       const row=[...new Set(victims.map(hit=>B.byUid(hit.u)).filter(Boolean))];
       if(a.tide.start(row,lag)){
@@ -201,7 +209,7 @@ export function playNocturne(B,list,choose,play){
       play(a,clip);
       if(a.jewel)a.jewel.up=.67;
       if(a.froth)a.froth.up=.46;
-      if(v&&!cast){
+      if(v&&!cast&&!a.eclipse){
         a.lungeDir=direction(a,v);
         a.lunge=a.lungeT=release/.4;
         const dist=a.g.position.distanceTo(v.g.position);
