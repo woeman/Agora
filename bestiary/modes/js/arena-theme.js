@@ -1,50 +1,37 @@
-// An environment is a visual preference. It never changes the match's
-// region, creature pool, rules or music.
+// An arena is a visual preference. It never changes the match's rules,
+// creature pool or music.
+// Will (Dec 18): only two arenas exist, Sapphire Nocturne and The Sundering.
+// The regional courts and the older Sapphire Night are gone from every mode.
 export const ARENA_PREFERENCE = 'agora-arena-environment';
 export const NOCTURNE = 'sapphire-nocturne';
-// Will (Dec 17): the old regional courts are retired. Only Sapphire (Night or Nocturne) and The Sundering remain.
-const valid = value => value === NOCTURNE || value === 'sapphire-night';
-const query = new URLSearchParams(location.search).get('arena');
+export const SUNDERING = 'sundering';
+export const ARENAS = [[NOCTURNE, 'Sapphire Nocturne'], [SUNDERING, 'The Sundering']];
+const valid = value => value === NOCTURNE || value === SUNDERING;
 const isAgora = /\/agora\.html$/.test(location.pathname);
+const query = () => new URLSearchParams(location.search);
 function savedArena() {
   try {
     const value = localStorage.getItem(ARENA_PREFERENCE);
     if (valid(value)) return value;
   } catch { /* private browsing */ }
-  return null;
+  return NOCTURNE; // older choices (Sapphire Night, regional) become Nocturne
 }
-let choice = valid(query) ? query : savedArena();
-let babylon = false, sundering = false;
-
-// Resolve defaults from the actual match, including Continue and Play again.
-// Travelling to another region during the match must not change the controls.
-export function useMatchArena(game) {
-  sundering = !!game?.setup?.sundering;
-  babylon = !!game && !game.setup?.lesson; // every match defaults to the Nocturne court
+// The arena for a new match: an explicit link wins, then the saved choice.
+export function arenaChoice() {
+  const q = query();
+  if (q.get('mode') === 'sundering') return SUNDERING;
+  return valid(q.get('arena')) ? q.get('arena') : savedArena();
 }
-export const isNocturne = () => isAgora && (sundering || (choice ? choice === NOCTURNE : babylon));
+export const arenaName = value => (ARENAS.find(a => a[0] === value) || ARENAS[0])[1];
 
-// Both title screens return from matches via the browser's back cache.
-export function syncQuickPlay(link, picker) {
-  const value = savedArena() || NOCTURNE;
-  const name = value === NOCTURNE ? 'Sapphire Nocturne' : value === 'sapphire-night' ? 'Sapphire Night' : 'Regional arena';
-  if (picker) picker.value = value;
-  link.querySelector('small').textContent = name + ' · 3 rivals';
-  const target = new URL(link.href);
-  target.searchParams.set('arena', value);
-  link.href = target.href;
-}
+export function useMatchArena() { /* every Agora match is on a Sapphire Nocturne or Sundering court */ }
+export const isNocturne = () => isAgora;
 
-export function arenaThemeFor(region) {
-  // The Oracle shares the renderer, but keeps its own regional presentation.
-  return 'sapphire-night';
-}
+export function arenaThemeFor() { return 'sapphire-night'; } // the shared base style both courts build on
 
-export function applyArenaPresentation(region) {
-  const theme = arenaThemeFor(region);
-  if (document.documentElement.dataset.arenaTheme !== (theme || 'regional')) {
-    document.documentElement.dataset.arenaTheme = theme || 'regional';
-  }
+export function applyArenaPresentation() {
+  const theme = arenaThemeFor();
+  if (document.documentElement.dataset.arenaTheme !== theme) document.documentElement.dataset.arenaTheme = theme;
   if (isNocturne()) document.documentElement.dataset.nocturne = '';
   else delete document.documentElement.dataset.nocturne;
   return theme;
@@ -52,12 +39,13 @@ export function applyArenaPresentation(region) {
 
 export function setArenaPreference(value) {
   if (!valid(value)) return;
-  choice = value;
-  try { if (new URLSearchParams(location.search).get('preview') !== '1') localStorage.setItem(ARENA_PREFERENCE, value); } catch { /* this visit still works */ }
-  // A preview URL must not undo a deliberate menu choice on the next reload.
-  if (new URLSearchParams(location.search).has('arena')) {
-    const url = new URL(location.href);
-    url.searchParams.set('arena', value);
-    history.replaceState(history.state, '', url);
-  }
+  try { localStorage.setItem(ARENA_PREFERENCE, value); } catch { /* this visit still works */ }
 }
+
+// Links to modes carry the arena, so the choice holds even where storage is off.
+export function arenaHref(href, value = savedArena()) {
+  const target = new URL(href, location.href);
+  if (target.searchParams.get('mode') !== 'sundering') target.searchParams.set('arena', value);
+  return target.href;
+}
+export const currentArena = savedArena;

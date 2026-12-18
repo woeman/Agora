@@ -738,3 +738,14 @@ html[data-nocturne] #box:has(.chronicle) {
     > .round {pointer-events:auto}
   }
 }
+
+/* Learn to play on the Sapphire Nocturne court (Will, Dec 18: every mode uses the new courts).
+   Keep the lesson's one instruction readable and hide the shop controls it does not teach yet. */
+html[data-nocturne] body.court:has(#arena3d.planning) #game.lesson {
+  :is(#lobby,#traits,#tray,.logbox,#shopbar .btn:not(.fight)) {display:none}
+  #coach #advice {
+    display:block;position:absolute;z-index:3;left:50%;translate:-50% 0;top:calc(env(safe-area-inset-top) + 152px);
+    width:min(92vw,520px);padding:8px 12px;border:1px solid #c5b29e9e;border-radius:4px;
+    background:#0b1025e6;color:#f3ead7;font:500 15px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;
+  }
+}

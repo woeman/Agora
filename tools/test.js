@@ -121,7 +121,7 @@ t('offline updates reuse unchanged files and preserve the running game', () => {
 t('web build lists every file with a hash and the service worker is filled in', () => { const os = require('os'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'agora-www-'));
   require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools/build-web.js'), out]);
   const sw = fs.readFileSync(path.join(out, 'sw.js'), 'utf8'); ok(!sw.includes('__VERSION__') && !sw.includes('__FILES__'));
-  const files = JSON.parse(sw.match(/const FILES = (\{.*?\});/)[1]); for (const f of ['index.html', 'sixty-minds.html', 'manifest.webmanifest', 'js/game.js', 'fonts/fonts.css', 'icons/apple-touch-icon.png', 'audio/cello.json', 'art/s/socrates.webp', 'bestiary/index.html', 'bestiary/js/main.js', 'bestiary/js/vendor/three.module.min.js']) ok(f in files, f);
+  const files = JSON.parse(sw.match(/const FILES = (\{.*?\});/)[1]); for (const f of ['index.html', 'sixty-minds.html', 'manifest.webmanifest', 'js/game.js', 'fonts/fonts.css', 'icons/apple-touch-icon.png', 'audio/cello.json', 'art/s/socrates.webp', 'bestiary/index.html', 'bestiary/js/vendor/three.module.min.js']) ok(f in files, f);
   ok(Object.keys(files).every(f => fs.existsSync(path.join(out, f)))); fs.rmSync(out, {recursive: true, force: true}); });
 t('every champion splash has a face box inside the image', () => { const src = fs.readFileSync(path.join(ROOT, 'js/meta.js'), 'utf8'); const F = vm.runInNewContext(src + ';ART_FACE');
   for (const c of A.CH) { const b = F[c.id]; ok(b && b.length === 4 && b[0] >= 0 && b[1] >= 0 && b[2] <= 1 && b[3] <= 1 && b[2] > b[0] + .05 && b[3] > b[1] + .05, c.id); } });

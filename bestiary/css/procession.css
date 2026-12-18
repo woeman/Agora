@@ -194,3 +194,18 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   .procession h1{color:CanvasText;background:none}
   .procession main a{border:1px solid LinkText;color:LinkText}
 }
+
+/* More modes: one quiet drop-down under the title's own buttons (Will, Dec 18: one menu page only). */
+.procession .extra{pointer-events:auto;touch-action:manipulation;grid-column:1/-1;justify-self:center;text-align:center;font:500 14px system-ui,sans-serif;color:#b9b19a}
+.procession .extra summary{cursor:pointer;list-style:none;font:italic 600 16px 'Cormorant Garamond',Georgia,serif;color:#a79f88;padding:2px 10px}
+.procession .extra summary::-webkit-details-marker{display:none}
+.procession .extra summary::after{content:' ⌄'}
+.procession .extra[open] summary::after{content:' ⌃'}
+.procession .extra[open]{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;max-width:min(92vw,440px);
+  padding:6px 10px 8px;background:#040a0bb3;border-top:1px solid #d0b98455;border-bottom:1px solid #d0b98455}
+.procession .extra[open] summary{flex-basis:100%}
+.procession .extra a{color:#e4d6b3;padding:4px 2px;font:600 17px 'Cormorant Garamond',Georgia,serif}
+.procession .extra .court{flex-basis:100%;display:flex;justify-content:center;gap:6px;margin-bottom:2px}
+.procession .extra .court button{font:600 12px Cinzel,serif;color:#c6bda4;background:none;border:1px solid #d0b98455;border-radius:2px;padding:4px 10px;cursor:pointer}
+.procession .extra .court button[aria-checked=true]{color:#1e1406;background:#d8be86;border-color:#f0dba7}
+.procession:is(.diving,.rising) .extra{opacity:0;pointer-events:none}

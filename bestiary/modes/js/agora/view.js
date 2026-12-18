@@ -16,8 +16,8 @@ import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, setFlat, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest} from './fight3d.js';
-import {NOCTURNE, isNocturne, applyArenaPresentation, arenaThemeFor, setArenaPreference, useMatchArena} from '../arena-theme.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest} from './fight3d.js';
+import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
 import {championPanel, championFace, highlights, statLine} from './champion.js';
 import {attributes, ability} from '../../../js/attributes.js';
@@ -116,44 +116,7 @@ function recordGame(preset, place, round) {
   return {r, newBest: was.played > 0 && place < was.best, first: was.played === 0};
 }
 function presetFor(layers) { const k = [...layers].sort().join(); const p = L.PRESETS.find(p => p.layers && [...p.layers].sort().join() === k); return p ? p.id : 'custom'; }
-function drawSetup() {
-  soundPhase('');
-  $('strip').innerHTML = ''; $('expand').hidden = true;
-  $('setup').querySelector('h1').textContent = fullRoster ? 'Full roster' : 'The 3D prototype';
-  $('setup').querySelector('.lede').textContent = fullRoster ?
-    'The complete catalogue, including unfinished characters. This version has its own save.' :
-    'Every creature has a rigged 3D model. Start in Babylon, or visit a region with guest creatures while its own roster grows.';
-  setup.preset = presetFor(setup.layers);
-  $('presets').innerHTML = L.PRESETS.map(p => `<button class="preset ${setup.preset === p.id ? 'on' : ''}" data-p="${p.id}">${TUT ? `<span class="howq" data-h="${p.id}" role="button" aria-label="How to play ${esc(p.name)}">?</span>` : ''}<b>${esc(p.name)}</b><span>${esc(p.sub)}</span>${p.page ? `<div class="go-to">Opens its own page ›</div>` : `<div class="go-to">${p.layers.length ? p.layers.map(l => L.LAYER[l].icon).join(' ') : 'No layers'}</div>`}${records[p.id] ? `<div class="rec">${records[p.id].firsts ? `🏆 ${records[p.id].firsts} · ` : ''}best ${ordinal(records[p.id].best)} · ${records[p.id].played} played</div>` : ''}</button>`).join('');
-  $('custom').textContent = setup.preset === 'custom' ? 'your own mix' : 'tick or untick any of them';
-  $('layers').innerHTML = L.LAYERS.map(l => `<label class="layer ${setup.layers.includes(l.id) ? '' : 'off'}"><input type="checkbox" data-l="${l.id}" ${setup.layers.includes(l.id) ? 'checked' : ''}><span class="ic">${l.icon}</span><div><b>${esc(l.name)}</b><span>${esc(l.txt)}</span></div></label>`).join('');
-  $('regions').innerHTML = R.REGIONS.map(r => `<button class="btn ${setup.region === r ? 'on' : ''}" data-r="${r}">${esc(R.regionName(r).replace(/^the /, '').replace(/^./, c => c.toUpperCase()))}${R.hasVisitors(r) ? ' · guests' : ''}</button>`).join('');
-  if (!previewOnly) localStorage.setItem(SAVE, JSON.stringify(setup));
-  drawLearn();
-  backdrop(setup.region);
-}
-function drawLearn() {
-  const box = $('learn'); if (!box) return;
-  if (!TUT) { box.innerHTML = ''; return; }
-  box.innerHTML = T.seen('first') ? `<div class="learn small"><button class="lnk" data-t="how">❔ How to play</button><button class="lnk" data-t="guide">▶ Replay the guided game</button></div>`
-    : `<div class="learn"><div class="lt"><b>New to Agora?</b><span>A short guided game teaches the shop, the floor and the fight in about two minutes.</span></div>
-       <div class="lb"><button class="btn pri" data-t="guide">▶ Play the guided game</button><button class="btn" data-t="how">❔ How to play</button></div></div>`;
-}
-$('learn') && ($('learn').onclick = e => {
-  const b = e.target.closest('[data-t]'); if (!b) return;
-  if (b.dataset.t === 'how') howToFor(setup.preset === 'custom' ? null : setup.preset);
-  else { guided = true; begin({layers: [], region: setup.region}); }
-});
-$('presets').onclick = e => {
-  const h = e.target.closest('[data-h]'); if (h) { e.stopPropagation(); return howToFor(h.dataset.h); }
-  const b = e.target.closest('[data-p]'); if (!b) return; const p = L.PRESETS.find(x => x.id === b.dataset.p);
-  if (p.page === 'oracle') { location.href = fullRoster ? 'oracle.html?roster=full' : 'oracle.html'; return; }
-  if (p.page === 'parliament') { location.href = '../../parliament.html'; return; }
-  setup.layers = p.layers.slice(); drawSetup();
-};
-$('layers').onchange = e => { const id = e.target.dataset.l; if (!id) return; setup.layers = e.target.checked ? [...new Set([...setup.layers, id])] : setup.layers.filter(x => x !== id); drawSetup(); };
-$('regions').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; setup.region = b.dataset.r; drawSetup(); };
-$('start').onclick = () => begin();
+// The old setup screen (homelands, presets, layer ticks) is gone (Will, Dec 18): every mode starts from the Game Modes page.
 $('menuBtn').onclick = () => { if (G && !busy && (!G.pending.length || R.openingCounsel(G))) menu(); };
 
 const SLOT = saveSlot;
@@ -176,7 +139,7 @@ function begin(opts = {}) {
   const layers = opts.layers || setup.layers, region = opts.region || setup.region;
   const existing = !opts.resume && !opts.lesson && !auto && !opts.confirmed && saved();
   if (existing) {
-    modal('<h2>Game in progress</h2><p>Round ' + R.label(existing) + ' is saved on this device. Starting a new game replaces it.</p><div class="row"><button class="btn pri" data-resume>Continue</button><button class="btn" data-new>Start new game</button><a class="btn" href="index.html">Modes</a></div>', false);
+    modal('<h2>Game in progress</h2><p>Round ' + R.label(existing) + ' is saved on this device. Starting a new game replaces it.</p><div class="row"><button class="btn pri" data-resume>Continue</button><button class="btn" data-new>Start new game</button><a class="btn" href="../../index.html">Menu</a></div>', false);
     $('box').onclick = e => {
       if (e.target.closest('[data-resume]')) { guided = false; begin({resume: existing}); }
       else if (e.target.closest('[data-new]')) begin({...opts, confirmed: true});
@@ -185,7 +148,8 @@ function begin(opts = {}) {
   }
   close();
   G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed});
-  if (!opts.resume && opts.sundering) G.setup.sundering=true;
+  // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
+  if (!opts.resume && (opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
   useMatchArena(G);
   const initialDepth=depth(G);
   const opening=openSundering(initialDepth);
@@ -193,7 +157,7 @@ function begin(opts = {}) {
   else delete document.documentElement.dataset.sundering;
   if (previewOnly && isNocturne() && Q.get('tableau') === '1' && !G.setup.lesson && !layers.length && !opts.resume) setTableau(G);
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
-  $('setup').hidden = true; $('game').hidden = false; $('menuBtn').hidden = false;
+  $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   $('sub').textContent = initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Drowned Shrine') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
@@ -249,7 +213,7 @@ function guide() {
   };
   const steps = FIRST_STEPS.map(s => ({...s, ...at[s.id], el: typeof at[s.id].el === 'function' ? at[s.id].el : at[s.id].el}));
   steps.forEach(s => { if (typeof s.el === 'function') { const f = s.el; s.el = () => { const v = f(); return typeof v === 'string' ? document.querySelector(v) : v; }; } });
-  T.coach(steps, {title: 'Your first turn', key: 'first'}).then(() => drawLearn());
+  T.coach(steps, {title: 'Your first turn', key: 'first'});
 }
 
 // ================================================================== drawing the game
@@ -1127,18 +1091,11 @@ function soundPanel(){
 function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
-  const sapphire = arenaThemeFor(G.region || G.home) === 'sapphire-night';
-  modal(`<h2>Menu</h2><p>Layers in play: ${on.length ? on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : 'none (Classic)'}.</p>
-    ${G.setup.sundering ? '<fieldset class="arena-choice"><legend>The Sundering</legend><p class="fine">'+
-      (depth(G)==='gate'?'The court will fall when the first keeper is eliminated.':'The surviving keepers fight at the Drowned Shrine.')+
-      '</p></fieldset>' : `<fieldset class="arena-choice"><legend>Environment</legend><div class="row">
-      <button class="btn" data-a="arena" data-arena="sapphire-night" aria-pressed="${sapphire && !isNocturne()}">Sapphire Night</button>
-      <button class="btn" data-a="arena" data-arena="${NOCTURNE}" aria-pressed="${isNocturne()}">Sapphire Nocturne</button>
-    </div><p class="fine">${isNocturne() ? 'Open View to choose from eight angles. Choose Free rotate or press R, then drag to turn and tilt. Pinch or scroll to zoom. H hides the interface. Tap to restore it. Select a shop card’s i for stats or press A to open the Armoury. Press T to explore traits.' : sapphire ? 'Moonlit stone, flowing water and ember-lit gates.' : 'The landscape of the region you are visiting.'} <a href="../sapphire-arena.html" target="_blank" rel="noopener">Explore the Sapphire court ↗</a></p></fieldset>`}
-    ${isNocturne()?soundPanel():''}
-    ${isNocturne()&&G.history?.length&&!G.setup.lesson?'<button class="btn rank-compare" data-a="chronicle">Match chronicle (C)</button>':''}
-    ${isNocturne()&&planReady()&&!G.setup.lesson?'<button class="btn rank-compare" data-a="star-ranks">Star ranks · 3D (S)</button>':''}
-    <div class="row">${isNocturne()&&!G.setup.lesson?'<button class="btn" data-a="armoury">Armoury</button>':''}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Main menu</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
+  // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
+  const arena = G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Drowned Shrine.') : arenaName('sapphire-nocturne') + '.';
+  modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : ''}</p>
+    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Main menu</button></div>
+    <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
   for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
     setSoundLevel(slider.dataset.mix,Number(slider.value));
     slider.nextElementSibling.textContent=slider.value+'%';
@@ -1146,14 +1103,8 @@ function menu() {
   $('box').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if(a==='chronicle')return showChronicle();
-    if(a==='star-ranks')return compareRanks();
-    if(a==='armoury')return armoury(null,null,menu);
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
-    if (a === 'snd') { toggleMusic(); window.agoraMusicSync?.(); return menu(); }
-    if (a === 'flat') { setFlat(!flatOn()); render(); return menu(); }
-    if (a === 'arena') { setArenaPreference(b.dataset.arena); render(); return menu(); }
     if (a === 'how') { close(); return howToFor(null); }
-    if (a === 'guide') { close(); guided = true; return begin({layers: [], region: G.home}); }
     if (a === 'again') { close(); return restart(); }
     if (a === 'setup') { close(); leaveGame(); return; }
     close();
@@ -1198,8 +1149,6 @@ function leaveGame(){
   openSundering(null);
   delete document.documentElement.dataset.sundering;
   soundPhase('');
-  $('game').hidden=true;$('setup').hidden=false;$('menuBtn').hidden=true;
-  $('stats').innerHTML='';$('sub').textContent='Custom game';scrollTo(0,0);drawSetup();
 }
 function gameOver(returning=false) {
   if (!previewOnly && !auto && !G.setup.lesson) { try { localStorage.removeItem(SLOT); } catch {} }
@@ -1277,25 +1226,7 @@ function fight() {
     render(); next();
   });
 }
-// ------------------------------------------------------------------ the setup screen's backdrop
-// The home region you pick, in 3D behind the choices: the view sweeps in over its scenery and two lines of its creatures
-// face off across the floor, idling, while the camera sways slowly round them. Only creatures with finished models.
-const SHOWCASE = {
-  mideast: ['zahhak', 'simurgh', 'manticore', 'anzu', 'djinn', 'lamassu'],
-  europe: ['fafnir', 'kraken', 'marid', 'jormungandr', 'huma', 'garuda'],
-  africa: ['apep', 'karkadann', 'ghoul', 'ifrit'],
-  asia: ['garuda', 'peri', 'huma', 'marid'],
-};
 let showFor = null;
-async function backdrop(region) {
-  if (G) return;
-  const theme = applyArenaPresentation(region), key = region + ':' + (theme || 'regional');
-  if (showFor === key) return; showFor = key;
-  const ids = SHOWCASE[region] || SHOWCASE.mideast, half = Math.ceil(ids.length / 2), cols = n => n >= 3 ? [1, 3, 5] : n === 2 ? [2, 4] : [3];
-  const list = ids.map((cid, i) => { const A = i % 2 === 0, k = Math.floor(i / 2), cs = cols(A ? half : ids.length - half);
-    return {key: 'show-' + region + i, cid, star: k === 0 ? 3 : k === 1 ? 2 : 1, side: A ? 'A' : 'B', zone: 'board', c: cs[k % cs.length], r: A ? HALF : HALF - 1}; });
-  if (await scene(region, list, .32)) document.body.classList.add('has3d'); // the hero opens up only once the 3D floor is there to show
-}
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
 async function armyBack() {
   if (!G || busy) return; showFor = null;
@@ -1457,7 +1388,7 @@ function lessonResult(reverse) {
     '</b> with ' + other.front + ' in front. Only the formation changed.</p>' : '') +
     tableOf(r) + '<div class="row"><button class="btn ' + (other ? '' : 'pri') + '" data-swap>Try ' +
     (reverse ? 'Girtablilu' : 'Ifrit') + ' in front</button><a class="btn ' + (other ? 'pri' : '') +
-    '" href="agora.html?mode=quick">Quick match</a><a class="btn" href="index.html">Modes</a></div>', false);
+    '" href="agora.html?mode=quick">Quick match</a><a class="btn" href="../../index.html">Menu</a></div>', false);
   comparison = {front, dealt};
   $('box').onclick = e => { if (e.target.closest('[data-swap]')) lesson(!reverse); };
 }
@@ -1692,8 +1623,7 @@ else if (qm === 'resume') {
   else begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true}); // old Continue links
 } else if (qm || ql) {
   const p = L.PRESETS.find(p => p.id === qm);
-  if (p && p.page === 'oracle') location.replace(fullRoster ? 'oracle.html?roster=full' : 'oracle.html');
-  else if (p && p.page === 'parliament') location.replace('../../parliament.html');
+  if (p && p.page === 'parliament') location.replace('../../parliament.html');
   else {
     const go = () => begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : p ? p.layers : setup.layers, region: R.REGIONS.includes(qr) ? qr : setup.region, seed: Q.get('seed') ? +Q.get('seed') : undefined});
     go();
