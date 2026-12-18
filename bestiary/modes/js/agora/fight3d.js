@@ -209,8 +209,9 @@ function contactSound(e,critical=false){
   else if (e.t === 'dmg') sfx(pick3('thud'), .14);
 }
 
-export function flatOn() { return localStorage.getItem(FLAT) === '1'; }
-export function setFlat(on) { if (on) { localStorage.setItem(FLAT, '1'); b3fail = true; } else { localStorage.removeItem(FLAT); b3fail = Q.get('flat') === '1'; if (!B3) loading = null; } }
+// The flat card floor is retired as a choice (Will, Dec 18): it shows only where WebGL fails or for ?flat=1 tests.
+try { localStorage.removeItem(FLAT); } catch {}
+export function flatOn() { return Q.get('flat') === '1'; }
 
 let loading;
 export async function board3d() {
@@ -222,8 +223,7 @@ export async function board3d() {
 async function initialiseBoard() {
   try {
     const t = document.createElement('canvas'); if (!(t.getContext('webgl2') || t.getContext('webgl'))) throw new Error('no webgl');
-    const [{Board}, {arenaArtPath, arenaLook}, {OrthographicCamera}] = await Promise.all([import('../../../js/board.js'), import('../../../js/arena.js'), import('three')]);
-    arenaArtPath('../'); arenaLook.codeTextures = true; // drawn grounds and floor stone where no painting has landed yet // these pages are one folder deeper than the Bestiary
+    const [{Board}, {OrthographicCamera}] = await Promise.all([import('../../../js/board.js'), import('three')]);
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
     b.onRocDive=()=>{if(!skip&&b3on)sfx(pick3('whoosh'),.35)};
@@ -285,7 +285,6 @@ async function initialiseBoard() {
     };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
     $('b3skip').onclick = () => { skip = true; };
-    $('b3flat').onclick = () => { setFlat(true); const t = $('toast'); if (t) { t.textContent = 'Fights will use the card floor. Switch back from the menu.'; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
     // these pages keep their own nine-place bench, so the Bestiary's eight-place 3D bench is left out
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;

@@ -31,14 +31,13 @@ export const LAYERS = [
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
-// the presets: a name for a set of ticked boxes. 'oracle' and 'parliament' open their own screens.
+// the presets: a name for a set of ticked boxes. 'parliament' opens its own screen.
 export const PRESETS = [
   {id: 'classic',  name: 'Classic',  sub: 'Build a team, combine items and hatch dragons. Last keeper standing wins.', layers: []},
   {id: 'scholar',  name: 'Scholar',  sub: 'Classic, with philosophers as counsel.', layers: ['scholarly']},
   {id: 'pantheon', name: 'Pantheon', sub: 'Scholar, plus a god’s blessing and mythic relics. Big, flashy builds.', layers: ['scholarly', 'divine', 'mythic']},
   {id: 'agora',    name: 'The Agora', sub: 'Everything: markets, trade, the senate, wonders, lands and dice, on a journey through every region.',
     layers: ['scholarly', 'divine', 'mythic', 'mercantile', 'caravans', 'political', 'monumental', 'terrestrial', 'odyssey']},
-  {id: 'oracle',   name: 'The Oracle', sub: 'Today’s puzzle: one fixed enemy board, a twist, six tries. The same for everyone.', page: 'oracle'},
   {id: 'parliament', name: 'Parliament', sub: 'The philosophers take their seats on facing benches and fire their arguments across the floor.', page: 'parliament'},
 ];
 

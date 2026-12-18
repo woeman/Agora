@@ -103,19 +103,28 @@
       </svg>
       <span>Quick Play</span><small>Sapphire Nocturne · 3 rivals</small>
     </a>
-    <a class="inscription" href="bestiary/modes/index.html">Game Modes</a>
-    <a class="inscription" href="bestiary/gallery.html">3D Bestiary</a>
-    <a class="learn" href="bestiary/modes/agora.html?mode=lesson">Learn to play</a>
+    <a class="learn" data-mode href="bestiary/modes/agora.html?mode=lesson">Learn to play</a>
+    <details class="extra">
+      <summary>More modes</summary>
+      <div class="court" role="radiogroup" aria-label="Arena">
+        <button type="button" role="radio" data-arena="sapphire-nocturne">Sapphire</button>
+        <button type="button" role="radio" data-arena="sundering">Sundering</button>
+      </div>
+      <a data-mode href="bestiary/modes/agora.html?mode=classic&amp;region=mideast">Classic</a>
+      <a data-mode href="bestiary/modes/agora.html?mode=practice">Practice</a>
+      <a data-mode href="bestiary/modes/agora.html?mode=agora&amp;region=mideast">Grand game</a>
+      <a href="sixty-minds.html">Philosophers</a>
+      <a href="bestiary/gallery.html">Bestiary</a>
+    </details>
   </nav>
 </main>
 <dialog id="settings" aria-labelledby="settings-name">
   <form method="dialog">
     <h2 id="settings-name">Game settings</h2>
-    <label>Arena <select id="arena"><option value="sapphire-nocturne">Sapphire Nocturne</option><option value="sapphire-night">Sapphire Night</option></select></label>
+    <label>Arena for other modes <select id="arena"><option value="sapphire-nocturne">Sapphire Nocturne</option><option value="sundering">The Sundering</option></select></label>
     <label>Battle speed <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
     <label>3D detail <select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option></select></label>
     <label>Reduce motion <input type="checkbox" id="calm"></label>
-    <label>Show the 3D board <input type="checkbox" id="use3d"></label>
     <label>Sound &amp; music <input type="checkbox" id="music"></label>
     <div id="instRow" hidden><button type="button" class="stone" id="bInstall">Install the app</button><p id="instHint" hidden></p></div>
     <button class="stone sun">Done</button>

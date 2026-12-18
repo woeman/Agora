@@ -1,7 +1,7 @@
 // The front door runs without the debate engine, WebGL or model downloads.
 const el = id => document.getElementById(id);
 import {quietMotion} from './display.js';
-import {setArenaPreference, syncQuickPlay} from '../modes/js/arena-theme.js';
+import {setArenaPreference, currentArena, arenaHref} from '../modes/js/arena-theme.js';
 pfInstall();
 pfUpdates();
 pfVersion();
@@ -14,7 +14,10 @@ function write(key, value) {
   try { localStorage.setItem(key, value); } catch { /* private browsing */ }
 }
 function syncPreferences() {
-  syncQuickPlay(el('play'), el('arena'));
+  const arena = currentArena();
+  el('arena').value = arena;
+  for (const b of document.querySelectorAll('.extra [data-arena]')) b.setAttribute('aria-checked', String(b.dataset.arena === arena));
+  for (const a of document.querySelectorAll('[data-mode]')) a.href = arenaHref(a.getAttribute('href'), arena);
   const music = read(soundKey) !== 'off';
   el('audio').setAttribute('aria-pressed', String(music));
   el('audio').title = music ? 'Mute sound' : 'Enable sound';
@@ -24,9 +27,12 @@ function syncPreferences() {
   el('quality').value=read('agora-quality')||'auto';
   el('calm').checked=quietMotion();
   document.documentElement.classList.toggle('calm',quietMotion());
-  el('use3d').checked = read('agora-modes-flat') !== '1';
 }
 el('options').onclick = () => el('settings').showModal();
+document.querySelector('.extra .court').onclick = e => {
+  const b = e.target.closest('[data-arena]'); if (!b) return;
+  setArenaPreference(b.dataset.arena); syncPreferences();
+};
 el('arena').onchange = e => {
   setArenaPreference(e.target.value);
   syncPreferences();
@@ -44,7 +50,6 @@ el('calm').onchange=e=>{
   window.dispatchEvent(new Event('motionchange'));
 };
 el('quality').onchange=e=>write('agora-quality',e.target.value);
-el('use3d').onchange = e => write('agora-modes-flat', e.target.checked ? '0' : '1');
 
 addEventListener('pageshow', syncPreferences);
 
