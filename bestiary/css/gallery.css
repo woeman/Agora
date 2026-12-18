@@ -98,12 +98,14 @@ h1::after{transform:scaleX(-1)}
   border:1px solid #a08458a6;color:#ebdfc8;box-shadow:0 3px 5px #0007
 }
 .gi .art{display:block;aspect-ratio:1.16;width:100%}
+/* The pennant carries the cost. Keep the shop's crown off these small frames. */
+#gList .gi .art::after{display:none}
 .gi .gn{display:block;position:relative;z-index:1;margin-top:-4px;
   padding:7px 1px 6px;font:600 clamp(14px,1.15vw,18px)/1.15 var(--serif);
   background:linear-gradient(transparent,#091015 16%,#090f14);overflow-wrap:anywhere}
 .gi .cost{
   position:absolute;z-index:2;right:4px;top:-1px;width:23px;height:29px;padding-top:4px;
-  color:var(--tone);background:#b69964;isolation:isolate;
+  color:var(--tone);background:var(--tone);isolation:isolate;
   clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);font:700 13px Georgia,serif}
 .gi .cost::before{content:"";position:absolute;inset:0 1px 1.5px;z-index:-1;clip-path:inherit;background:#091013ef}
 .gi:hover .art{filter:brightness(1.15)}
@@ -191,6 +193,7 @@ body:not(.focused) .restore,.focused .expand{display:none}
 #gStats .attributes{margin:3px 0 0;border:none;color:var(--vellum)}
 #gStats summary{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--gold);
   min-height:40px;font:14px Georgia,serif;text-align:center}
+#gStats summary:is(:hover,:focus-visible){color:#fff2cc;background:none}
 #gStats summary::after{content:"";width:11px;height:8px;background:var(--arrow) center/contain no-repeat}
 #gStats [open] summary::after{transform:scaleY(-1)}
 #gStats p{margin:8px 0 12px;color:var(--mute)}
@@ -258,7 +261,7 @@ body:has(#comparison[open]){overflow:hidden}
   #stamp{font-size:11px;min-width:64px}
   #stars [aria-pressed=true] svg{width:15px}
 }
-@media(max-height:760px){
+@media(max-height:795px){
   #gTop{padding-block:calc(5px + env(safe-area-inset-top)) 5px}
   #clips{padding-block:8px max(8px,env(safe-area-inset-bottom))}
   #gInfo{padding-block:15px}
@@ -303,7 +306,7 @@ body:has(#comparison[open]){overflow:hidden}
   .exhibit{order:-1;border:none}
   #gInfo{height:auto;overflow:visible;overscroll-behavior:auto;border-top:1px solid var(--line);
     padding:19px clamp(18px,5vw,40px) max(28px,env(safe-area-inset-bottom))}
-  #gStage{flex:none;height:clamp(274px,44dvh,505px)}
+  #gStage{flex:none;height:clamp(274px,42dvh,505px)}
   .framing{top:43px}
   #gTop{padding-block:calc(4px + env(safe-area-inset-top)) 4px}
   h1{font-size:21px;letter-spacing:.11em;gap:9px}
@@ -321,7 +324,15 @@ body:has(#comparison[open]){overflow:hidden}
   .gi{width:clamp(86px,24vw,112px)}
   .gi .gn{font-size:14px}
   #compare{max-width:400px;display:flex;margin-inline:auto}
-  #gName{font-size:28px}
+  #gName{font-size:clamp(21px,6.25vw,27px)}
+  #gInfo{padding-top:12px}
+  .identity{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;text-align:left}
+  #gMeta{grid-column:1;font-size:19px;margin:1px 0 0}
+  .origin{grid-area:1/2/3/3;align-items:flex-end;flex-direction:column;gap:5px;font-size:13px;margin:0}
+  .origin>span+span{padding:0;border:none}
+  .rule{height:1px;background:var(--line);margin:10px 0 11px}
+  .rule svg,.rule::before,.rule::after{display:none}
+  #essentials{row-gap:10px}
   #essentials dd{font-size:20px}
   #essentials>div:nth-child(n+5) dd{font-size:17px}
   #gBonds summary,#lore summary{min-height:49px}
@@ -349,6 +360,9 @@ body:has(#comparison[open]){overflow:hidden}
   .filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 82px}
   #search::placeholder,.filters select{font-size:13px}
   #gInfo{padding-inline:14px}
+  .identity{column-gap:6px}
+  .origin{font-size:12px}
+  #gMeta{font-size:17px}
   #essentials dd{font-size:17px}
   #essentials>div:nth-child(n+5) dd{font-size:15px}
 }
@@ -356,12 +370,15 @@ body:has(#comparison[open]){overflow:hidden}
   .compare-menu{position:static}
   #gInfo{min-height:0}
   #gStage{background-size:auto,auto,cover}
+  #clips{padding-left:max(24px,env(safe-area-inset-left))}
   #gMain{grid-template-rows:auto auto}
-  body:not(.focused) #gInfo{height:auto;overflow:visible}
-  body:not(.focused) .exhibit{height:clamp(300px,calc(100dvh - 55px),480px);position:sticky;top:0}
+  body:not(.focused) .exhibit{height:clamp(300px,calc(100dvh - 55px),480px)}
   body:not(.focused) #gStage{height:auto;flex:1}
   body:not(.focused){height:auto}
   body:not(.focused) .library{max-height:100dvh}
+}
+@media(min-width:746px) and (max-height:520px){
+  body:not(.focused) #gInfo{height:clamp(300px,calc(100dvh - 55px),480px);overflow:auto;overscroll-behavior:auto}
 }
 .focused{height:100dvh;overflow:hidden}
 .focused #gMain{display:flex}
@@ -369,9 +386,7 @@ body:has(#comparison[open]){overflow:hidden}
 .focused #gStage{height:auto;flex:1;background-size:auto,auto,cover}
 .focused .library,.focused #gInfo,.focused #gTop nav,.focused #gTop .gilt{display:none}
 .focused #gTop{display:flex;justify-content:center}
-.focused h1{font-size:0;min-height:36px}
-.focused h1::before{content:attr(data-creature);font:500 clamp(18px,2.3vw,25px) var(--caps);
-  display:block;letter-spacing:.08em;background:none;width:auto;height:auto}
-.focused h1::after{display:none}
-.focused #clips{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.focused h1{min-height:36px;font-size:clamp(18px,2.3vw,25px);letter-spacing:.08em}
+.focused h1::before,.focused h1::after{display:none}
+.focused #clips{padding-bottom:max(6px,env(safe-area-inset-bottom));padding-left:max(24px,env(safe-area-inset-left))}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

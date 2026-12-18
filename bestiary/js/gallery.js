@@ -46,6 +46,7 @@ $('cast').onclick=()=>{
 };
 function focusStage(on){
   document.body.classList.toggle('focused',on);
+  document.querySelector('#gTop h1').textContent=on?active.name:'Bestiary';
   const button=$('focusView');
   button.setAttribute('aria-pressed',String(on));
   button.title=on?'Restore view':'Expand view';
@@ -103,7 +104,7 @@ function combatStats(u){
     $('essentials').append(row);
   }
   const details=$('gStats').firstElementChild;
-  const caption=()=>details.querySelector('summary').textContent=details.open?'Fewer stats':'More stats';
+  const caption=()=>{details.querySelector('summary').textContent=details.open?'Fewer stats':'More stats'};
   details.ontoggle=caption;
   caption();
 }
@@ -121,7 +122,7 @@ function stats(){
   combatStats(u);
   const title=rankForm(active.id,star)?.title;
   $('gMeta').textContent=title && title!==active.name ? title : '';
-  document.querySelector('#gTop h1').dataset.creature=active.name;
+  if(document.body.classList.contains('focused'))document.querySelector('#gTop h1').textContent=active.name;
   for(const b of $('stars').children)b.setAttribute('aria-pressed',String(+b.value===star));
 }
 for(const i of [1,2,3]){

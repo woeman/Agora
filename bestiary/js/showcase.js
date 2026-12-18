@@ -266,7 +266,15 @@ export function showcase(cv,progress) {
     const margin=.94;
     const drop=Math.max(0,bottom-margin*tangent*depth)/(cosine+margin*(1-tangent*sine));
     y-=drop;
-    dist=(dist+drop/tangent)*zoom;
+    dist+=drop/tangent;
+    // The outside lip can still meet a side on a portrait tablet. Fit its
+    // tangent to the horizontal field of view, except on deliberate pans.
+    if(!focus){
+      const side=margin*tangent*camera.aspect;
+      const rimDistance=.94*Math.hypot(1,side*cosine)/side-(y+.20)*sine;
+      dist=Math.max(dist,rimDistance);
+    }
+    dist*=zoom;
     camera.position.set(x,y+sine*dist,z+cosine*dist);
     camera.lookAt(x,y,z);
     if(split){
