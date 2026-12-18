@@ -2,7 +2,7 @@ import {tiamatRelease} from './tiamat-sea.js';
 import {falakRelease} from './falak-void.js';
 import {fireRuby} from './ruby-lance.js';
 import {evade} from './sky-hunt.js';
-import {sidestep,stagger,heavy,impact as weigh} from './footwork.js';
+import {sidestep,stagger,heavy,impact as weigh, fell} from './footwork.js';
 import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
@@ -117,7 +117,7 @@ export function playNocturne(B,list,choose,play){
         weigh(B,f,true);
         if(canMove)play(f,f.acts?.death?'death':'hit');
         else {f.g.visible=false;f.fade=0}
-        f.dead=true;f.deadT=f.bite=f.lunge=0;f.rankAura?.dispose();f.rankAura=null;
+        f.dead=true;f.deadT=f.bite=f.lunge=0;f.rankAura?.dispose();f.rankAura=null;fell(B,f);
         put('fall',1.16,amber,Math.min(1.17,f.size));break;
       case 'miss':case 'dodge': B.num(f,e.t,'mi');break;
       case 'rise': put('rise',1,ivory,1);B.num(f,e.weigh?'Weighed and returned':'Rises','cast');break;
@@ -320,7 +320,7 @@ export function playNocturne(B,list,choose,play){
     const lag=follow?last.lag:linked?current.targets?.get(f)??current.lag:0;
     const info={crit:crit===f&&e.t==='dmg',ranged:current?.ranged};
     if(outcome(e)){last={f,lag};crit=null}
-    if(e.t==='dodge' && !B.still){evade(f,lag||.19);sidestep(f,lag||.19);}
+    if(e.t==='dodge' && !B.still){evade(f,lag||.19);sidestep(f,lag||.19);B.onMove?.('dodge',f,lag||.19);}
     at(lag,f,()=>aftermath(src,f,e,info));
   }
 }
