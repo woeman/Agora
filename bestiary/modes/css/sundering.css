@@ -32,3 +32,24 @@ html[data-sundering] #game #shopbar .btn.pri {filter:sepia(.21) saturate(.73)}
 html[data-sundering=ended] body.court:has(#modal.show) :is(#arena3d,#game,.top,.dusk) {visibility:hidden!important}
 html[data-sundering=ended] body.court:has(#modal.show) {background:black}
 
+
+/* Arriving from the title's dive: its last frame covers the page until the 3D
+   court is drawn beneath, then the HUD settles in over the moving board. */
+html[data-arriving]::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  z-index:2147483647;
+  background:#03141a var(--arrival) center/cover no-repeat;
+  pointer-events:none;
+}
+html:is([data-arriving=glide],[data-arriving=late])::after {opacity:0;transition:opacity .5s ease-out}
+html[data-arriving] body {pointer-events:none}
+html[data-arriving=hold] body.court > :not(#arena3d,.dusk,script),
+html[data-arriving=hold] #arena3d > :not(#gl3) {opacity:0}
+/* Animate from invisible to each element's own opacity, so hidden toasts stay hidden. */
+html[data-arriving=glide] body.court > :not(#arena3d,.dusk,script),
+html[data-arriving=glide] #arena3d > :not(#gl3) {animation:arrival-hud 1.3s ease 1.1s backwards}
+html[data-arriving=late] body.court > :not(#arena3d,.dusk,script),
+html[data-arriving=late] #arena3d > :not(#gl3) {animation:arrival-hud .5s backwards}
+@keyframes arrival-hud {from {opacity:0}}

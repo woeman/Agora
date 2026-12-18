@@ -50,9 +50,21 @@ function tick(now) {
     pointer.power*=decay;pointer.vx*=decay;pointer.vy*=decay;
     if (travelling && (dive===1 || still)) {
       clearTimeout(departure);
+      if (!still) handOver(time);
       location.assign(link.href);
     } else if (!still) frameId=requestAnimationFrame(tick);
   } catch (error) { fail(error); }
+}
+// Leave the last frame of the dive for the match page. It holds this exact
+// view over the court until its own 3D board is drawn, then glides from here
+// into the playing camera, so the dive runs straight into the match.
+function handOver(t) {
+  try {
+    const scale=Math.min(1,1280/canvas.width), still=document.createElement('canvas');
+    still.width=Math.round(canvas.width*scale);still.height=Math.round(canvas.height*scale);
+    still.getContext('2d').drawImage(canvas,0,0,still.width,still.height);
+    sessionStorage.setItem('sundering-arrival',JSON.stringify({at:Date.now(),t,shot:still.toDataURL('image/jpeg',.84)}));
+  } catch (error) { console.warn('Could not hand the dive over',error); }
 }
 function refresh() {
   cancelAnimationFrame(frameId);

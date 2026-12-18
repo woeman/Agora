@@ -11,6 +11,28 @@
 <link rel="stylesheet" href="css/modes.css">
 <link rel="stylesheet" href="css/agora.css">
 <link rel="stylesheet" href="css/fight3d.css">
+<script>
+  // Arriving from the title's dive into The Sundering: keep its last frame on
+  // screen until the 3D court is drawn underneath (js/sundering/arena.js), so
+  // the setup page and the flat board never flash in between.
+  (()=>{
+    let hand;
+    try { hand=JSON.parse(sessionStorage.getItem('sundering-arrival')); sessionStorage.removeItem('sundering-arrival'); } catch {}
+    if (!hand?.shot || Date.now()-hand.at>20000 || new URLSearchParams(location.search).get('mode')!=='sundering') return;
+    const root=document.documentElement;
+    root.dataset.arriving='hold';
+    root.style.setProperty('--arrival','url("'+hand.shot+'")');
+    window.sunderingArrival={t:hand.t};
+    const done=()=>{ delete root.dataset.arriving; root.style.removeProperty('--arrival'); };
+    // Never strand the player behind the picture if the 3D court cannot open.
+    const late=setTimeout(()=>{ root.dataset.arriving='late'; setTimeout(done,700); },20000);
+    addEventListener('sundering-arrived',()=>{
+      clearTimeout(late);
+      root.dataset.arriving='glide';
+      setTimeout(done,3200);
+    },{once:true});
+  })();
+</script>
 <script type="importmap">{"imports": {"three": "../js/vendor/three.module.min.js", "three/addons/": "../js/vendor/addons/"}}</script>
 <!-- fetch every module at once, not one level at a time: a cold preview host answers each one slowly -->
 <link rel="modulepreload" href="js/agora/view.js">
