@@ -33,6 +33,16 @@ export function airPoint(f,out=new T.Vector3(),height=.48){
   return out;
 }
 
+// How far the flier's body is from where it stands on the cell it holds.
+const gapAt=new T.Vector3();
+export function airGap(f){
+  if(!f?.air||!f.body)return 0;
+  f.body.getWorldPosition(gapAt);
+  return Math.hypot(gapAt.x-f.g.position.x,gapAt.y-f.g.position.y-.1,gapAt.z-f.g.position.z);
+}
+// Seconds a flier takes to come down to its cell once meetGround calls it.
+export const MEET_TIME=.34;
+
 function ensure(f){
   if(f.air)return f.air;
   const seed=((Number(f.unit?.uid)||1)*.61803398875%1)*tau;

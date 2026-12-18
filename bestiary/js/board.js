@@ -2,7 +2,7 @@ import {mountRuby,fireRuby} from './ruby-lance.js';
 import {skyFire} from './sky-fire.js';
 import {evade} from './sky-hunt.js';
 import {prepareJinn,jinnMotion} from './jinn.js';
-import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings} from './winged-flight.js';
+import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings,airGap,MEET_TIME} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
@@ -851,6 +851,28 @@ export class Board {
   // ------------------------------------------------------------------ the fight
   // Run the movement studio's impact cues on the board's clock. They pause
   // with the board and cannot leak into another fight that reuses a unit ID.
+  // A grounded attacker can only strike a flier at the cell it holds. When the flier is circling away from that
+  // cell, call it down first and hold the swing and its result until it arrives, so the blow lands on the flier
+  // and not on the empty tile under its flight path (Will, Dec 18: this came back twice).
+  awaitFliers(list) {
+    if (this.still || !this.battle) return list;
+    const ends = ['atk', 'cast', 'stomp', 'hop', 'sortie', 'move', 'lock', 'grab', 'sky', 'zap', 'end'];
+    let out = list;
+    for (let i = 0; i < out.length; i++) {
+      const e = out[i];
+      if (e.t !== 'atk' || e.landed || e.ranged || e.clash) continue;
+      const a = this.byUid(e.a), b = this.byUid(e.b);
+      if (!a || !b || b.dead || !airborne(b) || airGap(b) < .35) continue;
+      if (a.cid !== 'anzu' && winged(a) && !(this.battle.formation && moveOf(byId[a.cid]) !== 'flier')) continue; // meets it in the air
+      let j = i + 1;
+      while (j < out.length && !ends.includes(out[j].t)) j++;
+      const group = [{...e, landed: true}, ...out.slice(i + 1, j)], battle = this.battle;
+      out = [...out.slice(0, i), ...out.slice(j)]; i--;
+      meetGround(b, .4);
+      this.schedule(() => { if (this.battle === battle) this.events(group); }, MEET_TIME * 1000);
+    }
+    return out;
+  }
   schedule(fn, ms) {
     if (this.still || !ms) { fn(); return; }
     (this.pendingFX ||= []).push({fn, remaining:ms/1000});
@@ -871,6 +893,8 @@ export class Board {
     this.pendingFX=[];
   }
   events(list) {
+    if(!list.length)return;
+    list=this.awaitFliers(list);
     if(!list.length)return;
     if(!this.still)for(const e of list)if(e.t==='spawn')splitNasnas(this,this.byUid(e.u),playClip);
     // The simulation owns the landing square. Slide a displaced champion
