@@ -270,7 +270,10 @@ export function makeArena(board, level, volume) {
       last=performance.now();
     }
   }
-  R.setPixelRatio(Math.min(previousRatio,Math.sqrt((lite?560000:1190000)/Math.max(1,innerWidth*innerHeight))));
+  // The shrine's lighting is drawn several times a frame, so it keeps to about 1.2 million pixels. The cap stays
+  // on the board too, or Board.pace would climb back to full resolution on a fast graphics card.
+  board.ratioCap=Math.sqrt((lite?560000:1190000)/Math.max(1,innerWidth*innerHeight));
+  R.setPixelRatio(Math.min(previousRatio,board.ratioCap));
   return {
     A:{fog:[0x09232a,21,60],hemi:[0xb9d5d6,0x365156,1.28],sun:[0xffe6c6,2.06,-4,10,6],exposure:.93,dais:0x142f36},
     root,nocturne:true,update(){},paint,play,
@@ -282,7 +285,7 @@ export function makeArena(board, level, volume) {
     },
     dispose(){
       restoreTiles();score.dispose();gate?.dispose();dust?.dispose();shrine?.dispose();foam.dispose();
-      shadow.geometry.dispose();shadow.material.dispose();R.setPixelRatio(previousRatio);
+      shadow.geometry.dispose();shadow.material.dispose();delete board.ratioCap;R.setPixelRatio(previousRatio);
       board.courtSize=null;
     }
   };
