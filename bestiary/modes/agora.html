@@ -33,6 +33,23 @@
     },{once:true});
   })();
 </script>
+<script>
+  // Arriving from the title's ascent into Quick Play (Sapphire Nocturne): the bright light it ended in, still turning, carries on over
+  // this page and only thins away once the court is drawn beneath it, so there is no sudden cut (Will, Dec 18).
+  (()=>{
+    let hand;
+    try { hand=JSON.parse(sessionStorage.getItem('nocturne-arrival')); sessionStorage.removeItem('nocturne-arrival'); } catch {}
+    const q=new URLSearchParams(location.search);
+    if (!hand || Date.now()-hand.at>20000 || q.get('arena')!=='sapphire-nocturne') return;
+    const root=document.documentElement;
+    root.dataset.ascending='hold';
+    if (hand.shot) root.style.setProperty('--ascent','url("'+hand.shot+'")');
+    const done=()=>{ delete root.dataset.ascending; root.style.removeProperty('--ascent'); };
+    const thin=()=>{ clearInterval(poll); clearTimeout(late); root.dataset.ascending='clear'; setTimeout(done,2600); };
+    const late=setTimeout(thin,15000);
+    const poll=setInterval(()=>{ if (document.querySelector('#arena3d.on, #arena3d.planning, #arena3d.bg') && window.__b3) setTimeout(thin,500); },200);
+  })();
+</script>
 <script type="importmap">{"imports": {"three": "../js/vendor/three.module.min.js", "three/addons/": "../js/vendor/addons/"}}</script>
 <!-- fetch every module at once, not one level at a time: a cold preview host answers each one slowly -->
 <link rel="modulepreload" href="js/agora/view.js">
@@ -127,5 +144,6 @@
 
 <script type="module" src="js/agora/view.js"></script>
 <div id="itemTip" role="tooltip" hidden></div>
+<script type="module" src="../js/music-chip.js"></script>
 </body>
 </html>

@@ -453,12 +453,12 @@ export function applyLayers(G, B, side, p, specs) {
     switch (id) {
       case 'heraclitus': mine.forEach(u => u.venom = Math.max(u.venom, big ? 36 : 12)); break;
       case 'suntzu': mine.filter(u => u.r === front).forEach(u => { u.cd = 0; u.asMul *= 1.15; u.tzu = 5; if (big) u.dmgMul *= 1.25; }); break;
-      case 'diogenes': { const m = big ? 1 + .15 * Math.min(4, ctx.empty) : 1.04; mine.forEach(u => { hpMul(u, m); u.atkMul *= m; }); break; }
-      case 'marcus': mine.forEach(u => u.arm += 12); if (big) X.marcus = 1; break;
-      case 'epictetus': mine.forEach(u => u.abTaken *= .92); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = 1); break;
+      case 'diogenes': { const m = big ? 1 + .15 * Math.min(4, ctx.empty) : 1.04; mine.forEach(u => { hpMul(u, m); u.atkMul *= m; u.dodge += .08; u.jeer = 1; u.shrug = 1; }); break; }
+      case 'marcus': mine.forEach(u => { u.arm += 12; u.guard = Math.max(u.guard || 0, .22); }); if (big) X.marcus = 1; break;
+      case 'epictetus': mine.forEach(u => { u.abTaken *= .92; u.guard = Math.max(u.guard || 0, .22); }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = 1); break;
       case 'plato': { mine.forEach(u => hpMul(u, 1.06)); if (big) { const n = {}; for (const s of units) n[byId[s.cid].realm] = (n[byId[s.cid].realm] || 0) + 1; const [rl, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; mine.filter(u => u.d.realm === rl).forEach(u => { hpMul(u, 1 + .08 * (k - 1)); u.dmgMul *= 1 + .08 * (k - 1); }); } break; }
       case 'laozi': mine.forEach(u => u.regen += big ? .03 : .01); break;
-      case 'socrates': foes.forEach(u => u.mana = 0); if (big) foes.filter(u => u.r === foeFront).forEach(u => u.stun = Math.max(u.stun, 1.5)); break;
+      case 'socrates': foes.forEach(u => u.mana = 0); mine.forEach(u => u.question = 1); if (big) foes.filter(u => u.r === foeFront).forEach(u => u.stun = Math.max(u.stun, 1.5)); break;
       case 'aristotle': mine.forEach(u => { u.asMul *= big ? 1.15 : 1.05; if (big) { hpMul(u, 1.15); u.atkMul *= 1.15; } }); break;
       case 'hobbes': { const top = mine.slice().sort((a, b) => b.d.cost - a.d.cost || b.star - a.star)[0]; if (top) { hpMul(top, big ? 1.6 : 1.2); if (big) { top.dmgMul *= 1.25; mine.forEach(u => { if (u !== top) u.arm += 10; }); } } break; }
       case 'nietzsche': X.nietzsche = 1; if (big) mine.filter(u => u.star >= 2).forEach(u => u.dmgMul *= 1.25); break;

@@ -2,7 +2,7 @@ import {mountRuby,fireRuby} from './ruby-lance.js';
 import {skyFire} from './sky-fire.js';
 import {evade} from './sky-hunt.js';
 import {prepareJinn,jinnMotion} from './jinn.js';
-import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings} from './winged-flight.js';
+import {airPoint,airStrike,winged,airborne,fly,land,meetGround,restoreWings,airGap,MEET_TIME} from './winged-flight.js';
 import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
@@ -28,7 +28,7 @@ import {secondRig,secondCast,secondBlow} from './bestiary-batch-two.js';
 import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {seat} from './counsellor.js';
+import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
@@ -506,6 +506,7 @@ export class Board {
   }
   // a creature's fitted model, loaded once and shared with the figures
   seat(id) { seat(this,id); }
+  seatRival(id) { seatRival(this,id); }
   loadModel(id, cb) {
     const m = this.models[id];
     if (m && m.state === 'ok') return cb(m);
@@ -575,7 +576,7 @@ export class Board {
         f.g.rotation.y = f.yaw = battle && u.side === 'A' ? Math.PI : turn || 0;
       }
       if (!f.inBattle) f.g.position.copy(f.to);
-      this.homeMark(f, battle?.formation && u.unit ? cellPos(u.unit.hc ?? u.c, u.unit.hr ?? u.r) : null);
+      this.homeMark(f, null); // advance and hold (Dec 18): champions leave their starting cell for good, so no ring is left behind
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
       if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
     }
@@ -850,6 +851,28 @@ export class Board {
   // ------------------------------------------------------------------ the fight
   // Run the movement studio's impact cues on the board's clock. They pause
   // with the board and cannot leak into another fight that reuses a unit ID.
+  // A grounded attacker can only strike a flier at the cell it holds. When the flier is circling away from that
+  // cell, call it down first and hold the swing and its result until it arrives, so the blow lands on the flier
+  // and not on the empty tile under its flight path (Will, Dec 18: this came back twice).
+  awaitFliers(list) {
+    if (this.still || !this.battle) return list;
+    const ends = ['atk', 'cast', 'stomp', 'hop', 'sortie', 'move', 'lock', 'grab', 'sky', 'zap', 'end'];
+    let out = list;
+    for (let i = 0; i < out.length; i++) {
+      const e = out[i];
+      if (e.t !== 'atk' || e.landed || e.ranged || e.clash) continue;
+      const a = this.byUid(e.a), b = this.byUid(e.b);
+      if (!a || !b || b.dead || !airborne(b) || airGap(b) < .35) continue;
+      if (a.cid !== 'anzu' && winged(a) && !(this.battle.formation && moveOf(byId[a.cid]) !== 'flier')) continue; // meets it in the air
+      let j = i + 1;
+      while (j < out.length && !ends.includes(out[j].t)) j++;
+      const group = [{...e, landed: true}, ...out.slice(i + 1, j)], battle = this.battle;
+      out = [...out.slice(0, i), ...out.slice(j)]; i--;
+      meetGround(b, .4);
+      this.schedule(() => { if (this.battle === battle) this.events(group); }, MEET_TIME * 1000);
+    }
+    return out;
+  }
   schedule(fn, ms) {
     if (this.still || !ms) { fn(); return; }
     (this.pendingFX ||= []).push({fn, remaining:ms/1000});
@@ -871,10 +894,14 @@ export class Board {
   }
   events(list) {
     if(!list.length)return;
+    list=this.awaitFliers(list);
+    if(!list.length)return;
     if(!this.still)for(const e of list)if(e.t==='spawn')splitNasnas(this,this.byUid(e.u),playClip);
     // The simulation owns the landing square. Slide a displaced champion
     // there quickly, without turning it around to walk away from the stomp.
     // Formation fights: a champion steps out to its foe, strikes and walks back to its own cell.
+    // a half-winged champion's one bound over the front row (formation fights: advance and hold)
+    for(const event of list)if(event.t==='hop'){const f=this.byUid(event.u);if(f&&!this.still){f.leap={from:f.g.position.clone(),t:0,T:event.go||.6,h:.55+.12*(event.cells||1)};playClip(f,'attack');}}
     for(const event of list)if(event.t==='sortie'){
       const a=this.byUid(event.a),b=this.byUid(event.b);
       if(a&&b&&!this.still)a.sortie={b,go:event.go,hold:event.hold,t:0,range:a.unit?.range||1,hop:event.hop,lift:0};
@@ -1127,6 +1154,17 @@ export class Board {
         if (!this.still) this.ringFx(f,'#91e5ff',.52);
         this.num(f,'Shield','mi');
       }
+      // The schools' fighting styles (Dec 18)
+      else if (e.t === 'guard' && f) { if (!this.still) { this.ringFx(f, '#f3cf7a', .5); f.lunge = f.lungeT = .25; f.lungeK = -.12; } this.num(f, 'Guard', 'mi'); }
+      else if (e.t === 'shrug' && f) { if (!this.still) this.ringFx(f, '#d9d2c0', .6); this.num(f, 'Shrugs it off', 'cast'); }
+      else if (e.t === 'freeze' && f) { if (!this.still) { this.ringFx(f, '#cfe8ff', .7); f.hold = .55; } this.num(f, '?', 'cast'); }
+      else if (e.t === 'taunt' && f) this.num(f, 'Missed me!', 'cast');
+      else if (e.t === 'feint' && f) this.num(f, 'Feint', 'mi');
+      else if (e.t === 'lock' && a && b) { // blades lock: both lean in, sparks fly between them
+        if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = y.g.position.clone().sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
+          const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); }
+        this.num(this.byUid(e.w) || a, 'Blade lock', 'cast'); }
+      else if (e.t === 'shove' && f) { f.knock = f.knockT = .4; f.pushed = .35; if (!this.still) playClip(f, 'hit'); }
       else if (e.t === 'crit' && f) this.num(f, 'Critical', 'cast');
       else if ((e.t === 'sky') && f) this.boltFx(f.g.position.clone().setY(6), f.g.position.clone().setY(.6), 0xbfd4ff);
       else if (e.t === 'bolt' && a && b) this.boltFx(a.g.position.clone().setY(.7), b.g.position.clone().setY(.7), 0xe8f0ff);
@@ -1261,7 +1299,8 @@ export class Board {
       if (f.homeMk) f.homeMk.visible = !f.dead;
       // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
       // the others still ease in. Its pace speeds up only if it falls behind, and the stride rate follows the pace so the feet don't skate.
-      if (f.sortie && !f.dead) f.g.position.copy(f.to);
+      if (f.leap && !f.dead) { const L = f.leap; L.t += dt; const p = Math.min(1, L.t / L.T); f.g.position.lerpVectors(L.from, f.to, sm(p)); L.lift = Math.sin(Math.PI * p) * L.h; if (p >= 1) f.leap = null; }
+      else if (f.sortie && !f.dead) f.g.position.copy(f.to);
       else if (f.pushed>0 && !f.dead) {
         const portion=Math.min(1,dt/f.pushed);
         f.g.position.lerp(f.to,portion*(2-portion));
@@ -1283,6 +1322,7 @@ export class Board {
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
       f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
       if (f.sortie?.lift) f.body.position.y += f.sortie.lift;
+      if (f.leap?.lift) f.body.position.y += f.leap.lift;
       f.body.rotation.x = Math.sin(f.bob * .47) * (fl ? .02 : .005) * idle; f.body.rotation.z = Math.sin(f.bob * .63 + 1.3) * (fl ? .03 : .01) * idle;
       if (f.lunge > 0) { // eases out to the target, then eases home, leaning only slightly into the blow
         f.lunge -= dt; const p = 1 - Math.max(0, f.lunge) / (f.lungeT || .3), k = (p < .4 ? sm(p / .4) : 1 - sm((p - .4) / .6)) * (f.lungeK ?? .2);
@@ -1409,6 +1449,7 @@ export class Board {
     }
     if (this.pods && this.pods.visible && !this.still) { for (const t of this.podTurn) t.rotation.y += dt * .35; krakenPoolTick(dt); for (const x of this.podMix) x.update(dt); }
     if (this.observe && !this.still) this.observe(T);
+    if (this.rival?.observe && !this.still) this.rival.observe(T);
     if (this.arena && !this.still) {
       this.arenaTime = T;
       this.arena.lighting?.(this,T);

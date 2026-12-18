@@ -210,3 +210,14 @@ body.has3d #setup .hero{min-height:calc(100vh - 150px)}
 .res .sum b{font:700 20px 'Cinzel',serif;color:var(--gold2)}
 .res .star-of{font-size:15px;color:#d8cdb8}
 @keyframes winPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+
+/* Arriving by the title's ascent (Dec 18): we come out of the bright light still turning, and the light thins into the
+   Sapphire court. The held frame is the title's last, almost all light; it keeps turning slowly while the board loads. */
+html[data-ascending]::before,html[data-ascending]::after{content:'';position:fixed;z-index:2147483646;pointer-events:none;transition:opacity 2.8s ease-in-out}
+html[data-ascending]::before{inset:-40vmax;
+  background:#eef7ff var(--ascent,radial-gradient(circle,#fff,#dff0ff 45%,#9cc6dc)) center/60vmax auto no-repeat;
+  background-size:max(100vw,100vh*1.78) auto;animation:turnover 16s linear infinite}
+html[data-ascending]::after{inset:0;background:radial-gradient(circle at 50% 38%,#ffffffee,#eaf6ffaa 45%,#b9d9e866);opacity:.85}
+html[data-ascending=clear]::before,html[data-ascending=clear]::after{opacity:0}
+html[data-ascending=hold] body{pointer-events:none}
+@keyframes turnover{from{transform:rotate(0)}to{transform:rotate(360deg)}}

@@ -83,18 +83,20 @@ function balustrade(group) {
 }
 
 // This group never enters board.figs, picking, combat, pathfinding or stats.
-export function seat(board,id) {
-  if(board.observerId===id)return;
-  board.observerId=id;
-  board.observe=null;
-  if(board.terrace) {
-    board.terrace.visible=false;
-    board.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
-    board.guest.clear();
+function seatIn(world,h,id,rival) {
+  if(h.observerId===id)return;
+  h.observerId=id;
+  h.observe=null;
+  if(h.terrace) {
+    h.terrace.visible=false;
+    h.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
+    h.guest.clear();
   }
   if(!id||!RIGGED.has('ph-'+id))return;
-  if(!board.terrace){
-    const group=board.terrace=new T.Group();board.S.add(group);
+  const underwater=world.arenaTheme==='sundering';
+  if(h.terrace && h.terraceKind!==(underwater?'bubble':'terrace')){world.S.remove(h.terrace);h.terrace=null;h.bubble=null;}
+  if(!h.terrace && !underwater){
+    const group=h.terrace=new T.Group();world.S.add(group);
     for(const [r,y,h,c] of [[.57,.03,.27,0x10284a],[.6,.17,.06,0xf3be69],[.5,.24,.105,0x196775],[.49,.31,.04,0xf9ce79],[.44,.34,.04,0x163353]]){
       const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),new T.MeshStandardMaterial({color:c,metalness:.22,roughness:.54}));
       m.position.y=y;m.castShadow=m.receiveShadow=true;group.add(m);
@@ -103,17 +105,95 @@ export function seat(board,id) {
     const glow=new T.PointLight(0xffdfa6,2.6,2.45,1.55);
     glow.position.set(.95,1.96,.97);
     group.add(glow);
-    const guest=board.guest=new T.Group();guest.position.y=.36;guest.rotation.y=1.02;guest.scale.setScalar(1.66);group.add(guest);
-    group.position.set(-4.37,.02,1.43);
+    const guest=h.guest=new T.Group();guest.position.y=.36;guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
+    group.position.set(rival?4.37:-4.37,.02,rival?-1.43:1.43);
+    h.terraceKind='terrace';
   }
-  board.terrace.visible=true;
-  board.loadModel('ph-'+id,m=>{
-    if(board.observerId!==id)return;
+  if(!h.terrace){
+    // Underwater, the philosopher is held in a hanging gothic cage (Will, Dec 18: the clear air bubble looked too plain;
+    // he wants something darker and more ornate, like the philosopher is trapped in a prison). Blackened iron bars rise
+    // from an eight-sided floor and close in a pointed lancet arch, bound by three bands with small spikes, a finial on
+    // top and a chain running up out of sight. A faint skin of trapped air still clings inside, and a thread of small
+    // bubbles escapes through the roof. It sways slowly on its chain. It never enters picking, combat or stats.
+    const group=h.terrace=new T.Group();world.S.add(group);
+    const cage=new T.Group();group.add(cage);
+    const iron=new T.MeshStandardMaterial({color:0x17151b,metalness:.85,roughness:.42,emissive:0x0b1714,emissiveIntensity:.6});
+    const rust=new T.MeshStandardMaterial({color:0x2a2228,metalness:.7,roughness:.6});
+    const R=.7,wall=1.42,apex=2.3,bars=12;
+    for(let i=0;i<bars;i++){
+      const th=i/bars*Math.PI*2,c=Math.cos(th),sn=Math.sin(th),pts=[];
+      for(let k=0;k<=4;k++)pts.push(new T.Vector3(R*c,.1+k/4*(wall-.1),R*sn));
+      // the pointed arch: the radius closes faster near the top, so the bars meet in a lancet point
+      for(let k=1;k<=8;k++){const q=k/8,r=R*Math.cos(q*Math.PI/2)**.8;pts.push(new T.Vector3(r*c,wall+(apex-wall)*Math.sin(q*Math.PI/2)**1.1,r*sn));}
+      const bar=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),40,i%3?.017:.026,6,false),iron);
+      bar.castShadow=true;cage.add(bar);
+    }
+    for(const [y,r,t] of [[.11,R,.035],[.78,R,.022],[wall,R,.03],[apex-.36,R*.43,.018]]){
+      const band=new T.Mesh(new T.TorusGeometry(r,t,8,48),iron);band.rotation.x=Math.PI/2;band.position.y=y;cage.add(band);
+    }
+    // small spikes along the top band, pointing outwards and up, and gothic trefoil rings between the bars below it
+    const spike=new T.ConeGeometry(.022,.16,5);
+    for(let i=0;i<bars;i++){
+      const th=(i+.5)/bars*Math.PI*2;
+      const s1=new T.Mesh(spike,iron);s1.position.set(Math.cos(th)*(R+.03),wall+.07,Math.sin(th)*(R+.03));
+      s1.rotation.set(Math.sin(th)*.5,0,-Math.cos(th)*.5);cage.add(s1);
+      const ring=new T.Mesh(new T.TorusGeometry(.075,.009,6,20),rust);
+      ring.position.set(Math.cos(th)*R,wall-.14,Math.sin(th)*R);ring.lookAt(0,wall-.14,0);cage.add(ring);
+    }
+    const floor=new T.Mesh(new T.CylinderGeometry(R+.06,R+.11,.1,8),new T.MeshStandardMaterial({color:0x5a5258,metalness:.45,roughness:.7}));floor.position.y=.05;floor.receiveShadow=true;cage.add(floor);
+    const keel=new T.Mesh(new T.ConeGeometry(R*.55,.42,8),iron);keel.rotation.x=Math.PI;keel.position.y=-.21;cage.add(keel);
+    const finial=new T.Mesh(new T.ConeGeometry(.05,.34,6),iron);finial.position.y=apex+.15;cage.add(finial);
+    const eye=new T.Mesh(new T.TorusGeometry(.07,.016,6,16),iron);eye.position.y=apex+.36;cage.add(eye);
+    for(let k=0;k<26;k++){ // the chain it hangs from, rising out of view
+      const link=new T.Mesh(new T.TorusGeometry(.055,.014,5,12),rust);
+      link.scale.y=1.5;link.position.y=apex+.48+k*.15;link.rotation.y=k%2?Math.PI/2:0;cage.add(link);
+    }
+    const skin=new T.Mesh(new T.SphereGeometry(1,40,24),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.FrontSide,
+      uniforms:{tint:{value:new T.Color(0x6f8fa6)},time:{value:0}},
+      vertexShader:`varying vec3 n;varying vec3 v;void main(){vec4 w=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-w.xyz);gl_Position=projectionMatrix*w;}`,
+      fragmentShader:`uniform vec3 tint;uniform float time;varying vec3 n;varying vec3 v;
+        void main(){float f=1.-max(0.,dot(normalize(n),normalize(v)));float rim=pow(f,3.);
+          gl_FragColor=vec4(tint*(.6+.5*rim),clamp(.02+.28*rim,0.,.4));}`}));
+    skin.scale.set(R*.96,1.05,R*.96);skin.position.y=1.05;skin.renderOrder=3;cage.add(skin); // the trapped air, only a faint rim
+    const air=new T.Mesh(new T.CircleGeometry(.6,32),new T.MeshBasicMaterial({color:0x8fb3c4,transparent:true,opacity:.08,depthWrite:false}));
+    air.rotation.x=-Math.PI/2;air.position.y=.105;cage.add(air);
+    const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xcfe6ee,transparent:true,opacity:.45,depthWrite:false}),9);
+    beads.frustumCulled=false;cage.add(beads);
+    const glow=new T.PointLight(0xb8d4e0,2.4,2.6,1.6);glow.position.set(.2,1.75,.3);cage.add(glow); // cold light from above, enough to see the prisoner
+    const guest=h.guest=new T.Group();guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);guest.position.y=.1;cage.add(guest);
+    group.position.set(rival?4.37:-4.37,.3,rival?-1.43:1.43);
+    const dummy=new T.Object3D();
+    h.bubble={skin,air,beads,glow,guest,cage,size:1,fit(){},tick(t){
+      // it hangs from the chain: the whole cage swings from a pivot high above, and drifts up and down a little
+      group.position.y=.3+.05*Math.sin(t*.7)+.02*Math.sin(t*1.7+1);
+      cage.rotation.z=.03*Math.sin(t*.5);cage.rotation.x=.022*Math.sin(t*.37+2);
+      skin.material.uniforms.time.value=t;
+      for(let i=0;i<9;i++){
+        const k=(t*.2+i/9)%1,sway=.06*Math.sin(t*2.1+i*1.7);
+        dummy.position.set(.12*Math.sin(i*2.3)+sway,apex-.2+k*2,.08*Math.cos(i*1.9));
+        dummy.scale.setScalar((.02+.025*((i*7)%3)/2)*(1-k*.5)*(k<.04?k/.04:1));
+        dummy.updateMatrix();beads.setMatrixAt(i,dummy.matrix);
+      }
+      beads.instanceMatrix.needsUpdate=true;
+    }};
+    h.terraceKind='bubble';h.bubble.fit();h.bubble.tick(0);
+  }
+  h.terrace.visible=true;
+  world.loadModel('ph-'+id,m=>{
+    if(h.observerId!==id)return;
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
-    board.guest.clear();board.guest.add(guest);
-    board.observe=observe(guest,id);
-    const t=board.still?0:board.clock?.elapsedTime||0;
-    board.observe(t); if(!board.still) board.observe.react('choose',t);
+    h.guest.clear();h.guest.add(guest);
+        const pose=observe(guest,id),bubble=h.bubble;
+    h.observe=bubble?t=>{pose(t);bubble.tick(t);}:pose;
+    if(bubble)h.observe.react=pose.react;
+    const t=world.still?0:world.clock?.elapsedTime||0;
+    h.observe(t); if(!world.still) h.observe.react('choose',t);
   });
 }
+
+// Your counsel watches from your side of the court; the rival's sits across the water from it (Will, Dec 18:
+// "why doesn't the enemy have a philosopher?"). The rival's is seated as each fight opens, and leaves after it.
+export function seat(board,id){seatIn(board,board,id,0);}
+export function seatRival(board,id){seatIn(board,board.rival??={},id,1);}

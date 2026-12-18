@@ -7,7 +7,7 @@ import {MODES, KINDS, REALMS, ROLES, DRAGONKIN, TRAITS, CREATURES, byId, poolOf,
 import {makeEggs, hatched, goalOf, questsAfter, dragonSlot, DRAGON_LVL} from './dragons.js';
 import {COPIES, STAR_COPIES, makePool, left, take, give, draw as drawCard} from './pool.js';
 import {formationWanted} from './formation.js';
-const FORMATION = formationWanted(); // hold formation, step out to strike
+const FORMATION = formationWanted(); // formation fights: advance and hold
 import {createBattle, traitCounts, tierOf, statsOf, rng, COLS, ROWS, HALF} from './sim.js';
 import {Board, BENCH} from './board.js';
 import {flightCameraPose} from './camera-views.js';
@@ -121,7 +121,8 @@ function boot() {
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = () => S && S.proto === 'sandbox' ? sbFight() : fight(); $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
   $('#bSell').onclick = () => S && S.proto === 'sandbox' ? sbRemove() : sellSel(); $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
-  $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
+  $('#bMusic').onclick = () => { toggleMusic(); mus(); window.agoraMusicSync?.(); }; mus();
+  window.agoraMusicToggle = () => { const on = toggleMusic(); mus(); return on; }; // the tiny corner button (music-chip.js)
   $('#bSand').onclick = () => sandbox(); $('#pSand').onclick = () => sandbox(); $('#bClear').onclick = sbClear; document.querySelectorAll('#sbTabs [data-side]').forEach(b => b.onclick = () => { if (S && S.proto === 'sandbox' && S.phase === 'plan') { S.side = b.dataset.side; S.sel = null; draw(); } }); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
   document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); } });
   addEventListener('keydown', e => {
@@ -142,7 +143,7 @@ function boot() {
     const p = (cid, c, r, star = 1) => ({cid, star, c, r});
     sandbox({side: 'A', A: [p('pazuzu', 2, 4), p('humbaba', 3, 4), p('mushussu', 4, 4), p('ifrit', 2, 6), p('simurgh', 3, 6), p('anzu', 4, 6)],
       B: [p('manticore', 2, 3), p('ghoul', 3, 3, 2), p('garuda', 4, 3), p('roc', 2, 1, 2), p('peri', 3, 1), p('huma', 4, 1)]});
-    banner('Formations', 'Each side holds two lines. Fighters step out to strike, then return. Press Fight.');
+    banner('Formations', 'Melee fighters advance and hold; ranged champions and fliers keep their place. Press Fight.');
   } else picker();
 }
 

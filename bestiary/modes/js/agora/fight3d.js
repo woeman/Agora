@@ -50,6 +50,9 @@ export async function crossSundering(sequence, next, auto=false) {
   }
   branch=next;
   arena?.align(next);
+  // Re-frame for the new depth at once: the shrine's framing keeps the sleeping face on the wall in view. Without this
+  // the gate's framing stayed on after the fall and cropped the face off the top (Will, Dec 18).
+  if (B3 && b3on) { if (planHost) framePlan(B3, planWhole); else frameFight(B3); }
 }
 function setSceneArena(board, region, phase) {
   if(board.cameraChoices?.phase!==phase)clearPointers();
@@ -325,6 +328,9 @@ export function returnToBoard() {
 const pointers=new Map();
 let moved=false, blockClick=false, blockTimer;
 function clearPointers(){pointers.clear();moved=false;}
+// view.js says whether a press lands on something it will pick up (a champion, a tray item): that press is a drag, not an orbit.
+let grabTest=null;
+export function setGrabTest(fn){grabTest=fn;}
 function canLook(){
   return !!(B3?.cameraChoices && b3on && isNocturne() &&
     (planHost || $('arena3d').classList.contains('on')) && !$('modal').classList.contains('show'));
@@ -369,20 +375,24 @@ export function cameraKey(e) {
 }
 function bindOrbit(){
   const active=()=>canLook() && (cameraLooking() || !$('restoreHud').hidden || B3.cameraChoices.phase==='combat');
-  const valid=e=>active() && !e.target.closest('button:not(#restoreHud),.camera-look,.battle-camera,[data-camera-action]');
   const gap=()=>{
     const [a,b]=pointers.values();
     return Math.max(8,Math.hypot(a.x-b.x,a.y-b.y));
   };
+  // Pinch and the scroll wheel always zoom, in every view (Will, Dec 18). A one-finger drag still belongs to the
+  // formation on the plain board view, and to whatever champion it starts on in any view.
+  const zoomable=e=>canLook() && !e.target.closest('button:not(#restoreHud),.camera-look,.battle-camera,[data-camera-action]');
   function start(e){
-    if(!valid(e) || e.button!==0 || pointers.size>=2)return;
+    if(!zoomable(e) || e.button!==0 || pointers.size>=2)return;
+    if(!pointers.size && grabTest?.(e))return;
     if(!pointers.size){moved=false;blockClick=false;}
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
   function move(e){
     const p=pointers.get(e.pointerId);
-    if(!p || !active())return;
+    if(!p || !canLook())return;
+    if(pointers.size===1 && !active())return; // the plain board view: one finger places champions
     const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(!moved && pointers.size===1 && Math.hypot(dx,dy)<5)return;
     moved=true;
@@ -404,7 +414,7 @@ function bindOrbit(){
     el.addEventListener('pointermove',move);
     for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,end);
     el.addEventListener('wheel',e=>{
-      if(!valid(e))return;
+      if(!zoomable(e))return;
       e.preventDefault();
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
       turnOrbit(0,0,Math.exp(Math.max(-.45,Math.min(.45,delta*.0014))));
@@ -567,7 +577,7 @@ export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   a.classList.remove('on', 'bg');
   a.classList.toggle('planning',isNocturne());
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
-  b.seat(counsel); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
+  b.seat(counsel); b.seatRival?.(null); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
@@ -620,7 +630,7 @@ export function celebrate(uid,star) {
   }
   B3.num(f,'★'.repeat(star),'cast');
 }
-export function pick3d(x, y) { return planHost && B3 && !cameraLooking() ? B3.pick(x, y) : null; }
+export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; } // works from any camera view (Will, Dec 18)
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
 export async function scene(region, list, drift = .3) {
@@ -628,7 +638,7 @@ export async function scene(region, list, drift = .3) {
   const b = await board3d(); if (!b) return null;
   if (!$('arena3d').classList.contains('bg')) { show3d('bg'); b.fit(); }
   b.drift = drift; setSceneArena(b,region,'preview'); playFor(region);
-  b.seat(null); b.sync(list); frameFight(b, tall() ? .9 : .84); return b;
+  b.seat(null); b.seatRival?.(null); b.sync(list); frameFight(b, tall() ? .9 : .84); return b;
 }
 
 // play a battle on the 3D floor. o: {region, foe (name shown), you (label), auto, speed: () => n, setSpeed, timeLimit,
@@ -645,7 +655,7 @@ export async function play3d(B, o, done) {
   // on that clock even when the player has selected accelerated combat.
   const aerialOpening=b.flightView!=null && !o.auto;
   if(aerialOpening)b.playbackRate=1;
-  b.intro = null; b.seat(o.counsel || null); b.sync(list(), B); frameFight(b);
+  b.intro = null; b.seat(o.counsel || null); b.seatRival?.(o.rivalCounsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
   $('h3t').textContent = o.foe || '';

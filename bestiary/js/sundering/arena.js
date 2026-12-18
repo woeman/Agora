@@ -213,8 +213,16 @@ export function makeArena(board, level, volume) {
       if(falling){
         getGate().court.add(actors);
         actors.scale.set(5.7/7,.79,.765);
-        // Compile the lower gallery and foam before starting the score.
-        background(0,kind,impact);
+        // Compile and upload everything the fall will show before the score starts: the well of bells (rubble, ash and
+        // shaft, visible from 0.49 s), the foam curtain (1.13 s to 5.15 s) and the lower gallery (from impact). Drawn only
+        // at 0 and impact before, the shaft and foam compiled mid-fall and froze the picture on the frothing water (Will, Dec 18).
+        // The champions ride down with the court and are handed to the gallery at impact, under the foam: draw them there
+        // too, so their materials are already built for the gallery's lights when the cut comes.
+        under.court.add(actors);actors.scale.setScalar(1);
+        for(const at of [5.2,impact+.3,impact])background(0,kind,at);
+        getGate().court.add(actors);actors.scale.set(5.7/7,.79,.765);
+        for(const at of [impact-.3,2.6,1.6,.8])background(0,kind,at);
+        R.getContext().finish?.();
       } else under.court.add(actors);
       background(0,kind,0);
       await new Promise((resolve,reject)=>{

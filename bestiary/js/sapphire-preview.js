@@ -146,5 +146,5 @@ try {
   window.__sapphireScene={board,camera,setView,setPreset,pose,get view(){return view},get preset(){return preset().id},get rotating(){return rotating},get moving(){return moving}};
 }catch(error){
   console.error('Sapphire court could not open',error);
-  $('loading').innerHTML='This view needs WebGL to show the court. <a href="modes/agora.html">Return to Agora</a>.';
+  $('loading').innerHTML='This view needs WebGL to show the court. <a href="../index.html">Return to Agora</a>.';
 }

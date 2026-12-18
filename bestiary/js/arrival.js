@@ -19,6 +19,7 @@ function syncPreferences() {
   el('audio').setAttribute('aria-pressed', String(music));
   el('audio').title = music ? 'Mute sound' : 'Enable sound';
   el('music').checked = music;
+  window.agoraMusicSync?.();
   el('speed').value = read('agora-modes-speed') || '1';
   el('quality').value=read('agora-quality')||'auto';
   el('calm').checked=quietMotion();
@@ -34,6 +35,7 @@ el('audio').onclick = () => {
   write(soundKey, el('music').checked ? 'off' : 'on');
   syncPreferences();
 };
+window.agoraMusicToggle = () => { el('audio').click(); return read(soundKey) !== 'off'; }; // the tiny corner button (music-chip.js)
 el('music').onchange = e => { write(soundKey, e.target.checked ? 'on' : 'off'); syncPreferences(); };
 el('speed').onchange = e => write('agora-modes-speed', e.target.value);
 el('calm').onchange=e=>{

@@ -6,7 +6,7 @@
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
-import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange} from './formation.js';
+import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange, STEP_CELL, HOP_TIME} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -190,16 +190,25 @@ function landBeside(B, u, t, far) {
 function damage(B, src, tgt, amt, how, manaShare = 1) {
   if (!tgt.alive) return 0;
   if (how === 'atk') {
-    if (tgt.dodge && B.R() < tgt.dodge) { emit(B, {t: 'dodge', u: tgt.uid}); return 0; }
+    if (tgt.dodge && B.R() < tgt.dodge) {
+      emit(B, {t: 'dodge', u: tgt.uid});
+      // Cynics (Diogenes' counsel) dodge, then jeer: the attacker can't look away for a moment.
+      if (tgt.jeer && src && src.alive && src.side !== tgt.side && !(src.tauntT > 0)) { src.taunt = tgt; src.tauntT = 1.5; emit(B, {t: 'taunt', u: tgt.uid, a: src.uid}); }
+      return 0;
+    }
     if (src.missT > 0 && B.R() < src.miss) { emit(B, {t: 'miss', u: src.uid}); return 0; }
   }
   let n = amt * (src ? src.dmgMul * (src.weakT > 0 ? 1 - src.weak : 1) : 1);
+  // Stoics (Marcus Aurelius' or Epictetus' counsel) raise a guard: a share of blows glance off for 40%.
+  if (how === 'atk' && tgt.guard && B.R() < tgt.guard) { n *= .4; emit(B, {t: 'guard', u: tgt.uid}); }
   if (src && src.crit && (how === 'atk' || how === 'ab') && B.R() < src.crit) { n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
   if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
   const raw = n;
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
   n = Math.max(1, Math.round(n)); tgt.blocked = (tgt.blocked || 0) + Math.max(0, Math.round(raw) - n);
   if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
+  // Diogenes shrugs: once a fight, a heavy blow (an eighth of its health or more) simply doesn't matter to it.
+  if (tgt.shrug && n >= tgt.maxhp * .125 && src) { tgt.shrug = 0; emit(B, {t: 'shrug', u: tgt.uid}); return 0; }
   tgt.hp -= n; if (src) src.dealt = (src.dealt || 0) + n; tgt.taken = (tgt.taken || 0) + n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
   if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * manaShare * tgt.manaMul);
   if (src) {
@@ -384,28 +393,84 @@ function strike(B, u, t, extra = {}) {
   if (n && u.venom) poison(victim, u.venom, 3, u);
 }
 
-// Formation fights (formation.js): hold the cell, step out to strike, walk back.
+// Formation fights (formation.js), "advance and hold" (Will, Dec 18): a melee champion walks out once, stands beside its
+// foe and trades blows until it falls, then picks the closest foe from where it stands. Ranged champions (range 3+) and
+// true fliers never leave their cell. Half-winged hoppers bound over the front row once, then brawl. Orbiters guard.
 function formationAct(B, u, dt) {
   const asNow = u.as * u.asMul * (1 + u.buffs.reduce((s, b) => s + (b.as || 0), 0));
-  if (u.cd > 0) u.cd -= dt * asNow; // the next swing winds up while walking, so distance costs travel, not a lost attack
+  if (u.cd > 0) u.cd -= dt * asNow;
   const o = u.out;
-  if (o) { // out on a strike: land the blow on arrival, then walk home
-    if (!o.hit && B.t >= o.hitAt) { o.hit = true; if (o.tgt.alive && !o.tgt.hidden) { strike(B, u, o.tgt, {out: true}); if (moveOf(u.d) === 'hopper') u.hopped = true; } }
+  if (o) { // an orbiter out on a guarding strike: land the blow on arrival, then return to its ward
+    if (!o.hit && B.t >= o.hitAt) { o.hit = true; if (o.tgt.alive && !o.tgt.hidden) strike(B, u, o.tgt, {out: true}); }
     if (B.t >= o.backAt) { u.out = null; emit(B, {t: 'home', u: u.uid}); }
     else return;
   }
+  if (u.leapT > 0) { u.leapT -= dt; return; } // in the air on a hop
   const t = forcedTarget(u) ? u.taunt : formationTarget(B, u);
   if (!t) return;
+  const move = moveOf(u.d), reach = Math.max(1, u.range);
+  if (!holdsRange(u) && cheb(u, t) > reach) {
+    if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
+    if (move === 'orbiter') { // guards from beside its ward: a short sortie and back, as before
+      if (u.cd > 0) return; u.cd += 1;
+      const cells = reachOf(u, t), go = sortieTime(u, cells);
+      u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
+      emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move});
+      return;
+    }
+    if (move === 'hopper' && !u.hopped && hopBeside(B, u, t)) return;
+    u.moveCd -= dt;
+    if (u.moveCd <= 0) {
+      u.moveCd = STEP_CELL;
+      const c = u.c, r = u.r; stepToward(B, u, t);
+      if (u.c === c && u.r === r && (u.stuck = (u.stuck || 0) + 1) >= 3) { u.stuck = 0; u.target = null; } // boxed in: rethink
+    }
+    return;
+  }
+  u.stuck = 0;
   if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
   if (u.cd > 0) return;
   u.cd += 1;
-  // Ranged champions (range 3+) shoot from their own cell, and fliers strike from the air on their
-  // circuit over the court (Will, Dec 18: neither should run up to the foe and back).
-  const cells = holdsRange(u) ? 0 : reachOf(u, t);
-  if (!cells) { strike(B, u, t); if (moveOf(u.d) === 'hopper') u.hopped = true; return; }
-  const go = sortieTime(u, cells);
-  u.out = {tgt: t, hit: false, hitAt: B.t + go, backAt: B.t + go + STRIKE_HOLD + go};
-  emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move: moveOf(u.d), hop: moveOf(u.d) === 'hopper' && !u.hopped});
+  blow(B, u, t); if (move === 'hopper') u.hopped = true;
+}
+// One blow in a formation fight, with the schools' fighting styles (Will, Dec 18: "build all those").
+function blow(B, u, t) {
+  // Sophists feint: a Trickster's every fourth swing is a feint, and it turns on the weakest foe in reach instead.
+  if (u.d.kinds?.[0] === 'trickster' && !forcedTarget(u) && (u.swings = (u.swings || 0) + 1) % 4 === 0) {
+    const reach = Math.max(1, u.range), weak = foes(B, u).filter(v => !v.hidden && cheb(u, v) <= reach).sort((a, b) => a.hp - b.hp)[0];
+    if (weak && weak !== t) { emit(B, {t: 'feint', u: u.uid, a: u.uid, b: weak.uid}); u.target = t = weak; }
+  }
+  // Blade lock: two melee champions swinging at each other sometimes catch blades. They strain; the stronger
+  // shoves the weaker back a square, staggering it, and lands the blow.
+  if (u.range <= 1 && t.range <= 1 && t.target === u && cheb(u, t) === 1 && !isSkyborne(u.d) && !isSkyborne(t.d) &&
+      !(u.lockT > B.t) && !(t.lockT > B.t) && !(t.stun > 0) && B.R() < .14) {
+    u.lockT = t.lockT = B.t + 4;
+    const pu = u.atk * u.atkMul * (u.hp / u.maxhp + .5), pt = t.atk * t.atkMul * (t.hp / t.maxhp + .5);
+    const [win, lose] = pu >= pt ? [u, t] : [t, u];
+    emit(B, {t: 'lock', a: u.uid, b: t.uid, w: win.uid});
+    if (win === u) strike(B, u, t, {lock: true}); // the attacker wins the bind and lands its blow; losing it, it lands nothing
+    const dc = Math.sign(lose.c - win.c), dr = Math.sign(lose.r - win.r);
+    if (lose.alive && free(B, lose.c + dc, lose.r + dr)) { lose.c += dc; lose.r += dr; emit(B, {t: 'shove', a: win.uid, u: lose.uid}); }
+    stun(B, lose, .45);
+    return;
+  }
+  // Socrates' counsel: each champion's first blow of the fight asks a question its target can't answer. It freezes mid-swing.
+  if (u.question && !u.asked) { u.asked = true; emit(B, {t: 'freeze', u: t.uid, a: u.uid}); stun(B, t, .6); }
+  strike(B, u, t);
+}
+// A half-winged champion's one bound over the front row, to the free cell beside its target nearest to it.
+function hopBeside(B, u, t) {
+  let best = null, bd = Infinity;
+  for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+    const c = t.c + dc, r = t.r + dr; if ((!dc && !dr) || !free(B, c, r)) continue;
+    const d = cheb({c, r}, u) + .01 * Math.abs(c - u.c); if (d < bd) { bd = d; best = [c, r]; }
+  }
+  u.hopped = true;
+  if (!best) return false;
+  const cells = cheb({c: best[0], r: best[1]}, u);
+  u.c = best[0]; u.r = best[1]; u.leapT = HOP_TIME; u.cd = Math.min(u.cd, 0);
+  emit(B, {t: 'hop', u: u.uid, b: t.uid, go: HOP_TIME, cells});
+  return true;
 }
 
 // run a whole fight at once (tests, balance)
