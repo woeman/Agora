@@ -115,7 +115,7 @@ export function showRanks(b,cid,star,restore){
     pose();
   };
   spin.onlostpointercapture=()=>{drag=null};
-  select.onchange=()=>{elapsed=null;cid=select.value;stage()};
+  select.onchange=()=>{elapsed=null;cid=select.value;if(focus)focus=1;stage()}; // a new champion opens on its one-star form
   box.onclick=e=>{
     const button=e.target.closest('button');
     if(!button)return;
