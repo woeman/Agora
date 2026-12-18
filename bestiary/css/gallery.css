@@ -381,8 +381,8 @@ body:has(#comparison[open]){overflow:hidden}
   body:not(.focused) #gInfo{height:clamp(300px,calc(100dvh - 55px),480px);overflow:auto;overscroll-behavior:auto}
 }
 .focused{height:100dvh;overflow:hidden}
-.focused #gMain{display:flex}
-.focused .exhibit{width:100%;border:0}
+.focused #gMain{display:flex;flex-direction:row}
+.focused .exhibit{flex:1;width:100%;border:0}
 .focused #gStage{height:auto;flex:1;background-size:auto,auto,cover}
 .focused .library,.focused #gInfo,.focused #gTop nav,.focused #gTop .gilt{display:none}
 .focused #gTop{display:flex;justify-content:center}
