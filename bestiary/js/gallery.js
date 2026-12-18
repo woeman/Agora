@@ -22,17 +22,38 @@ if([1,2,3].includes(initialStar))star=initialStar;
 let group=creatures;
 function progress(time,duration){
   $('scrub').value=Math.round(time/duration*1000);
+  $('scrub').style.setProperty('--progress', $('scrub').value/10+'%');
   $('stamp').textContent=time.toFixed(1)+' / '+duration.toFixed(1)+'s';
 }
 function play(on) {
   playing=on; viewer?.play(on);
   $('play').textContent=on?'Pause':'Play';
+  $('play').dataset.playing=String(on);
+  $('play').title=$('play').textContent;
 }
 $('play').onclick=()=>play(!playing);
 $('scrub').oninput=e=>{play(false);viewer?.seek(+e.target.value/1000)};
 $('take').onchange=e=>{viewer?.choose(+e.target.value); play(true)};
 $('pace').onchange=e=>viewer?.speed(+e.target.value);
 $('reset').onclick=()=>viewer?.reset();
+$('cast').onclick=()=>{
+  const cast=$('take').querySelector('[data-clip="cast"]');
+  if(!cast || $('clips').disabled)return;
+  $('take').value=cast.value;
+  viewer.choose(+cast.value);
+  play(true);
+  if(innerWidth<=960)$('gStage').scrollIntoView({block:'start'});
+};
+function focusStage(on){
+  document.body.classList.toggle('focused',on);
+  const button=$('focusView');
+  button.setAttribute('aria-pressed',String(on));
+  button.title=on?'Restore view':'Expand view';
+  button.setAttribute('aria-label',button.title);
+  button.focus({preventScroll:true});
+  if(!on && innerWidth<=960)$('gStage').scrollIntoView({block:'start'});
+}
+$('focusView').onclick=()=>focusStage(!document.body.classList.contains('focused'));
 const clipNames={idle:'Idle',watch:'Watch',walk:'Walk',taunt:'Challenge',cast:'Cast',salute:'Salute',hit:'Hit reaction',breath:'Breath',display:'Display',death:'Fall',attack:'Attack'};
 const pincers={attack:'Left pincer',attack2:'Right pincer',attack3:'Double clamp',attack4:'Backhand',cast:'Sun Gate · Sting'};
 const bullTakes={attack:'Right hook',attack2:'Rising uppercut',attack3:'Double hammer',attack4:'Backhand',cast:'Bull Rush'};
@@ -56,6 +77,36 @@ function clipLabel(name){
   const base=name.replace(/\d+$/,'');
   return (clipNames[base]||base)+(name.slice(base.length)?' '+name.slice(base.length):'');
 }
+// Promote the same rows the game uses in the full breakdown. The other
+// metrics stay in the disclosure, so values are never repeated or rounded twice.
+const essentials=[
+  ['Health','Health','M12 21C-6 9 5-1 12 7 19-1 30 9 12 21ZM4 12h5l2-3 2 6 2-3h5','#db9281'],
+  ['Attack','Attack','M7 15 17 3l4-1-1 5L9 17M4 13l7 7m-4-4-5 5m1-2 2 2','#f3d59c'],
+  ['Armour','Armour','M12 2 3 6v4q0 8 9 12 9-4 9-12V6ZM12 5v13M6 8l6-3 6 3','#a2c5d4'],
+  ['Attacks / sec','Attacks/s','M12 2v4m-3-4h6m2 5 3-3M12 14l4-5M6 8a9 9 0 1 1 0 11M1 11h7m-5 4h5','#d9c598'],
+  ['Range','Range','M12 4a8 8 0 1 0 .01 0M12 1v6m0 10v6M1 12h6m10 0h6M12 10l2 2-2 2-2-2z','#b1ceb9'],
+  ['Starting power','Power','M12 2 5 13l7 9 7-9zM12 2v20M5 13l7-3 7 3','#b1b8ec']
+];
+function combatStats(u){
+  const expanded=$('gStats').querySelector('details')?.open;
+  $('gStats').innerHTML=attributes(u,null,false,expanded);
+  const rows=new Map([...$('gStats').querySelectorAll('dl > div')].map(row=>[row.firstElementChild.textContent,row]));
+  $('essentials').replaceChildren();
+  for(const [key,label,mark,color] of essentials){
+    const row=rows.get(key);
+    if(!row)continue;
+    row.title=key;
+    row.firstElementChild.textContent=label;
+    row.firstElementChild.setAttribute('aria-label',key);
+    row.lastElementChild.insertAdjacentHTML('afterbegin',
+      `<svg aria-hidden="true" style="color:${color}" viewBox="0 0 24 24"><path d="${mark}"/></svg>`);
+    $('essentials').append(row);
+  }
+  const details=$('gStats').firstElementChild;
+  const caption=()=>details.querySelector('summary').textContent=details.open?'Fewer stats':'More stats';
+  details.ontoggle=caption;
+  caption();
+}
 function stats(){
   const page=entries.find(e=>e.id===active.id);
   const tale=$('gTale');
@@ -66,13 +117,17 @@ function stats(){
     tale.textContent='Read '+page.title+' ›';
   }
   const u=previewFormation([{cid:active.id,star,c:0,r:0,items:[]}],false).units[0];
-  $('gAbility').innerHTML=ability(u);
-  const old=$('gStats').querySelector('details');
-  $('gStats').innerHTML=attributes(u,null,false,old?old.open:innerWidth>960);
+  $('gAbility').innerHTML=ability(u).replace('</b> · ','</b>');
+  combatStats(u);
+  const title=rankForm(active.id,star)?.title;
+  $('gMeta').textContent=title && title!==active.name ? title : '';
+  document.querySelector('#gTop h1').dataset.creature=active.name;
   for(const b of $('stars').children)b.setAttribute('aria-pressed',String(+b.value===star));
 }
 for(const i of [1,2,3]){
-  const b=document.createElement('button');b.value=i;b.textContent='★'.repeat(i);
+  const b=document.createElement('button');b.type='button';b.value=i;
+  b.innerHTML='<svg aria-hidden="true"><use href="#star"/></svg>'.repeat(i);
+  b.title=i+(i===1?' star':' stars');
   b.setAttribute('aria-label',i+' star');b.onclick=()=>{
     if(star===i || !active)return;
     star=i;
@@ -81,13 +136,13 @@ for(const i of [1,2,3]){
       const id=tile.dataset.id;
       if(rankForm(id,i))tile.querySelector('.art').innerHTML=painting({id},'art/',i);
     }
-    if(rankForm(active.id,i))show(active,true);
-    else stats();
+    show(active,true);
   };$('stars').append(b);
 }
 function info(d){
   $('gInfo').scrollTop=0;
-  $('gMeta').textContent=REALMS[d.realm].name+' · '+d.cost+' gold · '+(d.range===1?'Melee':d.range===2?'Reach':'Ranged');
+  $('gRole').textContent=REALMS[d.realm].name+' · '+(d.range===1?'Melee':d.range===2?'Reach':'Ranged');
+  $('gCost').textContent=d.cost+' gold';
   $('gName').textContent=d.name;
   $('gMyth').textContent=d.myth||'';
   if(d.vellum){
@@ -171,15 +226,12 @@ async function show(d,switchRank=false){
   else if(!$('clips').disabled)held={clip:$('take').selectedOptions[0]?.dataset.clip,
     progress:+$('scrub').value/1000,playing};
   active=d;
-  const at=group.indexOf(d);
-  $('gCount').textContent=(at+1)+' / '+group.length+' · '+d.name;
+  count(d);
   for(const b of $('gList').querySelectorAll('button')){
     const selected=b.dataset.id===d.id;
     b.setAttribute('aria-pressed',String(selected));if(selected)reveal(b);
   }
   if(switchRank)stats();else info(d);
-  const form=rankForm(d.id,star);
-  if(form)$('gMeta').textContent=form.title+' · '+REALMS[d.realm].name+' · '+d.cost+' gold · '+(d.range===1?'Melee':d.range===2?'Reach':'Ranged');
   const url=new URL(location.href);
   url.hash=d.id;
   if(d.id!=='nasnas')url.searchParams.delete('take');
@@ -190,6 +242,8 @@ async function show(d,switchRank=false){
   const {signal}=request;
   play(false);viewer?.clear();
   $('clips').disabled=$('reset').disabled=true;
+  $('cast').hidden=true;
+  $('scrub').style.setProperty('--progress','0%');
   $('take').replaceChildren();$('stamp').textContent='';$('scrub').value=0;
   $('poster').innerHTML=painting(d,'art/',rankForm(d.id,star)?.star);
   $('poster').hidden=false;
@@ -214,6 +268,8 @@ async function show(d,switchRank=false){
     held=null;
     $('poster').hidden=true;$('gGl').style.visibility='visible';
     $('clips').disabled=$('reset').disabled=false;
+    $('cast').hidden=!names.includes('cast') || !d.ab?.name;
+    $('cast').title='Play '+(d.ab?.name||'ability');
     $('status').textContent='';
     if($('comparison').open)resumeClip=resume;
     else play(resume);
@@ -225,6 +281,10 @@ async function show(d,switchRank=false){
       retry.onclick=()=>show(d,switchRank);$('status').append(retry);
     }
   }
+}
+function count(d){
+  const n=group.indexOf(d)+1;
+  $('gCount').textContent=n ? String(n).padStart(2,'0')+' / '+String(group.length).padStart(2,'0') : 'No matches';
 }
 function filter(){
   const realm=$('gRealm').value, cost=$('price').value, query=$('search').value.trim().toLowerCase();
@@ -241,7 +301,7 @@ function filter(){
   for(const b of $('gList').children)b.onclick=()=>show(group.find(d=>d.id===b.dataset.id));
   const chosen=group.find(d=>d.id===(active?.id||location.hash.slice(1)))||group[0];
   if(chosen===active) {
-    $('gCount').textContent=group.indexOf(active)+1+' / '+group.length+' · '+active.name;
+    count(active);
     for(const b of $('gList').children){
       b.setAttribute('aria-pressed',String(b.dataset.id===active.id));
       if(b.dataset.id===active.id)reveal(b);
@@ -257,6 +317,7 @@ for(const cost of new Set(creatures.map(c=>c.cost))) $('price').add(new Option(c
 $('gRealm').onchange=$('price').onchange=$('search').oninput=filter;
 $('gPrev').onclick=()=>step(-1);$('gNext').onclick=()=>step(1);
 window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.body.classList.contains('focused')){focusStage(false);return}
   if($('comparison').open||e.target.closest('input,select')||e.altKey||e.metaKey||e.ctrlKey)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
 });
