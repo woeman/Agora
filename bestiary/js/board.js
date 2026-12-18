@@ -52,7 +52,7 @@ import {buildSapphireArena} from './arena-sapphire.js';
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.45}; // Karkadann much bigger (Will, Dec 18) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.3}; // Karkadann much bigger (Will, Dec 18; with the size pass it stands about 1.45x its old size) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {eclipseMotion} from './apep-eclipse.js';
 import {tidalMotion} from './jormungandr-tide.js';
@@ -61,7 +61,8 @@ import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
-const figureSize=(id,star)=>.92+byId[id].cost*.052+(star-1)*.12;
+// Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
+const figureSize=(id,star)=>.84+Math.min(10,byId[id].cost)*.08+(star-1)*.12;
 // Cast the main silhouette only. Fire, water, particles and small ornaments
 // add hundreds of shadow draws to a full board, often for subpixel details.
 function jinnShadow(material){
@@ -739,7 +740,10 @@ export class Board {
           if(form)finishRank(sc,form);
           if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
           const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-          const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / Math.max(sz.y, sz.x * .75, sz.z * .75);
+          // Upright champions stand 1.15 tall. Long, low beasts (rhinos, serpents, great birds) were held to the same
+          // box and came out small; they may now stretch to 1.7 along the floor before their height is capped.
+          const fit = id.startsWith('ph-') ? Math.max(sz.y, sz.x * .75, sz.z * .75) : Math.max(sz.y, Math.max(sz.x, sz.z) * 1.15 / 1.7);
+          const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / fit;
           sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
           if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
           if(form?.finish?.sky){
