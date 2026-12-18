@@ -28,7 +28,7 @@ export function stagger(f){
 // Called once a frame after the board has placed the body over its cell. cy and sy are the cosine and sine of the
 // figure's yaw; a world offset (x, z) becomes (x*cy - z*sy, x*sy + z*cy) in the body's own frame, as for lunges.
 export function footwork(board,f,dt,cy,sy,T){
-  const b=f.body,s=f.size||1;
+  const b=f.body,s=f.size||1,x0=b.position.x,z0=b.position.z;
   if(f.step){
     const st=f.step;st.t+=dt;
     if(st.t>=st.T)f.step=null;
@@ -67,4 +67,18 @@ export function footwork(board,f,dt,cy,sy,T){
     b.position.x+=ox*cy-oz*sy;b.position.z+=ox*sy+oz*cy;
     b.rotation.y-=a*w;                                                            // keep facing the foe as it moves round
   }
+  // how fast the footwork is carrying the body, so the board can walk the legs at a matching pace
+  const fx=b.position.x-x0,fz=b.position.z-z0,last=f.footLast||(f.footLast={x:fx,z:fz});
+  const v=dt>0?Math.hypot(fx-last.x,fz-last.z)/dt:0;last.x=fx;last.z=fz;
+  f.footSpeed=(f.footSpeed||0)+(v-(f.footSpeed||0))*Math.min(1,dt*10);
+}
+
+// Weight on the big hits (Will, Dec 18): a critical or heavy blow, or a killing one, freezes the picture for a few
+// hundredths of a second, jolts the camera a touch and throws a splash ring out across the floor where it lands.
+export function impact(board,f,kill=false){
+  if(!board||board.still||!f)return;
+  board.hitStop=Math.max(board.hitStop||0,kill?.11:.07);
+  board.jolt=Math.max(board.jolt||0,kill?.26:.17);
+  board.ringFx?.(f,'#eaf6ff',kill?1.25:.9);
+  board.ringFx?.(f,'#7fd3ff',kill?.85:.6,.05);
 }

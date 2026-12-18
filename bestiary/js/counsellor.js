@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {skinClone} from './pose.js';
 import {RIGGED} from './roster.js';
+import {arm} from './wand.js';
 
 // The imported idle is a combat stance. Pose the upper body from rest,
 // leaving the hips, robe and feet planted. All angles are relative to bind.
@@ -87,6 +88,7 @@ function seatIn(world,h,id,rival) {
   if(h.observerId===id)return;
   h.observerId=id;
   h.observe=null;
+  h.wand?.dispose();h.wand=null;
   if(h.terrace) {
     h.terrace.visible=false;
     h.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
@@ -185,9 +187,11 @@ function seatIn(world,h,id,rival) {
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
     h.guest.clear();h.guest.add(guest);
-        const pose=observe(guest,id),bubble=h.bubble;
-    h.observe=bubble?t=>{pose(t);bubble.tick(t);}:pose;
-    if(bubble)h.observe.react=pose.react;
+    const pose=observe(guest,id),bubble=h.bubble;
+    h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
+    const wand=h.wand;
+    h.observe=t=>{pose(t);bubble?.tick(t);wand?.tick(t);};
+    h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(t);};
     const t=world.still?0:world.clock?.elapsedTime||0;
     h.observe(t); if(!world.still) h.observe.react('choose',t);
   });

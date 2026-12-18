@@ -18,7 +18,7 @@ function pushOff(start,end,beat){
 }
 const tau=2*Math.PI;
 const hues={roc:0xff8b25,huma:0xb465ff,simurgh:0x3affe2,anzu:0xffb934,peri:0xffd5ab,pazuzu:0xb4e383,garuda:0xff8a42};
-const origin=new T.Vector3(), aim=new T.Vector3();
+const origin=new T.Vector3(), aim=new T.Vector3(), over=new T.Vector3();
 export const winged=f=>!!byId[f?.cid]?.kinds.includes('winged');
 
 // Lamassu travels with the flock but retains Guardian targeting and its gate.
@@ -29,7 +29,12 @@ export function airPoint(f,out=new T.Vector3(),height=.48){
   if(f.air){
     out.copy(f.body.position).applyQuaternion(f.g.quaternion).add(f.g.position);
     out.y+=height*f.size;
-  }else out.y+=height*f.size;
+  }else{
+    // A champion on the ground still moves over its cell (lunges, footwork, staggers): its bar, label and the
+    // blows aimed at it follow the body across the floor, not the empty middle of the cell (Will, Dec 18).
+    if(f.body){over.set(f.body.position.x,0,f.body.position.z).applyQuaternion(f.g.quaternion);out.x+=over.x;out.z+=over.z;}
+    out.y+=height*f.size;
+  }
   return out;
 }
 

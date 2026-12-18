@@ -33,7 +33,7 @@ import {seat, seatRival} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
-import {sidestep,stagger,heavy,footwork} from './footwork.js';
+import {sidestep,stagger,heavy,footwork,impact} from './footwork.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
 import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
@@ -52,7 +52,7 @@ import {buildSapphireArena} from './arena-sapphire.js';
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.12}; // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.45}; // Karkadann much bigger (Will, Dec 18) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {eclipseMotion} from './apep-eclipse.js';
 import {tidalMotion} from './jormungandr-tide.js';
@@ -240,8 +240,10 @@ function playClip(f, n) {
 function walkClip(f) {
   if (f.pushed || !f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
-  const go = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04; f.walkHold = go ? .35 : Math.max(0, (f.walkHold || 0) - f.dtLast);
-  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
+  const travel = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04;
+  // footwork (circling a foe, a sidestep, a stagger) moves the body over the cell: the legs step with it (Will, Dec 18)
+  const foot = !travel && (f.footSpeed || 0) > .07, go = travel || foot; f.walkHold = travel ? .35 : foot ? .2 : Math.max(0, (f.walkHold || 0) - f.dtLast);
+  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = foot ? Math.min(1.7, Math.max(.45, f.footSpeed / .7)) : Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
   if (mv === !!f.walking) return;
   f.walking = mv;
   const a = f.acts.walk, b = f.acts.idle;
@@ -1082,7 +1084,7 @@ export class Board {
           }
         }
       }
-      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; if (!this.still && e.how !== 'poison' && heavy(f, e.n, list[list.indexOf(e) - 1]?.t === 'crit')) stagger(f); playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
+      else if (e.t === 'dmg' && f) { f.knock = f.knockT = .36; if (!this.still && e.how !== 'poison' && heavy(f, e.n, list[list.indexOf(e) - 1]?.t === 'crit')) { stagger(f); impact(this, f); } playClip(f, f.acts?.hit2 && !this.still && ((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit'); if (!e.illustrated) this.flashFx(f, e.how); this.num(f, '-' + e.n, e.how === 'ab' ? 'ab' : e.how === 'poison' ? 'po' : e.how === 'light' ? 'li' : ''); }
       else if (e.t === 'heal' && f) this.num(f, '+' + e.n, 'he');
       else if (e.t === 'cast' && f) { // every special gets its own show (Will, Dec 13)
         this.num(f, e.name, 'cast'); f.lastAct = this.clock.elapsedTime; const tg = e.tg || [];
@@ -1189,7 +1191,7 @@ export class Board {
         }
         else { playClip(f, f.acts?.cast ? 'cast' : 'attack'); genericCast(this, f, KINDS[byId[f.cid].kinds[0]].col, tg); lag = this.still ? 0 : .35; }
         if (lag > 0) tg.forEach(v => hold.set(v, lag)); }
-      else if (e.t === 'die' && f) { playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
+      else if (e.t === 'die' && f) { impact(this, f, true); playClip(f, 'hit'); f.dead = true; f.deadT = 0; f.bite = 0; f.lunge = 0; f.rankAura?.dispose(); f.rankAura = null; this.hellFx(f); }
       else if (e.t === 'rise' && f) { this.ringFx(f, '#e8f0ff'); this.num(f, e.weigh ? 'Weighed and returned' : 'Rises', 'cast'); }
       else if (e.t === 'dodge' && f) {
         if(!this.still && !e.illustrated)evade(f,.19);
@@ -1365,7 +1367,9 @@ export class Board {
     const raw = this.clock.getDelta(), dt = Math.min(.05, raw); const T = this.clock.elapsedTime;
     this.pace(raw);
     const rate = this.battle ? Math.min(4,this.playbackRate || 1) : 1;
-    const elapsed = dt * rate;
+    let elapsed = dt * rate;
+    this.lastDt = dt;
+    if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
     if (this.pendingFX?.length) {
       const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
       this.pendingFX=this.pendingFX.filter(x=>x.remaining>0);
@@ -1574,6 +1578,10 @@ export class Board {
     const fog=this.wideRoc && this.battle ? this.S?.fog : null;
     const retreat=fog && this.look && !this.cameraChoices?.orbit
       ? Math.max(0,this.C.position.distanceTo(this.look)-17) : 0;
+    // the camera's jolt on a heavy blow: offset for this frame's render only, so no camera mode is ever moved
+    const jolt = this.jolt > 0 && !this.still ? this.jolt : 0, shift = this._jolt ??= new THREE.Vector3();
+    if (jolt) { this.jolt -= this.lastDt || .016; const a = .06 * Math.min(1, jolt / .17); shift.set((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a * .5); this.C.position.add(shift); this.C.updateMatrixWorld(); }
+    try {
     if(this.arena?.paint) this.arena.paint();
     else if(retreat){
       const {near,far}=fog;
@@ -1581,6 +1589,7 @@ export class Board {
       try{this.R.render(this.S,this.C)}
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
+    } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,f.eclipse ? f.eclipse.tagHeight/f.size : f.tide ? f.tide.tagHeight/f.size : f.air?.94:1.25).project(this.C);
       f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;

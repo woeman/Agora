@@ -763,10 +763,12 @@ function drawShop() {
     if (!cid) return `<div class="card empty"></div>`;
     const d = byId[cid], p = R.priceOf(G, cid), base = d.cost, n = owned.filter(u => u.cid === cid && u.star === 1).length;
     const bonus=gains(me.board,cid).find(x=>x.up);
+    // Will (Dec 18): an offer always shows the champion's own one-star painting, so it is recognisable; the ★★ and
+    // ★★★ art appears only on the champion once it has actually been promoted. The tag still says it would upgrade.
     const rank = promotionStar(owned,cid,isNocturne());
     const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
     const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
-      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,rank) : shopPainting(d,undefined,rank)}</span>
+      <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,1) : shopPainting(d,undefined,1)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
     if (!isNocturne() || !planReady() || G.setup.lesson) return card;
@@ -836,7 +838,7 @@ function inspectOffer(index,level=1) {
       <strong>Offer ${available.indexOf(index)+1} of ${available.length}</strong>
       ${siblings?'<button class="btn" data-next aria-label="Next offer">›</button>':''}
       <button class="btn" data-done>Back</button></div>
-    ${night?championPanel(stats,'Shop',me.tray,false,1,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(cid)):`<div class="offer art">${shopPainting(d,undefined,rank)}</div><h2>${esc(d.name)}</h2>`}
+    ${night?championPanel(stats,'Shop',me.tray,false,1,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(cid)):`<div class="offer art">${shopPainting(d,undefined,1)}</div><h2>${esc(d.name)}</h2>`}
     ${night?'':traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+((nightForm(cid,rank)||rankForm(cid,rank))?.title||esc(d.name))+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}

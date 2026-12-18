@@ -241,7 +241,8 @@ async function exercise(){
     check(classic('html[data-nocturne]'),'Nocturne default in Classic');
     check(classic('#bench img.rank-face')?.src.endsWith('/art/paintings/girtablilu-1.jpg'),'Classic starter');
     classic('#shop button.card[aria-label^="Girtablilu"] .nocturne-face').closest('button').click();
-    classic('#shop button.card[aria-label^="Girtablilu"] [data-rank="2"]').closest('button').click();
+    check(!classic('#shop button.card[aria-label^="Girtablilu"] [data-rank="2"]'),'Classic offer keeps its one-star painting');
+    classic('#shop button.card[aria-label^="Girtablilu"] .nocturne-face').closest('button').click();
     check(classic('#bench img.rank-face')?.src.endsWith('/art/paintings/girtablilu-2.jpg'),'Classic upgraded reserve');
     log.push('Classic rank art');
     result.textContent='PASS '+log.join(' ');
@@ -365,7 +366,7 @@ async function quickPlay(damavand=false){
     await waitFor(()=>player()?.gateTips?.gateTip && player().star===1,'starter rig');
     const offer=n=>one('#shop button.card[aria-label^="Girtablilu"] '+(n===1?'.nocturne-face':'[data-rank="'+n+'"]'))?.closest('button');
     check(offer(1),'one-star offer');offer(1).click();
-    check(offer(2),'promotion preview');offer(2).click();
+    check(!offer(2)&&offer(1)&&/Upgrade/.test(offer(1).textContent),'a pair still offers the one-star painting, tagged as an upgrade');offer(1).click();
     await waitFor(()=>player()?.modelKey==='ranks/girtablilu-2' && player().gateTips?.gateTip,'two-star upgrade');
     one('[data-a=fight]').click();
     await waitFor(()=>player()?.inBattle && player().star===2 && player().acts?.cast,'promoted fighter');
