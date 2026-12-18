@@ -1136,7 +1136,7 @@ function menu() {
     ${isNocturne()?soundPanel():''}
     ${isNocturne()&&G.history?.length&&!G.setup.lesson?'<button class="btn rank-compare" data-a="chronicle">Match chronicle (C)</button>':''}
     ${isNocturne()&&planReady()&&!G.setup.lesson?'<button class="btn rank-compare" data-a="star-ranks">Star ranks · 3D (S)</button>':''}
-    <div class="row">${isNocturne()&&!G.setup.lesson?'<button class="btn" data-a="armoury">Armoury</button>':''}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Change the setup</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
+    <div class="row">${isNocturne()&&!G.setup.lesson?'<button class="btn" data-a="armoury">Armoury</button>':''}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="flat">Fights: ${flatOn() ? 'card floor' : '3D floor'}</button><button class="btn" data-a="snd">Sound: ${musicOn() ? 'on' : 'off'}</button><button class="btn" data-a="how">❔ How to play</button>${TUT ? `<button class="btn" data-a="guide">▶ Replay the guided start</button>` : ''}<button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Main menu</button><button class="btn pri" data-a="close">Back to the game</button></div>`, false);
   for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
     setSoundLevel(slider.dataset.mix,Number(slider.value));
     slider.nextElementSibling.textContent=slider.value+'%';
@@ -1147,7 +1147,7 @@ function menu() {
     if(a==='star-ranks')return compareRanks();
     if(a==='armoury')return armoury(null,null,menu);
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
-    if (a === 'snd') { toggleMusic(); return menu(); }
+    if (a === 'snd') { toggleMusic(); window.agoraMusicSync?.(); return menu(); }
     if (a === 'flat') { setFlat(!flatOn()); render(); return menu(); }
     if (a === 'arena') { setArenaPreference(b.dataset.arena); render(); return menu(); }
     if (a === 'how') { close(); return howToFor(null); }
@@ -1188,7 +1188,9 @@ function showChronicle(state={}){
   };
   draw();
 }
+// Leaving a match always goes to the new Agora menu, never the old setup screen (Will, Dec 18).
 function leaveGame(){
+  location.assign('../../index.html');
   G=null;
   useMatchArena(null);
   openSundering(null);
@@ -1216,7 +1218,7 @@ function gameOver(returning=false) {
     <div class="sum"><span><b>${R.label(G)}</b>reached</span><span><b>${me.pvpWins}</b>rival wins</span><span><b>${me.lvl}</b>level</span></div>
     ${best ? `<p class="star-of">Star of the run: <b>${esc(byId[best.cid].name)} ${stars(best.star)}</b>${syn.length ? ` · ${syn.map(k => esc(TRAITS[k].name)).join(', ')}` : ''}</p>` : ''}
     <p class="fine">${esc((L.PRESETS.find(x => x.id === preset) || {name: G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : 'Your own mix'}).name)}: ${r.played} played${r.firsts ? `, ${r.firsts} won` : ''}, best ${ordinal(r.best)}.${first ? ' Your first game in this mode.' : ''}</p>
-    <div class="row">${G.report?'<button class="btn" data-a="review">Review battles</button>':''}<button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Change the setup</button></div></div>`, false);
+    <div class="row">${G.report?'<button class="btn" data-a="review">Review battles</button>':''}<button class="btn pri" data-a="again">Play again</button><button class="btn" data-a="setup">Main menu</button></div></div>`, false);
   $('box').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if(b.dataset.a==='review')return recap(); close(); if (b.dataset.a === 'again') restart(); else { leaveGame(); } };
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || Math.floor(n % 100 / 10) === 1 ? 0 : n % 10] || 'th');
@@ -1674,6 +1676,7 @@ document.addEventListener('keydown', e => {
 });
 
 // ------------------------------------------------------------------ start
+window.agoraMusicToggle = () => toggleMusic(); // the tiny corner button (music-chip.js)
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();
 else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,sundering:true,
@@ -1693,4 +1696,4 @@ else if (qm === 'resume') {
     const go = () => begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : p ? p.layers : setup.layers, region: R.REGIONS.includes(qr) ? qr : setup.region, seed: Q.get('seed') ? +Q.get('seed') : undefined});
     go();
   }
-} else drawSetup();
+} else location.replace('../../index.html'); // the old setup screen is gone (Will, Dec 18): every way out lands on the Agora menu

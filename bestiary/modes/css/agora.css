@@ -210,3 +210,13 @@ body.has3d #setup .hero{min-height:calc(100vh - 150px)}
 .res .sum b{font:700 20px 'Cinzel',serif;color:var(--gold2)}
 .res .star-of{font-size:15px;color:#d8cdb8}
 @keyframes winPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+
+/* Arriving by the title's ascent (Dec 18): a purple whirl of water covers the page, then thins into the Sapphire court. */
+html[data-ascending]::before,html[data-ascending]::after{content:'';position:fixed;z-index:2147483646;pointer-events:none;transition:opacity 2.4s ease-in-out}
+html[data-ascending]::before{inset:-40vmax;
+  background:#5a2aa8 var(--ascent,radial-gradient(circle,#f1dcff,#7b34d6 40%,#2a0c52)) center/60vmax auto no-repeat;
+  background-size:max(100vw,100vh*1.78) auto;filter:saturate(1.1);animation:whirl 9s linear infinite}
+html[data-ascending]::after{inset:0;background:radial-gradient(circle at 50% 50%,transparent 20%,#3a106d66 70%,#14052a99);opacity:.9}
+html[data-ascending=clear]::before,html[data-ascending=clear]::after{opacity:0}
+html[data-ascending=hold] body{pointer-events:none}
+@keyframes whirl{from{transform:rotate(0) scale(1)}to{transform:rotate(360deg) scale(1.15)}}

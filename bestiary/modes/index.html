@@ -9,8 +9,17 @@
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <link rel="stylesheet" href="../css/stone.css">
 <link rel="stylesheet" href="css/gate.css">
+<style>
+  /* The live drowned gate behind the modes, as on the title (Will, Dec 18: the still picture felt dead). */
+  #gateScene{position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:block}
+  #gateScene[hidden]{display:none}
+  #gateScene:not([hidden])~.gateway{background:none;height:auto;inset:0}
+  body main,body header{transition:opacity .45s ease}
+  body:is(.diving,.rising) main,body:is(.diving,.rising) header{opacity:0;pointer-events:none}
+</style>
 </head>
 <body>
+<canvas id="gateScene" hidden aria-hidden="true"></canvas>
 <div class="gateway" aria-hidden="true"></div>
 <header><a href="../../">‹ &nbsp; Agora</a><a href="../gallery.html">Creature gallery &nbsp; ›</a></header>
 <main>
@@ -25,28 +34,29 @@
     <h1>Game Modes</h1>
     <p>Choose your battle beneath the drowned gate.</p>
     <nav aria-label="Play">
-      <a class="stone" href="agora.html?mode=sundering">The Sundering <small>Processional Gate · 3 rivals</small></a>
+      <a class="stone" id="sundering" href="agora.html?mode=sundering">The Sundering <small>Processional Gate · 3 rivals</small></a>
       <a id="first" class="stone sun" href="agora.html?mode=prototype&amp;arena=sapphire-nocturne">Quick Play <small>Sapphire Nocturne · 3 rivals</small></a>
       <a class="stone" href="agora.html?mode=lesson">Learn to play <small>Two formations · One fight</small></a>
-      <a class="stone" href="agora.html?mode=quick">Quick Classic <small>3 rivals · No counsel</small></a>
-      <a class="stone" href="agora.html?mode=classic&amp;region=mideast">Classic <small>7 rivals · Last keeper standing</small></a>
-      <a class="stone" href="agora.html?mode=practice">Practice <small>Extra gold · Play at your pace</small></a>
     </nav>
     <details id="more">
-      <summary>More modes <small>Puzzles, quests &amp; custom games</small></summary>
+      <summary>More modes <small>Classic, practice, puzzles &amp; more</small></summary>
       <aside>
+    <a href="agora.html?mode=quick">Quick Classic <small>3 rivals · No counsel</small></a>
+    <a href="agora.html?mode=classic&amp;region=mideast">Classic <small>7 rivals · Last keeper standing</small></a>
+    <a href="agora.html?mode=practice">Practice <small>Extra gold · Your pace</small></a>
     <a href="oracle.html">The Oracle <small>Daily puzzle</small></a>
     <a href="quest.html">Quests <small>Follow a hero</small></a>
     <a href="lanes.html">Three Lanes <small>Split your forces</small></a>
     <a href="../../sixty-minds.html">The Philosophers <small>Sixty Minds · Debate</small></a>
     <a href="../../parliament.html">Parliament <small>Take a side</small></a>
     <a href="agora.html?mode=agora&amp;region=mideast">Grand game <small>All layers</small></a>
-    <a href="agora.html">Custom game <small>Choose rules</small></a>
     <a href="../">Regions &amp; sandbox <small>Original board</small></a>
       </aside>
     </details>
   </section>
 </main>
+<script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js"}}</script>
+<script type="module" src="../js/sundering/title.js"></script>
 <script type="module">
 import {syncQuickPlay} from './js/arena-theme.js';
 const refreshArena = () => syncQuickPlay(document.querySelector('#first'));
@@ -55,4 +65,5 @@ addEventListener('storage', refreshArena);
 const more=document.querySelector('#more');
 more.ontoggle=()=>{ if(more.open) more.scrollIntoView({block:'nearest'}); };
 </script>
+<script type="module" src="../js/music-chip.js"></script>
 </body></html>

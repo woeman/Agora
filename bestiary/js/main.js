@@ -121,7 +121,8 @@ function boot() {
   $('#bRoll').onclick = roll; $('#bXP').onclick = buyXP; $('#bFight').onclick = () => S && S.proto === 'sandbox' ? sbFight() : fight(); $('#bLock').onclick = () => { S.lock = !S.lock; draw(); };
   $('#bSell').onclick = () => S && S.proto === 'sandbox' ? sbRemove() : sellSel(); $('#bInfo').onclick = () => S.sel && folio(S.sel.u.cid, S.sel.u);
   const mus = () => { $('#bMusic').classList.toggle('off', !musicOn()); $('#bMusic').title = musicOn() ? 'Music on: tap to mute' : 'Music off: tap to play'; };
-  $('#bMusic').onclick = () => { toggleMusic(); mus(); }; mus();
+  $('#bMusic').onclick = () => { toggleMusic(); mus(); window.agoraMusicSync?.(); }; mus();
+  window.agoraMusicToggle = () => { const on = toggleMusic(); mus(); return on; }; // the tiny corner button (music-chip.js)
   $('#bSand').onclick = () => sandbox(); $('#pSand').onclick = () => sandbox(); $('#bClear').onclick = sbClear; document.querySelectorAll('#sbTabs [data-side]').forEach(b => b.onclick = () => { if (S && S.proto === 'sandbox' && S.phase === 'plan') { S.side = b.dataset.side; S.sel = null; draw(); } }); $('#bCodex').onclick = codex; $('#bModes').onclick = picker; $('#bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#bSpeed').textContent = speed + '×'; };
   document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) { const md = c.closest('.modal'); md.classList.remove('show'); if (md.id === 'codex') resume(); } });
   addEventListener('keydown', e => {

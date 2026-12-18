@@ -21,6 +21,7 @@ export function createGate(renderer,q){
  court.position.set(4.91,.836,-1.27);court.scale.setScalar(.68);
  const plunge=createPlunge(scene,court,q);
  const look=new T.Vector3();
+ const rushTo=new T.Vector3(8.9,7.1,-3.4),faceAt=new T.Vector3(11.2,7.7,-11.3),riseTo=new T.Vector3(10.4,17.5,-9.8),lightAt=new T.Vector3(10.6,32,-13.5);
  function frame(t,dt,dive,pointer,settings={}){
   renderer.getDrawingBufferSize(size);const aspect=size.x/size.y;
   const {still=false,specimen=0,turn=0,pass=-1,blue=false}=settings;
@@ -42,7 +43,16 @@ export function createGate(renderer,q){
   cam.position.set(mix(x,4.91,glide)-.47*bank,mix(y,4.406,d)-.558*bank,mix(18+lift,4.306,d));
   look.set(mix(lift*6.02+(1-lift)*max(0,1.53-aspect)*3.82,4.91,glide)+bank*.61,
    mix(4.436-5.18*lift,.836,d)+bank*.45,-1.04*lift*(1-d)-bank*.84);
-  cam.lookAt(look);cam.rotateZ(.0041*cos(.321*t)*float-.019*sin(d*tau)*bank);
+  // Quick Play's ascent (Will, Dec 18): rush forward at the sleeping face, then rise up past it towards the light,
+  // turning slowly, while the water swirls purple over the picture (title.js) and carries us to the Sapphire Nocturne.
+  const ascend=settings.ascend||0;
+  if(ascend>0){
+   const p1=ease(ascend/.5),p2=ease((ascend-.38)/.62);
+   cam.position.lerp(rushTo,p1).lerp(riseTo,p2);
+   look.lerp(faceAt,p1).lerp(lightAt,p2);
+   cam.fov+=9*sin(PI*p1)+14*p2;cam.updateProjectionMatrix();
+  }
+  cam.lookAt(look);cam.rotateZ(.0041*cos(.321*t)*float-.019*sin(d*tau)*bank+(ascend>0?1.25*ease((ascend-.45)/.55)**2:0));
   cam.updateMatrixWorld(true);
   sun.intensity=(1.93+.241*sin(t*.657)+.193*cos(t*.273))*(1-.721*eclipse);
   sun.position.x=-6+1.61*cos(.417*t);rim.intensity=1.02+.16*sin(.338*t);

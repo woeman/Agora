@@ -21,8 +21,8 @@ body.procession::before{
 .procession header,.procession main,body.procession::before{
   transition:opacity .45s ease;
 }
-body.procession.diving::before,.procession.diving main,.procession.diving header,
-.procession.diving main a{opacity:0;pointer-events:none}
+body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main,.procession:is(.diving,.rising) header,
+.procession:is(.diving,.rising) main a{opacity:0;pointer-events:none}
 .procession header{gap:8px;right:max(2vw,env(safe-area-inset-right),12px);top:max(2vh,env(safe-area-inset-top),12px)}
 .procession header .round{
   --bronze:var(--tarnish);--shine:#99987982;--face:linear-gradient(155deg,#294141,#0c181a 70%);
