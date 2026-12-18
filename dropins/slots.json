@@ -1352,6 +1352,37 @@
         "tools/test-court.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/jormungandr-world-coil-2026-12-18",
+      "requestedBy": "Will",
+      "pullRequest": 204,
+      "reason": "Will approved all three Jörmungandr rigs, illustrated shop and Bestiary cards for each rank, and in-game seawater and World Coil. Integrate and test the visuals against existing combat events without changing targeting, damage or stun.",
+      "files": [
+        "bestiary/art/paintings/jormungandr-1.jpg",
+        "bestiary/art/paintings/jormungandr-2.jpg",
+        "bestiary/art/paintings/jormungandr-3.jpg",
+        "bestiary/art/portraits/jormungandr-1.webp",
+        "bestiary/art/portraits/jormungandr-2.webp",
+        "bestiary/art/portraits/jormungandr-3.webp",
+        "bestiary/js/board.js",
+        "bestiary/js/jormungandr-tide.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/pose.js",
+        "bestiary/js/rank-forms.js",
+        "bestiary/js/showcase.js",
+        "bestiary/js/world-coil.js",
+        "bestiary/models/jormungandr.glb",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/ranks/nocturne/jormungandr-2.glb",
+        "bestiary/ranks/nocturne/jormungandr-3.glb",
+        "dropins/slots.json",
+        "tools/test-court.mjs",
+        "tools/test-jormungandr.mjs",
+        "tools/test-nocturne-combat.mjs"
+      ]
     }
   ]
 }

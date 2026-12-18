@@ -156,6 +156,14 @@ export function playNocturne(B,list,choose,play){
       play(a,clip);
       return {a,v,lag:0,cast};
     }
+    if(cast && a.tide){
+      const row=[...new Set(victims.map(hit=>B.byUid(hit.u)).filter(Boolean))];
+      if(a.tide.start(row,lag)){
+        play(a,clip);
+        a.faceT=lag;
+        return {a,v,lag,cast};
+      }
+    }
     if(a.cid==='fafnir' && a.combat){
       if(!cast)return {a,v,lag:fafnirStrike(a,clip,play),cast,ranged:e.ranged};
       a.faceT=.4;

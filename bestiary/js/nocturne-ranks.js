@@ -29,6 +29,11 @@ const finishes = {
     boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
     sky:true, motif:'prism', colour:0x48ffe2, light:3.15
   },
+  jormungandr: {
+    ranks:[['The Shipbreaker',39,36],['The Icebound Coil',38,34],['The Frost Crown',40,36]],
+    firstBlood:true, boardScale:[.391,.395,.405], galleryScale:[.525,.49,.435],
+    portraitRatio:1, motif:'tide', colour:0x72f3ff, light:2.95
+  },
   whitediv: {
     ranks:[['The White Demon',47,36],['The Gatebreaker',52,40],['The Eater of Light',50,55]],
     firstBlood:true, boardScale:[.68,.706,.728], galleryScale:[.68,.68,.645],

@@ -119,7 +119,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,24);
+assert.equal(variants.length,25);
+assert(variants.includes('jormungandr'));
 assert(variants.includes('anzu'));
 assert(variants.includes('garuda'));
 assert(variants.includes('whitediv'));
@@ -240,7 +241,7 @@ for(const cid of ids){
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
 // The updated champions share their ranks with Classic and the Gallery.
-for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba']){
+for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba','jormungandr']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){

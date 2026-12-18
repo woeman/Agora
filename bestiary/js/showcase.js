@@ -69,7 +69,7 @@ export function showcase(cv,progress) {
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   function reset(){
     if(profile?.finish.firstBlood){
-      yaw=profile.id==='anzu'?-.22:profile.id==='whitediv'?.13:profile.id==='garuda'?-.34:profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
+      yaw=profile.id==='jormungandr'?0:profile.id==='anzu'?-.22:profile.id==='whitediv'?.13:profile.id==='garuda'?-.34:profile.id==='bahamut'?-1.025:profile.id==='karkadann'?-.93:-.84;
       tilt=.145;zoom=1;dirty=true;return;
     }
     if(profile?.finish.jinn){yaw=.08;tilt=.13;zoom=1;dirty=true;return}
@@ -182,6 +182,12 @@ export function showcase(cv,progress) {
         const wide=attack || cast || ['judgment','walk','taunt','death'].includes(clip.name);
         y=[.975,1.08,1.32][i]*k;
         range=(wide ? [6.5,6.4,6.8] : [4.7,6.24,6.3])[i]*k;
+      }else if(profile.id==='jormungandr'){
+        // Give the lateral strikes room and keep the glacial horns above the jaw in frame.
+        const k=profile.finish.galleryScale[i];
+        const raised=attack || cast || ['taunt','display','salute'].includes(clip.name);
+        y=(raised?[1.09,1.52,2.18]:[.88,1.34,2.12])[i]*k;
+        range=(attack?[6.6,7.45,9.87]:raised?[5.55,6.85,9.52]:[5.18,6.28,9.44])[i]*k;
       }else if(profile.id==='anzu'){
         // Frame the book's ascent, the raised claws and the eclipse in the same shot.
         const k=profile.finish.galleryScale[i];

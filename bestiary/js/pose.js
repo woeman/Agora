@@ -18,7 +18,7 @@ const facing = {
   girtablilu: [-35, 42],
   humbaba: [0],
   ifrit: [-25, 8],
-  jormungandr: [-12],
+  jormungandr: [0],
   karkadann: [-6, -10],
   kraken: [0],
   kusarikku: [0],
@@ -168,6 +168,10 @@ export function placeFirstBlood(root,form,k) {
   const i=form.star-1;
   // Both hybrids have a fixed sole pivot, independent of the wings and regalia.
   if(form.id==='garuda'||form.id==='anzu')root.position.set(0,0,0);
+  else if(form.id==='jormungandr'){
+    // Centre the resting coils once. Lifting the head or striking never shifts the base.
+    root.position.set([.0035,-.0908,-.1034][i],[.0668,.0329,.0374][i],[.0659,-.0854,-.0412][i]);
+  }
   else if(form.id==='whitediv'){
     // Centre the stance of all three ranks. Neither the mace nor the orrery
     // contributes to this pivot, and the stationary root bone stays intact.
