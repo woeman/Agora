@@ -1214,6 +1214,18 @@
         "tools/test-court.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/div-cloth-2026-12-18",
+      "requestedBy": "Will",
+      "pullRequest": 195,
+      "reason": "Will requested a fix to the clothing animation on Dīv-e Sepīd and a closer cape fit on both higher ranks. Update the three existing GLBs while preserving the combat rig, character art and violet fire.",
+      "files": [
+        "bestiary/models/whitediv.glb",
+        "bestiary/ranks/nocturne/whitediv-2.glb",
+        "bestiary/ranks/nocturne/whitediv-3.glb",
+        "dropins/slots.json"
+      ]
     }
   ]
 }
