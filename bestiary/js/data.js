@@ -33,11 +33,11 @@ export const KINDS = {
 
 // The six region modes plus Fusion. `ready` modes can be played; the rest show on the picker as coming.
 export const MODES = [
-  {id: 'europe', name: 'Europe and the North', sub: 'Greek, Roman, Norse, Celtic and Slavic', ready: true, col: '#9fb7e8', art: '../art/bestiary/region-europe-north.jpg'},
-  {id: 'africa', name: 'Africa', sub: 'The Nile, West, Central, East and Southern Africa', ready: true, col: '#e3a857', art: '../art/bestiary/region-africa.jpg'},
-  {id: 'mideast', name: 'The Middle East', sub: 'Mesopotamia, Persia and Arabia', ready: true, col: '#d98b6a', art: '../art/bestiary/region-south-asia-middle-east.jpg'},
-  {id: 'asia', name: 'Asia', sub: 'India, China, Korea and Japan', ready: true, col: '#e46a6a', art: '../art/bestiary/region-east-asia.jpg'},
-  {id: 'americas', name: 'The Americas', sub: 'North, Mesoamerica, South and Across the Atlantic', ready: false, col: '#6ac9a8', art: '../art/bestiary/region-americas-oceania.jpg'},
+  {id: 'europe', name: 'Europe and the North', sub: 'Greek, Roman, Norse, Celtic and Slavic', ready: true, col: '#9fb7e8'},
+  {id: 'africa', name: 'Africa', sub: 'The Nile, West, Central, East and Southern Africa', ready: true, col: '#e3a857'},
+  {id: 'mideast', name: 'The Middle East', sub: 'Mesopotamia, Persia and Arabia', ready: true, col: '#d98b6a'},
+  {id: 'asia', name: 'Asia', sub: 'India, China, Korea and Japan', ready: true, col: '#e46a6a'},
+  {id: 'americas', name: 'The Americas', sub: 'North, Mesoamerica, South and Across the Atlantic', ready: false, col: '#6ac9a8'},
   {id: 'fusion', name: 'Fusion', sub: 'Four regions drawn at random, and the philosophers too', ready: false, col: '#f0d48a'},
 ];
 

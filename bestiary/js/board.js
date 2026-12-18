@@ -22,7 +22,6 @@ import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
 import {createRankPodium} from './rank-podium.js';
 import {cueGate, gateFrame} from './sun-gate.js';
-import {gardenLight} from './court-light.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
 import {thirdRig,thirdCast,thirdBlow} from './bestiary-batch-three.js';
 import {secondRig,secondCast,secondBlow} from './bestiary-batch-two.js';
@@ -45,7 +44,6 @@ import {genericCast, rockCast, ifritCast, fireShot, gust, venomSpit, bahamutCast
 // rigs.js (vertex-shader walk and nod) is kept for later rigged models, but no longer bends the Meshy meshes (Will, Dec 13: it read as stretching)
 import {byId, KINDS} from './data.js';
 import {COLS, ROWS, HALF} from './sim.js';
-import {buildArena, arenaTexture} from './arena.js';
 import {buildSapphireArena} from './arena-sapphire.js';
 
 // the starting screen's champions: [id, x, z, scale], in an arc behind the floor, the biggest in the middle
@@ -385,8 +383,7 @@ export class Board {
     for (let i = 0; i < BENCH; i++) { const m = new THREE.MeshStandardMaterial({color: 0x5a4636, roughness: .7}); const t = new THREE.Mesh(new THREE.CylinderGeometry(.4, .42, .06, 20), m); t.position.copy(benchPos(i)); t.position.y = .03; t.userData = {zone: 'bench', i, base: m.color.clone()}; this.S.add(t); this.benchTiles.push(t); }
   }
   // ------------------------------------------------------------------ the setting round the floor
-  // Each region has its own ground, sky, light, trees and ruins; the hall is the dark room the picker sits over.
-  // When a region starts the camera sweeps in low over the scenery, then settles on the floor.
+  // Only two courts exist: Sapphire Nocturne (built here) and The Sundering (passed in as custom).
   setArena(mode, theme = null, custom = null) {
     // Will (Dec 17): every court is Sapphire or The Sundering; the old regional arenas never show.
     theme = custom ? 'sundering' : 'sapphire-night';
@@ -409,33 +406,15 @@ export class Board {
       else disposeArenaAssets(old.root, [old.daisMap, this.daisMap], [this.defaultTile, this.enamel]);
     }
     this.daisMap = null;
-    const a = this.arena = custom ? custom(this) : theme ? buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base}) :
-      buildArena(mode, (url, root, use) => this.loader.load(url, g => {
-        if (this.arena?.root !== root) { disposeArenaAssets(g.scene); return; }
-        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        use ? use(g.scene) : root.add(g.scene);
-      }, undefined, () => {}));
+    const a = this.arena = custom ? custom(this) : buildSapphireArena({lite:graphics().lite, still:this.still, base:this.base});
     const A = a.A; this.S.add(a.root);
-    const babylon = mode === 'mideast' && !theme;
-    if (babylon && !this.enamel && !this.enamelLoading) {
-      this.enamelLoading = true;
-      new THREE.TextureLoader().load(this.base+'art/paving.jpg', map => {
-        this.enamelLoading = false;
-        map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = Math.min(4,this.R.capabilities.getMaxAnisotropy());
-        this.enamel = map;
-        if (this.arenaMode === 'mideast' && !this.arenaTheme) for (const t of this.tiles) {
-          t.material.map = map; t.material.needsUpdate = true;
-        }
-      }, undefined, () => { this.enamelLoading = false; });
-    }
     for (const t of this.tiles) {
       const {r,c,base,original} = t.userData;
-      t.material.map = a.tileMap || (babylon && this.enamel) || this.defaultTile;
+      t.material.map = a.tileMap || this.defaultTile;
       if (a.tileColors) base.set(a.tileColors[(r >= HALF ? 0 : 2) + ((r+c)%2)]);
-      else if (babylon) base.set(r >= HALF ? 0xbce1ee : 0xffd9c9).multiplyScalar((r+c)%2 ? .76 : .97);
       else base.copy(original);
       t.material.color.copy(base);
-      t.material.roughness = a.tileRoughness ?? (babylon ? .54 : .76);
+      t.material.roughness = a.tileRoughness ?? .76;
       t.material.metalness = a.tileMetalness ?? .08;
       t.material.needsUpdate = true;
     }
@@ -445,19 +424,11 @@ export class Board {
     this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2];
     this.sun.color.set(A.sun[0]); this.sun.intensity = A.sun[1]; this.sun.position.set(A.sun[2], A.sun[3], A.sun[4]);
     this.R.toneMappingExposure = A.exposure;
-    this.gardenLight = babylon ? gardenLight(this,A) : null;
     const dm = this.dais.material;
     dm.map = this.daisMap = a.daisMap || null; dm.color.set(A.dais); dm.needsUpdate = true;
-    if (a.daisMap && !theme) a.daisMap.repeat.set(2.5,2.5);
-    if (A.ground && !theme) arenaTexture(mode + '-stone.jpg', map => {
-      // Region alone is insufficient: a late Babylon image must not paint
-      // over Sapphire, or an older visit to the same region.
-      if (this.arena !== a) { map.dispose(); return; }
-      map.repeat.set(3,3); dm.map = this.daisMap = map; dm.color.set(0xffffff); dm.needsUpdate = true;
-    });
     this.disc.visible = !A.ground;
-    this.intro = A.ground && !this.still ? 0 : null;
-    this.podiums(mode === 'hall' && !theme);
+    this.intro = null;
+    this.podiums(false);
     a.setPhase?.(this.arenaPhase || 'preview');
     // A night court's battle lamps join the scene now, not at the first blow: adding a light later
     // makes the renderer rebuild every champion and court shader in one frame (a 1-2 s freeze mid-fight).

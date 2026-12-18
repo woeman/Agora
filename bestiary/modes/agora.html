@@ -85,29 +85,13 @@
 <body class="court">
 <div class="dusk" aria-hidden="true"></div>
 <header class="top">
-  <a class="back" href="index.html">‹ Modes</a>
+  <a class="back" href="../../index.html">‹ Menu</a>
   <div class="brand"><b>Agora</b><small id="sub">Custom game</small></div>
   <section id="strip" class="strip" aria-label="Round and bonuses"></section>
   <div class="stats" id="stats"></div>
   <button class="btn" id="expand" hidden aria-pressed="false" aria-label="Expand board" title="Expand board"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   <button class="btn" id="menuBtn" hidden>Menu</button>
 </header>
-
-<!-- ============================================================ the setup screen -->
-<main id="setup">
-  <section class="hero">
-    <h1>Choose your game</h1>
-    <p class="lede">Choose your homeland and rules. Start with Classic or add new decisions to each round.</p>
-    <div class="regions" id="regions"></div>
-    <div id="learn"></div>
-  </section>
-  <h2 class="sec">Modes</h2>
-  <div class="presets" id="presets"></div>
-  <details class="rules"><summary>Customise layers &nbsp; <small id="custom"></small></summary>
-  <div class="layers" id="layers"></div></details>
-  <div class="go"><button class="btn pri big" id="start">Begin</button></div>
-  <p class="fine">Babylon is the home court. You can also explore the other regions.</p>
-</main>
 
 <!-- ============================================================ the game -->
 <main id="game" hidden>
@@ -133,7 +117,7 @@
 <!-- ============================================================ the fight, on the Bestiary's 3D floor -->
 <div id="arena3d"><canvas id="gl3"></canvas><div id="ov3"></div><div id="cnt3"></div>
   <div class="hud3"><span id="h3a" class="a"></span><span id="h3t"></span><span id="h3b" class="b"></span></div>
-  <div class="btn3"><button class="btn" id="b3speed">1×</button><button class="btn" id="b3skip">Skip</button><button class="btn" id="b3flat" title="Fight on the flat card floor instead">Cards</button></div>
+  <div class="btn3"><button class="btn" id="b3speed">1×</button><button class="btn" id="b3skip">Skip</button></div>
 </div>
 
 <button type="button" id="restoreHud" hidden aria-label="Show game controls"></button>

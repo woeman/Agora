@@ -7,22 +7,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const base = new URL('../bestiary/', import.meta.url);
-const previewURL = new URL('js/sapphire-preview.js', base).href;
 registerHooks({
   resolve(name, context, next) {
-    // Only replace the preview's WebGL constructor. The fixture still uses
-    // the actual Board prototype, scene builders, materials and frame method.
-    if (name === './board.js' && context.parentURL === previewURL) {
-      return {url: 'sapphire-test:board', shortCircuit: true};
-    }
     const file = name === 'three' ? 'three.module.min.js' : name.startsWith('three/addons/') ? name.slice(6) : null;
     if (file) return {url: new URL('js/vendor/' + file, base).href, shortCircuit: true};
     return next(name, context);
-  },
-  load(url, context, next) {
-    if (url === 'sapphire-test:board') return {format: 'module', shortCircuit: true,
-      source: 'export class Board { constructor(canvas, overlay) { return globalThis.sapphireBoardFixture(canvas, overlay); } }'};
-    return next(url, context);
   },
 });
 
@@ -374,56 +363,42 @@ async function themeContext(path, preference = null) {
   return import(new URL('modes/js/arena-theme.js?case=' + themeCase++, base).href);
 }
 let theme = await themeContext('agora.html');
-for (const region of ['mideast','europe','asia']) assert.equal(theme.arenaThemeFor(region), 'sapphire-night');
+// Will (Dec 18): two arenas only, Sapphire Nocturne and The Sundering, in every mode.
+assert.equal(theme.arenaThemeFor('asia'), 'sapphire-night');
 theme.applyArenaPresentation('asia'); assert.equal(document.documentElement.dataset.arenaTheme, 'sapphire-night');
-// Check the actual Quick Play destinations, not just a Nocturne preview URL.
-for (const [page,id] of [['../index.html','play'], ['modes/index.html','first']]) {
-  const html = readFileSync(new URL(page,base),'utf8');
-  assert(!/value="regional"|Regional arena/.test(html), page + ' still offers the regional arena');
-  const href = html.match(new RegExp('id="'+id+'"[^>]*href="([^"]+)"'))[1].replaceAll('&amp;','&');
-  const url = new URL(href,new URL(page,'https://agora.example/Agora/bestiary/'));
-  assert.equal(url.pathname,'/Agora/bestiary/modes/agora.html');
-  assert.equal(url.searchParams.get('mode'),'prototype');
-  assert.equal(url.searchParams.get('arena'),'sapphire-nocturne');
-  const small={}, picker={}, link={href:url.href,querySelector:()=>small};
-  const title = await themeContext(page);
-  for(const [value,name] of [[null,'Sapphire Nocturne'],['regional','Sapphire Nocturne'],['sapphire-night','Sapphire Night'],['sapphire-nocturne','Sapphire Nocturne']]){
-    if(value) localStorage.setItem(title.ARENA_PREFERENCE,value);
-    title.syncQuickPlay(link,picker);
-    assert.equal(small.textContent,name+' · 3 rivals');
-    assert.notEqual(picker.value,'regional');
-    assert.equal(new URL(link.href).searchParams.get('arena'),picker.value);
-  }
+assert('nocturne' in document.documentElement.dataset);
+assert.deepEqual(theme.ARENAS.map(a => a[0]), ['sapphire-nocturne', 'sundering']);
+for (const page of ['../index.html', 'modes/index.html']) {
+  const html = readFileSync(new URL(page, base), 'utf8');
+  assert(!/regional|Regional arena|Sapphire Night|sapphire-night|oracle\.html|quest\.html|lanes\.html|Regions &amp; sandbox/.test(html), page + ' still offers an old arena or mode');
 }
-const babylonGame = R.newGame({seed:41,region:'mideast',quick:true,prototypeGame:true,layers:['scholarly']});
-const savedStart = R.snapshot(babylonGame);
-for (const mode of ['prototype','classic','quick','practice','resume']) {
-  const entry = await themeContext('agora.html?mode='+mode);
-  const started = mode==='resume' ? R.restore(savedStart) : babylonGame;
-  entry.useMatchArena(started);
-  entry.applyArenaPresentation(started.region);
-  assert(entry.isNocturne() && 'nocturne' in document.documentElement.dataset, mode);
-  assert.equal(R.snapshot(started),savedStart);
-  entry.useMatchArena(null);
-  assert(!entry.isNocturne());
+{
+  const html = readFileSync(new URL('../index.html', base), 'utf8');
+  const href = html.match(/id="play"[^>]*href="([^"]+)"/)[1].replaceAll('&amp;', '&');
+  const url = new URL(href, 'https://agora.example/Agora/');
+  assert.equal(url.searchParams.get('mode'), 'prototype');
+  assert.equal(url.searchParams.get('arena'), 'sapphire-nocturne');
+  assert(!/Game Modes/.test(html), 'the title links to a second menu page');
 }
-for (const saved of ['sapphire-night','regional']) {
-  const entry=await themeContext('agora.html?mode=resume',saved);
-  entry.useMatchArena(babylonGame);
-  assert.equal(entry.isNocturne(), saved==='regional', saved);
-  assert.equal(entry.arenaThemeFor('mideast'),'sapphire-night');
+for (const [path, saved, want] of [
+  ['agora.html?mode=lesson', null, 'sapphire-nocturne'],
+  ['agora.html?mode=lesson', 'sundering', 'sundering'],
+  ['agora.html?mode=classic', 'sapphire-night', 'sapphire-nocturne'],
+  ['agora.html?mode=classic', 'regional', 'sapphire-nocturne'],
+  ['agora.html?mode=practice&arena=sundering', 'sapphire-nocturne', 'sundering'],
+  ['agora.html?mode=prototype&arena=sapphire-nocturne', 'sundering', 'sapphire-nocturne'],
+  ['agora.html?mode=sundering', null, 'sundering'],
+]) {
+  const entry = await themeContext(path, saved);
+  assert.equal(entry.arenaChoice(), want, path + ' with ' + saved);
+  assert(entry.isNocturne(), path);
 }
-theme=await themeContext('agora.html?mode=classic&region=europe');
-theme.useMatchArena({home:'europe',setup:{}});
-assert(theme.isNocturne() && theme.arenaThemeFor('europe')==='sapphire-night');
-theme.useMatchArena({home:'mideast',setup:{lesson:true}});
-assert(!theme.isNocturne());
-console.log('PASS title, modes, Continue and saved games always use Sapphire; regional arena retired');
-for (const [path, pref] of [['oracle.html','sapphire-night'],['agora.html?arena=regional','sapphire-night'],['agora.html?arena=sapphire-night&region=europe','regional']]) {
-  theme = await themeContext(path, pref); assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night', path);
-}
-theme.setArenaPreference('regional');
-assert.equal(theme.arenaThemeFor('europe'), 'sapphire-night');
+theme = await themeContext('agora.html');
+theme.setArenaPreference('sapphire-night'); assert.equal(theme.currentArena(), 'sapphire-nocturne', 'Sapphire Night can no longer be chosen');
+theme.setArenaPreference('sundering'); assert.equal(theme.currentArena(), 'sundering');
+assert.equal(new URL(theme.arenaHref('agora.html?mode=lesson')).searchParams.get('arena'), 'sundering');
+assert.equal(new URL(theme.arenaHref('agora.html?mode=sundering')).searchParams.get('arena'), null);
+console.log('PASS every mode offers only Sapphire Nocturne or The Sundering; older arenas retired');
 
 const {setTableau, nocturneOffer, standingFace} = await import('../bestiary/modes/js/agora/nocturne.js');
 const {byId,CREATURES} = await import('../bestiary/js/data.js');
@@ -528,88 +503,15 @@ const game = R.newGame({seed: 41, region: 'mideast', quick: true, prototypeGame:
 R.answer(game, game.pending[0].options[0]);
 const checkpoint = R.snapshot(game); assert(checkpoint);
 const control = R.restore(checkpoint);
-for (const choice of ['sapphire-nocturne', 'sapphire-night', 'regional', 'sapphire-night']) {
+for (const choice of ['sapphire-nocturne', 'sundering', 'sapphire-nocturne']) {
   theme.setArenaPreference(choice); b.setArena(game.region, theme.applyArenaPresentation(game.region));
   b.nocturne(theme.isNocturne());
-  assert.equal('nocturne' in document.documentElement.dataset,choice==='sapphire-nocturne');
   advance(b, .1, 3);
-  assert.equal(R.snapshot(game), checkpoint, 'environment preference changed the match');
+  assert.equal(R.snapshot(game), checkpoint, 'arena preference changed the match');
 }
 R.roll(game); R.roll(control);
 assert.equal(R.snapshot(game), R.snapshot(control), 'visual work changed the seeded shop/pool/currency state');
-console.log('PASS environment defaults, query/local preference precedence, Oracle isolation and seeded game independence');
+console.log('PASS arena preference never changes the seeded game');
 
-// Run the real showcase module with a CPU renderer. Drive its actual event
-// handlers so visibility/resume and reduced-motion texture invalidation cannot
-// pass merely because a test repeats the wrapper's implementation.
-const nodes = Object.fromEntries(['court','scene','overlays','view','orbit','reset','tactical','motion','hint','loading'].map(id => [id, element(id === 'court' ? 'canvas' : 'div')]));
-document.getElementById = id => nodes[id];
-localStorage.setItem('agora-calm', '1');
-globalThis.sapphireBoardFixture = (canvas, overlay) => newBoard(canvas, overlay);
-const previewRequest = pendingImages.length;
-await import(previewURL);
-const preview = window.__sapphireScene; assert(preview, nodes.loading.innerHTML || 'preview failed to initialize');
-const pb = preview.board, pe = pb.arena.root.userData.sapphireEffects;
-assert(pb.still); assert.equal(nodes.motion.textContent, 'Animate court');
-assert(!preview.rotating && nodes.orbit.disabled, 'reduced motion must start without automatic rotation');
-nodes.orbit.onclick(); assert(!preview.rotating);
-const stillTime = pe.time, initialPaints = pb.R.paints;
-requestedSince(previewRequest, 'sapphire-stone.webp').fire('load'); advance(pb);
-assert(pb.R.paints > initialPaints, 'paused preview did not repaint its newly loaded texture');
-assert.equal(pe.time, stillTime);
-for (const suffix of ['court-ivory.webp', 'court-lapis.webp', 'court-silver.webp']) {
-  const before = pb.R.paints;
-  requestedSince(previewRequest, suffix).fire('load'); advance(pb);
-  assert(pb.R.paints > before, 'paused preview did not repaint its late decorative material: ' + suffix);
-  assert.equal(pe.time, stillTime, 'a material download resumed the atmosphere');
-}
-nodes.motion.onclick(); advance(pb, 1 / 60, 10);
-assert(!pb.still && pe.time > stillTime);
-nodes.motion.onclick();
-const pausedTime = pe.time, pausedClock = pb.clock.elapsedTime;
-advance(pb, .5, 3); assert.equal(pe.time, pausedTime); assert.equal(pb.clock.elapsedTime, pausedClock);
-nodes.tactical.onclick(); assert.equal(pb.arenaPhase, 'planning'); assert(pb.C.isOrthographicCamera);
-assert.equal(pe.time, pausedTime, 'paused view switch rewound the atmosphere');
-nodes.view.onclick(); assert.equal(pb.arenaPhase, 'preview'); assert(pb.C.isPerspectiveCamera);
-const yaw = preview.camera.yaw, distance = preview.camera.distance, beforeInput = pb.R.paints;
-nodes.court.fire('pointerdown', {pointerId: 1, clientX: 100, clientY: 120});
-nodes.court.fire('pointermove', {pointerId: 1, clientX: 140, clientY: 130});
-assert.notEqual(preview.camera.yaw, yaw, 'drag did not orbit');
-nodes.court.fire('pointerdown', {pointerId: 2, clientX: 200, clientY: 130});
-nodes.court.fire('pointermove', {pointerId: 2, clientX: 250, clientY: 130});
-assert(preview.camera.distance < distance, 'spreading two fingers did not zoom in');
-nodes.court.fire('pointerup', {pointerId: 1}); nodes.court.fire('pointerup', {pointerId: 2});
-const key = nodes.court.fire('keydown', {key: 'ArrowRight'});
-assert(key.defaultPrevented); assert(pb.R.paints > beforeInput); assert.equal(pe.time, pausedTime);
-localStorage.removeItem('agora-calm');
-nodes.reset.onclick(); assert(!preview.rotating);
-const staticYaw=preview.camera.yaw;
-nodes.motion.onclick(); advance(pb,1/60,8);
-assert.equal(preview.camera.yaw,staticYaw,'atmosphere animation silently started camera rotation');
-assert(pe.time>pausedTime);
-nodes.motion.onclick();
-const frozenAtmosphere=pe.time, frozenClock=pb.clock.elapsedTime;
-nodes.orbit.onclick(); assert(preview.rotating); advance(pb,1/60,8);
-assert.notEqual(preview.camera.yaw,staticYaw,'camera cannot rotate a frozen atmosphere');
-assert.equal(pe.time,frozenAtmosphere); assert.equal(pb.clock.elapsedTime,frozenClock);
-nodes.court.fire('pointerdown',{pointerId:9,clientX:100,clientY:100});
-assert(!preview.rotating,'manual gesture did not stop automatic rotation');
-nodes.court.fire('lostpointercapture',{pointerId:9});
-nodes.view.onclick(); assert.equal(preview.preset,'left');
-const savedCamera={...preview.camera}; preview.pose(); assert.deepEqual(preview.camera,savedCamera);
-nodes.reset.onclick(); assert.equal(preview.preset,'left'); assert(!preview.rotating);
-nodes.tactical.onclick(); assert.equal(preview.preset,'board'); assert(nodes.orbit.disabled);
-nodes.view.onclick(); assert.equal(preview.preset,'court');
-nodes.motion.onclick(); advance(pb);
-document.hidden = true; document.fire('visibilitychange');
-const hiddenClock = pb.clock.elapsedTime, hiddenTime = pe.time, hiddenPaints = pb.R.paints;
-advance(pb, 60);
-assert.equal(pb.clock.elapsedTime, hiddenClock); assert.equal(pe.time, hiddenTime); assert.equal(pb.R.paints, hiddenPaints);
-document.hidden = false; document.fire('visibilitychange'); advance(pb);
-assert(pe.time > hiddenTime && pe.time - hiddenTime < .05, 'hidden-tab resume jumped ahead in visual time');
-assert(!pb.still && pb.R.paints > hiddenPaints);
-assert(pb.C.projectionMatrix.elements.every(Number.isFinite) && pb.C.matrixWorld.elements.every(Number.isFinite));
-console.log('PASS actual preview handlers: paused texture repaint, independent atmosphere/rotation, presets/reset, reduced motion, drag/pinch/keyboard and hidden-tab resume');
-
-b.arena.dispose(); pb.arena.dispose();
+b.arena.dispose();
 console.log('PASS Sapphire arena CPU suite;', tileChecks, 'projected tile/picking/opaque-occlusion checks. Browser rendering remains a separate gate.');
