@@ -18,7 +18,6 @@ import {START_HP, roundOf, damageFor, income as incomeOf, makeLobby, alive, boar
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 import {painting} from '../modes/js/portraits.js';
-import {promotionStar} from './rank-forms.js';
 import {bindShopArtFallback} from '../modes/js/shop-art.js';
 bindShopArtFallback();
 import {decorateRegionCards} from './region-motion.js';
@@ -600,7 +599,7 @@ function draw() {
   $('#cards').innerHTML = S.shop.map((cid, i) => {
     if (!cid) return `<div class="card gone">Bought</div>`;
     const d = byId[cid], have = owned.filter(u => u.cid === cid).length;
-    return cardHtml(d, S.gold < d.cost ? 'poor' : '', `data-i="${i}"`, promotionStar(owned,cid)) + `${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
+    return cardHtml(d, S.gold < d.cost ? 'poor' : '', `data-i="${i}"`, 1 /* the one-star painting: promoted art shows only once promoted (Will, Dec 18) */) + `${have ? `<span class="have">${'●'.repeat(Math.min(have, 2))}</span>` : ''}</button>`;
   }).join('');
   $('#cards').querySelectorAll('.card[data-i]').forEach(b => { b.onclick = () => buy(+b.dataset.i); b.oncontextmenu = e => { e.preventDefault(); folio(S.shop[+b.dataset.i]); }; });
   // synergies
