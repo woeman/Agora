@@ -87,7 +87,39 @@ try {
     }
     console.log(`PASS ${test.name}`);
   }
-  console.log(`\n${cases.length} drop-in policy checks passed.`);
+  // A pre-existing Unity project belongs to the desktop baseline. An
+  // unlisted change to it must still fail, as must targeting main instead.
+  {
+    const root = path.join(temporary, 'desktop');
+    fs.mkdirSync(root);
+    git(root, 'init', '--quiet');
+    const scoped = structuredClone(config);
+    scoped.implementationExceptions[0].baseBranch = 'unity-port';
+    write(root, 'dropins/slots.json', JSON.stringify(scoped));
+    commit(root, 'Browser');
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    write(root, 'unity/existing.cs', 'class Old {}');
+    commit(root, 'Desktop');
+    git(root, 'update-ref', 'refs/remotes/origin/unity-port', 'HEAD');
+    write(root, 'app/ui.js', 'export const art = true;');
+    commit(root, 'Portrait');
+    const compare = (target, event = 'pull_request') => {
+      const env = {...process.env, GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: target};
+      delete env.GITHUB_STEP_SUMMARY;
+      return spawnSync(process.execPath, [validator, 'check', '--base', 'origin/main', '--branch', branch],
+        {cwd:root, env, encoding:'utf8'});
+    };
+    assert.equal(compare('unity-port').status, 0);
+    assert.equal(compare('', 'push').status, 0);
+    assert.equal(compare('main').status, 1);
+    write(root, 'unity/existing.cs', 'class Changed {}');
+    commit(root, 'Unlisted change');
+    const rejected = compare('unity-port');
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stdout, /unity\/existing\.cs/);
+    console.log('PASS desktop PR and push use the correct base and reject out-of-scope edits');
+  }
+  console.log(`\n${cases.length + 1} drop-in policy checks passed.`);
 } finally {
   fs.rmSync(temporary, {recursive: true, force: true});
 }

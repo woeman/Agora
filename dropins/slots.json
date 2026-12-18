@@ -1190,10 +1190,12 @@
     {
       "branch": "chatgpt/unity-painted-cards-2026-12-18",
       "requestedBy": "Will",
-      "pullRequest": 199,
-      "reason": "Use the approved paintings and focal points in the Unity shop and Bestiary. Keep a compass back while artwork is missing or pending, and leave gameplay and models untouched. Scope is the card change against unity-port.",
+      "pullRequest": 200,
+      "reason": "Use the approved paintings and focal points in the Unity shop and Bestiary. Keep a compass back while artwork is missing or pending, and leave gameplay and models untouched. Scope is the card change against unity-port. The scope check must compare the PR with its actual Unity base to avoid reporting the inherited desktop project as new files.",
       "files": [
         "dropins/slots.json",
+        "tools/dropins.mjs",
+        "tools/test-dropins-policy.mjs",
         "unity/Agora/Assets/Agora/Resources/AgoraArt/cards/abada.jpg",
         "unity/Agora/Assets/Agora/Resources/AgoraArt/cards/abada.jpg.meta",
         "unity/Agora/Assets/Agora/Resources/AgoraArt/cards/adze.jpg",
@@ -1606,7 +1608,8 @@
         "unity/tools/.sync-stamps.json",
         "unity/tools/sync-assets.mjs",
         "unity/tools/sync-portraits.mjs"
-      ]
+      ],
+      "baseBranch": "unity-port"
     }
   ]
 }
