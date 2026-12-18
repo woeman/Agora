@@ -196,6 +196,9 @@ function clipSet(f, root, clips) {
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
   for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
+  // The eight-point seal reaches its target at 71% of the take. Match the
+  // existing 600 ms impact without speeding up the Gallery's full-length clip.
+  if(f.cid==='anzu' && named.book && named.seal)f.acts.cast?.setDuration(.84);
   f.acts.idle.time = Math.random() * by.idle.duration; f.acts.idle.play();
   // Hold the final pose through the cross-fade. If Three disables it first,
   // the rest pose bleeds through for a frame after every strike.
@@ -223,7 +226,7 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
-  if((f.combat || f.jinn || f.cid==='whitediv') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
+  if((f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
@@ -937,7 +940,7 @@ export class Board {
           continue;
         }
         const swing = atkClip(a);
-        if(!this.still && this.battle && (winged(a)||e.clash) && !(this.battle.formation && moveOf(byId[a.cid])!=='flier')){
+        if(!this.still && this.battle && a.cid!=='anzu' && (winged(a)||e.clash) && !(this.battle.formation && moveOf(byId[a.cid])!=='flier')){
           playClip(a,swing);
           const next=list[list.indexOf(e)+1];
           const hit=next?.u===e.b && ['crit','dmg','block'].includes(next.t);

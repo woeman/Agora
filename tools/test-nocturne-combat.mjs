@@ -119,7 +119,8 @@ console.log('PASS',ids.length,'rigs and casts, finite batched geometry, paused r
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {rankForm,promotionStar}=await import('../bestiary/js/rank-forms.js');
 const variants=ids.filter(id=>nightForm(id)||rankForm(id));
-assert.equal(variants.length,23);
+assert.equal(variants.length,24);
+assert(variants.includes('anzu'));
 assert(variants.includes('garuda'));
 assert(variants.includes('whitediv'));
 const jinn=['marid','djinn','ifrit'];
@@ -177,6 +178,24 @@ for(const cid of ids){
       f.performance.update('death',1);
       assert.equal(geo.drawRange.count,0);
     }
+    if(cid==='anzu'){
+      const book=f.body.getObjectByName('book'),seal=f.body.getObjectByName('seal');
+      const light=f.body.getObjectByName('Stolen Tablet light');
+      assert(book?.isBone && seal?.isBone && f.acts?.catch && f.acts?.miss);
+      assert(light && !shared.has(light.material));
+      shared.add(light.material);
+      const u=light.material.uniforms;
+      assert.equal(u.joints.value[0],book.matrixWorld);
+      assert.equal(u.joints.value[1],seal.matrixWorld);
+      assert(Math.abs(f.acts.cast.getClip().duration/f.acts.cast.timeScale-.84)<.001);
+      if(f.star===2)assert(u.joints.value.includes(f.body.getObjectByName('wing_L_4').matrixWorld));
+      if(f.star===3)assert(u.joints.value.includes(f.body.getObjectByName('eclipse').matrixWorld));
+      f.performance.update('cast',.59);
+      assert.equal(u.charge.value,1);
+      assert.equal(u.flash.value,1);
+      f.performance.update('idle',.5);
+      assert.equal(u.charge.value,0);
+    }
     if(cid==='garuda'){
       const fire=f.body.getObjectByName('Fire on the primaries');
       assert.equal(fire?.geometry.attributes.position.count ?? 0,[0,24,136][f.star-1]);
@@ -221,7 +240,7 @@ for(const cid of ids){
 }
 console.log('PASS',3*ids.length,'ranked rigs,',variants.length,'distinct lineages, isolated materials and finite promotion geometry');
 // The updated champions share their ranks with Classic and the Gallery.
-for(const cid of ['mushussu','karkadann','bahamut','garuda','whitediv','humbaba']){
+for(const cid of ['mushussu','karkadann','bahamut','garuda','anzu','whitediv','humbaba']){
   const appearance=lineup(cid);
   board.sync(appearance);await loaded();
   for(const night of [false,true]){
@@ -461,7 +480,7 @@ for(const night of [false,true]){
   board.arena.nocturne=night;
   const duel=createBattle(
     [spec('roc',1,4),spec('huma',3,6),spec('simurgh',5,7),spec('karkadann',5,4)],
-    [spec('anzu',0,1),spec('peri',3,2),spec('garuda',5,3),spec('humbaba',1,3)],76);
+    [spec('pazuzu',0,1),spec('peri',3,2),spec('garuda',5,3),spec('humbaba',1,3),spec('anzu',2,1)],76);
   for(const u of duel.units){u.cd=u.moveCd=20;u.mana=0}
   duel.step(.05);
   const units=structuredClone(duel.units),rng=duel.R.state();
@@ -476,7 +495,7 @@ for(const night of [false,true]){
   for(let i=6;i<=8;i++){
     board.frame();
     for(const {f,anchor} of tracks){
-      if(f.cid==='humbaba'||f.cid==='karkadann')continue;
+      if(f.cid==='humbaba'||f.cid==='karkadann'||f.cid==='anzu')continue;
       const side=f.side==='A'?1:-1;
       f.body.getWorldPosition(p);
       f.body.getWorldDirection(forward).setY(0).normalize();
@@ -503,7 +522,7 @@ for(const night of [false,true]){
     const cells=new Set();
     for(const {f,bounds,anchor} of tracks){
       assert(f.g.position.distanceTo(anchor)<.001,f.cid+' moving plinth');
-      if(f.cid==='humbaba'||f.cid==='karkadann'){assert(!f.air);continue}
+      if(f.cid==='humbaba'||f.cid==='karkadann'||f.cid==='anzu'){assert(!f.air);continue}
       assert(f.air && f.body.matrixWorld.elements.every(Number.isFinite),f.cid+' flight pose');
       f.body.getWorldPosition(p);
       bounds.expandByPoint(p);

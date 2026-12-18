@@ -858,7 +858,11 @@ export function legendCast(B,f,list,e,timed){
  if(c==='huma'||c==='simurgh'){
   finalCast(B,f,list,e,timed);coronet(B,f,pair,at);return;
  }
- if(c==='anzu'){tablet(B,f);plumes(B,f,c,at)}
+ if(c==='anzu'){
+  // The ranked rig carries its own floating book and animated seal.
+  if(!f.body.getObjectByName('book'))tablet(B,f);
+  plumes(B,f,c,at);
+ }
  if(c==='apep'){eclipse(B,f);venomRings(B,f,at+.062)}
  if(c==='falak'||c==='jormungandr')abyss(B,f,at,c);
  if(c==='roc'||c==='garuda')plumes(B,f,c,at);
