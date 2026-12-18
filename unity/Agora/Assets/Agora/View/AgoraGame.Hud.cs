@@ -145,8 +145,10 @@ namespace Agora.View
             {
                 int k = i; var cid = i < me.Shop.Count ? me.Shop[i] : null; if (cid == null) { shop.Add(new Pane(Pane.Look.Panel, "card", "sold")); continue; }
                 var c = G[cid]; int price = M.PriceOf(cid); var card = new Pane(Pane.Look.Card, "card"); int have = me.Owned.Count(u => u.Cid == cid && u.Star == 1); card.Edge(have > 0 ? Kit.Hex("#f6dca0") : Kit.Cost(c.Cost), have > 0 ? 2.5f : 1.5f);
-                card.With(Kit.Portrait(cid, c.Name, "card-art"), Kit.Text(c.Name, "card-name"), Kit.Text(string.Join("  ", c.Traits.Where(G.Synergies.ContainsKey).Select(t => G.Synergies[t].Name)), "card-traits"), new Pane(Pane.Look.Price, "price").With(Kit.Text(price.ToString(), "price-text")));
-                if (have == 2) card.Add(Kit.Text("makes 2 stars", "card-pair")); else if (have == 1) card.Add(Kit.Text("pair", "card-pair")); card.EnableInClassList("dear", me.Gold < price); Tip(card, CreatureText(c, 1)); card.RegisterCallback<ClickEvent>(_ => Buy(k)); shop.Add(card);
+                // Preview the merge result, including a double promotion. The offer itself is one copy.
+                int rank = have < 2 ? 1 : me.Owned.Count(u => u.Cid == cid && u.Star == 2) >= 2 ? 3 : 2;
+                card.With(Kit.Portrait(cid, c.Name, rank, "card-art"), Kit.Text(c.Name, "card-name"), Kit.Text(string.Join("  ", c.Traits.Where(G.Synergies.ContainsKey).Select(t => G.Synergies[t].Name)), "card-traits"), new Pane(Pane.Look.Price, "price").With(Kit.Text(price.ToString(), "price-text")));
+                if (rank > 1) card.Add(Kit.Text($"makes {rank} stars", "card-pair")); else if (have == 1) card.Add(Kit.Text("pair", "card-pair")); card.EnableInClassList("dear", me.Gold < price); Tip(card, CreatureText(c, 1)); card.RegisterCallback<ClickEvent>(_ => Buy(k)); shop.Add(card);
             }
         }
 

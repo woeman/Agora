@@ -9,7 +9,7 @@
 //         bestiary/ranks/nocturne/*.glb   -> unity/Agora/Assets/Agora/Models/Ranks/        (only with --ranks: 168 MB)
 //   The web models are meshopt-compressed, which Unity's glTFast reads only with an experimental package. So the
 //   compression is undone here (geometry and animation are identical; KHR_mesh_quantization stays, glTFast reads it).
-// Art     bestiary/art/<id>.webp          -> .../Resources/AgoraArt/cards/<id>.png          (Unity can't import WebP)
+// Cards   Use sync-portraits.mjs --web <browser checkout>. Never import the old square cutouts here.
 //         art/items/<name>.jpg            -> .../Resources/AgoraArt/items/<name>.jpg
 //
 // Files whose source hasn't changed are skipped (a small stamp file records each source's hash), so it is cheap to rerun
@@ -58,10 +58,6 @@ for (const f of glbs(path.join(ROOT, 'bestiary/models'))) await sync(f, path.joi
 if (process.argv.includes('--ranks'))
   for (const f of glbs(path.join(ROOT, 'bestiary/ranks/nocturne'))) await sync(f, path.join(ASSETS, 'Models/Ranks', path.basename(f)), model);
 
-const artDir = path.join(ROOT, 'bestiary/art');
-for (const f of fs.readdirSync(artDir).filter(f => f.endsWith('.webp')).sort())
-  await sync(path.join(artDir, f), path.join(ASSETS, 'Resources/AgoraArt/cards', f.replace(/\.webp$/, '.png')),
-    (s, d) => sharp(s).resize(256, 256, {fit: 'cover'}).png({compressionLevel: 9}).toFile(d));
 const itemDir = path.join(ROOT, 'art/items');
 for (const f of fs.readdirSync(itemDir).filter(f => f.endsWith('.jpg')).sort())
   await sync(path.join(itemDir, f), path.join(ASSETS, 'Resources/AgoraArt/items', f), (s, d) => sharp(s).resize(128, 128, {fit: 'cover'}).jpeg({quality: 86}).toFile(d));

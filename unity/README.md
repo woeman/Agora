@@ -6,7 +6,8 @@ The Unity port of the Bestiary. The plan and the order of work are in [MIGRATION
 unity/
   MIGRATION-PLAN.md
   tools/export-data.mjs        web game data -> Agora/Assets/Agora/Resources/AgoraData/*.json
-  tools/sync-assets.mjs        web models and painted art -> Assets/Agora/Models/Champions, Resources/AgoraArt
+  tools/sync-portraits.mjs     browser paintings and framing -> Resources/AgoraArt
+  tools/sync-assets.mjs        web models and item art -> Assets/Agora/Models/Champions, Resources/AgoraArt
   tools/export-arenas.mjs      the Sapphire court and both Sundering maps -> Assets/Agora/Models/Arenas/*.glb + arenas.json
   tools/parity-fights.mjs      records reference fights from the web sim -> CoreTests/parity-fights.json
   tools/export-match.mjs       rivals, layers, laws, wonders and lines -> AgoraData/match.json
@@ -36,14 +37,22 @@ unity/
 The roster is data. Nothing in the game's code names a shop creature.
 
 1. Add it to the web game's data and run `node unity/tools/export-data.mjs`. Its `rigged` flag decides whether the shop sells it (28 do today).
-2. Put `<id>.glb` in `Assets/Agora/Models/Champions` and its painting `<id>.png` in `Assets/Agora/Resources/AgoraArt/cards`.
+2. Put `<id>.glb` in `Assets/Agora/Models/Champions` and run `node unity/tools/sync-portraits.mjs --web <browser-checkout>` with its painting in the browser catalogue.
 3. Run **Agora > Build view assets**.
 
 A region sells only its own creatures once it has 15 rigged ones covering every cost. Until then visitors fill its shop.
 
-**A model for each star.** `Resources/AgoraLooks.json` lists them, with their titles and paintings. `Tools/export-ranks.sh <web clone>` in the
-project's home writes it from the web game's code; it copies no files. Put the models in `Models/Ranks` as `<id>-<star>.glb` and the
-paintings in `Resources/AgoraArt/ranks` as `<id>-<star>.jpg`, then run **Agora > Build view assets**.
+**A model for each star.** `Resources/AgoraLooks.json` lists them with their titles. `Tools/export-ranks.sh <web clone>` in the
+project's home writes it from the web game's code; it copies no files. Put the models in `Models/Ranks` as `<id>-<star>.glb`, then run **Agora > Build view assets**.
+
+**Card art.** The shop, bench, codex and other portrait views use the same ID and rank mapping. Each champion has
+one shared painting or three distinct paintings. The browser catalogue supplies focus coordinates, zoom and maximum
+aspect ratio. A missing or pending image displays the compass.
+Shop artwork previews the rank a purchase would make, including a double promotion. No network access is needed during play.
+The sync command below reads a second checkout containing `cardCatalogue` in `bestiary/modes/js/portraits.js`.
+It copies JPEGs byte for byte, converts WebP illustrations to JPEG at their native sizes with `sharp`, and writes
+`Resources/AgoraArt/portraits.json`. Run it before opening the Unity project.
+Use `--check` to compare every image and crop with the browser checkout without changing files.
 
 ## Builds
 
@@ -62,7 +71,8 @@ From the repository root:
 ```sh
 node unity/tools/export-data.mjs            # regenerate the JSON after a data or balance change on main
 node unity/tools/export-data.mjs --check    # fails if the committed JSON is out of date
-node unity/tools/sync-assets.mjs --modules <dir>     # copy new or changed models and card art across
+node unity/tools/sync-portraits.mjs --web <browser-checkout> --modules <dir> [--check]   # card images and crop settings
+node unity/tools/sync-assets.mjs --modules <dir>     # copy new or changed models and item art across
 node unity/tools/export-arenas.mjs --modules <dir>   # rebuild the three courts from the web scene code
 node unity/tools/parity-fights.mjs          # re-record the web game's reference fights (400 by default)
 node unity/tools/export-match.mjs           # the same for the match and its layers (also takes --check)

@@ -1,0 +1,1737 @@
+{
+ "champions": [
+  {
+   "id": "cyclops",
+   "ranks": [
+    {
+     "path": "cards/cyclops",
+     "x": 53,
+     "y": 15,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "minotaur",
+   "ranks": [
+    {
+     "path": "cards/minotaur",
+     "x": 54,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "pegasus",
+   "ranks": [
+    {
+     "path": "cards/pegasus",
+     "x": 52,
+     "y": 18,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "cerberus",
+   "ranks": [
+    {
+     "path": "cards/cerberus",
+     "x": 56,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "medusa",
+   "ranks": [
+    {
+     "path": "cards/medusa",
+     "x": 54,
+     "y": 20,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "hydra",
+   "ranks": [
+    {
+     "path": "cards/hydra",
+     "x": 53,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "chimera",
+   "ranks": [
+    {
+     "path": "cards/chimera",
+     "x": 31,
+     "y": 41,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "griffin",
+   "ranks": [
+    {
+     "path": "cards/griffin",
+     "x": 58,
+     "y": 10,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "harpy",
+   "ranks": [
+    {
+     "path": "cards/harpy",
+     "x": 64,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "centaur",
+   "ranks": [
+    {
+     "path": "cards/centaur",
+     "x": 45,
+     "y": 11,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "draugr",
+   "ranks": [
+    {
+     "path": "cards/draugr",
+     "x": 42,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "kelpie",
+   "ranks": [
+    {
+     "path": "cards/kelpie",
+     "x": 61,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "sleipnir",
+   "ranks": [
+    {
+     "path": "cards/sleipnir",
+     "x": 25,
+     "y": 30,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "banshee",
+   "ranks": [
+    {
+     "path": "cards/banshee",
+     "x": 43,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "hut",
+   "ranks": [
+    {
+     "path": "cards/hut",
+     "x": 63,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "firebird",
+   "ranks": [
+    {
+     "path": "cards/firebird",
+     "x": 67,
+     "y": 18,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "koschei",
+   "ranks": [
+    {
+     "path": "cards/koschei",
+     "x": 51,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "fenrir",
+   "ranks": [
+    {
+     "path": "cards/fenrir",
+     "x": 32,
+     "y": 42,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "jormungandr",
+   "ranks": [
+    {
+     "path": "cards/jormungandr",
+     "x": 37,
+     "y": 47,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "leshy",
+   "ranks": [
+    {
+     "path": "cards/leshy",
+     "x": 59,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "kraken",
+   "ranks": [
+    {
+     "path": "cards/kraken",
+     "x": 50,
+     "y": 51,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/kraken-2",
+     "x": 50,
+     "y": 50,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/kraken-3",
+     "x": 52,
+     "y": 49,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "sphinx",
+   "ranks": [
+    {
+     "path": "cards/sphinx",
+     "x": 46,
+     "y": 45,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "ammit",
+   "ranks": [
+    {
+     "path": "cards/ammit",
+     "x": 53,
+     "y": 17,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "apep",
+   "ranks": [
+    {
+     "path": "cards/apep",
+     "x": 43,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "bennu",
+   "ranks": [
+    {
+     "path": "cards/bennu",
+     "x": 55,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "mummy",
+   "ranks": [
+    {
+     "path": "cards/mummy",
+     "x": 58,
+     "y": 17,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "jackal",
+   "ranks": [
+    {
+     "path": "cards/jackal",
+     "x": 47,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "scarab",
+   "ranks": [
+    {
+     "path": "cards/scarab",
+     "x": 55,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "sobek",
+   "ranks": [
+    {
+     "path": "cards/sobek",
+     "x": 53,
+     "y": 24,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "anansi",
+   "ranks": [
+    {
+     "path": "cards/anansi",
+     "x": 55,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "ijapa",
+   "ranks": [
+    {
+     "path": "cards/ijapa",
+     "x": 61,
+     "y": 11,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "adze",
+   "ranks": [
+    {
+     "path": "cards/adze",
+     "x": 58,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "ninki",
+   "ranks": [
+    {
+     "path": "cards/ninki",
+     "x": 55,
+     "y": 25,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "sasabonsam",
+   "ranks": [
+    {
+     "path": "cards/sasabonsam",
+     "x": 66,
+     "y": 19,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "buffalo",
+   "ranks": [
+    {
+     "path": "cards/buffalo",
+     "x": 55,
+     "y": 36,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "aziza",
+   "ranks": [
+    {
+     "path": "cards/aziza",
+     "x": 56,
+     "y": 20,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "mamiwata",
+   "ranks": [
+    {
+     "path": "cards/mamiwata",
+     "x": 57,
+     "y": 14,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "abada",
+   "ranks": [
+    {
+     "path": "cards/abada",
+     "x": 57,
+     "y": 45,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "kishi",
+   "ranks": [
+    {
+     "path": "cards/kishi",
+     "x": 53,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "mokele",
+   "ranks": [
+    {
+     "path": "cards/mokele",
+     "x": 29,
+     "y": 14,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "arwe",
+   "ranks": [
+    {
+     "path": "cards/arwe",
+     "x": 58,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "popobawa",
+   "ranks": [
+    {
+     "path": "cards/popobawa",
+     "x": 62,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "nandibear",
+   "ranks": [
+    {
+     "path": "cards/nandibear",
+     "x": 27,
+     "y": 46,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "tokoloshe",
+   "ranks": [
+    {
+     "path": "cards/tokoloshe",
+     "x": 59,
+     "y": 21,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "impundulu",
+   "ranks": [
+    {
+     "path": "cards/impundulu",
+     "x": 57,
+     "y": 20,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "kholumolumo",
+   "ranks": [
+    {
+     "path": "cards/kholumolumo",
+     "x": 54,
+     "y": 10,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "hai-uri",
+   "ranks": [
+    {
+     "path": "cards/hai-uri",
+     "x": 54,
+     "y": 17,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "grootslang",
+   "ranks": [
+    {
+     "path": "cards/grootslang",
+     "x": 59,
+     "y": 18,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "inkanyamba",
+   "ranks": [
+    {
+     "path": "cards/inkanyamba",
+     "x": 63,
+     "y": 19,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "mamlambo",
+   "ranks": [
+    {
+     "path": "cards/mamlambo",
+     "x": 60,
+     "y": 17,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "girtablilu",
+   "ranks": [
+    {
+     "path": "cards/girtablilu",
+     "x": 52,
+     "y": 32,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/girtablilu-2",
+     "x": 50,
+     "y": 32,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/girtablilu-3",
+     "x": 50,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "anzu",
+   "ranks": [
+    {
+     "path": "cards/anzu",
+     "x": 49,
+     "y": 36,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "mushussu",
+   "ranks": [
+    {
+     "path": "cards/mushussu",
+     "x": 32,
+     "y": 61,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/mushussu-2",
+     "x": 33,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/mushussu-3",
+     "x": 42,
+     "y": 27,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "humbaba",
+   "ranks": [
+    {
+     "path": "cards/humbaba",
+     "x": 46,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/humbaba-2",
+     "x": 52,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/humbaba-3",
+     "x": 51,
+     "y": 33,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "lamassu",
+   "ranks": [
+    {
+     "path": "cards/lamassu",
+     "x": 49,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/lamassu-2",
+     "x": 60,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/lamassu-3",
+     "x": 52,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "tiamat",
+   "ranks": [
+    {
+     "path": "cards/tiamat",
+     "x": 45,
+     "y": 39,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "kusarikku",
+   "ranks": [
+    {
+     "path": "cards/kusarikku",
+     "x": 62,
+     "y": 42,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/kusarikku-2",
+     "x": 65,
+     "y": 40,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/kusarikku-3",
+     "x": 64,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "pazuzu",
+   "ranks": [
+    {
+     "path": "cards/pazuzu",
+     "x": 58,
+     "y": 48,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/pazuzu-2",
+     "x": 62,
+     "y": 48,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/pazuzu-3",
+     "x": 62,
+     "y": 41,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "peri",
+   "ranks": [
+    {
+     "path": "cards/peri",
+     "x": 58,
+     "y": 19,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/peri-2",
+     "x": 58,
+     "y": 20,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/peri-3",
+     "x": 59,
+     "y": 19,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "shahmaran",
+   "ranks": [
+    {
+     "path": "cards/shahmaran",
+     "x": 46,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "manticore",
+   "ranks": [
+    {
+     "path": "cards/manticore",
+     "x": 28,
+     "y": 51,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/manticore-2",
+     "x": 25,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/manticore-3",
+     "x": 42,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "simurgh",
+   "ranks": [
+    {
+     "path": "cards/simurgh",
+     "x": 64,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/simurgh-2",
+     "x": 59,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/simurgh-3",
+     "x": 55,
+     "y": 29,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "zahhak",
+   "ranks": [
+    {
+     "path": "cards/zahhak",
+     "x": 49,
+     "y": 37,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/zahhak-2",
+     "x": 51,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/zahhak-3",
+     "x": 48,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "huma",
+   "ranks": [
+    {
+     "path": "cards/huma",
+     "x": 66,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/huma-2",
+     "x": 61,
+     "y": 32,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/huma-3",
+     "x": 48,
+     "y": 27,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "karkadann",
+   "ranks": [
+    {
+     "path": "cards/karkadann",
+     "x": 38,
+     "y": 42,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/karkadann-2",
+     "x": 39,
+     "y": 55,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/karkadann-3",
+     "x": 37,
+     "y": 54,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "whitediv",
+   "ranks": [
+    {
+     "path": "cards/whitediv",
+     "x": 44,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/whitediv-2",
+     "x": 49,
+     "y": 26,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/whitediv-3",
+     "x": 49,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "ghoul",
+   "ranks": [
+    {
+     "path": "cards/ghoul",
+     "x": 50,
+     "y": 44,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/ghoul-2",
+     "x": 46,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/ghoul-3",
+     "x": 51,
+     "y": 44,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "nasnas",
+   "ranks": [
+    {
+     "path": "cards/nasnas",
+     "x": 50,
+     "y": 39,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/nasnas-2",
+     "x": 43,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/nasnas-3",
+     "x": 42,
+     "y": 26,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "djinn",
+   "ranks": [
+    {
+     "path": "cards/djinn",
+     "x": 51,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/djinn-2",
+     "x": 53,
+     "y": 30,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/djinn-3",
+     "x": 49,
+     "y": 39,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "bahamut",
+   "ranks": [
+    {
+     "path": "cards/bahamut",
+     "x": 42,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/bahamut-2",
+     "x": 39,
+     "y": 36,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/bahamut-3",
+     "x": 41,
+     "y": 38,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "roc",
+   "ranks": [
+    {
+     "path": "cards/roc",
+     "x": 66,
+     "y": 45,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/roc-2",
+     "x": 65,
+     "y": 45,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/roc-3",
+     "x": 51,
+     "y": 42,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "ifrit",
+   "ranks": [
+    {
+     "path": "cards/ifrit",
+     "x": 58,
+     "y": 37,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/ifrit-2",
+     "x": 52,
+     "y": 31,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/ifrit-3",
+     "x": 45,
+     "y": 37,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "marid",
+   "ranks": [
+    {
+     "path": "cards/marid",
+     "x": 51,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/marid-2",
+     "x": 52,
+     "y": 33,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/marid-3",
+     "x": 48,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "falak",
+   "ranks": [
+    {
+     "path": "cards/falak",
+     "x": 39,
+     "y": 37,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "vetala",
+   "ranks": [
+    {
+     "path": "cards/vetala",
+     "x": 52,
+     "y": 65,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "naga",
+   "ranks": [
+    {
+     "path": "cards/naga",
+     "x": 53,
+     "y": 33,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "makara",
+   "ranks": [
+    {
+     "path": "cards/makara",
+     "x": 43,
+     "y": 29,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "rakshasa",
+   "ranks": [
+    {
+     "path": "cards/rakshasa",
+     "x": 53,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "garuda",
+   "ranks": [
+    {
+     "path": "cards/garuda",
+     "x": 44,
+     "y": 33,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/garuda-2",
+     "x": 49,
+     "y": 33,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/garuda-3",
+     "x": 52,
+     "y": 37,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "airavata",
+   "ranks": [
+    {
+     "path": "cards/airavata",
+     "x": 54,
+     "y": 26,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "kinnara",
+   "ranks": [
+    {
+     "path": "cards/kinnara",
+     "x": 57,
+     "y": 20,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "yali",
+   "ranks": [
+    {
+     "path": "cards/yali",
+     "x": 56,
+     "y": 20,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "jiangshi",
+   "ranks": [
+    {
+     "path": "cards/jiangshi",
+     "x": 45,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "haetae",
+   "ranks": [
+    {
+     "path": "cards/haetae",
+     "x": 57,
+     "y": 26,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "gumiho",
+   "ranks": [
+    {
+     "path": "cards/gumiho",
+     "x": 59,
+     "y": 30,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "jiutou",
+   "ranks": [
+    {
+     "path": "cards/jiutou",
+     "x": 50,
+     "y": 19,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "qilin",
+   "ranks": [
+    {
+     "path": "cards/qilin",
+     "x": 64,
+     "y": 25,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "fenghuang",
+   "ranks": [
+    {
+     "path": "cards/fenghuang",
+     "x": 66,
+     "y": 24,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "long",
+   "ranks": [
+    {
+     "path": "cards/long",
+     "x": 64,
+     "y": 34,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "pixiu",
+   "ranks": [
+    {
+     "path": "cards/pixiu",
+     "x": 67,
+     "y": 28,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "baize",
+   "ranks": [
+    {
+     "path": "cards/baize",
+     "x": 63,
+     "y": 23,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "kappa",
+   "ranks": [
+    {
+     "path": "cards/kappa",
+     "x": 65,
+     "y": 35,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "baku",
+   "ranks": [
+    {
+     "path": "cards/baku",
+     "x": 45,
+     "y": 23,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "tengu",
+   "ranks": [
+    {
+     "path": "cards/tengu",
+     "x": 59,
+     "y": 26,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "oni",
+   "ranks": [
+    {
+     "path": "cards/oni",
+     "x": 53,
+     "y": 25,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "kitsune",
+   "ranks": [
+    {
+     "path": "cards/kitsune",
+     "x": 53,
+     "y": 25,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "bakeneko",
+   "ranks": [
+    {
+     "path": "cards/bakeneko",
+     "x": 62,
+     "y": 19,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "jorogumo",
+   "ranks": [
+    {
+     "path": "cards/jorogumo",
+     "x": 57,
+     "y": 17,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "nue",
+   "ranks": [
+    {
+     "path": "cards/nue",
+     "x": 40,
+     "y": 36,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "orochi",
+   "ranks": [
+    {
+     "path": "cards/orochi",
+     "x": 49,
+     "y": 26,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "ladon",
+   "ranks": [
+    {
+     "path": "cards/ladon",
+     "x": 57,
+     "y": 23,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "zmey",
+   "ranks": [
+    {
+     "path": "cards/zmey",
+     "x": 49,
+     "y": 22,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "fafnir",
+   "ranks": [
+    {
+     "path": "cards/fafnir",
+     "x": 43,
+     "y": 55,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/fafnir-2",
+     "x": 37,
+     "y": 46,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    },
+    {
+     "path": "ranks/fafnir-3",
+     "x": 40,
+     "y": 42,
+     "zoom": 1,
+     "limit": 1.35,
+     "ratio": 1
+    }
+   ]
+  },
+  {
+   "id": "aido",
+   "ranks": [
+    {
+     "path": "cards/aido",
+     "x": 58,
+     "y": 11,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  },
+  {
+   "id": "vritra",
+   "ranks": [
+    {
+     "path": "cards/vritra",
+     "x": 57,
+     "y": 27,
+     "zoom": 1,
+     "limit": 1.65,
+     "ratio": 1.5
+    }
+   ]
+  }
+ ]
+}

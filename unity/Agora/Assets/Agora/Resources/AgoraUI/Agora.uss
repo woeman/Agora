@@ -64,8 +64,8 @@ Label { white-space: normal; margin: 0; padding: 0; }
 .item-icon { -unity-background-scale-mode: scale-and-crop; flex-direction: row; overflow: hidden; background-color: #0a1424; }
 .item-half { flex-grow: 1; height: 100%; -unity-background-scale-mode: scale-and-crop; }
 .forged { border-color: #f6dca0; }
-.portrait-art { background-size: cover; background-position-x: center; background-position-y: top; background-repeat: no-repeat no-repeat; background-color: #14263a; align-items: center; justify-content: center; }
-.initials { font-size: 18px; color: #95aec4; }
+.portrait-art { overflow: hidden; background-color: #090e17; align-items: center; justify-content: center; }
+.card-back { width: 56%; height: 60%; background-image: resource("AgoraArt/compass"); background-size: contain; background-position: center; background-repeat: no-repeat no-repeat; }
 
 .keeper { padding: 5px 6px; margin-bottom: 4px; border-radius: 3px; border-left-width: 3px; border-left-color: #00000000; }
 .keeper:hover { background-color: #3d719f66; }
@@ -217,6 +217,9 @@ Label { white-space: normal; margin: 0; padding: 0; }
 .tall .deal { height: 246px; flex-wrap: wrap; justify-content: space-between; align-content: flex-start; }
 .tall .shop { width: 100%; flex-grow: 0; height: 128px; margin: 0 0 4px 0; }
 .tall .card { margin: 0 1px; padding: 2px; } .tall .card-art { height: 66px; } .tall .card-name { font-size: 12px; margin: 2px; } .tall .card-traits { font-size: 10px; margin: 0 2px; }
+.tall .card-pair { top: 52px; left: 3px; font-size: 10px; padding: 0 3px; }
+.tall .card .price { top: 3px; right: 3px; width: 21px; height: 21px; }
+.tall .card .price-text { font-size: 13px; }
 .tall .purse { width: 272px; height: 110px; } .tall .purse-right { width: 194px; }
 .tall .toasts { top: 134px; } .tall .toast { max-width: 440px; } .tall .banner { top: 190px; font-size: 20px; margin: 0 12px; }
 .tall .fight-bar { left: 8px; right: 8px; } .tall .versus { font-size: 14px; } .tall .speed { min-width: 84px; min-height: 48px; }

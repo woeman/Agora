@@ -257,7 +257,16 @@ function check(args) {
   let files;
   if (all) files = conf.slots.flatMap(s => walk(s.home)).map(file => ({status: 'A', file}));
   else {
-    files = changedFiles(base);
+    // The workflow passes origin/main even for desktop pull requests. Use the
+    // PR's actual target. For the pre-PR push, use the declared Unity target
+    // only for a scoped batch. A PR to main always checks against main.
+    const target = process.env.GITHUB_BASE_REF ||
+      (process.env.GITHUB_EVENT_NAME === 'push' && exception?.baseBranch);
+    const desktop = base === 'origin/main' && target === 'unity-port';
+    if (desktop && !git(['merge-base', 'origin/unity-port', 'HEAD']))
+      throw Error('Cannot establish the Unity comparison base');
+    files = changedFiles(desktop ? 'origin/unity-port' : base);
+    if (desktop && !files) throw Error('Could not read changed files for the Unity pull request');
     if (!files) { console.error(`Couldn't compare with ${base}; checking every drop-in file instead.`); files = conf.slots.flatMap(s => walk(s.home)).map(file => ({status: 'A', file})); }
   }
   let n = 0;
