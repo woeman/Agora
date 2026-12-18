@@ -308,8 +308,48 @@ export function createArch(scene,q=1){
   }
  }
  for(const [g,x,z,d] of [[west,-1.90,9,1],[east,6.32,9,-1]])spring(g,x+d*.44,7.56,z,d,3.775,2.49,10,1);
- // The side chapel behind the lettering remains in deep shade.
- west.block(-6.95,4.9,7.86,9.35,11.2,.57,0x0d2224,.82);
+ // The side chapel behind the lettering remains in deep shade, seen only through its own small arch.
+ west.block(-4.355,4.6,7.62,4.3,10.6,.3,0x0d2224,.82);
+ // Beyond it the gate runs on as a ruined wall of coursed stone (Will, Dec 18: pulling back on the Quick Play ascent
+ // showed a bare dark block left of the pillar). Weathered blocks in uneven courses, a broken skyline where courses
+ // have fallen away, a half-collapsed archway standing in front of the wall further left, and fallen blocks below.
+ // It has its own random stream, so the rest of the gate is built exactly as before.
+ {
+  const wr=stream(918273),r=(a,b)=>a+wr()*(b-a);
+  const tones=[0x46605a,0x3e5652,0x4f6862,0x384d4b,0x55706a];
+  const opening=(x,y)=>Math.abs(x+4.355)<2.02&&y<7.32+Math.sqrt(Math.max(0,4.1-(x+4.355)**2))+.12;
+  const skyline=x=>{ // the wall stands tallest by the gate and crumbles lower to the west, with bites taken out of it
+   const t=Math.min(1,Math.max(0,(-x-2.3)/22));
+   return 15.5-7.5*t*t+1.1*Math.sin(x*.9)+.7*Math.sin(x*2.3+1)-(Math.abs(x+13.5)<2.2?2.6*(1-Math.abs(x+13.5)/2.2):0);
+  };
+  const course=.56;
+  for(let row=0;row*course<17;row++){
+   const y0=-.8+row*course;let x=-2.32-(row%2?r(.3,.7):0);
+   while(x>-25){
+    const w=r(.75,1.55),cx=x-w/2,top=skyline(cx),y=y0+course/2;
+    x-=w;
+    if(y>top-1.2*(.5+.5*Math.sin(cx*1.9))*(.6+.4*Math.sin(cx*.7+2)))continue; // the broken skyline, smooth enough that no block floats
+    if(opening(cx,y))continue;                         // keep the chapel's arch open
+    const c=tones[Math.floor(wr()*tones.length)],k=r(.62,1.02)*(y>top-2?.9:1);
+    if(y<top-1.4&&y>1.2&&wr()<.035)continue;          // here and there a block has dropped out of the face
+    west.block(cx,y,7.86+r(-.11,.11),w-.05,course-.05,r(.55,.75),c,k,r(-.015,.015));
+   }
+  }
+  // the half-collapsed archway: two pier stubs and the springing of an arch from the taller one
+  const pier=(px,h)=>{for(let y=0;y<h;y+=.62){const w=r(1,1.12);west.block(px+r(-.04,.04),y+.31,9.55,w,.58,1.05,tones[Math.floor(wr()*5)],r(.7,1),r(-.02,.02));}};
+  pier(-17.6,5.4);pier(-11.2,7.6);
+  const cx=-14.4,R=3.05,spring=7.6;
+  for(let i=0;i<7;i++){ // voussoirs climbing from the east pier; the rest of the arch has fallen
+   const a=(i+.5)/14*Math.PI,len=.52;
+   west.block(cx+R*Math.cos(a),spring+R*Math.sin(a),9.55,len,.85,1,tones[i%5],r(.75,1),a+Math.PI/2);
+  }
+  for(let i=0;i<2;i++){const a=(13-i+.5)/14*Math.PI;west.block(cx+R*Math.cos(a)+.02,spring-2.2+R*Math.sin(a),9.55,.52,.85,1,tones[i+2],.8,a+Math.PI/2);}
+  // fallen blocks at the foot of the wall
+  for(let i=0;i<14;i++){
+   const fx=r(-22,-8),s=r(.5,1.1);
+   west.block(fx,s*.32,r(9.2,11.5),s*r(1,1.6),s*.6,s*r(.8,1.2),tones[Math.floor(wr()*5)],r(.55,.85),r(-.5,.5));
+  }
+ }
  west.tube([V(-4.352,8.42,8.96),V(-4.352,8.91,8.96),V(-4.352,9.42,8.96)],[.073,.239,.138],stone,8);
  west.orb(V(-4.352,8.76,9.084),.072,brass,7,.89);
  for(const [x,d] of [[-1.9,-1],[-6.81,1]])spring(west,x+d*.47,7.32,8.89,d,2.015,1.4,6,.938);
