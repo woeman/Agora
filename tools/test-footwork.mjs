@@ -23,6 +23,7 @@ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
 const {Board}=await import('../bestiary/js/board.js');
 const {createBattle}=await import('../bestiary/js/sim.js');
 const {nocturneEffects}=await import('../bestiary/js/nocturne-effects.js');
+const {airPoint}=await import('../bestiary/js/winged-flight.js');
 const loader=new GLTFLoader(),pending=[];
 for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   const name=arena.nocturne?'Nocturne':'Classic';
@@ -58,7 +59,8 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   assert(Math.max(...prowl)>.12,`${name}: no circling between swings (max ${Math.max(...prowl).toFixed(3)})`);
   // a dodge: the body moves sideways (its own x), well clear of the line of the blow, then comes back
   board.events([{t:'atk',a:a.uid,b:b.uid},{t:'dodge',u:b.uid}]);
-  const dodge=frames(40);
+  let tag=0;const dodge=[];for(let i=0;i<40;i++){board.frame();dodge.push(B.body.position.clone());const p=airPoint(B);tag=Math.max(tag,Math.hypot(p.x-B.g.position.x,p.z-B.g.position.z));}
+  assert(tag>.25,`${name}: the health bar stayed on the cell while the body sidestepped (${tag.toFixed(2)})`);
   const side=Math.max(...dodge.map(p=>Math.abs(p.x)));
   assert(side>.25,`${name}: a dodge moved only ${side.toFixed(2)} sideways`);
   frames(40);
