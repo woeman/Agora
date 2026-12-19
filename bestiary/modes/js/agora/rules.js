@@ -233,9 +233,12 @@ export function startRound(G) {
     }
   }
   if (G.round === 1 && G.on.divine) {
-    const opts = shuffle(R, L.BLESSINGS).slice(0, 3);
+    // gods whose homeland has creatures in this shop come first, so the offer is never three blessings for creatures you can't buy
+    const live = b => b.realms.some(k => regionPool(G.region).some(c => c.realm === k)) ? 0 : 1;
+    const offer = () => shuffle(R, L.BLESSINGS).sort((a, b) => live(a) - live(b)).slice(0, 3);
+    const opts = offer();
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
-    for (const p of rivals(G)) p.blessing = pick(R, shuffle(R, L.BLESSINGS).slice(0, 3)).id;
+    for (const p of rivals(G)) p.blessing = pick(R, offer()).id;
   }
   if (G.on.scholarly && (G.setup.prototypeGame ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
   if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);

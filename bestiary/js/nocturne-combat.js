@@ -111,8 +111,8 @@ export function playNocturne(B,list,choose,play){
             crit?1.16:spell?.98:Math.min(.9,.59+e.n/820),null,null,heading);
         }
         if(poison)put('poison',.51,mint,.43);
-        // Single label for a critical, instead of two overlapping numbers.
-        B.num(f,(crit?'Critical −':'−')+e.n,crit?'cast':spell?'ab':poison?'po':e.how==='light'?'li':'');
+        // A critical is one large gold number, never a word plus a number.
+        B.num(f,'−'+e.n,crit?'crit':spell?'ab':poison?'po':e.how==='light'?'li':'');
         break;
       }
       case 'die':

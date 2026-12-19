@@ -35,7 +35,7 @@ Object.assign(board,{
   C:new T.PerspectiveCamera(),S:new T.Scene(),base:'',cv:{getBoundingClientRect:()=>({width:1280,height:720})},
   R:{domElement:{height:720},render(s){s.updateMatrixWorld(true)}},
   clock:{elapsedTime:0,getDelta(){this.elapsedTime+=1/40;return 1/40}},
-  num(f,t){numbers.push(t)},onContact(e,critical){contacts.push([e.t,critical,e.u])},
+  num(f,t,c){numbers.push(c==='crit'?'crit '+t:t)},onContact(e,critical){contacts.push([e.t,critical,e.u])},
   glyphs:()=>({A:new T.MeshBasicMaterial(),B:new T.MeshBasicMaterial(),top:new T.MeshBasicMaterial()}),
   loader:{load(url,ready){
     const bytes=readFileSync(new URL(url,root));
@@ -715,7 +715,7 @@ const actor=board.byUid(a.uid);
 actor.takes=['attack'];numbers.length=contacts.length=0;
 board.events([atk,{t:'crit',u:b.uid},dmg]);
 advance(16);assert.equal(numbers.length,0);assert.equal(contacts.length,0);
-advance(2);assert.equal(numbers.length,1);assert.match(numbers[0],/Critical.*105/);
+advance(2);assert.equal(numbers.length,1);assert.match(numbers[0],/^crit −105$/);
 assert.deepEqual(contacts,[['dmg',true,b.uid]]);assert(valid()>0);
 advance(40);assert.equal(valid(),0);
 actor.takes=['attack'];
