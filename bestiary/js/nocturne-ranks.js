@@ -86,7 +86,7 @@ const finishes = {
   },
   manticore: {
     ranks:[['The Red Vigil',19,49],['The First Vault',18,51],['The Ossuary',37,58]],
-    galleryScale:[.75,.855,1], boardScale:[.87,1,1.14],
+    galleryScale:[.75,.855,1], boardScale:[.8178,.94,1.0716],
     motif:'ossuary',colour:0xc4edff,light:3.35
   },
   kusarikku: {
