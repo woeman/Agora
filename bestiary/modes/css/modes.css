@@ -27,7 +27,7 @@ a{color:var(--gold2)}kbd{font:600 10px 'Cinzel',serif;opacity:.55;margin-left:4p
 .tag .mp i{background:#c9a6ff}.tag.nomp .mp{display:none}.tag.small{width:30px;margin-left:-15px}.tag.big{width:70px;margin-left:-35px}
 .num{position:absolute;left:0;top:0;font:700 14px 'Cinzel',serif;color:#ffd0c8;text-shadow:0 1px 3px #000;white-space:nowrap}
 .num.ab{color:#ffb06a;font-size:16px}.num.po{color:#8fe08a;font-size:12px}.num.he{color:#8fffb0}.num.mi{color:#ccc;font-style:italic;font-size:12px}
-.num.cast{font:italic 600 15px 'Cormorant Garamond',serif;color:var(--gold2);margin-left:-40px}.num.gold{color:var(--gold2);font-size:12px}
+.num.crit{color:var(--gold2);font-weight:700}.num.cast{font:italic 600 15px 'Cormorant Garamond',serif;color:var(--gold2);margin-left:-40px}.num.gold{color:var(--gold2);font-size:12px}
 /* modals and banners */
 .modal{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:14px;background:rgba(5,4,8,.72);backdrop-filter:blur(4px)}
 .modal.show{display:grid}

@@ -1320,12 +1320,21 @@ export class Board {
   num(f, txt, cls) {
     if (this.ov.childElementCount > 160) return;
     const m = /^([-−])(\d+)$/.exec(txt), n = m ? +m[2] : 0, mine = this.fx.filter(x => x.kind === 'num' && x.f === f && x.t < x.life);
-    const big = n && f?.unit?.maxhp && n >= f.unit.maxhp / 8;
+    const big = cls === 'crit' || (n && f?.unit?.maxhp && n >= f.unit.maxhp / 8);
     if (m && !big) {
       const run = mine.find(x => x.val && !x.big && x.cls === cls && x.t < .35);
       if (run) { run.val += n; run.el.textContent = m[1] + run.val; run.t = Math.min(run.t, .08); run.big = run.val >= (f.unit?.maxhp || Infinity) / 8; run.el.classList.toggle('big', run.big); return; }
     }
-    const used = new Set(mine.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+    // At most three labels stack on one creature (two on a phone). Chatter (miss, dodge, guard) and small numbers wait
+    // their turn; a named power or a big hit pushes the oldest small label off instead, so the floor never turns to soup.
+    const cap = (this.cv?.clientWidth || 1000) < 600 ? 2 : 3;
+    if (mine.length >= cap) {
+      const minor = cls === 'mi' || (m && !big);
+      if (minor) return;
+      const drop = mine.filter(x => !x.big && x.cls !== 'cast').sort((a, b) => b.t - a.t)[0];
+      if (drop) { drop.el.remove(); drop.t = drop.life; }
+    }
+    const used = new Set(mine.filter(x => x.t < x.life).map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
     const el = document.createElement('div'); el.className = 'num ' + cls + (big ? ' big' : ''); el.textContent = txt; this.ov.appendChild(el);
     this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : big ? 1 : .8, kind: 'num', dx: (Math.random() - .5) * 8, slot, val: m ? n : 0, cls, big});
   }
