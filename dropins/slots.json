@@ -1475,6 +1475,21 @@
         "tools/test-court.mjs",
         "tools/test-nocturne-combat.mjs"
       ]
+    },
+    {
+      "branch": "chatgpt/bestiary-gallery-2026-12-19",
+      "requestedBy": "Will",
+      "pullRequest": 215,
+      "reason": "Will requested a redesign of the 3D Bestiary with more concise stats, refined controls and a stylised podium. This change is scoped to the browser gallery, its original hall artwork and its display plinth.",
+      "files": [
+        "bestiary/art/gallery-hall.jpg",
+        "bestiary/css/gallery.css",
+        "bestiary/gallery.html",
+        "bestiary/js/gallery.js",
+        "bestiary/js/podium.js",
+        "bestiary/js/showcase.js",
+        "dropins/slots.json"
+      ]
     }
   ]
 }

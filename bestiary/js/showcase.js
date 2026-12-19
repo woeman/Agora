@@ -1,3 +1,4 @@
+import {addPodium} from './podium.js';
 import {seaGallery} from './tiamat-sea.js';
 import {falakVoid} from './falak-void.js';
 import {apepSun} from './apep-eclipse.js';
@@ -53,26 +54,13 @@ export function showcase(cv,progress) {
   fill.position.set(2,1.25,4.4);scene.add(fill);
   const turn=new T.Group();
   scene.add(turn,key,rim,new T.HemisphereLight(0xfff2e4,0x95776d,1.42));
-  for(const [r,h,y,color] of [[.94,.115,-.168,0x102731],[.921,.02,-.107,0xf2bd6d],
-    [.9,.055,-.075,0x1e546c],[.862,.024,-.038,0xce9349],[.818,.029,-.014,0x153c4e]]) {
-    const tier=new T.Mesh(new T.CylinderGeometry(r,r+.012,h,64),
-      new T.MeshStandardMaterial({color,roughness:.46,metalness:.29}));
-    tier.position.y=y;tier.receiveShadow=true;scene.add(tier);
-  }
-  const ticks=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({color:0xf2c579,metalness:.49}),72);
-  const stamp=new T.Object3D();
-  for(let i=0;i<72;i++){
-    const a=i*Math.PI/36;
-    stamp.position.set(Math.sin(a)*.762,.003,Math.cos(a)*.762);
-    stamp.rotation.y=a; stamp.scale.set(i%6?.009:.025,.005,i%6?.039:.081);
-    stamp.updateMatrix();ticks.setMatrixAt(i,stamp.matrix);
-  }
-  scene.add(ticks);
+  addPodium(scene);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   // Each Falak rank has a different profile. Preserve manual orbit adjustments on rank changes.
   const falakYaw=[.733,-.593,-.105],falakTilt=[.296,.209,.157];
   function reset(){
+    if(profile?.id==='ghoul'){yaw=.06;tilt=.105;zoom=1;dirty=true;return}
     if(profile?.id==='tiamat'||profile?.id==='falak'){
       yaw=0;tilt=.19;zoom=1;dirty=true;return;
     }
@@ -86,7 +74,12 @@ export function showcase(cv,progress) {
     }
     if(profile?.finish.jinn){yaw=.08;tilt=.13;zoom=1;dirty=true;return}
     if(profile?.finish.sky){yaw=.1;tilt=.143;zoom=1;dirty=true;return}
-    yaw=profile?.id==='fafnir'?.68:profile?.id==='zahhak'?-.07:profile?.id==='peri'?.156:0;tilt=['peri','zahhak','nasnas'].includes(profile?.id)?.105:.19;zoom=1;dirty=true}
+    const id=profile?.id;
+    yaw=id==='fafnir'?.68:id==='zahhak'?-.07:id==='peri'?.156:id==='lamassu'?[0,1.036,.924,.271][profile.star]:
+      id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:!id||id==='nasnas'?0:.46;
+    tilt=id==='kraken'?.35:['peri','zahhak','nasnas'].includes(id)?.105:.19;
+    zoom=1;dirty=true;
+  }
   function resize(){
     const {width,height}=cv.parentElement.getBoundingClientRect();
     if(!width||!height)return;
@@ -260,11 +253,29 @@ export function showcase(cv,progress) {
       const turnAmount=2*Math.abs(Math.sin(yaw/2))+Math.abs(tilt-.19);
       range=T.MathUtils.lerp(range,orbit*profile.finish.galleryScale[i],T.MathUtils.smoothstep(turnAmount,0,.47));
     }
-    const dist=range*zoom/Math.min(1,camera.aspect*.94);
+    let dist=range/Math.min(1,camera.aspect*.94);
     const focus=profile?.id==='fafnir'?(cast?2.15*profile.finish.galleryScale[profile.star-1]:.14):
       profile?.id==='manticore'&&cast?.65:0;
     const x=focus*Math.sin(yaw),z=focus*Math.cos(yaw);
-    camera.position.set(x,y+Math.sin(elevation)*dist,z+Math.cos(elevation)*dist);
+    // Fit the lower front edge of the plinth, keeping the existing headroom.
+    // Work at neutral zoom so the wheel can still bring a creature in close.
+    const tangent=Math.tan(T.MathUtils.degToRad(camera.fov*.5));
+    const sine=Math.sin(elevation),cosine=Math.cos(elevation);
+    const depth=dist+(y+.20)*sine-(.94-z)*cosine;
+    const bottom=(y+.20)*cosine+(.94-z)*sine;
+    const margin=.94;
+    const drop=Math.max(0,bottom-margin*tangent*depth)/(cosine+margin*(1-tangent*sine));
+    y-=drop;
+    dist+=drop/tangent;
+    // The outside lip can still meet a side on a portrait tablet. Fit its
+    // tangent to the horizontal field of view, except on deliberate pans.
+    if(!focus){
+      const side=margin*tangent*camera.aspect;
+      const rimDistance=.94*Math.hypot(1,side*cosine)/side-(y+.20)*sine;
+      dist=Math.max(dist,rimDistance);
+    }
+    dist*=zoom;
+    camera.position.set(x,y+sine*dist,z+cosine*dist);
     camera.lookAt(x,y,z);
     if(split){
       camera.updateMatrixWorld();
@@ -352,11 +363,7 @@ export function showcase(cv,progress) {
       }
     }
     clear();profile=ranked;mirror=echo;
-    if(!keepCamera){
-      reset();
-      if(ranked && !ranked.finish.firstBlood && !ranked.finish.sky && !jinn && !hollow && !nasnas && id!=='peri' && id!=='zahhak'){yaw=id==='lamassu'?[0,1.036,.924,.271][star]:id==='manticore'?-.67:id==='kusarikku'?.88:id==='kraken'?.29:.46;tilt=id==='kraken'?.35:.19}
-    }
-    if(!keepCamera && ranked?.id==='ghoul'){yaw=.06;tilt=.105}
+    if(!keepCamera)reset();
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
     rim.color.setHex(ranked?0xb1d4ff:0x99dfff);
