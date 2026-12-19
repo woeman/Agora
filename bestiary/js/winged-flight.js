@@ -80,12 +80,16 @@ function ensure(f){
     yaw:f.g.rotation.y,bank:0,point:new T.Vector3(),last:null,pitch:0,drop:0,
     hunts,passes:0,homeOrder:f.body.rotation.order,route:{},pathTime:0};
   f.body.rotation.order='YXZ';
+  // Simurgh's authored stroke runs shoulder to wrist to individual primaries.
+  // Keep the flight path and talon choreography, without bending the wings twice.
+  const feathered=f.cid==='simurgh' && f.body.getObjectByName('primary_L_01')?.isBone;
   f.body.traverse(node=>{
     if(node.isBone && hunts){
       if(node.name==='neck')air.neck={node,base:node.quaternion.clone()};
       if(/^(body|chest|thigh_[LR]|talon_[LR]|tail0)$/.test(node.name))
         air.joints.push({node,base:node.quaternion.clone()});
     }
+    if(feathered)return;
     const k=/^wing_([LR])_0?([1-4])$/.exec(node.name);
     if(k)air.stroke.push({node,s:k[1]==='L'?1:-1,i:Number(k[2]),base:node.quaternion.clone()});
     else if(/^wing_fold(_R)?$/.test(node.name))air.stroke.push({node,s:node.name.endsWith('_R')?-1:1,i:1,base:node.quaternion.clone()});

@@ -65,10 +65,15 @@ for(const night of [false,true]){
     await sync(battle);
     const f=board.byUid(u.uid),foes=enemies.map(v=>board.byUid(v.uid));
     assert.equal(f.modelKey,form.key);
-    assert.equal(Object.keys(f.acts).length,13);
+    assert.equal(Object.keys(f.acts).length,15);
     assert(f.performance?.ossuary);
+    for(const clip of ['run','stalk','idle','walk','taunt','cast'])assert(f.acts[clip],clip);
+    const hook=f.body.getObjectByName('launch');
+    assert(hook?.isBone,'volley must originate at the hook socket');
     const group=f.body.getObjectByName('Tail Spines'),quills=group.children.slice(0,3);
     const dust=group.getObjectByName('Paw dust');
+    const flare=group.getObjectByName('Venom flare'),wake=group.getObjectByName('Ember wakes');
+    const impacts=group.getObjectByName('Spine impacts');
     const joint=f.body.getObjectByName('root'),bind=joint.position.clone();
     const state=battle.R.state(),before=structuredClone(battle.units);
     const rate=board.playbackRate=star===2?2:1;
@@ -81,11 +86,17 @@ for(const night of [false,true]){
       assert.equal(f.active,f.acts[clip]);assert.equal(f.lunge,0);
       const duration=f.active.getClip().duration/f.active.getEffectiveTimeScale();
       const hit=Math.ceil((cast?.747:.595)*duration*40/rate);
-      let lifted=false,fired=false;
+      let lifted=false,fired=false,charged=false;
       for(let k=1;k<=hit;k++){
         board.frame();
         if(dust.visible)lifted=true;
         if(quills.every(q=>q.visible))fired=true;
+        if(flare.visible){
+          assert(flare.getWorldPosition(new T.Vector3()).distanceTo(hook.getWorldPosition(new T.Vector3()))<1e-5);
+          charged=true;
+        }
+        assert.equal(wake.visible,quills.some(q=>q.visible));
+        if(wake.visible)assert(wake.geometry.attributes.position.array.every(Number.isFinite));
         assert(joint.position.distanceTo(bind)<1e-6);
         for(let i=0;i<targets.length;i++){
           assert.equal(numbers.filter(n=>n===(night?'−':'-')+(83+i)).length,k<hit?0:1,clip+' contact at '+k+' of '+hit);
@@ -103,11 +114,14 @@ for(const night of [false,true]){
           assert(Math.abs(f.body.position.z+reach-f.g.position.distanceTo(foes[0].g.position))<.27);
         }
       }
-      assert(lifted);assert.equal(fired,cast);
+      assert(lifted);assert.equal(fired,cast);assert.equal(charged,cast);assert.equal(impacts.visible,cast);
       assert(quills.every(q=>!q.visible));
-      advance(Math.ceil(.48*duration*40/rate));
+      // Heavy hits pause the picture for up to three ticks in real time.
+      advance(Math.ceil(.48*duration*40/rate)+3);
       assert(!f.ossuaryStrike&&!dust.visible&&!f.acts[clip].isRunning());
-      assert(Math.abs(f.body.position.z)<1e-5);
+      assert(!impacts.visible&&!wake.visible&&!flare.visible);
+      // Circling resumes between swings. No part of the strike remains.
+      assert(Math.abs(f.body.position.z-f.footLast.z)<1e-5);
     }
     assert.deepEqual(battle.units,before);assert.equal(battle.R.state(),state);
     board.playbackRate=1;
@@ -127,4 +141,28 @@ for(const night of [false,true]){
   assert.equal(original.modelKey,id);assert(!original.performance);
   board.sync([]);board.models[key]=cache;
 }
-console.log('PASS Manticore ranks, four melee contacts, targeted Tail Spines, both boards, 1x/2x, recovery and fallback');
+// A gallery viewer can seek to mid-volley and rewind without opponents.
+// The displayed rig and its cached source must not share animated eye glow.
+const {ossuaryPerformance}=await import('../bestiary/js/ossuary.js');
+for(const star of [1,2,3]){
+  const bytes=readFileSync(new URL(modelFile(rankForm(id,star).key),root));
+  const gl=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+  const model=new T.Group();model.add(gl.scene);
+  let eye;model.traverse(o=>{if(o.isSkinnedMesh&&/ (amber|ivory)$/.test(o.material.name))eye=o});
+  const source=eye.material;
+  const effect=ossuaryPerformance(model,rankForm(id,star),star!==3);
+  const group=model.getObjectByName('Tail Spines'),quills=group.children.slice(0,3);
+  const mix=new T.AnimationMixer(model),action=mix.clipAction(gl.animations.find(c=>c.name==='cast')).play();
+  function seek(t){
+    action.time=action.getClip().duration*t;mix.update(0);
+    effect.update('cast',t);
+    return quills.map(q=>q.position.toArray());
+  }
+  const first=seek(.644);
+  assert(quills.every(q=>q.visible));
+  assert(eye.material!==source&&eye.material.emissiveIntensity>source.emissiveIntensity);
+  seek(.39);assert(!quills.some(q=>q.visible));
+  assert.deepEqual(seek(.644),first);
+  effect.dispose();assert.equal(eye.material,source);assert(!group.parent);
+}
+console.log('PASS Manticore ranks, four melee contacts, targeted Tail Spines, both boards, 1x/2x, recovery, fallback, gallery seek and disposal');

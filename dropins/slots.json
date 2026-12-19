@@ -1490,6 +1490,52 @@
         "bestiary/js/showcase.js",
         "dropins/slots.json"
       ]
+    },
+    {
+      "branch": "chatgpt/persia-rebuild-2026-12-20",
+      "requestedBy": "Will",
+      "pullRequest": 218,
+      "reason": "Will requested integration of the approved three ranks of Simurgh and Manticore, matching shop and Bestiary cards, a combat preview before merge, and a backlog note about animating water dragon heads. Includes the two combat effects, rig compatibility and their tests.",
+      "files": [
+        "CREATIVE_VISION.md",
+        "bestiary/art/paintings/manticore-1.jpg",
+        "bestiary/art/paintings/manticore-2.jpg",
+        "bestiary/art/paintings/manticore-3.jpg",
+        "bestiary/art/paintings/simurgh-1.jpg",
+        "bestiary/art/paintings/simurgh-2.jpg",
+        "bestiary/art/paintings/simurgh-3.jpg",
+        "bestiary/art/portraits/manticore-1.webp",
+        "bestiary/art/portraits/manticore-2.webp",
+        "bestiary/art/portraits/manticore-3.webp",
+        "bestiary/js/board.js",
+        "bestiary/js/healing-feather.js",
+        "bestiary/js/nocturne-combat.js",
+        "bestiary/js/nocturne-finish.js",
+        "bestiary/js/nocturne-ranks.js",
+        "bestiary/js/ossuary.js",
+        "bestiary/js/sky-fire.js",
+        "bestiary/js/winged-flight.js",
+        "bestiary/models/manticore.glb",
+        "bestiary/models/simurgh.glb",
+        "bestiary/modes/js/portraits.js",
+        "bestiary/ranks/nocturne/manticore-1.glb",
+        "bestiary/ranks/nocturne/manticore-1.webp",
+        "bestiary/ranks/nocturne/manticore-2.glb",
+        "bestiary/ranks/nocturne/manticore-2.webp",
+        "bestiary/ranks/nocturne/manticore-3.glb",
+        "bestiary/ranks/nocturne/manticore-3.webp",
+        "bestiary/ranks/nocturne/simurgh-1.webp",
+        "bestiary/ranks/nocturne/simurgh-2.glb",
+        "bestiary/ranks/nocturne/simurgh-2.webp",
+        "bestiary/ranks/nocturne/simurgh-3.glb",
+        "bestiary/ranks/nocturne/simurgh-3.webp",
+        "dropins/slots.json",
+        "tools/test-court.mjs",
+        "tools/test-healing-feather.mjs",
+        "tools/test-manticore.mjs",
+        "tools/test-nocturne-combat.mjs",
+        "tools/test-sapphire-arena.mjs"
+      ]
     }
   ]
 }

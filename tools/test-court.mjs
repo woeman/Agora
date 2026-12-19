@@ -17,7 +17,7 @@ import {burn} from '../bestiary/js/firelight.js';
 import {fullRoster} from '../bestiary/js/edition.js';
 
 // A promoting offer follows the same form as its new board portrait.
-for (const id of ['girtablilu','marid','pazuzu','kraken','bahamut','karkadann','mushussu','garuda','anzu','whitediv','jormungandr','apep','falak','tiamat']) {
+for (const id of ['simurgh','manticore','girtablilu','marid','pazuzu','kraken','bahamut','karkadann','mushussu','garuda','anzu','whitediv','jormungandr','apep','falak','tiamat']) {
   for (const star of [1,2,3]) {
     const card = nocturneOffer(byId[id],star);
     assert.equal(card,painting(byId[id],undefined,star));

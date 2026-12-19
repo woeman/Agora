@@ -5,7 +5,9 @@ import * as T from 'three';
 const sockets = {
   roc:     [.193, .064, .431, .078, [1, .25, .012]],
   huma:    [.049, .028, .160, .019, [.61, .085, 1]],
-  simurgh: [.053, .010, .103, .018, [.014, 1, .79]]
+  // Hound skull local bind frame. The amber, jade and gold irises use
+  // the authored emission of the rank-specific eye mesh.
+  simurgh: [.117, .0534, .233, .012, [.014, 1, .79]]
 };
 
 // Both trails and the two bright cores share a single draw. The bill and the
@@ -92,25 +94,27 @@ function plan(mesh,id) {
     tests.push('(skinIndex.x >= '+start+'.0 && skinIndex.x <= '+i+'.0)');
   }
   const cut=id==='roc'?.73:queen?.29:0,cols=id==='roc'?15:12,rows=id==='roc'?8:7;
+  // The train extends aft (-Z), while both wing rigs are measured vertically.
+  const along=i=>fan?-pos.getZ(i):pos.getY(i);
   let top=-Infinity,bottom=Infinity,extent=0;
   const all=[];
   for(let i=0;i<pos.count;i++){
     if(!bones[j.getX(i)]||Math.abs(pos.getX(i))<cut)continue;
     all.push(i);
-    const y=pos.getY(i);
+    const y=along(i);
     bottom=Math.min(bottom,y);top=Math.max(top,y);
     extent=Math.max(extent,Math.abs(pos.getX(i)));
   }
   if(!all.length||top<=bottom||extent<=cut)return null;
   const bins=[new Map(),new Map()],edges=[new Map(),new Map()];
   for(const i of all){
-    const x=pos.getX(i),y=pos.getY(i),side=x>0?1:0;
+    const x=pos.getX(i),y=along(i),side=x>0?1:0;
     const col=Math.min(cols-1,Math.floor(cols*(Math.abs(x)-cut)/(extent-cut)));
     const row=Math.min(rows-1,Math.floor(rows*(y-bottom)/(top-bottom)));
     const key=col*rows+row;
     const old=bins[side].get(key),edge=edges[side].get(col);
     if(old===undefined||pos.getZ(i)>pos.getZ(old))bins[side].set(key,i);
-    if(edge===undefined||(queen?y<pos.getY(edge):y>pos.getY(edge)))edges[side].set(col,i);
+    if(edge===undefined||(queen?y<along(edge):y>along(edge)))edges[side].set(col,i);
   }
   const picks=bins.map((bin,i)=>Array.from(new Set([...edges[i].values(),...bin.values()])));
   const data={picks,mask:'('+tests.join(' || ')+')'};
@@ -236,7 +240,7 @@ function featherRain(mesh,group,samples,lite,clock){
 
 function plumage(model,id,lite,clock) {
  const roc=id==='roc',queen=id==='huma',fan=id==='simurgh';
- const name=roc?'Roc vanes':queen?'Sunlit silk':'Lapis filigree';
+ const name=roc?'Roc vanes':queen?'Sunlit silk':'Simurgh sea';
  let mesh;
  model.traverse(o=>{ if(o.isSkinnedMesh&&o.material?.name===name)mesh=o; });
  if(!mesh)return null;
@@ -252,23 +256,13 @@ function plumage(model,id,lite,clock) {
  let seed=764183;
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  const drive={value:0},uniforms={skyTime:clock,skyPower:drive};
- const rainbow=`
-  vec3 spectral(float t){
-   return 0.51 + 0.49*cos(t+vec3(0.0,-2.0944,2.0944));
-  }`
  const shell=fan?`
-  // Sweep outwards from the base of the tail in bands, then split each band into petals.
-  vec2 p=skyRest.xy+vec2(0.0,0.095);
-  float r=length(p);
-  float ang=atan(p.x,p.y+0.00005);
-  float k=cos(ang*16.0+1.4*sin(5.0*r-2.0*skyTime));
-  float f=r*16.1-3.9*skyTime+1.23*k;
-  vec3 hue=spectral(f+0.34*sin(ang*9.0));
-  float light=pow(0.5+0.5*cos(f*1.25+2.0*k),6.0);
-  float strength=skyMask*(0.57+0.17*skyPower);
-  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(hue*2.15+0.32),strength);
-  totalEmissiveRadiance+=skyMask*((0.069+light*0.31+0.088*rim+0.05*skyPower)*hue*hue
-   +vec3(0.54,0.26,0.048)*pow(0.5+0.5*k,13.0)*light);
+  // Catch light on the long train as it unfolds. The peacock eyes are
+  // painted into the feathers and move on 35 independent chains.
+  float wave=.5+.5*cos(11.*skyRest.z+skyTime*3.8+4.*abs(skyRest.x));
+  float glint=pow(wave,8.)*(.25+.75*rim);
+  vec3 sheen=mix(vec3(.018,.34,.27),vec3(.93,.67,.29),wave);
+  totalEmissiveRadiance+=skyMask*sheen*(.12*rim+.24*glint);
  `:roc?`
   float x=abs(skyRest.x);
   float s=skyRest.y*7.4-7.0*skyTime+2.5*sin(x*5.5+skyRest.z*6.0+skyTime*2.3);
@@ -283,7 +277,7 @@ function plumage(model,id,lite,clock) {
  // Emissive patterns follow the original rest coordinates so they never slide off the feathers.
  const original=mesh.material,material=mesh.material=original.clone();
  const region=roc?'clamp((abs(position.x)-.57)/.86,0.,1.)':
-   queen?'clamp((abs(position.x)-.24)/.32,0.,1.)':'clamp(length(position.xy)*3.6,.1,1.)';
+   queen?'clamp((abs(position.x)-.24)/.32,0.,1.)':'smoothstep(.88,2.35,-position.z)';
   material.customProgramCacheKey=()=>('winged-aura-'+id)
   material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,uniforms)
@@ -292,7 +286,7 @@ function plumage(model,id,lite,clock) {
     skyMask=${layout.mask}?${region}:0.0;
     skyRest=position;
    `)
-   shader.fragmentShader='uniform float skyTime,skyPower; varying float skyMask; varying vec3 skyRest;\n'+rainbow+'\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+   shader.fragmentShader='uniform float skyTime,skyPower; varying float skyMask; varying vec3 skyRest;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
     {
      float rim=pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),1.7);
@@ -343,10 +337,10 @@ function plumage(model,id,lite,clock) {
     opacity=smoothstep(0.0,0.18,life)*(1.0-smoothstep(0.57,1.0,life));
    #elif defined(PRISM)
     travel=life+q*0.048;
-    vec3 vel=normalize(vec3(source.x,source.y-0.59,0.13));
+    vec3 vel=normalize(vec3(.31*source.x,.38,-.84));
     anchor+=span*travel*vel;
     anchor.x+=0.043*sin(4.0*travel+seed)*travel;
-    anchor.z+=0.044;
+    anchor.y+=0.014;
     opacity=smoothstep(0.0,0.18,life)*(1.0-smoothstep(0.58,1.0,life));
    #endif
    vec4 mv=modelViewMatrix*vec4(anchor,1.0);
@@ -361,7 +355,6 @@ function plumage(model,id,lite,clock) {
   uniform float skyTime,skyPower;
   varying vec2 ribbon;
   varying vec3 state;
-  ${rainbow}
   void main(){
    float x=abs(ribbon.x),q=ribbon.y;
    float glow=state.x*(1.0+0.3*skyPower);
@@ -379,7 +372,7 @@ function plumage(model,id,lite,clock) {
     alpha=glow*(0.69*edge+0.15*pow(1.0-x,2.0))*smoothstep(0.0,0.18,q)*(1.0-smoothstep(0.63,1.0,q));
    #else
     #ifdef PRISM
-     col=mix(vec3(.96,.68,.33),spectral(5.0*skyTime+seed),.68);
+     col=mix(vec3(.96,.68,.33),vec3(.17,.89,.81),.5+.5*sin(seed+skyTime));
     #else
      col=mix(vec3(1.0,.28,.009),vec3(1.,.95,.47),state.y);
     #endif
@@ -417,59 +410,7 @@ function plumage(model,id,lite,clock) {
  }else if(fan){
   ribbons('PRISM',samples.length,3,.003,.009,.075,.279,.27,.43)
  }
- let halo
- if(fan){
-  const veil=new T.ShaderMaterial({
-   transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
-   uniforms,toneMapped:false,
-   vertexShader:`
-    varying vec2 vPetal;
-    void main(){vPetal=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
-   `,
-   fragmentShader:`
-    varying vec2 vPetal;
-    uniform float skyTime,skyPower;
-    ${rainbow}
-    float contour(float s,float w){
-     float aa=max(0.0011,fwidth(s)*0.88);
-     return 1.0-smoothstep(w,w+aa,abs(s));
-    }
-    void main(){
-     float r=length(vPetal);
-     float t=skyTime;
-     float angle=atan(vPetal.y,vPetal.x+0.00001);
-     float a=angle+t*.076;
-     float b=angle-t*.095;
-     float petal=0.5+0.5*cos(a*18.);
-     float inner=0.5+0.5*cos(b*12.);
-     float vein=0.5+0.5*cos(b*36.+1.94*sin(13.*r-1.8*t));
-     float rays=pow(0.5+0.5*cos(72.*a-1.5*sin(9.*r-t)),5.0);
-     float radius=0.595+0.251*sqrt(petal)+0.018*cos(t*1.93);
-     float pulse=fract(r*4.3-0.43*t);
-     float wave=1.0-smoothstep(.004,.074,abs(pulse-.5));
-     float glint=pow(petal,13.)*exp(-95.*abs(r-radius));
-     vec3 gold=vec3(1.,.73,.28),jade=vec3(.028,.96,.91);
-     vec3 rainbow=spectral(11.0*r-2.1*t+2.26*cos(12.0*a));
-     float k=0.065*contour(r-.867,.002)+0.25*contour(r-.847,.0015);
-     k+=0.33*contour(r-radius,.002)+.20*contour(r-.954*radius,.001);
-     k+=.28*contour(r-.773,.0015)+.08*contour(r-.752,.002);
-     k+=.26*contour(r-.566-inner*.194,.002)+.13*contour(r-.394-.19*sqrt(inner),.006);
-     float glow=exp(-14.*abs(r-radius))*(.29+.13*petal);
-     float corona=(.19+.36*rays)*exp(-10.*abs(r-.731));
-     float rays2=smoothstep(.56,.85,r)*pow(vein,6.0)*.11;
-     vec3 color=gold*(k+glint*1.17+rays2)+mix(jade,rainbow,.36)*corona;
-     color+=mix(jade,rainbow,.65)*(glow+wave*.162+vein*.045);
-     float fade=smoothstep(.28,.59,r)*(1.0-smoothstep(.875,1.,r));
-     gl_FragColor=vec4(color,fade*(.87+skyPower*.29));
-    }
-   `
-  })
-  veil.forceSinglePass=true
-  halo=new T.Mesh(new T.PlaneGeometry(2,2),veil)
-  halo.name='Peacock aureole';halo.renderOrder=-4;halo.frustumCulled=false
-  group.add(halo)
- }
- const local=new T.Matrix4(),tailBox=new T.Box3();
+ const local=new T.Matrix4();
  function update() {
    // Only these sampled vertices need a CPU skinning pass. Bind matrices
    // are refreshed after the AnimationMixer and the procedural wing offsets.
@@ -477,12 +418,10 @@ function plumage(model,id,lite,clock) {
    root.updateMatrixWorld(true);
    if(rain){rain();return;}
    local.copy(group.matrixWorld).invert().multiply(mesh.matrixWorld);
-   if(halo)tailBox.makeEmpty();
    for(let i=0;i<samples.length;i++){
      const p=samples[i];
      mesh.getVertexPosition(p.index,p.at);
      p.at.applyMatrix4(local);
-     if(halo)tailBox.expandByPoint(p.at);
    }
    for(let j=0;j<batches.length;j++){
      const {anchors,source}=batches[j];
@@ -491,12 +430,6 @@ function plumage(model,id,lite,clock) {
        source.setXYZ(i,v.x,v.y,v.z);
      }
      source.needsUpdate=true;
-   }
-   if(halo){
-     const lo=tailBox.min,hi=tailBox.max;
-     halo.position.set((lo.x+hi.x)*.5,lo.y+(hi.y-lo.y)*.41,lo.z-.086);
-     const radius=Math.max((hi.x-lo.x)*.593,(hi.y-lo.y)*.681);
-     halo.scale.set(radius,radius*.84,1);
    }
  }
  function dispose(){
@@ -513,7 +446,11 @@ export function skyFire(model,id,star,lite=false) {
   const head=model.getObjectByName('head');
   if(!head?.isBone)return null;
   const clock={value:0};
-  const eyes=gaze(head,sockets[id],star,clock);
+  const profile=sockets[id].slice();
+  if(id==='simurgh')model.traverse(o=>{
+    if(o.material?.name==='Simurgh aqua')profile[4]=o.material.emissive.toArray();
+  });
+  const eyes=gaze(head,profile,star,clock);
   const wings=star===3?plumage(model,id,lite,clock):null;
   let disposed=false;
   function update(dt=0){

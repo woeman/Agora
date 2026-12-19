@@ -93,7 +93,7 @@ export function finishRank(root, form) {
       if(mat.transparent)mat.depthWrite=false;
       return;
     }
-    if(finish.sky){
+    if(finish.sky || form.id==='manticore'){
       // The feather atlas is multiplied by vertex colour. Reusing it as
       // emission would brighten even the dark tips of the primary feathers.
       mesh.frustumCulled=false;
