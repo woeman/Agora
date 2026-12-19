@@ -18,15 +18,15 @@ export const vellumLink = c => VELLUM + (c.story ? '#/read/' + c.story : '#/myth
 
 export const KINDS = {
   beast:     {name: 'Beast',     col: '#e0895a', th: [2, 4, 6], about: 'Front-line brutes that hit hard',
-    txt: ['Beasts heal for 15% of the damage they deal', '25%', '40%']},
+    txt: ['Beasts heal for 25% of the damage they deal', '35%', '50%']},
   serpent:   {name: 'Serpent',   col: '#7fd18a', th: [2, 4, 6], about: 'Venom that keeps on hurting',
     txt: ['Serpents’ attacks poison for 20 a second over 3 seconds', '35 a second', '60 a second']},
   winged:    {name: 'Winged',    col: '#9fc8ff', th: [2, 4, 6], about: 'Fliers clash in melee, then attack ground foes in reach twice before the next pass.',
-    txt: ['Winged dodge 15% of attacks', '25%, and they fly to the back row as the fight opens', '40%']},
+    txt: ['Winged dodge 22% of attacks', '30%, and they fly to the back row as the fight opens', '40%']},
   guardian:  {name: 'Guardian',  col: '#d7c27a', th: [2, 4, 6], about: 'Walls that protect those behind',
-    txt: ['Guardians gain 20 armour', '45 armour, and allies beside a Guardian gain 15', '80 armour']},
+    txt: ['Guardians gain 35 armour', '55 armour, and allies beside a Guardian gain 15', '85 armour']},
   trickster: {name: 'Trickster', col: '#c49bff', th: [2, 4, 6], about: 'Shape-shifters and schemers',
-    txt: ['Tricksters start with 35% of their power filled', '65%', 'Full power, so they act at once']},
+    txt: ['Tricksters start with 50% of their power filled', '60%', 'Full power, so they act at once']},
   deathless: {name: 'Deathless', col: '#b9c3c9', th: [2, 4, 6], about: 'Things that do not stay dead',
     txt: ['Deathless rise once at 25% health', '40%', '60%']},
 };
@@ -60,9 +60,9 @@ export const REALMS = {
   mesopotamia: {region: 'mideast', name: 'Mesopotamia', col: '#d9a35a', th: [2, 4, 6, 8],
     txt: ['Code of Laws: rivals deal 10% less damage', '20% less', '30% less', '45% less']},
   persia:  {region: 'mideast', name: 'Persia', col: '#4ab0a8', th: [2, 4, 6, 8],
-    txt: ['Book of Kings: your side attacks 10% faster', '20% faster', '35% faster', '55% faster']},
+    txt: ['Book of Kings: your side attacks 10% faster', '20% faster', '28% faster', '38% faster']},
   arabia:  {region: 'mideast', name: 'Arabia', col: '#e8c07a', th: [2, 4, 6, 8],
-    txt: ['Desert Mirage: Arabian creatures dodge 15% of attacks', '25%', '35%', '45%']},
+    txt: ['Desert Mirage: Arabian creatures dodge 22% of attacks', '28%', '35%', '45%']},
   india:   {region: 'asia', name: 'India', col: '#f0a040', th: [2, 4, 6, 8],
     txt: ['The Churning: every ally starts with a 100 shield', 'a 200 shield', 'a 320 shield', 'a 480 shield']},
   china:   {region: 'asia', name: 'China and Korea', col: '#e8584a', th: [2, 4, 6, 8],
@@ -494,13 +494,13 @@ export const CREATURES = [
 // Roles come from each creature's power. Effects are applied in sim.js (applySynergies).
 export const ROLES = {
   bulwark:    {name: 'Bulwark',    col: '#c9b07a', th: [2, 4, 6], about: 'Taunts and shields',
-    txt: ['Bulwarks gain 20% health', '40% health', '70% health']},
+    txt: ['Bulwarks gain 35% health', '50% health', '75% health']},
   juggernaut: {name: 'Juggernaut', col: '#b98a5e', th: [2, 4, 6], about: 'Stomps, kicks and stampedes',
     txt: ['Juggernauts gain 15 armour and their stuns last 30% longer', '30 armour, stuns 60% longer', '50 armour, stuns twice as long']},
   brawler:    {name: 'Brawler',    col: '#e07a5a', th: [2, 4, 6], about: 'Front-line fighters',
-    txt: ['Brawlers hit 15% harder', '30% harder', '50% harder']},
+    txt: ['Brawlers hit 30% harder', '40% harder', '55% harder']},
   assassin:   {name: 'Assassin',   col: '#a77ad9', th: [2, 4, 6], about: 'Leap to the back line',
-    txt: ['Assassins have a 15% chance to deal double damage', '30%', '45%']},
+    txt: ['Assassins have a 30% chance to deal double damage', '40%', '50%']},
   devourer:   {name: 'Devourer',   col: '#c0504d', th: [2, 4, 6], about: 'Drain and devour',
     txt: ['Devourers heal for 10% of all the damage they deal', '20%', '35%']},
   hunter:     {name: 'Hunter',     col: '#9ccc65', th: [2, 4], about: 'Bite and shoot several rivals',
@@ -512,10 +512,10 @@ export const ROLES = {
   trapper:    {name: 'Trapper',    col: '#7fb7a8', th: [2, 4], about: 'Pull, web and root',
     txt: ['Rivals hit by a Trapper’s power are held for 0.6 seconds', '1.2 seconds']},
   mystic:     {name: 'Mystic',     col: '#f2d07a', th: [2, 4, 6], about: 'Heal, hasten and protect',
-    txt: ['Healing and shields on your side are 25% stronger', '50% stronger', '90% stronger']},
+    txt: ['Healing and shields on your side are 50% stronger', '70% stronger', '100% stronger']},
 };
 export const DRAGONKIN = {name: 'Dragonkin', col: '#f0b44a', th: [2, 3], about: 'Dragons and the serpents of their blood',
-  txt: ['Dragonkin take 15% less damage from powers', '30% less']};
+  txt: ['Dragonkin take 25% less damage from powers', '40% less']};
 // every trait by key, for the panels
 export const TRAITS = {...REALMS, ...KINDS, ...ROLES, dragonkin: DRAGONKIN};
 
@@ -596,6 +596,10 @@ for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATU
 // Will (Dec 12): Anzu, the winged lion-eagle, is Mesopotamia's five; the Lamassu steps down to two. Abilities follow the new cost.
 { const a = CREATURES.find(x => x.id === 'anzu'); a.ab = {...a.ab, p: 320, stun: 1.5};
   const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
+// Playtests (tools/playtest-agora.mjs, Dec 19): set against two five-gold creatures in the same two places, Fafnir won 39%,
+// Apep 46% and Tiamat 84% (Zahhak 53% after the Persia trim). A hatched dragon should repay its quest without deciding the game alone: about 60 to 75%.
+{ const tune = (id, o) => Object.assign(CREATURES.find(x => x.id === id), o);
+  tune('fafnir', {hpMul: 1.25, atkMul: 1.2}); tune('apep', {hpMul: 1.25, atkMul: 1.1}); tune('tiamat', {hpMul: .85}); tune('zahhak', {hpMul: 1.1}); }
 
 export const byId = Object.fromEntries(CREATURES.map(c => [c.id, c]));
 

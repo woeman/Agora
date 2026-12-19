@@ -155,5 +155,9 @@ ok(Object.keys(ITEMS).length === 36, '36 full items (' + Object.keys(ITEMS).leng
 // the Meshy-only list matches the model files, so a new model is never left out of play by mistake (ph-<id>.glb are the philosophers, not creatures)
 { const fs = await import('fs'), files = fs.readdirSync(new URL('../bestiary/models/', import.meta.url)).filter(f => f.endsWith('.glb') && !f.startsWith('ph-')).map(f => f.slice(0, -4));
   ok(files.every(id => MODELLED.has(id)) && [...MODELLED].every(id => files.includes(id) && byId[id]), 'MODELLED lists exactly the creatures with a models/<id>.glb'); }
+// bot playtests (tools/playtest-agora.mjs): whole live games with every seat a bot play out to one keeper
+{ const {playGames} = await import('./playtest-agora.mjs'), r = playGames(4, 3, true);
+  ok(r.len.every(n => n > 10 && n < 120), 'playtest games end (' + r.len.join() + ')');
+  ok(r.P.smart.length === 12 && r.P.plain.length === 16 && [...r.P.smart, ...r.P.plain].every(x => x >= 1 && x <= 8), 'every rival gets a place'); }
 console.log(fail ? fail + ' failures' : 'Bestiary: all checks pass (' + CREATURES.length + ' creatures, ' + n + ' fights, ' + lobbies + ' full lobbies)');
 process.exit(fail ? 1 : 0);

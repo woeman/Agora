@@ -10,7 +10,7 @@
 import {fullRoster} from '../../../js/edition.js';
 import {RIGGED} from '../../../js/roster.js';
 // =====================================================================
-import {CREATURES, REALMS, KINDS, byId, MAXLVL, XPNEED, LVL_ODDS, placesOf} from '../../../js/data.js';
+import {CREATURES, REALMS, KINDS, TRAITS, byId, MAXLVL, XPNEED, LVL_ODDS, placesOf, traitsOf} from '../../../js/data.js';
 import {COPIES, STAR_COPIES, left, take, give} from '../../../js/pool.js';
 import {createBattle, rng, traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {roundOf, damageFor, STAGE_DMG, placeArmy, flip, START_HP, PLAYERS} from '../../../js/lobby.js';
@@ -66,7 +66,13 @@ export function newGame(setup) {
   return G;
 }
 function makeEggs2(region) { const E = {}; for (const d of regionDragons(region)) E[d.id] = {n: 0, done: false}; return E; }
-function homeRealm(G, want) { const rs = Object.keys(REALMS).filter(k => REALMS[k].region === G.region); return rs.includes(want) ? want : pick(G.R, rs); }
+// a rival's favoured homeland: its own if this region's shop has at least three of its creatures, otherwise one that does
+// (until every region is modelled, most shops lend the Middle East's creatures, so Japan or Olympus would favour nothing)
+function homeRealm(G, want) {
+  const n = k => regionPool(G.region).filter(c => c.realm === k).length;
+  let rs = Object.keys(REALMS).filter(k => REALMS[k].region === G.region && n(k) >= 3); if (!rs.length) rs = Object.keys(REALMS).filter(k => n(k) >= 3);
+  return rs.includes(want) ? want : pick(G.R, rs);
+}
 function player(G, id, name, title, bot) {
   return {id, name, title, bot, hp: G.startHp, gold: (G.setup.quick ? 5 : 2) + (!bot && G.setup.relaxed ? 4 : 0), lvl: 3, xp: 0, streak: 0, wins: 0, pvpWins: 0, out: 0,
     board: [], bench: [], roster: [], shop: [], lock: false, tray: [], freeRolls: 0,
@@ -419,11 +425,36 @@ function lay(G, p, wid, n, free) {
 export function layStone(G, wid, n = 2) { const me = you(G); me.focus = wid; return lay(G, me, wid, n, false); }
 
 // ------------------------------------------------------------------ fights
-function botArmyUnits(p) {
-  const value = u => byId[u.cid].cost * (u.star === 1 ? 1 : u.star === 2 ? 3 : 9) + (byId[u.cid].realm === p.realm || byId[u.cid].kinds[0] === p.kind ? 1.5 : 0);
+// A rival fields its best creatures up to its level, and reads its synergies the way a player does: each creature is
+// worth its gold (three copies for a ★★, nine for a ★★★), plus a little for its favoured homeland or kind, plus
+// SYN_W for every synergy tier it lights. A dragon takes two places and only one fields. (p.plain, for playtests only,
+// is the old rival that ignores synergies.)
+const SYN_W = 4;
+function botArmyUnits(p, roster = p.roster) {
+  const fav = d => d.realm === p.realm || d.kinds[0] === p.kind ? 1.5 : 0;
+  const value = u => byId[u.cid].cost * STAR_COPIES[u.star] + fav(byId[u.cid]);
   const out = []; let used = 0, dragon = false;
-  for (const u of p.roster.slice().sort((a, b) => value(b) - value(a))) { const d = byId[u.cid], w = d.dragon ? 2 : 1; if (d.dragon && dragon) continue; if (used + w > p.lvl) continue; out.push(u); used += w; if (d.dragon) dragon = true; }
-  return out;
+  const fits = u => { const d = byId[u.cid], w = d.dragon ? 2 : 1; return !(d.dragon && dragon) && used + w <= p.lvl; };
+  const take = u => { out.push(u); used += byId[u.cid].dragon ? 2 : 1; if (byId[u.cid].dragon) dragon = true; };
+  const sorted = roster.slice().sort((a, b) => value(b) - value(a));
+  if (p.plain) { for (const u of sorted) if (fits(u)) take(u); return out; }
+  const left = sorted.slice();
+  for (;;) {
+    const counts = traitCounts(out), have = new Set(out.map(u => u.cid));
+    let best = null, score = -1;
+    for (const u of left) {
+      if (!fits(u)) continue; const d = byId[u.cid]; let lit = 0;
+      if (!have.has(u.cid)) for (const k of traitsOf(d)) { const n = counts[k] || 0, add = d.dragon && k === d.realm ? 3 : 1; lit += tierOf(k, n + add) - tierOf(k, n); }
+      const sc = value(u) + SYN_W * lit; if (sc > score) { score = sc; best = u; }
+    }
+    if (!best) return out; take(best); left.splice(left.indexOf(best), 1);
+  }
+}
+// would this creature light a synergy tier on the rival's board, or take one a step nearer?
+function botWants(p, cid) {
+  const board = botArmyUnits(p), d = byId[cid]; if (board.some(u => u.cid === cid)) return false;
+  const counts = traitCounts(board);
+  return traitsOf(d).some(k => { const n = counts[k] || 0, next = TRAITS[k] && TRAITS[k].th.find(t => t > n); return next && n > 0 && next - n <= (d.dragon && k === d.realm ? 3 : 1) + 1; });
 }
 const specsOf = list => list.map(u => ({cid: u.cid, star: u.star, c: u.c, r: u.r, items: u.items, uid0: u.uid}));
 export function armyOf(G, p) { return p.bot ? placeArmy(specsOf(botArmyUnits(p))) : specsOf(p.board); }
@@ -557,6 +588,9 @@ export function makeBattle(G, aP, aSpecs, bP, bSpecs, seed) {
 }
 function runOut(B) { let n = 0; while (!B.over && n++ < 2000) B.step(.05); if (!B.over) { B.over = true; B.winner = 'draw'; } return B; }
 
+// once you are out of a playtest that plays on, the rivals' rounds still run
+export function playOn(G) { if (!G.over && you(G).hp <= 0) endRound(G, {}); }
+
 // you: set up this round's fight. Returns null on a carousel round (no fight).
 export function startFight(G) {
   if (G.pending.length || G.over) return null;
@@ -617,7 +651,7 @@ export function finishFight(G) {
 function botFights(G) {
   const rd = roundOf(G.round), st = rd.stage; if (rd.kind === 'carousel') return;
   const me = you(G), live = rivals(G).filter(p => !(G.fightLog && G.fightLog.includes(p.id)));
-  const lastOpp = G.history && G.history.length ? G.history[G.history.length - 1].opp : null;
+  const lastOpp = me.hp > 0 && G.history && G.history.length ? G.history[G.history.length - 1].opp : null;
   if (rd.kind === 'pve') { for (const p of live) { const R = rng(G.seed + p.id * 31 + G.round); if (R() < Math.max(.05, .45 - st * .08)) p.hp -= 2; p.gold += R() < .6 ? 2 : 0; } return; }
   const rest = shuffle(G.R, live.filter(p => p.id !== lastOpp));
   while (rest.length >= 2) {
@@ -666,7 +700,8 @@ function endRound(G, results) {
     for (const u of [...p.roster, ...p.board, ...p.bench]) give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
     p.roster = []; if (p.bot) returnShop(G, p); say(G, p === me ? 'You are out.' : `${p.name} is out.`);
   }
-  if (me.hp <= 0) { G.over = {place: me.out, won: me.out === 1}; return; }
+  // playtests (tools/playtest-agora.mjs) set setup.untilLast to let the rivals play on after you fall
+  if (me.hp <= 0 && !(G.setup.untilLast && rivals(G).length > 1)) { if (G.setup.untilLast) for (const p of rivals(G)) p.out = 1; G.over = {place: me.out, won: me.out === 1}; return; }
   if (!rivals(G).length) { me.out = 1; G.over = {place: 1, won: true}; say(G, 'You are the last keeper standing.'); return; }
   // income, experience and the rivals' turn at the shop
   for (const p of alive(G)) {
@@ -695,7 +730,7 @@ function botTurn(G, p, st) {
   for (;;) {
     for (let i = 0; i < SHOP; i++) {
       const cid = p.shop[i]; if (!cid) continue; const d = byId[cid], price = priceOf(G, cid);
-      const fits = d.dragon || d.realm === p.realm || d.kinds[0] === p.kind, pairs = p.roster.some(u => u.cid === cid && u.star < 3), room = p.roster.length < p.lvl + 4;
+      const fits = d.dragon || d.realm === p.realm || d.kinds[0] === p.kind || (!p.plain && botWants(p, cid)), pairs = p.roster.some(u => u.cid === cid && u.star < 3), room = p.roster.length < p.lvl + 4;
       if (p.gold >= price && (fits || pairs || p.roster.length < p.lvl) && (room || pairs)) buy(G, i, p);
     }
     if (p.gold - 2 < keep || rolls >= 5 || p.gold < 4) break; p.gold -= 2; rolls++; fillShop(G, p);

@@ -331,7 +331,7 @@ import {traitData,traitPreview,effect,crest,forecast} from '../bestiary/modes/js
   }
   assert.match(effect('south',2),/4 seconds.*320/);
   assert.match(effect('trapper',1),/1\.2 seconds/);
-  assert.match(effect('guardian',2),/80 armour.*15 armour/);
+  assert.match(effect('guardian',2),/85 armour.*15 armour/);
   assert.match(effect('winged',2),/40%.*fly/);
   assert.match(effect('serpent',2),/60 a second over 3 seconds/);
   const k='mesopotamia',x=traitData(g,k),lam=x.members.find(m=>m.cid==='lamassu');
