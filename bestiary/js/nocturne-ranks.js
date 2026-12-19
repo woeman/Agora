@@ -25,7 +25,7 @@ const finishes = {
     sky:true, motif:'crown', colour:0xc46eff, light:3
   },
   simurgh: {
-    ranks:[['Simurgh',54,49],['The Healing Feather',53,47],['Mother of the Mountain',48,45]],
+    ranks:[['Simurgh',12,44],['The Healing Feather',10,44],['Mother of the Mountain',9,44]],
     boardScale:[.7,.71,.856], galleryScale:[.725,.843,1.038],
     sky:true, motif:'prism', colour:0x48ffe2, light:3.15
   },
@@ -85,7 +85,7 @@ const finishes = {
     motif:'hoard',colour:0xff912e,light:3.35
   },
   manticore: {
-    ranks:[['The Red Vigil',46,46],['The First Vault',46,48],['The Ossuary',49,55]],
+    ranks:[['The Red Vigil',19,49],['The First Vault',18,51],['The Ossuary',37,58]],
     galleryScale:[.75,.855,1], boardScale:[.87,1,1.14],
     motif:'ossuary',colour:0xc4edff,light:3.35
   },

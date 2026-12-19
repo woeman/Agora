@@ -7,6 +7,7 @@ import {flinch, critFlash} from './readability.js';
 import {airPoint,airStrike,winged,airborne,meetGround} from './winged-flight.js';
 import {biteTime,serpentStrike} from './damavand.js';
 import {contact,lamassuStrike} from './lamassu.js';
+import {healingFeather} from './healing-feather.js';
 import {cueOssuary} from './ossuary.js';
 import {runningBull,cueBull} from './last-door.js';
 import {wingImpact} from './bright-wings.js';
@@ -150,6 +151,11 @@ export function playNocturne(B,list,choose,play){
     if(cast)B.num(a,e.name||byId[a.cid]?.ab.name,'cast');
     a.lastAct=B.clock.elapsedTime;
     if(B.still||!fx)return {a,v,lag:0,cast,ranged:e.ranged};
+    if(cast && a.cid==='simurgh'){
+      play(a,clip);
+      const targets=healingFeather(B,a,tail);
+      return {a,v,cast,targets,lag:0};
+    }
     if(e.ruby && v)return {a,v,lag:fireRuby(B,a,v,missed),cast,ranged:true};
     if(!cast && v && B.battle && (winged(a)||e.clash)){
       play(a,clip);
@@ -255,14 +261,14 @@ export function playNocturne(B,list,choose,play){
     // Chain lightning travels from the previous victim. For area spells
     // a single wave carries the cast, while each victim gets a local hit.
     const shots=sequence.length?sequence:
-      (a.cid==='simurgh'?tail.filter(x=>x.t==='heal'):tail.filter(x=>x.t==='cloud'||victims.includes(x)));
+      tail.filter(x=>x.t==='cloud'||victims.includes(x));
     for(const [j,x] of shots.entries()){
       const to=B.byUid(x.t==='bolt'?x.b:x.u);
       const from=x.t==='bolt'?B.byUid(x.a):a;
       if(!to||!from)continue;
       const time=lag+Math.min(4,j)*(sequence.length?.126:a.cid==='zahhak'?.107:a.cid==='manticore'?.058:0);
       targets.set(to,time);
-      const fan=['manticore','zahhak','fafnir','simurgh'].includes(a.cid);
+      const fan=['manticore','zahhak','fafnir'].includes(a.cid);
       if(sequence.length||j===0||(fan&&j<4))passage(from,to,path,time,col,1);
     }
     if(a.cid==='huma')for(const ally of B.figs.values()){

@@ -2,12 +2,9 @@
 // 59.5% of each clip. Only the body moves, never the board piece or its cell.
 import * as T from 'three';
 
-const reach={
-  attack: [1.65,1.69,1.75],
-  attack2:[1.68,1.70,1.74],
-  attack3:[2.06,2.10,2.00],
-  attack4:[1.39,1.44,1.50]
-};
+// The four strikes alternate forepaws. These reaches are measured from
+// the planted root through the cutting edge of each claw at contact.
+const reach={attack:2.62,attack2:2.06,attack3:2.62,attack4:2.06};
 const contact=.595, launch=.566, arrival=.747;
 const ease=x=>T.MathUtils.smoothstep(x,0,1);
 const up=new T.Vector3(0,1,0);
@@ -29,7 +26,7 @@ export function cueOssuary(f,targets,clip,play){
   f.lunge=0;
   f.faceT=lag+.09;
   f.performance.aim(targets);
-  f.ossuaryStrike={action,target:targets[0],reach:reach[clip]?.[f.star-1]};
+  f.ossuaryStrike={action,target:targets[0],reach:reach[clip]};
   return lag;
 }
 
@@ -47,140 +44,177 @@ export function ossuaryFrame(f){
   f.body.position.z+=step*advance*(1-ease((t-.68)/.32));
 }
 
-// The same clock drives Gallery scrubbing and both arenas. All transient
-// material and colour changes belong to one instance, including mirrored teams.
+// Each trail is two intersecting tapered strips. Batch all three into one
+// draw call, retaining their silhouettes from the board and gallery cameras.
+function trails(group,lite){
+  const segments=lite?5:11;
+  const geo=new T.BufferGeometry(),indices=[],colours=[];
+  const pos=new T.BufferAttribute(new Float32Array(3*4*(segments+1)*3),3);
+  for(let q=0;q<3;q++){
+    for(let j=0;j<=segments;j++){
+      const a=(q*(segments+1)+j)*4,gain=(1-j/segments)**1.5;
+      for(let k=0;k<4;k++)colours.push(gain,gain*.30,gain*.062);
+      if(j!==segments)for(const k of [a,a+2])indices.push(k,k+1,k+4,k+1,k+5,k+4);
+    }
+  }
+  geo.setIndex(indices);geo.setAttribute('position',pos);
+  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.89,
+    blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
+  mesh.material.forceSinglePass=true;
+  mesh.name='Ember wakes';mesh.visible=false;mesh.frustumCulled=false;group.add(mesh);
+  const p=new T.Vector3(),side=new T.Vector3(),normal=new T.Vector3();
+  let used=0;
+  return {
+    draw(from,to,direction,progress,arc){
+      side.crossVectors(direction,up);
+      if(side.lengthSq()<1e-7)side.set(1,0,0);
+      side.normalize();normal.crossVectors(side,direction).normalize();
+      for(let j=0;j<=segments;j++){
+        const s=j/segments,u=Math.max(0,progress-s*.66),w=.044*(1-s)*ease(progress*10);
+        p.lerpVectors(from,to,u);p.y+=arc*u*(1-u);
+        for(const v of [side,normal]){
+          pos.setXYZ(used++,p.x+w*v.x,p.y+w*v.y,p.z+w*v.z);
+          pos.setXYZ(used++,p.x-w*v.x,p.y-w*v.y,p.z-w*v.z);
+        }
+      }
+    },
+    flush(){
+      mesh.visible=used>0;
+      if(used){pos.needsUpdate=true;geo.setDrawRange(0,used/(4*(segments+1))*segments*12)}
+      used=0;
+    },
+    dispose(){mesh.material.dispose();geo.dispose()}
+  };
+}
+
+function charge(group){
+  const n=32,pixels=new Uint8Array(4*n*n);
+  for(let i=0;i<n*n;i++){
+    const x=((i%n)+.5)/n*2-1,y=(Math.floor(i/n)+.5)/n*2-1;
+    const f=Math.max(0,1-Math.hypot(x,y));
+    pixels.set([255,118+136*f**4,28+161*f**5,255*f**2],i*4);
+  }
+  const map=new T.DataTexture(pixels,n,n);
+  map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  const glow=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  glow.name='Venom flare';glow.visible=false;group.add(glow);
+  return {glow,dispose(){glow.material.dispose();map.dispose()}};
+}
+
+// The gallery can jump straight to a frame in mid-flight. Use the measured
+// launch socket at the release key instead of the hook's current, curled pose.
+const releasePoints=[[.408,2.257,-.188],[.374,2.669,.337],[.687,2.773,.692]];
 export function ossuaryPerformance(model,form,lite){
-  const rig=model.children[0],tail=rig?.getObjectByName('tail_09');
-  if(!tail)return null;
+  const rig=model.children[0],tip=rig?.getObjectByName('launch');
+  if(!tip)return null;
   const group=new T.Group();
   group.name='Tail Spines';
-  const shape=new T.LatheGeometry([[-.245,.0002],[-.055,.034],[-.025,.021],[.022,.028],[.208,.0002]]
+  const shape=new T.LatheGeometry([[-.356,.001],[-.122,.043],[-.079,.026],[.045,.061],[.345,.001]]
     .map(([h,r])=>new T.Vector2(r,h)),lite?5:9);
-  const ivory=new T.MeshStandardMaterial({color:0xf4e3bd,metalness:.17,roughness:.38,emissive:0x263542});
-  const quills=Array.from({length:3},()=>{
-    const m=new T.Mesh(shape,ivory);m.visible=false;group.add(m);return m;
+  const ivory=new T.MeshStandardMaterial({color:0xf4e3bd,metalness:.17,roughness:.38,emissive:0xf67723,emissiveIntensity:1.14});
+  const shots=Array.from({length:3},()=>{
+    const mesh=new T.Mesh(shape,ivory);
+    mesh.visible=false;group.add(mesh);
+    return {mesh,source:new T.Vector3(),fired:false};
   });
-  const eyes=[],gems=[],restore=[];
-  let coat=null,base,rows,tear,ash;
-  const head=rig.getObjectByName('head'),hip=rig.getObjectByName('spine_01');
-  const origin=hip.position.z;
-  const ascended=form.star===3;
-  if(ascended){
-    rig.traverse(o=>{
-      if(!o.isSkinnedMesh)return;
-      const mat=o.material,kind=mat.name.split(' ').pop();
-      if(kind==='soul'||kind==='lit'){
-        const own=o.material=mat.clone();
-        (kind==='soul'?eyes:gems).push(own);
-        restore.push(()=>{o.material=mat;own.dispose()});
-      }
-      if(kind!=='hide')return;
-      // The ivory plating follows the last nine bones of this skeleton.
-      const source=o.geometry,copy=o.geometry=source.clone();
-      restore.push(()=>{o.geometry=source;copy.dispose()});
-      coat=copy.attributes.color;base=source.attributes.color;
-      rows=Array.from({length:9},()=>[]);
-      const joint=copy.attributes.skinIndex;
-      const segments=o.skeleton.bones.map(b=>/^tail_0[1-9]$/.test(b.name)?Number(b.name.slice(-1))-1:-1);
-      for(let i=0;i<coat.count;i++){
-        const segment=segments[joint.getX(i)];
-        if(segment>=0&&base.getY(i)>.071)rows[segment].push(i);
-      }
-    });
-    const cloud=new T.BufferGeometry();
-    cloud.setAttribute('position',new T.BufferAttribute(new Float32Array((lite?16:54)*3),3));
-    ash=new T.Points(cloud,new T.PointsMaterial({color:0xc7d7ea,size:1.55,sizeAttenuation:false,
-      transparent:true,opacity:.46,depthWrite:false}));
-    ash.name='Silver ash';ash.frustumCulled=false;group.add(ash);
-    tear=new T.Mesh(new T.SphereGeometry(.011,8,6),new T.MeshStandardMaterial({color:0xcee6e1,emissive:0x435765,roughness:.16}));
-    tear.position.set(-.074,-.344,.513);tail.add(tear);
-  }
-  let lit=false;
-  function pulse(clip,t){
-    if(!ascended)return;
-    const cast=clip==='cast',beat=Math.exp(-(((t-.57)/.097)**2));
-    for(const m of eyes)m.emissiveIntensity=1.05+(cast?3.55:clip.startsWith('attack')?1.98:0)*beat;
-    for(const m of gems)m.emissiveIntensity=1.84+.56*Math.sin(t*Math.PI*2)+(cast?6.7*beat:0);
-    tear.visible=!cast||t<.51||t>.92;
-    tear.scale.set(.78,1.66+.36*Math.cos(t*Math.PI*2),.78);
-    const p=ash.geometry.attributes.position;
-    for(let i=0;i<p.count;i++){
-      const u=(i*.618034+t)%1,a=i*1.362+Math.sin(t*2*Math.PI+.31*i)*.28;
-      const radius=.37+.115*(1+Math.sin(i*4.3));
-      p.setXYZ(i,radius*Math.sin(a)+head.position.x,-.72+1.59*u,.39+radius*Math.cos(a)+hip.position.z-origin);
-    }
-    p.needsUpdate=true;
-    const active=cast&&t>.16&&t<.72;
-    if(!coat||(!active&&!lit))return;
-    lit=active;
-    for(let j=0;j<9;j++){
-      const a=active?.83*Math.exp(-(((t-.247-j*.0385)/.061)**2)):0;
-      for(const i of rows[j])coat.setXYZ(i,Math.min(1,base.getX(i)+a*.44),
-        Math.min(1,base.getY(i)+a*.76),Math.min(1,base.getZ(i)+a));
-    }
-    coat.needsUpdate=true;
-  }
-  const count=lite?6:14;
-  const points=new T.BufferGeometry(),dustPos=new T.BufferAttribute(new Float32Array(6*count*3),3);
-  points.setAttribute('position',dustPos);
-  const dust=new T.Points(points,new T.PointsMaterial({color:0xc39d7d,size:.016,opacity:.6,depthWrite:false,transparent:true}));
-  dust.name='Paw dust';dust.visible=false;dust.frustumCulled=false;group.add(dust);
-  const contacts=[[.195,-1,.52,.48],[.31,1,.59,.57],[.488,1,-.45,.72],[.652,-1,.55,1.2],[.66,1,.43,.92],[.815,-1,-.45,.42]];
-  const travel={cast:.41,attack:.55,attack2:.64,attack3:.84,attack4:.48};
-  function scatter(clip,t){
+  const eyes=[];
+  rig.traverse(o=>{
+    if(!o.isSkinnedMesh||!/(?:^| )(amber|ivory)$/.test(o.material.name))return;
+    const base=o.material,lit=base.clone();o.material=lit;
+    eyes.push({o,base,lit});
+  });
+  const wake=trails(group,lite),flare=charge(group);
+  const paws=['L','R'].map(k=>rig.getObjectByName('paw_front_'+k));
+  const count=lite?7:18;
+  function cloud(name,colour,size,bursts,light){
+    const attr=new T.BufferAttribute(new Float32Array(count*bursts*3),3);
+    const geo=new T.BufferGeometry().setAttribute('position',attr);
+    const mat=new T.PointsMaterial({color:colour,size,transparent:true,depthWrite:false,opacity:light?.92:.67,
+      blending:light?T.AdditiveBlending:T.NormalBlending});
+    const points=new T.Points(geo,mat);
+    points.name=name;points.visible=false;points.frustumCulled=false;group.add(points);
     let n=0;
-    if(travel[clip])for(const [at,s,z,gain] of contacts){
-      if(t<at||t>at+.18)continue;
-      for(let i=0;i<count;i++){
-        const a=i*2.4+z,k=(t-at)/(.14+.04*Math.cos(a*4));
-        if(k>=1)continue;
-        const r=k*(.12+.06*Math.cos(5*a));
-        dustPos.setXYZ(n++,.22*s+r*Math.cos(a),-.793+gain*k*(1-k)*.39,
-          z+travel[clip]*(at<.4?.28:1)+r*Math.sin(a)-k*.12);
+    return {
+      burst(p,k){
+        if(k<0||k>=1)return;
+        for(let j=0;j<count;j++){
+          const v=k*(1+.45*Math.sin(j*2.37)**2);
+          if(v>=1)continue;
+          const a=j*2.4,r=v*((light?.64:.31)+.12*Math.cos(5*a));
+          attr.setXYZ(n++,p.x+r*Math.cos(a),p.y+v*(1-v)*(light?1.86:.63),p.z+r*Math.sin(a)-v*.1);
+        }
+      },
+      flush(){
+        points.visible=n>0;
+        if(n){geo.setDrawRange(0,n);attr.needsUpdate=true}
+        n=0;
+      },
+      dispose(){geo.dispose();mat.dispose()}
+    };
+  }
+  const dust=cloud('Paw dust',0xc39d7d,.046,2,false);
+  const sparks=cloud('Spine impacts',0xffad54,.064,3,true);
+  rig.add(group);
+  const socket=new T.Vector3(),from=new T.Vector3(),to=new T.Vector3(),dir=new T.Vector3(),paw=new T.Vector3();
+  let targets=null;
+  function update(clip,t){
+    const cast=clip==='cast',strike=clip.startsWith('attack');
+    if(cast||strike){
+      for(let i=0;i<2;i++){
+        const at=cast?.54+.065*i:.552+.059*i;
+        if(!paws[i]||t<at||t>at+.163)continue;
+        paw.set(0,-.126,.176);rig.worldToLocal(paws[i].localToWorld(paw));paw.y=.016;
+        dust.burst(paw,(t-at)/.163);
       }
     }
-    dust.visible=n>0;
-    if(n){points.setDrawRange(0,n);dustPos.needsUpdate=true}
-  }
-  rig.add(group);
-  const from=new T.Vector3(),to=new T.Vector3(),dir=new T.Vector3();
-  let targets=null,launched=false;
-  function update(clip,t){
-    scatter(clip,t);pulse(clip,t);
-    const flying=clip==='cast'&&t>=launch&&t<arrival;
-    if(!flying)launched=false;
-    if(flying&&!launched){
-      // During a live cast take the tip once, before the recovery curl.
-      // A scrub into mid-flight in the Gallery uses the measured release point.
-      if(targets){
-        from.set(-.074,-.344,.513);
-        rig.worldToLocal(tail.localToWorld(from));
-      }else from.set(.22,.844-(3-form.star)*.058,1.018-(3-form.star)*.058);
-      launched=true;
+    dust.flush();
+    const power=cast?ease((t-.17)/.36)*ease((.72-t)/.106):0;
+    for(const {base,lit} of eyes){
+      const flash=strike?1.74*Math.exp(-(((t-contact)/.092)**2)):0;
+      lit.emissiveIntensity=base.emissiveIntensity*(1+power*4.3+flash);
     }
-    for(let i=0;i<3;i++){
-      const q=quills[i],k=[0,-1,1][i],start=launch+Math.abs(k)*.014;
-      const actor=targets?.[i];
-      q.visible=flying&&t>=start&&(!targets||!!actor?.g);
-      if(!q.visible)continue;
-      const u=(t-start)/(arrival-start);
+    const {glow}=flare;
+    glow.visible=power>0;
+    if(glow.visible){
+      rig.worldToLocal(tip.getWorldPosition(socket));
+      glow.position.copy(socket);
+      glow.scale.setScalar(.17+power*(.83+.082*Math.cos(56*t)));glow.material.opacity=power;
+    }
+    for(let i=0;i<shots.length;i++){
+      const shot=shots[i],q=shot.mesh,actor=targets?.[i],start=launch+i*.019;
+      const active=cast&&t>=start&&t<arrival+.136&&(!targets||actor?.g);
+      q.visible=!!active&&t<arrival;
+      if(!active){shot.fired=false;continue}
       if(actor){
-        to.set(0,.52*actor.size,0);
-        rig.worldToLocal(actor.g.localToWorld(to));
-      }else to.set(.22+.82*k,from.y-.884-.33*k,from.z+2.18);
-      const arc=actor?.27:.19;
+        // Keep the release point fixed in world space while a moving
+        // victim and the recovering tail pull away from one another.
+        if(!shot.fired){tip.getWorldPosition(shot.source);shot.fired=true}
+        rig.worldToLocal(from.copy(shot.source));
+        if(actor.body)actor.body.localToWorld(to.set(0,.52,0));
+        else actor.g.localToWorld(to.set(0,.52*actor.size,0));
+        rig.worldToLocal(to);
+      }else{
+        from.fromArray(releasePoints[form.star-1]);
+        to.set((i-1)*1.46,.15,3.52-.34*Math.abs(i-1));
+      }
+      if(!q.visible){sparks.burst(to,(t-arrival)/.136);continue}
+      const u=(t-start)/(arrival-start),arc=2.01;
       q.position.lerpVectors(from,to,u);q.position.y+=arc*u*(1-u);
-      dir.subVectors(to,from);dir.y+=arc*(1-2*u);
-      q.quaternion.setFromUnitVectors(up,dir.normalize());
+      dir.subVectors(to,from);dir.y+=arc*(1-2*u);dir.normalize();
+      q.quaternion.setFromUnitVectors(up,dir);
       q.scale.setScalar(Math.min(1,u*10));
+      wake.draw(from,to,dir,u,arc);
     }
+    wake.flush();sparks.flush();
   }
-  return {ossuary:true,scale:rig.scale.x,aim(list){targets=list.slice(0,3);launched=false},update,
+  return {ossuary:true,scale:rig.scale.x,aim(list){
+      targets=list.slice(0,3);for(const shot of shots)shot.fired=false;
+    },update,
     dispose(){
-      group.removeFromParent();points.dispose();dust.material.dispose();shape.dispose();ivory.dispose();
-      if(ash){ash.geometry.dispose();ash.material.dispose()}
-      if(tear){tear.removeFromParent();tear.geometry.dispose();tear.material.dispose()}
-      for(const reset of restore)reset();
+      group.removeFromParent();dust.dispose();sparks.dispose();wake.dispose();flare.dispose();
+      shape.dispose();ivory.dispose();
+      for(const {o,base,lit} of eyes){o.material=base;lit.dispose()}
       targets=null;
     }};
 }

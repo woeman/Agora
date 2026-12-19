@@ -20,14 +20,14 @@ const paintings = {
   kraken:[[50,51],[50,50],[52,49]],
   kusarikku:[[62,42],[65,40],[64,31]],
   lamassu:[[49,34],[60,35],[52,35]],
-  manticore:[[28,51],[25,28],[42,38]],
+  manticore:[[19,49],[18,51],[37,58]],
   marid:[[51,34],[52,33],[48,28]],
   mushussu:[[32,61],[33,28],[42,27]],
   nasnas:[[50,39],[43,28],[42,26]],
   pazuzu:[[58,48],[62,48],[62,41]],
   peri:[[58,19],[58,20],[59,19]],
   roc:[[66,45],[65,45],[51,42]],
-  simurgh:[[64,31],[59,28],[55,29]],
+  simurgh:[[12,44],[10,44],[9,44]],
   tiamat:[[64,49],[33,35],[51,29]],
   whitediv:[[44,35],[49,26],[49,35]],
   zahhak:[[49,37],[51,38],[48,38]],
@@ -82,7 +82,10 @@ export function painting({id}, _base, star = 1) {
   const card = cards[rank-1];
   if (!card) return back;
   const {file,x,y,ratio,zoom,limit} = card;
-  const url = new URL(file,root).href;
+  const url = new URL(file,root);
+  // Refresh previously cached paintings on a first visit without a service
+  // worker. Keep the catalogue's file paths stable for the Unity importer.
+  if (id === 'simurgh' || id === 'manticore') url.searchParams.set('v','persia-01');
   const vars = `--eye-x:${x}%;--eye-y:${y}%;--ratio:${ratio};--zoom:${zoom};--limit:${limit}`;
   return `<span class="painting nocturne-face" aria-hidden="true" data-rank="${rank}" data-portrait="${id}" style="${vars}"><span class="mount"><img class="card-source rank-face" src="${url}" alt="" loading="lazy" decoding="async"></span></span>`;
 }

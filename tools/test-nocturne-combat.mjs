@@ -135,6 +135,15 @@ const plumage={roc:'TONGUE',huma:'RAIN',simurgh:'PRISM'};
 function checkBird(f){
   const eyes=f.body.getObjectByName('Living irises');
   assert(eyes?.parent?.isBone && eyes.material.uniforms.skyTime.value>0,f.cid+' eye flames '+f.star);
+  if(f.cid==='simurgh'){
+    assert.equal(eyes.parent.name,'head');
+    let iris;
+    f.body.traverse(o=>{if(o.material?.name==='Simurgh aqua')iris=o});
+    assert.deepEqual(eyes.material.uniforms.colour.value.toArray(),iris.material.emissive.toArray());
+    assert(f.acts.flight&&f.acts.flight.loop===T.LoopRepeat);
+    assert(f.acts.idle.isRunning()&&!f.acts.flight.isRunning(),'flight in planning');
+    assert(!f.body.getObjectByName('Peacock aureole'),'detached tail disc');
+  }
   const effect=f.body.getObjectByName(plumage[f.cid]);
   assert.equal(!!effect,f.star===3,f.cid+' plumage '+f.star);
   if(effect){
@@ -315,6 +324,14 @@ for(const night of [false,true])for(const [cid,enemy] of [
   let peak=0;
   for(let i=0;i<36;i++){board.frame();peak=Math.max(peak,f.body.position.y)}
   assert(f.air && peak>.8 && f.body.position.y>.6,cid+' takeoff');
+  if(cid==='simurgh'){
+    assert(f.acts.flight.isRunning()&&!f.acts.idle.isRunning(),'idle in combat');
+    assert.equal(f.air.stroke.length,0,'double wing stroke');
+    const primary=f.body.getObjectByName('primary_L_01');
+    const before=primary.quaternion.clone();
+    advance(8);
+    assert(primary.quaternion.angleTo(before)>.001,'frozen primary');
+  }
   assert(!target.air);
   duel.step(.05);
   const events=duel.events.splice(0);

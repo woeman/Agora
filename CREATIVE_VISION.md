@@ -176,3 +176,7 @@ Confirm third pure-winged champion; identify the existing flight/attack animatio
 - Add dated entries as new ideas arise. Keep contradictory ideas visible until resolved.
 - Before changing gameplay, models or deployment, seek a specific implementation decision.
 - This document is a creative handoff across assistants, not a substitute for checking the actual repository and current build.
+
+### Champion animation backlog · 20 December 2026
+
+- **Midas — living water dragon heads** (Will). Give each head its own breathing rhythm, let them track nearby opponents in turn, then have them coil back and strike together on the cast. Keep the water flowing through the necks as they move. Confirm the intended model before animating. The current roster includes Marid and has no exact Midas entry.

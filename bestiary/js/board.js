@@ -1,3 +1,4 @@
+import {healingFeather} from './healing-feather.js';
 import {mountRuby,fireRuby} from './ruby-lance.js';
 import {skyFire} from './sky-fire.js';
 import {evade} from './sky-hunt.js';
@@ -205,7 +206,7 @@ function clipSet(f, root, clips) {
   if (f.cid === 'girtablilu' && named.gateTip && named.gateJaw0 && named.gateJaw1) f.gateTips = named;
   if (!by.idle) { f.mixer.clipAction(clips[0]).play(); return; }
   f.acts = {};
-  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
+  for (const n in by) { const a = f.acts[n] = f.mixer.clipAction(by[n]); if (n !== 'idle' && n !== 'walk' && !(f.cid==='simurgh' && n==='flight')) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
   // The eight-point seal reaches its target at 71% of the take. Match the
   // existing 600 ms impact without speeding up the Gallery's full-length clip.
   if(f.cid==='anzu' && named.book && named.seal)f.acts.cast?.setDuration(.84);
@@ -217,7 +218,7 @@ function clipSet(f, root, clips) {
     f.active = null;
     e.action.fadeOut(.15);
     f.walking = false;
-    f.acts.idle.reset().fadeIn(.15).play();
+    restClip(f).reset().fadeIn(.15).play();
   });
 }
 const attacking = f => ['attack', 'attack2', 'attack3', 'attack4', 'cast', 'breath'].some(k => f.acts?.[k]?.isRunning());
@@ -236,14 +237,27 @@ function atkClip(f) {
   return f.lastTake;
 }
 function playClip(f, n) {
-  if((f.seaFx || f.voidFx || f.eclipse || f.tide || f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
+  if((f.seaFx || f.voidFx || f.eclipse || f.tide || f.combat || f.jinn || f.cid==='whitediv' || f.cid==='anzu' || f.cid==='simurgh') && n?.startsWith('attack') && f.acts?.cast?.isRunning())return;
   const a = f.acts?.[n]; if (!a || (f.dead && n !== 'death') || ((n === 'hit' || n === 'hit2') && attacking(f))) return;
   for (const k in f.acts) if (k !== n && f.acts[k].isRunning()) f.acts[k].fadeOut(.12);
   f.active = a;
   a.reset().setEffectiveWeight(1).fadeIn(.08).play(); f.walking = false;
 }
 // while a rigged creature travels between cells it crawls (the Kraken's tentacles roll it along), and settles back to idle when it stops
+function restClip(f) {
+  return f.cid==='simurgh' && f.inBattle && f.acts.flight || f.acts.idle;
+}
 function walkClip(f) {
+  // Simurgh hovers on the bench and beats her wings continuously in combat,
+  // even when the simulator holds her over a single cell.
+  if (f.cid==='simurgh' && f.acts?.flight && !f.dead) {
+    const loop=restClip(f);
+    if (!f.active && !loop.isRunning()) {
+      (f.inBattle?f.acts.idle:f.acts.flight).fadeOut(.15);
+      loop.reset().fadeIn(.15).play();
+    }
+    return;
+  }
   if (f.pushed || !f.acts?.walk || f.dead || attacking(f) || ['hit', 'hit2', 'death'].some(k => f.acts[k]?.isRunning())) return;
   // it keeps striding through the short pause between one cell and the next, rather than flicking back to idle each step
   const travel = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04;
@@ -1094,6 +1108,10 @@ export class Board {
           this.ringFx(f, KINDS[byId[f.cid].kinds[0]].col, .55);
         }
         else if (f.nasLink?.source===f && f.nasLink.age===0) playClip(f,'cast');
+        else if (f.cid==='simurgh'){
+          playClip(f,'cast');
+          healingFeather(this,f,list.slice(list.indexOf(e)+1),timed);
+        }
         else if (this.battle && f.cid==='roc' && tg[0]){
           playClip(f,'cast');
           lag=airStrike(this,f,tg[0],'cast',true,{special:true});

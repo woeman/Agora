@@ -435,13 +435,19 @@ console.log('PASS Nocturne portraits, practice placement, purchase and combat');
       assert.ok(focus && focus.slice(1).every(n=>+n>0 && +n<100),d.id);
       const src = html.match(/src="([^"]+)"/)?.[1];
       assert.ok(src,d.id);
+      const source = new URL(src);
+      if (d.id === 'simurgh' || d.id === 'manticore') {
+        assert.ok(source.pathname.endsWith('/art/paintings/'+d.id+'-'+star+'.jpg'));
+        assert.ok(source.searchParams.get('v'), 'versioned Persian card');
+        assert.deepEqual(focus.slice(1).map(Number), [form.x,form.y], d.id+' eye anchor');
+      }
       if (!owners.has(src)) {
-        const file = readFileSync(new URL(src));
+        const file = readFileSync(source);
         assert.ok(file.length > 12,src);
-        if (src.endsWith('.webp')) {
+        if (source.pathname.endsWith('.webp')) {
           assert.equal(file.toString('ascii',8,12),'WEBP',src);
         } else {
-          assert.ok(src.endsWith('.jpg'),src);
+          assert.ok(source.pathname.endsWith('.jpg'),src);
           assert.equal(file.readUInt16BE(0),0xffd8,src);
         }
         owners.set(src,d.id);
