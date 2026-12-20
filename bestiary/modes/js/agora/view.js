@@ -17,7 +17,7 @@ import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {floodTiles} from './fight3d.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
 import {championPanel, championFace, highlights, statLine} from './champion.js';
@@ -1464,7 +1464,7 @@ function planning() {
   tools.innerHTML = '<button class="btn" data-fill>Fill</button><button class="btn" data-undo ' +
     (previous.length ? '' : 'disabled') + '>Undo</button>' + (G.report ? '<button class="btn" data-report><span class="outcome">' + G.report.result + ' ·&nbsp;</span>Recap</button>' : '') +
     '<button class="btn" data-scout>Rivals</button><button class="btn" data-bonds aria-haspopup="dialog">Traits</button>' +
-    (planReady() ? '<button class="btn" id="planningView" type="button" data-camera-view aria-label="Change camera view, currently '+cameraViewLabel()+'" title="Change view · '+cameraViewLabel()+'">View</button>' : '');
+    (planReady() && !fixedCamera() ? '<button class="btn" id="planningView" type="button" data-camera-view aria-label="Change camera view, currently '+cameraViewLabel()+'" title="Change view · '+cameraViewLabel()+'">View</button>' : '');
   if (G.setup.lesson) {
     const ready = lessonReady();
     const reverse = ready && p.board.some(u => u.cid === 'ifrit' && u.r === HALF);
