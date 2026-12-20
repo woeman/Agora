@@ -64,7 +64,7 @@ Observed look to match:
 | Size | creature GLB under about 5–6 MB; arena GLB under 10 MB |
 | Style line used for Meshy | stylised, chunky readable silhouette, hand-painted textures, muted earthy colours with one bright accent |
 
-SEA trio already modelled: `bestiary/models/kraken.glb`, `bestiary/models/marid.glb`, `bestiary/models/bahamut.glb`. New Saga meshes (lamps, shrine figures, Ishtar Gate dressing) still wait on approved 2D.
+SEA pair already modelled (Kraken is not in the Saga SEA set): `bestiary/models/marid.glb`, `bestiary/models/bahamut.glb`. New Saga meshes (lamps, shrine figures, Ishtar Gate dressing) still wait on approved 2D.
 
 This documentation pass itself generates **no images**. The concepts below are the production ask for ChatGPT.
 
@@ -169,7 +169,7 @@ Direction:
 - Figures readable at phone title size
 - Same gothic dark-fantasy painting as the Sundering gate and the creature cards
 - Continuity with `bestiary/art/sundering-gate.jpg` (teal water, stone, gold, hanging lamps)
-- These three are **kinds**, not a request to redesign Kraken, Marid, or Bahamut
+- These three are **kinds**, not a request to redesign Marid or Bahamut
 
 Deliver: a title keyframe, plus lit/unlit lamp studies.
 
