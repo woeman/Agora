@@ -75,6 +75,7 @@ function jinnShadow(material){
   return !material.transparent && /^(Night sky|Obsidian|Ifrit \||Hadal scales|Tarnished scales|Steel grey|Salt frost)/.test(material.name);
 }
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
+const faceAt = new THREE.Vector3();
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
 
@@ -898,8 +899,10 @@ export class Board {
     let out = list;
     for (let i = 0; i < out.length; i++) {
       const e = out[i];
-      if (e.t !== 'atk' || e.landed || e.ranged || e.clash) continue;
-      const a = this.byUid(e.a), b = this.byUid(e.b);
+      // A grounded champion's close-up ability (Dec 20: the Ghoul's False Traveller) strikes the flier the same way as its swing.
+      const close = e.t === 'cast' && !e.landed && this.closeCast(out, i);
+      if ((e.t !== 'atk' || e.landed || e.ranged || e.clash) && !close) continue;
+      const a = this.byUid(close ? e.u : e.a), b = close || this.byUid(e.b);
       if (!a || !b || b.dead || !airborne(b) || airGap(b) < .35) continue;
       if (a.cid !== 'anzu' && winged(a) && !(this.battle.formation && moveOf(byId[a.cid]) !== 'flier')) continue; // meets it in the air
       let j = i + 1;
@@ -910,6 +913,16 @@ export class Board {
       this.schedule(() => { if (this.battle === battle) this.events(group); }, MEET_TIME * 1000);
     }
     return out;
+  }
+  // The one flier a cast hits, when the caster stands beside its cell (a close-up blow, not a spell from across the board).
+  closeCast(list, i) {
+    const c = this.byUid(list[i].u); if (!c?.unit) return null;
+    const hit = new Set();
+    for (let j = i + 1; j < list.length && !['atk', 'cast', 'stomp', 'grab', 'sky', 'zap', 'end'].includes(list[j].t); j++)
+      if (list[j].t === 'dmg' && list[j].how === 'ab' && list[j].u !== list[i].u) hit.add(list[j].u);
+    if (hit.size !== 1) return null;
+    const v = this.byUid([...hit][0]);
+    return v?.unit && v.side !== c.side && Math.max(Math.abs(v.unit.c - c.unit.c), Math.abs(v.unit.r - c.unit.r)) <= 1 ? v : null;
   }
   schedule(fn, ms) {
     if (this.still || !ms) { fn(); return; }
@@ -999,7 +1012,7 @@ export class Board {
       }
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; this.schedule(() => { if (this.figs.get(f.key) === f) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
-        const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
+        const to = (b.air ? airPoint(b, undefined, 0) : b.g.position.clone()).sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         if(e.ruby && !this.still){
           const next=list[list.indexOf(e)+1];
           const missed=next?.t==='dodge'||next?.t==='miss';
@@ -1233,7 +1246,7 @@ export class Board {
       else if (e.t === 'taunt' && f) this.num(f, 'Missed me!', 'cast');
       else if (e.t === 'feint' && f) this.num(f, 'Feint', 'mi');
       else if (e.t === 'lock' && a && b) { // blades lock: both lean in, sparks fly between them
-        if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = y.g.position.clone().sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
+        if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = (y.air ? airPoint(y, undefined, 0) : y.g.position.clone()).sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
           const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); this.onMove?.('lock', a, .12); }
         this.num(this.byUid(e.w) || a, 'Blade lock', 'cast'); }
       else if (e.t === 'shove' && f) { f.knock = f.knockT = .4; f.pushed = .35; if (!this.still) playClip(f, 'hit'); }
@@ -1445,9 +1458,9 @@ export class Board {
       if (u && this.battle && !f.dead) { const tf = f.rubyLock || f.bullStrike?.target || f.ossuaryStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
         const mv = !f.pushed && f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
         // Primeval Sea stays aimed at the flooded tile even after a retarget.
-        const aim=f.seaFx?.targetPoint || (mv ? f.to : tf?.g?.position);
+        const aim=f.seaFx?.targetPoint || (mv ? f.to : tf?.air ? airPoint(tf, faceAt, 0) : tf?.g?.position); // a flier is faced where it really is in the air, not its empty cell (Will, Dec 20)
         const want=aim ? Math.atan2(aim.x-f.g.position.x,aim.z-f.g.position.z) : (f.side==='A' ? Math.PI : 0);
-        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
+        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : tf?.air && !mv ? 12 : 7)); f.g.rotation.y = f.yaw; }
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
       f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air

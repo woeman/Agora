@@ -5,7 +5,7 @@
 //  - a melee fighter holding beside its foe circles it slowly between swings instead of standing still.
 // True fliers keep their own flight; a champion that is stunned, walking, leaping or striking does not circle.
 import {byId} from './data.js';
-import {airborne} from './winged-flight.js';
+import {airborne,airGap} from './winged-flight.js';
 import {moveOf} from './formation.js';
 
 const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
@@ -52,7 +52,7 @@ export function footwork(board,f,dt,cy,sy,T){
     if(!u||!board.battle||board.still||board.battle.over||f.dead||u.stun>0||(u.range||1)>1)return 0;
     if(flying(board,f)||f.leap||f.sortie||f.pushed>0||f.pulled>0||f.hold>0||f.rubyLock||f.bullStrike||f.ossuaryStrike)return 0;
     const t=u.target,tf=t&&t.alive&&board.figs.get('b'+t.uid);
-    if(!tf||tf.dead)return 0;
+    if(!tf||tf.dead||airGap(tf)>.35)return 0; // never prowl round the empty cell of a flier that is up in the air
     const dx=f.g.position.x-tf.g.position.x,dz=f.g.position.z-tf.g.position.z,d=Math.hypot(dx,dz);
     if(d>1.9||d<.3||Math.hypot(f.to.x-f.g.position.x,f.to.z-f.g.position.z)>.05)return 0;
     f.circleFrom={dx,dz};
