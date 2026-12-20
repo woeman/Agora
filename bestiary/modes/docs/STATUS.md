@@ -13,7 +13,7 @@ Documentation only. No game code and no images were added in this pass.
 
 | File | Audience | Scope |
 |---|---|---|
-| [`claude-saga-prompt.md`](claude-saga-prompt.md) | Claude (mechanism) | Narrative frame; Quick Play counsel swap to Ibn Sina / Al-Farabi / Al-Ghazali; flooded tile, rising tide, rain-surfaced wilds; SEA tide-high bonus for Kraken, Marid, Bahamut; shrine-at-night entry with three lamps; explicit hold on memory layer, carried champion, and the Confluence; fillable critique. |
+| [`claude-saga-prompt.md`](claude-saga-prompt.md) | Claude (mechanism) | Narrative frame; Quick Play counsel swap to Ibn Sina / Al-Farabi / Al-Ghazali; flooded tile, rising tide, rain-surfaced wilds; SEA tide-high bonus for Marid and Bahamut (Kraken excluded); shrine-at-night entry with three lamps; explicit hold on memory layer, carried champion, and the Confluence; fillable critique. |
 | [`chatgpt-saga-prompt.md`](chatgpt-saga-prompt.md) | ChatGPT (2D then 3D) | Same narrative frame and water recurrence; opening cinematic beat sheet; 2D asks for the three lamps, the Drowned Shrine waterlines, and the Ishtar Gate; 2D-before-3D rule; continuity with existing ChatGPT Agora art; fillable critique. |
 
 ---
@@ -65,5 +65,5 @@ Same four questions, answered against the art asks and the 2D-to-3D rule.
 
 - Quick Play `prototypeGame` counsel rounds vs Leo’s 2-1 / 3-2 / 4-2.
 - `RIGGED` filter would hide new philosophers until rigs or an exception exist.
-- Kraken is outside the Middle East shop; Kraken’s kind is serpent, while Al-Ghazali’s fit is deathless.
-- SEA live set is wider than Leo’s trio.
+- Kraken removed from the Saga SEA set (2026-12-20); the pair is Marid and Bahamut. No SEA creature fits Al-Ghazali’s deathless condition.
+- SEA live set is wider than Leo’s pair.

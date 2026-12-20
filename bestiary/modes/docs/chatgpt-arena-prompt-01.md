@@ -1,0 +1,1 @@
+Concept art for a 3D auto-chess arena. Mesopotamian drowned shrine. Knee-deep water. Stone steps rising to a cracked altar. Gold lamplight reflecting off the surface. Carved lamassu flanking the entrance. Soft volumetric light from above. Muted blues and sandstone browns. Painterly AAA game environment style. Wide establishing shot. No characters, no UI.

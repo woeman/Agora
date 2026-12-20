@@ -199,7 +199,7 @@ export const FIRE = new Set(['hydra', 'chimera', 'firebird', 'apep', 'scarab', '
 export const SEA = new Set(['kraken', 'jormungandr', 'kelpie', 'bahamut', 'marid', 'makara', 'mamiwata', 'mamlambo', 'inkanyamba', 'kappa', 'naga', 'sobek', 'tiamat', 'ninki']);
 ```
 
-Leo’s Saga SEA trio is **Kraken, Marid, Bahamut**. Those three ids are already inside the broader `SEA` set. The live set is larger than the trio. `tiamat` sits in both `SEA` and `FIRE`.
+Leo’s Saga SEA pair is **Marid and Bahamut**. Kraken is **not** part of the Saga SEA set (decided 2026-12-20: it is Norse, not in the Middle East shop, and its `serpent` kind fits none of the three counsel conditions). Both ids are already inside the broader `SEA` set. The live set is larger than the pair. `tiamat` sits in both `SEA` and `FIRE`.
 
 Current SEA wiring: Terrestrial fish only, in `rules.js` `applyLayers`:
 
@@ -209,15 +209,14 @@ if (G.on.terrestrial && p.fish) { mine.filter(u => L.SEA.has(u.cid)).forEach(u =
 
 FIRE is currently Heraclitus’s fit (`FIRE.has(x.cid)`), not a scorched-board bonus.
 
-Creature facts for the trio (`bestiary/js/data.js`, after `ONE_KIND`):
+Creature facts for the pair (`bestiary/js/data.js`, after `ONE_KIND`):
 
 | Id | Name | Realm / region | Live kind | Cost | Shop note |
 |---|---|---|---|---|---|
-| `kraken` | Kraken | `norse` / Europe | `serpent` | 5 | Not in the Middle East shop |
 | `marid` | Marid | `arabia` / Middle East | `trickster` | 3 | In the Middle East shop |
 | `bahamut` | Bahamut | `arabia` / Middle East | `guardian` | 4 | In the Middle East shop |
 
-All three are in `RIGGED` and `MODELLED`. Models: `bestiary/models/kraken.glb`, `bestiary/models/marid.glb`, `bestiary/models/bahamut.glb`. Rank meshes live under `bestiary/ranks/nocturne/`.
+Both are in `RIGGED` and `MODELLED`. Models: `bestiary/models/marid.glb`, `bestiary/models/bahamut.glb`. Rank meshes live under `bestiary/ranks/nocturne/`.
 
 Leo’s FIRE trio for later acts is Hydra, Ifrit, Tiamat. Do not wire a scorched-board FIRE bonus in this pass.
 
@@ -305,9 +304,8 @@ These three are the Water layer’s recurring symbols. They should be visible in
 
 ### 4.3 SEA creature set tide-high bonus
 
-Wire a **visible tide-high bonus** for Leo’s SEA trio:
+Wire a **visible tide-high bonus** for Leo’s SEA pair (Kraken is excluded):
 
-- Kraken (`kraken`)
 - Marid (`marid`)
 - Bahamut (`bahamut`)
 
@@ -318,15 +316,14 @@ Practical reading for this act:
 - Water / tide-high is the shared symbol.
 - Ibn Sina’s fit is guardians; Bahamut’s live kind is `guardian`.
 - Al-Farabi’s fit is tricksters; Marid’s live kind is `trickster`.
-- Al-Ghazali’s fit is deathless; Kraken’s live kind is `serpent`, so Kraken does **not** currently complete a deathless fit. Call that mismatch out in the critique rather than silently rewriting Kraken’s kind.
+- Al-Ghazali’s fit is deathless; no SEA creature carries it in this act. Leave Kraken out and do not rewrite any creature’s kind to fill the gap.
 
 Make the bonus visible on the board or strip when tide is high (stage tide or flooded-tile state — pick one readable rule and document it). Do not hide it inside an unexplained multiplier.
 
 Scope notes:
 
-- The live `SEA` set is broader than the trio. This pass’s visible Saga bonus is for **Kraken, Marid, Bahamut**. Leave the older Terrestrial fish bonus intact unless the two bonuses would double-dip in a confusing way; if they interact, document the interaction.
-- Kraken is Norse. A Middle East shop will not offer Kraken unless visitors or another region pool is in play. The bonus can still be wired on the id so it works whenever Kraken is fielded.
-- Show the bonus with existing SEA art: `bestiary/art/kraken.webp`, `bestiary/art/marid.webp`, `bestiary/art/bahamut.webp`, paintings under `bestiary/art/paintings/`.
+- The live `SEA` set is broader than the pair. This pass’s visible Saga bonus is for **Marid and Bahamut** only. Leave the older Terrestrial fish bonus intact unless the two bonuses would double-dip in a confusing way; if they interact, document the interaction.
+- Show the bonus with existing SEA art: `bestiary/art/marid.webp`, `bestiary/art/bahamut.webp`, paintings under `bestiary/art/paintings/`.
 
 ### 4.4 Entry screen reframing
 
@@ -382,7 +379,7 @@ Do not generate images. Art belongs to ChatGPT’s brief in `bestiary/modes/docs
 2. Add Ibn Sina, Al-Farabi, and Al-Ghazali to counsel data and `applyLayers`.
 3. Point Quick Play counsel at that trio; fix the `RIGGED` filter so they appear.
 4. Add flooded tile, stage tide, and rain-surfaced wilds.
-5. Add the visible SEA tide-high bonus for Kraken, Marid, and Bahamut.
+5. Add the visible SEA tide-high bonus for Marid and Bahamut.
 6. Reframe `index.html` / title flow as shrine-at-night, three lamps, one lit.
 7. Run `tools/test-agora-modes.mjs` and a seeded Quick Play auto match.
 8. Fill in the critique below.
@@ -433,7 +430,7 @@ Copy this section into the reply or PR. Answer every question. Use the placehold
 
 -
 
-**SEA tide-high bonus feasibility** (trio vs broader `SEA` set; Kraken absent from the Middle East shop; Kraken kind `serpent` vs Al-Ghazali deathless fit):
+**SEA tide-high bonus feasibility** (pair vs broader `SEA` set; no SEA creature fits Al-Ghazali’s deathless condition):
 
 -
 
@@ -481,7 +478,7 @@ Copy this section into the reply or PR. Answer every question. Use the placehold
 
 -
 
-**Fairness / shop risk (Kraken not in Middle East pool; trio kinds vs philosopher fits):**
+**Fairness / shop risk (pair kinds vs philosopher fits):**
 
 -
 
