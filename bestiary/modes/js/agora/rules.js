@@ -47,7 +47,7 @@ export function newGame(setup) {
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
-  const startHp = setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
+  const startHp = setup.saga ? L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
     law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: makeEggs2(home), fightNo: 0, startHp};
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);

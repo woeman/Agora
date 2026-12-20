@@ -275,6 +275,9 @@ export function regionFor(stage, home) {
 
 // ------------------------------------------------------------------ Water (Saga, Middle East act)
 // The tide is one mark higher every stage. High tide (waist-deep or more) wakes Marid and Bahamut.
+// Saga's starting health (Will, Dec 20: raise it if 32 isn't enough). At 32 a weak player was out before stage 3 in
+// 80% of simulated games and never saw high tide; at 60 they reach stage 3 in 99%, and the lobby lasts to about 4-2.
+export const SAGA_HP = 60;
 export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
 export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));
 export const TIDE_HIGH = 2;

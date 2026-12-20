@@ -41,6 +41,7 @@ for (const g of games) {
   ok(byId.bahamut.kinds[0] === 'guardian' && byId.marid.kinds[0] === 'trickster', 'Bahamut is a Guardian and Marid a Trickster (the fits in disguise)');
   ok(L0.TIDE_SEA.has('marid') && L0.TIDE_SEA.has('bahamut') && !L0.TIDE_SEA.has('kraken') && L0.TIDE_SEA.size === 2, 'tide-high pair is Marid and Bahamut only');
   ok(!L0.tideHigh(1) && !L0.tideHigh(2) && L0.tideHigh(3) && L0.tideHigh(7), 'tide is high from stage 3');
+  ok(G0.newGame({layers: ['scholarly'], region: 'mideast', quick: true, prototypeGame: true, seed: 1}).startHp === 32, 'Quick Play stays at 32 health');
   // Quick Play and the Sundering keep their own counsel pool
   for (const setup of [{layers: ['scholarly'], region: 'mideast', quick: true, prototypeGame: true, seed: 3}, {layers: ['scholarly'], region: 'mideast', seed: 3}]) {
     const Q = G0.newGame(setup), offers = [];
@@ -49,7 +50,7 @@ for (const g of games) {
   }
   for (const seed of [1, 2, 7, 11]) {
     const S = G0.newGame({layers: ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: true, seed});
-    ok(S.startHp === 32 && S.players.length === 4 && S.players[0].gold === 5 && S.players[0].lvl === 3, 'Saga encounter is 32 health, 4 players, 5 gold, level 3');
+    ok(S.startHp === L0.SAGA_HP && S.players[0].hp === L0.SAGA_HP && S.players.length === 4 && S.players[0].gold === 5 && S.players[0].lvl === 3, 'Saga encounter is Saga health, 4 players, 5 gold, level 3');
     const offered = [], rounds = []; let n = 0, tideSeen = false, floodSeen = false, rainWilds = 0, guards = 0, wilds = 0, err = null;
     try {
       while (!S.over && n++ < 80) {
