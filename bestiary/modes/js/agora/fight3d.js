@@ -320,9 +320,34 @@ function compose(b,whole,court) {
     b.C.updateProjectionMatrix();
     b.C.zoom=optical*nocturneZoom(b.C,court.width,court.height);
     b.C.updateProjectionMatrix();
+    if (drowned && planHost) clearFace(b);
     if (!b.battle || (!b.flightView && !b.wideRoc)) return;
   }
   poseCamera(b,pose);
+}
+// While planning in the Drowned Shrine the title banner, the round strip and the phone tool rows sit over the top
+// of the court. On wide and landscape screens they covered the sleeping face on the wall (Will, Dec 20: "the face
+// is missing from the wall"). Pull the view back just enough for the face to sit below the lowest of them.
+// Brow to chin of the carved face, in court tiles. Index 1 is the top of the brow.
+const FACE = [[-.52,.8,-6.9],[.09,1.72,-6.9],[.7,.8,-6.9]];
+function clearFace(b) {
+  const box = b.cv.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  b.C.updateMatrixWorld();
+  const p = b.C.position.clone(), pts = FACE.map(f => p.set(...f).project(b.C).clone());
+  const left = box.left + (Math.min(...pts.map(q => q.x)) + 1) / 2 * box.width;
+  const right = box.left + (Math.max(...pts.map(q => q.x)) + 1) / 2 * box.width;
+  let floor = box.top;
+  for (const el of document.querySelectorAll('header.top, header.top *, #tools, #tray')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.right < left || r.left > right || r.bottom > box.top + box.height * .45) continue;
+    if (getComputedStyle(el).visibility === 'hidden') continue;
+    floor = Math.max(floor, r.bottom);
+  }
+  const crown = pts[1].y, want = 1 - 2 * (floor + 6 - box.top) / box.height;
+  if (crown <= want || crown <= 0 || want <= 0) return;
+  b.C.zoom *= Math.max(.68, want / crown);
+  b.C.updateProjectionMatrix();
 }
 function poseCamera(b,pose) {
   if (b.battle && (b.flightView || b.wideRoc) && !b.cameraChoices?.orbit)
