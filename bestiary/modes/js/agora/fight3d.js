@@ -629,8 +629,14 @@ const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
 export function guideTiles(hi) {
   if (planReady() && planHost && !B3.battle) lightTiles(B3,hi);
 }
+// Saga's flooded squares: tinted toward the water under every other highlight, so they read in planning and in the fight
+let flooded = [];
+const FLOODC = {r: .05, g: .55, b: .85};
+export function floodTiles(list) { flooded = list || []; }
+const isFlooded = d => flooded.some(f => f.c === d.c && f.r === d.r);
 function lightTiles(b, hi) {
   for (const t of b.tiles) { const h = hi ? hi(t.userData) : '', c = t.material.color; c.copy(t.userData.base);
+    if (isFlooded(t.userData) && !h) { c.lerp(FLOODC, .85); t.material.emissive?.setRGB(0, .16, .26); continue; }
     if(h==='target' || h==='swap' || h==='blocked') {
       const active=h==='target', swap=h==='swap';
       c.lerp(active?GOLDC:swap?{r:.55,g:.24,b:1}:{r:.78,g:.1,b:.08},.8);
