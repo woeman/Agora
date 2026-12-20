@@ -28,6 +28,9 @@ export const tall = () => innerHeight > innerWidth;
 // Load the underwater sets only for this match. A missing WebGL module
 // must never take down combat, saving, or the ordinary regional courts.
 let branch = null, makeCourt = null;
+// The Drowned Shrine keeps one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
+// changing on the seafloor ... we just need one set in stone camera angle"). No views, auto-rotate, drag or zoom there.
+export const fixedCamera = () => branch==='shrine' && B3?.arenaTheme==='sundering';
 export async function openSundering(level) {
   branch=level;
   if (branch && !makeCourt && !b3fail) {
@@ -52,6 +55,7 @@ export async function crossSundering(sequence, next, auto=false) {
   }
   branch=next;
   arena?.align(next);
+  if (fixedCamera()) { clearPointers(); B3.cameraChoices?.reset(); syncCameraControls(); }
   // Re-frame for the new depth at once: the shrine's framing keeps the sleeping face on the wall in view. Without this
   // the gate's framing stayed on after the fall and cropped the face off the top (Will, Dec 18).
   if (B3 && b3on) { if (planHost) framePlan(B3, planWhole); else frameFight(B3); }
@@ -320,7 +324,7 @@ function compose(b,whole,court) {
     b.C.updateProjectionMatrix();
     b.C.zoom=optical*nocturneZoom(b.C,court.width,court.height);
     b.C.updateProjectionMatrix();
-    if (drowned && planHost) clearFace(b);
+    if (drowned) clearFace(b,court);
     if (!b.battle || (!b.flightView && !b.wideRoc)) return;
   }
   poseCamera(b,pose);
@@ -330,9 +334,17 @@ function compose(b,whole,court) {
 // is missing from the wall"). Pull the view back just enough for the face to sit below the lowest of them.
 // Brow to chin of the carved face, in court tiles. Index 1 is the top of the brow.
 const FACE = [[-.52,.8,-6.9],[.09,1.72,-6.9],[.7,.8,-6.9]];
-function clearFace(b) {
+// The fit is measured while planning, when the bars are showing, and kept for fights on the same screen so the view
+// never jumps between the two.
+function clearFace(b,court) {
   const box = b.cv.getBoundingClientRect();
   if (!box.width || !box.height) return;
+  const key = court.width + 'x' + court.height;
+  if (!planHost) {
+    if (b.faceFit?.key === key) { b.C.zoom *= b.faceFit.k; b.C.updateProjectionMatrix(); }
+    return;
+  }
+  b.faceFit = {key, k: 1};
   b.C.updateMatrixWorld();
   const p = b.C.position.clone(), pts = FACE.map(f => p.set(...f).project(b.C).clone());
   const left = box.left + (Math.min(...pts.map(q => q.x)) + 1) / 2 * box.width;
@@ -346,7 +358,8 @@ function clearFace(b) {
   }
   const crown = pts[1].y, want = 1 - 2 * (floor + 6 - box.top) / box.height;
   if (crown <= want || crown <= 0 || want <= 0) return;
-  b.C.zoom *= Math.max(.68, want / crown);
+  b.faceFit.k = Math.max(.68, want / crown);
+  b.C.zoom *= b.faceFit.k;
   b.C.updateProjectionMatrix();
 }
 function poseCamera(b,pose) {
@@ -383,7 +396,7 @@ function changedCamera() {
   planHost?.dispatchEvent(new Event('camera-viewchange'));
 }
 export function cycleCameraView() {
-  if (!B3?.cameraChoices || !b3on) return;
+  if (!B3?.cameraChoices || !b3on || fixedCamera()) return;
   clearPointers(); B3.cameraChoices.next(); changedCamera();
 }
 export function returnToBoard() {
@@ -400,7 +413,7 @@ function clearPointers(){pointers.clear();moved=false;}
 let grabTest=null;
 export function setGrabTest(fn){grabTest=fn;}
 function canLook(){
-  return !!(B3?.cameraChoices && b3on && isNocturne() &&
+  return !!(B3?.cameraChoices && b3on && isNocturne() && !fixedCamera() &&
     (planHost || $('arena3d').classList.contains('on')) && !$('modal').classList.contains('show'));
 }
 function takeOrbit(){
@@ -497,6 +510,7 @@ function bindOrbit(){
   window.addEventListener('blur',clearPointers);
 }
 function rotateCamera() {
+  if (fixedCamera()) return;
   B3?.cameraChoices?.toggle(B3.still || reducedMotion()); changedCamera();
 }
 const freeButton='<button class="btn" type="button" data-camera-action="free" aria-pressed="false" title="Drag to rotate, pinch or scroll to zoom (R)">Free rotate</button>';
@@ -504,7 +518,7 @@ const viewPicker='<select class="view-picker" data-camera-action="choose" aria-l
   COURT_VIEWS.map((v,i)=>'<option value="'+i+'">'+v.label+'</option>').join('')+
   '<option value="free">Free rotate</option></select>';
 function chooseCamera(e){
-  if(e.target.dataset.cameraAction!=='choose'||!isNocturne())return;
+  if(e.target.dataset.cameraAction!=='choose'||!isNocturne()||fixedCamera())return;
   if(e.target.value==='free')return freeCamera();
   const c=B3.cameraChoices, i=Number(e.target.value);
   if(!c.views[i])return;
@@ -555,7 +569,7 @@ function syncCameraControls() {
     button.setAttribute('aria-pressed',String(!!choices.orbit));
     button.textContent=choices.orbit?'Recenter':'Free rotate';
   }
-  const battle = $('battleCamera'); if (battle) battle.hidden = choices.phase !== 'combat' || !b3on;
+  const battle = $('battleCamera'); if (battle) battle.hidden = choices.phase !== 'combat' || !b3on || fixedCamera();
   for(const picker of document.querySelectorAll('.view-picker')){
     picker.hidden=!isNocturne();
     picker.value=choices.orbit?'free':String(choices.index);
@@ -587,7 +601,7 @@ function frameCourt(b) {
   b.C.aspect = width / height;
   b.C.zoom = 1;
   b.C.updateProjectionMatrix();
-  if (b.cameraChoices?.index || b.cameraChoices?.rotating || b.cameraChoices?.orbit) poseChoice(b);
+  if (!fixedCamera() && (b.cameraChoices?.index || b.cameraChoices?.rotating || b.cameraChoices?.orbit)) poseChoice(b);
   else compose(b,true,b.courtSize);
   if (b.watch?.paused) repaintCamera(b);
 }

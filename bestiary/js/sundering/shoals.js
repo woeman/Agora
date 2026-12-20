@@ -233,10 +233,12 @@ function lane(v,g,t,i,fish){
   Y=2.56+.133*x+.627*sin(.64*x+.83*t)+.32*cos(.63*t)+y*.68;
   Z=1.75+1.13*z+1.02*sin(.41*x+.5*t);
  }else if(g===3){
+  // Enters from the left behind the gate, so it slips out from behind the pier into the opening. At z 7.9 it
+  // swam inside the left wall (z 6.7 to 11.8) and looked like fish passing through stone (Will, Dec 20).
   const u=(t+16.9)%26;
   x=-15.46+1.892*u+a;
   Y=4.62+.295*x+.628*cos(.65*x-.86*t)+y*.584;
-  Z=7.88+.73*z-.41*cos(.98*t+.47*a);
+  Z=5.05+.73*z-.41*cos(.98*t+.47*a);
  }else{
   const u=(t+3)%36;
   x=33.-2.46*u+a;
@@ -298,7 +300,9 @@ export function createShoals(scene,q=1){
   }
   shade.visible=!still&&leviathan>0&&leviathan<1;
   if(shade.visible){
-   shade.position.set(48-103*leviathan,13.04+1.21*sin(TAU*leviathan),-15+1.89*cos(PI*leviathan));
+   // Pass above and behind the Saint's hood. On the old line (y 13, z -15) the near fin cut through the carved
+   // head (Will, Dec 20). The hood rises to y 15.8 between z -8 and -16 and falls to 8.8 by z -20.
+   shade.position.set(48-103*leviathan,16+1.21*sin(TAU*leviathan),-27+1.2*cos(PI*leviathan));
    shade.rotation.set(.161,PI+.10,-.083*cos(TAU*leviathan));
    shade.scale.setScalar(1.787);
   }
