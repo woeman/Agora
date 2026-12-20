@@ -108,6 +108,7 @@ export const LAYER_TIPS = {
   monumental: {icon: '🗿', title: 'Wonders', text: 'The skyline above your floor is this region’s wonders. Tap it to lay gold. The first to finish one keeps its power.'},
   terrestrial: {icon: '🎲', title: 'Your lands', text: 'Your tile pays when its number is rolled. The dice and your tiles sit at the top. A seven sends raiders.'},
   odyssey: {icon: '🧭', title: 'The journey', text: 'Every stage the lobby moves to a new region with its own shop. The compass chip at the top shows where you are.'},
+  water: {icon: '🌊', title: 'The water rises', text: 'The tide chip at the top rises every stage; tap it to read it. The blue square is flooded: sea creatures like it, everyone else wades. Wild rounds surface in the rain.'},
   carousel: {icon: '🎠', title: 'The carousel', text: 'No fight this round. Take one creature and the item it carries. The lowest health picks first.'},
   items: {icon: '🗡', title: 'Items', text: 'You won item parts. Tap one in your tray under the bench, then tap a creature to give it. Two parts forge a full item.'},
   pair: {icon: '★', title: 'Nearly a star', text: 'A gold-edged card in the shop would make your third copy. Three alike merge into a stronger two-star.'},

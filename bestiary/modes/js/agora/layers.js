@@ -28,6 +28,9 @@ export const LAYERS = [
     txt: 'Pick a home tile: coast, desert, river, mountain or forest, each with a number. Two dice roll every round; your tile pays when its number comes up. A seven brings a raid.'},
   {id: 'odyssey',    name: 'Odyssey',     icon: '🧭', line: 'A journey through the regions',
     txt: 'The long game: 150 health, and every stage moves to a new region, with its own shop, wonders and lands. Your creatures travel with you.'},
+  // Saga only (the Middle East act). Not part of any preset.
+  {id: 'water',      name: 'Water',       icon: '🌊', line: 'The tide rises',
+    txt: 'The tide rises every stage. One square of your floor is flooded. From waist-deep on, Marid and Bahamut are at high tide. Wild rounds bring shrine guardians up in the rain.'},
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
@@ -46,6 +49,9 @@ const countBy = (units, f) => { const n = {}; const seen = new Set(); for (const
 export const realmCount = (units, realm) => countBy(units, d => d.realm)[realm] || 0;
 export const kindCount = (units, kind) => countBy(units, d => d.kinds[0])[kind] || 0;
 export const FIRE = new Set(['hydra', 'chimera', 'firebird', 'apep', 'scarab', 'adze', 'aziza', 'djinn', 'ifrit', 'qilin', 'kitsune', 'zmey', 'fafnir', 'mushussu', 'fenghuang', 'bennu', 'simurgh', 'impundulu', 'long', 'tiamat']);
+// Saga's tide-high pair (Leo's design: the element bonus is the philosopher's fit in disguise; Bahamut is a Guardian
+// for Ibn Sina, Marid a Trickster for Al-Farabi). Kraken is deliberately not in it.
+export const TIDE_SEA = new Set(['marid', 'bahamut']);
 export const SEA = new Set(['kraken', 'jormungandr', 'kelpie', 'bahamut', 'marid', 'makara', 'mamiwata', 'mamlambo', 'inkanyamba', 'kappa', 'naga', 'sobek', 'tiamat', 'ninki']);
 
 // ------------------------------------------------------------------ Scholarly: philosophers as counsel
@@ -85,6 +91,22 @@ export const COUNSEL = [
   {id: 'epicurus', name: 'Epicurus', school: 'A quiet pleasure', base: 'Heal 2 health after every fight you win.',
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
+// Saga, Encounter 1 (the Middle East / Water act): these three are the whole counsel pool, and only Saga offers them.
+// They are not rigged yet, so they skip the RIGGED filter (rules.js) and stay out of every other mode's pool.
+// Ibn Sina is the main game's Avicenna (art/h/avicenna.webp).
+export const SAGA_COUNSEL = [
+  {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
+    base: 'Your creatures start each fight shielded for 8% of their health. They know they exist. That is most of the job.',
+    big: 'With two or more Guardians, the shield is 25%, and your Guardians take 15% less from powers.', fit: u => kindCount(u, 'guardian') >= 2},
+  {id: 'alfarabi', name: 'Al-Farabi', school: 'The ideal city', saga: true,
+    base: 'Your creatures’ power fills 10% faster.',
+    big: 'With two or more Tricksters, the city is ideal: creatures beside an ally attack 12% faster and fill power 25% faster.', fit: u => kindCount(u, 'trickster') >= 2},
+  {id: 'alghazali', name: 'Al-Ghazali', school: 'Causes are an illusion', saga: true,
+    base: 'Your creatures dodge 6% more. The blow was never going to land. Probably.',
+    big: 'With two or more Deathless, those that rise come back at 70% health, and everyone dodges 12% more.', fit: u => kindCount(u, 'deathless') >= 2},
+];
+COUNSEL.push(...SAGA_COUNSEL);
+export const SAGA_COUNSEL_IDS = SAGA_COUNSEL.map(c => c.id);
 export const COUNSEL_BY = Object.fromEntries(COUNSEL.map(c => [c.id, c]));
 export const COUNSEL_ROUNDS = ['2-1', '3-2', '4-2'];
 
@@ -250,5 +272,24 @@ export function regionFor(stage, home) {
   const order = [home, ...REGION_ORDER.filter(r => r !== home)];
   return order[Math.max(0, stage - 1) % order.length];
 }
+
+// ------------------------------------------------------------------ Water (Saga, Middle East act)
+// The tide is one mark higher every stage. High tide (waist-deep or more) wakes Marid and Bahamut.
+// Saga's starting health (Will, Dec 20: raise it if 32 isn't enough). At 32 a weak player was out before stage 3 in
+// 80% of simulated games and never saw high tide; at 60 they reach stage 3 in 99%, and the lobby lasts to about 4-2.
+export const SAGA_HP = 60;
+export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
+export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));
+export const TIDE_HIGH = 2;
+export const tideHigh = stage => tideOf(stage) >= TIDE_HIGH;
+export const TIDE_HP = 1.2, TIDE_DMG = 1.15;
+// one flooded square on each side's floor, picked by the game's seed. Your side is rows HALF..ROWS-1; the rival's
+// side is the mirror of it (rows 0..HALF-1), as the fight lays the armies out.
+export const FLOOD_ROW = 5, FLOOD_COLS = [1, 3, 5];
+export const floodTile = (seed, side = 'A', cols = 7, rows = 8) => {
+  const c = FLOOD_COLS[(seed >>> 0) % FLOOD_COLS.length];
+  return side === 'A' ? {c, r: FLOOD_ROW} : {c: cols - 1 - c, r: rows - 1 - FLOOD_ROW};
+};
+export const FLOOD_SEA_DMG = 1.15, FLOOD_SLOW = .88;
 
 export const realmName = k => (REALMS[k] || {}).name || k;

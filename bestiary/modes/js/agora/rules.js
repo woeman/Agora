@@ -25,7 +25,9 @@ const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
 const pick = (R, a) => a[Math.floor(R() * a.length)];
 const shuffle = (R, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const roster = fullRoster ? CREATURES : CREATURES.filter(c => RIGGED.has(c.id));
-const counsellors = fullRoster ? L.COUNSEL : L.COUNSEL.filter(c => RIGGED.has('ph-' + c.id));
+const counsellors = (fullRoster ? L.COUNSEL : L.COUNSEL.filter(c => RIGGED.has('ph-' + c.id))).filter(c => !c.saga);
+// Saga's counsel is its own three (layers.js SAGA_COUNSEL), offered with or without rigs; every other mode keeps the wide pool.
+export const counselPool = G => G.setup.saga ? L.SAGA_COUNSEL : counsellors;
 // Keep every stage of Odyssey playable while other regions are still being
 // rigged. Visitors bring their actual traits, names and shop prices with them.
 const shops = new Map(REGIONS.map(region => {
@@ -45,7 +47,7 @@ export function newGame(setup) {
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
-  const startHp = setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
+  const startHp = setup.saga ? L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
     law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: makeEggs2(home), fightNo: 0, startHp};
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);
@@ -240,6 +242,8 @@ export function startRound(G) {
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
     for (const p of rivals(G)) p.blessing = pick(R, offer()).id;
   }
+  if (G.on.water && st > 1 && G.tideSeen !== st) { G.tideSeen = st; say(G, `The tide rises: ${L.TIDE[L.tideOf(st)]}.` + (L.tideHigh(st) && !L.tideHigh(st - 1) ? ' High tide: Marid and Bahamut wake.' : '')); }
+  G.rain = !!(G.on.water && rd.kind === 'pve');
   if (G.on.scholarly && (G.setup.prototypeGame ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
   if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);
   // Pandora's box
@@ -268,9 +272,10 @@ export const regionName = r => ({mideast: 'the Middle East', europe: 'Europe and
 
 // ------------------------------------------------------------------ picks you answer (G.pending)
 function offerCounsel(G, extra) {
-  const me = you(G), taken = new Set(me.counsel), opts = shuffle(G.R, counsellors.filter(c => !taken.has(c.id))).slice(0, 3).map(c => c.id);
+  const pool = counselPool(G), me = you(G), taken = new Set(me.counsel), opts = shuffle(G.R, pool.filter(c => !taken.has(c.id))).slice(0, 3).map(c => c.id);
+  if (!opts.length) return;
   G.pending.push({kind: 'counsel', options: opts, title: extra ? 'The Library: one more philosopher' : 'Choose your counsel'});
-  if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, counsellors.filter(c => !p.counsel.includes(c.id))).slice(0, 3); const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
+  if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, pool.filter(c => !p.counsel.includes(c.id))).slice(0, 3); if (!o.length) continue; const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
 }
 function offerRelics(G) {
   const me = you(G), opts = shuffle(G.R, L.RELICS.filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 3).map(r => r.id);
@@ -465,7 +470,9 @@ function wildArmy(G) {
   const {stage, step} = roundOf(G.round), R = rng(G.seed + G.round * 104729), pool = regionPool(G.region);
   const n = stage === 1 ? 1 + step : Math.min(9, 3 + stage), maxCost = Math.min(5, stage), star = stage >= 5 ? 2 : 1;
   const opts = pool.filter(c => c.cost <= maxCost && c.cost >= Math.max(1, maxCost - 2));
-  return placeArmy(Array.from({length: n}, () => ({cid: pick(R, opts).id, star: stage >= 6 && R() < .3 ? 3 : star})));
+  // Saga's water: shrine guardians surface in the rain. Same count, costs and stars; most of them are Guardians.
+  const guards = G.on.water ? opts.filter(c => c.kinds[0] === 'guardian') : [];
+  return placeArmy(Array.from({length: n}, () => ({cid: pick(R, guards.length && R() < .7 ? guards : opts).id, star: stage >= 6 && R() < .3 ? 3 : star})));
 }
 export function ctxOf(G, p) {
   const units = p.bot ? botArmyUnits(p) : p.board;
@@ -499,7 +506,17 @@ export function applyLayers(G, B, side, p, specs) {
       case 'descartes': S.weigh = (S.weigh || 0) + (big ? 2 : 1); break;
       case 'confucius': mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) { u.arm += big ? 25 : 8; if (big) u.dmgMul *= 1.1; } }); break;
       case 'epicurus': if (big) S.healMul = (S.healMul || 1) * 1.3; break;
+      // Saga, Encounter 1
+      case 'ibnsina': mine.forEach(u => { u.shield += Math.round(u.maxhp * (big ? .25 : .08)); if (big && u.d.kinds[0] === 'guardian') u.abTaken *= .85; }); break;
+      case 'alfarabi': mine.forEach(u => { const city = big && mine.some(v => v !== u && cheb(u, v) === 1); u.manaMul *= city ? 1.25 : 1.1; if (city) u.asMul *= 1.12; }); break;
+      case 'alghazali': mine.forEach(u => { u.dodge += big ? .12 : .06; }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = Math.max(u.revive, .7)); break;
     }
+  }
+  // Water (Saga): high tide wakes Marid and Bahamut; the flooded square slows the dry-footed and suits sea creatures
+  if (G.on.water) {
+    const st = stageOf(G), flood = L.floodTile(G.seed, side, COLS, ROWS);
+    if (L.tideHigh(st)) mine.filter(u => L.TIDE_SEA.has(u.cid)).forEach(u => { hpMul(u, L.TIDE_HP); u.dmgMul *= L.TIDE_DMG; u.tide = 1; X.tide = (X.tide || 0) + 1; });
+    for (const u of mine) if (u.c === flood.c && u.r === flood.r) { u.flooded = 1; if (L.SEA.has(u.cid)) u.dmgMul *= L.FLOOD_SEA_DMG; else u.asMul *= L.FLOOD_SLOW; }
   }
   // Divine
   const bl = G.on.divine && p.blessing;
@@ -782,7 +799,7 @@ export function restore(data) {
       ![4, PLAYERS].includes(G.players.length) || !G.setup || G.fight ||
       G.over || (G.pending.length && !openingCounsel(G)) || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
   if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster].some(u=>!RIGGED.has(u.cid)) ||
-      p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id))))
+      p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id) && !L.COUNSEL_BY[id]?.saga)))
     throw Error('Saved formation contains an unavailable rig');
   G.R = rng(cursor);
   if (G.senate) for (const entry of G.senate.prefs) entry.p = G.players[entry.p.id];

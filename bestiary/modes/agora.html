@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/modes.css">
 <link rel="stylesheet" href="css/agora.css">
 <link rel="stylesheet" href="css/fight3d.css">
+<link rel="stylesheet" href="css/saga.css">
 <script>
   // Arriving from the title's dive into The Sundering: keep its last frame on
   // screen until the 3D court is drawn underneath (js/sundering/arena.js), so
@@ -18,7 +19,7 @@
   (()=>{
     let hand;
     try { hand=JSON.parse(sessionStorage.getItem('sundering-arrival')); sessionStorage.removeItem('sundering-arrival'); } catch {}
-    if (!hand?.shot || Date.now()-hand.at>20000 || new URLSearchParams(location.search).get('mode')!=='sundering') return;
+    if (!hand?.shot || Date.now()-hand.at>20000 || !['sundering','saga'].includes(new URLSearchParams(location.search).get('mode'))) return;
     const root=document.documentElement;
     root.dataset.arriving='hold';
     root.style.setProperty('--arrival','url("'+hand.shot+'")');
