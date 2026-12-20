@@ -113,3 +113,31 @@ export function championPanel(u,context,tray,quick=false,actual=u.star,tags='',c
       ${d.myth?'<details class="myth"><summary>From the Bestiary</summary><p>'+escape(d.myth)+'</p></details>':''}`}
   </div>`;
 }
+
+// The pinned bar (Will, Dec 20): tap a champion and this one slim panel stays at the top. Suggested items first,
+// each opening its recipe in the Armoury, then the spell and the basic attack in a line each. No hover panel.
+function shortName(id){return itemName(id).replace(/^The /,'');}
+export function pinnedBar(u,tray,{actual=u.star,sell=0}={}){
+  const d=u.d,h=highlights(u),mana=Math.min(u.maxMana,u.mana);
+  const picks=recommendations(u,tray).map(({id,equipped,ready,held,core})=>{
+    const state=equipped?'Worn':held?'In tray':ready?'Ready':'';
+    const title=escape(itemName(id)+' · '+bonuses(id)+' · '+reason(u,id));
+    return `<button type="button" class="pin-item${core?' core':''}" data-gear="${id}" data-state="${state}" title="${title}"
+      aria-label="${escape(itemName(id))}${state?', '+state:''}. Open recipe in the Armoury">${icon(id)}<span>${escape(shortName(id))}</span>${state?'<em>'+state+'</em>':''}</button>`;
+  }).join('');
+  const worn=(u.items||[]).length;
+  return `<div class="selected-champ pinned" data-uid="${u.uid??''}">
+    <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="Full stats for ${escape(d.name)}">
+      ${championFace(u)}<span><b>${escape(d.name)} <i>${'★'.repeat(actual)}</i></b><small>${REALMS[d.realm].name} · ${ROLES[d.role].name}${worn?' · '+worn+'/3 items':''}</small></span></button>
+    <div class="selection-actions">
+      <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
+      <button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${escape(d.name)} for ${sell} gold">Sell <b>+${sell}</b><i class="coin" aria-hidden="true"></i></button>
+      <button type="button" class="dismiss" data-a="dismiss" aria-label="Unpin">×</button>
+    </div>
+    <div class="pin-items"><span class="pin-label">Suggested <button type="button" data-gear="" class="pin-armoury">Armoury ›</button></span>${picks}</div>
+    <div class="pin-moves">
+      <p class="pin-spell">${icon(u.cid)}<span><b>${escape(d.ab.name)}</b> <small>${fmt(mana)}/${u.maxMana} mana</small> ${escape(h.special)}</span></p>
+      <p class="pin-attack"><b>Attack</b> ${h.attack} dmg · ${fmt(u.as*u.asMul)}/s · ${u.range} ${u.range===1?'tile':'tiles'}${u.crit>0?' · '+Math.round(Math.min(1,u.crit)*100)+'% crit':''}${h.magic?' · <b>Magic</b> '+h.magic:''} · <b>Health</b> ${fmt(u.maxhp)} · <b>Armour</b> ${fmt(u.arm)}</p>
+    </div>
+  </div>`;
+}

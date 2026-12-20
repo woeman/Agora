@@ -19,7 +19,7 @@ import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fig
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest} from './fight3d.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
-import {championPanel, championFace, highlights, statLine} from './champion.js';
+import {championPanel, pinnedBar} from './champion.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
@@ -676,29 +676,14 @@ $('traits').addEventListener('focusin',e=>{
 });
 $('traits').addEventListener('focusout',dismissReadout);
 $('traits').addEventListener('scroll',dismissReadout);
+// Champions no longer pop a hover panel (Will, Dec 20): tap one and the slim bar at the top pins it.
+// Hovering a team trait still previews it.
 function readUnit(e) {
   if(!isNocturne() || locked() || drag ||
       e.buttons || e.pointerType==='touch' || innerWidth<760 || innerHeight<530) return dismissReadout();
   const bond=e.target.closest('#traits [data-bond]');
   if(bond)return readTrait(bond);
-  if(sel || !planReady())return dismissReadout();
-  const p=R.you(G), offer=e.target.closest('#shop [data-i]');
-  const uid=+e.target.closest('#bench .u')?.dataset.uid;
-  const tile=!offer && !uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
-  const u=offer ? {cid:p.shop[+offer.dataset.i],star:1,items:[]} :
-    uid ? p.bench.find(x=>x.uid===uid) : tile && p.board.find(x=>x.c===tile.c&&x.r===tile.r);
-  if(!u?.cid) return dismissReadout();
-  const key=offer?'offer'+offer.dataset.i:u.uid;
-  if(key===reading)return;
-  dismissReadout(); reading=key;
-  const left=offer||(!uid&&e.clientX<innerWidth/2);
-  readTimer=setTimeout(()=>{
-    if(locked()||drag||sel||key!==reading)return dismissReadout();
-    const el=$('readout');
-    el.innerHTML=championPanel(inspectUnit(G,u),offer?'Shop':uid?'Reserve':'Formation',p.tray,true);
-    el.dataset.side=left?'left':'right';
-    el.hidden=false;
-  },offer?170:330);
+  dismissReadout();
 }
 $('game').addEventListener('pointermove',readUnit);
 $('game').addEventListener('pointerleave',dismissReadout);
@@ -847,20 +832,8 @@ function drawSel() {
   const d = byId[u.cid], field = me.board.includes(u);
   box.hidden = false;
   if(isNocturne() && planReady()) {
-    const stats=inspectUnit(G,u);
     box.dataset.uid=String(u.uid);
-    box.innerHTML=`<div class="selected-champ">
-      <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="View ${esc(d.name)} stats, special and suggested items">
-        ${championFace(stats)}<span><b>${esc(d.name)}</b><small>${stars(u.star)} · ${esc(d.ab.name)}</small></span></button>
-      <div class="selection-actions">
-        <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
-        <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
-        ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
-        <button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>
-        <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
-      </div>
-      ${statLine(highlights(stats).rows)}
-    </div>`;
+    box.innerHTML=pinnedBar(inspectUnit(G,u),me.tray,{sell:R.sellValue(G,u)});
     return;
   }
   box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
@@ -920,6 +893,11 @@ function unitAction(a, uid, relicId) {
   render();
 }
 $('sel').onclick = e => {
+  const gear = e.target.closest('[data-gear]');
+  if (gear && !busy && sel?.type === 'unit') {
+    const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === sel.uid);
+    if (u) return armoury(u, gear.dataset.gear || undefined);
+  }
   const b = e.target.closest('[data-a]');
   if (!b || busy || sel?.type !== 'unit') return;
   unitAction(b.dataset.a, sel.uid, b.dataset.id);
