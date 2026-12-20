@@ -11,6 +11,8 @@
 //   flier   – ignores the front line and dives the enemy's back row.
 //   hopper  – half-winged: hops over the enemy's front row for its first blow, then fights like ground.
 //   orbiter – circles the ally it guards and only hits whatever comes near it.
+// Assassins (the role's bonus, Dec 20): any ground champion or hopper with the Assassin bonus active leaps over the whole
+// line to the enemy's back row for its first blow (as in TFT), then fights like ground. Fliers already dive the back row.
 // =====================================================================
 import {byId, isSkyborne} from './data.js';
 
@@ -34,6 +36,8 @@ export const formationWanted = () => true;
 export const STEP = {ground: [.2, .12], hopper: [.2, .1], flier: [.25, .09], orbiter: [.2, .1]}, STRIKE_HOLD = .3;
 // Advancing: seconds per cell walked (a steady, readable walk), and how long a hopper's bound over the front row lasts.
 export const STEP_CELL = .3, HOP_TIME = .6;
+// A long leap (an Assassin's, clean across the board) takes longer, so it stays under ~10 cells a second on screen.
+export const leapTime = cells => Math.max(HOP_TIME, .3 + .1 * cells);
 
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side && !v.hidden);
 const here = u => ({c: u.c, r: u.r}); // champions advance, so "closest" is measured from where they stand now
@@ -72,6 +76,10 @@ export function formationTarget(B, u) {
   }
   if (u.target?.alive && !u.target.hidden) return u.target;
   if (move === 'flier') {
+    const back = Math.min(...E.map(depth));
+    return u.target = closest(u, E.filter(v => depth(v) === back));
+  }
+  if (u.ambush && !u.hopped && move !== 'flier') {
     const back = Math.min(...E.map(depth));
     return u.target = closest(u, E.filter(v => depth(v) === back));
   }

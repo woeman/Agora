@@ -6,7 +6,7 @@
 // =====================================================================
 import {byId, TRAITS, BASE, STAR, KIND_MOD, hasTrait, isSkyborne, traitsOf} from './data.js';
 import {applyItems} from './items.js';
-import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange, STEP_CELL, HOP_TIME} from './formation.js';
+import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange, STEP_CELL, leapTime} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
 const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -86,7 +86,7 @@ function applySynergies(B, side) {
       case 'bulwark': members.forEach(u => { u.maxhp = Math.round(u.maxhp * [1, 1.35, 1.5, 1.75][t]); u.hp = u.maxhp; }); break;
       case 'juggernaut': members.forEach(u => { u.arm += [0, 15, 30, 50][t]; u.stunMul = [1, 1.3, 1.6, 2][t]; }); break;
       case 'brawler': members.forEach(u => u.atkMul *= [1, 1.3, 1.4, 1.55][t]); break;
-      case 'assassin': members.forEach(u => u.crit += [0, .3, .4, .5][t]); break;
+      case 'assassin': members.forEach(u => { u.crit += [0, .3, .4, .5][t]; u.ambush = true; }); break; // formation fights: they leap to the back row
       case 'devourer': members.forEach(u => u.leech += [0, .1, .2, .35][t]); break;
       case 'hunter': members.forEach(u => u.splash += [0, .35, .7][t]); break;
       case 'sorcerer': members.forEach(u => u.abMul *= [1, 1.2, 1.45, 1.8][t]); break;
@@ -99,7 +99,7 @@ function applySynergies(B, side) {
       case 'central': members.forEach(u => { const m = [1, 1.2, 1.45, 1.8][t]; u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; }); break;
       case 'south': S.sky = [0, 80, 180, 320][t]; S.skyT = 4; break;
       case 'mesopotamia': other.forEach(u => u.dmgMul *= [1, .9, .8, .7, .55][t]); break;
-      case 'persia': mine.forEach(u => u.asMul *= [1, 1.1, 1.2, 1.28, 1.38][t]); break;
+      case 'persia': mine.forEach(u => u.asMul *= [1, 1.12, 1.24, 1.32, 1.4][t]); break;
       case 'arabia': S.mirage = [0, .22, .28, .35, .45][t]; break;
       case 'india': mine.forEach(u => { u.shield += [0, 100, 200, 320, 480][t]; u.shielded = (u.shielded || 0) + [0, 100, 200, 320, 480][t]; }); break;
       case 'china': members.forEach(u => u.atkMul *= [1, 1.15, 1.3, 1.5, 1.75][t]); break;
@@ -201,7 +201,8 @@ function damage(B, src, tgt, amt, how, manaShare = 1) {
   let n = amt * (src ? src.dmgMul * (src.weakT > 0 ? 1 - src.weak : 1) : 1);
   // Stoics (Marcus Aurelius' or Epictetus' counsel) raise a guard: a share of blows glance off for 40%.
   if (how === 'atk' && tgt.guard && B.R() < tgt.guard) { n *= .4; emit(B, {t: 'guard', u: tgt.uid}); }
-  if (src && src.crit && (how === 'atk' || how === 'ab') && B.R() < src.crit) { n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
+  // an Assassin's first blow after its leap always crits (the ambush); other crits are a roll
+  if (src && (how === 'atk' || how === 'ab') && (src.sure || (src.crit && B.R() < src.crit))) { src.sure = false; n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
   if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
   const raw = n;
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
@@ -418,7 +419,7 @@ function formationAct(B, u, dt) {
       emit(B, {t: 'sortie', a: u.uid, b: t.uid, go, hold: STRIKE_HOLD, cells, move});
       return;
     }
-    if (move === 'hopper' && !u.hopped && hopBeside(B, u, t)) return;
+    if ((move === 'hopper' || u.ambush) && !u.hopped && hopBeside(B, u, t)) return;
     u.moveCd -= dt;
     if (u.moveCd <= 0) {
       u.moveCd = STEP_CELL;
@@ -431,7 +432,7 @@ function formationAct(B, u, dt) {
   if (u.mana >= u.maxMana) { u.mana = 0; cast(B, u, t); if (!t.alive) u.target = null; return; }
   if (u.cd > 0) return;
   u.cd += 1;
-  blow(B, u, t); if (move === 'hopper') u.hopped = true;
+  blow(B, u, t); if (move === 'hopper' || u.ambush) u.hopped = true;
 }
 // One blow in a formation fight, with the schools' fighting styles (Will, Dec 18: "build all those").
 function blow(B, u, t) {
@@ -458,7 +459,8 @@ function blow(B, u, t) {
   if (u.question && !u.asked) { u.asked = true; emit(B, {t: 'freeze', u: t.uid, a: u.uid}); stun(B, t, .6); }
   strike(B, u, t);
 }
-// A half-winged champion's one bound over the front row, to the free cell beside its target nearest to it.
+// A half-winged champion's one bound over the front row (an Assassin's: over everyone, to the back row), to the free cell
+// beside its target nearest to it.
 function hopBeside(B, u, t) {
   let best = null, bd = Infinity;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
@@ -467,9 +469,10 @@ function hopBeside(B, u, t) {
   }
   u.hopped = true;
   if (!best) return false;
-  const cells = cheb({c: best[0], r: best[1]}, u);
-  u.c = best[0]; u.r = best[1]; u.leapT = HOP_TIME; u.cd = Math.min(u.cd, 0);
-  emit(B, {t: 'hop', u: u.uid, b: t.uid, go: HOP_TIME, cells});
+  const cells = cheb({c: best[0], r: best[1]}, u), go = leapTime(cells);
+  u.c = best[0]; u.r = best[1]; u.leapT = go; u.cd = Math.min(u.cd, 0);
+  if (u.ambush) u.sure = true;
+  emit(B, {t: 'hop', u: u.uid, b: t.uid, go, cells, ambush: !!u.ambush});
   return true;
 }
 

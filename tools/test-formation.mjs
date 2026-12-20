@@ -84,4 +84,16 @@ assert.ok(c.events.some(e => e.t === 'move'), 'classic still walks');
   assert.ok(b.events.some(e => e.t === 'guard'), 'Stoic guard');
   assert.ok(b.events.some(e => e.t === 'taunt'), 'Cynic jeer after a dodge');
 }
+// Assassins (Dec 20): with the bonus active, a ground Assassin leaps the whole line to the back row and its first hit crits.
+for (const seed of [1, 2, 3]) {
+  const b = run([p('ghoul', 3, 4), p('nasnas', 4, 4), p('lamassu', 2, 4)], rivals, seed);
+  const g = b.units.find(u => u.cid === 'ghoul' && u.side === 'A'), hop = b.events.find(e => e.t === 'hop' && e.u === g.uid);
+  assert.ok(hop && hop.ambush, 'an Assassin leaps at the start');
+  assert.equal(b.units.find(u => u.uid === hop.b).r, 1, 'it leaps to the back row');
+  assert.ok(hop.go * 10 >= hop.cells - 1e-9, 'a long leap stays under 10 cells a second');
+  const hits = b.events.map((e, i) => e.t === 'atk' && e.a === g.uid ? i : -1).filter(i => i >= 0);
+  if (hits.length > 1) assert.ok(b.events.slice(hits[0], hits[1]).some(e => e.t === 'crit' && e.u === hop.b), 'the ambush crits');
+  const lone = run([p('ghoul', 3, 4), p('lamassu', 2, 4)], rivals, seed);
+  assert.ok(!lone.events.some(e => e.t === 'hop' && e.u === lone.units.find(u => u.cid === 'ghoul' && u.side === 'A').uid), 'no bonus, no leap');
+}
 console.log('Formation fights: all checks pass');
