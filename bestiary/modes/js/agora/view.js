@@ -1267,7 +1267,7 @@ function travelChoice() {
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
   if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: 'Finish first to clear ' + Saga.title(here) + '. Anything you have unlocked is safe.'};
-  const kept = G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
+  const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
