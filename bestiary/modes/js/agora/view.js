@@ -10,7 +10,7 @@ import * as L from './layers.js';
 import * as Saga from '../saga-progress.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
-import {icon} from './equipment.js';
+import {icon,usesFor,bestForge,applyUse,effect} from './equipment.js';
 import {crest,openTraits,traitPreview} from './traits.js';
 import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
@@ -22,10 +22,11 @@ import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
-import {championPanel, championFace, highlights, statLine} from './champion.js';
+import {championPanel, pinnedBar} from './champion.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
+import {partCard} from './part-card.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
 import {bonds, bondButton, bondDetail, emblem} from '../../../js/synergies.js';
 import {previewMove, describeChanges, moveOptions, changeList, tierChanges, canField} from './formation.js';
@@ -575,7 +576,7 @@ function equipNow(uid,idx) {
   if (!result) { toast('All three slots are full. Choose another champion.'); return; }
   const ok=change(()=>R.giveItemTo(G,idx,uid));
   sel=null;
-  if (ok) { sfx('coin',.35); toast(byId[u.cid].name+(result.made?' forged '+itemName(result.made):' took '+itemName(it))+' · Undo (Z)',3200); }
+  if (ok) gaveItem(u.cid,result.made||it,!!result.made);
   render();
 }
 // What a tray item would do to each champion: 'forge' (makes a full item), 'hold' (takes the component), 'full' (no room).
@@ -612,13 +613,40 @@ function equipPreview(uid,idx) {
 }
 function hideTip(){ $('itemTip').hidden=true; }
 function showTip(b) {
-  const tip=$('itemTip'), it=b && R.you(G).tray[+b.dataset.i];
-  if (!it || busy || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
-  const r=b.getBoundingClientRect();
-  tip.innerHTML=itemLine(it)+'<small>Tap or drag it onto a champion. Gold: forges a full item.</small>';
+  const tip=$('itemTip'), p=G&&R.you(G), it=b && p.tray[+b.dataset.i];
+  // A lifted item must not reopen the card: it would cover the champion it is dropped on.
+  if (!it || busy || drag?.el || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
+  const night=isNocturne()&&!G.setup.lesson, r=b.getBoundingClientRect();
+  tip.innerHTML=night?partCard(p,+b.dataset.i):itemLine(it)+'<small>Tap or drag it onto a champion. Gold: forges a full item.</small>';
+  tip.classList.toggle('part-card',night);
+  tip.classList.toggle('pinned',night&&sel?.type==='item'&&sel.idx===+b.dataset.i);
   tip.hidden=false;
-  tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2))+'px';
-  tip.style.top=(r.top>tip.offsetHeight+10?r.top-tip.offsetHeight-7:r.bottom+7)+'px';
+  const w=tip.offsetWidth,h=tip.offsetHeight,rail=night&&b.closest('.quick-items')?.getBoundingClientRect();
+  let x=r.left+r.width/2-w/2,y=r.top>h+10?r.top-h-7:r.bottom+7;
+  if(rail){ // under the row of parts, else over it, else beside it, so the parts and Cancel stay in reach
+    if(rail.bottom+h+12<innerHeight)y=rail.bottom+6;
+    else if(rail.top>h+12)y=rail.top-h-6;
+    else {x=rail.right+8;y=(innerHeight-h)/2;}
+    if(x!==rail.right+8&&innerWidth>innerHeight)x=rail.left;
+  }
+  tip.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px';
+  tip.style.top=Math.max(8,y)+'px';
+}
+// a row on the pinned card: forge or give it there and then
+$('itemTip').onclick=e=>{
+  if(e.target.closest('[data-shut]')){sel=null;render();return;}
+  const row=e.target.closest('[data-use]');
+  if(!row||busy||sel?.type!=='item')return;
+  const idx=sel.idx,use=usesFor(R.you(G),idx)[+row.dataset.use];
+  if(!use)return;
+  const ok=change(()=>applyUse(G,idx,use));
+  sel=null;
+  if(ok)gaveItem(use.u.cid,use.kind==='hold'?use.u.items.at(-1):use.id,use.kind==='forge');
+  render();
+};
+function gaveItem(cid,it,forged){
+  sfx('coin',.35);
+  toast(byId[cid].name+(forged?' forged ':' took ')+itemName(it)+': '+effect(it).replace(/\.$/,'')+' · Undo'+(matchMedia('(hover:hover)').matches?' (Z)':''),3600);
 }
 function pinnedTip(){ if (sel?.type==='item') showTip($('tray').querySelector('[data-i="'+sel.idx+'"]')); else hideTip(); }
 $('tray').onpointerover=$('tray').onfocusin=e=>showTip(e.target.closest('[data-i]'));
@@ -627,17 +655,20 @@ window.addEventListener('resize',hideTip);
 document.addEventListener('scroll',hideTip,true);
 function drawTray() {
   const me=R.you(G),night=isNocturne()&&!G.setup.lesson;
+  // Gold: the two parts (or one, if a champion holds the other) that forge the best item for someone on the board now.
+  const gold=new Set(),best=night&&bestForge(me);
+  if(best){gold.add(best.index);if(!best.held)gold.add(me.tray.findIndex((it,i)=>i!==best.index&&it===best.other));}
   const buttons=me.tray.map((it,i)=>{
     const active=sel?.type==='item'&&sel.idx===i;
-    return `<button class="it ${active?'on':''}" data-i="${i}" aria-describedby="itemTip" aria-label="${esc(itemName(it))}" aria-pressed="${active}">${icon(it)}</button>`;
+    return `<button class="it ${active?'on':''}${gold.has(i)?' ready':''}" data-i="${i}" aria-describedby="itemTip" aria-label="${esc(itemName(it))}" aria-pressed="${active}">${icon(it)}</button>`;
   }).join('');
   const chosen=sel?.type==='item'&&me.tray[sel.idx];
   const label=chosen?'Cancel':'Armoury';
   $('tray').innerHTML=night?
     `<button class="arm-toggle" data-armoury aria-haspopup="dialog" title="Armoury (A) · ${me.tray.length} in your tray">${icon(chosen||'chest')}<span>${label}</span>${!chosen&&me.tray.length?'<b>'+me.tray.length+'</b>':''}</button>`+
-    (buttons?'<div class="quick-items">'+buttons+'</div>':''):
+    (buttons?'<div class="quick-items">'+buttons+(G.round<=3&&!chosen?'<small>Tap one</small>':'')+'</div>':''):
     buttons+'<small>'+(buttons?'Tap an item, then a creature':'Items you win land here.')+'</small>';
-  if(!night)pinnedTip();
+  pinnedTip();
 }
 function armoury(unit,id,back=close) {
   if(!G||busy||G.setup.lesson||!isNocturne())return;
@@ -718,29 +749,14 @@ $('traits').addEventListener('focusin',e=>{
 });
 $('traits').addEventListener('focusout',dismissReadout);
 $('traits').addEventListener('scroll',dismissReadout);
+// Champions no longer pop a hover panel (Will, Dec 20): tap one and the slim bar at the top pins it.
+// Hovering a team trait still previews it.
 function readUnit(e) {
   if(!isNocturne() || locked() || drag ||
       e.buttons || e.pointerType==='touch' || innerWidth<760 || innerHeight<530) return dismissReadout();
   const bond=e.target.closest('#traits [data-bond]');
   if(bond)return readTrait(bond);
-  if(sel || !planReady())return dismissReadout();
-  const p=R.you(G), offer=e.target.closest('#shop [data-i]');
-  const uid=+e.target.closest('#bench .u')?.dataset.uid;
-  const tile=!offer && !uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
-  const u=offer ? {cid:p.shop[+offer.dataset.i],star:1,items:[]} :
-    uid ? p.bench.find(x=>x.uid===uid) : tile && p.board.find(x=>x.c===tile.c&&x.r===tile.r);
-  if(!u?.cid) return dismissReadout();
-  const key=offer?'offer'+offer.dataset.i:u.uid;
-  if(key===reading)return;
-  dismissReadout(); reading=key;
-  const left=offer||(!uid&&e.clientX<innerWidth/2);
-  readTimer=setTimeout(()=>{
-    if(locked()||drag||sel||key!==reading)return dismissReadout();
-    const el=$('readout');
-    el.innerHTML=championPanel(inspectUnit(G,u),offer?'Shop':uid?'Reserve':'Formation',p.tray,true);
-    el.dataset.side=left?'left':'right';
-    el.hidden=false;
-  },offer?170:330);
+  dismissReadout();
 }
 $('game').addEventListener('pointermove',readUnit);
 $('game').addEventListener('pointerleave',dismissReadout);
@@ -889,20 +905,8 @@ function drawSel() {
   const d = byId[u.cid], field = me.board.includes(u);
   box.hidden = false;
   if(isNocturne() && planReady()) {
-    const stats=inspectUnit(G,u);
     box.dataset.uid=String(u.uid);
-    box.innerHTML=`<div class="selected-champ">
-      <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="View ${esc(d.name)} stats, special and suggested items">
-        ${championFace(stats)}<span><b>${esc(d.name)}</b><small>${stars(u.star)} · ${esc(d.ab.name)}</small></span></button>
-      <div class="selection-actions">
-        <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
-        <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
-        ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
-        ${u.scars?`<small class="veteran">Carried · ${scarWord(u.scars)}</small>`:`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}
-        <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
-      </div>
-      ${statLine(highlights(stats).rows)}
-    </div>`;
+    box.innerHTML=pinnedBar(inspectUnit(G,u),me.tray,{sell:R.sellValue(G,u),carried:u.scars?scarWord(u.scars):''});
     return;
   }
   box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
@@ -964,6 +968,11 @@ function unitAction(a, uid, relicId) {
   render();
 }
 $('sel').onclick = e => {
+  const gear = e.target.closest('[data-gear]');
+  if (gear && !busy && sel?.type === 'unit') {
+    const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === sel.uid);
+    if (u) return armoury(u, gear.dataset.gear || undefined);
+  }
   const b = e.target.closest('[data-a]');
   if (!b || busy || sel?.type !== 'unit') return;
   unitAction(b.dataset.a, sel.uid, b.dataset.id);
@@ -1510,7 +1519,9 @@ function advice(p) {
   if (!p.board.length) return 'Recruit a creature from the shop before you fight.';
   if (p.bench.length && R.places(p) < p.lvl && p.bench.some(u => !byId[u.cid].dragon || (p.lvl - R.places(p) >= 2 && !p.board.some(x => byId[x.cid].dragon)))) return 'Space on the board. Field another creature from your bench.';
   if (p.shop.some(cid => cid && p.gold >= R.priceOf(G,cid) && [...p.bench,...p.board].filter(u => u.cid === cid && u.star === 1).length >= 2)) return 'A third copy is in the shop. Recruit it to upgrade immediately.';
-  if (G.round <= 3 && p.tray.length) return 'Tap an item, then a creature to equip it. Fight when ready.';
+  const forge = bestForge(p);
+  if (forge) return byId[forge.u.cid].name + ' can forge ' + itemName(forge.id) + '. Tap a gold item to do it.';
+  if (G.round <= 3 && p.tray.length) return 'Tap an item to see who wants it. Fight when ready.';
   if (p.lock) return 'Shop locked. These offers will stay for the next round.';
   if (G.report?.loss) return 'Lost ' + G.report.loss + ' health. Check the recap before moving your front line.';
   return 'Ready when you are. Three matching creatures combine into a stronger one.';
