@@ -100,12 +100,19 @@ console.log('page wiring');
 const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const html = home + '\n' + fs.readFileSync(path.join(ROOT, 'sixty-minds.html'), 'utf8');
 t('quick play has a direct entry point and, with saving off, there is no Continue', () => {
-  for (const mode of ['prototype','sundering']) ok(home.includes('bestiary/modes/agora.html?mode=' + mode));
+  ok(home.includes('bestiary/modes/agora.html?mode=prototype'));
   ok(!home.includes('mode=resume'));
   ok(!home.includes('src="js/game.js"'));
   for (const [,link] of home.matchAll(/<a [^>]*href="([^"?#]+)/g)) {
     ok(fs.existsSync(path.join(ROOT, link)), link);
   }
+});
+t('the title offers exactly Saga (password), The Shallows and the 3D Bestiary', () => {
+  const nav = home.match(/<nav[\s\S]*?<\/nav>/)[0];
+  eq([...nav.matchAll(/<(?:a|button)\b[^>]*id="([^"]+)"/g)].map(m => m[1]).join(','), 'saga,play,beasts');
+  eq((nav.match(/<(?:a|button|summary)\b/g) || []).length, 3);
+  // Every Saga address runs the lock before anything else on the page.
+  for (const page of ['saga.html', 'agora.html']) eq(fs.readFileSync(path.join(ROOT, 'bestiary/modes', page), 'utf8').match(/<script[^>]*>/)[0], '<script src="../../js/saga-lock.js">', page);
 });
 t('every script tag points at a real file', () => { const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]); ok(srcs.length > 15); const miss = srcs.filter(s => !fs.existsSync(path.join(ROOT, s))); eq(miss.join(','), ''); });
 t('every js file is loaded by the page', () => { const all = []; const walk = d => { for (const f of fs.readdirSync(path.join(ROOT, d))) { const p = d + '/' + f; if (fs.statSync(path.join(ROOT, p)).isDirectory()) walk(p); else if (f.endsWith('.js')) all.push(p); } }; walk('js'); const un = all.filter(f => !html.includes(`src="${f}"`)); eq(un.join(','), ''); });
