@@ -7,14 +7,18 @@
 
 Documentation only. No game code and no images were added in this pass.
 
+`bestiary/modes/docs/` now holds the full Saga Mode design document (`saga-design.md`), the Claude and ChatGPT work prompts, the spoken ChatGPT handoff script (`chatgpt-handoff-spoken.md`), and this status note.
+
 ---
 
 ## Drafted
 
 | File | Audience | Scope |
 |---|---|---|
+| [`saga-design.md`](saga-design.md) | All collaborators | Full Saga Mode design document from Leo: Core Question, six-region spine, Middle East / Water encounters, carried champion, element system, memory layer, symbolism, opening cinematic, onboarding, and open questions. |
 | [`claude-saga-prompt.md`](claude-saga-prompt.md) | Claude (mechanism) | Narrative frame; Quick Play counsel swap to Ibn Sina / Al-Farabi / Al-Ghazali; flooded tile, rising tide, rain-surfaced wilds; SEA tide-high bonus for Marid and Bahamut (Kraken excluded); shrine-at-night entry with three lamps; explicit hold on memory layer, carried champion, and the Confluence; fillable critique. |
 | [`chatgpt-saga-prompt.md`](chatgpt-saga-prompt.md) | ChatGPT (2D then 3D) | Same narrative frame and water recurrence; opening cinematic beat sheet; 2D asks for the three lamps, the Drowned Shrine waterlines, and the Ishtar Gate; 2D-before-3D rule; continuity with existing ChatGPT Agora art; fillable critique. |
+| [`chatgpt-handoff-spoken.md`](chatgpt-handoff-spoken.md) | ChatGPT (spoken handoff) | Plain spoken brief pointing ChatGPT at the docs folder, the ChatGPT saga prompt, portrait heads for Al-Farabi and Al-Ghazali, four codebase corrections, and the four-part critique. |
 
 ---
 
