@@ -1,4 +1,4 @@
-// Saga, Map II: the Drowned Shrine built from ChatGPT's approved v07 model (models/saga/drowned-shrine.glb),
+// Saga, Map II: the Drowned Shrine built from ChatGPT's approved v07 model (saga/drowned-shrine.glb),
 // with a spectators' gallery along the tops of its arches (gallery.js). Used by ?mode=saga2 only. The Sundering's
 // own code-built shrine (js/sundering/shrine.js) is a different room and is untouched.
 import * as T from 'three';
@@ -15,7 +15,7 @@ const LAMPS = [[-5.45,2.04,4.7],[-5.45,2.27,1.48],[-5.45,2.42,-1.7],[-5.45,2.7,-
 let model = null;
 // Load before the match is drawn: Board.setArena builds a court synchronously.
 export async function prepare(base = '../') {
-  return model ??= await new GLTFLoader().loadAsync(base + 'models/saga/drowned-shrine.glb').then(g => (relight(g.scene), g.scene));
+  return model ??= await new GLTFLoader().loadAsync(base + 'saga/drowned-shrine.glb').then(g => (relight(g.scene), g.scene));
 }
 // Lamplight on stone, as a warm tint in the vertex colours.
 export function lampTint(p, n, out, lamps = LAMPS) {

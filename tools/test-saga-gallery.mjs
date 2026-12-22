@@ -48,5 +48,5 @@ for(const seed of [1,2,7]){
   assert(['marduk','ishtar'].includes(R.you(G).blessing));
 }
 assert.equal(R.newGame({layers:['divine'],region:'mideast',seed:1}).pending[0].options.length,3,'other modes still offer three gods');
-assert(statSync(new URL('../bestiary/models/saga/drowned-shrine.glb',import.meta.url)).size<5.5e6);
+assert(statSync(new URL('../bestiary/saga/drowned-shrine.glb',import.meta.url)).size<5.5e6);
 console.log('saga gallery ok');
