@@ -893,7 +893,7 @@ function drawSel() {
         <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
         <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
         ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
-        ${u.scars?`<small class="carried">Carried · ${scarWord(u.scars)}</small>`:`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}
+        ${u.scars?`<small class="veteran">Carried · ${scarWord(u.scars)}</small>`:`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}
         <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
       </div>
       ${statLine(highlights(stats).rows)}
@@ -906,7 +906,7 @@ function drawSel() {
     <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
     <button type="button" class="btn" data-a="moves" aria-label="Compare placements" aria-haspopup="dialog">Place</button>
     ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}
-    ${u.scars ? `<small class="carried">Carried · ${scarWord(u.scars)}</small>` : `<button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}</div>`;
+    ${u.scars ? `<small class="veteran">Carried · ${scarWord(u.scars)}</small>` : `<button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}</div>`;
   box.dataset.uid = String(u.uid);
 }
 function showUnitDetails(uid,level) {
@@ -1216,7 +1216,7 @@ function travelChoice() {
   if (!G.travellers || !G.sagaKept) return '';
   const now = G.travels, name = now?.cid && byId[now.cid].name;
   return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
-    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}">${portrait(byId[t.cid], undefined, 1)}<b>${esc(byId[t.cid].name)}</b></button>`).join('')}
+    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"><span class="chron-face">${portrait(byId[t.cid], undefined, 1)}</span><b>${esc(byId[t.cid].name)}</b></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
     <p aria-live="polite">${name ? `<b>${esc(name)}</b> starts the next match with you, back at one star. ${scarLine(now.scars)}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
 }
