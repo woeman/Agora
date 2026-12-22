@@ -9,7 +9,8 @@ import {airPoint} from './winged-flight.js';
 export const WAND_COLOURS={
   socrates:[0x3f7bff,0xe8f0ff], plato:[0xb07ae8,0xf3e6ff], aristotle:[0x4fd68a,0xf0e3a0],
   diogenes:[0xffb347,0xfff0c8], confucius:[0xe0463e,0xf6cf6a], descartes:[0x6fb6ff,0xe4f3ff],
-  hobbes:[0xb8c6d4,0xd94a3a], kant:[0x7d8cff,0xe6e8ff], nietzsche:[0xd23a4a,0xffd27a]
+  hobbes:[0xb8c6d4,0xd94a3a], kant:[0x7d8cff,0xe6e8ff], nietzsche:[0xd23a4a,0xffd27a],
+  ibnsina:[0x5f7dff,0xffe2a6], alfarabi:[0x35c48a,0xffe9a8], alghazali:[0x9a6cf0,0xf0e6ff]
 };
 const RAISED={confucius:'Left',plato:'Left',diogenes:'Left'};
 const MOTES=26, tmp=new T.Vector3(), s=new T.Vector3();
