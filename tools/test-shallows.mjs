@@ -7,7 +7,7 @@ import {depth, cuts} from '../bestiary/modes/js/agora/sundering-state.js';
 import {byId, REALMS} from '../bestiary/js/data.js';
 import {existsSync} from 'node:fs';
 
-assert.equal(S.ARENAS.map(a => a.name).join(), 'Sapphire Realm,The Sundering,Sundering Depths,Drowned Shrine');
+assert.equal(S.ARENAS.map(a => a.name).join(), 'Sapphire Realm,The Sundering,Sundering Depths,Drowned Shrine,Buried Treasury,Sun Court,Ishtar Gate');
 for (const a of S.ARENAS) assert(existsSync(new URL(`../bestiary/art/arena/pick-${a.id}.webp`, import.meta.url)), a.id);
 assert(S.CHAMPIONS.every(c => REALMS[c.realm].region === 'mideast') && S.CHAMPIONS.length > 20, 'only the Middle East can be picked');
 assert.equal(S.MODES.map(m => m.id).join(), 'classic,scholar,pantheon,agora');
@@ -19,6 +19,8 @@ Object.assign(s, {arena: 'drowned-shrine', layers: ['divine', 'mythic'], rivals:
 assert.deepEqual(S.fromQuery(S.toQuery(s)), s);
 assert.deepEqual(S.fromQuery('arena=old-bestiary&layers=scholarly,water,odyssey,x&no-champions=hydra&rivals=99'), S.fresh());
 assert.equal(S.fromQuery('layers=').layers.length, 0, 'Classic has no layers');
+for (const a of S.ARENAS) assert.equal(S.matchOptions('arena=' + a.id).shallows.arena, a.id);
+assert.equal(S.fresh().arena, 'sapphire-nocturne', 'the default arena');
 assert.equal(S.problem(S.fresh()), null);
 const few = S.fresh(); few.champions = new Set(S.CHAMPIONS.filter(c => !c.dragon).slice(7).map(c => c.id));
 assert.match(S.problem(few), /8 champions/);
@@ -56,8 +58,9 @@ for (const keep of [shop.slice(0, 8), shop.slice(-8)]) for (const rivals of [3, 
   x.relics = new Set(['pandora', 'mjolnir', 'eye']); x.wonders = new Set(S.OPEN_WONDERS.slice(1).map(w => w.id));
   assert.equal(S.problem(x), null); match(x, seed);
 }
-// the Sundering falls once; its Depths start at the bottom and never fall; the other two have no Sundering at all
-for (const [arena, start, falls] of [['sundering', 'gate', 1], ['sundering-depths', 'shrine', 0], ['sapphire-nocturne', null, 0], ['drowned-shrine', null, 0]]) {
+// the Sundering falls once; its Depths start at the bottom and never fall; the others have no Sundering at all
+for (const [arena, start, falls] of [['sundering', 'gate', 1], ['sundering-depths', 'shrine', 0], ['sapphire-nocturne', null, 0], ['drowned-shrine', null, 0],
+  ['buried-treasury', null, 0], ['sun-court', null, 0], ['ishtar-gate', null, 0]]) {
   const x = S.fresh(); x.arena = arena; const got = match(x, 6); assert.equal(got.start, start); assert.equal(got.falls, falls, arena);
 }
 console.log('shallows ok');

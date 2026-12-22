@@ -1536,6 +1536,40 @@
         "tools/test-nocturne-combat.mjs",
         "tools/test-sapphire-arena.mjs"
       ]
+    },
+    {
+      "branch": "gemini/saga-arenas",
+      "requestedBy": "Will",
+      "reason": "Will requested polishing Saga arenas III-V (Buried Treasury, Sun Court, Ishtar Gate) into WebP-packed material-merged GLBs <= 5 MB, wiring standalone preview loaders and addresses (?mode=buried-treasury, ?mode=sun-court, ?mode=ishtar-gate) without modifying menus, Saga progress, combat, champions, or existing arenas, and saving build sources, notes, and wide/close-up/390px review pictures in docs/art/saga-arenas/ for review before merge.",
+      "files": [
+        "bestiary/js/saga/buried-treasury.js",
+        "bestiary/js/saga/ishtar-gate.js",
+        "bestiary/js/saga/sun-court.js",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/saga/buried-treasury.glb",
+        "bestiary/saga/ishtar-gate.glb",
+        "bestiary/saga/sun-court.glb",
+        "blender/saga-arenas/build-buried-treasury.py",
+        "blender/saga-arenas/build-ishtar-gate.py",
+        "blender/saga-arenas/build-sun-court.py",
+        "blender/saga-arenas/buried-treasury.blend",
+        "blender/saga-arenas/glb-pack-webp.py",
+        "blender/saga-arenas/ishtar-gate.blend",
+        "blender/saga-arenas/pack-arenas.py",
+        "blender/saga-arenas/sun-court.blend",
+        "docs/art/saga-arenas/README.md",
+        "docs/art/saga-arenas/buried-treasury-390.png",
+        "docs/art/saga-arenas/buried-treasury-closeup.png",
+        "docs/art/saga-arenas/buried-treasury-wide.png",
+        "docs/art/saga-arenas/ishtar-gate-390.png",
+        "docs/art/saga-arenas/ishtar-gate-closeup.png",
+        "docs/art/saga-arenas/ishtar-gate-wide.png",
+        "docs/art/saga-arenas/sun-court-390.png",
+        "docs/art/saga-arenas/sun-court-closeup.png",
+        "docs/art/saga-arenas/sun-court-wide.png",
+        "dropins/slots.json"
+      ]
     }
   ]
 }
