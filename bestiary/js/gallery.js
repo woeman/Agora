@@ -152,7 +152,7 @@ function info(d){
   }
   if(d.id==='girtablilu'){
     const link=document.createElement('a');
-    link.href='modes/agora.html?mode=prototype&seed=50';
+    link.href='modes/agora.html?mode=prototype&seed=29';
     link.textContent='Quick Play with Girtablilu ★';
     $('gMyth').append(link);
   }
