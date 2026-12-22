@@ -239,7 +239,7 @@ export function startRound(G) {
     // gods whose homeland has creatures in this shop come first, so the offer is never three blessings for creatures you can't buy
     const live = b => b.realms.some(k => regionPool(G.region).some(c => c.realm === k)) ? 0 : 1;
     const offer = () => shuffle(R, L.BLESSINGS).sort((a, b) => live(a) - live(b)).slice(0, 3);
-    const opts = offer();
+    const opts = G.setup.sagaMap === 2 ? L.SAGA_BLESSINGS.map(id => L.BLESSING_BY[id]) : offer(); // Saga II: Marduk or Ishtar
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
     for (const p of rivals(G)) p.blessing = pick(R, offer()).id;
   }
