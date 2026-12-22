@@ -614,7 +614,8 @@ function equipPreview(uid,idx) {
 function hideTip(){ $('itemTip').hidden=true; }
 function showTip(b) {
   const tip=$('itemTip'), p=G&&R.you(G), it=b && p.tray[+b.dataset.i];
-  if (!it || busy || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
+  // A lifted item must not reopen the card: it would cover the champion it is dropped on.
+  if (!it || busy || drag?.el || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
   const night=isNocturne()&&!G.setup.lesson, r=b.getBoundingClientRect();
   tip.innerHTML=night?partCard(p,+b.dataset.i):itemLine(it)+'<small>Tap or drag it onto a champion. Gold: forges a full item.</small>';
   tip.classList.toggle('part-card',night);
