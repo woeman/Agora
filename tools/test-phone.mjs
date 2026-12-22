@@ -92,7 +92,7 @@ async function quickPlay(damavand=false){
     check(win().performance.getEntriesByType('resource').some(e=>e.name.endsWith('ranks/girtablilu-2.glb')),'rank-specific GLB');
     // Exercise the full-detail dragon in the real Gallery on mobile.
     frame.width=390;frame.height=844;
-    await visit('/bestiary/gallery.html?star=3#fafnir');
+    await visit('/bestiary/gallery.html?roster=full&star=3#fafnir');
     await waitFor(()=>ready(3),'Fafnir gallery');
     check(one('#gMeta').textContent.includes('The Hollow King'),'Fafnir rank');
     const files=win().performance.getEntriesByType('resource').map(e=>e.name);
