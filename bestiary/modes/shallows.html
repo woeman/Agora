@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Shallows · Agora</title>
+<meta name="theme-color" content="#061216">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon-32.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="stylesheet" href="../css/portraits.css">
+<link rel="stylesheet" href="css/shallows.css">
+<script>
+  // Arriving from the title's ascent: its last bright frame covers this page, then thins away.
+  (()=>{
+    let hand;
+    try { hand=JSON.parse(sessionStorage.getItem('nocturne-arrival')); sessionStorage.removeItem('nocturne-arrival'); } catch {}
+    if (!hand?.shot || Date.now()-hand.at>20000) return;
+    document.documentElement.classList.add('ascending');
+    document.documentElement.style.setProperty('--ascent','url("'+hand.shot+'")');
+  })();
+</script>
+</head>
+<body>
+<header>
+  <a href="../../index.html">‹ Title</a>
+  <h1>The Shallows</h1>
+</header>
+<main>
+  <section aria-labelledby="h-arena"><h2 id="h-arena">Arena</h2><div class="arenas" id="arenas" role="group" aria-labelledby="h-arena"></div></section>
+  <section aria-labelledby="h-mode"><h2 id="h-mode">Mode</h2>
+    <div class="modes" id="modes" role="group" aria-labelledby="h-mode"></div>
+    <p class="note" id="modeLine"></p>
+    <div class="modes two" id="rivals" role="group" aria-label="Match length"></div>
+    <div class="layers" id="layers"></div>
+  </section>
+  <section aria-labelledby="h-champs"><h2 id="h-champs">Champions <small id="champCount"></small></h2>
+    <div class="tabs" id="tabs" role="group" aria-label="Region"></div>
+    <div id="champs"></div>
+  </section>
+</main>
+<footer><p id="summary" role="status"></p><button type="button" id="play">Play</button></footer>
+<script type="module" src="js/shallows.js"></script>
+</body>
+</html>
