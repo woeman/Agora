@@ -358,8 +358,6 @@ body.court:has(#game:not([hidden])) #strip .chipx,#game .logbox {border-color:#8
   #game #shopbar .gold i:before {font-size:11px}
   #game #shopbar .btn {min-height:44px;padding:4px;font:600 12px/1.1 var(--ui)}
   #game #shopbar .fight {font:700 13px/1.1 var(--ui)}
-  #game #shopbar:has([data-a=wonders]) {grid-template-columns:repeat(5,minmax(0,1fr))}
-  #game #shopbar:has([data-a=wonders]) .fight {grid-column:1/-1}
   #game #shop {gap:4px}
   #game #shop .card {min-height:106px;padding-bottom:4px}
   #game #shop .art {height:clamp(56px,16vw,70px)}

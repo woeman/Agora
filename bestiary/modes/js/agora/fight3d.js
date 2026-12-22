@@ -264,7 +264,7 @@ async function initialiseBoard() {
         const t=b.battle.over ? Math.max(0,b.flightView-dt/1.48) : Math.min(1,b.flightView+advance);
         const changed=t!==b.flightView;
         b.flightView=t;
-        if (changed && !choices?.orbit && !choices?.rotating) {
+        if (changed && !fixedCamera() && !choices?.orbit && !choices?.rotating) {
           if (choices?.index) poseChoice(b); else compose(b,true);
         }
       }
@@ -354,7 +354,7 @@ function compose(b,whole,court) {
     b.C.updateProjectionMatrix();
     b.C.zoom=optical*nocturneZoom(b.C,court.width,court.height);
     b.C.updateProjectionMatrix();
-    if (drowned) clearFace(b,court);
+    if (drowned) return clearFace(b,court); // one camera here: fliers don't pull it back either
     if (!b.battle || (!b.flightView && !b.wideRoc)) return;
   }
   poseCamera(b,pose);

@@ -309,7 +309,7 @@ html[data-nocturne] body.court:has(#arena3d.planning) {
     #game #shop {top:.3%;height:78%;grid-template:repeat(5,minmax(0,1fr))/100%}
     #game #shopbar {bottom:.7%;height:20.7%;grid-template:1fr 1fr 1.32fr/1fr 1fr}
     #game #shopbar [data-a=fight] {grid-column:1/-1}
-    #game #shopbar [data-a=wonders] {display:none}
+    #game #shopbar button.btn[data-a=wonders] {display:none}
     #game #shopbar button[data-a]:not(.fight) {font-size:max(10px,calc(.88*var(--size)))}
   }
 }
@@ -361,7 +361,7 @@ html[data-nocturne] body.court:has(#arena3d.planning) {
       bottom:calc(var(--dock) - var(--reserve) - var(--row) - 3px);
       height:var(--row);grid-template:100%/ .78fr 1fr 1.12fr 1fr 1.38fr;
     }
-    #game #shopbar [data-a=wonders] {display:none}
+    #game #shopbar button.btn[data-a=wonders] {display:none}
     #game #shopbar button.btn[data-a=fight] {font-size:calc(1.04 * var(--size));letter-spacing:0}
     #game #shop {
       bottom:var(--pad);height:calc(var(--dock) - var(--pad) - var(--reserve) - var(--row) - 4px);
