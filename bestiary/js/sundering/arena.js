@@ -172,6 +172,13 @@ export function makeArena(board, level, volume) {
   }
   // Move surviving *live* figure roots with the court only during the cut.
   // No simulation tick is taken and the next planning draw reuses the board.
+  // The philosophers' cages fall with the court, in a burst of bubbles from the moment it drops (Will, Dec 22).
+  const cages=()=>[board,board.rival].filter(h=>h?.bubble && h.terrace?.visible);
+  function plungeCages(seconds) {
+    const t=(board.clock?.elapsedTime||0)+seconds;
+    const burst=smooth(seconds,.9,1.3)*(1-smooth(seconds,4.4,duration.fall));
+    for(const h of cages())h.bubble.tick(t,burst,seconds<.9);
+  }
   async function play(kind) {
     if(cutoff || board.still || reducedMotion())return;
     const falling=kind==='fall';
@@ -209,6 +216,7 @@ export function makeArena(board, level, volume) {
           riders.push(f.g);actors.add(f.g);
         }
       }
+      if(falling)for(const h of cages()){riders.push(h.terrace);actors.add(h.terrace);}
       actors.name='The Gate • combatants';
       if(falling){
         getGate().court.add(actors);
@@ -219,9 +227,11 @@ export function makeArena(board, level, volume) {
         // The champions ride down with the court and are handed to the gallery at impact, under the foam: draw them there
         // too, so their materials are already built for the gallery's lights when the cut comes.
         under.court.add(actors);actors.scale.setScalar(1);
+        plungeCages(2);
         for(const at of [5.2,impact+.3,impact])background(0,kind,at);
         getGate().court.add(actors);actors.scale.set(5.7/7,.79,.765);
         for(const at of [impact-.3,2.6,1.6,.8])background(0,kind,at);
+        plungeCages(0);background(0,kind,0);
         R.getContext().finish?.();
       } else under.court.add(actors);
       background(0,kind,0);
@@ -247,6 +257,7 @@ export function makeArena(board, level, volume) {
                 under.court.add(actors);actors.scale.setScalar(1);
               }
               if (falling && elapsed>=impact)actors.position.y=-1.8*(1-smooth(elapsed,5.95,6.47));
+              if(falling)plungeCages(elapsed);
               background(dt,kind,elapsed);
               if(elapsed>=duration[kind]) {landed=true;return stop()}
             }
@@ -277,11 +288,13 @@ export function makeArena(board, level, volume) {
   return {
     A:{fog:[0x09232a,21,60],hemi:[0xb9d5d6,0x365156,1.28],sun:[0xffe6c6,2.06,-4,10,6],exposure:.93,dais:0x142f36},
     root,nocturne:true,update(){},paint,play,
+    get level(){return level},
     unlock(){if(volume()>0)score.unlock()},
     align(next){
       const remaining=age;
       goto(next);
       if(next==='shrine')age=remaining;
+      for(const h of cages())h.bubble.tick(board.still?0:board.clock?.elapsedTime||0);
     },
     dispose(){
       restoreTiles();score.dispose();gate?.dispose();dust?.dispose();shrine?.dispose();foam.dispose();

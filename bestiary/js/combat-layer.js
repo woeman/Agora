@@ -9,8 +9,14 @@ import {cedarStomp,cedarTiming} from './nocturne-finish.js';
 import {footing} from './tidal-footing.js';
 import {deepGrasp} from './deep-grasp.js';
 
+const cast=(form,lite,board,target)=>form.id==='humbaba'?cedarStomp(form,lite):form.id==='lamassu'?palace(form,lite,board)
+  :form.id==='peri'?brightWings(form,lite,target,emberTexture):form.id==='pazuzu'?westWind(form,lite,target):deepGrasp(form,lite,target);
+const casts=form=>!!form?.finish && ['humbaba','kraken','pazuzu','peri','lamassu'].includes(form.id);
+// One spare copy of the cast, so its shaders can be built before the fight (shader-keeper.js).
+export const castRehearsal=(form,lite)=>casts(form)?cast(form,lite,true,new T.Vector3(0,0,1.08)).root:null;
+
 export function combatLayer(parent,form,options={}){
-  if(!form?.finish || !['humbaba','kraken','pazuzu','peri','lamassu'].includes(form.id))return null;
+  if(!casts(form))return null;
   const peri=form.id==='peri';
   const gate=form.id==='lamassu';
   const cedar=form.id==='humbaba';
@@ -38,7 +44,7 @@ export function combatLayer(parent,form,options={}){
     if(crossing && !crossing(seconds))crossing=null;
     age=seconds;
     if(!spell){
-      spell=cedar?cedarStomp(form,options.lite):gate?palace(form,options.lite,options.board):peri?brightWings(form,options.lite,target,emberTexture):form.id==='pazuzu'?westWind(form,options.lite,target):deepGrasp(form,options.lite,target);
+      spell=cast(form,options.lite,options.board,target);
       if(!options.board && !peri && !cedar)spell.root.scale.multiplyScalar(gate?.822:.72);
       parent.add(spell.root);
     }

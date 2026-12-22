@@ -3,6 +3,8 @@ import {skinClone} from './pose.js';
 import {RIGGED} from './roster.js';
 import {arm} from './wand.js';
 
+const STREAM=9, BURST=64, DRIPS=34, WATER=.03, shade=new T.Color();
+
 // The imported idle is a combat stance. Pose the upper body from rest,
 // leaving the hips, robe and feet planted. All angles are relative to bind.
 export function observe(model, id) {
@@ -85,12 +87,30 @@ function balustrade(group) {
   rim.rotation.set(-Math.PI/2,0,.72);rim.position.y=.618;group.add(rim);
 }
 
+// One lamp for each philosopher's seat, in the scene from the start and dark while the seat is empty. A lamp that came and
+// went with the rival changed the number of lights at the start and end of every fight, and three.js then rebuilt the
+// shader of everything on the board: the longest freeze in a match (measured Dec 22).
+export function counselLamps(world){
+  if(!world.counselLamps){
+    world.counselLamps=[0,1].map(i=>{const l=new T.PointLight(0xffffff,0,2.6,1.6);l.name='Philosopher lamp '+i;world.S.add(l);return l;});
+  }
+  return world.counselLamps;
+}
+const TERRACE_LAMP=[0xffdfa6,2.6,2.45,1.55], CAGE_LAMP=[0xb8d4e0,2.4,2.6,1.6];
+function lightSeat(world,h,rival){
+  const lamp=counselLamps(world)[rival], [colour,power,reach,decay]=h.terraceKind==='bubble'?CAGE_LAMP:TERRACE_LAMP;
+  lamp.color.setHex(colour);lamp.intensity=power;lamp.distance=reach;lamp.decay=decay;
+  h.lampSpot.getWorldPosition(lamp.position);
+}
+const hash=n=>{const k=Math.sin(n*127.1+31.7)*43758.5453;return k-Math.floor(k)};
+
 // This group never enters board.figs, picking, combat, pathfinding or stats.
 function seatIn(world,h,id,rival) {
   if(h.observerId===id)return;
   h.observerId=id;
   h.observe=null;
   h.wand?.dispose();h.wand=null;
+  counselLamps(world)[rival].intensity=0;
   if(h.terrace) {
     h.terrace.visible=false;
     h.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
@@ -106,9 +126,7 @@ function seatIn(world,h,id,rival) {
       m.position.y=y;m.castShadow=m.receiveShadow=true;group.add(m);
     }
     balustrade(group);
-    const glow=new T.PointLight(0xffdfa6,2.6,2.45,1.55);
-    glow.position.set(.95,1.96,.97);
-    group.add(glow);
+    const spot=h.lampSpot=new T.Object3D();spot.position.set(.95,1.96,.97);group.add(spot);
     const guest=h.guest=new T.Group();guest.position.y=.36;guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
     group.position.set(rival?4.37:-4.37,.02,rival?-1.43:1.43);
     h.terraceKind='terrace';
@@ -119,6 +137,7 @@ function seatIn(world,h,id,rival) {
     // from an eight-sided floor and close in a pointed lancet arch, bound by three bands with small spikes, a finial on
     // top and a chain running up out of sight. A faint skin of trapped air still clings inside, and a thread of small
     // bubbles escapes through the roof. It sways slowly on its chain. It never enters picking, combat or stats.
+    // In the ankle-deep court it hangs in the open air instead (Will, Dec 22: no bubbles there): it comes up streaming, then drips.
     const group=h.terrace=new T.Group();world.S.add(group);
     const cage=new T.Group();group.add(cage);
     const iron=new T.MeshStandardMaterial({color:0x17151b,metalness:.85,roughness:.42,emissive:0x0b1714,emissiveIntensity:.6});
@@ -162,18 +181,52 @@ function seatIn(world,h,id,rival) {
     skin.scale.set(R*.96,1.05,R*.96);skin.position.y=1.05;skin.renderOrder=3;cage.add(skin); // the trapped air, only a faint rim
     const air=new T.Mesh(new T.CircleGeometry(.6,32),new T.MeshBasicMaterial({color:0x8fb3c4,transparent:true,opacity:.08,depthWrite:false}));
     air.rotation.x=-Math.PI/2;air.position.y=.105;cage.add(air);
-    const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xcfe6ee,transparent:true,opacity:.45,depthWrite:false}),9);
+    const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xcfe6ee,transparent:true,opacity:.45,depthWrite:false}),BURST);
     beads.frustumCulled=false;cage.add(beads);
-    const glow=new T.PointLight(0xb8d4e0,2.4,2.6,1.6);glow.position.set(.2,1.75,.3);cage.add(glow); // cold light from above, enough to see the prisoner
+    const drops=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xd8eef2,transparent:true,opacity:.7,depthWrite:false}),DRIPS);
+    const rings=new T.InstancedMesh(new T.RingGeometry(.91,1,28).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}),DRIPS);
+    for(const m of [drops,rings]){m.frustumCulled=false;group.add(m);}
+    for(let i=0;i<DRIPS;i++)rings.setColorAt(i,shade.setRGB(0,0,0));
+    const spot=h.lampSpot=new T.Object3D();spot.position.set(.2,1.75,.3);cage.add(spot); // cold light from above, enough to see the prisoner
     const guest=h.guest=new T.Group();guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);guest.position.y=.1;cage.add(guest);
     group.position.set(rival?4.37:-4.37,.3,rival?-1.43:1.43);
     const dummy=new T.Object3D();
-    h.bubble={skin,air,beads,glow,guest,cage,size:1,fit(){},tick(t){
+    // Water off the iron: from the floor's rim and the band above the bars, down to the water, a ring where each drop lands.
+    function drip(t){
+      const age=t-(h.bubble.since??=t);
+      for(let i=0;i<DRIPS;i++){
+        const span=1.5+1.3*hash(i),turn=t/span+hash(i+50),k=turn%1,n=Math.floor(turn);
+        const flow=.16+.84*Math.exp(-Math.max(0,age-k*span)/2.4), on=hash(i*7.3+n)<flow;
+        const low=i%2,th=hash(i+n*3.1)*Math.PI*2,r=low?.79:.745,top=low?.02:1.39,floorY=WATER-group.position.y;
+        const x=r*Math.cos(th),z=r*Math.sin(th);
+        // gather for a moment, let go, fall, then spread
+        const hang=.3*span,fallen=Math.max(0,k*span-hang),y=top-3.4*fallen*fallen,land=Math.sqrt((top-floorY)/3.4);
+        const size=on&&y>floorY?.017*Math.min(1,k*span/.25):0;
+        dummy.rotation.set(0,0,0);dummy.position.set(x,Math.max(y,floorY),z);
+        dummy.scale.set(size,size*(1+Math.min(1,fallen*4)*(1.2+5*flow)),size);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix);
+        const q=(fallen-land)/.75,wet=on&&q>0&&q<1;
+        dummy.position.y=floorY+.004;dummy.scale.setScalar(wet?.03+.19*Math.sqrt(q):0);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);
+        rings.setColorAt(i,shade.setRGB(.15,.23,.24).multiplyScalar(wet?(1-q)**1.5:0));
+      }
+      drops.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=rings.instanceColor.needsUpdate=true;
+    }
+    // burst: 0 for the thin stream of the depths, up to 1 as the cage plunges with the falling court
+    h.bubble={skin,air,beads,drops,rings,guest,cage,size:1,fit(){},tick(t,burst=0,shallow=world.arena?.level==='gate'){
       // it hangs from the chain: the whole cage swings from a pivot high above, and drifts up and down a little
       group.position.y=.3+.05*Math.sin(t*.7)+.02*Math.sin(t*1.7+1);
       cage.rotation.z=.03*Math.sin(t*.5);cage.rotation.x=.022*Math.sin(t*.37+2);
       skin.material.uniforms.time.value=t;
-      for(let i=0;i<9;i++){
+      skin.visible=air.visible=beads.visible=!shallow;
+      drops.visible=rings.visible=shallow;
+      if(shallow)return drip(t);
+      beads.count=burst>0?BURST:STREAM;
+      for(let i=0;i<beads.count;i++){
+        if(i>=STREAM){ // the burst: air torn out between the bars on every side
+          const k=(t*(.55+.5*hash(i))+hash(i+9))%1,a=hash(i+3)*Math.PI*2+k*1.4,r=.3+.55*hash(i+5)+.25*k;
+          dummy.position.set(r*Math.cos(a),.1+2*hash(i+7)+k*1.9,r*Math.sin(a));
+          dummy.scale.setScalar(burst*(.02+.05*hash(i+11)**2)*Math.sin(Math.PI*k));
+          dummy.updateMatrix();beads.setMatrixAt(i,dummy.matrix);continue;
+        }
         const k=(t*.2+i/9)%1,sway=.06*Math.sin(t*2.1+i*1.7);
         dummy.position.set(.12*Math.sin(i*2.3)+sway,apex-.2+k*2,.08*Math.cos(i*1.9));
         dummy.scale.setScalar((.02+.025*((i*7)%3)/2)*(1-k*.5)*(k<.04?k/.04:1));
@@ -184,6 +237,8 @@ function seatIn(world,h,id,rival) {
     h.terraceKind='bubble';h.bubble.fit();h.bubble.tick(0);
   }
   h.terrace.visible=true;
+  if(h.bubble){h.bubble.since=undefined;h.bubble.tick(world.still?0:world.clock?.elapsedTime||0);}
+  lightSeat(world,h,rival);
   world.loadModel('ph-'+id,m=>{
     if(h.observerId!==id)return;
     const guest=skinClone(m.scene);
@@ -192,7 +247,7 @@ function seatIn(world,h,id,rival) {
     const pose=observe(guest,id),bubble=h.bubble;
     h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
     const wand=h.wand;
-    h.observe=t=>{pose(t);bubble?.tick(t);wand?.tick(t);};
+    h.observe=t=>{pose(t);bubble?.tick(t);lightSeat(world,h,rival);wand?.tick(t);};
     h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(t);};
     const t=world.still?0:world.clock?.elapsedTime||0;
     h.observe(t); if(!world.still) h.observe.react('choose',t);
