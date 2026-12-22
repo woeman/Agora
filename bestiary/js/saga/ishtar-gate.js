@@ -16,7 +16,7 @@ export async function prepare(base = '../') {
   return model ??= await new GLTFLoader().loadAsync(base + 'saga/ishtar-gate.glb').then(g => (relight(g.scene), g.scene));
 }
 
-// Gentle warm gate-lantern accent baked into vertex colours so sunlit cobalt brick and floor stay even and clean.
+// Gentle warm gate-lantern accent + soft daylight wash over the pale 7x8 limestone board so dark champions read clearly.
 export function lampTint(p, n, out, lamps = LAMPS) {
   let sum = 0;
   for (const [x, y, z] of lamps) {
@@ -26,7 +26,9 @@ export function lampTint(p, n, out, lamps = LAMPS) {
     sum += (.25 + .75 * face) / (.5 + d2) * (1 - d2 / 18);
   }
   sum = Math.min(1.1, sum * 1.15);
-  return out.setRGB(1 + sum * .62, 1 + sum * .30, 1 + sum * .06);
+  // Uniform soft overhead daylight lift across the pale fighting floor (zero glare hotspots, crisp champion contrast).
+  const onBoard = n.y > .7 && Math.abs(p.x) < 3.6 && Math.abs(p.z) < 4.35 && Math.abs(p.y) < .2 ? .07 : 0;
+  return out.setRGB(1 + onBoard + sum * .62, 1 + onBoard * .96 + sum * .30, 1 + onBoard * .88 + sum * .06);
 }
 
 const hour = {value: 0};
@@ -59,8 +61,18 @@ function relight(scene) {
       return;
     }
     if (name === 'flame' || name === 'lamp-glass') {
-      m.emissiveIntensity = name === 'flame' ? 2.2 : 1.4;
+      if (name === 'flame') {
+        m.emissive.setRGB(1, .82, .52);
+        m.emissiveIntensity = 1.65;
+      } else {
+        m.emissive.setRGB(.95, .42, .08);
+        m.emissiveIntensity = 1.05;
+      }
       return;
+    }
+    if (name === 'leaf') {
+      m.side = T.DoubleSide;
+      m.metalness = 0;
     }
     if (name === 'ritual-stone') {
       // Matte stone floor: prevents bright specular sunlight hotspots that could mimic highlighted tiles.
@@ -129,9 +141,9 @@ export function makeArena(board) {
     R.render(board.S, board.C);
   }
   return {
-    // Clear, haze-free desert sky (fog starts far past the gate at 48m so glazed cobalt brick stays rich and crisp),
-    // and even warm sunlight + high hemisphere balance so no harsh bright floor patch mimics highlighted tiles.
-    A: {fog: [0xdfc9a6, 48, 118], hemi: [0xfff2dc, 0x6e553e, 1.32], sun: [0xffe8c2, 1.75, -8, 15, 11], exposure: .94, dais: 0x3b3025},
+    // Clear, haze-free foreground so the glazed cobalt gate stays deep and rich, transitioning into warm golden
+    // desert haze past 34m along the Processional Way and distant Babylonian city skyline beyond the arch.
+    A: {fog: [0xe3cda8, 34, 88], hemi: [0xfff4df, 0x765c45, 1.36], sun: [0xffebd0, 1.80, -8, 16, 11], exposure: .95, dais: 0x3b3025},
     root, nocturne: true, paint,
     update(t) { hour.value = t; },
     align() {},

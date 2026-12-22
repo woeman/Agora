@@ -1074,16 +1074,336 @@ def render_lit_preview(albedo_im, normal_im, out_path, light_dir=(-0.45, 0.55, 0
     Image.fromarray(np.clip(lit * 255.0, 0, 255).astype(np.uint8)).save(out_path)
 
 
-def generate_all_art(out_dir, preview=False, hammurabi_plate=None, dragon_plate=None, bull_plate=None):
+def gen_limestone_floor(out_dir, size=1024):
+    """
+    Generate pale worn desert limestone/sandstone 7x8 battle floor PBR maps:
+    - Mapped directly to exact board bounds X=[-3.50, 3.50] (7 cols), Z=[-4.238, 4.238] (8 rows + 0.5m midline).
+    - Calm, luminous pale warm worn limestone so dark red and black champions pop clearly on a 390px phone.
+    - Subtle faint inlaid square lines framing every 1m x 1m battle tile + delicate double-line midline band.
+    - Strictly matte stone (roughness 0.90-0.96, metalness 0) with zero harsh glare or muddy dark patches.
+    """
+    yy = np.linspace(0, 1, size, endpoint=False, dtype=np.float32)
+    xx = np.linspace(0, 1, size, endpoint=False, dtype=np.float32)
+    U, V_img = np.meshgrid(xx, yy)
+    # World coordinates on board: gx in [-3.5, 3.5], gz in [-4.238, 4.238] (symmetric in Z!)
+    gx = U * 7.0 - 3.5
+    gz = (1.0 - V_img) * 8.476 - 4.238
+
+    n_lo = tileable_noise(size, size, freqs=(4, 8, 16), weights=(0.50, 0.32, 0.18), seed=501)
+    n_mid = tileable_noise(size, size, freqs=(16, 32, 64), weights=(0.45, 0.35, 0.20), seed=509)
+    n_fine = tileable_noise(size, size, freqs=(64, 128, 256), weights=(0.40, 0.35, 0.25), seed=521)
+    # Subtle horizontal sedimentary limestone strata veining
+    strata = tileable_noise(size, size, freqs=(4, 12, 24), weights=(0.5, 0.3, 0.2), seed=541)
+    strata_w = 0.5 + 0.5 * np.sin((gx * 0.85 + gz * 0.32 + strata * 1.8) * math.pi)
+
+    # Exact 7 columns (X = -3.5, -2.5, ..., +3.5) and 8 rows + 0.5m midline (Z = -4.238, -3.25, -2.25, -1.25, -0.25, +0.25, +1.25, +2.25, +3.25, +4.238)
+    col_edges = np.array([-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5], np.float32)
+    row_edges = np.array([-4.238, -3.25, -2.25, -1.25, -0.25, 0.25, 1.25, 2.25, 3.25, 4.238], np.float32)
+
+    # Distance to nearest column edge and nearest row edge (in meters)
+    dx_edge = np.min(np.abs(gx[:, :, None] - col_edges[None, None, :]), axis=2)
+    dz_edge = np.min(np.abs(gz[:, :, None] - row_edges[None, None, :]), axis=2)
+    d_joint = np.minimum(dx_edge, dz_edge)
+
+    # Subtle per-flagstone warm tone variation (kept super gentle: +/-2.5% so floor stays calm!)
+    rng = np.random.default_rng(577)
+    ci = np.clip(np.searchsorted(col_edges, gx, side='right') - 1, 0, len(col_edges) - 2)
+    ri = np.clip(np.searchsorted(row_edges, gz, side='right') - 1, 0, len(row_edges) - 2)
+    tile_luma = rng.uniform(0.972, 1.028, (len(row_edges) - 1, len(col_edges) - 1)).astype(np.float32)[ri, ci]
+    tile_warm = rng.uniform(-0.015, 0.015, (len(row_edges) - 1, len(col_edges) - 1)).astype(np.float32)[ri, ci]
+
+    # Organic hand-worn wobble on stone joints and inlaid lines (~3mm natural chiselled wobble)
+    wob = (n_mid - 0.5) * 0.008
+    # 1. Primary pale sandstone/taupe chiselled paving joint along every tile edge (~2.4cm soft worn groove)
+    joint_groove = np.exp(-((np.maximum(0.0, d_joint + wob)) / 0.014) ** 2)
+    # Exclude extreme outer border (already framed by court__sandstone curb)
+    inner_mask = (np.abs(gx) < 3.44) & (np.abs(gz) < 4.18)
+    joint_groove = joint_groove * inner_mask
+
+    # 2. Faint inlaid square lines inside each 1m x 1m battle square (inset 5.5cm from tile edges, ~1.2cm hairline!)
+    in_midline = np.abs(gz) < 0.25
+    # Distance to the inset 5.5cm square frame inside each battle tile
+    dx_inlay = np.abs(dx_edge - 0.058 + wob * 0.6)
+    dz_inlay = np.abs(dz_edge - 0.058 + wob * 0.6)
+    in_x_span = dx_edge >= 0.052
+    in_z_span = dz_edge >= 0.052
+    inlay_h = np.exp(-(dz_inlay / 0.009) ** 2) * in_x_span
+    inlay_v = np.exp(-(dx_inlay / 0.009) ** 2) * in_z_span
+    inlay_sq = np.maximum(inlay_h, inlay_v) * (~in_midline) * inner_mask
+    # Soft ancient wear break along inlaid lines so they look authentically worn by centuries of footsteps!
+    wear_break = 0.55 + 0.45 * smoothstep(0.20, 0.72, n_lo)
+    inlay_sq *= wear_break
+
+    # 3. Delicate ceremonial inlaid double-line along the central midline strip (Z = +/-0.175m)
+    mid_inlay = np.exp(-(np.abs(np.abs(gz) - 0.175 + wob * 0.4) / 0.011) ** 2) * (np.abs(gx) < 3.38) * wear_break
+    # Very subtle inlaid corner diamond dots at tile intersections
+    corner_d = np.sqrt(dx_edge * dx_edge + dz_edge * dz_edge)
+    corner_dot = np.exp(-(corner_d / 0.026) ** 2) * inner_mask * 0.65
+
+    # Luminous pale worn warm limestone/sandstone base color (sRGB mean ~ [204, 186, 155] — sunlit ancient temple stone!)
+    stone_tex = (0.945 + 0.080 * n_lo + 0.042 * n_mid + 0.024 * n_fine) * (0.980 + 0.040 * strata_w) * tile_luma
+    base_r = np.clip((0.798 + tile_warm) * stone_tex, 0.0, 0.94)
+    base_g = np.clip((0.728 + tile_warm * 0.4) * stone_tex, 0.0, 0.89)
+    base_b = np.clip((0.606 - tile_warm * 0.5) * stone_tex, 0.0, 0.80)
+
+    # Apply subtle dusty sandstone mortar in joints (warm muted sand-taupe, soft & weathered — NEVER harsh grid!)
+    j_amt = np.clip(joint_groove * 0.40 * (0.72 + 0.28 * n_mid), 0.0, 0.45)
+    mr, mg, mb = 0.58, 0.50, 0.39
+    r = base_r * (1.0 - j_amt) + mr * j_amt
+    g = base_g * (1.0 - j_amt) + mg * j_amt
+    b = base_b * (1.0 - j_amt) + mb * j_amt
+
+    # Apply faint warm inlaid square lines (delicate weathered sandstone inlay — subtle yet readable!)
+    inl_amt = np.clip((inlay_sq * 0.22 + mid_inlay * 0.32 + corner_dot * 0.18), 0.0, 0.36)
+    ir, ig, ib = 0.62, 0.52, 0.38
+    r = r * (1.0 - inl_amt) + ir * inl_amt
+    g = g * (1.0 - inl_amt) + ig * inl_amt
+    b = b * (1.0 - inl_amt) + ib * inl_amt
+
+    # Gentle weathered desert-dust warmth around outer edges near curb
+    edge_dist = np.minimum(3.5 - np.abs(gx), 4.238 - np.abs(gz))
+    curb_ao = 0.91 + 0.09 * smoothstep(0.0, 0.38, edge_dist)
+    albedo = np.stack([r * curb_ao, g * curb_ao, b * curb_ao], axis=-1)
+
+    # Calm subtle relief heightmap for chisel-inlaid joints & gentle travertine grain
+    H = np.clip(
+        0.72 + (n_mid - 0.5) * 0.09 + (n_fine - 0.5) * 0.06
+        - joint_groove * 0.24 - inlay_sq * 0.10 - mid_inlay * 0.12,
+        0.0, 1.0
+    )
+
+    im_alb = Image.fromarray(np.clip(albedo * 255.0, 0, 255).astype(np.uint8), 'RGB')
+    im_nrm = height_to_normal(H, strength=3.4, wrap=False)
+    ao = np.clip(0.96 - joint_groove * 0.14 - inlay_sq * 0.05, 0.78, 1.0)
+    rough = np.clip(0.93 + (n_mid - 0.5) * 0.05 + joint_groove * 0.03, 0.89, 0.98)
+    metal = np.zeros_like(ao)
+    im_orm = Image.fromarray(np.clip(np.stack([ao, rough, metal], axis=-1) * 255.0, 0, 255).astype(np.uint8), 'RGB')
+
+    im_alb.save(os.path.join(out_dir, 'limestone_floor_albedo.png'))
+    im_nrm.save(os.path.join(out_dir, 'limestone_floor_normal.png'))
+    im_orm.save(os.path.join(out_dir, 'limestone_floor_orm.png'))
+    return im_alb, im_nrm, im_orm
+
+
+def gen_flame_texture(out_dir, size=128):
+    """
+    Generate rich warm golden-amber-orange fire gradient textures for sculpted 3D multi-tongue flames.
+    UV convention: V=0 (bottom of image) = glowing ember base, V=1 (top of image) = licking orange-red tip;
+    U wraps around flame tongues with subtle luminous vertical heat-wisp streaks. Never washes out to flat white!
+    """
+    yy = np.linspace(0, 1, size, dtype=np.float32)
+    xx = np.linspace(0, 1, size, dtype=np.float32)
+    U, Y_img = np.meshgrid(xx, yy)
+    # V=0 at bottom (row size-1), V=1 at top (row 0)
+    V = 1.0 - Y_img
+    n_wisp = tileable_noise(size, size, freqs=(4, 8, 16), weights=(0.5, 0.35, 0.15), seed=613)
+    # Vertical stretched flame streaks
+    streak = 0.5 + 0.5 * np.sin((U * 6.0 + (n_wisp - 0.5) * 0.9) * math.pi)
+    heat = np.clip(V + (streak - 0.5) * 0.12 + (n_wisp - 0.5) * 0.08, 0.0, 1.0)
+
+    # Piece-wise rich natural fire spectrum:
+    #   heat 0.00..0.28: bright warm amber-gold core (1.00, 0.72, 0.18) -> (1.00, 0.56, 0.09)
+    #   heat 0.28..0.68: vivid fiery orange (1.00, 0.56, 0.09) -> (0.95, 0.28, 0.03)
+    #   heat 0.68..1.00: deep ember crimson-orange tip (0.95, 0.28, 0.03) -> (0.62, 0.10, 0.01)
+    t1 = smoothstep(0.0, 0.30, heat)
+    t2 = smoothstep(0.28, 0.70, heat)
+    t3 = smoothstep(0.68, 1.00, heat)
+
+    r = 1.00 * (1 - t2) + 0.95 * t2
+    r = r * (1 - t3) + 0.64 * t3
+    g = 0.74 * (1 - t1) + 0.54 * t1
+    g = g * (1 - t2) + 0.26 * t2
+    g = g * (1 - t3) + 0.09 * t3
+    b = 0.20 * (1 - t1) + 0.08 * t1
+    b = b * (1 - t2) + 0.02 * t2
+    b = b * (1 - t3) + 0.005 * t3
+
+    # Subtle glowing inner-core warmth near bottom-center
+    core = np.exp(-((V - 0.16) / 0.15) ** 2) * (0.7 + 0.3 * streak)
+    r = np.clip(r + core * 0.08, 0.0, 1.0)
+    g = np.clip(g + core * 0.18, 0.0, 0.92)
+    b = np.clip(b + core * 0.12, 0.0, 0.42)
+
+    rgb = np.stack([r, g, b], axis=-1)
+    im = Image.fromarray(np.clip(rgb * 255.0, 0, 255).astype(np.uint8), 'RGB')
+    im.save(os.path.join(out_dir, 'flame_albedo.png'))
+    im.save(os.path.join(out_dir, 'flame_emissive.png'))
+    return im
+
+
+def gen_palm_leaf_texture(out_dir, size=256):
+    """
+    Generate natural sunlit Mesopotamian date-palm (Phoenix dactylifera) frond PBR maps:
+    - U runs along leaflet length (0 = rachis base, 1 = tapered leaflet tip)
+    - V runs across leaflet width (0..1) with crisp central midrib fold & parallel veins
+    - Warm olive-emerald palm greens with sun-kissed ochre-olive rachis & dry golden tips (NOT flat grey strips!)
+    """
+    yy = np.linspace(0, 1, size, dtype=np.float32)
+    xx = np.linspace(0, 1, size, dtype=np.float32)
+    U, V = np.meshgrid(xx, yy)
+    n_lo = tileable_noise(size, size, freqs=(4, 8, 16), weights=(0.5, 0.3, 0.2), seed=701)
+    n_hi = tileable_noise(size, size, freqs=(16, 32, 64), weights=(0.45, 0.35, 0.20), seed=719)
+
+    # Parallel longitudinal palm frond veins + strong center rib at V=0.5
+    veins = 0.5 + 0.5 * np.sin(V * 28.0 * math.pi + (n_lo - 0.5) * 0.6)
+    rib = np.exp(-((V - 0.5) / 0.065) ** 2)
+    tip_dry = smoothstep(0.76, 1.0, U)
+    base_warm = 1.0 - smoothstep(0.0, 0.22, U)
+
+    # Rich natural desert date-palm olive-emerald green (lush sunlit botanical tone, never washed-out grey!)
+    r = 0.17 + 0.09 * n_lo + 0.03 * veins + 0.15 * rib + 0.12 * base_warm + 0.16 * tip_dry
+    g = 0.33 + 0.12 * n_lo + 0.05 * veins + 0.14 * rib + 0.09 * base_warm + 0.07 * tip_dry
+    b = 0.09 + 0.03 * n_lo + 0.02 * veins + 0.04 * rib + 0.02 * base_warm + 0.04 * tip_dry
+    albedo = np.stack([np.clip(r, 0, 0.85), np.clip(g, 0, 0.85), np.clip(b, 0, 0.65)], axis=-1)
+
+    H = np.clip(0.45 + 0.35 * rib + 0.12 * veins + (n_hi - 0.5) * 0.06, 0.0, 1.0)
+    im_alb = Image.fromarray(np.clip(albedo * 255.0, 0, 255).astype(np.uint8), 'RGB')
+    im_nrm = height_to_normal(H, strength=4.5, wrap=True)
+    ao = np.clip(0.84 + 0.16 * (1.0 - np.abs(V - 0.5) * 1.4), 0.72, 1.0)
+    rough = np.clip(0.78 - 0.10 * rib + (n_hi - 0.5) * 0.08, 0.62, 0.90)
+    metal = np.zeros_like(ao)
+    im_orm = Image.fromarray(np.clip(np.stack([ao, rough, metal], axis=-1) * 255.0, 0, 255).astype(np.uint8), 'RGB')
+
+    im_alb.save(os.path.join(out_dir, 'palm_leaf_albedo.png'))
+    im_nrm.save(os.path.join(out_dir, 'palm_leaf_normal.png'))
+    im_orm.save(os.path.join(out_dir, 'palm_leaf_orm.png'))
+    return im_alb, im_nrm, im_orm
+
+
+def _build_single_stele_strip(w, h, plate_path, seed, n_cols=7):
+    """Build one complete carved diorite stele (upper relief lunette + lower dense cuneiform columns)."""
+    yy = np.linspace(0, 1, h, dtype=np.float32)
+    xx = np.linspace(0, 1, w, dtype=np.float32)
+    X, Y = np.meshgrid(xx, yy)
+    U, V = X, Y * 2.0
+
+    D_cune = np.zeros((h, w), np.float32)
+    rng = np.random.default_rng(seed)
+    D_cune += np.exp(-((V - 0.995) / 0.008) ** 2) * smoothstep(0.05, 0.08, U) * smoothstep(0.95, 0.92, U) * 0.65
+
+    col_edges = np.linspace(0.08, 0.92, n_cols + 1)
+    for xe in col_edges:
+        D_cune = np.maximum(D_cune, np.exp(-((U - xe) / 0.0032) ** 2) * smoothstep(1.00, 1.02, V) * smoothstep(1.95, 1.93, V) * 0.55)
+
+    for ci in range(n_cols):
+        col_w = col_edges[ci + 1] - col_edges[ci]
+        y_cur = 0.520
+        while y_cur < 0.956:
+            n_signs = int(rng.integers(2, 4))
+            for si in range(n_signs):
+                sx = col_edges[ci] + col_w * (0.18 + 0.64 * (si + 0.5) / n_signs) + float(rng.uniform(-0.004, 0.004))
+                sy = y_cur + float(rng.uniform(-0.0022, 0.0022))
+                sc = float(rng.uniform(0.0155, 0.0205))
+                stamp_cuneiform_sign(D_cune, X, Y, sx, sy, sc, rng, depth=float(rng.uniform(0.65, 1.0)))
+            y_cur += float(rng.uniform(0.0165, 0.0205))
+
+    stone_n = tileable_noise(h, w, freqs=(8, 24, 64), weights=(0.40, 0.35, 0.25), seed=seed + 19)
+
+    if plate_path and os.path.exists(plate_path):
+        pl = Image.open(plate_path).convert('RGB').resize((w, w), Image.LANCZOS)
+        pl_arr = np.asarray(pl, np.float32) / 255.0
+        pl_luma = 0.299 * pl_arr[:, :, 0] + 0.587 * pl_arr[:, :, 1] + 0.114 * pl_arr[:, :, 2]
+        hi_blur = blur_f(pl_luma, 2.0)
+        lo_blur = blur_f(pl_luma, 22.0)
+        bg_med = float(np.percentile(pl_luma[12:90, 12:w - 12], 45))
+        # Harmonize mean diorite luminance across all 3 stelae so they belong to the same ancient basalt quarry!
+        target_med = 0.31
+        gain = np.clip(target_med / max(0.12, bg_med), 0.78, 1.28)
+        pl_arr = np.clip(pl_arr * gain, 0.0, 1.0)
+        pl_luma = 0.299 * pl_arr[:, :, 0] + 0.587 * pl_arr[:, :, 1] + 0.114 * pl_arr[:, :, 2]
+        bg_med = float(np.percentile(pl_luma[12:90, 12:w - 12], 45))
+
+        px_grid, py_grid = np.meshgrid(np.linspace(0, 1, w, dtype=np.float32), np.linspace(0, 1, w, dtype=np.float32))
+        fig_box = smoothstep(0.05, 0.12, px_grid) * smoothstep(0.95, 0.88, px_grid) * smoothstep(0.05, 0.12, py_grid) * smoothstep(0.94, 0.86, py_grid)
+        rel_detail = np.clip((hi_blur - lo_blur) * 2.2 + (hi_blur - bg_med) * 1.15, -0.35, 0.85)
+        H_top = np.clip(0.32 + fig_box * (0.28 + 0.45 * np.clip(rel_detail + 0.25, 0.0, 1.0)), 0.0, 1.0)
+
+        bot_rgb = pl_arr[int(w * 0.90):int(w * 0.98), int(w * 0.10):int(w * 0.90)].mean(axis=(0, 1))
+        low_alb = np.zeros((h - w, w, 3), np.float32)
+        sn_low = stone_n[w:, :]
+        dc_low = D_cune[w:, :]
+        for ch in range(3):
+            base_c = bot_rgb[ch] * (0.86 + 0.28 * sn_low)
+            dust_c = (0.58 if ch == 0 else (0.53 if ch == 1 else 0.45))
+            low_alb[:, :, ch] = base_c * (1.0 - dc_low * 0.55) + dust_c * (dc_low * 0.52)
+        albedo = np.concatenate([pl_arr, low_alb], axis=0)
+        blend_rows = 24
+        for k in range(blend_rows):
+            t = k / float(blend_rows)
+            r_idx = w - blend_rows + k
+            albedo[r_idx] = albedo[r_idx] * (1.0 - t * 0.35) + bot_rgb[None, :] * (t * 0.35)
+        albedo = np.clip(np.power(np.clip(albedo, 0.0, 1.0), 0.90) * 1.08, 0.0, 1.0)
+
+        H_bot = np.clip(0.32 - D_cune[w:, :] * 0.28 + (sn_low - 0.5) * 0.03, 0.0, 1.0)
+        H_final = np.concatenate([H_top, H_bot], axis=0)
+        H_nrm = np.concatenate([
+            np.clip(0.45 + (pl_luma - bg_med) * 0.55 + (hi_blur - lo_blur) * 0.65, 0.0, 1.0),
+            H_bot
+        ], axis=0)
+        ao = np.clip(0.82 + (H_final - 0.32) * 0.45 - D_cune * 0.28, 0.42, 1.0)
+        rough = np.clip(0.76 - np.clip(H_final - 0.32, 0.0, 0.6) * 0.38 + D_cune * 0.16, 0.44, 0.92)
+        h_disp = np.clip((H_final - 0.32) / 0.68, 0.0, 1.0)
+    else:
+        H_final = np.clip(0.30 - D_cune * 0.25 + (stone_n - 0.5) * 0.04, 0.0, 1.0)
+        H_nrm = H_final
+        base = 0.24 + (stone_n - 0.5) * 0.06
+        albedo = np.stack([base, base * 0.96, base * 0.90], axis=-1)
+        ao = np.ones_like(H_final) * 0.90
+        rough = np.ones_like(H_final) * 0.72
+        h_disp = np.zeros_like(H_final)
+
+    nrm = np.asarray(height_to_normal(H_nrm, strength=9.5, wrap=False))
+    orm = np.clip(np.stack([ao, rough, np.zeros_like(ao)], axis=-1) * 255.0, 0, 255).astype(np.uint8)
+    alb_u8 = np.clip(albedo * 255.0, 0, 255).astype(np.uint8)
+    h_small = np.asarray(Image.fromarray(np.clip(h_disp * 255.0, 0, 255).astype(np.uint8)).resize((64, 128), Image.LANCZOS), np.float32) / 255.0
+    return alb_u8, nrm, orm, h_small
+
+
+def gen_sun_court_stelae_atlas(out_dir, left_plate=None, center_plate=None, right_plate=None):
+    """
+    Pack THREE genuinely DIFFERENT carved Mesopotamian diorite law stelae side-by-side into a 1536x1024 atlas:
+      Col 0 (U 0.000..0.333): Left Stele   — Sippar Shamash Solar Disc, Law-Priests & Balance Scales
+      Col 1 (U 0.333..0.667): Center Stele — Louvre Code of Hammurabi before Enthroned Shamash
+      Col 2 (U 0.667..1.000): Right Stele  — Ur-Nammu Libation before Enthroned Goddess Nisaba
+    """
+    albs, nrms, orms = [], [], []
+    specs = [
+        ('stele_left_h.npy',   left_plate,   773, 6),
+        ('stele_center_h.npy', center_plate, 771, 7),
+        ('stele_right_h.npy',  right_plate,  779, 6),
+    ]
+    for h_file, plate, seed, ncols in specs:
+        a, n, o, hs = _build_single_stele_strip(512, 1024, plate, seed=seed, n_cols=ncols)
+        albs.append(a)
+        nrms.append(n)
+        orms.append(o)
+        np.save(os.path.join(out_dir, h_file), hs)
+
+    im_alb = Image.fromarray(np.concatenate(albs, axis=1), 'RGB')
+    im_nrm = Image.fromarray(np.concatenate(nrms, axis=1), 'RGB')
+    im_orm = Image.fromarray(np.concatenate(orms, axis=1), 'RGB')
+    im_alb.save(os.path.join(out_dir, 'sun_stelae_albedo.png'))
+    im_nrm.save(os.path.join(out_dir, 'sun_stelae_normal.png'))
+    im_orm.save(os.path.join(out_dir, 'sun_stelae_orm.png'))
+    return im_alb, im_nrm, im_orm
+
+
+def generate_all_art(out_dir, preview=False, hammurabi_plate=None, shamash_plate=None, urnammu_plate=None, dragon_plate=None, bull_plate=None):
     os.makedirs(out_dir, exist_ok=True)
     eb_a, eb_n, _ = gen_earthen_brick(out_dir)
     cb_a, cb_n, _ = gen_cobalt_brick(out_dir)
-    hm_a, hm_n, _, _ = gen_hammurabi_relief(out_dir, plate_path=hammurabi_plate)
+    fl_a, fl_n, _ = gen_limestone_floor(out_dir)
+    gen_flame_texture(out_dir)
+    gen_palm_leaf_texture(out_dir)
+    st_a, st_n, _ = gen_sun_court_stelae_atlas(
+        out_dir, left_plate=shamash_plate, center_plate=hammurabi_plate, right_plate=urnammu_plate
+    )
     tb_a, tb_n, _, tb_e = gen_tablet_of_destinies(out_dir)
     is_a, is_n, _ = gen_ishtar_relief_atlas(out_dir, dragon_plate=dragon_plate, bull_plate=bull_plate)
     print(f'Generated all procedural PBR art maps in {out_dir}')
     if preview:
-        render_lit_preview(hm_a, hm_n, os.path.join(out_dir, 'preview_hammurabi.png'))
+        render_lit_preview(st_a, st_n, os.path.join(out_dir, 'preview_sun_stelae.png'))
+        render_lit_preview(fl_a, fl_n, os.path.join(out_dir, 'preview_limestone_floor.png'))
         render_lit_preview(tb_a, tb_n, os.path.join(out_dir, 'preview_tablet.png'), emissive_im=tb_e)
         render_lit_preview(is_a, is_n, os.path.join(out_dir, 'preview_ishtar_reliefs.png'))
         render_lit_preview(cb_a, cb_n, os.path.join(out_dir, 'preview_cobalt_brick.png'))
@@ -1171,42 +1491,56 @@ def warm_skin_mat(m):
     pbr['metallicFactor'] = 0.0
 
 
+def warm_flame_mat(m):
+    pbr = m.setdefault('pbrMetallicRoughness', {})
+    pbr['baseColorFactor'] = [1.0, 0.72, 0.28, 1.0]
+    pbr['roughnessFactor'] = 1.0
+    pbr['metallicFactor'] = 0.0
+    m['emissiveFactor'] = [1.0, 0.85, 0.65]
+
+
 def pack_arena(arena, mid_path, out_path, art_dir):
     if arena == 'buried-treasury':
         pack_glb(
             mid_path, out_path,
             color_transforms={
-                'ritual-stone': lambda im: calm_floor_albedo(im, gamma=1.18, tint=(0.82, 0.76, 0.68), flatten=0.66),
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_albedo.png', tint=(0.98, 0.94, 0.89)),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_albedo.png', tint=(0.94, 0.92, 0.90)),
+                'flame': lambda _: load_replacement(art_dir, 'flame_albedo.png'),
             },
             normal_transforms={
-                'ritual-stone': lambda im: calm_floor_normal(im, keep=0.40),
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_normal.png'),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_normal.png'),
             },
             orm_transforms={
-                'ritual-stone': matte_floor_orm,
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_orm.png'),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_orm.png'),
             },
-            mat_max_sizes={'tablet-glow': 1024, 'earthen-brick': 640},
+            mat_tweaks={'flame': warm_flame_mat},
+            mat_max_sizes={'tablet-glow': 1024, 'ritual-stone': 768, 'earthen-brick': 640, 'flame': 128},
             webp_q_color=76, webp_q_normal=80, webp_q_orm=72, webp_q_emissive=84, max_size=384,
         )
     elif arena == 'sun-court':
         pack_glb(
             mid_path, out_path,
             color_transforms={
-                'ritual-stone': lambda im: calm_floor_albedo(im, gamma=1.34, tint=(0.86, 0.77, 0.66), flatten=0.65),
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_albedo.png', tint=(1.01, 0.98, 0.94)),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_albedo.png', tint=(1.02, 1.00, 0.97)),
+                'leaf': lambda _: load_replacement(art_dir, 'palm_leaf_albedo.png'),
+                'flame': lambda _: load_replacement(art_dir, 'flame_albedo.png'),
             },
             normal_transforms={
-                'ritual-stone': lambda im: calm_floor_normal(im, keep=0.42),
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_normal.png'),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_normal.png'),
+                'leaf': lambda _: load_replacement(art_dir, 'palm_leaf_normal.png'),
             },
             orm_transforms={
-                'ritual-stone': matte_floor_orm,
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_orm.png'),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_orm.png'),
+                'leaf': lambda _: load_replacement(art_dir, 'palm_leaf_orm.png'),
             },
-            mat_tweaks={'hair': darken_hair_mat, 'skin': warm_skin_mat},
-            mat_max_sizes={'law-relief': 1024, 'earthen-brick': 640},
+            mat_tweaks={'hair': darken_hair_mat, 'skin': warm_skin_mat, 'flame': warm_flame_mat},
+            mat_max_sizes={'law-relief': 1536, 'ritual-stone': 768, 'earthen-brick': 640, 'leaf': 256, 'flame': 128},
             webp_q_color=76, webp_q_normal=80, webp_q_orm=72, max_size=448,
         )
     elif arena == 'ishtar-gate':
@@ -1216,20 +1550,25 @@ def pack_arena(arena, mid_path, out_path, art_dir):
                 'cobalt-brick': lambda _: load_replacement(art_dir, 'cobalt_brick_albedo.png'),
                 'lapis': rich_lapis,
                 'guardian-stone': warm_guardian_stone,
-                'ritual-stone': lambda im: calm_floor_albedo(im, gamma=1.15, tint=(0.86, 0.80, 0.72), flatten=0.68),
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_albedo.png', tint=(1.02, 1.00, 0.96)),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_albedo.png', tint=(1.03, 0.99, 0.94)),
+                'leaf': lambda _: load_replacement(art_dir, 'palm_leaf_albedo.png'),
+                'flame': lambda _: load_replacement(art_dir, 'flame_albedo.png'),
             },
             normal_transforms={
                 'cobalt-brick': lambda _: load_replacement(art_dir, 'cobalt_brick_normal.png'),
-                'ritual-stone': lambda im: calm_floor_normal(im, keep=0.38),
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_normal.png'),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_normal.png'),
+                'leaf': lambda _: load_replacement(art_dir, 'palm_leaf_normal.png'),
             },
             orm_transforms={
                 'cobalt-brick': lambda _: load_replacement(art_dir, 'cobalt_brick_orm.png'),
-                'ritual-stone': matte_floor_orm,
+                'ritual-stone': lambda _: load_replacement(art_dir, 'limestone_floor_orm.png'),
                 'earthen-brick': lambda _: load_replacement(art_dir, 'earthen_brick_orm.png'),
+                'leaf': lambda _: load_replacement(art_dir, 'palm_leaf_orm.png'),
             },
-            mat_max_sizes={'gate-relief': 1024, 'cobalt-brick': 640, 'earthen-brick': 640},
+            mat_tweaks={'flame': warm_flame_mat},
+            mat_max_sizes={'gate-relief': 1024, 'ritual-stone': 768, 'cobalt-brick': 640, 'earthen-brick': 640, 'leaf': 256, 'flame': 128},
             webp_q_color=78, webp_q_normal=82, webp_q_orm=74, max_size=448,
         )
     else:
@@ -1244,6 +1583,8 @@ if __name__ == '__main__':
             sys.argv[2],
             preview='--preview' in sys.argv,
             hammurabi_plate=opt('--hammurabi'),
+            shamash_plate=opt('--shamash'),
+            urnammu_plate=opt('--urnammu'),
             dragon_plate=opt('--dragon'),
             bull_plate=opt('--bull'),
         )
