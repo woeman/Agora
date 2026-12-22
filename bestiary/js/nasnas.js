@@ -482,19 +482,31 @@ function flashSprite(group,lite){
 }
 
 // The same effect follows a seekable Gallery take or two independent fighters.
-// Missing roots are normal while loading. Never sample the legacy fallback rig.
-export function nasnasEffects(scene,mortalRoot,echoRoot,lite,floorY=0){
-  const group=new T.Group();
-  group.name='Other Half · persistent effects';
-  scene.add(group);
-  const pair=[mortalRoot,echoRoot].map(obj=>({obj,head:obj?.getObjectByName('head')}));
-  echoRoot?.traverse(o=>{
+// The echo's silver edge. Set once, as its model loads, so its shaders are not rebuilt when it steps out.
+export function veilRim(root){
+  root?.traverse(o=>{
     if(!o.isMesh)return;
     for(const m of [].concat(o.material))if(m.isMeshStandardMaterial && m.onBeforeCompile!==silverRim){
       m.onBeforeCompile=silverRim;
       m.needsUpdate=true;
     }
   });
+}
+// Spare copies of the split's flash, resin and flames, to build their shaders before the fight (shader-keeper.js).
+export function splitRehearsal(lite){
+  const group=new T.Group();
+  nasnasFire(T,group);flashSprite(group,lite);
+  group.add(nasnasResin(T,.1,lite).mesh);
+  return group;
+}
+
+// Missing roots are normal while loading. Never sample the legacy fallback rig.
+export function nasnasEffects(scene,mortalRoot,echoRoot,lite,floorY=0){
+  const group=new T.Group();
+  group.name='Other Half · persistent effects';
+  scene.add(group);
+  const pair=[mortalRoot,echoRoot].map(obj=>({obj,head:obj?.getObjectByName('head')}));
+  veilRim(echoRoot);
   const eyes=nasnasFire(T,group);
   let resin,flash,last=-1;
   return {
