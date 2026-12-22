@@ -134,6 +134,13 @@ if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-
 let inspecting = false;
 // ChatGPT's Drowned Shrine (js/saga/sanctuary.js): Saga's second map, and one of the Shallows' four arenas
 const inShrine = g => g.setup.sagaMap===2 || g.setup.shallows?.arena==='drowned-shrine';
+// Standalone preview addresses for the next three Saga arenas (not in menus or Saga progress yet)
+const PREVIEW_ARENAS = {
+  'buried-treasury': {name: 'Buried Treasury'},
+  'sun-court':       {name: 'Sun Court'},
+  'ishtar-gate':     {name: 'Ishtar Gate'},
+};
+const sagaPreview = g => PREVIEW_ARENAS[g.setup.previewArena] ? g.setup.previewArena : null;
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
@@ -156,12 +163,12 @@ function begin(opts = {}) {
   }
   close();
   const arriving = opts.saga ? Saga.arriving(opts.sagaMap || 1) : null;
-  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows});
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows, previewArena: opts.previewArena});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   // The Shallows names its own arena, out of four (js/shallows-setup.js).
-  if (!opts.resume && !opts.sagaMap && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
+  if (!opts.resume && !opts.sagaMap && !opts.previewArena && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
   useMatchArena(G);
-  const initialDepth=inShrine(G) ? 'sanctuary' : depth(G);
+  const initialDepth = sagaPreview(G) || (inShrine(G) ? 'sanctuary' : depth(G));
   const opening=openSundering(initialDepth);
   if(initialDepth) document.documentElement.dataset.sundering=initialDepth;
   else delete document.documentElement.dataset.sundering;
@@ -172,7 +179,7 @@ function begin(opts = {}) {
   if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.textContent = '‹ Saga map'; }
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   tideDrawn = null;
-  $('sub').textContent = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  $('sub').textContent = sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
   if(exhibition && isNocturne() && !layers.length && !G.setup.lesson){
@@ -317,7 +324,7 @@ function drawStats() {
   $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span>`;
 }
 function drawLobby() {
-  if (isNocturne() && !G.setup.sundering && !inShrine(G) && !reducedMotion()) mountFalls();
+  if (isNocturne() && !G.setup.sundering && !inShrine(G) && !sagaPreview(G) && !reducedMotion()) mountFalls();
   const fighting = G.fight && G.fight.opp;
   const sorted=G.players.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id);
   const mine=R.you(G);
@@ -1136,7 +1143,7 @@ function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
   // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
-  const arena = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
+  const arena = sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name + '.' : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
   modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : ''}</p>
     <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? '<button class="btn" data-a="change">Change match</button>' : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
     <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
@@ -1403,7 +1410,7 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, shallows: G.setup.shallows});
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, shallows: G.setup.shallows, previewArena: G.setup.previewArena});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -1711,6 +1718,8 @@ else if (qm === 'saga2') {
   else begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
+else if (PREVIEW_ARENAS[qm]) begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : [], region: 'mideast', quick: true, previewArena: qm,
+  seed: /^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 // The Shallows: the arena, champions, layers, relics and wonders picked on shallows.html, carried in the address.
 else if (qm === 'shallows') begin({...matchOptions(location.search),
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});

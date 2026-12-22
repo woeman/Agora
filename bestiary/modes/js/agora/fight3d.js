@@ -27,17 +27,24 @@ export const tall = () => innerHeight > innerWidth;
 
 // Load the underwater sets only for this match. A missing WebGL module
 // must never take down combat, saving, or the ordinary regional courts.
-let branch = null, makeCourt = null, makeSanctuary = null;
+let branch = null, makeCourt = null;
+const SAGA_ARENAS = {
+  sanctuary:         {path: '../../../js/saga/sanctuary.js',       label: 'the Drowned Shrine'},
+  'buried-treasury': {path: '../../../js/saga/buried-treasury.js', label: 'the Buried Treasury'},
+  'sun-court':       {path: '../../../js/saga/sun-court.js',       label: 'the Sun Court'},
+  'ishtar-gate':     {path: '../../../js/saga/ishtar-gate.js',     label: 'the Ishtar Gate'},
+};
+const sagaLoaded = new Map();
 // The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
 // changing on the seafloor ... we just need one set in stone camera angle"). No views, auto-rotate, drag or zoom there.
-// Saga's second map (js/saga/sanctuary.js, branch 'sanctuary') keeps the same rule.
-export const fixedCamera = () => (branch==='shrine' || branch==='sanctuary') && B3?.arenaTheme==='sundering';
+// Saga's custom GLB arenas keep the same rule.
+export const fixedCamera = () => (branch==='shrine' || !!SAGA_ARENAS[branch]) && B3?.arenaTheme==='sundering';
 export async function openSundering(level) {
   branch=level;
-  if (level==='sanctuary') {
-    if (!makeSanctuary && !b3fail) {
-      try { const m=await import('../../../js/saga/sanctuary.js'); await m.prepare('../'); makeSanctuary=m.makeArena; }
-      catch(error) { console.warn('Could not load the Drowned Shrine',error); }
+  if (SAGA_ARENAS[level]) {
+    if (!sagaLoaded.has(level) && !b3fail) {
+      try { const m=await import(SAGA_ARENAS[level].path); await m.prepare('../'); sagaLoaded.set(level, m); }
+      catch(error) { console.warn('Could not load ' + SAGA_ARENAS[level].label, error); }
     }
     return;
   }
@@ -73,7 +80,7 @@ function setSceneArena(board, region, phase) {
   board.cameraChoices?.court(isNocturne());
   board.cameraChoices?.enter(phase);
   const theme = applyArenaPresentation(region);
-  const build = branch==='sanctuary' ? makeSanctuary : branch && makeCourt;
+  const build = SAGA_ARENAS[branch] ? sagaLoaded.get(branch)?.makeArena : branch && makeCourt;
   if (build) {
     board.setArena(region, theme, b=>build(b,branch,effects));
   } else {
@@ -331,7 +338,10 @@ function sanctuaryPose(C) {
   return pose;
 }
 function compose(b,whole,court) {
-  if (branch==='sanctuary' && b.arenaTheme==='sundering') return aimCamera(b,sanctuaryPose(b.C));
+  if (SAGA_ARENAS[branch] && b.arenaTheme==='sundering') {
+    const pose = sagaLoaded.get(branch)?.cameraPose || sanctuaryPose;
+    return aimCamera(b, pose(b.C));
+  }
   const drowned = branch==='shrine' && b.arenaTheme==='sundering' && !!court;
   // Fit the four corners at the shrine while keeping the arch and the
   // sleeping face in the upper third. Alternate and flight views still
