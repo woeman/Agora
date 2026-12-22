@@ -8,7 +8,8 @@ import {winter,biteTime,serpentStrike} from './damavand.js';
 import {contact as lamassuTime,lamassuStrike} from './lamassu.js';
 import {cueOssuary,ossuaryFrame} from './ossuary.js';
 import {runningBull,cueBull,bullFrame} from './last-door.js';
-import {combatLayer} from './combat-layer.js';
+import {combatLayer,castRehearsal} from './combat-layer.js';
+import {holdShaders,commonEffects} from './shader-keeper.js';
 // =====================================================================
 // AGORA · BESTIARY — the 3D floor (three.js). Draws the 7×8 floor (four rows a side), the bench, the creatures and the fight.
 // Models: each creature loads models/<id>.glb if it exists (drop a Meshy export there, nothing else to do);
@@ -29,7 +30,7 @@ import {secondRig,secondCast,secondBlow} from './bestiary-batch-two.js';
 import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {seat, seatRival} from './counsellor.js';
+import {seat, seatRival, counselLamps} from './counsellor.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
@@ -37,7 +38,7 @@ import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
-import {splitNasnas,releaseNasnas,tickNasnas} from './nasnas.js';
+import {splitNasnas,releaseNasnas,tickNasnas,veilRim,splitRehearsal} from './nasnas.js';
 import {deepEyes} from './deep-eyes.js';
 import {flameIt, flameTick} from './flames.js';
 import {krakenPool, krakenPoolTick, krakenDrips} from './kraken-pool.js';
@@ -450,6 +451,8 @@ export class Board {
     // A night court's battle lamps join the scene now, not at the first blow: adding a light later
     // makes the renderer rebuild every champion and court shader in one frame (a 1-2 s freeze mid-fight).
     if (a.nocturne && !this.still && !this.battleLight) this.battleLight = nocturneEffects(this.S, graphics().lite);
+    counselLamps(this); // the philosophers' two lamps too, dark until someone is seated
+    this.rehearseEffects();
     a.lighting?.(this,0);
     a.update(0,this.gardenLight?.(0) || 0); // visible water and fire even with reduced motion
   }
@@ -753,7 +756,10 @@ export class Board {
         }
         // Build the model's shaders before it is shown (in parallel where the browser allows), so a champion
         // arriving on the board doesn't freeze the frame while 10-30 programs compile.
-        this.warm(wrap).then(() => {
+        // Its special's effects are built with it: compiled once here, kept, and never drawn (shader-keeper.js).
+        if(f.nasEcho && form?.echoKey===key)veilRim(wrap);
+        m.rehearsal=castRehearsal(form,this.lite) || (form?.id==='nasnas' ? splitRehearsal(this.lite) : null);
+        Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal)]).then(() => {
           m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; m.state = 'ok';
           m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
         });
@@ -792,6 +798,13 @@ export class Board {
   warm(obj) {
     if (!this.R.compileAsync) return Promise.resolve();
     return Promise.race([this.R.compileAsync(obj, this.C, this.S).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+  }
+  // The court's shared fight effects, built while the court opens. The battle lamps are skipped: compiling a group that
+  // holds lights would count them twice.
+  rehearseEffects() {
+    if (this.still || !this.R.compileAsync) return;
+    this.warm(this.rehearsal ??= commonEffects());
+    for (const m of this.battleLight?.group.children || []) if (m.isMesh) this.warm(m);
   }
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
   preload(list) {
@@ -1641,6 +1654,7 @@ export class Board {
       try{this.R.render(this.S,this.C)}
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
+    holdShaders(this.R);
     } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } if (pulled) { this.C.position.sub(this._pull); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);
