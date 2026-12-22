@@ -34,8 +34,8 @@ export function itemLine(it) {
 }
 const interest = (G,p) => R.incomeOf(G,p,false).find(([k])=>k==='Interest')?.[1]||0;
 export function spending(G,cost) {
-  const p=R.you(G), gold=p.gold-cost;
-  if (gold<0) return 'Need '+(-gold)+' more gold';
+  const p=R.you(G), held=R.upkeepOf(G), gold=p.gold-cost;
+  if (gold<held) return 'Need '+(held-gold)+' more gold'+(held?' · '+held+' held for upkeep':'');
   const lost=interest(G,p)-interest(G,{...p,gold});
   return gold+' left'+(lost?' · −'+lost+' interest':'');
 }

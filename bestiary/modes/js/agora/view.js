@@ -18,7 +18,7 @@ import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {floodTiles} from './fight3d.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, enter3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
@@ -51,6 +51,7 @@ const SM_IC = {solon: '⚖', cicero: '🗣', hammurabi: '𒀭', cyrus: '🏺', p
 const initials = n => n.replace(/^(The|Great) /, '').split(/[\s-]+/).slice(0, 2).map(w => w[0]).join('');
 const costCls = c => 'c' + Math.min(6, c);
 const stars = s => '★'.repeat(s);
+const starsOf = u => stars(u.star + (u.plat ? 1 : 0)); // platinum (Saga) is a three-star with a fourth
 
 let G = null, sel = null, busy = false, speed = +(localStorage.getItem('agora-modes-speed') || 1), auto = Q.get('auto') === '1';
 let toastT = 0;
@@ -99,7 +100,7 @@ function disc(cid, star) {
 function token(u, side, extra = '') {
   const items = (u.items || []).map(it => isNocturne()?icon(it):`<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
   const relic = G && G.on.mythic && R.you(G).relics.find(r => r.uid === u.uid);
-  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}${u.scars ? `<span class="scar" title="Your carried champion">${'/'.repeat(Math.min(3, u.scars))}</span>` : ''}</div>`;
+  return `<div class="u ${side} ${extra}${u.plat ? ' plat' : ''}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${starsOf(u)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}${u.scars ? `<span class="scar" title="Your carried champion">${'/'.repeat(Math.min(3, u.scars))}</span>` : ''}</div>`;
 }
 const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""></span>` : `<span class="pic">${esc(fallback)}</span>`;
 // a counsellor's head: its own art, or a shared one (Saga's Ibn Sina wears the main game's Avicenna)
@@ -154,8 +155,8 @@ function begin(opts = {}) {
     return;
   }
   close();
-  const arriving = opts.saga ? Saga.arriving(opts.sagaMap || 1) : null;
-  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows});
+  const arriving = opts.trial || (opts.saga ? Saga.arriving(opts.sagaMap || 1) : null);
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, trial: !!opts.trial, sagaMap: opts.sagaMap, shallows: opts.shallows});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   // The Shallows names its own arena, out of four (js/shallows-setup.js).
   if (!opts.resume && !opts.sagaMap && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
@@ -196,8 +197,35 @@ function begin(opts = {}) {
     });
   } else next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
-  const carried = R.you(G).bench.find(R.isCarried);
-  if (carried) toast(byId[carried.cid].name + ' travelled with you. ' + scarLine(carried.scars), 4200);
+  news = travelNews();
+  tellNews();
+}
+let news = ''; // what this Saga match brings, said once the opening choice is out of the way
+function travelNews() {
+  const k = R.you(G).carry; if (!k) return G.foes ? 'Rivals wear items here.' : '';
+  const hunter = G.players.find(p => p.carry?.nemesis);
+  return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} is bringing ${byId[hunter.carry.cid].name} to hunt it.` : ''}${G.foes ? ' Rivals wear items here.' : ''}`;
+}
+const needs = k => k.now ? '' : `It enters from round ${L.ENTRY_STAGE}-1, once you ${L.ENTRY[k.by].ask}.`;
+// Said whenever the board is yours again: first the news, then whoever has just walked in.
+function tellNews() {
+  if (!G || G.pending.length || busy || G.over) return;
+  const come = G.entrances || []; G.entrances = [];
+  if (!come.length) { if (news) { toast(news, 7000); news = ''; } return; }
+  news = '';
+  const mine = come.find(e => e.p === 0), theirs = come.filter(e => e.p !== 0), hunter = theirs.find(e => e.nemesis), yours = R.you(G).carry;
+  const line = e => `${G.players[e.p].name} brings in ${byId[e.cid].name} ${stars(e.star)}.`;
+  const say = [...theirs].sort((a, b) => b.nemesis - a.nemesis).map(line).join(' ') + (hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
+  const game = G, after = auto ? 0 : 1500; // let the last fight's result be read first
+  setTimeout(() => {
+    if (G !== game || busy) return;
+    if (mine) {
+      banner(byId[mine.cid].name + ' ' + stars(mine.star), 'enters the shrine');
+      enter3d(mine.uid);
+      const cost = R.upkeepOf(G), benched = R.you(G).bench.some(u => u.uid === mine.uid);
+      toast([benched && 'It waits on your bench.', cost && `Upkeep: ${cost} gold a round, held back for you.`, say].filter(Boolean).join(' ') || 'The gallery is on its feet.', 6500);
+    } else { if (hunter) banner(byId[hunter.cid].name + ' ' + stars(hunter.star), 'your nemesis enters'); toast(say, 6500); }
+  }, after);
 }
 const scarWord = n => n + (n === 1 ? ' scar' : ' scars');
 const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.';
@@ -347,6 +375,7 @@ function drawStrip() {
     for (const t of me.tiles) { const T = L.TERRAIN[t.t]; h += `<span class="chipx tile ${G.raid === t.n ? 'raided' : ''}" data-k="tile" style="border-color:${T.col}">${T.icon}<span class="num ${t.n === 6 || t.n === 8 ? 'hot' : ''}">${t.n}</span></span>`; }
     if (me.relics.some(r => r.id === 'tripod') && me.tripodStage !== R.stageOf(G)) h += `<span class="chipx" data-k="tripod">⚱ Roll again</span>`;
   }
+  if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="Waiting to enter">${esc(byId[me.carry.cid].name)} waits</button>`;
   $('strip').innerHTML = h;
 }
 $('strip').onclick = e => {
@@ -360,6 +389,7 @@ $('strip').onclick = e => {
   else if (k === 'tile') toast('Your lands pay when their number is rolled. 6 and 8 come up most and pay least; 2 and 12 are rare and pay most. A seven sends raiders.', 6000);
   else if (k === 'tripod') { const d = R.tripodReroll(G); if (d) toast(`The Pythia rolls ${d[0] + d[1]} for your lands.`); render(); }
   else if (k === 'odyssey') toast('The Odyssey: each stage moves the lobby to a new region, with its own creatures and wonders.', 4500);
+  else if (k === 'waits') toast(`${byId[me.carry.cid].name} ${stars(me.carry.star)} is waiting outside. ${needs(me.carry)}${L.UPKEEP[me.carry.star] ? ` Then ${L.UPKEEP[me.carry.star]} gold a round.` : ''}`, 6000);
   else if (k === 'round') toast(roundTip(), 4500);
   else if (k === 'tide') toast(tideTip(), 6500);
 };
@@ -507,7 +537,7 @@ function drawFloor3d(me, f, selU) {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote);
   floodTiles(floods());
-  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
+  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})),
     sel?.type==='item' ? itemGuide(sel.idx) : tileGuide(selU), false, watching(me))?.trackPromotions(me);
   // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
   if (planReady()) board3d().then(b => b?.preload?.([...me.bench, ...me.shop.filter(Boolean).map(cid => ({cid: cid.cid || cid, star: 1})),
@@ -755,11 +785,11 @@ for(const node of [$('floor'),$('bench')])node.addEventListener('contextmenu',e=
 
 // ------------------------------------------------------------------ the shop
 function drawShop() {
-  const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me);
+  const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me), held = R.upkeepOf(G), purse = R.spendable(G);
   const next = rd.kind === 'carousel' ? 'Next round ›' : isNocturne() ? 'Fight' : 'Fight ›';
-  $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b><span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
-    <button class="btn" data-a="roll" ${me.gold < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
-    <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
+  $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold${held ? `, ${held} held for upkeep` : ''}, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b>${held ? `<em>${held} held</em>` : ''}<span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
+    <button class="btn" data-a="roll" ${rc && purse < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
+    <button class="btn" data-a="xp" ${purse < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
     <button class="btn" data-a="lock" aria-pressed="${me.lock}" title="Keep this shop next round">${me.lock ? 'Unlock' : 'Lock'}</button>
     ${G.on.monumental ? `<button class="btn" data-a="wonders">🏛 Wonders</button>` : ''}
     <button class="btn pri fight" data-a="fight"${isNocturne() && planReady() ? ' title="Fight · Tap the battlefield to show controls"' : ''}>${R.openingCounsel(G) ? 'Counsel' : next}</button>`;
@@ -772,7 +802,7 @@ function drawShop() {
     // ★★★ art appears only on the champion once it has actually been promoted. The tag still says it would upgrade.
     const rank = promotionStar(owned,cid,isNocturne());
     const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
-    const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
+    const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && purse < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,1) : shopPainting(d,undefined,1)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
@@ -847,7 +877,7 @@ function inspectOffer(index,level=1) {
     ${night?'':traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+((nightForm(cid,rank)||rankForm(cid,rank))?.title||esc(d.name))+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
-    <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
+    <button class="btn pri" data-buy ${blocked||R.spendable(G)<price?'disabled':''}>Recruit · ${price} gold</button>
     ${night?'':ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d,rank)}</section>`,false);
   $('box').onclick = e => {
     if(night&&gearAction(e,offer,n=>inspectOffer(index,n),level))return;
@@ -892,7 +922,7 @@ function drawSel() {
     box.dataset.uid=String(u.uid);
     box.innerHTML=`<div class="selected-champ">
       <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="View ${esc(d.name)} stats, special and suggested items">
-        ${championFace(stats)}<span><b>${esc(d.name)}</b><small>${stars(u.star)} · ${esc(d.ab.name)}</small></span></button>
+        ${championFace(stats)}<span><b>${esc(d.name)}</b><small>${starsOf(u)} · ${esc(d.ab.name)}</small></span></button>
       <div class="selection-actions">
         <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
         <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
@@ -904,7 +934,7 @@ function drawSel() {
     </div>`;
     return;
   }
-  box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
+  box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.plat ? 'Platinum' : u.star + ' star'}">${starsOf(u)}</span></h3>
     <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button></div>
     <p class="selection-hint">${field ? 'Tap a lit tile to move or swap.' : 'Tap a lit tile to place your reserve.'}</p>
     <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
@@ -922,7 +952,7 @@ function showUnitDetails(uid,level) {
   const field=me.board.includes(u), night=isNocturne();
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
-    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(u.cid)):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
+    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(u.cid)):`<h2>${esc(d.name)} ${starsOf(u)}</h2>`}
     <div class="meta">${form ? esc(form.title)+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
     ${night?'':traitTags(d)}
@@ -930,7 +960,7 @@ function showUnitDetails(uid,level) {
     ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
-    ${u.scars ? `<p class="fine">Your carried champion. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
+    ${u.scars ? `<p class="fine">Your carried champion${u.plat ? ', now platinum: +' + Math.round(100 * L.PLATINUM.hp - 100) + '% health and damage' : ''}. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
     <div class="row">${u.scars ? '' : `<button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>`}
     ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
     ${galleryLink(d,u.star)}
@@ -1019,7 +1049,7 @@ function close() { $('modal').classList.remove('show'); }
 function next(forceChoice = false) {
   if (!G) return;
   if (G.over) return gameOver();
-  const q = G.pending[0]; if (!q) { close(); render(); if (auto) setTimeout(autoStep, 250); return; }
+  const q = G.pending[0]; if (!q) { close(); render(); tellNews(); if (auto) setTimeout(autoStep, 250); return; }
   if (auto) { R.autoTurn(G); return next(); }
   if (!forceChoice && R.openingCounsel(G)) { close(); render(); return; }
   const me = R.you(G), ctx = R.ctxOf(G, me);
@@ -1207,25 +1237,31 @@ function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallow
 // Saga: which encounter this is, and what its results screen offers. The win itself is kept as soon as it is settled.
 const sagaHere = () => Saga.encounter(G.setup.sagaMap || 1);
 function keepSagaWin() {
-  if (!G.setup.saga || !G.over?.won || G.sagaKept != null) return;
+  if (!G.setup.saga || G.setup.trial || !G.over?.won || G.sagaKept != null) return;
   G.travellers = travellers();
   G.sagaKept = !previewOnly && !auto && Saga.win(sagaHere().n, G.travels = G.travellers[0]);
 }
-// Who could travel on: the final team, one of each, every one with a scar from this match. The carried champion comes
+// Who could travel on: the final team, one of each, every one that fought with a scar from this match. The carried champion comes
 // first and stays the choice unless you change it, otherwise whoever did the most damage.
 function travellers() {
   const me = R.you(G), dealt = {}, best = {};
   for (const h of G.history || []) for (const u of h.crew || []) dealt[u.cid] = (dealt[u.cid] || 0) + (u.dealt || 0);
-  for (const u of [...me.board, ...me.bench]) best[u.cid] = {cid: u.cid, scars: Math.max(best[u.cid]?.scars || 1, (u.scars || 0) + 1)};
+  // The champion waits next time for whoever advised you first. One that came with three stars and won again is platinum.
+  const k = me.carry, by = k?.by || me.counsel[0];
+  for (const u of [...me.board, ...me.bench]) {
+    const star = u.scars && (u.plat || k?.star >= 3) ? 4 : u.star, was = best[u.cid];
+    best[u.cid] = {cid: u.cid, star: Math.max(was?.star || 1, star), scars: Math.max(was?.scars || 1, (u.scars || 0) + 1), by};
+  }
+  if (k && !me.entered) best[k.cid] = {...k}; // it never came in, so it leaves as it arrived
   return Object.values(best).sort((a, b) => b.scars - a.scars || (dealt[b.cid] || 0) - (dealt[a.cid] || 0));
 }
 function travelChoice() {
   if (!G.travellers || !G.sagaKept) return '';
   const now = G.travels, name = now?.cid && byId[now.cid].name;
   return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
-    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"><span class="chron-face">${portrait(byId[t.cid], undefined, 1)}</span><b>${esc(byId[t.cid].name)}</b></button>`).join('')}
+    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"${t.star > 3 ? ' class="plat"' : ''}><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
-    <p aria-live="polite">${name ? `<b>${esc(name)}</b> starts the next match with you, back at one star. ${scarLine(now.scars)}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
+    <p aria-live="polite">${name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
 }
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
@@ -1320,7 +1356,7 @@ async function armyBack() {
   if (flatOn()) { show3d(null); return; }
   if (!planReady()) { const b = await board3d(); if (b && G && !busy) { layout(); drawFloor(); drawShop(); drawSel(); planning(); } return; } // the 3D floor takes over as soon as it is ready
   if (planReady()) return;
-  await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
+  await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
 async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
@@ -1351,7 +1387,7 @@ function playFlat(B, done) {
   let h = '<div class="mid"></div>';
   for (const u of B.units) {
     const side = u.side === 'A' ? 'A' : G.fight.kind === 'pve' ? 'B wild' : 'B';
-    h += token({uid: 'b' + u.uid, cid: u.cid, star: u.star, items: []}, side, 'fighting').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`).replace('</div><div class="st">', '</div><div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div><div class="st">');
+    h += token({uid: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, items: []}, side, 'fighting').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`).replace('</div><div class="st">', '</div><div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div><div class="st">');
   }
   f.innerHTML = h;
   for (const u of B.units) els[u.uid] = f.querySelector(`[data-uid="b${u.uid}"]`);
@@ -1402,7 +1438,7 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, shallows: G.setup.shallows});
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, trial: G.setup.trial && {...G.setup.carry}, shallows: G.setup.shallows});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -1706,8 +1742,10 @@ else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',qui
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 // Encounter 2: Divine (Marduk or Ishtar), on the v07 Drowned Shrine. It opens once Encounter 1 is won.
 else if (qm === 'saga2') {
-  if (!previewOnly && !auto && !Saga.playable(2)) location.replace('saga.html');
-  else begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,
+  // ?champion=peri&stars=4 tries a carried champion out: nothing is saved. &wait=1 makes it earn its entrance.
+  const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 3)), scars: 1, by: Q.get('by') || 'ibnsina', now: Q.get('wait') !== '1'} : undefined;
+  if (!previewOnly && !auto && !trial && !Saga.playable(2)) location.replace('saga.html');
+  else begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,trial,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
 // The Shallows: the arena, champions, layers, relics and wonders picked on shallows.html, carried in the address.

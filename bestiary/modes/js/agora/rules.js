@@ -66,16 +66,31 @@ export function newGame(setup) {
     G.players.push(p);
   }
   for (const w of L.WONDERS) G.wonders[w.id] = {by: null, prog: {}};
-  // Saga: the champion you carried here stands in for your random opener. Coming alone costs health instead (layers.js).
+  // Saga: the champion you carried here waits outside (enter, below). Coming alone costs health instead (layers.js).
   const carried = setup.saga && setup.carry && roster.some(c => c.id === setup.carry.cid) ? setup.carry : null;
   if (setup.saga && setup.alone) you(G).hp -= L.SAGA_ALONE;
-  if (carried && take(pool, carried.cid)) you(G).bench.push(Object.assign(unit(G, carried.cid, 1), {scars: carried.scars}));
+  G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
+  if (carried) {
+    const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
+    you(G).carry = {cid: d.id, star, scars, by, now: !!carried.now};
+    if (G.foes) { // the rivals won their own first match, and each of them carries somebody too
+      const gap = id => Math.abs(byId[id].cost - d.cost), near = ids => shuffle(R, ids.filter(id => id !== d.id)).sort((a, b) => gap(a) - gap(b));
+      const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
+      rivals(G).forEach((p, i) => {
+        const nemesis = i < G.foes.nemeses, kin = regionPool(home).filter(c => c.realm === p.realm || c.kinds[0] === p.kind);
+        const cid = nemesis ? hunters[i % hunters.length] : near((kin.length ? kin : regionPool(home)).map(c => c.id))[0] || hunters[0];
+        p.carry = {cid, star, scars, nemesis, by: pick(R, Object.keys(L.ENTRY))}; if (nemesis) p.kind = byId[cid].kinds[0];
+      });
+    }
+  }
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
     const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
-    if (!p.bench.length && take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
-    if (!p.bot) p.tray.push(randomComponent(R));
+    if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
+    if (!p.bot || G.foes) p.tray.push(randomComponent(R));
+    if (p.bot) arm(G, p);
   }
+  if (carried?.now) enter(G, you(G)); // a trial starts with its champion already inside
   startRound(G);
   return G;
 }
@@ -146,19 +161,23 @@ function merge(G, p, cid) {
       const three = all.slice(0, 3), keep = three.find(u => p.board.includes(u)) || three[0];
       const items = three.flatMap(u => u.items);
       for (const u of three) if (u !== keep) remove(p, u);
-      const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; // the carried champion lives on in the merged one
+      const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; if (three.some(u => u.plat)) keep.plat = true; // the carried champion lives on in the merged one
+      if (three.some(u => u.nemesis)) keep.nemesis = true;
       keep.star = star + 1; keep.items = [];
-      for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot) p.tray.push(it); }
+      for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot || G.foes) p.tray.push(it); }
       if (!p.bot) say(G, `${byId[cid].name} rose to ${'★'.repeat(keep.star)}.`);
       again = true;
     }
   }
 }
 function remove(p, u) { for (const k of ['board', 'bench', 'roster']) { const i = p[k].indexOf(u); if (i >= 0) p[k].splice(i, 1); } }
+// Saga: what a carried champion costs its keeper each round once it is in, by the stars it came with. That much gold is never spent.
+export const upkeepOf = (G, p = you(G)) => p.entered ? L.UPKEEP[p.carry.star] : 0;
+export const spendable = (G, p = you(G)) => Math.max(0, p.gold - upkeepOf(G, p));
 function canBuy(G, p, cid) {
   if (!cid) return false;
   const pairs = owned(p).filter(u => u.cid === cid && u.star === 1).length >= 2;
-  return p.gold >= priceOf(G, cid) && (p.bot ? true : !benchFull(p) || pairs);
+  return spendable(G, p) >= priceOf(G, cid) && (p.bot ? true : !benchFull(p) || pairs);
 }
 export function buy(G, slot, p = you(G)) {
   const cid = p.shop[slot]; if (!canBuy(G, p, cid)) return false;
@@ -168,20 +187,34 @@ export function buy(G, slot, p = you(G)) {
 }
 // Saga's carried champion: marked by its scars, and never for sale. It can only be traded between matches.
 export const isCarried = u => u.scars > 0;
+// a carried champion comes in once its keeper meets the condition, from ENTRY_STAGE on. True if it entered.
+function enter(G, p) {
+  const k = p.carry; if (!k || p.entered || !k.now && (stageOf(G) < L.ENTRY_STAGE || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
+  const d = byId[k.cid], w = d.dragon ? 2 : 1, floor = !p.bot && places(p) + w <= p.lvl && !(d.dragon && p.board.some(x => byId[x.cid].dragon));
+  if (!p.bot && !floor && benchFull(p)) return false; // nowhere to stand yet: it tries again next round
+  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars}, k.star > 3 && {plat: true}, k.nemesis && {nemesis: true});
+  take(G.pool, k.cid, STAR_COPIES[star]);
+  if (p.bot) p.roster.push(u);
+  else { p.bench.push(u); if (floor) stand(G, p, u); }
+  p.entered = G.round; merge(G, p, k.cid);
+  say(G, `${d.name} ${p.bot ? 'joins ' + p.name : 'has come for you'}.`);
+  (G.entrances = G.entrances || []).push({p: p.id, cid: k.cid, uid: u.uid, star: k.star, nemesis: !!k.nemesis});
+  return true;
+}
 export function sell(G, uid, p = you(G)) {
   const u = owned(p).find(x => x.uid === uid); if (!u || isCarried(u)) return false;
   p.gold += sellValue(G, u); give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
-  if (!p.bot) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
+  if (!p.bot || G.foes) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
   for (const r of p.relics) if (r.uid === uid) r.uid = null;
   remove(p, u); return true;
 }
 export function roll(G, p = you(G)) {
-  const c = rollCost(G, p); if (p.gold < c) return false;
+  const c = rollCost(G, p); if (c && spendable(G, p) < c) return false;
   if (p.freeRolls > 0) p.freeRolls--; else { p.gold -= c; p.spent += c; }
   fillShop(G, p); return true;
 }
 function addXP(p, n) { p.xp += n; while (p.lvl < MAXLVL && p.xp >= XPNEED[p.lvl]) { p.xp -= XPNEED[p.lvl]; p.lvl++; } if (p.lvl >= MAXLVL) p.xp = 0; }
-export function buyXP(G, p = you(G)) { if (p.gold < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
+export function buyXP(G, p = you(G)) { if (spendable(G, p) < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
 export function toggleLock(G) { you(G).lock = !you(G).lock; }
 
 // ------------------------------------------------------------------ your floor: rows HALF..ROWS-1
@@ -215,15 +248,18 @@ export function toBench(G, uid) {
 }
 // fill empty places from the bench, best first, into the rows their range wants
 export function autoPlace(G, p = you(G)) {
-  const want = d => d.range >= 3 ? ROWS - 1 : d.range === 2 ? ROWS - 2 : HALF;
   const score = u => byId[u.cid].cost * (u.star === 1 ? 1 : u.star === 2 ? 3 : 9);
   for (const u of p.bench.slice().sort((a, b) => score(b) - score(a))) {
     const d = byId[u.cid]; if (places(p) + (d.dragon ? 2 : 1) > p.lvl) continue;
     if (d.dragon && p.board.some(x => byId[x.cid].dragon)) continue;
-    const r0 = want(d), rows = [r0, ...[HALF, HALF + 1, HALF + 2, HALF + 3].filter(r => r !== r0)];
-    let done = false;
-    for (const r of rows) { for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!p.board.some(x => x.c === c && x.r === r)) { place(G, u.uid, c, r); done = true; break; } if (done) break; }
+    stand(G, p, u);
   }
+}
+// one creature from the bench to the first free cell its range wants
+function stand(G, p, u) {
+  const d = byId[u.cid], r0 = d.range >= 3 ? ROWS - 1 : d.range === 2 ? ROWS - 2 : HALF;
+  for (const r of [r0, ...[HALF, HALF + 1, HALF + 2, HALF + 3].filter(r => r !== r0)])
+    for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!p.board.some(x => x.c === c && x.r === r)) return place(G, u.uid, c, r);
 }
 export function giveItemTo(G, trayIdx, uid) {
   const p = you(G), it = p.tray[trayIdx], u = owned(p).find(x => x.uid === uid); if (!it || !u) return false;
@@ -505,8 +541,18 @@ export function applyLayers(G, B, side, p, specs) {
   const hpMul = (u, m) => { u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; };
   const front = side === 'A' ? Math.min(...mine.map(u => u.r)) : Math.max(...mine.map(u => u.r));
   const foeFront = side === 'A' ? Math.max(...foes.map(u => u.r)) : Math.min(...foes.map(u => u.r));
-  // Saga: the carried champion's scars
-  for (const u of mine) { const n = p.board.find(x => x.uid === u.src)?.scars; if (n) { hpMul(u, L.scarHealth(n)); u.dmgMul *= L.scarDamage(n); } }
+  // Saga: carried champions, on either side: their scars, platinum, and a nemesis's edge over yours (layers.js NEMESES)
+  for (const u of mine) {
+    const own = (p.bot ? p.roster : p.board).find(x => x.uid === u.src); if (!own?.scars) continue;
+    hpMul(u, L.scarHealth(own.scars)); u.dmgMul *= L.scarDamage(own.scars);
+    if (own.plat) { u.plat = true; hpMul(u, L.PLATINUM.hp); u.dmgMul *= L.PLATINUM.dmg; }
+    if (!own.nemesis) continue;
+    const yours = byId[you(G).carry.cid], kind = L.threatOf(yours), gap = 1 + L.EDGE.gap * Math.max(0, yours.cost - u.d.cost);
+    hpMul(u, gap); u.dmgMul *= gap;
+    if (kind === 'far') u.ambush = true;
+    if (kind === 'tank') for (const f of foes) if (you(G).board.some(x => isCarried(x) && x.uid === f.src)) { f.arm *= 1 - L.EDGE.shred; f.abTaken *= 1 + L.EDGE.pierce; }
+    if (kind === 'near') hpMul(u, 1 + L.EDGE.wall);
+  }
   // Scholarly
   for (const id of G.on.scholarly ? p.counsel : []) {
     const c = L.COUNSEL_BY[id], big = c.fit(units, ctx);
@@ -659,7 +705,7 @@ export function finishFight(G) {
   const loseHp = (p, base) => { let d = base; if (G.on.political && G.law && G.law.id === 'games') d += 2; if (G.on.political && G.law && G.law.id === 'pax') d = Math.ceil(d / 2); p.hp -= d; return d; };
   if (F.kind === 'pve') {
     if (lost) res.dmg = loseHp(me, Math.max(1, damageFor(Math.max(st, 2), surv('B')) - 2));
-    const n = won ? (st === 1 ? 1 : 2 + Math.floor(st / 2)) : st === 1 ? 1 : 1; for (let i = 0; i < n; i++) { const it = randomComponent(G.R); me.tray.push(it); res.loot.push(it); }
+    const n = won ? (st === 1 ? 1 : 2 + Math.floor(st / 2)) : 1; for (let i = 0; i < n; i++) { const it = randomComponent(G.R); me.tray.push(it); res.loot.push(it); }
     if (won && st >= 2) { me.gold += 2; res.gold = 2; }
   } else {
     const opp = G.players[F.opp];
@@ -711,6 +757,7 @@ export function incomeOf(G, p, won) {
   const interest = G.on.political && G.law && G.law.id === 'austerity' ? 0 : Math.min(5, Math.floor(p.gold / 10)); if (interest) parts.push(['Interest', interest]);
   const s = Math.abs(p.streak), streak = s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0; if (streak) parts.push([p.streak > 0 ? 'Win streak' : 'Loss streak', streak]);
   if (won) parts.push(['Win', 1]);
+  if (upkeepOf(G, p)) parts.push([byId[p.carry.cid].name + '’s upkeep', -upkeepOf(G, p)]);
   if (won && G.on.political && G.law && G.law.id === 'triumph') parts.push(['Triumph', 2]);
   if (G.on.political && G.law && G.law.id === 'ostracism' && p.hp === Math.max(...alive(G).map(x => x.hp))) parts.push(['Ostracism', -2]);
   if (G.on.political && p.statesman === 'themistocles') parts.push(['Themistocles', 1]);
@@ -752,16 +799,28 @@ function endRound(G, results) {
     if (G.on.political && G.law && G.law.stages <= 0) { /* expired below */ }
   }
   if (G.law) { if (roundOf(G.round + 1).step === 2 && roundOf(G.round + 1).stage >= 3) G.law.stages--; if (G.law.stages <= 0 && G.on.political) { G.lawPrev = G.law; } }
+  if (G.foes && roundOf(G.round).kind === 'pve') for (const p of rivals(G)) for (let n = G.foes.drops; n > 0; n--) p.tray.push(randomComponent(G.R));
   for (const p of rivals(G)) botTurn(G, p, st);
   G.round++;
+  G.entrances = []; for (const p of alive(G)) enter(G, p);
   startRound(G);
 }
 
 // ------------------------------------------------------------------ the rivals' turn
+// a rival puts on what it holds: armour on Guardians, blades and rods on the rest, its best creature first
+const TOUGH = ['mail', 'cloak', 'girdle'];
+function arm(G, p) {
+  if (!G.foes) return;
+  const field = botArmyUnits(p);
+  for (const pass of [0, 1]) for (let i = p.tray.length - 1; i >= 0; i--) for (const u of field) {
+    if (!pass && (byId[u.cid].kinds[0] === 'guardian') !== TOUGH.includes(p.tray[i])) continue;
+    const r = giveItem(u.items, p.tray[i]); if (r) { u.items = r.items; p.tray.splice(i, 1); break; }
+  }
+}
 function botTurn(G, p, st) {
   const R = G.R, target = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)];
   if (!p.egg && st >= 4 && G.R() < .12) { const ds = eggList(G); if (ds.length) p.egg = pick(R, ds).id; }
-  while (p.lvl < target && p.gold >= 4 + (st >= 3 ? 10 : 0)) { p.gold -= 4; addXP(p, 4); }
+  while (p.lvl < target && spendable(G, p) >= 4 + (st >= 3 ? 10 : 0)) { p.gold -= 4; addXP(p, 4); }
   const keep = st <= 2 ? 10 : st <= 4 ? 30 : p.hp < 40 ? 0 : 20;
   // a wonder, now and then
   if (G.on.monumental && p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
@@ -770,12 +829,13 @@ function botTurn(G, p, st) {
     for (let i = 0; i < SHOP; i++) {
       const cid = p.shop[i]; if (!cid) continue; const d = byId[cid], price = priceOf(G, cid);
       const fits = d.dragon || d.realm === p.realm || d.kinds[0] === p.kind || (!p.plain && botWants(p, cid)), pairs = p.roster.some(u => u.cid === cid && u.star < 3), room = p.roster.length < p.lvl + 4;
-      if (p.gold >= price && (fits || pairs || p.roster.length < p.lvl) && (room || pairs)) buy(G, i, p);
+      if (spendable(G, p) >= price && (fits || pairs || p.roster.length < p.lvl) && (room || pairs)) buy(G, i, p);
     }
-    if (p.gold - 2 < keep || rolls >= 5 || p.gold < 4) break; p.gold -= 2; rolls++; fillShop(G, p);
+    if (p.gold - 2 < keep || rolls >= 5 || spendable(G, p) < 4) break; p.gold -= 2; rolls++; fillShop(G, p);
   }
   const value = u => byId[u.cid].cost * STAR_COPIES[u.star] + (byId[u.cid].realm === p.realm || byId[u.cid].kinds[0] === p.kind ? 1.5 : 0);
-  while (p.roster.length > p.lvl + 4) { const w = p.roster.slice().sort((a, b) => value(a) - value(b))[0]; sell(G, w.uid, p); }
+  while (p.roster.length > p.lvl + 4) { const w = p.roster.filter(u => !isCarried(u)).sort((a, b) => value(a) - value(b))[0]; sell(G, w.uid, p); }
+  arm(G, p);
 }
 
 // ------------------------------------------------------------------ playing yourself, for tests and ?auto=1
@@ -789,8 +849,8 @@ export function autoTurn(G) {
     else answer(G, q.options[0]);
   }
   const st = stageOf(G);
-  while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && me.gold >= 4 + (st >= 3 ? 10 : 0)) buyXP(G);
-  for (let k = 0; k < 3; k++) { for (let i = 0; i < SHOP; i++) if (me.shop[i] && me.gold >= priceOf(G, me.shop[i]) + 2) buy(G, i); if (me.gold > 30) roll(G); }
+  while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && spendable(G) >= 4 + (st >= 3 ? 10 : 0)) buyXP(G);
+  for (let k = 0; k < 3; k++) { for (let i = 0; i < SHOP; i++) if (me.shop[i] && spendable(G) >= priceOf(G, me.shop[i]) + 2) buy(G, i); if (me.gold > 30) roll(G); }
   while (me.bench.length > 6) sell(G, me.bench.filter(u => !isCarried(u)).sort((a, b) => byId[a.cid].cost - byId[b.cid].cost)[0].uid);
   autoPlace(G);
   for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.find(x => x.items.length < 3); if (u) giveItemTo(G, i, u.uid); }

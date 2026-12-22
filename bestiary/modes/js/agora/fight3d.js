@@ -750,6 +750,16 @@ export function celebrate(uid,star) {
   }
   B3.num(f,'★'.repeat(star),'cast');
 }
+// Saga: the champion you carried walks in. The gallery rises, the court strikes gold and the light goes up around it.
+export function enter3d(uid, tries = 24) {
+  if (!planReady() || B3.battle) return;
+  if (tries === 24) { if (!B3.still) B3.arena?.respond?.('A'); if (active()) courtAudio?.strike('gold'); }
+  const f = B3.figs.get('my' + uid); if (B3.still) return;
+  if (!f?.modelKey) { if (tries) setTimeout(() => enter3d(uid, tries - 1), 250); return; } // on the bench, or its model is still loading
+  f.leap = {from: f.g.position.clone(), t: 0, T: .75, h: 0, drop: 5}; // it falls in from the gallery's height
+  for (const [col, size, late] of [['#fff2cf', .8, 0], ['#ffd588', 1.3, .18], ['#9edaff', 1.9, .4]]) B3.ringFx(f, col, size, late);
+  B3.battleLight?.add('field', 'coronation', f.g.position, 1.7, 0xffe1a0, 1.3, f);
+}
 export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; } // works from any camera view (Will, Dec 18)
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
@@ -766,7 +776,7 @@ export async function scene(region, list, drift = .3) {
 export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
-  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
+  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;

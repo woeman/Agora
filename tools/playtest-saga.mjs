@@ -1,0 +1,68 @@
+// node tools/playtest-saga.mjs [--games 60] [--map 1|2] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0]
+// How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
+// This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
+// rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
+// --star is the champion carried in (0: none). It keeps its stars. --cid picks one champion, otherwise every --cost creature takes turns.
+import {byId, TRAITS, traitsOf} from '../bestiary/js/data.js';
+import {traitCounts, tierOf} from '../bestiary/js/sim.js';
+import {placeArmy, flip, roundOf} from '../bestiary/js/lobby.js';
+import {STAR_COPIES} from '../bestiary/js/pool.js';
+import * as L from '../bestiary/modes/js/agora/layers.js';
+import * as R from '../bestiary/modes/js/agora/rules.js';
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : +process.argv[i + 1]; };
+const GAMES = arg('games', 60), MAP = arg('map', 2), STAR = arg('star', 1), COST = arg('cost', 3), ITEMS = arg('items', 1), SEED = arg('seed', 1);
+
+const foes = process.argv.indexOf('--foes'); // try other rivals: --foes '{"drops":2}'
+if (foes > 0) L.SAGA_FOES[MAP] = JSON.parse(process.argv[foes + 1]);
+const edge = process.argv.indexOf('--edge'); if (edge > 0) Object.assign(L.EDGE, JSON.parse(process.argv[edge + 1]));
+if (!arg('upkeep', 1)) L.UPKEEP.fill(0);
+
+const worth = u => byId[u.cid].cost * STAR_COPIES[u.star];
+// the best team for these places: value plus what each creature lights, one dragon at most
+function team(units, lvl) {
+  const out = [], left = units.slice(); let used = 0;
+  for (;;) {
+    const n = traitCounts(out), have = new Set(out.map(u => u.cid)); let best = null, top = -1;
+    for (const u of left) {
+      const d = byId[u.cid]; if (used + (d.dragon ? 2 : 1) > lvl || d.dragon && out.some(x => byId[x.cid].dragon)) continue;
+      const lit = have.has(u.cid) ? 0 : traitsOf(d).reduce((s, k) => s + tierOf(k, (n[k] || 0) + 1) - tierOf(k, n[k] || 0), 0);
+      if (worth(u) + 4 * lit > top) { top = worth(u) + 4 * lit; best = u; }
+    }
+    if (!best) return out; out.push(best); left.splice(left.indexOf(best), 1); used += byId[best.cid].dragon ? 2 : 1;
+  }
+}
+function turn(G) {
+  const me = R.you(G); let guard = 0;
+  while (G.pending.length && guard++ < 10) { const q = G.pending[0]; R.answer(G, q.kind === 'carousel' ? 0 : q.options[0]); }
+  const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25;
+  const want = cid => { const d = byId[cid], n = own().filter(u => u.cid === cid && u.star < 3).length, tc = traitCounts(team(own(), me.lvl));
+    return n || d.cost >= 4 || own().length < me.lvl + 1 || traitsOf(d).some(k => tc[k] && TRAITS[k]?.th.some(t => t === tc[k] + 1)); };
+  const shop = () => { for (let i = 0; i < me.shop.length; i++) if (me.shop[i] && want(me.shop[i])) {
+    if (me.bench.length >= R.BENCH) { const keep = new Set(team(own(), me.lvl)), w = me.bench.filter(u => !keep.has(u) && !R.isCarried(u)).sort((a, b) => worth(a) - worth(b))[0]; if (w) R.sell(G, w.uid); }
+    R.buy(G, i); } };
+  const goal = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)], floor = low ? 0 : st <= 2 ? 10 : st === 3 ? 30 : 20;
+  while (me.lvl < goal && me.gold >= 4 + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
+  shop();
+  for (let i = 0; i < 8 && me.gold - 2 >= floor && (st >= 3 || low); i++) { R.roll(G); shop(); }
+  // field the team, tanks in front and archers behind, exactly as rivals do
+  const all = own(), pick = team(all, me.lvl), spots = flip(placeArmy(pick.map(u => ({cid: u.cid, uid: u.uid}))));
+  for (const u of all) { delete u.c; delete u.r; }
+  me.board = pick; me.bench = all.filter(u => !pick.includes(u)).slice(0, R.BENCH);
+  for (const s of spots) Object.assign(pick.find(u => u.uid === s.uid), {c: s.c, r: s.r});
+  if (ITEMS) for (const u of pick.slice().sort((a, b) => worth(b) - worth(a))) for (let i = me.tray.length - 1; i >= 0; i--) R.giveItemTo(G, i, u.uid);
+}
+const BY = process.argv.includes('--by') && process.argv[process.argv.indexOf('--by') + 1], entered = [], theirs = [];
+let rivalSeats = 0;
+const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf('--cid') + 1];
+let won = 0, place = 0, rounds = 0, hp = 0;
+const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
+for (let g = 0; g < GAMES; g++) {
+  const G = R.newGame({layers: MAP === 2 ? ['divine'] : ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP === 2 ? 2 : undefined,
+    seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(3, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
+  for (let i = 0; i < 80 && !G.over; i++) { turn(G); if (R.startFight(G)) R.finishFight(G); }
+  if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }
+  won += !!G.over?.won; place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;
+}
+const mid = a => { const s = a.slice().sort((x, y) => x - y), r = s[s.length >> 1]; return r ? roundOf(r).label : 'never'; };
+if (entered.length || rivalSeats) console.log(`  yours entered in ${Math.round(100 * entered.length / GAMES)}% of matches, half of them by ${mid(entered)}; rivals' in ${Math.round(100 * theirs.length / rivalSeats)}%, by ${mid(theirs)}`);
+console.log(`map ${MAP}, ${STAR && MAP > 1 ? `${CID || 'a ' + COST + '-cost'} at ${STAR} star` : 'no champion'}, ${ITEMS ? 'items used' : 'items ignored'}: wins ${Math.round(100 * won / GAMES)}% of ${GAMES}, average place ${(place / GAMES).toFixed(2)}, ${(rounds / GAMES).toFixed(1)} rounds, ${(hp / GAMES).toFixed(0)} health left`);

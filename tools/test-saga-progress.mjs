@@ -22,34 +22,74 @@ S.reset(); assert.deepEqual(S.wins(), []);
 for (const bad of ['', '{', 'null', '[]', '{"won":3}', '{"won":["x",9,null]}']) { store.set(S.KEY, bad); assert.deepEqual(S.wins(), [], bad); assert(S.playable(1)); }
 // who travels on: kept per encounter, changeable, and safe against an older or damaged save
 S.reset(); S.win(1); assert.equal(S.arriving(2), null, 'a win with nobody chosen brings nobody, without a penalty');
-S.win(1, {cid: 'peri', scars: 1}); assert.deepEqual(S.arriving(2), {cid: 'peri', scars: 1}); assert.equal(S.arriving(1), null);
-S.win(2, {cid: 'peri', scars: 2}); S.win(1, {alone: true});
-assert.deepEqual(S.arriving(2), {alone: true}); assert.deepEqual(S.arriving(3), {cid: 'peri', scars: 2}, 'replaying I leaves II alone');
+S.win(1, {cid: 'peri', scars: 1}); assert.deepEqual(S.arriving(2), {cid: 'peri', star: 1, scars: 1, by: 'ibnsina'}, 'a save from before stars were kept'); assert.equal(S.arriving(1), null);
+S.win(2, {cid: 'peri', star: 3, scars: 2, by: 'alfarabi'}); S.win(1, {alone: true});
+assert.deepEqual(S.arriving(2), {alone: true}); assert.deepEqual(S.arriving(3), {cid: 'peri', star: 3, scars: 2, by: 'alfarabi'}, 'replaying I leaves II alone');
 store.set(S.KEY, '{"won":[1],"from":{"1":{"cid":7}}}'); assert.equal(S.arriving(2), null);
 
 // the carried champion in a match
 const R = await import('../bestiary/modes/js/agora/rules.js'), L = await import('../bestiary/modes/js/agora/layers.js');
+const {byId} = await import('../bestiary/js/data.js');
 const two = extra => R.newGame({layers: ['divine'], region: 'mideast', quick: true, saga: true, sagaMap: 2, seed: 9, ...extra});
+const carried = p => [...p.board, ...p.bench, ...p.roster].filter(R.isCarried);
+const play = (G, until) => { for (let i = 0; i < 80 && !G.over && !until?.(G); i++) { R.autoTurn(G); if (R.startFight(G)) R.finishFight(G); assert(G.players.every(p => p.hp <= 0 || p.gold >= 0), 'gold never goes negative'); } return G; };
 {
-  const G = two({carry: {cid: 'tiamat', scars: 2}}), me = R.you(G), u = me.bench[0];
-  assert.equal(me.bench.length, 1, 'it stands in for the random opener'); assert.equal(u.cid, 'tiamat'); assert.equal(u.star, 1); assert.equal(u.scars, 2);
-  assert.equal(R.sell(G, u.uid), false, 'never for sale'); assert.equal(me.hp, L.SAGA_HP);
+  const G = two({carry: {cid: 'tiamat', star: 2, scars: 2, by: 'alfarabi'}}), me = R.you(G);
+  assert.equal(me.bench.length, 1); assert.notEqual(me.bench[0].cid, 'tiamat', 'the usual opener until it comes');
+  assert.deepEqual(me.carry, {cid: 'tiamat', star: 2, scars: 2, by: 'alfarabi'}); assert.equal(me.hp, L.SAGA_HP);
+  assert(G.players.slice(1).every(p => p.carry.star === 2 && L.ENTRY[p.carry.by]), 'every rival carries one too, at the same stars');
+  assert.equal(G.players.filter(p => p.carry.nemesis).length, L.SAGA_FOES[2].nemeses);
 }
-{
-  const G = two({carry: {cid: 'peri', scars: 2}}), me = R.you(G), u = me.bench[0];
-  const plain = two({carry: {cid: 'peri', scars: 0}}), v = R.you(plain).bench[0];
-  const stats = (H, x) => { R.place(H, x.uid, 3, 6); H.pending = []; return R.startFight(H).B.units.find(y => y.side === 'A'); };
-  const a = stats(G, u), b = stats(plain, v);
-  assert(a.maxhp < b.maxhp && a.dmgMul > b.dmgMul, 'scars cost health and add damage');
+// each condition can be met, for you and for rivals, never before stage 2; the champion arrives as it left
+const units = ids => ids.map((cid, i) => ({uid: 900 + i, cid, star: 1, items: [], c: i, r: 5}));
+const homes = {}; for (const c of R.regionPool('mideast')) (homes[c.realm] = homes[c.realm] || []).push(c.id);
+for (const by of Object.keys(L.ENTRY)) for (const star of [1, 2, 3, 4]) {
+  const G = two({carry: {cid: 'roc', star, scars: 1, by}}), me = R.you(G); G.pending = []; me.lvl = 6;
+  const kin = homes.mesopotamia.filter(x => x !== 'roc'), other = homes.arabia.filter(x => x !== 'roc');
+  me.bench = []; me.board = units(by === 'ibnsina' ? kin.slice(0, 3) : by === 'alfarabi' ? [...kin.slice(0, 2), ...other.slice(0, 2)] : kin.slice(0, 1));
+  if (by === 'alghazali') me.hp = 40;
+  for (let i = 0; i < 3; i++) { assert.equal(me.entered, undefined, 'not in stage 1'); assert.equal(R.upkeepOf(G), 0, 'nothing to pay until it is here'); R.startFight(G); R.finishFight(G); }
+  assert.equal(me.entered, 4, `${by} is met at 2-1`); const u = carried(me)[0];
+  assert.equal(u.cid, 'roc'); assert.equal(u.star, Math.min(3, star)); assert.equal(!!u.plat, star === 4); assert(me.board.includes(u), 'it walks straight onto the floor when there is room');
+  assert.equal(R.upkeepOf(G), L.UPKEEP[star]); assert.equal(R.sell(G, u.uid), false, 'never for sale'); assert(G.entrances.some(e => e.p === 0));
 }
-{
-  const G = two({carry: {cid: 'peri', scars: 1}}), me = R.you(G); me.gold = 99;
+{ // unmet, it stays away
+  const G = two({carry: {cid: 'roc', star: 3, scars: 1, by: 'alfarabi'}}), me = R.you(G); G.pending = []; me.bench = []; me.board = units(['peri']);
+  for (let i = 0; i < 5 && !G.over; i++) { G.pending = []; R.startFight(G); R.finishFight(G); } assert.equal(me.entered, undefined); assert.equal(carried(me).length, 0);
+}
+{ // in the fight: scars cost health and add damage, platinum adds both, and only a nemesis has an edge
+  const stats = (star, scars) => { const G = two({carry: {cid: 'peri', star, scars}}), me = R.you(G); G.pending = []; me.bench = []; me.board = [{uid: 900, cid: 'peri', star: Math.min(3, star), items: [], c: 3, r: 7, scars, ...(star > 3 && {plat: true})}]; return R.startFight(G).B.units.find(y => y.side === 'A'); };
+  const plain = stats(3, 0), scar = stats(3, 2), plat = stats(4, 2);
+  assert(scar.maxhp < plain.maxhp && scar.dmgMul > plain.dmgMul); assert(plat.maxhp > scar.maxhp * 1.4 && plat.dmgMul > scar.dmgMul * 1.4 && plat.plat);
+}
+{ // upkeep: charged every round once it is here, and never spendable
+  const G = two({carry: {cid: 'peri', star: 3, scars: 1}}), me = R.you(G); G.pending = []; me.entered = 4;
+  assert.equal(R.upkeepOf(G), 2); assert.equal(me.gold, 5); assert.equal(R.spendable(G), 3); assert.equal(R.buyXP(G), false);
+  while (R.roll(G)); assert.equal(me.gold, 3, 'one roll leaves 3, and the next would eat the upkeep');
+  me.gold = 2; me.shop = me.shop.map((c, i) => i ? c : 'nasnas'); assert.equal(R.buy(G, 0), false); assert.equal(R.roll(G), false);
+  assert(R.incomeOf(G, me, false).some(([, n]) => n === -2));
+}
+{ // a second and third copy still rank it up, and it stays itself
+  const G = two({carry: {cid: 'peri', scars: 1}}), me = R.you(G); me.gold = 99; me.bench = [{uid: 900, cid: 'peri', star: 1, items: [], scars: 1}];
   me.shop[0] = me.shop[1] = 'peri'; R.buy(G, 0); R.buy(G, 1);
-  const p = me.bench.filter(x => x.cid === 'peri'); assert.equal(p.length, 1); assert.equal(p[0].star, 2); assert.equal(p[0].scars, 1, 'scars survive a rank up');
+  assert.equal(me.bench.length, 1); assert.equal(me.bench[0].star, 2); assert.equal(me.bench[0].scars, 1, 'scars survive a rank up');
 }
-assert.equal(R.you(two({alone: true})).hp, L.SAGA_HP - L.SAGA_ALONE);
-assert.equal(R.you(two({carry: {cid: 'nobody', scars: 1}})).bench.length, 1, 'an unknown champion falls back to the usual opener');
-for (const seed of [3, 4]) { const G = two({carry: {cid: 'roc', scars: 3}, seed}); for (let i = 0; i < 80 && !G.over; i++) { R.autoTurn(G); if (R.startFight(G)) R.finishFight(G); } assert(G.over); }
+for (const [cid, kind] of [['simurgh', 'far'], ['lamassu', 'tank'], ['roc', 'near']]) for (const star of [1, 4]) {
+  assert.equal(L.threatOf(byId[cid]), kind);
+  const G = play(two({carry: {cid, star, scars: 1, by: 'ibnsina'}, seed: 3})), foe = G.players.find(p => p.carry.nemesis).carry;
+  assert(G.over); assert(L.NEMESES[kind].includes(foe.cid)); assert(Object.values(G.pool).every(n => n >= 0));
+}
+{ const G = two({alone: true}); assert.equal(R.you(G).hp, L.SAGA_HP - L.SAGA_ALONE); assert(G.players.every(p => !p.carry), 'go alone and nobody else brings one'); }
+assert(!R.you(two({carry: {cid: 'nobody', scars: 1}})).carry, 'an unknown champion is left behind');
+
+// the second match is harder: its rivals wear items, and nobody else's do
+const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if (R.startFight(G)) R.finishFight(G); } return G.players.slice(1).flatMap(p => p.roster).flatMap(u => u.items); };
+{
+  const G = two({seed: 6}), items = worn(G); assert(items.length > 3, 'Saga II rivals wear items');
+  for (const p of G.players.slice(1)) for (const u of p.roster) assert(u.items.length <= 3);
+  const one = R.newGame({layers: ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: true, seed: 6}); assert(!one.foes);
+  assert(worn(one).length < items.length / 2, 'elsewhere rivals hold only what a carousel hands them');
+}
 
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
