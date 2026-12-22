@@ -18,7 +18,7 @@ export async function prepare(base = '../') {
   return model ??= await new GLTFLoader().loadAsync(base + 'saga/sun-court.glb').then(g => (relight(g.scene), g.scene));
 }
 
-// Warm brazier and lamplight on sunlit stone, baked into vertex colours so champions and architecture read cleanly.
+// Warm brazier and lamplight + soft daylight wash over the pale 7x8 limestone board so dark champions read clearly.
 export function lampTint(p, n, out, lamps = LAMPS) {
   let sum = 0;
   for (const [x, y, z] of lamps) {
@@ -28,7 +28,8 @@ export function lampTint(p, n, out, lamps = LAMPS) {
     sum += (.28 + .72 * face) / (.45 + d2) * (1 - d2 / 22);
   }
   sum = Math.min(1.5, sum * 1.45);
-  return out.setRGB(1 + sum * .78, 1 + sum * .38, 1 + sum * .08);
+  const onBoard = n.y > .7 && Math.abs(p.x) < 3.6 && Math.abs(p.z) < 4.35 && Math.abs(p.y) < .2 ? .08 : 0;
+  return out.setRGB(1 + onBoard + sum * .78, 1 + onBoard * .96 + sum * .38, 1 + onBoard * .88 + sum * .08);
 }
 
 const hour = {value: 0};
@@ -61,8 +62,18 @@ function relight(scene) {
       return;
     }
     if (name === 'flame' || name === 'lamp-glass') {
-      m.emissiveIntensity = name === 'flame' ? 2.5 : 1.6;
+      if (name === 'flame') {
+        m.emissive.setRGB(1, .82, .52);
+        m.emissiveIntensity = 1.75;
+      } else {
+        m.emissive.setRGB(.95, .42, .08);
+        m.emissiveIntensity = 1.05;
+      }
       return;
+    }
+    if (name === 'leaf') {
+      m.side = T.DoubleSide;
+      m.metalness = 0;
     }
     if (name === 'ritual-stone') {
       m.roughness = 1;
@@ -121,7 +132,7 @@ export function makeArena(board) {
     R.render(board.S, board.C);
   }
   return {
-    A: {fog: [0xd8bc90, 32, 78], hemi: [0xfff0d4, 0x6b5038, 1.15], sun: [0xffe7bd, 2.25, -7, 15, 9], exposure: .94, dais: 0x3b2f24},
+    A: {fog: [0xdcc298, 34, 82], hemi: [0xfff2d8, 0x735840, 1.24], sun: [0xffe9c2, 2.18, -7, 16, 9], exposure: .95, dais: 0x3b2f24},
     root, nocturne: true, paint,
     update(t) { hour.value = t; },
     align() {},
