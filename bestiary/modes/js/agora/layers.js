@@ -29,8 +29,8 @@ export const LAYERS = [
   {id: 'odyssey',    name: 'Odyssey',     icon: '🧭', line: 'A journey through the regions',
     txt: 'The long game: 150 health, and every stage moves to a new region, with its own shop, wonders and lands. Your creatures travel with you.'},
   // Saga only (the Middle East act). Not part of any preset.
-  {id: 'water',      name: 'Water',       icon: '🌊', line: 'You sink deeper',
-    txt: 'You fight underwater, deeper every stage. A cold current crosses one square of your floor. In deep water, Marid and Bahamut wake. Wild rounds bring up shrine guardians.'},
+  {id: 'water',      name: 'Water',       icon: '🌊', line: 'The tide rises',
+    txt: 'The tide rises every stage. One square of your floor is flooded. From waist-deep on, Marid and Bahamut are at high tide. Wild rounds bring shrine guardians up in the rain.'},
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
@@ -284,7 +284,7 @@ export const SAGA_HP = 60;
 export const SAGA_ALONE = 15, SCAR_MAX = 3;
 export const scarHealth = n => 1 - .08 * Math.min(n, SCAR_MAX), scarDamage = n => 1 + .1 * Math.min(n, SCAR_MAX);
 export const SAGA_BLESSINGS = ['marduk', 'ishtar']; // Encounter 2 · Divine (claude-saga-prompt.md)
-export const TIDE = ['sunlit water', 'dim water', 'deep water', 'dark water', 'black water']; // the whole match is underwater (Will, Dec 22)
+export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
 export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));
 export const TIDE_HIGH = 2;
 export const tideHigh = stage => tideOf(stage) >= TIDE_HIGH;
