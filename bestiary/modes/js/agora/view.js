@@ -7,6 +7,7 @@ import * as R from './rules.js';
 import {depth, cuts} from './sundering-state.js';
 import {openSundering, crossSundering} from './fight3d.js';
 import * as L from './layers.js';
+import * as Saga from '../saga-progress.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {icon} from './equipment.js';
@@ -98,7 +99,7 @@ function disc(cid, star) {
 function token(u, side, extra = '') {
   const items = (u.items || []).map(it => isNocturne()?icon(it):`<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
   const relic = G && G.on.mythic && R.you(G).relics.find(r => r.uid === u.uid);
-  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}</div>`;
+  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}${u.scars ? `<span class="scar" title="Your carried champion">${'/'.repeat(Math.min(3, u.scars))}</span>` : ''}</div>`;
 }
 const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""></span>` : `<span class="pic">${esc(fallback)}</span>`;
 // a counsellor's head: its own art, or a shared one (Saga's Ibn Sina wears the main game's Avicenna)
@@ -154,7 +155,8 @@ function begin(opts = {}) {
     return;
   }
   close();
-  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows});
+  const arriving = opts.saga ? Saga.arriving(opts.sagaMap || 1) : null;
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   // The Shallows names its own arena, out of four (js/shallows-setup.js).
   if (!opts.resume && !opts.sagaMap && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
@@ -167,9 +169,10 @@ function begin(opts = {}) {
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
   $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
+  if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.textContent = '‹ Saga map'; }
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   tideDrawn = null;
-  $('sub').textContent = G.setup.saga ? (G.setup.sagaMap===2 ? 'Saga II' : 'Saga') + ' · The Drowned Shrine' : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  $('sub').textContent = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
   if(exhibition && isNocturne() && !layers.length && !G.setup.lesson){
@@ -194,7 +197,11 @@ function begin(opts = {}) {
     });
   } else next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
+  const carried = R.you(G).bench.find(R.isCarried);
+  if (carried) toast(byId[carried.cid].name + ' travelled with you. ' + scarLine(carried.scars), 4200);
 }
+const scarWord = n => n + (n === 1 ? ' scar' : ' scars');
+const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.';
 function change(fn) {
   const before = R.snapshot(G), result = fn();
   if (before && before !== R.snapshot(G)) {
@@ -891,7 +898,7 @@ function drawSel() {
         <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
         <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
         ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
-        <button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>
+        ${u.scars?`<small class="veteran">Carried · ${scarWord(u.scars)}</small>`:`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}
         <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
       </div>
       ${statLine(highlights(stats).rows)}
@@ -904,7 +911,7 @@ function drawSel() {
     <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
     <button type="button" class="btn" data-a="moves" aria-label="Compare placements" aria-haspopup="dialog">Place</button>
     ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}
-    <button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button></div>`;
+    ${u.scars ? `<small class="veteran">Carried · ${scarWord(u.scars)}</small>` : `<button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}</div>`;
   box.dataset.uid = String(u.uid);
 }
 function showUnitDetails(uid,level) {
@@ -924,7 +931,8 @@ function showUnitDetails(uid,level) {
     ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
-    <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
+    ${u.scars ? `<p class="fine">Your carried champion. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
+    <div class="row">${u.scars ? '' : `<button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>`}
     ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
     ${galleryLink(d,u.star)}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div></section>`, false);
@@ -949,7 +957,8 @@ function unitAction(a, uid, relicId) {
   if (a === 'details') return showUnitDetails(uid);
   if (a === 'moves') return fieldChoices(uid);
   if (a === 'dismiss') sel = null;
-  if (a === 'sell') { const v = R.sellValue(G, u); change(() => R.sell(G, uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
+  if (a === 'sell' && R.isCarried(u)) toast(byId[u.cid].name + ' travels with you. You can part between matches, not now.');
+  else if (a === 'sell') { const v = R.sellValue(G, u); change(() => R.sell(G, uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
   if (a === 'bench') { if (!change(() => R.toBench(G, uid))) toast('Your bench is full.'); sel = null; }
   if (a === 'relic') { change(() => R.equipRelic(G, relicId, uid)); toast(`${L.RELIC_BY[relicId].name} is given.`); }
   render();
@@ -1127,9 +1136,9 @@ function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
   // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
-  const arena = G.setup.sagaMap===2 ? 'the Drowned Shrine (Saga, Map II).' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
+  const arena = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
   modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : ''}</p>
-    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? '<button class="btn" data-a="change">Change match</button>' : ''}<button class="btn" data-a="setup">Main menu</button></div>
+    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? '<button class="btn" data-a="change">Change match</button>' : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
     <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
   for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
     setSoundLevel(slider.dataset.mix,Number(slider.value));
@@ -1153,6 +1162,7 @@ function showChronicle(state={}){
   const box=$('box');
   const draw=(focus='')=>{
     const scroll=box.scrollTop;
+    if(state.saga)state.travel=travelChoice();
     modal(chronicle(G,state),false);
     if(focus){
       box.scrollTop=scroll;
@@ -1171,6 +1181,12 @@ function showChronicle(state={}){
         return draw(state.at===0||state.at===G.history.length-1?'[data-battle]':'[data-step="'+d.step+'"]');
       }
       if(d.breakdown!=null)return recap(+d.breakdown,()=>showChronicle(state));
+      if(d.travel!=null){
+        G.travels=G.travellers.find(t=>t.cid===d.travel)||{alone:true};
+        Saga.win(sagaHere().n,G.travels);
+        return draw('[data-travel="'+d.travel+'"]');
+      }
+      if(d.a==='next'){location.assign(Saga.href(state.next));return}
       if(d.a==='again'){close();return restart()}
       if(d.a==='setup'){close();leaveGame();return}
       if('done' in d)close();
@@ -1180,7 +1196,8 @@ function showChronicle(state={}){
 }
 // Leaving a match goes to the title, never the old setup screen (Will, Dec 18). Only the Shallows has a setup page of
 // its own (Will, Dec 22), so a finished Shallows match goes back there, with the same choices ticked.
-function leaveGame(to = G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(location.search)) : '../../index.html'){
+// A Saga match goes back to the Saga map, where its progress shows.
+function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(location.search)) : '../../index.html'){
   location.assign(to);
   G=null;
   useMatchArena(null);
@@ -1188,9 +1205,40 @@ function leaveGame(to = G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(
   delete document.documentElement.dataset.sundering;
   soundPhase('');
 }
+// Saga: which encounter this is, and what its results screen offers. The win itself is kept as soon as it is settled.
+const sagaHere = () => Saga.encounter(G.setup.sagaMap || 1);
+function keepSagaWin() {
+  if (!G.setup.saga || !G.over?.won || G.sagaKept != null) return;
+  G.travellers = travellers();
+  G.sagaKept = !previewOnly && !auto && Saga.win(sagaHere().n, G.travels = G.travellers[0]);
+}
+// Who could travel on: the final team, one of each, every one with a scar from this match. The carried champion comes
+// first and stays the choice unless you change it, otherwise whoever did the most damage.
+function travellers() {
+  const me = R.you(G), dealt = {}, best = {};
+  for (const h of G.history || []) for (const u of h.crew || []) dealt[u.cid] = (dealt[u.cid] || 0) + (u.dealt || 0);
+  for (const u of [...me.board, ...me.bench]) best[u.cid] = {cid: u.cid, scars: Math.max(best[u.cid]?.scars || 1, (u.scars || 0) + 1)};
+  return Object.values(best).sort((a, b) => b.scars - a.scars || (dealt[b.cid] || 0) - (dealt[a.cid] || 0));
+}
+function travelChoice() {
+  if (!G.travellers || !G.sagaKept) return '';
+  const now = G.travels, name = now?.cid && byId[now.cid].name;
+  return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
+    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"><span class="chron-face">${portrait(byId[t.cid], undefined, 1)}</span><b>${esc(byId[t.cid].name)}</b></button>`).join('')}
+    <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
+    <p aria-live="polite">${name ? `<b>${esc(name)}</b> starts the next match with you, back at one star. ${scarLine(now.scars)}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
+}
+function sagaEnding() {
+  const here = sagaHere(), next = Saga.encounter(here.n + 1);
+  if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: 'Finish first to clear ' + Saga.title(here) + '. Anything you have unlocked is safe.'};
+  const kept = G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
+  return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
+    record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
+}
 function gameOver(returning=false) {
+  keepSagaWin();
   if (!previewOnly && !auto && !G.setup.lesson) { try { localStorage.removeItem(SLOT); } catch {} }
-  const o = G.over, me = R.you(G), preset = G.setup.saga ? 'saga' : G.setup.shallows ? 'shallows' : G.setup.sundering ? 'sundering' : G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
+  const o = G.over, me = R.you(G), preset = G.setup.saga ? sagaHere().mode : G.setup.shallows ? 'shallows' : G.setup.sundering ? 'sundering' : G.setup.quick ? 'quick' : G.setup.relaxed ? 'practice' : presetFor(Object.keys(G.on));
   const {r, newBest, first} = G.sample ? {} : G.recorded || (G.recorded = recordGame(preset, o.place, G.round));
   const n = traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})));
   const syn = Object.keys(n).filter(k => TRAITS[k] && tierOf(k, n[k])).sort((a, b) => tierOf(b, n[b]) - tierOf(a, n[a]) || n[b] - n[a]).slice(0, 3);
@@ -1199,6 +1247,7 @@ function gameOver(returning=false) {
     if(!returning&&!G.sample)sfx(o.won?'levelup':'wrong',.4);
     const record=previewOnly?'Unsaved preview':(newBest?'New personal best · ':first?'First game · ':'')+
       r.played+' played · '+r.firsts+' won · Best '+ordinal(r.best);
+    if(G.setup.saga)return showChronicle({...sagaEnding(),saga:true,traits:syn.map(k=>TRAITS[k].name)});
     return showChronicle({title:o.won?'First place':ordinal(o.place)+' place',record,sample:G.sample,traits:syn.map(k=>TRAITS[k].name)});
   }
   const best = me.board.slice().sort((a, b) => b.star - a.star || byId[b.cid].cost - byId[a.cid].cost)[0];
@@ -1232,6 +1281,7 @@ function fight() {
   busy = true; drawLobby(); play(F.B, async () => {
     const before = depth(G);
     const res = R.finishFight(G);
+    keepSagaWin(); // before the closing scene, so leaving during it loses nothing
     const sequence = cuts(G,before);
     if (sequence.length) {
       // The lobby has settled. Commit the planning checkpoint before the
@@ -1247,7 +1297,7 @@ function fight() {
       }
       await crossSundering(sequence,depth(G),auto);
       document.documentElement.dataset.sundering=G.over?'ended':'shrine';
-      $('sub').textContent='Sundering Depths';
+      if(!G.setup.saga)$('sub').textContent='Sundering Depths';
     }
     busy = false;
     if (res) {
@@ -1652,12 +1702,15 @@ const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();
 else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,sundering:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
-// Saga, Encounter 1 (Middle East / Water): reached from saga.html, the shrine at night. Not on the public title.
+// Saga (js/saga-progress.js), reached from saga.html. Encounter 1: Water, on The Sundering.
 else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sundering:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
-// Saga, Encounter 2 (Divine: Marduk or Ishtar) on the v07 Drowned Shrine. A trial, linked only from saga.html.
-else if (qm === 'saga2') begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,
-  seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
+// Encounter 2: Divine (Marduk or Ishtar), on the v07 Drowned Shrine. It opens once Encounter 1 is won.
+else if (qm === 'saga2') {
+  if (!previewOnly && !auto && !Saga.playable(2)) location.replace('saga.html');
+  else begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,
+    seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
+}
 // The Shallows: the arena, champions, layers, relics and wonders picked on shallows.html, carried in the address.
 else if (qm === 'shallows') begin({...matchOptions(location.search),
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
