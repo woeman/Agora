@@ -24,6 +24,7 @@
   <symbol id="step" viewBox="0 0 24 32"><path d="M20 1 5 16l15 15-8-15z" fill="currentColor" stroke-width=".6"/></symbol>
   <symbol id="star" viewBox="0 0 24 24"><path d="m12 1.4 2.9 7.2 7.7.6-5.9 5.1 1.9 7.6-6.6-4.2-6.6 4.2 1.9-7.6-5.9-5.1 7.7-.6Z" fill="currentColor" stroke-width=".65"/></symbol>
   <symbol id="blade" viewBox="0 0 24 24"><path d="M3 3l4 1 11 12-2 2L4 7zM14 19l5-5m-2 3 4 4M21 3l-4 1-4 5m2 2 5-4 1-4M4 14l6 6m-1-6-6 7m16-1 1-1M5 20l-1-1"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v3"/></symbol>
   <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="7.6"/><path d="M12 6l3 6-3 6-3-6Z" fill="currentColor"/></symbol>
 </svg>
 <header id="gTop">
@@ -37,13 +38,18 @@
 <main id="gMain">
   <section class="library" aria-label="Collection">
     <div class="shelf-title"><h2>Collection</h2><span id="gCount"></span></div>
+    <div id="gRegions" role="group" aria-label="Region"></div>
     <div class="filters">
       <label><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
         <input id="search" type="search" aria-label="Search by name, trait or role" placeholder="Search" autocomplete="off">
       </label>
       <select id="gRealm" aria-label="Homeland"></select>
-      <select id="price" aria-label="Shop cost"><option value="">Any cost</option></select>
     </div>
+    <div class="tiers">
+      <div id="gTiers" role="group" aria-label="Jump to a cost"></div>
+      <button type="button" id="gAll" aria-pressed="false" aria-controls="gList">See all</button>
+    </div>
+    <p id="gLocked" role="status" hidden></p>
     <nav id="gList" aria-label="Creatures"></nav>
   </section>
   <section class="exhibit" aria-label="Model viewer">

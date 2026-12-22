@@ -350,6 +350,8 @@ export function showcase(cv,progress) {
     }
     const idle=CLIP_SWAP[id]?.idle||'idle';
     const takes=(jinn?.actions||gl.animations).filter(c=>c.duration>0 && !(hollow && c.name==='breath') && CLIP_SWAP[id]?.[c.name]!==null);
+    // A sculpt that has no skeleton yet still stands on the plinth.
+    if(!gl.animations.length)takes.push(new T.AnimationClip('still',1,[]));
     if(!takes.length){dispose(rig);throw Error('No takes')}
     takes.sort((a,b)=>Number(b.name===idle)-Number(a.name===idle));
     let echo=null;
