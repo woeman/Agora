@@ -91,9 +91,9 @@ export const COUNSEL = [
   {id: 'epicurus', name: 'Epicurus', school: 'A quiet pleasure', base: 'Heal 2 health after every fight you win.',
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
-// Saga, Encounter 1 (the Middle East / Water act): these three are the whole counsel pool, and only Saga offers them.
-// They are not rigged yet, so they skip the RIGGED filter (rules.js) and stay out of every other mode's pool.
-// Ibn Sina is the main game's Avicenna (art/h/avicenna.webp).
+// The Middle East's three: the whole counsel pool in Saga, Quick Play and the Sundering (rules.js counselPool).
+// Ibn Sina is the main game's Avicenna, art and figure. Al-Farabi and Al-Ghazali wear recoloured stand-ins until they
+// have their own (tools/recolour-counsel.py).
 export const SAGA_COUNSEL = [
   {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
     base: 'Your creatures start each fight shielded for 8% of their health. They know they exist. That is most of the job.',

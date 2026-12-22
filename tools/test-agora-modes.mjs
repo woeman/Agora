@@ -42,11 +42,11 @@ for (const g of games) {
   ok(L0.TIDE_SEA.has('marid') && L0.TIDE_SEA.has('bahamut') && !L0.TIDE_SEA.has('kraken') && L0.TIDE_SEA.size === 2, 'tide-high pair is Marid and Bahamut only');
   ok(!L0.tideHigh(1) && !L0.tideHigh(2) && L0.tideHigh(3) && L0.tideHigh(7), 'tide is high from stage 3');
   ok(G0.newGame({layers: ['scholarly'], region: 'mideast', quick: true, prototypeGame: true, seed: 1}).startHp === 32, 'Quick Play stays at 32 health');
-  // Quick Play and the Sundering keep their own counsel pool
+  // Quick Play and the Sundering share the Middle East's three; every other game keeps the wide pool
   for (const setup of [{layers: ['scholarly'], region: 'mideast', quick: true, prototypeGame: true, seed: 3}, {layers: ['scholarly'], region: 'mideast', seed: 3}]) {
     const Q = G0.newGame(setup), offers = [];
     for (let n = 0; !Q.over && n < 40; n++) { for (const q of Q.pending) if (q.kind === 'counsel') offers.push(...q.options); G0.autoTurn(Q); if (G0.startFight(Q)) G0.finishFight(Q); }
-    ok(offers.length && offers.every(id => !SAGA.has(id)), `${setup.prototypeGame ? 'Quick Play' : 'Scholar'} never offers Saga counsel (${offers.join(',')})`);
+    ok(offers.length && offers.every(id => SAGA.has(id) === !!setup.prototypeGame), `${setup.prototypeGame ? 'Quick Play offers only' : 'Scholar never offers'} the Middle East's three (${offers.join(',')})`);
   }
   for (const seed of [1, 2, 7, 11]) {
     const S = G0.newGame({layers: ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: true, seed});
