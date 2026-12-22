@@ -12,6 +12,9 @@ export const ARENAS = [
   {id: 'sundering', name: 'The Sundering', line: 'The floor falls at the first knockout'},
   {id: 'sundering-depths', name: 'Sundering Depths', line: 'Start at the bottom'},
   {id: 'drowned-shrine', name: 'Drowned Shrine', line: 'Fight before a full gallery'},
+  {id: 'buried-treasury', name: 'Buried Treasury', line: 'Fight for the Tablet of Destinies'},
+  {id: 'sun-court', name: 'Sun Court', line: 'The lawmakers are watching'},
+  {id: 'ishtar-gate', name: 'Ishtar Gate', line: 'Beneath the blue gate of Babylon'},
 ];
 export const arenaOf = id => ARENAS.find(a => a.id === id) || ARENAS[0];
 

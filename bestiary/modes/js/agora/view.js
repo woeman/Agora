@@ -132,15 +132,15 @@ const SLOT = saveSlot;
 const SAVING = Q.get('saves') === '1';
 if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-v1'])) { try { localStorage.removeItem(key); } catch {} }
 let inspecting = false;
-// ChatGPT's Drowned Shrine (js/saga/sanctuary.js): Saga's second map, and one of the Shallows' four arenas
+// ChatGPT's Drowned Shrine (js/saga/sanctuary.js): Saga's second map, and one of the Shallows' arenas
 const inShrine = g => g.setup.sagaMap===2 || g.setup.shallows?.arena==='drowned-shrine';
-// Standalone preview addresses for the next three Saga arenas (not in menus or Saga progress yet)
+// The next three Saga arenas: picked in the Shallows, or opened by their own preview address (not in Saga progress yet)
 const PREVIEW_ARENAS = {
   'buried-treasury': {name: 'Buried Treasury'},
   'sun-court':       {name: 'Sun Court'},
   'ishtar-gate':     {name: 'Ishtar Gate'},
 };
-const sagaPreview = g => PREVIEW_ARENAS[g.setup.previewArena] ? g.setup.previewArena : null;
+const sagaPreview = g => [g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
@@ -165,7 +165,7 @@ function begin(opts = {}) {
   const arriving = opts.saga ? Saga.arriving(opts.sagaMap || 1) : null;
   G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows, previewArena: opts.previewArena});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
-  // The Shallows names its own arena, out of four (js/shallows-setup.js).
+  // The Shallows names its own arena (js/shallows-setup.js).
   if (!opts.resume && !opts.sagaMap && !opts.previewArena && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
   useMatchArena(G);
   const initialDepth = sagaPreview(G) || (inShrine(G) ? 'sanctuary' : depth(G));
