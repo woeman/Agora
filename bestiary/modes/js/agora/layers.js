@@ -92,8 +92,8 @@ export const COUNSEL = [
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
 // The Middle East's three: the whole counsel pool in Saga, Quick Play and the Sundering (rules.js counselPool).
-// Ibn Sina is the main game's Avicenna, art and figure. Al-Farabi and Al-Ghazali wear recoloured stand-ins until they
-// have their own (tools/recolour-counsel.py).
+// Figures and the two new portraits are ChatGPT's (Dec 20-21), rigged by tools/rig-robed.mjs; Ibn Sina's portrait is
+// the main game's Avicenna.
 export const SAGA_COUNSEL = [
   {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
     base: 'Your creatures start each fight shielded for 8% of their health. They know they exist. That is most of the job.',
