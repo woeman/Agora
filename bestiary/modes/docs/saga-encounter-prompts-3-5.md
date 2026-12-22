@@ -1,0 +1,40 @@
+# Middle East Saga Encounters 3–5 — ChatGPT Concept Art Prompts (to be handed to Claude for 3D arena modeling, matching the Drowned Shrine pipeline)
+
+## Encounter 3 — Mythic (Relics)
+
+```text
+Concept art for a 3D auto-chess arena: Mesopotamian Drowned Shrine — Relic Vaults (Encounter 3).
+Scene & Continuity: The same ancient Mesopotamian Drowned Shrine complex from earlier encounters, further drained. The central 7×8 stone battle floor is fully unobstructed and playable, framed by recessed stone vaults that have cracked open beneath the receding flood like a sunken treasure hoard the water tried to claim.
+Composition & Camera: Wide elevated three-quarter establishing shot looking across the 7×8 flagstone battle floor toward the shrine's rear sanctuary arch and stepped upper stone gallery, matching the exact camera angle, height, and floor-to-background separation of the Drowned Shrine arena. Clear silhouette separation between the playable floor and surrounding architecture so every prop can be modeled cleanly in 3D.
+Waterline Position: Shallow ankle-to-shin-deep water pooled inside the sunken vault openings and perimeter floor channels; the raised 7×8 flagstones are wet but above water, with dark horizontal tide-marks staining the lower columns and walls where the deeper flood used to sit.
+Key Interactive Elements (for 3D modeling): An unobstructed 7×8 stone-tile battle floor bordered by sunken drainage channels; opened stone vault hatches and recessed alcoves along the floor perimeter; a ring of carved sandstone relic plinths rising out of the shallow water (suitable for stage-2, 4, and 6 relic placements) holding glowing cuneiform tablets, carved cylinder seals, and half-submerged ritual vessels; one taller centerpiece plinth framed at the rear-center sanctuary threshold bearing the Tablet of Destinies (an ancient lapis-and-gold inscribed clay tablet emitting a faint, solemn amber glow); weathered lamassu pillars and hanging brass shrine lamps flanking the sides.
+Materials & Palette: Wet sandstone browns, dark silt-stained basalt, tarnished bronze, muted deep teals and blues in the water, accented by warm amber-gold glow from the submerged relics and subtle dark mineral staining hinting at ancient corruption.
+Lighting & Atmosphere: Painterly AAA game environment style. Soft volumetric shafts of cool overcast light from high ceiling fissures colliding with warm golden lamplight and underlit amber reflections off the shallow vault water. Reverent, secretive, slightly uneasy—a forgotten treasury exposed by a receding flood.
+Must NOT Include: No UI, no HUD, no health bars, no painted grid overlays, no text or labels, no champions, no monsters, no characters on the battle floor.
+```
+
+## Encounter 4 — Political (Senate)
+
+```text
+Concept art for a 3D auto-chess arena: Mesopotamian Drowned Shrine — Hammurabi's Senate (Encounter 4).
+Scene & Continuity: The same ancient Mesopotamian Drowned Shrine complex, now drained further and reclaimed as a tense civic chamber. The central 7×8 stone battle floor remains unobstructed and playable, while the stepped upper spectator gallery from the Drowned Shrine has been converted into a working legislative assembly under Hammurabi's code.
+Composition & Camera: Wide elevated three-quarter establishing shot looking across the 7×8 flagstone battle floor toward the rear presiding dais and the tiered upper gallery, matching the exact camera angle, height, and floor-to-background separation of the Drowned Shrine arena. Clean architectural geometry so every bench tier, wall tablet, and dais step reads clearly for 3D modeling.
+Waterline Position: Water reduced to thin, ankle-deep runnels and dark puddles confined to the outer drainage gutters around the arena's edge. The 7×8 battle floor and lower steps are damp, drying stone with clear receding tide-lines along the column bases.
+Key Interactive Elements (for 3D modeling): An unobstructed 7×8 flagstone battle floor; a stepped central-rear stone presiding dais where Hammurabi presides (carved basalt seat, bronze seal lectern, and flanking braziers, kept clear of combat units); three prominent carved basalt law-tablet stelae mounted in framed niches along the rear and side shrine walls (corresponding to the three law choices); the stepped stone upper gallery benches lining the perimeter, occupied by distant, small-scale robed Mesopotamian lawmakers holding upright gavel-like ceremonial staves—arranged as a quiet, watchful voting assembly rather than casual spectators; stone ledge desks along the gallery rail holding rolled parchment scrolls, clay tokens, and red-ochre wax seals.
+Materials & Palette: Damp sandstone masonry, polished dark basalt for the law stelae and dais, aged parchment cream, deep terracotta/wax-seal crimson, tarnished brass staves, and muted slate-blue shadows in the wet gutters.
+Lighting & Atmosphere: Painterly AAA game environment style. Crisp directional light from high clerestory openings mixed with steady warm brazier and lamp glow along the benches and law stelae. Civic, formal, and tense—order imposed over wet stone.
+Must NOT Include: No UI, no HUD, no law-card overlays, no text or readable lettering, no champions, no creatures, and no characters standing on the 7×8 battle floor (distant robed lawmakers remain strictly in the upper gallery seating; the presiding dais itself is left unoccupied for separate 3D character placement).
+```
+
+## Encounter 5 — Monumental (Ishtar Gate)
+
+```text
+Concept art for a 3D auto-chess arena: Mesopotamian Drowned Shrine — The Rising Ishtar Gate (Encounter 5).
+Scene & Continuity: The same ancient Mesopotamian Drowned Shrine complex at the climax of the Water act, with the flood nearly gone. The shrine's rear arch has been transformed into a towering, newly risen fragment of the Ishtar Gate behind the player's unobstructed 7×8 battle floor, serving as the sole monumental reward structure in place of any carousel.
+Composition & Camera: Wide elevated three-quarter establishing shot looking across the 7×8 flagstone battle floor toward the monumental rear Ishtar Gate facade and the dry stepped upper gallery, matching the exact camera angle, height, and floor-to-background separation of the Drowned Shrine arena. Frame the gate so it rises majestically behind the rear edge of the floor without overhanging or obscuring the playable 7×8 tactical space.
+Waterline Position: Water almost completely receded—only mirror-thin reflective pools and damp sheen remain in the lowest drainage basin and flagstone seams, exposing dried pale silt, worn mosaic fragments, and ancient waterline rings high on the side piers.
+Key Interactive Elements (for 3D modeling): An unobstructed 7×8 flagstone battle floor (mostly dry sandstone with subtle wet seam reflections); the transformed rear shrine arch rebuilt as a monumental fragment of the Ishtar Gate—cobalt-lapis glazed brick courses, crenellated battlements, gilded trim, and crisp bas-relief bulls (aurochs) and mushhushshu dragons in profile; a wide stepped ceremonial threshold leading up to the open archway; weathered flanking lamassu statues and stepped upper gallery stone tiers emerging fully dry from the receded water. No carousel plinths or ring structures.
+Materials & Palette: Rich cobalt-blue lapis glazed brick, hammered gold and warm ochre relief detailing, sun-warmed sandstone, pale dried river silt, and subtle dark-blue reflections in the last remaining puddles—bridging the muted blues and sandstone browns of the Drowned Shrine into the warm dawn palette of the surface world.
+Lighting & Atmosphere: Painterly AAA game environment style. Triumphant, monumental, and clear: warm golden dawn light pouring directly through the open Ishtar Gate arch (echoing the Persia-at-dawn surface from the Sundering), casting long luminous shafts across the 7×8 floor and catching the glazed lapis bricks and last thin water reflections.
+Must NOT Include: No UI, no HUD, no progress bars, no carousel rings or relic plinths, no text overlays, no champions, no creatures, no characters anywhere on the floor or threshold.
+```
