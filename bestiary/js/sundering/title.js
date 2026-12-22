@@ -79,7 +79,7 @@ function refresh() {
 addEventListener('pageshow',()=>{
   clearTimeout(departure);
   travelling=false;
-  document.body.classList.remove('diving');
+  document.body.classList.remove('diving','rising');
   refresh();
 });
 addEventListener('pagehide',()=>{clearTimeout(departure);cancelAnimationFrame(frameId)});
