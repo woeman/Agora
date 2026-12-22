@@ -36,13 +36,14 @@
   })();
 </script>
 <script>
-  // Arriving from the title's ascent into Quick Play (Sapphire Nocturne): the bright light it ended in, still turning, carries on over
+  // Arriving from the title's ascent into Quick Play (Sapphire Nocturne), or from the Saga map up into its first court, where we
+  // break the surface and stand ankle-deep (Will, Dec 22): the bright light it ended in, still turning, carries on over
   // this page and only thins away once the court is drawn beneath it, so there is no sudden cut (Will, Dec 18).
   (()=>{
     let hand;
     try { hand=JSON.parse(sessionStorage.getItem('nocturne-arrival')); sessionStorage.removeItem('nocturne-arrival'); } catch {}
     const q=new URLSearchParams(location.search);
-    if (!hand || Date.now()-hand.at>20000 || q.get('arena')!=='sapphire-nocturne') return;
+    if (!hand || Date.now()-hand.at>20000 || q.get('arena')!=='sapphire-nocturne' && q.get('mode')!=='saga') return;
     const root=document.documentElement;
     root.dataset.ascending='hold';
     if (hand.shot) root.style.setProperty('--ascent','url("'+hand.shot+'")');
