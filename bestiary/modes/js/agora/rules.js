@@ -26,8 +26,9 @@ const pick = (R, a) => a[Math.floor(R() * a.length)];
 const shuffle = (R, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const roster = fullRoster ? CREATURES : CREATURES.filter(c => RIGGED.has(c.id));
 const counsellors = (fullRoster ? L.COUNSEL : L.COUNSEL.filter(c => RIGGED.has('ph-' + c.id))).filter(c => !c.saga);
-// Saga's counsel is its own three (layers.js SAGA_COUNSEL), offered with or without rigs; every other mode keeps the wide pool.
-export const counselPool = G => G.setup.saga ? L.SAGA_COUNSEL : counsellors;
+// Quick Play and the Sundering, set in the Middle East, share Saga's three (layers.js SAGA_COUNSEL; Will, Dec 22).
+// Everything else (the Grand game, other regions) keeps the wide pool.
+export const counselPool = G => G.setup.saga || (G.setup.prototypeGame && G.home === 'mideast') ? L.SAGA_COUNSEL : counsellors;
 // Keep every stage of Odyssey playable while other regions are still being
 // rigged. Visitors bring their actual traits, names and shop prices with them.
 const shops = new Map(REGIONS.map(region => {
@@ -238,7 +239,7 @@ export function startRound(G) {
     // gods whose homeland has creatures in this shop come first, so the offer is never three blessings for creatures you can't buy
     const live = b => b.realms.some(k => regionPool(G.region).some(c => c.realm === k)) ? 0 : 1;
     const offer = () => shuffle(R, L.BLESSINGS).sort((a, b) => live(a) - live(b)).slice(0, 3);
-    const opts = offer();
+    const opts = G.setup.sagaMap === 2 ? L.SAGA_BLESSINGS.map(id => L.BLESSING_BY[id]) : offer(); // Saga II: Marduk or Ishtar
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
     for (const p of rivals(G)) p.blessing = pick(R, offer()).id;
   }
@@ -787,7 +788,7 @@ export function openingCounsel(G) {
   return !!(G.setup.prototypeGame && G.round === 1 && G.on.scholarly &&
     G.pending.length === 1 && q.kind === 'counsel' &&
     !you(G).counsel.length && Array.isArray(q.options) && q.options.length &&
-    q.options.every(id => counsellors.some(c => c.id === id)));
+    q.options.every(id => counselPool(G).some(c => c.id === id)));
 }
 export function snapshot(G) {
   if (G.fight || (G.pending.length && !openingCounsel(G)) || G.over) return null;

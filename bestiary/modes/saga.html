@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="../../js/saga-lock.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Saga · Agora</title>
-<!-- Saga is a trial build (Will, Dec 20): reached only from "More modes" on the title, and kept out of search. -->
+<!-- Saga is a trial build (Will, Dec 20): reached from the title with a password (js/saga-lock.js), and kept out of search. -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#020a0d">
 <meta name="color-scheme" content="dark">
@@ -41,6 +42,9 @@ body.procession::before{background:radial-gradient(ellipse 60% 45% at 50% 58%,#0
 .lamp.lit small{color:#d8c9a2}
 .lamp.lit:hover svg,.lamp.lit:focus-visible svg{filter:drop-shadow(0 0 18px #ffd27acc) drop-shadow(0 0 54px #ffae4a88)}
 .lamp[aria-disabled=true]{cursor:default}
+body.procession main .second{pointer-events:auto;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:.6em;padding:4px 18px;color:#d8c9a2;text-decoration:none;
+  font:600 clamp(14px,3.9vw,18px)/1.2 Cinzel,Georgia,serif;letter-spacing:.04em;border-bottom:1px solid #8a7d5c88}
+.second small{font:italic 14px 'Cormorant Garamond',Georgia,serif;color:#9fc3c4}
 @keyframes flicker{0%,100%{opacity:1}40%{opacity:.82}55%{opacity:.95}70%{opacity:.78}}
 .placeholder{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));margin:0;pointer-events:none;
   font:600 11px/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8fb3b8;border:1px dashed #8fb3b866;padding:4px 10px;border-radius:3px;background:#020b0e99;white-space:nowrap}
@@ -98,6 +102,8 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back,body:is(.diving,.r
       <b>Winged</b><small>Unlit</small>
     </span>
   </nav>
+  <!-- Encounter 2 on the v07 shrine model, with the spectators' gallery: a trial for Will. -->
+  <a class="second" href="agora.html?mode=saga2">II · The Drowned Shrine <small>test map</small></a>
 </main>
 <p class="placeholder">Placeholder lamps · concept art to come</p>
 <script>

@@ -42,7 +42,7 @@ import {rankForm,promotionStar} from '../../../js/rank-forms.js';
 import {portrait, painting} from '../portraits.js';
 import {shopPainting, bindShopArtFallback} from '../shop-art.js';
 bindShopArtFallback();
-const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus avicenna'.split(' '));
+const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus avicenna alfarabi alghazali'.split(' '));
 const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
 const GOD_IC = {zeus: '⚡', odin: '🐦‍⬛', ra: '☀', ishtar: '✶', marduk: '🌊', dagda: '🍲'};
 const SM_IC = {solon: '⚖', cicero: '🗣', hammurabi: '𒀭', cyrus: '🏺', pericles: '🏛', cleopatra: '👑', ashoka: '☸', themistocles: '⛵', hatshepsut: '☥', augustus: '🦅'};
@@ -150,11 +150,11 @@ function begin(opts = {}) {
     return;
   }
   close();
-  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga});
+  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
-  if (!opts.resume && (opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
+  if (!opts.resume && !opts.sagaMap && (opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
   useMatchArena(G);
-  const initialDepth=depth(G);
+  const initialDepth=G.setup.sagaMap===2 ? 'sanctuary' : depth(G);
   const opening=openSundering(initialDepth);
   if(initialDepth) document.documentElement.dataset.sundering=initialDepth;
   else delete document.documentElement.dataset.sundering;
@@ -164,7 +164,7 @@ function begin(opts = {}) {
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   tideDrawn = null;
-  $('sub').textContent = G.setup.saga ? 'Saga · The Drowned Shrine' : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Drowned Shrine') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  $('sub').textContent = G.setup.saga ? (G.setup.sagaMap===2 ? 'Saga II' : 'Saga') + ' · The Drowned Shrine' : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Drowned Shrine') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
   if(exhibition && isNocturne() && !layers.length && !G.setup.lesson){
@@ -305,7 +305,7 @@ function drawStats() {
   $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span>`;
 }
 function drawLobby() {
-  if (isNocturne() && !G.setup.sundering && !reducedMotion()) mountFalls();
+  if (isNocturne() && !G.setup.sundering && !G.setup.sagaMap && !reducedMotion()) mountFalls();
   const fighting = G.fight && G.fight.opp;
   const sorted=G.players.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id);
   const mine=R.you(G);
@@ -1122,7 +1122,7 @@ function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
   // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
-  const arena = G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Drowned Shrine.') : arenaName('sapphire-nocturne') + '.';
+  const arena = G.setup.sagaMap===2 ? 'the Drowned Shrine (Saga, Map II).' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Drowned Shrine.') : arenaName('sapphire-nocturne') + '.';
   modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : ''}</p>
     <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button><button class="btn" data-a="setup">Main menu</button></div>
     <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
@@ -1345,7 +1345,7 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga});
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -1646,6 +1646,9 @@ else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 // Saga, Encounter 1 (Middle East / Water): reached from saga.html, the shrine at night. Not on the public title.
 else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sundering:true,
+  seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
+// Saga, Encounter 2 (Divine: Marduk or Ishtar) on the v07 Drowned Shrine. A trial, linked only from saga.html.
+else if (qm === 'saga2') begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 else if (qm === 'prototype') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});

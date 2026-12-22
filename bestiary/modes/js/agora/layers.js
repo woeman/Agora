@@ -91,9 +91,9 @@ export const COUNSEL = [
   {id: 'epicurus', name: 'Epicurus', school: 'A quiet pleasure', base: 'Heal 2 health after every fight you win.',
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
-// Saga, Encounter 1 (the Middle East / Water act): these three are the whole counsel pool, and only Saga offers them.
-// They are not rigged yet, so they skip the RIGGED filter (rules.js) and stay out of every other mode's pool.
-// Ibn Sina is the main game's Avicenna (art/h/avicenna.webp).
+// The Middle East's three: the whole counsel pool in Saga, Quick Play and the Sundering (rules.js counselPool).
+// Figures and the two new portraits are ChatGPT's (Dec 20-21), rigged by tools/rig-robed.mjs; Ibn Sina's portrait is
+// the main game's Avicenna.
 export const SAGA_COUNSEL = [
   {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
     base: 'Your creatures start each fight shielded for 8% of their health. They know they exist. That is most of the job.',
@@ -278,6 +278,7 @@ export function regionFor(stage, home) {
 // Saga's starting health (Will, Dec 20: raise it if 32 isn't enough). At 32 a weak player was out before stage 3 in
 // 80% of simulated games and never saw high tide; at 60 they reach stage 3 in 99%, and the lobby lasts to about 4-2.
 export const SAGA_HP = 60;
+export const SAGA_BLESSINGS = ['marduk', 'ishtar']; // Encounter 2 · Divine (claude-saga-prompt.md)
 export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
 export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));
 export const TIDE_HIGH = 2;
