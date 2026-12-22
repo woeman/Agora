@@ -99,7 +99,7 @@ html[data-nocturne] body.court:has(#arena3d.planning) #game #tray:has(.arm-toggl
   .component-title{margin-top:10px;font:500 12px var(--ui);color:#b8c8df}
   .arm-bag button{flex:none;width:37px}
   .arm-split{display:grid;grid-template-columns:minmax(0,1.88fr) minmax(300px,1fr);gap:20px;min-height:0}
-  .arm-library{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);min-height:0;padding-top:12px}
+  .arm-library{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto minmax(0,1fr);min-height:0;padding-top:12px}
   .arm-filters{display:grid;grid-template-columns:1fr max-content;gap:8px}
   .arm-filters select{min-width:125px}
   .component-rail {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:7px 0 4px}
@@ -321,3 +321,15 @@ html[data-nocturne] {
 .recipe-chart .relic-art{display:block;width:100%;height:100%}
 .recipe-chart em{position:absolute;right:1px;bottom:0;font:700 10px/1 sans-serif;color:#ffe3ad;font-style:normal}
 .arm-hint{margin:6px 2px;font-size:12px;opacity:.75;text-align:center}
+
+/* Clearer Armoury (Will, Dec 20): each tile shows its two components; a real button for the recipe chart;
+   on a phone an item opened from a champion goes straight back to the board, with "All items" beside it. */
+#box .armoury {
+  .tile-recipe{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:-2px}
+  .tile-recipe .relic-art{width:20px;height:20px;border-radius:50%;border:1px solid #a7bcdc40}
+  .tile-recipe i{font:600 10px var(--ui);font-style:normal;color:#9fb3d1}
+  .arm-chart-toggle{justify-self:start;margin-top:8px;padding:6px 10px;border:1px solid #8aa6d64d;border-radius:4px;background:#122544;color:#cfe0ff;font:600 12.5px var(--ui)}
+  .arm-chart-toggle[aria-pressed=true]{background:#2a3f66;border-color:#e5c48a;color:#ffe7ae}
+  .arm-all{align-self:flex-start;padding:6px 10px;border:1px solid #8aa6d64d;border-radius:4px;background:#122544;color:#cfe0ff;font:600 13px var(--ui)}
+}
+@media(min-width:761px){#box .armoury .arm-all{display:none}}
