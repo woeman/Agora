@@ -98,7 +98,7 @@ function disc(cid, star) {
 function token(u, side, extra = '') {
   const items = (u.items || []).map(it => isNocturne()?icon(it):`<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
   const relic = G && G.on.mythic && R.you(G).relics.find(r => r.uid === u.uid);
-  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}</div>`;
+  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}${u.scars ? `<span class="scar" title="Your carried champion">${'/'.repeat(Math.min(3, u.scars))}</span>` : ''}</div>`;
 }
 const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""></span>` : `<span class="pic">${esc(fallback)}</span>`;
 // a counsellor's head: its own art, or a shared one (Saga's Ibn Sina wears the main game's Avicenna)
@@ -151,7 +151,8 @@ function begin(opts = {}) {
     return;
   }
   close();
-  G = opts.resume || R.newGame({layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap});
+  const arriving = opts.saga ? Saga.arriving(opts.sagaMap || 1) : null;
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   if (!opts.resume && !opts.sagaMap && (opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
   useMatchArena(G);
@@ -191,7 +192,11 @@ function begin(opts = {}) {
     });
   } else next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
+  const carried = R.you(G).bench.find(R.isCarried);
+  if (carried) toast(byId[carried.cid].name + ' travelled with you. ' + scarLine(carried.scars), 4200);
 }
+const scarWord = n => n + (n === 1 ? ' scar' : ' scars');
+const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.';
 function change(fn) {
   const before = R.snapshot(G), result = fn();
   if (before && before !== R.snapshot(G)) {
@@ -888,7 +893,7 @@ function drawSel() {
         <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
         <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
         ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
-        <button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>
+        ${u.scars?`<small class="carried">Carried · ${scarWord(u.scars)}</small>`:`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}
         <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
       </div>
       ${statLine(highlights(stats).rows)}
@@ -901,7 +906,7 @@ function drawSel() {
     <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
     <button type="button" class="btn" data-a="moves" aria-label="Compare placements" aria-haspopup="dialog">Place</button>
     ${field ? '<button type="button" class="btn" data-a="bench">Bench</button>' : ''}
-    <button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button></div>`;
+    ${u.scars ? `<small class="carried">Carried · ${scarWord(u.scars)}</small>` : `<button type="button" class="btn sell-now" data-a="sell" title="Sell (E) · or drag it onto the shop">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}</div>`;
   box.dataset.uid = String(u.uid);
 }
 function showUnitDetails(uid,level) {
@@ -921,7 +926,8 @@ function showUnitDetails(uid,level) {
     ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
-    <div class="row"><button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>
+    ${u.scars ? `<p class="fine">Your carried champion. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
+    <div class="row">${u.scars ? '' : `<button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>`}
     ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
     ${galleryLink(d,u.star)}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div></section>`, false);
@@ -946,7 +952,8 @@ function unitAction(a, uid, relicId) {
   if (a === 'details') return showUnitDetails(uid);
   if (a === 'moves') return fieldChoices(uid);
   if (a === 'dismiss') sel = null;
-  if (a === 'sell') { const v = R.sellValue(G, u); change(() => R.sell(G, uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
+  if (a === 'sell' && R.isCarried(u)) toast(byId[u.cid].name + ' travels with you. You can part between matches, not now.');
+  else if (a === 'sell') { const v = R.sellValue(G, u); change(() => R.sell(G, uid)); sfx('coin', .5); toast(`Sold for ${v} gold.`, 1400); sel = null; }
   if (a === 'bench') { if (!change(() => R.toBench(G, uid))) toast('Your bench is full.'); sel = null; }
   if (a === 'relic') { change(() => R.equipRelic(G, relicId, uid)); toast(`${L.RELIC_BY[relicId].name} is given.`); }
   render();
@@ -1148,6 +1155,7 @@ function showChronicle(state={}){
   const box=$('box');
   const draw=(focus='')=>{
     const scroll=box.scrollTop;
+    if(state.saga)state.travel=travelChoice();
     modal(chronicle(G,state),false);
     if(focus){
       box.scrollTop=scroll;
@@ -1166,6 +1174,11 @@ function showChronicle(state={}){
         return draw(state.at===0||state.at===G.history.length-1?'[data-battle]':'[data-step="'+d.step+'"]');
       }
       if(d.breakdown!=null)return recap(+d.breakdown,()=>showChronicle(state));
+      if(d.travel!=null){
+        G.travels=G.travellers.find(t=>t.cid===d.travel)||{alone:true};
+        Saga.win(sagaHere().n,G.travels);
+        return draw('[data-travel="'+d.travel+'"]');
+      }
       if(d.a==='next'){location.assign(Saga.href(state.next));return}
       if(d.a==='again'){close();return restart()}
       if(d.a==='setup'){close();leaveGame();return}
@@ -1188,7 +1201,24 @@ function leaveGame(){
 const sagaHere = () => Saga.encounter(G.setup.sagaMap || 1);
 function keepSagaWin() {
   if (!G.setup.saga || !G.over?.won || G.sagaKept != null) return;
-  G.sagaKept = !previewOnly && !auto && Saga.win(sagaHere().n);
+  G.travellers = travellers();
+  G.sagaKept = !previewOnly && !auto && Saga.win(sagaHere().n, G.travels = G.travellers[0]);
+}
+// Who could travel on: the final team, one of each, every one with a scar from this match. The carried champion comes
+// first and stays the choice unless you change it, otherwise whoever did the most damage.
+function travellers() {
+  const me = R.you(G), dealt = {}, best = {};
+  for (const h of G.history || []) for (const u of h.crew || []) dealt[u.cid] = (dealt[u.cid] || 0) + (u.dealt || 0);
+  for (const u of [...me.board, ...me.bench]) best[u.cid] = {cid: u.cid, scars: Math.max(best[u.cid]?.scars || 1, (u.scars || 0) + 1)};
+  return Object.values(best).sort((a, b) => b.scars - a.scars || (dealt[b.cid] || 0) - (dealt[a.cid] || 0));
+}
+function travelChoice() {
+  if (!G.travellers || !G.sagaKept) return '';
+  const now = G.travels, name = now?.cid && byId[now.cid].name;
+  return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
+    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}">${portrait(byId[t.cid], undefined, 1)}<b>${esc(byId[t.cid].name)}</b></button>`).join('')}
+    <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
+    <p aria-live="polite">${name ? `<b>${esc(name)}</b> starts the next match with you, back at one star. ${scarLine(now.scars)}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
 }
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);

@@ -59,10 +59,14 @@ export function newGame(setup) {
     G.players.push(p);
   }
   for (const w of L.WONDERS) G.wonders[w.id] = {by: null, prog: {}};
+  // Saga: the champion you carried here stands in for your random opener. Coming alone costs health instead (layers.js).
+  const carried = setup.saga && setup.carry && roster.some(c => c.id === setup.carry.cid) ? setup.carry : null;
+  if (setup.saga && setup.alone) you(G).hp -= L.SAGA_ALONE;
+  if (carried && take(pool, carried.cid)) you(G).bench.push(Object.assign(unit(G, carried.cid, 1), {scars: carried.scars}));
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
     const ones = regionPool(home).filter(c => c.cost === 1), cid = pick(R, ones).id;
-    if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
+    if (!p.bench.length && take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
     if (!p.bot) p.tray.push(randomComponent(R));
   }
   startRound(G);
@@ -134,6 +138,7 @@ function merge(G, p, cid) {
       const three = all.slice(0, 3), keep = three.find(u => p.board.includes(u)) || three[0];
       const items = three.flatMap(u => u.items);
       for (const u of three) if (u !== keep) remove(p, u);
+      const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; // the carried champion lives on in the merged one
       keep.star = star + 1; keep.items = [];
       for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot) p.tray.push(it); }
       if (!p.bot) say(G, `${byId[cid].name} rose to ${'★'.repeat(keep.star)}.`);
@@ -153,8 +158,10 @@ export function buy(G, slot, p = you(G)) {
   const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else p.bench.push(u);
   merge(G, p, cid); return true;
 }
+// Saga's carried champion: marked by its scars, and never for sale. It can only be traded between matches.
+export const isCarried = u => u.scars > 0;
 export function sell(G, uid, p = you(G)) {
-  const u = owned(p).find(x => x.uid === uid); if (!u) return false;
+  const u = owned(p).find(x => x.uid === uid); if (!u || isCarried(u)) return false;
   p.gold += sellValue(G, u); give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
   if (!p.bot) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
   for (const r of p.relics) if (r.uid === uid) r.uid = null;
@@ -489,6 +496,8 @@ export function applyLayers(G, B, side, p, specs) {
   const hpMul = (u, m) => { u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; };
   const front = side === 'A' ? Math.min(...mine.map(u => u.r)) : Math.max(...mine.map(u => u.r));
   const foeFront = side === 'A' ? Math.max(...foes.map(u => u.r)) : Math.min(...foes.map(u => u.r));
+  // Saga: the carried champion's scars
+  for (const u of mine) { const n = p.board.find(x => x.uid === u.src)?.scars; if (n) { hpMul(u, L.scarHealth(n)); u.dmgMul *= L.scarDamage(n); } }
   // Scholarly
   for (const id of G.on.scholarly ? p.counsel : []) {
     const c = L.COUNSEL_BY[id], big = c.fit(units, ctx);
@@ -773,7 +782,7 @@ export function autoTurn(G) {
   const st = stageOf(G);
   while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && me.gold >= 4 + (st >= 3 ? 10 : 0)) buyXP(G);
   for (let k = 0; k < 3; k++) { for (let i = 0; i < SHOP; i++) if (me.shop[i] && me.gold >= priceOf(G, me.shop[i]) + 2) buy(G, i); if (me.gold > 30) roll(G); }
-  while (me.bench.length > 6) sell(G, me.bench.slice().sort((a, b) => byId[a.cid].cost - byId[b.cid].cost)[0].uid);
+  while (me.bench.length > 6) sell(G, me.bench.filter(u => !isCarried(u)).sort((a, b) => byId[a.cid].cost - byId[b.cid].cost)[0].uid);
   autoPlace(G);
   for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.find(x => x.items.length < 3); if (u) giveItemTo(G, i, u.uid); }
   if (G.on.monumental && me.gold > 40) { const w = regionWonders(G).find(w => G.wonders[w.id].by == null); if (w) layStone(G, w.id, 4); }

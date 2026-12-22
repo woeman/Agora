@@ -46,6 +46,7 @@ body.procession::before{background:radial-gradient(ellipse 60% 45% at 50% 58%,#0
 .lamp[aria-disabled=true]{cursor:default}
 .lamp.won .flame{animation:none;opacity:.55}
 .lamp.won:not(.next) svg{filter:drop-shadow(0 0 8px #ffbf5c55)}
+.saga .with{margin:0;font:italic 600 clamp(16px,4.3vw,20px)/1.2 'Cormorant Garamond',Georgia,serif;color:#f3e2b6}
 body.procession main .go{pointer-events:auto;width:auto;min-height:50px;padding:10px 26px;color:#2a1a06;background:linear-gradient(#f3d897,#c99a4a);border:1px solid #ffe9b5;border-radius:4px;cursor:pointer;
   font:600 clamp(16px,4.3vw,20px)/1.2 Cinzel,Georgia,serif;letter-spacing:.03em;text-shadow:none;touch-action:manipulation}
 body.procession main .go:disabled{color:#b9c9c6;background:#0b1b1fcc;border-color:#6f6a55;cursor:default}
@@ -127,6 +128,7 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back,body:is(.diving,.r
       <b>V</b><span>Monumental</span><small></small>
     </a>
   </nav>
+  <p class="with" id="with" hidden></p>
   <button type="button" class="go" id="go"></button>
   <button type="button" class="over" id="over" hidden>Start Saga over</button>
 </main>
@@ -138,7 +140,8 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back,body:is(.diving,.r
 </script>
 <script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js"}}</script>
 <script type="module">
-  import {ENCOUNTERS,wins,playable,current,href,title,reset} from './js/saga-progress.js';
+  import {ENCOUNTERS,wins,playable,current,href,title,reset,arriving} from './js/saga-progress.js';
+  import {byId} from '../js/data.js';
   const go=document.getElementById('go'),over=document.getElementById('over');
   const lamp=n=>document.querySelector('.lamp[data-n="'+n+'"]');
   let sure=0;
@@ -155,15 +158,18 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back,body:is(.diving,.r
     }
     // Carry on from the first encounter not yet won. Once every built one is won, say what is missing instead.
     go.disabled=!now||!playable(now.n,won);
-    go.textContent=!now?'The act is complete':!go.disabled?(won.length?'Continue ':'Begin ')+title(now):title(now)+' is still being built';
+    go.textContent=!now?'The act is complete':!go.disabled?(won.length?'Continue: ':'Begin: ')+now.name:title(now)+' is still being built';
     go.onclick=()=>lamp(now.n).click();
+    const who=now&&arriving(now.n),name=who?.cid&&byId[who.cid]?.name,line=document.getElementById('with');
+    line.hidden=!who||!name&&!who.alone;
+    line.textContent=name?name+' travels with you · '+who.scars+(who.scars===1?' scar':' scars'):'You travel alone';
     over.hidden=!won.length;
     over.textContent='Start Saga over';clearTimeout(sure);sure=0;
   }
   over.onclick=()=>{
     if(sure){reset();return draw()}
     over.textContent='Tap again to erase Saga progress';
-    sure=setTimeout(draw,4000);
+    sure=setTimeout(draw,6000);
   };
   draw();
   addEventListener('pageshow',e=>{if(e.persisted)draw()});

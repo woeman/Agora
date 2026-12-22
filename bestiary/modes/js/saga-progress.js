@@ -1,5 +1,5 @@
-// Saga's progress: which encounters are won. Winning one opens the next, and that is all that is kept between
-// matches (Will, Dec 22). A match in play is still never saved. To add an encounter, give it a `mode` here.
+// Saga's progress: which encounters are won, and who walked out of each. Winning one opens the next, and one champion
+// travels on (Will, Dec 22). A match in play is still never saved. To add an encounter, give it a `mode` here.
 export const KEY = 'agora-saga';
 export const ENCOUNTERS = [
   {n: 1, num: 'I', name: 'The Sundering', mode: 'saga'},
@@ -12,16 +12,25 @@ export const encounter = n => ENCOUNTERS.find(e => e.n === n);
 export const title = e => e.num + ' · ' + e.name;
 export const href = e => 'agora.html?mode=' + e.mode;
 
-export function wins() {
-  try {
-    const won = JSON.parse(localStorage.getItem(KEY))?.won;
-    return Array.isArray(won) ? ENCOUNTERS.map(e => e.n).filter(n => won.includes(n)) : [];
-  } catch { return []; }
+// {won: [1], from: {1: {cid, scars}}}: `from` holds who left each encounter, or {alone: true}. Kept per encounter, so
+// replaying an early one changes only who enters the next.
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); return d && typeof d === 'object' ? d : {}; } catch { return {}; }
 }
-// true once the win is really on this device
-export function win(n) {
-  try { localStorage.setItem(KEY, JSON.stringify({won: [...new Set([...wins(), n])].sort((a, b) => a - b)})); } catch {}
-  return wins().includes(n);
+function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } }
+export function wins() {
+  const {won} = load();
+  return Array.isArray(won) ? ENCOUNTERS.map(e => e.n).filter(n => won.includes(n)) : [];
+}
+// Settle a win, or change who travels on from it. Returns true once it is really on this device.
+export function win(n, traveller) {
+  const from = {...load().from}; if (traveller) from[n] = traveller;
+  return store({won: [...new Set([...wins(), n])].sort((a, b) => a - b), from});
+}
+// who comes into encounter n: {cid, scars}, {alone: true}, or null when nothing was ever chosen
+export function arriving(n) {
+  const t = load().from?.[n - 1];
+  return t?.alone ? {alone: true} : typeof t?.cid === 'string' && t.scars > 0 ? {cid: t.cid, scars: Math.floor(t.scars)} : null;
 }
 export function reset() { try { localStorage.removeItem(KEY); } catch {} }
 
