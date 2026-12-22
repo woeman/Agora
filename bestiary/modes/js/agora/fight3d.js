@@ -473,7 +473,7 @@ function turnOrbit(yaw,pitch,zoom) {
   if(B3.watch?.paused || B3.still)repaintCamera(B3);
 }
 export function cameraKey(e) {
-  if(!canLook() || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input,textarea,select'))return false;
+  if(!canLook() || e.altKey || e.metaKey || e.ctrlKey || e.target?.matches?.('input,textarea,select'))return false;
   const k=e.key.toLowerCase();
   if(k==='r' && !e.repeat){freeCamera();return true;}
   if(k==='v' && !e.repeat){cycleCameraView();return true;}

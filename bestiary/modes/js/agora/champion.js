@@ -1,8 +1,8 @@
 // Opening values, per target, before defence and critical rolls. These are
 // computed from the inspector's simulator preview. Never rebuild a live team.
 import {STAR, ROLES, REALMS} from '../../../js/data.js';
-import {itemName} from '../../../js/items.js';
-import {icon, recommendations, reason, bonuses} from './equipment.js';
+import {ITEMS, isComp, hasRoom, itemName} from '../../../js/items.js';
+import {icon, recommendations, reason, bonuses, effect, fitItem} from './equipment.js';
 import {castMap} from './cast-map.js';
 import {painting} from '../portraits.js';
 import {nightForm} from '../../../js/nocturne-ranks.js';
@@ -114,30 +114,96 @@ export function championPanel(u,context,tray,quick=false,actual=u.star,tags='',c
   </div>`;
 }
 
-// The pinned bar (Will, Dec 20): tap a champion and this one slim panel stays at the top. Suggested items first,
-// each opening its recipe in the Armoury, then the spell and the basic attack in a line each. No hover panel.
+// The pinned bar: tap a champion (board or bench) and build suggested items right in the bar without opening the Armoury.
 function shortName(id){return itemName(id).replace(/^The /,'');}
-export function pinnedBar(u,tray,{actual=u.star,sell=0,carried=''}={}){
-  const d=u.d,h=highlights(u),mana=Math.min(u.maxMana,u.mana);
-  const picks=recommendations(u,tray).map(({id,equipped,ready,held,core})=>{
-    const state=equipped?'Worn':held?'In tray':ready?'Ready':'';
-    const title=escape(itemName(id)+' · '+bonuses(id)+' · '+reason(u,id));
-    return `<button type="button" class="pin-item${core?' core':''}" data-gear="${id}" data-state="${state}" title="${title}"
-      aria-label="${escape(itemName(id))}${state?', '+state:''}. Open recipe in the Armoury">${icon(id)}<span>${escape(shortName(id))}</span>${state?'<em>'+state+'</em>':''}</button>`;
+export function recipeParts(id,plan,tray=[]){
+  const source=plan.held?[]:tray.slice();
+  let worn=plan.using;
+  return id.split('+').map(part=>{
+    if(plan.held)return {part,have:true,where:'tray'};
+    if(worn===part){worn=null;return {part,have:true,where:'worn'};}
+    const at=source.indexOf(part);
+    if(at>=0){source.splice(at,1);return {part,have:true,where:'tray'};}
+    return {part,have:false,where:'missing'};
+  });
+}
+export function barItemState(o,allFull){
+  if(o.equipped)return {label:'Worn',kind:'worn',buildable:false};
+  if(o.ready)return {label:'Build',kind:'build',buildable:true};
+  if(allFull)return {label:'Slots full',kind:'full',buildable:false};
+  if(o.missing.length===1)return {label:'Needs 1 part',kind:'need1',buildable:false};
+  if(o.missing.length>=2)return {label:'Needs 2 parts',kind:'need2',buildable:false};
+  if(o.blocked)return {label:'Finish part',kind:'blocked',buildable:false};
+  return {label:'Slots full',kind:'full',buildable:false};
+}
+function missingLine(missing){
+  if(missing.length===2&&missing[0]===missing[1])return 'Needs 2× '+itemName(missing[0]);
+  return 'Missing '+missing.map(itemName).join(' + ');
+}
+function barSlots(items,allFull){
+  const slots=Array.from({length:3},(_,i)=>{
+    const id=items[i];
+    if(!id)return '<span class="pin-slot empty" aria-label="Empty item slot">◇</span>';
+    const label=escape(itemName(id)+' · '+effect(id));
+    if(isComp(id))return `<span class="pin-slot loose" title="${label}" aria-label="${label}">${icon(id)}</span>`;
+    return `<button type="button" class="pin-slot filled" data-pin-item="${id}" title="${label}" aria-label="${label}">${icon(id)}</button>`;
   }).join('');
-  const worn=(u.items||[]).length;
+  return `<div class="pin-slots" role="group" aria-label="Current items">${slots}${allFull?'<span class="pin-full" role="status">All 3 slots full</span>':''}</div>`;
+}
+function barCard(u,tray,id,allFull){
+  if(!ITEMS[id])return '';
+  const items=u.items||[],plan=fitItem(items,tray,id);
+  const parts=recipeParts(id,plan,tray);
+  const worn=items.includes(id);
+  const partsHtml=parts.map(p=>`<span class="pin-card-part ${p.have?'have':'miss'}">${icon(p.part)}<span>${escape(itemName(p.part))}${p.where==='worn'?' <small>(worn)</small>':''}</span></span>`).join('<i class="pin-plus" aria-hidden="true">+</i>');
+  let action;
+  if(allFull)action='<p class="pin-card-note full">All 3 slots are full.</p>';
+  else if(plan.blocked)action=`<p class="pin-card-note">Finish equipped ${escape(itemName(plan.blocked))} first.</p>`;
+  else if(plan.missing.length)action=`<p class="pin-card-note miss">${escape(missingLine(plan.missing))}</p>`;
+  else action=`<button type="button" class="pin-build" data-pin-build="${id}">${plan.held?'Equip':'Build'}${worn?' another':''}</button>`;
+  return `<div class="pin-card" role="region" aria-label="${escape(itemName(id))} recipe">
+    <div class="pin-card-head">${icon(id)}<div class="pin-card-copy">
+      <b>${escape(itemName(id))}${worn?' <em class="pin-worn-tag">Worn</em>':''}</b>
+      <p class="pin-card-fx">${escape(effect(id))}</p>
+      <p class="pin-card-why">${escape(reason(u,id))}</p>
+    </div><button type="button" class="pin-card-close" data-pin-close aria-label="Close item card">×</button></div>
+    <div class="pin-card-foot"><div class="pin-card-parts">${partsHtml}</div>${action}</div>
+  </div>`;
+}
+export function pinnedBar(u,tray,{actual=u.star,sell=0,carried='',picked=null}={}){
+  const d=u.d,h=highlights(u),mana=Math.min(u.maxMana,u.mana),items=u.items||[];
+  const allFull=!hasRoom(items);
+  const rank=o=>o.ready&&!o.equipped?0:!o.equipped&&!allFull&&!o.blocked&&o.missing.length===1?1:!o.equipped&&!allFull&&!o.blocked&&o.missing.length>=2?2:o.equipped?3:4;
+  const sorted=recommendations(u,tray).map((o,i)=>({...o,order:i})).sort((a,b)=>rank(a)-rank(b)||a.order-b.order);
+  const picks=sorted.map(o=>{
+    const st=barItemState(o,allFull);
+    const parts=recipeParts(o.id,o,tray);
+    const partsHtml=parts.map(p=>`<span class="pin-part ${p.have?'have':'miss'}">${icon(p.part)}</span>`).join('');
+    const title=escape(itemName(o.id)+' · '+effect(o.id)+' · '+st.label);
+    return `<button type="button" class="pin-item${st.buildable?' buildable':''}${o.core?' core':''}" data-pin-item="${o.id}" data-state="${st.kind}" aria-pressed="${picked===o.id}" title="${title}"
+      aria-label="${escape(itemName(o.id))}, ${st.label}">
+      <span class="pin-item-top">${icon(o.id)}<span class="pin-name">${escape(shortName(o.id))}</span></span>
+      <span class="pin-item-bot"><span class="pin-parts" aria-hidden="true">${partsHtml}</span><em class="pin-state">${st.label}</em></span></button>`;
+  }).join('');
+  const detail=picked&&ITEMS[picked]?barCard(u,tray,picked,allFull):'';
   return `<div class="selected-champ pinned" data-uid="${u.uid??''}">
-    <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="Full stats for ${escape(d.name)}">
-      ${championFace(u)}<span><b>${escape(d.name)} <i>${'★'.repeat(actual)}</i></b><small>${REALMS[d.realm].name} · ${ROLES[d.role].name}${worn?' · '+worn+'/3 items':''}</small></span></button>
-    <div class="selection-actions">
-      <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
-      ${carried?'<small class="veteran">Carried · '+carried+'</small>':`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${escape(d.name)} for ${sell} gold">Sell <b>+${sell}</b><i class="coin" aria-hidden="true"></i></button>`}
-      <button type="button" class="dismiss" data-a="dismiss" aria-label="Unpin">×</button>
+    <div class="pin-top">
+      <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="Full stats for ${escape(d.name)}">
+        ${championFace(u)}<span><b>${escape(d.name)} <i>${'★'.repeat(actual)}</i></b><small>${REALMS[d.realm].name} · ${ROLES[d.role].name}</small></span></button>
+      ${barSlots(items,allFull)}
+      <div class="selection-actions">
+        <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
+        ${carried?'<small class="veteran">Carried · '+carried+'</small>':`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${escape(d.name)} for ${sell} gold">Sell <b>+${sell}</b><i class="coin" aria-hidden="true"></i></button>`}
+        <button type="button" class="dismiss" data-a="dismiss" aria-label="Unpin">×</button>
+      </div>
     </div>
-    <div class="pin-items"><span class="pin-label">Suggested <button type="button" data-gear="" class="pin-armoury">Armoury ›</button></span>${picks}</div>
-    <div class="pin-moves">
+    <div class="pin-items">
+      <div class="pin-items-head"><span class="pin-label">Suggested items</span><button type="button" data-gear="" class="pin-armoury">All items ›</button></div>
+      <div class="pin-rail" role="list" aria-label="Suggested items">${picks}</div>
+    </div>
+    ${detail||`<div class="pin-moves">
       <p class="pin-spell">${icon(u.cid)}<span><b>${escape(d.ab.name)}</b> <small>${fmt(mana)}/${u.maxMana} mana</small> ${escape(h.special)}</span></p>
       <p class="pin-attack"><b>Attack</b> ${h.attack} dmg · ${fmt(u.as*u.asMul)}/s · ${u.range} ${u.range===1?'tile':'tiles'}${u.crit>0?' · '+Math.round(Math.min(1,u.crit)*100)+'% crit':''}${h.magic?' · <b>Magic</b> '+h.magic:''} · <b>Health</b> ${fmt(u.maxhp)} · <b>Armour</b> ${fmt(u.arm)}</p>
-    </div>
+    </div>`}
   </div>`;
 }

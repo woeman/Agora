@@ -10,7 +10,7 @@ import * as L from './layers.js';
 import * as Saga from '../saga-progress.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
-import {icon,usesFor,bestForge,applyUse,effect} from './equipment.js';
+import {icon,usesFor,bestForge,applyUse,effect,craft,fitItem} from './equipment.js';
 import {crest,openTraits,traitPreview} from './traits.js';
 import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
@@ -906,7 +906,7 @@ function drawSel() {
   box.hidden = false;
   if(isNocturne() && planReady()) {
     box.dataset.uid=String(u.uid);
-    box.innerHTML=pinnedBar(inspectUnit(G,u),me.tray,{sell:R.sellValue(G,u),carried:u.scars?scarWord(u.scars):''});
+    box.innerHTML=pinnedBar(inspectUnit(G,u),me.tray,{sell:R.sellValue(G,u),carried:u.scars?scarWord(u.scars):'',picked:sel.item||null});
     return;
   }
   box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
@@ -968,13 +968,41 @@ function unitAction(a, uid, relicId) {
   render();
 }
 $('sel').onclick = e => {
+  if (busy || sel?.type !== 'unit') return;
+  const pick = e.target.closest('[data-pin-item]');
+  if (pick) {
+    const id = pick.dataset.pinItem;
+    sel = {type: 'unit', uid: sel.uid, item: sel.item === id ? null : id};
+    drawSel();
+    return;
+  }
+  if (e.target.closest('[data-pin-close]')) {
+    sel = {type: 'unit', uid: sel.uid};
+    drawSel();
+    return;
+  }
+  const build = e.target.closest('[data-pin-build]');
+  if (build) {
+    const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === sel.uid);
+    const id = build.dataset.pinBuild;
+    if (!u || !id) return;
+    const plan = fitItem(u.items, me.tray, id);
+    if (!plan.ready) { render(); return; }
+    const ok = change(() => craft(G, u.uid, id));
+    if (ok) {
+      sel = {type: 'unit', uid: u.uid};
+      gaveItem(u.cid, id, !plan.held);
+    }
+    render();
+    return;
+  }
   const gear = e.target.closest('[data-gear]');
-  if (gear && !busy && sel?.type === 'unit') {
+  if (gear) {
     const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === sel.uid);
     if (u) return armoury(u, gear.dataset.gear || undefined);
   }
   const b = e.target.closest('[data-a]');
-  if (!b || busy || sel?.type !== 'unit') return;
+  if (!b) return;
   unitAction(b.dataset.a, sel.uid, b.dataset.id);
 };
 
@@ -1661,17 +1689,18 @@ $('game').addEventListener('click', e => {
 },true);
 document.addEventListener('keydown', e => {
   if(document.getElementById('rankStage')?.open)return;
+  const typing = !!e.target?.matches?.('input,textarea,select');
   if(e.key.toLowerCase()==='c'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
-      isNocturne()&&G.history?.length&&!e.target.matches('input,textarea,select')){e.preventDefault();return showChronicle()}
+      isNocturne()&&G.history?.length&&!typing){e.preventDefault();return showChronicle()}
   if(e.key.toLowerCase()==='s'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
-      isNocturne()&&planReady()&&!e.target.matches('input,textarea,select')){e.preventDefault();return compareRanks()}
+      isNocturne()&&planReady()&&!typing){e.preventDefault();return compareRanks()}
   if(e.key==='Escape' && reading!=null){dismissReadout();e.preventDefault();return;}
   if(e.key.toLowerCase()==='e'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
-      sel?.type==='unit'&&!e.target.matches('input,textarea,select')){e.preventDefault();return unitAction('sell',sel.uid);}
+      sel?.type==='unit'&&!typing){e.preventDefault();return unitAction('sell',sel.uid);}
   if(e.key.toLowerCase()==='t'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
-      isNocturne()&&!e.target.matches('input,textarea,select')){e.preventDefault();return teamSheet();}
+      isNocturne()&&!typing){e.preventDefault();return teamSheet();}
   if(e.key.toLowerCase()==='a'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!locked()&&
-      isNocturne()&&!e.target.matches('input,textarea,select')){e.preventDefault();return armoury();}
+      isNocturne()&&!typing){e.preventDefault();return armoury();}
   const toggleHud = e.key.toLowerCase() === 'h' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat;
   if(!drag && !G?.setup.lesson && !T?.busy() && !sel && !$('modal').classList.contains('show') &&
     (e.key!=='Escape'||$('restoreHud').hidden) && cameraKey(e)){
@@ -1681,18 +1710,21 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape' || toggleHud) { e.preventDefault(); bareCourt(false); }
     return;
   }
-  if ($('modal').classList.contains('show') && e.target.matches('input,textarea,select') && e.key!=='Escape')return;
+  if ($('modal').classList.contains('show') && typing && e.key!=='Escape')return;
   if (toggleHud && isNocturne() && $('arena3d').classList.contains('on') && !document.querySelector('dialog[open]')) {
     e.preventDefault(); bareCourt(true); return;
   }
   if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
-  if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
+  if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || typing) return;
   if (toggleHud && isNocturne() && planReady() && !$('expand').hidden && !drag) {
     e.preventDefault(); bareCourt(true); return;
   }
-  if (e.key === 'Escape') { returnToBoard(); sel = null; inspecting = false; render(); }
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#bench .u,#bench .slot.drop')) {e.preventDefault();return e.target.click()}
-  if(!cameraLooking() && sel?.type==='unit' && !e.target.closest('button,summary,a')) {
+  if (e.key === 'Escape') {
+    if (sel?.type === 'unit' && sel.item) { sel = {type: 'unit', uid: sel.uid}; drawSel(); return; }
+    returnToBoard(); sel = null; inspecting = false; render();
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('#bench .u,#bench .slot.drop')) {e.preventDefault();return e.target.click()}
+  if(!cameraLooking() && sel?.type==='unit' && !e.target?.closest?.('button,summary,a')) {
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
     if(dir) {
       e.preventDefault();
