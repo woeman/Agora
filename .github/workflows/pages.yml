@@ -35,6 +35,7 @@ jobs:
       - run: node tools/test-rank-podium.mjs
       - run: node tools/test-saga-gallery.mjs
       - run: node tools/test-saga-progress.mjs
+      - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
       - run: node tools/build-web.js www
       - uses: actions/upload-pages-artifact@v3
