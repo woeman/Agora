@@ -1,7 +1,7 @@
 // The front door runs without the debate engine, WebGL or model downloads.
 const el = id => document.getElementById(id);
 import {quietMotion} from './display.js';
-import {setArenaPreference, currentArena, arenaHref} from '../modes/js/arena-theme.js';
+import {setArenaPreference, currentArena} from '../modes/js/arena-theme.js';
 pfInstall();
 pfUpdates();
 pfVersion();
@@ -14,10 +14,7 @@ function write(key, value) {
   try { localStorage.setItem(key, value); } catch { /* private browsing */ }
 }
 function syncPreferences() {
-  const arena = currentArena();
-  el('arena').value = arena;
-  for (const b of document.querySelectorAll('.extra [data-arena]')) b.setAttribute('aria-checked', String(b.dataset.arena === arena));
-  for (const a of document.querySelectorAll('[data-mode]')) a.href = arenaHref(a.getAttribute('href'), arena);
+  el('arena').value = currentArena();
   const music = read(soundKey) !== 'off';
   el('audio').setAttribute('aria-pressed', String(music));
   el('audio').title = music ? 'Mute sound' : 'Enable sound';
@@ -29,10 +26,6 @@ function syncPreferences() {
   document.documentElement.classList.toggle('calm',quietMotion());
 }
 el('options').onclick = () => el('settings').showModal();
-document.querySelector('.extra .court').onclick = e => {
-  const b = e.target.closest('[data-arena]'); if (!b) return;
-  setArenaPreference(b.dataset.arena); syncPreferences();
-};
 el('arena').onchange = e => {
   setArenaPreference(e.target.value);
   syncPreferences();
@@ -51,7 +44,24 @@ el('calm').onchange=e=>{
 };
 el('quality').onchange=e=>write('agora-quality',e.target.value);
 
-addEventListener('pageshow', syncPreferences);
+// Saga's password (js/saga-lock.js). A direct Saga address sends locked visitors here with ?saga=locked.
+const door = el('sagaDoor'), word = el('sagaWord');
+function knock() { word.value = el('sagaWrong').textContent = ''; door.showModal(); word.focus(); }
+function syncSaga() { el('sagaNote').textContent = sagaLock.open() ? 'Trial version' : 'Password required'; }
+el('saga').addEventListener('click', e => { if (!sagaLock.open()) { e.preventDefault(); knock(); } });
+el('sagaClose').onclick = () => door.close();
+door.querySelector('form').onsubmit = e => {
+  e.preventDefault();
+  if (!sagaLock.enter(word.value)) { el('sagaWrong').textContent = 'That is not the password.'; word.select(); return; }
+  if (!sagaLock.open()) { el('sagaWrong').textContent = 'Right, but this browser blocks site storage, which Saga needs.'; return; }
+  door.close(); location.assign(el('saga').href);
+};
+if (new URLSearchParams(location.search).get('saga') === 'locked') {
+  history.replaceState(null, '', location.pathname);
+  if (!sagaLock.open()) knock();
+}
+
+addEventListener('pageshow', () => { syncPreferences(); syncSaga(); });
 
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const field = el('embers');
