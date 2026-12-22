@@ -26,8 +26,14 @@ export async function prepare(base = '../') {
   return model ??= await new GLTFLoader().loadAsync(base + 'saga/buried-treasury.glb').then(g => (relight(g.scene), g.scene));
 }
 
-// Warm golden light baked once per vertex at load; strongest radiance spills from the Tablet of Destinies.
+// Warm golden light baked once per vertex at load: Tablet of Destinies radiates brightest,
+// soft broken-roof daylight illuminates the pale 7x8 floor, and the deep chamber behind falls into shadow.
 export function lampTint(p, n, out, lamps = LAMPS) {
+  // Deep vault interior strictly behind the sanctuary doorway recedes into subterranean pitch darkness.
+  if (p.z < -9.95 && Math.abs(p.x) < 4.5 && p.y < 6.4) {
+    const k = Math.max(.01, 1 - (-9.95 - p.z) * .45);
+    return out.setRGB(k * .08, k * .06, k * .045);
+  }
   let sum = 0;
   for (const [x, y, z, w = 1, r2 = 20] of lamps) {
     const dx = x - p.x, dy = y - p.y, dz = z - p.z, d2 = dx * dx + dy * dy + dz * dz;
@@ -36,7 +42,9 @@ export function lampTint(p, n, out, lamps = LAMPS) {
     sum += w * (.28 + .72 * face) / (.42 + d2) * (1 - d2 / r2);
   }
   sum = Math.min(2.2, sum * 1.45);
-  return out.setRGB(1 + sum * 1.05, 1 + sum * .56, 1 + sum * .12);
+  // Soft broken-roof daylight wash over the pale sandstone fighting floor so dark red & black champions pop cleanly.
+  const onBoard = n.y > .7 && Math.abs(p.x) < 3.6 && Math.abs(p.z) < 4.35 && Math.abs(p.y) < .2 ? .24 : 0;
+  return out.setRGB(1 + onBoard + sum * 1.05, 1 + onBoard * .96 + sum * .56, 1 + onBoard * .88 + sum * .12);
 }
 
 const hour = {value: 0};
@@ -99,8 +107,14 @@ function relight(scene) {
       return;
     }
     if (name === 'flame' || name === 'lamp-glass') {
-      // Subordinate to the Tablet of Destinies while still reading warmly.
-      m.emissiveIntensity = name === 'flame' ? 1.45 : .92;
+      // Subordinate to the Tablet of Destinies while burning rich warm amber-orange (never flat white).
+      if (name === 'flame') {
+        m.emissive.setRGB(1, .78, .44);
+        m.emissiveIntensity = 1.45;
+      } else {
+        m.emissive.setRGB(.90, .38, .06);
+        m.emissiveIntensity = .82;
+      }
       return;
     }
     if (name === 'ritual-stone') {
@@ -165,7 +179,7 @@ export function makeArena(board) {
     R.render(board.S, board.C);
   }
   return {
-    A: {fog: [0xc7aa82, 32, 82], hemi: [0xeadbc4, 0x3b2d22, .92], sun: [0xffe0b2, 1.55, -6, 13, 9], exposure: .93, dais: 0x2b231d},
+    A: {fog: [0x9a8060, 34, 88], hemi: [0xf2e3cb, 0x3b2d22, 1.02], sun: [0xffe4bc, 1.65, -6, 14, 9], exposure: .94, dais: 0x2b231d},
     root, nocturne: true, paint,
     update(t) {
       hour.value = t;
