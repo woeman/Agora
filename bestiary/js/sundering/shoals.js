@@ -247,6 +247,17 @@ function lane(v,g,t,i,fish){
  }
  return v.set(x+.097*sin(.932*t+h),Y+lift,Z+.094*sin(1.6*t+.513*h));
 }
+// Over the sunken court, seen from the players' camera (Saga): one shoal circles the floor and two cross it, low enough
+// that the champions always stand in front of them.
+function overCourt(v,g,t,i,fish){
+ const {along:a,up:y,deep:z,phase:h}=fish;
+ if(g===0){const u=.19*t+.24*a;v.set(4.91+2.7*sin(u),1.72+.14*sin(2*u)+y*.3,-1.3+2.05*cos(u)+z*.5);}
+ else{
+  const way=g===1?1:-1,u=(t+(g===1?3:12))%19;
+  v.set(4.91+way*(1.05*(u-9.5))+a,1.62+.12*sin(.6*a+t)+y*.3,(g===1?-2.5:.2)+z*.7+.34*sin(.45*u+a));
+ }
+ v.x+=.04*sin(.93*t+h);v.y+=.03*sin(1.9*t+h);return v;
+}
 export function createShoals(scene,q=1){
  let seed=190719;
  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -279,7 +290,7 @@ export function createShoals(scene,q=1){
  const projected=vec(),xRight=vec(),yUp=vec(),eye=vec(),dif=vec(),head=vec(),previous=vec();
  let prior=-999;
  return function tick(f){
-  const {cam,aspect,eclipse=0,pointer,ray=0,leviathan=0,still=false,dive=0}=f;
+  const {cam,aspect,eclipse=0,pointer,ray=0,leviathan=0,still=false,school:over=0}=f,dive=over?0:f.dive||0;
   const t=still?0:f.t,dt=limit(f.dt||0,0,.05),reset=still||abs(prior-t)>.3;
   const power=pointer?limit(pointer.power||0):0;
   uniforms.waterTime.value=t;
@@ -319,8 +330,9 @@ export function createShoals(scene,q=1){
    // interactions symmetric and independent of instancing order.
    for(let i=0;i<school.length;i++){
     const a=school[i];
-    lane(a.p,k,t,i,a);
-    lane(a.course,k,t+.016,i,a);
+    const path=over&&k<3?overCourt:lane;
+    path(a.p,k,t,i,a);
+    path(a.course,k,t+.016,i,a);
     a.course.sub(a.p).multiplyScalar(62.5);
     const teleported=a.course.lengthSq()>100;
     if(teleported)a.course.set(k===2||k===4?-2:2,0,0);
@@ -398,7 +410,7 @@ export function createShoals(scene,q=1){
     const curl=(a.aim.x*previous.z-a.aim.z*previous.x)/max(.011,dt);
     a.bank+=(limit(curl*.167,-.88,.88)-a.bank)*(1-exp(-dt*6.85));
     const roll=.119*sin(3.318*t+a.phase)+a.bank;
-    const safe=ease((cam.position.distanceTo(a.p)-.7)/1.62)*(1-ease((dive-.36)/.46));
+    const safe=ease((cam.position.distanceTo(a.p)-.7)/1.62)*(1-ease((dive-.36)/.46))*(over||1);
     // Retain all steering state. Only transfer the strokes which could draw a fin.
     projected.copy(a.p).project(cam);
     if(safe<.0002||projected.z<0||projected.z>1||abs(projected.x)>1.23||abs(projected.y)>1.21)continue;

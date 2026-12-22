@@ -1,4 +1,4 @@
-/* Saga (Middle East / Water act): the tide chip, the flooded square, rain on wild rounds and the surge as the tide rises.
+/* Saga (Middle East / Water act): the tide chip, the cold current, bubbles on wild rounds and the dark that comes up as you sink. All of it is underwater (Will, Dec 22).
    Everything here is placeholder dressing in the Sundering's teal and gold until the ChatGPT concept art lands. */
 .chipx.tide{display:inline-flex;align-items:center;gap:5px;color:#bfe9f2;border-color:#3d8fa3}
 .chipx.tide.high{color:#e9fbff;border-color:#7fd6e8;box-shadow:0 0 10px #2fb4d466}
@@ -6,18 +6,19 @@
   background:repeating-linear-gradient(170deg,#1f8fae55 0 5px,#0e5a7044 5px 10px);box-shadow:inset 0 0 10px #47c6e266}
 #sagaWater{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
 #sagaWater[hidden]{display:none}
-#sagaWater .rain{position:absolute;inset:-20% 0 0;opacity:0;transition:opacity 1.2s ease;
-  background:repeating-linear-gradient(104deg,transparent 0 13px,#bfe6f02e 13px 14px,transparent 14px 31px),
-             repeating-linear-gradient(98deg,transparent 0 21px,#d8f3fa22 21px 22px,transparent 22px 47px);
-  background-size:140px 260px,190px 330px;animation:sagaRain .55s linear infinite}
-#sagaWater.raining .rain{opacity:.85}
-@keyframes sagaRain{to{background-position:-46px 260px,-38px 330px}}
+#sagaWater .bubbles{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease;
+  background:radial-gradient(circle at 24% 30%,transparent 2px,#d8f6ff70 2.6px 3.2px,transparent 4px),
+             radial-gradient(circle at 71% 66%,#e9fbff80 0 1.2px,transparent 2px),
+             radial-gradient(circle at 48% 82%,transparent 3.4px,#c4ecf860 4px 4.7px,transparent 5.5px);
+  background-size:210px 330px,130px 240px,370px 520px;animation:sagaBubbles 9s linear infinite}
+#sagaWater.raining .bubbles{opacity:.8}
+@keyframes sagaBubbles{to{background-position:0 -660px,0 -960px,0 -520px}}
 #sagaWater .surge{position:absolute;left:0;right:0;bottom:0;height:0;opacity:0;
-  background:linear-gradient(to top,#0b4b5ccc,#1a8fa866 70%,#9fe7f499 calc(100% - 2px),transparent)}
+  background:linear-gradient(to top,#02161ee6,#06323fb3 60%,transparent)}
 #sagaWater.rising .surge{animation:sagaSurge 2.6s ease-in-out}
-@keyframes sagaSurge{0%{height:0;opacity:0}35%{height:62%;opacity:1}70%{height:58%;opacity:.8}100%{height:0;opacity:0}}
-.calm #sagaWater .rain,.calm #sagaWater .surge{animation:none}
-@media (prefers-reduced-motion:reduce){#sagaWater .rain{animation:none}#sagaWater.rising .surge{animation:none}}
+@keyframes sagaSurge{0%{height:0;opacity:0}45%{height:150%;opacity:1}100%{height:150%;opacity:0}}
+.calm #sagaWater .bubbles,.calm #sagaWater .surge{animation:none}
+@media (prefers-reduced-motion:reduce){#sagaWater .bubbles{animation:none}#sagaWater.rising .surge{animation:none}}
 /* The carried champion: its scars on the token, and the choice on the results screen */
 .u .scar{position:absolute;left:50%;top:1px;transform:translateX(-50%);z-index:3;padding:1px 3px 1px 1px;border-radius:4px;background:#1a0b0bd9;font:700 13px/1 Georgia,serif;letter-spacing:-1px;color:#ff8f78;text-shadow:0 1px 2px #000,0 0 3px #000}
 .selection-actions .veteran{align-self:center;padding:0 8px;color:#f0c5a8;font-size:13px;white-space:nowrap}

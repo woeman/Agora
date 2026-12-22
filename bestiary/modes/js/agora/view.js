@@ -340,7 +340,7 @@ function drawStrip() {
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} ${esc(L.BLESSING_BY[me.blessing].name)}</span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
-  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">🌊 ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
+  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="How deep you are">🌊 ${esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
   if (G.on.mythic) for (const r of me.relics) h += `<span class="chipx" data-k="r:${r.id}">${RELIC_IC[r.id]}</span>`;
   if (G.on.terrestrial) {
@@ -367,24 +367,24 @@ $('strip').onclick = e => {
 // Saga's water: a few words, then the numbers
 function tideTip() {
   const st = R.stageOf(G), lv = L.tideOf(st), high = lv >= L.TIDE_HIGH;
-  return `The water is ${L.TIDE[lv]}. It rises every stage. ` + (high ? `High tide: Marid and Bahamut gain ${Math.round((L.TIDE_HP - 1) * 100)}% health and ${Math.round((L.TIDE_DMG - 1) * 100)}% damage. ` : `At waist-deep (stage 3) it turns high: Marid and Bahamut grow stronger. `)
-    + `The flooded square: sea creatures there hit ${Math.round((L.FLOOD_SEA_DMG - 1) * 100)}% harder; anyone else attacks ${Math.round((1 - L.FLOOD_SLOW) * 100)}% slower.`;
+  return `You are in ${L.TIDE[lv]}, and sink deeper every stage. ` + (high ? `Down here Marid and Bahamut gain ${Math.round((L.TIDE_HP - 1) * 100)}% health and ${Math.round((L.TIDE_DMG - 1) * 100)}% damage. ` : `In deep water (stage 3) Marid and Bahamut grow stronger. `)
+    + `The cold current: sea creatures there hit ${Math.round((L.FLOOD_SEA_DMG - 1) * 100)}% harder; anyone else attacks ${Math.round((1 - L.FLOOD_SLOW) * 100)}% slower.`;
 }
-// the water over the page: rain on wild rounds, and a surge up the screen when the tide rises
+// the water over the page: bubbles on wild rounds, and the dark coming up the screen as you sink a stage deeper
 let tideDrawn = null;
 function drawWater() {
   let w = $('sagaWater');
   if (!G.on.water) { if (w) w.hidden = true; delete document.documentElement.dataset.tide; return; }
-  if (!w) { w = document.createElement('div'); w.id = 'sagaWater'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = '<i class="rain"></i><i class="surge"></i>'; document.body.append(w); }
+  if (!w) { w = document.createElement('div'); w.id = 'sagaWater'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = '<i class="bubbles"></i><i class="surge"></i>'; document.body.append(w); }
   w.hidden = false;
   const st = R.stageOf(G), lv = L.tideOf(st);
   document.documentElement.dataset.tide = lv;
   w.classList.toggle('raining', !!G.rain && !G.over);
   if (tideDrawn != null && lv > tideDrawn && !reducedMotion()) { w.classList.remove('rising'); void w.offsetWidth; w.classList.add('rising'); }
-  if (tideDrawn != null && lv > tideDrawn) toast(`The tide rises: ${L.TIDE[lv]}.` + (lv === L.TIDE_HIGH ? ' High tide: Marid and Bahamut wake.' : ''), 4000);
+  if (tideDrawn != null && lv > tideDrawn) toast(`You sink into ${L.TIDE[lv]}.` + (lv === L.TIDE_HIGH ? ' Marid and Bahamut wake.' : ''), 4000);
   tideDrawn = lv;
 }
-// the flooded square on both floors (yours and, mirrored, the rival's)
+// the cold current on both floors (yours and, mirrored, the rival's)
 const floods = () => G.on.water ? [L.floodTile(G.seed, 'A', COLS, ROWS), L.floodTile(G.seed, 'B', COLS, ROWS)] : [];
 function roundTip() {
   const rd = roundOf(G.round);
@@ -485,7 +485,7 @@ function drawFloor() {
   f.classList.remove('in3d'); if (f.querySelector('#gl3') || $('arena3d').classList.contains('planning')) show3d(null);
   f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
-  for (const t of floods()) if (t.r >= HALF) h += `<div class="flood" title="Flooded" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  for (const t of floods()) if (t.r >= HALF) h += `<div class="flood" title="Cold current" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
   const guide=tileGuide(selU);
   if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;

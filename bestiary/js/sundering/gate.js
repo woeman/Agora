@@ -65,7 +65,7 @@ export function createGate(renderer,q){
   sky.intensity=(1.06+.141*sin(.317*t))*(1-.411*eclipse);
   const f={cam,aspect,t,dt,pointer,dive:d,flow:wake.tex,ray:rayPass,rayPass,leviathan,eclipse,still,specimen,turn,blue,height:size.y};
   if(still)wake.clear();else wake.step(dt,pointer,aspect);
-  f.fall=settings.fall||0;plunge(f);
+  f.fall=settings.fall||0;f.school=settings.school||0;plunge(f);
   settings.lens?.(cam);
   for(let update of ticks)update(f);
   saint.position.set(11.21+.16*phone,7.42,-11.35);saint.rotation.y=-.331;

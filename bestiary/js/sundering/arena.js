@@ -32,6 +32,18 @@ export function makeArena(board, level, volume) {
   const between = new T.PerspectiveCamera();
   between.matrixAutoUpdate = false;
   const front = new T.Matrix4(), pos = new T.Vector3(), scale = new T.Vector3(), rot = new T.Quaternion();
+  // Saga's first court is as underwater as the title above it (Will, Dec 22): the same fish cross the floor and scatter
+  // from the mouse or a finger. The page marks a Saga water match with data-tide (view.js drawWater).
+  const touch = {...zero}; let touched = 0;
+  function stir(e) {
+    const box=board.cv.getBoundingClientRect(); if(!box.width)return;
+    const x=(e.clientX-box.left)/box.width*2-1, y=1-(e.clientY-box.top)/box.height*2;
+    const dt=Math.max(.012,(e.timeStamp-touched)/1000);
+    Object.assign(touch,{vx:(x-touch.x)/dt,vy:(y-touch.y)/dt,x,y,power:1});touched=e.timeStamp;
+  }
+  const inSaga=()=>document.documentElement.dataset.tide!==undefined;
+  addEventListener('pointermove',stir,{passive:true});
+  addEventListener('pointerdown',stir,{passive:true});
   function match(camera, mapping, k) {
     if (k<=0) return;
     const view=board.C;
@@ -86,8 +98,10 @@ export function makeArena(board, level, volume) {
         const scene=getGate();
         resetCamera(scene.cam);
         const weight=fall?1-smooth(seconds,0,.54):arriving>=0?smooth(arriving,glide.hold,glide.hold+glide.span):1;
-        scene.frame(clock,dt,1,zero,{still,fall:fall?seconds:0,lens:c=>match(c,upper,weight)});
+        const school=inSaga() ? (fall?1-smooth(seconds,0,.5):arriving>=0?smooth(arriving,glide.hold,glide.hold+glide.span):1) : 0;
+        scene.frame(clock,dt,1,school?touch:zero,{still,school,fall:fall?seconds:0,lens:c=>match(c,upper,weight)});
       } else {
+        touch.power=0;
         const scene=getShrine();
         resetCamera(scene.cam);
         const settling=fall?seconds-impact:age;
@@ -115,6 +129,7 @@ export function makeArena(board, level, volume) {
     const dt=Math.min(.1,(now-last)/1000);
     last=now;
     age+=dt;
+    const calm=Math.exp(-3*dt);touch.power*=calm;touch.vx*=calm;touch.vy*=calm;
     let view=board.C;
     try {
       if (arriving>=0 && (level!=='gate' || board.still || reducedMotion())) arriving=-1;
@@ -284,6 +299,7 @@ export function makeArena(board, level, volume) {
       if(next==='shrine')age=remaining;
     },
     dispose(){
+      removeEventListener('pointermove',stir);removeEventListener('pointerdown',stir);
       restoreTiles();score.dispose();gate?.dispose();dust?.dispose();shrine?.dispose();foam.dispose();
       shadow.geometry.dispose();shadow.material.dispose();delete board.ratioCap;R.setPixelRatio(previousRatio);
       board.courtSize=null;

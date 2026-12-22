@@ -28,6 +28,8 @@ const roster = fullRoster ? CREATURES : CREATURES.filter(c => RIGGED.has(c.id));
 const counsellors = (fullRoster ? L.COUNSEL : L.COUNSEL.filter(c => RIGGED.has('ph-' + c.id))).filter(c => !c.saga);
 // Quick Play and the Sundering, set in the Middle East, share Saga's three (layers.js SAGA_COUNSEL; Will, Dec 22).
 // Everything else (the Grand game, other regions) keeps the wide pool.
+// Quick Play, the Sundering and Saga open with a philosopher in round one; the Grand game waits for 2-1 (Will, Dec 22).
+const advisedFirst = G => G.setup.prototypeGame || G.setup.saga;
 export const counselPool = G => G.setup.saga || (G.setup.prototypeGame && G.home === 'mideast') ? L.SAGA_COUNSEL : counsellors;
 // Keep every stage of Odyssey playable while other regions are still being
 // rigged. Visitors bring their actual traits, names and shop prices with them.
@@ -258,9 +260,9 @@ export function startRound(G) {
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
     for (const p of rivals(G)) p.blessing = pick(R, offer()).id;
   }
-  if (G.on.water && st > 1 && G.tideSeen !== st) { G.tideSeen = st; say(G, `The tide rises: ${L.TIDE[L.tideOf(st)]}.` + (L.tideHigh(st) && !L.tideHigh(st - 1) ? ' High tide: Marid and Bahamut wake.' : '')); }
+  if (G.on.water && st > 1 && G.tideSeen !== st) { G.tideSeen = st; say(G, `You sink into ${L.TIDE[L.tideOf(st)]}.` + (L.tideHigh(st) && !L.tideHigh(st - 1) ? ' Marid and Bahamut wake.' : '')); }
   G.rain = !!(G.on.water && rd.kind === 'pve');
-  if (G.on.scholarly && (G.setup.prototypeGame ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
+  if (G.on.scholarly && (advisedFirst(G) ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
   if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
@@ -487,7 +489,7 @@ function wildArmy(G) {
   const n = stage === 1 ? 1 + step : Math.min(9, 3 + stage), maxCost = Math.min(5, stage), star = stage >= 5 ? 2 : 1;
   let opts = pool.filter(c => c.cost <= maxCost && c.cost >= Math.max(1, maxCost - 2));
   if (!opts.length) opts = pool; // only a Shallows roster can leave a cost empty
-  // Saga's water: shrine guardians surface in the rain. Same count, costs and stars; most of them are Guardians.
+  // Saga's water: shrine guardians come up from below. Same count, costs and stars; most of them are Guardians.
   const guards = G.on.water ? opts.filter(c => c.kinds[0] === 'guardian') : [];
   return placeArmy(Array.from({length: n}, () => ({cid: pick(R, guards.length && R() < .7 ? guards : opts).id, star: stage >= 6 && R() < .3 ? 3 : star})));
 }
@@ -803,7 +805,7 @@ export function autoTurn(G) {
 // and reload, but keep every other unanswered decision out of saves.
 export function openingCounsel(G) {
   const q = G.pending[0];
-  return !!(G.setup.prototypeGame && G.round === 1 && G.on.scholarly &&
+  return !!(advisedFirst(G) && G.round === 1 && G.on.scholarly &&
     G.pending.length === 1 && q.kind === 'counsel' &&
     !you(G).counsel.length && Array.isArray(q.options) && q.options.length &&
     q.options.every(id => counselPool(G).some(c => c.id === id)));
