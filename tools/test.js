@@ -99,8 +99,8 @@ t('epithet(): none at Mortal, set at 2 and 3', () => { eq(ST.epithet('kant', 1),
 console.log('page wiring');
 const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const html = home + '\n' + fs.readFileSync(path.join(ROOT, 'sixty-minds.html'), 'utf8');
-t('quick play has a direct entry point and, with saving off, there is no Continue', () => {
-  ok(home.includes('bestiary/modes/agora.html?mode=prototype'));
+t('the Shallows opens its setup page and, with saving off, there is no Continue', () => {
+  ok(home.includes('bestiary/modes/shallows.html'));
   ok(!home.includes('mode=resume'));
   ok(!home.includes('src="js/game.js"'));
   for (const [,link] of home.matchAll(/<a [^>]*href="([^"?#]+)/g)) {

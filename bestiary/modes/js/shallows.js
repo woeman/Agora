@@ -1,0 +1,92 @@
+// The Shallows' setup page. Every tap redraws from `setup`; Play carries it to the match in the address (shallows-setup.js).
+import {CREATURES, REALMS} from '../../js/data.js';
+import {REGIONS, regionOf} from '../../js/regions.js';
+import {portrait} from './portraits.js';
+import {RELICS} from './agora/layers.js';
+import * as S from './shallows-setup.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+const KEY = 'agora-shallows-setup';
+const remembered = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+let setup = S.fromQuery(location.search.length > 1 ? location.search : remembered());
+let region = REGIONS[0].id;
+const opened = new Set(); // the relic and wonder lists that are unfolded
+
+function save() {
+  const q = S.toQuery(setup);
+  try { localStorage.setItem(KEY, q); } catch { /* the address still carries it */ }
+  history.replaceState(null, '', '?' + q);
+}
+const press = on => ` aria-pressed="${on}"`;
+const PICKS = {mythic: ['relics', RELICS], monumental: ['wonders', S.OPEN_WONDERS]};
+
+function drawArenas() {
+  $('arenas').innerHTML = S.ARENAS.map(a => `<button type="button" data-arena="${a.id}"${press(a.id === setup.arena)}>
+    <img src="../art/arena/pick-${a.id}.webp" alt="" width="480" height="300"><b>${esc(a.name)}</b><small>${esc(a.line)}</small></button>`).join('');
+}
+function drawModes() {
+  const mode = S.modeOf(setup.layers);
+  $('modes').innerHTML = S.MODES.map(m => `<button type="button" data-mode="${m.id}"${press(m === mode)}>${esc(m.name)}</button>`).join('');
+  $('modeLine').textContent = mode ? (mode.id === 'agora' ? 'Everything on at once.' : mode.sub) : 'Your own mix.';
+  $('rivals').innerHTML = [[3, 'Quick', '3 rivals · 32 health'], [7, 'Full lobby', '7 rivals · 100 health']]
+    .map(([n, name, line]) => `<button type="button" data-rivals="${n}"${press(setup.rivals === n)}>${name}<small>${line}</small></button>`).join('');
+}
+function drawLayers() {
+  $('layers').innerHTML = S.SHALLOWS_LAYERS.map(l => {
+    const open = S.layerOpen(l.id), on = setup.layers.includes(l.id), [kind, all] = PICKS[l.id] || [];
+    let h = `<div class="layer"><button type="button" class="switch" role="switch" aria-checked="${on}" data-layer="${l.id}"${open ? '' : ' disabled'}>
+      <i aria-hidden="true">${l.icon}</i><span><b>${esc(l.name)}</b><small>${open ? esc(l.line) : '🔒 Opens with a second region'}</small></span></button>`;
+    if (on && kind) h += `<details data-kind="${kind}"${opened.has(kind) ? ' open' : ''}><summary>Choose ${kind} · ${S.chosen(setup, kind).length} of ${all.length}</summary>
+      <div class="picks">${all.map(o => `<button type="button" data-pick="${kind}:${o.id}"${press(!setup[kind].has(o.id))}><b>${esc(o.name)}</b><small>${esc(o.txt)}</small></button>`).join('')}</div></details>`;
+    return h + '</div>';
+  }).join('');
+}
+function drawChampions() {
+  const R = REGIONS.find(r => r.id === region), list = CREATURES.filter(c => regionOf(c) === region);
+  $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.CHAMPIONS.length}`;
+  $('tabs').innerHTML = REGIONS.map(r => `<button type="button" data-region="${r.id}"${press(r.id === region)}>${r.unlocked ? '' : '<span aria-label="Locked">🔒</span> '}${esc(r.short)}</button>`).join('');
+  let h = R.unlocked ? '<div class="all"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'
+    : `<p class="note">${esc(R.name)} is locked for now.</p>`;
+  const tiers = [[1], [2], [3], [4], [5], [6, 7, 8, 9, 10]];
+  for (const costs of tiers) {
+    const row = list.filter(c => costs.includes(c.cost)).sort((a, b) => a.cost - b.cost); if (!row.length) continue;
+    h += `<h3>${costs[0] > 5 ? 'Dragons <small>hatch from quests</small>' : costs[0] + ' gold'}</h3><div class="champs">` + row.map(c => {
+      const can = S.playable(c), on = can && !setup.champions.has(c.id);
+      return `<button type="button" data-champ="${c.id}"${can ? press(on) : ' disabled'}><span class="face">${portrait(c)}</span><b>${esc(c.name)}</b>
+        <small>${can || !R.unlocked ? esc(REALMS[c.realm].name) : 'Not ready yet'}</small></button>`;
+    }).join('') + '</div>';
+  }
+  $('champs').innerHTML = h;
+}
+function drawFooter() {
+  const wrong = S.problem(setup), mode = S.modeOf(setup.layers);
+  $('play').disabled = !!wrong;
+  $('summary').classList.toggle('wrong', !!wrong);
+  $('summary').textContent = wrong || `${S.arenaOf(setup.arena).name} · ${mode ? mode.name : 'Your own mix'} · ${setup.rivals} rivals`;
+}
+function draw() { drawArenas(); drawModes(); drawLayers(); drawChampions(); drawFooter(); }
+
+const flip = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
+document.querySelector('main').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset, attr = Object.keys(d)[0], value = d[attr];
+  switch (attr) {
+    case 'arena': setup.arena = value; drawArenas(); break;
+    case 'mode': setup.layers = S.MODES.find(m => m.id === value).layers.slice(); drawModes(); drawLayers(); break;
+    case 'rivals': setup.rivals = +value; drawModes(); break;
+    case 'layer': setup.layers = S.SHALLOWS_LAYERS.map(l => l.id).filter(id => setup.layers.includes(id) !== (id === value)); drawModes(); drawLayers(); break;
+    case 'pick': { const [kind, id] = value.split(':'); flip(setup[kind], id); drawLayers(); break; }
+    case 'region': region = value; drawChampions(); break;
+    // Repaint one tile, not the whole grid: the portraits would blink.
+    case 'champ': flip(setup.champions, value); b.setAttribute('aria-pressed', !setup.champions.has(value)); countChampions(); break;
+    case 'all': setup.champions = new Set(value === '1' ? [] : S.CHAMPIONS.filter(c => regionOf(c) === region).map(c => c.id)); drawChampions(); break;
+  }
+  save(); drawFooter();
+  // the tapped button was redrawn: keep the keyboard where it was
+  if (!b.isConnected) document.querySelector(`[data-${attr}="${value}"]`)?.focus({preventScroll: true});
+});
+function countChampions() { $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.CHAMPIONS.length}`; }
+$('layers').addEventListener('toggle', e => { const k = e.target.dataset?.kind; if (k) e.target.open ? opened.add(k) : opened.delete(k); }, true);
+$('play').onclick = () => { if (!S.problem(setup)) { save(); location.assign('agora.html?mode=shallows&' + S.toQuery(setup)); } };
+draw();

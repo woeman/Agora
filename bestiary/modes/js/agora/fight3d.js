@@ -28,7 +28,7 @@ export const tall = () => innerHeight > innerWidth;
 // Load the underwater sets only for this match. A missing WebGL module
 // must never take down combat, saving, or the ordinary regional courts.
 let branch = null, makeCourt = null, makeSanctuary = null;
-// The Drowned Shrine keeps one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
+// The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
 // changing on the seafloor ... we just need one set in stone camera angle"). No views, auto-rotate, drag or zoom there.
 // Saga's second map (js/saga/sanctuary.js, branch 'sanctuary') keeps the same rule.
 export const fixedCamera = () => (branch==='shrine' || branch==='sanctuary') && B3?.arenaTheme==='sundering';
@@ -359,7 +359,7 @@ function compose(b,whole,court) {
   }
   poseCamera(b,pose);
 }
-// While planning in the Drowned Shrine the title banner, the round strip and the phone tool rows sit over the top
+// While planning in the Sundering Depths the title banner, the round strip and the phone tool rows sit over the top
 // of the court. On wide and landscape screens they covered the sleeping face on the wall (Will, Dec 20: "the face
 // is missing from the wall"). Pull the view back just enough for the face to sit below the lowest of them.
 // Brow to chin of the carved face, in court tiles. Index 1 is the top of the brow.
