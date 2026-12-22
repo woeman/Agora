@@ -27,12 +27,20 @@ export const tall = () => innerHeight > innerWidth;
 
 // Load the underwater sets only for this match. A missing WebGL module
 // must never take down combat, saving, or the ordinary regional courts.
-let branch = null, makeCourt = null;
+let branch = null, makeCourt = null, makeSanctuary = null;
 // The Drowned Shrine keeps one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
 // changing on the seafloor ... we just need one set in stone camera angle"). No views, auto-rotate, drag or zoom there.
-export const fixedCamera = () => branch==='shrine' && B3?.arenaTheme==='sundering';
+// Saga's second map (js/saga/sanctuary.js, branch 'sanctuary') keeps the same rule.
+export const fixedCamera = () => (branch==='shrine' || branch==='sanctuary') && B3?.arenaTheme==='sundering';
 export async function openSundering(level) {
   branch=level;
+  if (level==='sanctuary') {
+    if (!makeSanctuary && !b3fail) {
+      try { const m=await import('../../../js/saga/sanctuary.js'); await m.prepare('../'); makeSanctuary=m.makeArena; }
+      catch(error) { console.warn('Could not load the Drowned Shrine',error); }
+    }
+    return;
+  }
   if (branch && !makeCourt && !b3fail) {
     try { makeCourt=(await import('../../../js/sundering/arena.js')).makeArena; }
     catch(error) { console.warn('Could not load The Sundering',error); }
@@ -65,8 +73,9 @@ function setSceneArena(board, region, phase) {
   board.cameraChoices?.court(isNocturne());
   board.cameraChoices?.enter(phase);
   const theme = applyArenaPresentation(region);
-  if (branch && makeCourt) {
-    board.setArena(region, theme, b=>makeCourt(b,branch,effects));
+  const build = branch==='sanctuary' ? makeSanctuary : branch && makeCourt;
+  if (build) {
+    board.setArena(region, theme, b=>build(b,branch,effects));
   } else {
     board.setArena(region, theme);
     board.nocturne?.(isNocturne());
@@ -233,7 +242,11 @@ async function initialiseBoard() {
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
     b.onRocDive=()=>{if(!skip&&b3on)sfx(pick3('whoosh'),.35)};
-    b.onContact=(event,critical)=>{if(!skip&&b3on)contactSound(event,critical)};
+    b.onContact=(event,critical)=>{
+      if(skip||!b3on)return;
+      contactSound(event,critical);
+      if(event.t==='die')b.arena?.knockout?.(b.byUid(event.u)?.g.position); // Saga II's gallery stands
+    };
     b.onMove=(kind,f,delay)=>{if(!skip&&b3on)moveSound(kind,delay)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
@@ -301,7 +314,24 @@ async function initialiseBoard() {
   return B3;
 }
 // a close framing of the floor (the bench sits empty in a fight) under a slow sway of the view
+// Saga II's one camera: low enough to see the gallery. An upright phone frames the whole floor and the box over the altar;
+// a wide screen also takes in both arcades. Each row: a point that must be on screen, and the edges it may touch.
+function sanctuaryPose(C) {
+  const wide=C.aspect>=1, pitch=wide?.52:.6, radius=18, look=wide?[0,1.4,-1.6]:[0,1,-2];
+  const pose={look,home:[0,look[1]+radius*Math.sin(pitch),look[2]+radius*Math.cos(pitch)]};
+  C.zoom=1;C.position.fromArray(pose.home);C.lookAt(...look);C.updateMatrixWorld();C.updateProjectionMatrix();
+  const p=C.position.clone();let zoom=4;
+  for(const [x,y,z,right,top,bottom] of wide
+    ?[[3.8,0,4.4,.7,1,.93],[6.2,7,-3.8,.92,.98,1],[6.2,7,-7.2,.92,.98,1]]
+    :[[3.72,0,4.4,.96,1,.5],[2.5,4.9,-9.6,1,.6,1]]) {
+    p.set(x,y,z).project(C);
+    zoom=Math.min(zoom,right/Math.abs(p.x),p.y>0?top/p.y:bottom/-p.y);
+  }
+  C.zoom=zoom;C.updateProjectionMatrix();
+  return pose;
+}
 function compose(b,whole,court) {
+  if (branch==='sanctuary' && b.arenaTheme==='sundering') return aimCamera(b,sanctuaryPose(b.C));
   const drowned = branch==='shrine' && b.arenaTheme==='sundering' && !!court;
   // Fit the four corners at the shrine while keeping the arch and the
   // sleeping face in the upper third. Alternate and flight views still
