@@ -376,8 +376,7 @@ for (const page of ['../index.html', 'modes/index.html']) {
   const html = readFileSync(new URL('../index.html', base), 'utf8');
   const href = html.match(/id="play"[^>]*href="([^"]+)"/)[1].replaceAll('&amp;', '&');
   const url = new URL(href, 'https://agora.example/Agora/');
-  assert.equal(url.searchParams.get('mode'), 'prototype');
-  assert.equal(url.searchParams.get('arena'), 'sapphire-nocturne');
+  assert.equal(url.pathname, '/Agora/bestiary/modes/shallows.html'); // which picks the arena (tools/test-shallows.mjs)
   assert(!/Game Modes/.test(html), 'the title links to a second menu page');
 }
 for (const [path, saved, want] of [

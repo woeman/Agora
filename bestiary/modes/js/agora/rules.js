@@ -39,6 +39,12 @@ const shops = new Map(REGIONS.map(region => {
 export const regionPool = region => shops.get(region);
 export const hasVisitors = region => regionPool(region).some(c=>REALMS[c.realm].region !== region);
 export const regionDragons = region => roster.filter(c => REALMS[c.realm] && REALMS[c.realm].region === region && c.dragon);
+// The Shallows lets the player choose who, and what, is in the match (js/shallows-setup.js). Every other mode has no
+// setup.shallows and keeps its region's full lists.
+const allowed = (G, kind) => G.setup.shallows ? c => G.setup.shallows[kind].includes(c.id) : () => true;
+export const shopList = G => G.setup.shallows ? roster.filter(c => !c.dragon && allowed(G, 'champions')(c)) : regionPool(G.region);
+export const eggList = (G, region = G.region) => regionDragons(region).filter(allowed(G, 'champions'));
+const relicList = G => L.RELICS.filter(allowed(G, 'relics'));
 export const fullCopies = cid => COPIES[byId[cid].cost];
 
 // ------------------------------------------------------------------ a new game
@@ -50,7 +56,8 @@ export function newGame(setup) {
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
   const startHp = setup.saga ? L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
-    law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: makeEggs2(home), fightNo: 0, startHp};
+    law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp};
+  G.eggs = makeEggs2(G, home);
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);
   G.players = [player(G, 0, setup.name || 'You', '', false)];
   for (let i = 1; i < (setup.quick ? 4 : PLAYERS); i++) {
@@ -65,19 +72,20 @@ export function newGame(setup) {
   if (carried && take(pool, carried.cid)) you(G).bench.push(Object.assign(unit(G, carried.cid, 1), {scars: carried.scars}));
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
-    const ones = regionPool(home).filter(c => c.cost === 1), cid = pick(R, ones).id;
+    const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
     if (!p.bench.length && take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
     if (!p.bot) p.tray.push(randomComponent(R));
   }
   startRound(G);
   return G;
 }
-function makeEggs2(region) { const E = {}; for (const d of regionDragons(region)) E[d.id] = {n: 0, done: false}; return E; }
+function makeEggs2(G, region) { const E = {}; for (const d of eggList(G, region)) E[d.id] = {n: 0, done: false}; return E; }
 // a rival's favoured homeland: its own if this region's shop has at least three of its creatures, otherwise one that does
 // (until every region is modelled, most shops lend the Middle East's creatures, so Japan or Olympus would favour nothing)
 function homeRealm(G, want) {
-  const n = k => regionPool(G.region).filter(c => c.realm === k).length;
+  const n = k => shopList(G).filter(c => c.realm === k).length;
   let rs = Object.keys(REALMS).filter(k => REALMS[k].region === G.region && n(k) >= 3); if (!rs.length) rs = Object.keys(REALMS).filter(k => n(k) >= 3);
+  if (!rs.length) rs = Object.keys(REALMS).filter(n); // a small Shallows roster
   return rs.includes(want) ? want : pick(G.R, rs);
 }
 function player(G, id, name, title, bot) {
@@ -112,7 +120,7 @@ function marketTick(G) {
 // ------------------------------------------------------------------ the shop
 function drawCost(G, lvl) { const odds = LVL_ODDS[Math.max(1, Math.min(MAXLVL, lvl))]; let x = G.R() * 100; for (let i = 0; i < 5; i++) { if (x < odds[i]) return i + 1; x -= odds[i]; } return 1; }
 function drawCard(G, cost) {
-  const list = regionPool(G.region);
+  const list = shopList(G);
   for (const d of [0, -1, 1, -2, 2, -3, 3, -4, 4]) {
     const opts = list.filter(c => c.cost === cost + d && left(G.pool, c.id) > 0); if (!opts.length) continue;
     let x = G.R() * opts.reduce((s, c) => s + left(G.pool, c.id), 0);
@@ -232,7 +240,7 @@ export function startRound(G) {
     G.stageSeen = st;
     if (G.on.odyssey) {
       const next = L.regionFor(st, G.home);
-      if (next !== G.region) { G.region = next; Object.assign(G.eggs, makeEggs2(next)); say(G, `The journey reaches ${regionName(next)}.`); if (G.on.terrestrial) for (const p of G.players) p.tiles = []; }
+      if (next !== G.region) { G.region = next; Object.assign(G.eggs, makeEggs2(G, next)); say(G, `The journey reaches ${regionName(next)}.`); if (G.on.terrestrial) for (const p of G.players) p.tiles = []; }
     }
     if (G.on.terrestrial && (st === 1 || G.on.odyssey && G.region !== G.tileRegion || st === 4)) {
       G.tileRegion = G.region;
@@ -244,7 +252,7 @@ export function startRound(G) {
   }
   if (G.round === 1 && G.on.divine) {
     // gods whose homeland has creatures in this shop come first, so the offer is never three blessings for creatures you can't buy
-    const live = b => b.realms.some(k => regionPool(G.region).some(c => c.realm === k)) ? 0 : 1;
+    const live = b => b.realms.some(k => shopList(G).some(c => c.realm === k)) ? 0 : 1;
     const offer = () => shuffle(R, L.BLESSINGS).sort((a, b) => live(a) - live(b)).slice(0, 3);
     const opts = G.setup.sagaMap === 2 ? L.SAGA_BLESSINGS.map(id => L.BLESSING_BY[id]) : offer(); // Saga II: Marduk or Ishtar
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
@@ -286,9 +294,9 @@ function offerCounsel(G, extra) {
   if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, pool.filter(c => !p.counsel.includes(c.id))).slice(0, 3); if (!o.length) continue; const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
 }
 function offerRelics(G) {
-  const me = you(G), opts = shuffle(G.R, L.RELICS.filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 3).map(r => r.id);
+  const me = you(G), opts = shuffle(G.R, relicList(G).filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 3).map(r => r.id);
   if (opts.length) G.pending.push({kind: 'relic', options: opts, title: 'A relic'});
-  for (const p of rivals(G)) if (G.R() < .8) { const r = pick(G.R, L.RELICS.filter(x => !p.relics.some(y => y.id === x.id))); if (r) p.relics.push({id: r.id, uid: null, opens: G.round + 3}); }
+  for (const p of rivals(G)) if (G.R() < .8) { const r = pick(G.R, relicList(G).filter(x => !p.relics.some(y => y.id === x.id))); if (r) p.relics.push({id: r.id, uid: null, opens: G.round + 3}); }
 }
 export function answer(G, choice) {
   const q = G.pending[0], me = you(G); if (!q) return false;
@@ -326,7 +334,7 @@ function openPandora(G, p, r) {
 }
 
 // ------------------------------------------------------------------ the senate (Political)
-function lawCopy(G, l) { const x = {id: l.id}; if (l.who === 'kind') x.who = pick(G.R, Object.keys(KINDS)); if (l.who === 'realm') x.who = pick(G.R, Object.keys(REALMS).filter(k => REALMS[k].region === G.region)); return x; }
+function lawCopy(G, l) { const x = {id: l.id}; if (l.who === 'kind') x.who = pick(G.R, Object.keys(KINDS)); if (l.who === 'realm') x.who = pick(G.R, Object.keys(REALMS).filter(k => REALMS[k].region === G.region && (!G.setup.shallows || shopList(G).some(c => c.realm === k)))); return x; }
 export function lawName(x) { const l = L.LAW_BY[x.id]; const w = x.who ? (KINDS[x.who] ? KINDS[x.who].name + 's' : L.realmName(x.who)) : ''; return {name: l.name.replace('{who}', w), txt: l.txt.replace('{who}', w)}; }
 function botLawScore(G, p, x) {
   const units = botArmyUnits(p), my = id => units.filter(u => byId[u.cid].kinds[0] === id).length, rl = id => units.filter(u => byId[u.cid].realm === id).length;
@@ -422,7 +430,7 @@ export function tripodReroll(G) {
 }
 
 // ------------------------------------------------------------------ wonders (Monumental)
-export const regionWonders = G => L.WONDERS.filter(w => w.region === G.region);
+export const regionWonders = G => L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
 export const wondersOf = (G, p) => L.WONDERS.filter(w => G.wonders[w.id].by === p.id).map(w => w.id);
 const has = (G, p, wid) => G.on.monumental && G.wonders[wid] && G.wonders[wid].by === p.id;
 function focusWonder(G, p) { const open = regionWonders(G).filter(w => G.wonders[w.id].by == null); if (p.focus && open.some(w => w.id === p.focus)) return p.focus; return open[0] && open[0].id; }
@@ -475,9 +483,10 @@ function botWants(p, cid) {
 const specsOf = list => list.map(u => ({cid: u.cid, star: u.star, c: u.c, r: u.r, items: u.items, uid0: u.uid}));
 export function armyOf(G, p) { return p.bot ? placeArmy(specsOf(botArmyUnits(p))) : specsOf(p.board); }
 function wildArmy(G) {
-  const {stage, step} = roundOf(G.round), R = rng(G.seed + G.round * 104729), pool = regionPool(G.region);
+  const {stage, step} = roundOf(G.round), R = rng(G.seed + G.round * 104729), pool = shopList(G);
   const n = stage === 1 ? 1 + step : Math.min(9, 3 + stage), maxCost = Math.min(5, stage), star = stage >= 5 ? 2 : 1;
-  const opts = pool.filter(c => c.cost <= maxCost && c.cost >= Math.max(1, maxCost - 2));
+  let opts = pool.filter(c => c.cost <= maxCost && c.cost >= Math.max(1, maxCost - 2));
+  if (!opts.length) opts = pool; // only a Shallows roster can leave a cost empty
   // Saga's water: shrine guardians surface in the rain. Same count, costs and stars; most of them are Guardians.
   const guards = G.on.water ? opts.filter(c => c.kinds[0] === 'guardian') : [];
   return placeArmy(Array.from({length: n}, () => ({cid: pick(R, guards.length && R() < .7 ? guards : opts).id, star: stage >= 6 && R() < .3 ? 3 : star})));
@@ -751,7 +760,7 @@ function endRound(G, results) {
 // ------------------------------------------------------------------ the rivals' turn
 function botTurn(G, p, st) {
   const R = G.R, target = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)];
-  if (!p.egg && st >= 4 && G.R() < .12) { const ds = regionDragons(G.region); if (ds.length) p.egg = pick(R, ds).id; }
+  if (!p.egg && st >= 4 && G.R() < .12) { const ds = eggList(G); if (ds.length) p.egg = pick(R, ds).id; }
   while (p.lvl < target && p.gold >= 4 + (st >= 3 ? 10 : 0)) { p.gold -= 4; addXP(p, 4); }
   const keep = st <= 2 ? 10 : st <= 4 ? 30 : p.hp < 40 ? 0 : 20;
   // a wonder, now and then

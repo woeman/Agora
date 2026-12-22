@@ -54,8 +54,8 @@ export function traitData(G,k) {
   for(const u of p.board)add(u.cid,'Fielded',u);
   for(const u of p.bench)add(u.cid,'Bench',u);
   for(const cid of p.shop)add(cid,'Shop');
-  for(const d of R.regionPool(G.region))add(d.id,'Pool');
-  for(const d of R.regionDragons(G.region))add(d.id,G.eggs[d.id]?.done?'Hatched':'Egg');
+  for(const d of R.shopList(G))add(d.id,'Pool');
+  for(const d of R.eggList(G))add(d.id,G.eggs[d.id]?.done?'Hatched':'Egg');
   const cap=members.reduce((s,m)=>s+(m.d.dragon?0:m.weight),0)+
     Math.max(0,...members.filter(m=>m.d.dragon).map(m=>m.weight));
   return {k,T,n,t,next:T.th[t],members,cap};
