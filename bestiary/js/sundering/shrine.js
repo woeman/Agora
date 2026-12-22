@@ -5371,7 +5371,7 @@ const {trench}=(()=>{
 
 
 
-// Thalassopolis • The Drowned Shrine. Local space units are one board tile.
+// Thalassopolis • The Sundering Depths. Local space units are one board tile.
 // The effigy and seven eyes follow Haven Isle's embedded Mariana scene.
 // City blocks, reef, osseous arches and creature rigs are built in 3D.
 
@@ -5579,7 +5579,7 @@ const {createWorld}=(()=>{
 
 const worlds={
  trench:{name:'Mariana Trench',short:'Hadal',builder:trench,layout:'war',finish:'midnight',
-   places:['The Drowned Shrine','The Coral Nave','The Leviathan Vault'],weather:['Marine snow','Bubble vents','Black tide'],
+   places:['The Sundering Depths','The Coral Nave','The Leviathan Vault'],weather:['Marine snow','Bubble vents','Black tide'],
    scene:[0x0c3343,0x06141a,0x02080e,0x799aaa,0xd8e7ec,0x8ad9ff],tone:['#97c3ba','#081114','#c2a776']},
 };
 const C=x=>new T.Color(x),U=value=>({value});
