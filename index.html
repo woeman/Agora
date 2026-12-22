@@ -77,7 +77,8 @@
   <h1>Agora</h1>
   <p class="subtitle">The Bestiary</p>
   <nav aria-label="Play Agora">
-    <a class="tablet" id="sundering" href="bestiary/modes/agora.html?mode=sundering">
+    <!-- Saga asks for a password first (js/saga-lock.js). title.js needs the id "play" for the ascent. -->
+    <a class="tablet" id="saga" href="bestiary/modes/saga.html">
       <svg class="die" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
         <defs>
           <g id="bezel" fill="none" stroke="url(#leaf)">
@@ -92,7 +93,7 @@
         </g>
         <path fill="#f2d295" d="m36 24 1 6 4 1-4 1-1 6-1-6-4-1 4-1z"/>
       </svg>
-      <span>The Sundering</span><small>Processional Gate · 3 rivals</small>
+      <span>Saga</span><small id="sagaNote">Password required</small>
     </a>
     <a class="tablet" id="play" href="bestiary/modes/agora.html?mode=prototype&amp;arena=sapphire-nocturne">
       <svg class="die" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
@@ -101,22 +102,18 @@
         <path fill="#ddd1b4" d="M44 20l1.7 9L53 31l-7.3 1.7L44 42l-1.6-9.3L35 31l7.4-2z"/>
         <path stroke="#4c473b" fill="none" d="M34 20a18 18 0 0 0 14 32M31 25a17 17 0 0 0 13 26"/>
       </svg>
-      <span>Quick Play</span><small>Sapphire Nocturne · 3 rivals</small>
+      <span>The Shallows</span><small>Quick play · 3 rivals</small>
     </a>
-    <a class="learn" data-mode href="bestiary/modes/agora.html?mode=lesson">Learn to play</a>
-    <details class="extra">
-      <summary>More modes</summary>
-      <div class="court" role="radiogroup" aria-label="Arena">
-        <button type="button" role="radio" data-arena="sapphire-nocturne">Sapphire</button>
-        <button type="button" role="radio" data-arena="sundering">Sundering</button>
-      </div>
-      <a data-mode href="bestiary/modes/agora.html?mode=classic&amp;region=mideast">Classic</a>
-      <a data-mode href="bestiary/modes/agora.html?mode=practice">Practice</a>
-      <a data-mode href="bestiary/modes/agora.html?mode=agora&amp;region=mideast">Grand game</a>
-      <a href="sixty-minds.html">Philosophers</a>
-      <a href="bestiary/gallery.html">Bestiary</a>
-      <a href="bestiary/modes/saga.html">Saga</a>
-    </details>
+    <a class="tablet" id="beasts" href="bestiary/gallery.html">
+      <svg class="die" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+        <use href="#bezel" x="36" y="36"/>
+        <path fill="none" stroke="url(#leaf)" stroke-width="2" d="M14 38Q24 24 38 24 50 25 58 34 50 47 36 48 23 47 14 38Z"/>
+        <path fill="none" stroke="url(#leaf)" d="M15 31Q25 18 40 19 52 20 59 28M22 49Q35 57 51 48"/>
+        <circle cx="37" cy="36" r="10.5" fill="url(#leaf)"/>
+        <path fill="#0a1a1c" d="M37 26q5 10 0 20-5-10 0-20Z"/>
+      </svg>
+      <span>3D Bestiary</span><small>Meet the creatures</small>
+    </a>
   </nav>
 </main>
 <dialog id="settings" aria-labelledby="settings-name">
@@ -132,8 +129,18 @@
     <small id="tver"></small>
   </form>
 </dialog>
+<dialog id="sagaDoor" aria-labelledby="sagaDoor-name">
+  <form>
+    <h2 id="sagaDoor-name">Saga is locked</h2>
+    <label>Password <input id="sagaWord" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="sagaWrong"></label>
+    <p id="sagaWrong" role="alert"></p>
+    <button class="stone sun">Enter</button>
+    <button type="button" class="stone" id="sagaClose">Back</button>
+  </form>
+</dialog>
 <script type="importmap">{"imports":{"three":"./bestiary/js/vendor/three.module.min.js"}}</script>
 <script src="js/platform.js"></script>
+<script src="js/saga-lock.js"></script>
 <script type="module" src="bestiary/js/arrival.js"></script>
 <script type="module" src="bestiary/js/sundering/title.js"></script>
 <script type="module" src="bestiary/js/music-chip.js"></script>

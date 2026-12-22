@@ -37,7 +37,7 @@ Briefing shorthand `bestiary/modes/layers.js` and `bestiary/modes/rules.js` does
 | SEA | Live set is 14 ids, including `kraken`, `marid`, `bahamut`, and also `tiamat`. Current SEA effect is Terrestrial fish HP only. Kraken is Norse (Europe shop). Marid and Bahamut are Arabia. Live kinds: Kraken `serpent`, Marid `trickster`, Bahamut `guardian`. |
 | FIRE | Live set includes Hydra, Ifrit, Tiamat. Used today as Heraclitus’s fit. |
 | Kinds | `guardian`, `trickster`, `deathless`, `serpent`, `winged`, `beast` in `bestiary/js/data.js`. Each creature keeps one kind after load. |
-| Entry screen | `index.html`: Sundering tablet, Quick Play tablet, Learn to play, More modes. Old layer-setup screen is gone. |
+| Entry screen | `index.html`: Saga (password), The Shallows (Quick Play), 3D Bestiary. The Sundering, Learn to play and the old More modes have no title link but still open by address. Old layer-setup screen is gone. |
 | Sundering | `bestiary/js/sundering/*`, `sundering-state.js` (`gate` / `shrine`), `bestiary/art/sundering-gate.jpg`, tide swell in `shrine.js`. |
 | Middle East roster | 24 creatures in data (8+8+8), including dragons Tiamat, Zahhak, Falak. Design doc’s “thirty” does not match. |
 | Art / 3D | Card art `bestiary/art/<id>.webp` (ChatGPT, per `bestiary/README.md`); paintings `bestiary/art/paintings/`; models `bestiary/models/<id>.glb`; ranks `bestiary/ranks/nocturne/`; philosopher heads `art/h/`; Avicenna head exists; Al-Farabi and Al-Ghazali heads do not. |
