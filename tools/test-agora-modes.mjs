@@ -74,7 +74,7 @@ for (const g of games) {
     ok(!err, `saga seed ${seed}: ${err && err.stack}`);
     ok(S.over, `saga seed ${seed} ended`);
     ok(offered.length && offered.every(id => SAGA.has(id)), `saga offers only its trio (${offered.join(',')})`);
-    ok(rounds.every(r => L0.COUNSEL_ROUNDS.includes(r)), `saga counsel at ${rounds.join(',')} (2-1, 3-2, 4-2)`);
+    ok(rounds[0] === '1-1' && rounds.slice(1).every(r => L0.COUNSEL_ROUNDS.slice(1).includes(r)), `saga counsel at ${rounds.join(',')} (1-1, 3-2, 4-2)`);
     for (const p of S.players.slice(1)) ok(p.counsel.every(id => SAGA.has(id)), 'saga rivals take Saga counsel');
     ok(floodSeen, `saga seed ${seed}: the flooded square changed a fighter`);
     ok(wilds && guards / wilds > .4, `saga seed ${seed}: wild rounds are mostly shrine guardians (${guards}/${wilds})`);
