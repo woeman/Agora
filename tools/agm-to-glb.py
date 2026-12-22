@@ -4,15 +4,12 @@
 # Clips are renamed to the Bestiary's: idle, attack (strike), cast, hit, death (fall), taunt (deny).
 # The champions keep to their cells, so each clip's sideways root drift is taken out.
 #   python3 tools/agm-to-glb.py socrates plato ...
-# id=source[:texture] writes ph-<id>.glb from another thinker's model, optionally with another texture file:
-#   python3 tools/agm-to-glb.py ibnsina=avicenna
 import sys, os, gzip, json, struct, io
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLIPS = {'idle': 'idle', 'strike': 'attack', 'cast': 'cast', 'hit': 'hit', 'fall': 'death', 'deny': 'taunt'}
 
-def conv(arg):
-    out_id, _, pid = arg.partition('='); pid, _, tex = (pid or out_id).partition(':')
+def conv(pid):
     b = open(os.path.join(ROOT, 'art/m', pid + '.agm'), 'rb').read()
     if b[:2] == b'\x1f\x8b': b = gzip.decompress(b)
     assert b[:4] == b'AGM1'
@@ -41,7 +38,7 @@ def conv(arg):
     aJ = add(J, 'B', 5121, 'VEC4', nv, 34962); aW = add(wgt, 'f', 5126, 'VEC4', nv, 34962); aI = add(I, 'H', 5123, 'SCALAR', len(I), 34963)
     aB = add(IBM, 'f', 5126, 'MAT4', nj)
     # texture: JPEG keeps the file small and every glTF reader opens it
-    im = Image.open(tex or os.path.join(ROOT, 'art/m', pid + '.webp')).convert('RGB'); bio = io.BytesIO(); im.save(bio, 'JPEG', quality=86); jpg = bio.getvalue()
+    im = Image.open(os.path.join(ROOT, 'art/m', pid + '.webp')).convert('RGB'); bio = io.BytesIO(); im.save(bio, 'JPEG', quality=86); jpg = bio.getvalue()
     while len(bin_) % 4: bin_.append(0)
     views.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(jpg)}); bin_.extend(jpg); vImg = len(views) - 1
     # nodes 0..nj-1 the joints, nj the centimetre-to-metre wrapper over the hips, nj+1 the mesh
@@ -77,7 +74,7 @@ def conv(arg):
     while len(js) % 4: js += b' '
     while len(bin_) % 4: bin_.append(0)
     out = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(bin_), 0x004E4942) + bytes(bin_)
-    dst = os.path.join(ROOT, 'bestiary/models', 'ph-' + out_id + '.glb'); open(dst, 'wb').write(out)
+    dst = os.path.join(ROOT, 'bestiary/models', 'ph-' + pid + '.glb'); open(dst, 'wb').write(out)
     print(dst, len(out), [a['name'] for a in anims], 'height', round(hi[1] - lo[1], 3))
 
 for p in sys.argv[1:]: conv(p)

@@ -64,7 +64,7 @@ async function quickPlay(damavand=false){
       }
       return done('PASS Zahhak XII, all three Gallery models and both cobra releases on a 390 px screen');
     }
-    await visit('/bestiary/modes/agora.html?mode=prototype&seed=50&tut=0');
+    await visit('/bestiary/modes/agora.html?mode=prototype&seed=29&tut=0');
     check(one('html[data-nocturne]'),'Nocturne default in Quick Play');
     check(one('#bench img.rank-face')?.src.endsWith('/art/paintings/girtablilu-1.jpg'),'starter');
     one('[data-invite]').click();
