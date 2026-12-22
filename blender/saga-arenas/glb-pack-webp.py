@@ -107,13 +107,16 @@ def mat_uses_tex(m):
            any(k in m for k in ('normalTexture', 'occlusionTexture', 'emissiveTexture'))
 
 
-def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, mat_tweaks=None,
-             webp_q_color=82, webp_q_normal=88, webp_q_orm=80, max_size=512,
+def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, normal_transforms=None,
+             mat_tweaks=None, mat_max_sizes=None,
+             webp_q_color=82, webp_q_normal=88, webp_q_orm=80, webp_q_emissive=86, max_size=512,
              quantize=True):
     gltf, bin_data = read_glb(in_path)
     color_transforms = color_transforms or {}
     orm_transforms = orm_transforms or {}
+    normal_transforms = normal_transforms or {}
     mat_tweaks = mat_tweaks or {}
+    mat_max_sizes = mat_max_sizes or {}
 
     img_role = {}
     for m in gltf.get('materials', []):
@@ -127,6 +130,10 @@ def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, mat_
             si = tex_source(gltf, m['normalTexture']['index'])
             if si is not None:
                 img_role[si] = ('normal', mname)
+        if 'emissiveTexture' in m:
+            si = tex_source(gltf, m['emissiveTexture']['index'])
+            if si is not None:
+                img_role[si] = ('emissive', mname)
         if 'metallicRoughnessTexture' in pbr:
             si = tex_source(gltf, pbr['metallicRoughnessTexture']['index'])
             if si is not None:
@@ -269,18 +276,21 @@ def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, mat_
         im = Image.open(io.BytesIO(raw))
         has_alpha = im.mode in ('RGBA', 'LA') or ('transparency' in im.info)
         im = im.convert('RGBA' if has_alpha else 'RGB')
-        if max(im.size) > max_size:
-            im.thumbnail((max_size, max_size), Image.LANCZOS)
+        m_max = mat_max_sizes.get(mname, max_size)
         if role == 'color' and mname in color_transforms:
             im = color_transforms[mname](im)
         elif role == 'orm' and mname in orm_transforms:
             im = orm_transforms[mname](im)
+        elif role == 'normal' and mname in normal_transforms:
+            im = normal_transforms[mname](im)
+        if max(im.size) > m_max:
+            im.thumbnail((m_max, m_max), Image.LANCZOS)
         key = (role, im.mode, im.size, im.tobytes())
         if key in encoded_cache:
             old_to_new_img[i] = encoded_cache[key]
             continue
         buf = io.BytesIO()
-        q = webp_q_normal if role == 'normal' else (webp_q_orm if role == 'orm' else webp_q_color)
+        q = webp_q_normal if role == 'normal' else (webp_q_orm if role == 'orm' else (webp_q_emissive if role == 'emissive' else webp_q_color))
         im.save(buf, 'WEBP', quality=q, method=6)
         wbytes = buf.getvalue()
         bv_idx = add_bv(wbytes)

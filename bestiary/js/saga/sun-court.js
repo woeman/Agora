@@ -64,7 +64,10 @@ function relight(scene) {
       m.emissiveIntensity = name === 'flame' ? 2.5 : 1.6;
       return;
     }
-    if (m.metalnessMap && name !== 'aged-gold') m.metalness = 0;
+    if (name === 'ritual-stone') {
+      m.roughness = 1;
+      m.metalness = 0;
+    } else if (m.metalnessMap && name !== 'aged-gold') m.metalness = 0;
     turn.getNormalMatrix(o.matrixWorld);
     const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, oldC = o.geometry.attributes.color;
     const C = new Float32Array(P.count * 3);

@@ -66,10 +66,10 @@ function makeTabletAura() {
   ctx.fillRect(0, 0, 128, 128);
   const tex = new T.CanvasTexture(cv);
   tex.colorSpace = T.SRGBColorSpace;
-  const mat = new T.SpriteMaterial({map: tex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: .64});
+  const mat = new T.SpriteMaterial({map: tex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: .44});
   const sp = new T.Sprite(mat);
   sp.position.set(TABLET[0], TABLET[1], TABLET[2]);
-  sp.scale.set(2.3, 2.55, 1);
+  sp.scale.set(2.05, 2.35, 1);
   return sp;
 }
 
@@ -90,13 +90,12 @@ function relight(scene) {
       return;
     }
     if (name === 'tablet-glow') {
-      // Make the Tablet of Destinies unmistakably the brightest thing in the room.
-      m.color.setRGB(1, .97, .82);
-      m.emissive.setRGB(1, .88, .40);
-      m.emissiveIntensity = 5.4;
-      m.roughness = .22;
-      m.metalness = .04;
-      m.side = T.DoubleSide;
+      // Deep lapis tablet with soft gold glow strictly inside the incised cuneiform cuts (via emissiveMap).
+      m.color.setRGB(1, 1, 1);
+      m.emissive.setRGB(1, .84, .36);
+      m.emissiveIntensity = 3.1;
+      m.roughness = 1;
+      m.metalness = 1;
       return;
     }
     if (name === 'flame' || name === 'lamp-glass') {
@@ -170,9 +169,9 @@ export function makeArena(board) {
     root, nocturne: true, paint,
     update(t) {
       hour.value = t;
-      const pulse = 1 + .05 * Math.sin(t * 2.1);
-      aura.scale.set(2.3 * pulse, 2.55 * pulse, 1);
-      aura.material.opacity = .60 + .08 * Math.sin(t * 2.1);
+      const pulse = 1 + .04 * Math.sin(t * 2.1);
+      aura.scale.set(2.05 * pulse, 2.35 * pulse, 1);
+      aura.material.opacity = .40 + .06 * Math.sin(t * 2.1);
     },
     align() {},
     dispose() {

@@ -66,9 +66,13 @@ function relight(scene) {
       // Matte stone floor: prevents bright specular sunlight hotspots that could mimic highlighted tiles.
       m.roughness = 1;
       m.metalness = 0;
-    } else if (name === 'cobalt-brick' || name === 'lapis') {
+    } else if (name === 'cobalt-brick' || name === 'gate-relief') {
+      // Preserve glazed ceramic brick vs matte mortar-joint ORM roughness map.
+      m.roughness = 1;
+      m.metalness = name === 'gate-relief' ? 1 : 0;
+    } else if (name === 'lapis') {
       m.metalness = 0;
-      m.roughness = .62;
+      m.roughness = .58;
     } else if (m.metalnessMap && name !== 'aged-gold') {
       m.metalness = 0;
     }
