@@ -74,7 +74,14 @@ function table(rows,key){
     '<b>'+number(u[key])+'</b></div>').join('');
 }
 
-export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',title='Match chronicle',record='',sample=false,traits=[]}={}){
+// The stop between Saga matches: go on, go again, or leave for the map with progress kept.
+function sagaActions(G,next){
+  const again=G.over.won?'Play again':'Try again';
+  return '<button class="btn" data-a="setup">Saga map</button><button class="btn'+(next?'':' pri')+'" data-a="again">'+again+'</button>'+
+    (next?'<button class="btn pri" data-a="next">Continue to '+escape(next.num)+'</button>':'');
+}
+
+export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',title='Match chronicle',record='',sample=false,traits=[],saga=false,travel='',next=null}={}){
   const history=G.history,r=history[at],s=tally(history);
   const lead=s.roster[0],top=lead&&s.damage>0;
   const form=top&&(nightForm(lead.cid,lead.star)||rankForm(lead.cid,lead.star));
@@ -99,6 +106,7 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
       ${top?'<div class="chron-lead">'+face(lead)+'<div><span class="chron-kicker">Damage leader</span><h3>'+escape(byId[lead.cid].name)+' <small>'+stars(lead.star)+'</small></h3>'+
       (form?'<em>'+escape(form.title)+'</em>':'')+'<p>'+number(lead.dealt)+' damage · '+Math.round(100*lead.dealt/s.damage)+'% of team</p><p>'+lead.rounds+(lead.rounds===1?' battle · ':' battles · ')+lead.finishes+(lead.finishes===1?' finishing blow':' finishing blows')+'</p></div></div>':''}
     </div>
+    ${travel}
     <div class="chron-columns">
       <section>
         <h3>Health by battle</h3>
@@ -117,6 +125,6 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
         <p class="chron-key">${metric==='aid'?'Aid includes healing and shields. ':''}${scope==='match'?'Totals combine copies. Stars show the highest rank. '+(s.recorded!==count?s.recorded+' of '+count+' battles recorded.':''):''}</p>
       </section>
     </div>
-    <div class="chron-actions">${G.over?'<button class="btn" data-a="setup">Change setup</button><button class="btn pri" data-a="again">Play again</button>':'<button class="btn pri" data-done>Back to board</button>'}</div>
+    <div class="chron-actions">${G.over&&saga?sagaActions(G,next):G.over?'<button class="btn" data-a="setup">Change setup</button><button class="btn pri" data-a="again">Play again</button>':'<button class="btn pri" data-done>Back to board</button>'}</div>
   </section>`;
 }
