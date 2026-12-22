@@ -205,9 +205,9 @@ let news = ''; // what this Saga match brings, said once the opening choice is o
 function travelNews() {
   const k = R.you(G).carry; if (!k) return G.foes ? 'Rivals wear items here.' : '';
   const hunter = G.players.find(p => p.carry?.nemesis);
-  return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} is bringing ${byId[hunter.carry.cid].name} to hunt it.` : ''}${G.foes ? ' Rivals wear items here.' : ''}`;
+  return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} brings its nemesis: ${byId[hunter.carry.cid].name}.` : ''}`;
 }
-const needs = k => k.now ? '' : `It enters from round ${L.ENTRY_STAGE}-1, once you ${L.ENTRY[k.by].ask}.`;
+const needs = k => k.now ? '' : `It enters from ${L.ENTRY_STAGE}-1, once you ${L.ENTRY[k.by].ask}.`;
 // Said whenever the board is yours again: first the news, then whoever has just walked in.
 function tellNews() {
   if (!G || G.pending.length || busy || G.over) return;
@@ -216,17 +216,17 @@ function tellNews() {
   news = '';
   const mine = come.find(e => e.p === 0), theirs = come.filter(e => e.p !== 0), hunter = theirs.find(e => e.nemesis), yours = R.you(G).carry;
   const line = e => `${G.players[e.p].name} brings in ${byId[e.cid].name} ${stars(e.star)}.`;
-  const say = [...theirs].sort((a, b) => b.nemesis - a.nemesis).map(line).join(' ') + (hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
-  const game = G, after = auto ? 0 : 1500; // let the last fight's result be read first
-  setTimeout(() => {
-    if (G !== game || busy) return;
-    if (mine) {
-      banner(byId[mine.cid].name + ' ' + stars(mine.star), 'enters the shrine');
-      enter3d(mine.uid);
-      const cost = R.upkeepOf(G), benched = R.you(G).bench.some(u => u.uid === mine.uid);
-      toast([benched && 'It waits on your bench.', cost && `Upkeep: ${cost} gold a round, held back for you.`, say].filter(Boolean).join(' ') || 'The gallery is on its feet.', 6500);
-    } else { if (hunter) banner(byId[hunter.cid].name + ' ' + stars(hunter.star), 'your nemesis enters'); toast(say, 6500); }
-  }, after);
+  // the nemesis is news; the other rivals' champions are only worth saying on a quiet round (the log has them all)
+  const say = (hunter ? line(hunter) : mine ? '' : theirs.map(line).join(' ')) + (hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
+  const game = G, soon = (ms, f) => setTimeout(() => { if (G === game && !busy) f(); }, auto ? 0 : ms);
+  soon(1500, () => { // let the last fight's result be read first, and the name be read before the small print
+    const e = mine || hunter; if (e) banner(byId[e.cid].name + ' ' + stars(e.star), mine ? 'enters the shrine' : 'your nemesis enters');
+    if (mine) enter3d(mine.uid);
+    soon(e ? 2400 : 0, () => {
+      const cost = mine && R.upkeepOf(G), benched = mine && R.you(G).bench.some(u => u.uid === mine.uid);
+      toast([benched && 'It waits on your bench.', cost && `Upkeep: ${cost} gold a round, held back for you.`, say].filter(Boolean).join(' ') || 'The gallery is on its feet.', 6000);
+    });
+  });
 }
 const scarWord = n => n + (n === 1 ? ' scar' : ' scars');
 const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.';
@@ -366,7 +366,7 @@ function drawStrip() {
   let h = `<span class="chipx round" data-k="round" title="${kind}">${rd.label}<span class="encounter"> · ${kind}</span></span>`;
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">🧭 ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
-  if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} ${esc(L.BLESSING_BY[me.blessing].name)}</span>`;
+  if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">🌊 ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
@@ -376,7 +376,7 @@ function drawStrip() {
     for (const t of me.tiles) { const T = L.TERRAIN[t.t]; h += `<span class="chipx tile ${G.raid === t.n ? 'raided' : ''}" data-k="tile" style="border-color:${T.col}">${T.icon}<span class="num ${t.n === 6 || t.n === 8 ? 'hot' : ''}">${t.n}</span></span>`; }
     if (me.relics.some(r => r.id === 'tripod') && me.tripodStage !== R.stageOf(G)) h += `<span class="chipx" data-k="tripod">⚱ Roll again</span>`;
   }
-  if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="Waiting to enter">${esc(byId[me.carry.cid].name)} waits</button>`;
+  if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="${esc(byId[me.carry.cid].name)} waits outside" aria-label="${esc(byId[me.carry.cid].name)} waits outside"><span class="chron-face">${portrait(byId[me.carry.cid], undefined, Math.min(3, me.carry.star))}</span><b>${esc(byId[me.carry.cid].name)} waits</b></button>`;
   $('strip').innerHTML = h;
 }
 $('strip').onclick = e => {

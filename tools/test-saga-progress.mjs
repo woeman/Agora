@@ -40,22 +40,25 @@ const play = (G, until) => { for (let i = 0; i < 80 && !G.over && !until?.(G); i
   assert(G.players.slice(1).every(p => p.carry.star === 2 && L.ENTRY[p.carry.by]), 'every rival carries one too, at the same stars');
   assert.equal(G.players.filter(p => p.carry.nemesis).length, L.SAGA_FOES[2].nemeses);
 }
-// each condition can be met, for you and for rivals, never before stage 2; the champion arrives as it left
+// each condition can be met, for you and for rivals, never before ENTRY_STAGE; the champion arrives as it left
 const units = ids => ids.map((cid, i) => ({uid: 900 + i, cid, star: 1, items: [], c: i, r: 5}));
 const homes = {}; for (const c of R.regionPool('mideast')) (homes[c.realm] = homes[c.realm] || []).push(c.id);
 for (const by of Object.keys(L.ENTRY)) for (const star of [1, 2, 3, 4]) {
   const G = two({carry: {cid: 'roc', star, scars: 1, by}}), me = R.you(G); G.pending = []; me.lvl = 6;
   const kin = homes.mesopotamia.filter(x => x !== 'roc'), other = homes.arabia.filter(x => x !== 'roc');
   me.bench = []; me.board = units(by === 'ibnsina' ? kin.slice(0, 3) : by === 'alfarabi' ? [...kin.slice(0, 2), ...other.slice(0, 2)] : kin.slice(0, 1));
-  if (by === 'alghazali') me.hp = 40;
-  for (let i = 0; i < 3; i++) { assert.equal(me.entered, undefined, 'not in stage 1'); assert.equal(R.upkeepOf(G), 0, 'nothing to pay until it is here'); R.startFight(G); R.finishFight(G); }
-  assert.equal(me.entered, 4, `${by} is met at 2-1`); const u = carried(me)[0];
+  while (R.stageOf(G) < L.ENTRY_STAGE && !G.over) { G.pending = []; me.hp = by === 'alghazali' ? 40 : 60; assert.equal(me.entered, undefined, 'too early'); assert.equal(R.upkeepOf(G), 0, 'nothing to pay until it is here'); R.startFight(G); R.finishFight(G); }
+  assert.equal(me.entered, G.round, `${by} is met as stage ${L.ENTRY_STAGE} opens`); const u = carried(me)[0];
   assert.equal(u.cid, 'roc'); assert.equal(u.star, Math.min(3, star)); assert.equal(!!u.plat, star === 4); assert(me.board.includes(u), 'it walks straight onto the floor when there is room');
   assert.equal(R.upkeepOf(G), L.UPKEEP[star]); assert.equal(R.sell(G, u.uid), false, 'never for sale'); assert(G.entrances.some(e => e.p === 0));
 }
 { // unmet, it stays away
   const G = two({carry: {cid: 'roc', star: 3, scars: 1, by: 'alfarabi'}}), me = R.you(G); G.pending = []; me.bench = []; me.board = units(['peri']);
-  for (let i = 0; i < 5 && !G.over; i++) { G.pending = []; R.startFight(G); R.finishFight(G); } assert.equal(me.entered, undefined); assert.equal(carried(me).length, 0);
+  for (let i = 0; i < 12 && !G.over; i++) { G.pending = []; R.startFight(G); R.finishFight(G); } assert.equal(me.entered, undefined); assert.equal(carried(me).length, 0);
+}
+{ // the trial link's champion is inside from the first round
+  const G = two({carry: {cid: 'peri', star: 4, scars: 1, by: 'ibnsina', now: true}}), me = R.you(G);
+  assert(carried(me)[0].plat); assert.equal(G.entrances.length, 1); assert.equal(R.spendable(G), 2);
 }
 { // in the fight: scars cost health and add damage, platinum adds both, and only a nemesis has an edge
   const stats = (star, scars) => { const G = two({carry: {cid: 'peri', star, scars}}), me = R.you(G); G.pending = []; me.bench = []; me.board = [{uid: 900, cid: 'peri', star: Math.min(3, star), items: [], c: 3, r: 7, scars, ...(star > 3 && {plat: true})}]; return R.startFight(G).B.units.find(y => y.side === 'A'); };

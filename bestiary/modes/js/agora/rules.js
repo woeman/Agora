@@ -72,7 +72,7 @@ export function newGame(setup) {
   G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
   if (carried) {
     const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
-    you(G).carry = {cid: d.id, star, scars, by, now: !!carried.now};
+    you(G).carry = {cid: d.id, star, scars, by, ...carried.now && {now: true}};
     if (G.foes) { // the rivals won their own first match, and each of them carries somebody too
       const gap = id => Math.abs(byId[id].cost - d.cost), near = ids => shuffle(R, ids.filter(id => id !== d.id)).sort((a, b) => gap(a) - gap(b));
       const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
