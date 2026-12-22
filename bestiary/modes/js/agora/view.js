@@ -106,6 +106,7 @@ const counselPic = c => pic(headSrc(c.id), initials(c.name));
 
 // ================================================================== the setup screen
 import {RIGGED} from '../../../js/roster.js';
+import {isUnlocked} from '../../../js/regions.js';
 import {fullRoster, saveSlot} from '../../../js/edition.js';
 const SAVE = fullRoster ? 'agora-modes-setup' : 'agora-rigs-setup';
 let setup = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || null; } catch { return null; } })() || {preset: 'classic', layers: [], region: 'mideast'};
@@ -852,7 +853,7 @@ function inspectOffer(index,level=1) {
 // ------------------------------------------------------------------ what is selected
 function galleryLink(d,star=1) {
   const query=rankForm(d.id,star) && star>1 ? '?star='+star : '';
-  return RIGGED.has(d.id)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html'+query+'#'+d.id+'">View in 3D ↗</a>':'';
+  return RIGGED.has(d.id) && isUnlocked(d)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html'+query+'#'+d.id+'">View in 3D ↗</a>':'';
 }
 function traitTags(d) {
   return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>

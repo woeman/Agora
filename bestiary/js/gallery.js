@@ -1,4 +1,6 @@
-import {CREATURES,REALMS,TRAITS,traitsOf,vellumLink} from './data.js';
+import {CREATURES,MODELLED,REALMS,TRAITS,realmsOf,traitsOf,vellumLink} from './data.js';
+import {REGIONS,isUnlocked,regionOf} from './regions.js';
+import {fullRoster} from './edition.js';
 import {emblem} from './synergies.js';
 import {comparison} from './compare.js';
 import {RIGGED} from './roster.js';
@@ -13,13 +15,16 @@ bindShopArtFallback();
 import {entries} from './mesopotamia.js';
 
 const $=id=>document.getElementById(id);
-const creatures=CREATURES.filter(c=>RIGGED.has(c.id)).sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));
+const everyone=[...CREATURES].sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));
+// An open region shows its models. A locked one shows only the paintings.
+// The unlisted ?roster=full link opens every model, for development.
+const creatures=everyone.filter(c=>(fullRoster||isUnlocked(c)) && (RIGGED.has(c.id)||MODELLED.has(c.id)));
 const tones=['','#becaca','#75d69c','#7bbef8','#e1a4fa','#ffd475'];
 const motion=import('./showcase.js').then(({showcase})=>showcase($('gGl'),progress)).catch(()=>null);
 let viewer,request,active,playing=false,star=1,held=null;
 const initialStar=Number(new URLSearchParams(location.search).get('star'));
 if([1,2,3].includes(initialStar))star=initialStar;
-let group=creatures;
+let group=creatures, region=REGIONS[0].id;
 function progress(time,duration){
   $('scrub').value=Math.round(time/duration*1000);
   $('scrub').style.setProperty('--progress', $('scrub').value/10+'%');
@@ -55,7 +60,7 @@ function focusStage(on){
   if(!on && innerWidth<=960)$('gStage').scrollIntoView({block:'start'});
 }
 $('focusView').onclick=()=>focusStage(!document.body.classList.contains('focused'));
-const clipNames={idle:'Idle',watch:'Watch',walk:'Walk',taunt:'Challenge',cast:'Cast',salute:'Salute',hit:'Hit reaction',breath:'Breath',display:'Display',death:'Fall',attack:'Attack'};
+const clipNames={still:'Still',idle:'Idle',watch:'Watch',walk:'Walk',taunt:'Challenge',cast:'Cast',salute:'Salute',hit:'Hit reaction',breath:'Breath',display:'Display',death:'Fall',attack:'Attack'};
 const pincers={attack:'Left pincer',attack2:'Right pincer',attack3:'Double clamp',attack4:'Backhand',cast:'Sun Gate · Sting'};
 const bullTakes={attack:'Right hook',attack2:'Rising uppercut',attack3:'Double hammer',attack4:'Backhand',cast:'Bull Rush'};
 const ossuaryTakes={attack:'Raking swipe',attack2:'Rising claw',attack3:'Pounce',attack4:'Shoulder rush',cast:'Tail Spines'};
@@ -195,11 +200,10 @@ $('gBonds').onclick=e=>{
   const button=e.target.closest('[data-peer]');
   if(!button)return;
   const d=creatures.find(x=>x.id===button.dataset.peer);
-  if(!group.includes(d)){
-    $('gRealm').value=$('price').value=$('search').value='';
-    filter();
-  }
-  show(d);
+  if(!group.includes(d) || region!==regionOf(d)){
+    $('search').value='';
+    enter(regionOf(d),d);
+  }else show(d);
   if(innerWidth<=960)$('gStage').scrollIntoView({block:'start'});
 };
 function reveal(button){
@@ -287,42 +291,119 @@ function count(d){
   const n=group.indexOf(d)+1;
   $('gCount').textContent=n ? String(n).padStart(2,'0')+' / '+String(group.length).padStart(2,'0') : 'No matches';
 }
-function filter(){
-  const realm=$('gRealm').value, cost=$('price').value, query=$('search').value.trim().toLowerCase();
-  group=creatures.filter(d=>(!realm||d.realm===realm)&&(!cost||d.cost===+cost)&&
-    [d.name,...traitsOf(d).map(k=>TRAITS[k]?.name||'')].some(s=>s.toLowerCase().includes(query)));
-  $('gList').innerHTML=group.map(d=>`<button class="gi" type="button" data-id="${d.id}" data-tier="${d.cost}" style="--tone:${tones[Math.min(d.cost,5)]}">
-    <span class="art">${painting(d,'art/',rankForm(d.id,star)?.star)}</span><span class="gn">${d.name}</span><span class="cost">${d.cost}</span></button>`).join('');
-  $('gPrev').disabled=$('gNext').disabled=group.length<2;
-  if(!group.length){
-    $('gList').innerHTML='<p>No creatures match. <button type="button">Clear filters</button></p>';
-    $('gList').querySelector('button').onclick=()=>{$('gRealm').value=$('price').value=$('search').value='';filter()};
-    $('gCount').textContent='No matches';return;
+// The shelf is one region at a time, in the shop's order: one gold up to
+// five, then the dragons. That keeps about 25 creatures in view, not 100.
+const tierOf=d=>d.dragon?'dragon':String(d.cost);
+const tiers=['1','2','3','4','5','dragon'].map(id=>({id,name:id==='dragon'?'Dragons':id+' gold'}));
+const lock='<svg aria-hidden="true"><use href="#lock"/></svg>';
+const opened=d=>creatures.includes(d);
+const isOpen=id=>creatures.some(d=>regionOf(d)===id);
+function tile(d){
+  const tone=`data-tier="${d.cost}" style="--tone:${tones[Math.min(d.cost,5)]}"`;
+  const face=(open)=>`<span class="art">${painting(d,'art/',open?rankForm(d.id,star)?.star:1)}</span><span class="gn">${d.name}</span><span class="cost">${d.cost}</span>`;
+  return opened(d)
+    ? `<button class="gi" type="button" data-id="${d.id}" ${tone}>${face(true)}</button>`
+    : `<div class="gi locked" role="img" aria-label="${d.name}, ${d.cost} gold, locked" ${tone}>${face(false)}<span class="bar">${lock}</span></div>`;
+}
+function enter(id,pick){
+  region=id;
+  $('gRealm').replaceChildren(new Option('All lands',''),...realmsOf(id).map(k=>new Option(REALMS[k].name,k)));
+  filter(pick);
+}
+function filter(pick){
+  const realm=$('gRealm').value, query=$('search').value.trim().toLowerCase();
+  const found=everyone.filter(d=>[d.name,...traitsOf(d).map(k=>TRAITS[k]?.name||'')].some(s=>s.toLowerCase().includes(query)));
+  const shelf=found.filter(d=>regionOf(d)===region && (!realm||d.realm===realm));
+  const open=isOpen(region);
+  for(const tab of $('gRegions').children){
+    const here=tab.dataset.region===region;
+    tab.setAttribute('aria-pressed',String(here));
+    // While searching, each tab says how many it holds, so a creature in another region is never lost.
+    tab.querySelector('.n').textContent=found.filter(d=>regionOf(d)===tab.dataset.region).length;
   }
-  for(const b of $('gList').children)b.onclick=()=>show(group.find(d=>d.id===b.dataset.id));
-  const chosen=group.find(d=>d.id===(active?.id||location.hash.slice(1)))||group[0];
+  $('gList').innerHTML=tiers.map(t=>{
+    const row=shelf.filter(d=>tierOf(d)===t.id);
+    return row.length?`<section class="tier" data-group="${t.id}" aria-label="${t.name}"><h3>${t.name}<small>${row.length}</small></h3><div class="row">${row.map(tile).join('')}</div></section>`:'';
+  }).join('');
+  for(const chip of $('gTiers').children)chip.disabled=!shelf.some(d=>tierOf(d)===chip.value);
+  $('gList').scrollTo(0,0);
+  $('gLocked').hidden=open;
+  if(!open)$('gLocked').innerHTML=lock+'<span>'+REGIONS.find(r=>r.id===region).short+' is locked for now.</span>';
+  if(!shelf.length){
+    $('gList').innerHTML='<p>No creatures match. <button type="button">Clear filters</button></p>';
+    $('gList').querySelector('button').onclick=()=>{$('gRealm').value=$('search').value='';filter()};
+  }
+  // A locked shelf is only for looking. The model on the stage, and the arrows beside it, stay as they were.
+  if(!open){
+    $('gCount').textContent=shelf.length+' locked';
+    if(!active)show(creatures[0]);
+    return;
+  }
+  group=shelf.filter(opened);
+  $('gPrev').disabled=$('gNext').disabled=group.length<2;
+  if(!group.length){$('gCount').textContent='No matches';return}
+  const chosen=pick||group.find(d=>d.id===(active?.id||location.hash.slice(1)))||group[0];
   if(chosen===active) {
     count(active);
-    for(const b of $('gList').children){
+    for(const b of $('gList').querySelectorAll('[data-id]')){
       b.setAttribute('aria-pressed',String(b.dataset.id===active.id));
       if(b.dataset.id===active.id)reveal(b);
     }
   }else show(chosen);
 }
+function seeAll(on){
+  document.body.classList.toggle('all',on);
+  $('gAll').setAttribute('aria-pressed',String(on));
+  $('gAll').textContent=on?'Show less':'See all';
+}
+$('gAll').onclick=()=>{
+  const on=!document.body.classList.contains('all');
+  seeAll(on);
+  document.querySelector('.library').scrollIntoView({block:on?'start':'nearest'});
+};
+$('gList').onclick=e=>{
+  const button=e.target.closest('[data-id]');
+  if(!button)return;
+  // On a phone the full shelf runs down the page, so close it and go back up to the model.
+  if(document.body.classList.contains('all')){
+    seeAll(false);
+    if(innerWidth<=960)$('gStage').scrollIntoView({block:'start'});
+  }
+  show(creatures.find(d=>d.id===button.dataset.id));
+};
 function step(dir){
   if(group.length>1)show(group[(group.indexOf(active)+dir+group.length)%group.length]);
 }
-$('gRealm').add(new Option('All lands',''));
-for(const k of new Set(creatures.map(c=>c.realm))) $('gRealm').add(new Option(REALMS[k].name,k));
-for(const cost of new Set(creatures.map(c=>c.cost))) $('price').add(new Option(cost+' gold',cost));
-$('gRealm').onchange=$('price').onchange=$('search').oninput=filter;
+for(const r of REGIONS){
+  const b=document.createElement('button');
+  b.type='button';b.dataset.region=r.id;b.title=r.name;
+  b.classList.toggle('shut',!isOpen(r.id));
+  b.innerHTML='<span>'+r.short+'</span><small>'+(isOpen(r.id)?'':lock+'<i>Locked, </i>')+'<b class="n"></b></small>';
+  b.onclick=()=>enter(r.id);
+  $('gRegions').append(b);
+}
+for(const t of tiers){
+  const b=document.createElement('button');
+  b.type='button';b.value=t.id;b.setAttribute('aria-label','Go to '+t.name);
+  b.innerHTML=t.id==='dragon'?'Dragons':t.id+'<svg aria-hidden="true"><use href="#coin"/></svg>';
+  b.onclick=()=>{
+    const pane=$('gList'), part=pane.querySelector('[data-group="'+t.id+'"]');
+    if(document.body.classList.contains('all') && innerWidth<=960)return part.scrollIntoView({block:'start'});
+    const a=pane.getBoundingClientRect(), p=part.getBoundingClientRect();
+    pane.scrollBy(innerWidth<=960?p.left-a.left-10:0,innerWidth<=960?0:p.top-a.top);
+  };
+  $('gTiers').append(b);
+}
+$('gRealm').onchange=$('search').oninput=()=>filter();
 $('gPrev').onclick=()=>step(-1);$('gNext').onclick=()=>step(1);
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.body.classList.contains('focused')){focusStage(false);return}
   if($('comparison').open||e.target.closest('input,select')||e.altKey||e.metaKey||e.ctrlKey)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
 });
-filter();
+// A shared link opens on its creature's own region. A link to a locked one opens on the first region.
+const linked=creatures.find(d=>d.id===location.hash.slice(1));
+enter(linked?regionOf(linked):REGIONS[0].id);
 
 window.addEventListener('resize',()=>{
   const picked=$('gList').querySelector('[aria-pressed=true]');
