@@ -83,7 +83,7 @@ function sagaActions(G,next){
     (next?'<button class="btn pri" data-a="next">Continue to '+escape(next.num)+'</button>':'');
 }
 
-export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',title='Match chronicle',record='',story='',ending='',sample=false,traits=[],saga=false,travel='',next=null}={}){
+export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',title='Match chronicle',record='',story='',ending='',finale='',sample=false,traits=[],saga=false,travel='',next=null}={}){
   const history=G.history,r=history[at],s=tally(history);
   const lead=s.roster[0],top=lead&&s.damage>0;
   const form=top&&(nightForm(lead.cid,lead.star)||rankForm(lead.cid,lead.star));
@@ -110,6 +110,7 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
       (form?'<em>'+escape(form.title)+'</em>':'')+'<p>'+number(lead.dealt)+' damage · '+Math.round(100*lead.dealt/s.damage)+'% of team</p><p>'+lead.rounds+(lead.rounds===1?' battle · ':' battles · ')+lead.finishes+(lead.finishes===1?' finishing blow':' finishing blows')+'</p></div></div>':''}
     </div>
     ${ending?'<section class="act-ending"><h3>The Water Has Gone</h3><p>'+escape(ending)+'</p></section>':''}
+    ${finale||''}
     ${travel}
     <div class="chron-columns">
       <section>

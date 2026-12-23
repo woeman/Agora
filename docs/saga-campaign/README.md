@@ -67,6 +67,23 @@ A 3-star champion that is traded wins 39%. The trade still sends on a one-star r
 
 Parts 1 and 2 were not changed. Part 1, with no champion, wins 68%. Part 2 wins 26%, 20% and 29% at 1, 2 and 3 stars, all under the 30% floor. That is the live shrine, and it is written here rather than retuned.
 
+## Stage 4 — the first five minutes
+
+Parts 3, 4 and 5 were opened as a new player at 390×844. The story cards now set the place and leave the rule for the moment it matters.
+
+| Moment | Sentence shown once |
+|---|---|
+| Relic | Pick one relic. It stays with a creature for the match. |
+| Vault | Choose once: keep your champion, trade it, or let the water corrupt it. |
+| Senate | Back one law. Bought votes cost gold and count double. |
+| Gate | Put gold in while two Mesopotamians stand on your floor. |
+
+The vault cards show the health and attack change before the tap. The senate shows the next vote price, and that the winning law pays 2 gold. The gate buttons show the gold they spend. Saga III–V text stays at least 13px, and the match buttons are at least 44px. The music button sits in the top corner so it does not cover the shop.
+
+Winning part 5 shows the champion, stars, scars and the vault choice, using the existing portrait.
+
+Screenshots: `vault-part3-390.png`, `senate-part4-390.png`, `gate-part5-390.png`, `play-part5-390.png`, `ending-part5-390.png`.
+
 Rejected part 3 eases, measured earlier on this branch:
 - No wild-round drops: a 2-star champion won about 70%. Too easy.
 - No nemesis: the 2-star vault choices landed near 48–50%, but the hunter left the match.

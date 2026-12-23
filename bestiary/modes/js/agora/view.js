@@ -230,14 +230,13 @@ function storyModal() {
   G.storyOpen = false;
   modal(`<div class="story-modal">
     <div class="story-kicker">Saga ${esc(Saga.title(here))} · ${esc(st.place)}</div>
-    <h2>${esc(here.name)}</h2>
+    <h2>${esc(st.place)}</h2>
     ${st.open.map(line => `<p>${esc(line)}</p>`).join('')}
     <div class="row"><button type="button" class="btn pri" data-go>${esc(st.go)}</button></div>
   </div>`, false);
   $('box').onclick = e => {
     if (!e.target.closest('[data-go]')) return;
     close();
-    if (G.setup.sagaMap === 5 && L.SAGA_STORY[5]?.hints?.gate) toast(L.SAGA_STORY[5].hints.gate, 7000);
     next();
   };
 }
@@ -1286,6 +1285,7 @@ function sagaSenateModal(q) {
         <span class="vote-sum">Casting <b>${baseVotes + buy * 2}</b>${totalCost ? ` (−${totalCost} gold)` : ''}</span>
       </div>
       <div class="vote"><label class="stone-opt"><input type="checkbox" id="smMove" ${stone ? 'checked' : ''} ${ready ? '' : 'disabled'}><span><b>Set in Stone:</b> ${ready ? 'make your backed law last one more stage if it passes.' : G.stoneLaw ? 'a law is already set in stone this stage.' : 'recharging for one stage.'}</span></label></div>
+      <p class="law-pay">Backing the winning law pays 2 gold.</p>
       <div class="row"><button type="button" class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast ${baseVotes + buy * 2} votes</button></div>
     </div>`;
     modal(h);
@@ -1385,7 +1385,7 @@ function sagaGateModal() {
           <path d="${SHAPES.gate}" fill="rgba(45,110,190,.16)" stroke="rgba(242,201,125,.55)" stroke-width="1.3"/>
           <path d="${SHAPES.gate}" fill="${fillCol}" stroke="#ffe2a9" stroke-width="1" opacity="${done ? 1 : .85}" clip-path="url(#sgm)"/>
         </svg>
-        <p>${esc(R.wonderTxt(G, wid))} First to ${cost} gold keeps it for the match; others get half back.</p>
+        <p>${esc(R.wonderTxt(G, wid))} First to ${cost} gold keeps it. First to halfway takes 2 gold. Others get half back.</p>
       </div>
       <div class="gate-list">${players}</div>
       ${controls}
@@ -1564,11 +1564,30 @@ function travelChoice() {
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
     <p aria-live="polite">${name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}${now.corrupt ? 'bears the dark water’s taint. It ' : ''}joins you partway through the next match, stars and all${now.item ? ', with the item it carries' : ''}${now.legacy ? ' and the strength kept from the trade' : ''}. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
 }
+function campaignFinale() {
+  const kept = G.travels?.cid ? G.travels : R.you(G).carry;
+  const choice = Saga.choices()[3];
+  const said = {keep: 'You kept your champion at the vault.', trade: 'You traded your champion at the vault.', corrupt: 'You let the water corrupt your champion.'};
+  if (!kept?.cid || !byId[kept.cid]) return `<section class="act-finale"><h3>Your champion</h3><p>You finished alone.</p>${said[choice] ? `<p>${said[choice]}</p>` : ''}</section>`;
+  const star = kept.star || 1, scars = kept.scars || 0;
+  return `<section class="act-finale">
+    <h3>Your champion</h3>
+    <div class="finale-champ">
+      <span class="chron-face${kept.corrupt ? ' corrupt' : ''}${star > 3 ? ' plat' : ''}">${portrait(byId[kept.cid], undefined, Math.min(3, star))}</span>
+      <div>
+        <b>${esc(byId[kept.cid].name)}</b>
+        <p>${stars(star)}${scars ? ` · ${scarWord(scars)}` : ' · no scars'}${kept.corrupt ? ' · corrupted' : ''}${kept.item ? ` · ${esc(itemName(kept.item))}` : ''}</p>
+        ${said[choice] ? `<p>${said[choice]}</p>` : ''}
+      </div>
+    </div>
+  </section>`;
+}
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1), st = L.SAGA_STORY[here.n];
   if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: 'Finish first to clear ' + Saga.title(here) + '. Anything you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null, story: st?.close || '', ending: st?.ending || '',
+    finale: here.n === 5 && G.over.won ? campaignFinale() : '',
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
 function gameOver(returning=false) {

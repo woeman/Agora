@@ -350,42 +350,39 @@ export const SAGA_STORY = {
   3: {
     place: 'The Buried Treasury',
     open: [
-      'The floodwaters retreat into cracked vaults, leaving sunken relics on the stone.',
-      'On the far plinth glows the Tablet of Destinies—it answers only a Mesopotamian hand.',
-      'Before the vault closes, the water will ask what your champion is worth.',
+      'The flood has left the vault, and relics lie on the wet stone.',
+      'Your champion waits with you at the closed door.',
     ],
     go: 'Enter the Treasury',
     close: 'The vault seals behind you; what you kept, or traded away, walks out into the sun.',
     hints: {
-      relic: 'Pick one relic at the stage 2, 4 and 6 carousels—the Tablet of Destinies bonds only to a Mesopotamian creature.',
-      midpoint: 'Choose once before stage 4: keep your champion with another scar, trade it for a rarer champion with one star, no scars and no upkeep, or let the water corrupt it.',
+      relic: 'Pick one relic. It stays with a creature for the match.',
+      midpoint: 'Choose once: keep your champion, trade it, or let the water corrupt it.',
     },
   },
   4: {
     place: 'The Sun Court',
     open: [
-      'Above the receding flood stands the sunlit court, where three carved stelae wait for a decree.',
-      'Hammurabi takes your seat at the bench with two votes and the power to set a law in stone.',
-      'Every stage the senate sits in place of the carousel—gold buys extra votes, and every rival weighs the scales.',
+      'The court is dry, and three stelae wait for a decree.',
+      'Hammurabi holds your seat.',
     ],
     go: 'Take Your Seat',
     close: 'Your laws stand over the drying city; ahead rises the blue brick of the gate.',
     hints: {
-      senate: 'Back one of three laws each stage. Each extra vote you buy counts double, and backing the winning law pays 2 gold.',
+      senate: 'Back one law. Bought votes cost gold and count double.',
     },
   },
   5: {
     place: 'The Ishtar Gate',
     open: [
-      'The flood has drained back to the walls of Babylon, where the blue-brick Ishtar Gate waits to rise.',
-      'There is no carousel here. Every keeper builds their own gate between fights, gold by gold.',
-      'Field at least two Mesopotamian creatures to put gold in—the first to finish claims the Gate’s power for the match.',
+      'The flood has gone back to the walls of Babylon.',
+      'The blue gate is still only a promise in the brick.',
     ],
     go: 'Raise the Gate',
     close: 'The blue bricks stand dry in the sun, and the flood is over.',
-    ending: 'The water has gone. The Middle East act is complete—the Confluence and Africa are still to come.',
+    ending: 'The water has gone. The Middle East act is complete.',
     hints: {
-      gate: 'Put gold into your Ishtar Gate between fights while fielding at least 2 Mesopotamian creatures; the first to finish keeps its power for the match. First to halfway takes 2 gold.',
+      gate: 'Put gold in while two Mesopotamians stand on your floor.',
     },
   },
 };

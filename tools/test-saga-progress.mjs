@@ -390,10 +390,14 @@ assert(view.includes('lawTeamLine'), 'the senate shows what a law would do for y
 assert(view.includes('buy * 2'), 'Saga IV bought votes count double on the senate button');
 assert(view.includes('each counting double'), 'the senate says each bought vote counts double');
 assert(view.includes('At two stars'), 'the trade shows health and attack at two stars');
-assert.equal(L.SAGA_STORY[4].hints.senate, 'Back one of three laws each stage. Each extra vote you buy counts double, and backing the winning law pays 2 gold.');
-assert(L.SAGA_STORY[5].hints.gate.includes('First to halfway takes 2 gold.'));
-assert(L.SAGA_STORY[3].hints.midpoint.includes('Trade it for a rarer champion with one star, no scars and no upkeep') || L.SAGA_STORY[3].hints.midpoint.includes('trade it for a rarer champion with one star, no scars and no upkeep'));
+assert.equal(L.SAGA_STORY[4].hints.senate, 'Back one law. Bought votes cost gold and count double.');
+assert.equal(L.SAGA_STORY[5].hints.gate, 'Put gold in while two Mesopotamians stand on your floor.');
+assert.equal(L.SAGA_STORY[3].hints.relic, 'Pick one relic. It stays with a creature for the match.');
+assert.equal(L.SAGA_STORY[3].hints.midpoint, 'Choose once: keep your champion, trade it, or let the water corrupt it.');
 assert(!/stronger/.test(L.SAGA_STORY[3].hints.midpoint), 'the vault hint does not call the trade stronger');
+assert(view.includes('campaignFinale'), 'winning part 5 shows the champion, stars, scars and vault choice');
+assert(view.includes('Backing the winning law pays 2 gold.'), 'the senate shows the gold paid for the winning law');
+assert(!view.includes('toast(L.SAGA_STORY[5].hints.gate'), 'the gate rule is not toasted again after the story');
 const sagaPlay = readFileSync(new URL('../tools/playtest-saga.mjs', import.meta.url), 'utf8');
 assert(sagaPlay.includes('buildBalanced();\n    shop();'), 'balanced play sets gate gold aside before shopping');
 console.log('saga progress ok');

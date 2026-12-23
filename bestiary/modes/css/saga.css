@@ -58,6 +58,14 @@
 #box .act-ending{padding:16px 20px;border-top:1px solid #857150;background:linear-gradient(120deg,#0f2036,#182a38);text-align:left}
 #box .act-ending h3{margin:0 0 6px;font:600 24px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
 #box .act-ending p{margin:0;font:500 16px/1.45 'Cormorant Garamond',Georgia,serif;color:#f3e8d2}
+#box .act-finale{padding:16px 20px;border-top:1px solid #857150;background:#101a30;text-align:left}
+#box .act-finale h3{margin:0 0 10px;font:600 24px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
+#box .act-finale .finale-champ{display:flex;gap:12px;align-items:center}
+#box .act-finale .chron-face{flex:none;width:72px;height:72px;border-radius:50%;overflow:hidden;border:2px solid #e2b766}
+#box .act-finale .chron-face :is(img,svg){width:100%;height:100%;object-fit:cover}
+#box .act-finale b{display:block;font:600 18px/1.2 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
+#box .act-finale p{margin:4px 0 0;font:500 15px/1.4 Georgia,serif;color:#f3e8d2}
+.saga-senate .law-pay{margin:0 0 10px;font-size:14px;color:#ffe2a9}
 /* Saga IV (Sun Court senate): stone law chip, escalating vote bar, vote count & result */
 #strip .chipx.stone{border-color:#d8ba78;color:#fff0c4;background:#2e2618cc}
 .saga-senate .senate-sub{margin:0 0 10px;font-size:14px;color:#dce6f4}
@@ -134,9 +142,27 @@ html[data-saga-map] {
 html[data-saga-map] :is(.btn, .chipx, .choice i, .choice span, .fine, .chron-kicker, .chron-key, .chron-record, .meta, .reading-note, .u .st, .tag .nm, .floor .cap, .floor .foecap, .sky .lbl, .num.mi, #ov3 .st, #ov3 .num, .meter button, .meter footer, .meter small, .meter span, .meter b, .meter select, .watch-controls .btn) {
   font-size: max(13px, 1em) !important;
 }
-html[data-saga-map] :is(#box .travel-row small, #box .travel-row b, #box .chron-kicker, #box .chron-key, #box .chron-record, #shopbar .gold em, .top #stats span, .top #stats small, .top a.back, .top #menuBtn, .top #strip .chipx, .top #strip .round, #game #inspect, #game #tools .btn, #game #tray button, #game #tray span, #game #tray b, #game #floor .cap, #game #lobby .pl, #game #lobby .pl .n, #game #lobby .pl.me b, #game #traits .bond span, #game #traits .bond strong, #game #shopbar .btn, #game #shopbar button[data-a], #game #shopbar .gold b, #game #shop .card .nm, #game #shop .card[data-long=true] .nm, #game #shop .card .pr, #game #shop .card .tr, #game #sel .selected-champ .selection-actions .btn, #game #sel .veteran, .selected-champ .vitals dt, .champion-link small, .vitals dt, #game .logbox:not([open]) summary::after) {
+html[data-saga-map] :is(#box .travel-row small, #box .travel-row b, #box .chron-kicker, #box .chron-key, #box .chron-record, #shopbar .gold em, .top #stats span, .top #stats small, .top a.back, .top #menuBtn, .top #strip .chipx, .top #strip .round, #game #inspect, #game #tools .btn, #game #tray button, #game #tray span, #game #tray b, #game #floor .cap, #game #lobby .pl, #game #lobby .pl .n, #game #lobby .pl.me b, #game #traits .bond span, #game #traits .bond strong, #game #traits .bond small, #game #shopbar .btn, #game #shopbar button[data-a], #game #shopbar .gold b, #game #shop .card .nm, #game #shop .card[data-long=true] .nm, #game #shop .card .pr, #game #shop .card .tr, #game #shop .card .origin, #game #sel .selected-champ .selection-actions .btn, #game #sel .veteran, .selected-champ .vitals dt, .champion-link small, .vitals dt, #game .logbox:not([open]) summary::after, #game #coach, #advice, .arm-toggle) {
   font-size: 13px !important;
 }
+html[data-saga-map] :is(#shopbar button, #shopbar .gold, #tools .btn, #tools [data-fill], .arm-toggle, #box button, #box .choice, #sky.saga-gate, .saga-senate .vote-ctl .btn, .chron-actions .btn) {
+  min-height: 44px;
+}
+html[data-saga-map] #box .choice { min-height: 44px; }
+html[data-saga-map] .saga-senate .vote-ctl .btn { min-width: 44px; }
+html[data-saga-map] .saga-senate .stone-opt { min-height: 44px; align-items: center; }
+html[data-saga-map] .saga-senate .stone-opt input { width: 22px; height: 22px; }
+html[data-saga-map] #musicChip { width: 44px !important; height: 44px !important; padding: 8px; opacity: .85; left: auto !important; right: max(4px, env(safe-area-inset-right)) !important; top: max(2px, env(safe-area-inset-top)) !important; bottom: auto !important; }
+html[data-saga-map] #game .logbox:not([open]) { width: 78px !important; }
+html[data-saga-map] #toast { top: auto; bottom: 34%; }
+html[data-saga-map] #strip .round { min-width: 44px !important; min-height: 44px !important; height: 44px !important; font-size: 13px !important; }
+html[data-saga-map] #game #shop .offer-info { width: 44px !important; height: 44px !important; }
+html[data-saga-map] #game #traits .bond { min-height: 44px; }
+html[data-saga-map] #game .logbox:not([open]) { overflow: hidden; width: 56px !important; }
+html[data-saga-map] #game .logbox:not([open]) #log { display: none; }
+html[data-saga-map] #game .logbox:not([open]) summary { font-size: 0 !important; }
+html[data-saga-map] #game .logbox:not([open]) summary::after { content: "Log"; color: #f2e5cb; font-size: 13px !important; }
+html[data-saga-map] #game .logbox #log, html[data-saga-map] #game .logbox b { font-size: 13px !important; }
 html[data-saga-map] #game #shopbar button.btn[data-a=fight] {
   font-size: max(14px, var(--size)) !important;
 }
