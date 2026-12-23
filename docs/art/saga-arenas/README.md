@@ -7,10 +7,10 @@ Polished GLB models, loaders, build sources, and live mid-fight review screensho
 | Arena | Preview URL | Model | Before → After Size | Meshes (Before → After) | Textures |
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | **Saga III · Buried Treasury** | `bestiary/modes/agora.html?mode=buried-treasury` | `bestiary/saga/buried-treasury.glb` | 6.21 MB → **5.04 MiB** (5.28 MB decimal) | 67 → **16** (15 runtime) | 33 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO + sharp CC0 PBR) |
-| **Saga IV · Sun Court** | `bestiary/modes/agora.html?mode=sun-court` | `bestiary/saga/sun-court.glb` | 8.34 MB → **4.75 MiB** (4.98 MB) | 74 → **20** | 40 WebP (`EXT_texture_webp`) |
+| **Saga IV · Sun Court** | `bestiary/modes/agora.html?mode=sun-court` | `bestiary/saga/sun-court.glb` | 8.34 MB → **7.33 MiB** (7.69 MB decimal) | 74 → **23** (22 runtime) | 54 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO + CC0 PBR) |
 | **Saga V · Ishtar Gate** | `bestiary/modes/agora.html?mode=ishtar-gate` | `bestiary/saga/ishtar-gate.glb` | 7.30 MB → **7.56 MiB** (7.93 MB decimal) | 54 → **18** (17 runtime) | 42 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO) |
 
-All three models preserve the exact 7×8 battle floor size and position (`X [-3.500, 3.500], Y [-0.140, 0.000], Z [-4.238, 4.238]`), use `KHR_mesh_quantization` + `EXT_texture_webp`, stay well under 25 meshes, and contain zero embedded real-time lights. Stage 1 of the realism overhaul upgrades **Ishtar Gate** (below) with 256-sample Cycles baked lighting & contact AO, CC0 photographic PBR scans, broken hand-worn geometry, and scoped AgX tone mapping while staying strictly under 8 MB (`7,782,988` bytes).
+All three models preserve the exact 7×8 battle floor size and position (`X [-3.500, 3.500], Y [-0.140, 0.000], Z [-4.238, 4.238]`), use `KHR_mesh_quantization` + `EXT_texture_webp`, stay under 8.00 MB decimal and `<= 25` meshes, and contain zero embedded or added real-time lights. All three arenas now feature 256-sample Blender Cycles baked lighting & contact AO, CC0 photographic PBR scans, hand-worn architectural geometry, and scoped `THREE.AgXToneMapping` without altering champions or any other arena.
 
 ## Shared Material & Architectural Polish (All Three Arenas)
 - **Pale worn limestone fighting floor (`ritual-stone`)**: Replaced the dark muddy brown floor with calm, sunlit pale worn desert limestone/sandstone featuring faint inlaid 7×8 square paving lines, warm recessed stone mortar seams, matte stone ORM (`roughness >= 0.89`, `metalness = 0`), and a soft uniform overhead light wash so dark red and black champions stand out clearly on a 390 px phone.
@@ -49,10 +49,34 @@ Rebuilt from scratch as a **fully underground drowned royal vault** deep below t
 - **Detail Close-ups**: `realism/buried-treasury-closeup.png` (Tablet recess, carved reliefs & steps), `realism/buried-treasury-closeup-collapse.png` (wet bedrock collapse, boulders & drips), `realism/buried-treasury-closeup-alcoves.png` (cracked alcoves, gold/bronze/pottery hoard & black reflective water)
 - **Previous Approved Grey-Box**: `realism/buried-treasury-greybox-*.png`
 
-### Saga IV · Sun Court (`bestiary/js/saga/sun-court.js`)
-- **Three genuinely different carved law stelae**: Replaced the repeated tablet with three distinct museum-style dark diorite carved reliefs packed in a 3-column `1536×1024` atlas with individual 3D heightfields—Left: Sippar Shamash Solar Disc, Law-Priests & Balance Scales; Center: Louvre Code of Hammurabi; Right: Ur-Nammu Libation & Enthroned Goddess Nisaba—each above unique dense vertical Old Babylonian cuneiform columns.
-- **Loosened natural Mesopotamian lawmakers**: Expanded the robed, bearded lawmakers to 6 relaxed seated and standing poses with organic spine leans, torso twists, head tilts/nods, conversational grouping, scroll reading, deliberative gestures, and angled civic staves across both side galleries and the elevated rear Senate balcony.
-- **Braziers, palms & clean central arch**: Sculpted 7-tongue volumetric fires with glowing ember beds in both bronze braziers, rebuilt all 11 canal-bank date palms with arching pinnate crowns, and removed the 6 floating stepped stones hanging inside the central sanctuary arch (`law-sanctuary__sandstone`).
+### Saga IV · Sun Court — High-Noon Realism Overhaul (`bestiary/js/saga/sun-court.js`)
+
+Rebuilt over five iterative render-and-inspect rounds to bring Hammurabi's Senate up to the same photographic film-set / museum reconstruction standard under blazing high-noon light:
+
+- **Verified Limits & Runtime Stats**:
+  - **File size**: `7,686,908` bytes (**7.69 MB** decimal / **7.33 MiB**, limit `< 8 MB`)
+  - **Meshes**: `23` in GLB (`22` runtime meshes after removing the 1-triangle `__lightmap_carrier`, limit `<= 25`)
+  - **Textures**: `54` embedded WebP textures (`<= 2048 px` max dimension, `0` non-WebP images)
+  - **Lights**: `0` embedded or new real-time lights (`totalSceneLights = 8`, identical to stock board lights)
+  - **7×8 Battle Floor Bounds**: Exact `X [-3.500, 3.500], Y [-0.140, 0.000], Z [-4.238, 4.238]`
+- **High-Noon Lighting & Deep Gallery Shade (Blender Cycles Metal GPU, 256 samples)**:
+  - Baked a non-overlapping `2048×2048` `UVMap_Light` (`TEXCOORD_1`) colored diffuse lightmap (`DIRECT + INDIRECT`, `256` samples, OpenImageDenoise) and `2048×2048` contact ambient occlusion pass (`256` samples) under a steep hard white high-noon sun (`(-5.4, 18.5, 5.6)`) and clear midday azure sky dome.
+  - Deep, cool blue-tinted shade beneath both sagging gallery awnings contrasts cleanly against the blazing sunlit pale limestone court floor; backlit cloth translucency (`!gl_FrontFacing`) warms the undersides of the woven linen canopies without washing out the gallery shadows.
+  - Applied `THREE.AgXToneMapping` strictly inside `sun-court.js` `paint()` (restored in `finally`), expanding `board.C.far = 165` only while active and restoring it in `dispose()`.
+- **Materials, Architecture & Sculpted Figures**:
+  - **Fine 1/3-size sun-dried mudbrick (`earthen-brick`) & weathered sandstone (`sandstone`)**: Rescaled mudbrick to dull tan/grey-brown/muted-rose courses with chipped mortar, peeling lime plaster patches, ground dampness, and chipped upper battlements (zero cartoon orange); stripped distant floating village blocks; added chamfered sandstone cornerstones on all four court curb corners.
+  - **Unique `2048×2048` 7×8 pale limestone floor (`ritual-stone`)**: Individual slab tones, hairline cracks, sand-filled seams, and crisp Cycles contact AO beneath the dais steps and curb while staying bright enough for dark champions to pop cleanly on 390 px phones.
+  - **Three unique carved diorite law stelae (`law-relief`), monolithic diorite throne (`basalt`) & hammered bronze braziers (`aged-gold`)**: Preserved all three unique 3D-relief black-diorite law stelae (Sippar Shamash Solar Disc, Louvre Code of Hammurabi, Ur-Nammu Libation), re-textured the royal throne in smooth hand-chiseled dark Babylonian diorite matching the stelae, rebuilt both ceremonial fluted bronze brazier bowls with guaranteed outward normals, and paired them with warm baked terracotta & golden beeswax seals on cream parchment scrolls.
+  - **Naturally proportioned sculpted Mesopotamian lawmakers & sagging woven awnings (`cloth-crimson`, `cloth-indigo`, `cloth-cream`, `skin`, `hair`)**: Replaced all 36 toy-like figures with 7.5-head natural-proportion senators wearing continuous water-tight pleated tunics with sculpted diagonal Babylonian wool shawl ridges, seamless draped bell sleeves, sculpted anatomical brows/eye sockets/noses, organic curled beards, and varied Babylonian headwear in muted mineral dyes (sun-faded madder rust, dusty slate-indigo, unbleached raw flax) derived from CC0 `rough_linen`. Replaced the rigid awning blocks with multi-bay sagging catenary woven linen canopies and scalloped border valances supported on grounded bronze columns.
+  - **Oasis canal palms, sunlit desert sand & high-noon sky (`palm-bark`, `leaf`, `sand`, `water`, `sky`)**: Framed both banks of the tapering Euphrates irrigation canal with 11 two-sided dusty-olive date palms (`palm_bark` + dry brown lower fronds) and dark damp river-silt banks so the canal blends naturally into wind-rippled sunlit dunes scattered with weathered sandstone rocks beneath a clear azure high-noon sky.
+
+#### Sun Court Review Pictures (`docs/art/saga-arenas/realism/`)
+
+Captured live in-game during combat after five polish rounds:
+- **Wide (`1280×800`)**: `realism/sun-court-wide.png` · Before/After: `realism/sun-court-compare-wide.png`
+- **Phone (`390×844`)**: `realism/sun-court-390.png` · Before/After: `realism/sun-court-compare-390.png`
+- **Stelae, Throne & Braziers Close-up (`1280×800`)**: `realism/sun-court-closeup.png` · Before/After: `realism/sun-court-compare-closeup.png`
+- **Gallery Detail Close-ups**: `realism/sun-court-closeup-lawmakers.png` (left crimson sagging awning, draped lawmakers & lanterns), `realism/sun-court-closeup-palms-awning.png` (right flax awning, Lamassu guardian & canal date palms)
 
 ### Saga V · Ishtar Gate — Stage 1 Realism Overhaul (`bestiary/js/saga/ishtar-gate.js`)
 
@@ -85,30 +109,31 @@ Captured live in-game during combat after six polish rounds:
 - **Arch & Relief Close-up (`1280×800`)**: `realism/ishtar-gate-closeup.png` · Before/After: `realism/ishtar-gate-compare-closeup.png`
 - **Additional Detail Close-ups**: `realism/ishtar-gate-closeup-statue-brick.png`, `realism/ishtar-gate-closeup-steps-floor.png`, `realism/ishtar-gate-closeup-palms.png`
 
-#### Stage 1 Texture Sources (100% CC0 Public Domain & Self-Authored)
+#### Texture Sources (All Three Arenas — 100% CC0 Public Domain & Self-Authored)
 
-All photographic surface detail is derived strictly from **CC0 1.0 Universal (Public Domain)** PBR scans from [Poly Haven](https://polyhaven.com/textures) combined with self-authored procedural/composited Babylonian masonry, glaze, relief, foliage, and floor maps generated by `blender/saga-arenas/realism_textures.py`:
+All photographic surface detail across Ishtar Gate, Buried Treasury, and Sun Court is derived strictly from **CC0 1.0 Universal (Public Domain)** PBR scans from [Poly Haven](https://polyhaven.com/textures) combined with self-authored procedural/composited Babylonian masonry, glaze, woven linen, relief, foliage, and floor maps:
 
-| Source / Asset | License | Role in Ishtar Gate | Reference URL |
+| Source / Asset | License | Role Across Arenas | Reference URL |
 | :--- | :--- | :--- | :--- |
-| Poly Haven `brick_wall_006` (2k diff/nor/arm/disp) | CC0 1.0 | Mudbrick surface micro-grain & weathering | https://polyhaven.com/a/brick_wall_006 |
-| Poly Haven `clay_plaster` (2k diff/nor/arm/disp) | CC0 1.0 | Sun-dried adobe clay grain, exposed clay under glaze chips, rubble | https://polyhaven.com/a/clay_plaster |
-| Poly Haven `damaged_plaster` (2k diff/nor/arm/disp) | CC0 1.0 | Peeling ancient lime/mud plaster patches on mudbrick walls | https://polyhaven.com/a/damaged_plaster |
-| Poly Haven `blue_plaster_weathered` (2k diff/nor/arm/disp) | CC0 1.0 | Mineral patina & weathering on glazed lapis brick & trim | https://polyhaven.com/a/blue_plaster_weathered |
-| Poly Haven `sandstone_cracks` (2k diff/nor/arm/disp) | CC0 1.0 | Hairline stone cracks & grain on 7×8 floor slabs and worn steps | https://polyhaven.com/a/sandstone_cracks |
+| Poly Haven `brick_wall_006` (2k diff/nor/arm/disp) | CC0 1.0 | Mudbrick surface micro-grain & weathering (Ishtar Gate, Sun Court) | https://polyhaven.com/a/brick_wall_006 |
+| Poly Haven `clay_plaster` (2k diff/nor/arm/disp) | CC0 1.0 | Sun-dried adobe clay grain, glaze-chip clay, broken pottery, terracotta & skin micro-grain | https://polyhaven.com/a/clay_plaster |
+| Poly Haven `damaged_plaster` (2k diff/nor/arm/disp) | CC0 1.0 | Peeling ancient lime/mud plaster patches on mudbrick walls (Ishtar Gate, Sun Court) | https://polyhaven.com/a/damaged_plaster |
+| Poly Haven `blue_plaster_weathered` (2k diff/nor/arm/disp) | CC0 1.0 | Mineral patina & weathering on glazed lapis brick, verdigris & trim | https://polyhaven.com/a/blue_plaster_weathered |
+| Poly Haven `sandstone_cracks` (2k diff/nor/arm/disp) | CC0 1.0 | Hairline stone cracks, 7×8 floor slabs, carved diorite throne & wet limestone detail | https://polyhaven.com/a/sandstone_cracks |
 | Poly Haven `sandstone_blocks_04` (2k diff/nor/arm/disp) | CC0 1.0 | Dressed weathered sandstone blocks, borders, steps & cheek-walls | https://polyhaven.com/a/sandstone_blocks_04 |
-| Poly Haven `old_sandstone_02` (2k diff/nor/arm/disp) | CC0 1.0 | Single-stone carved limestone surface on Lamassu guardian statues | https://polyhaven.com/a/old_sandstone_02 |
-| Poly Haven `dense_sand` (2k diff/nor/arm/disp) | CC0 1.0 | Fine windblown desert sand & floor joint sand | https://polyhaven.com/a/dense_sand |
-| Poly Haven `sandy_gravel_02` (2k diff/nor/arm/disp) | CC0 1.0 | Wind-sorted desert grit & non-repeating sand grain breakup | https://polyhaven.com/a/sandy_gravel_02 |
-| Poly Haven `palm_bark` (2k diff/nor/arm/disp) | CC0 1.0 | Ringed fibrous date-palm trunk bark | https://polyhaven.com/a/palm_bark |
-| Poly Haven `brown_mud_dry` (2k diff/nor/arm/disp) | CC0 1.0 | Grounded mudbrick & earth rubble chunks | https://polyhaven.com/a/brown_mud_dry |
-| Poly Haven `rock_wall_04` (2k diff/nor/arm/disp) | CC0 1.0 | Weathered basalt plinths, tarnished ochre/bronze trim & wet vault bedrock | https://polyhaven.com/a/rock_wall_04 |
+| Poly Haven `old_sandstone_02` (2k diff/nor/arm/disp) | CC0 1.0 | Single-stone carved limestone surface on Lamassu guardian statues & desk seals | https://polyhaven.com/a/old_sandstone_02 |
+| Poly Haven `dense_sand` (2k diff/nor/arm/disp) | CC0 1.0 | Fine windblown desert sand & floor joint sand (Ishtar Gate, Sun Court) | https://polyhaven.com/a/dense_sand |
+| Poly Haven `sandy_gravel_02` (2k diff/nor/arm/disp) | CC0 1.0 | Wind-sorted desert grit, sand breakup & vault silt | https://polyhaven.com/a/sandy_gravel_02 |
+| Poly Haven `palm_bark` (2k diff/nor/arm/disp) | CC0 1.0 | Ringed fibrous date-palm trunk bark & coarse beard/hair fiber normal | https://polyhaven.com/a/palm_bark |
+| Poly Haven `brown_mud_dry` (2k diff/nor/arm/disp) | CC0 1.0 | Grounded mudbrick rubble & flood silt banks | https://polyhaven.com/a/brown_mud_dry |
+| Poly Haven `rock_wall_04` (2k diff/nor/arm/disp) | CC0 1.0 | Weathered basalt plinths, tarnished bronze trim & wet vault bedrock | https://polyhaven.com/a/rock_wall_04 |
 | Poly Haven `castle_brick_07` (2k diff/nor/arm/disp) | CC0 1.0 | Sharp wet dark dressed subterranean limestone masonry (Buried Treasury) | https://polyhaven.com/a/castle_brick_07 |
 | Poly Haven `rock_face` (2k diff/nor/arm/disp) | CC0 1.0 | Stratified wet collapsed cave bedrock (Buried Treasury) | https://polyhaven.com/a/rock_face |
 | Poly Haven `rusty_metal_02` (2k diff/nor/arm/disp) | CC0 1.0 | Tarnished bronze, verdigris, dull hammered gold & oil lamp bowls (Buried Treasury) | https://polyhaven.com/a/rusty_metal_02 |
+| Poly Haven `rough_linen` (2k diff/nor/arm/disp) | CC0 1.0 | Hand-loomed woven linen awnings, valances, parchment & muted mineral-dyed lawmaker robes (Sun Court) | https://polyhaven.com/a/rough_linen |
 | Self-authored (`treasury_textures.py` / `rebuild-buried-treasury.py`) | Project original | Procedural Mesopotamian carved relief rosettes & stepped registers, unique 2048 px cold limestone 7×8 floor, wheel-thrown pottery, and 256-sample Cycles vault lightmap & AO | `blender/saga-arenas/treasury_textures.py` |
-| Self-authored (`realism_textures.py`) | Project original | Procedural Babylonian mudbrick courses, crazed glazed lapis bricks & clay chips, 2048 px unique 7×8 floor slab layout, dual-band olive/dry-brown date-palm fronds, and raised glazed-brick relief re-grading (over existing in-repo `gate-relief` sculpt atlas) | `blender/saga-arenas/realism_textures.py` |
-| Self-authored Cycles bakes (`rebuild-ishtar-gate.py`) | Project original | 2048×2048 256-sample Cycles colored diffuse lightmap (`ishtar_lightmap`) & contact AO (`ishtar_ao`) | `blender/saga-arenas/rebuild-ishtar-gate.py` |
+| Self-authored (`suncourt_textures.py` / `rebuild-sun-court.py`) | Project original | Procedural woven linen border valances, muted mineral dye grading, monolithic dark diorite throne, warm terracotta/beeswax seals, sculpted Babylonian lawmakers, and 256-sample high-noon Cycles lightmap & AO | `blender/saga-arenas/suncourt_textures.py` |
+| Self-authored (`realism_textures.py` / `rebuild-ishtar-gate.py`) | Project original | Procedural Babylonian mudbrick courses, crazed glazed lapis bricks & clay chips, 2048 px unique 7×8 floor slab layout, dual-band olive/dry-brown date-palm fronds, raised glazed-brick relief re-grading, and 256-sample Cycles lightmap & AO | `blender/saga-arenas/realism_textures.py` |
 
 ## Review Pictures (`docs/art/saga-arenas/`)
 
@@ -144,8 +169,13 @@ python3 blender/saga-arenas/pack-treasury-realism.py \
   /tmp/treasury-build/treasury_ao.png \
   bestiary/saga/buried-treasury.glb
 
-# Previous pack-arenas pipeline for Sun Court (Stage 2 pending approval):
-python3 blender/saga-arenas/pack-arenas.py gen-art /tmp/saga-art
-blender --background --python blender/saga-arenas/build-sun-court.py -- <04-sun-court-v01.glb> /tmp/sun-court-mid.glb /tmp/saga-art
-python3 blender/saga-arenas/pack-arenas.py sun-court /tmp/sun-court-mid.glb bestiary/saga/sun-court.glb /tmp/saga-art
+# Stage 2 Sun Court High-Noon Realism pipeline:
+python3 blender/saga-arenas/suncourt_textures.py <cc0_polyhaven_dir> /tmp/suncourt-tex
+blender --background --python blender/saga-arenas/rebuild-sun-court.py -- \
+  <base-sun-court.blend> /tmp/suncourt-tex /tmp/suncourt-build --samples 256
+python3 blender/saga-arenas/pack-suncourt-realism.py \
+  /tmp/suncourt-build/sun-court-raw.glb \
+  /tmp/suncourt-build/suncourt_lightmap.png \
+  /tmp/suncourt-build/suncourt_ao.png \
+  bestiary/saga/sun-court.glb
 ```
