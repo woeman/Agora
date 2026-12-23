@@ -6,7 +6,7 @@ Polished GLB models, loaders, build sources, and live mid-fight review screensho
 
 | Arena | Preview URL | Model | Before → After Size | Meshes (Before → After) | Textures |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **Saga III · Buried Treasury** | `bestiary/modes/agora.html?mode=buried-treasury` | `bestiary/saga/buried-treasury.glb` | 6.21 MB → **2.62 MiB** (2.75 MB decimal, grey-box + Cycles lighting) | 67 → **13** (12 runtime) | 6 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO + Tablet) |
+| **Saga III · Buried Treasury** | `bestiary/modes/agora.html?mode=buried-treasury` | `bestiary/saga/buried-treasury.glb` | 6.21 MB → **5.04 MiB** (5.28 MB decimal) | 67 → **16** (15 runtime) | 33 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO + sharp CC0 PBR) |
 | **Saga IV · Sun Court** | `bestiary/modes/agora.html?mode=sun-court` | `bestiary/saga/sun-court.glb` | 8.34 MB → **4.75 MiB** (4.98 MB) | 74 → **20** | 40 WebP (`EXT_texture_webp`) |
 | **Saga V · Ishtar Gate** | `bestiary/modes/agora.html?mode=ishtar-gate` | `bestiary/saga/ishtar-gate.glb` | 7.30 MB → **7.42 MiB** (7.78 MB decimal) | 54 → **18** (17 runtime) | 42 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO) |
 
@@ -20,33 +20,34 @@ All three models preserve the exact 7×8 battle floor size and position (`X [-3.
 
 ## Arena Changes
 
-### Saga III · Buried Treasury — Stage 2 Grey-Box + Cycles Lighting Pass (`bestiary/js/saga/buried-treasury.js`)
+### Saga III · Buried Treasury — Textured Underground Drowned Royal Vault (`bestiary/js/saga/buried-treasury.js`)
 
-Rebuilt from scratch as a **fully underground drowned royal vault** deep below the Drowned Shrine (zero desert, zero sky, zero dunes, zero outside), currently in its **untextured grey-box + 256-sample Cycles lighting pass** awaiting sign-off before PBR texturing:
+Rebuilt from scratch as a **fully underground drowned royal vault** deep below the Drowned Shrine (zero desert, zero sky, zero dunes, zero outside) and textured across three render-and-inspect passes with sharp CC0 photographic materials, rich lamplit treasure hoards, mirror-reflective black floodwater, soft uneven ceiling-fissure light, and a luminous Tablet of Destinies:
 
 - **Verified Limits & Runtime Stats**:
-  - **File size**: `2,750,192` bytes (**2.75 MB** decimal / **2.62 MiB**, limit `< 8 MB`)
-  - **Meshes**: `13` in GLB (`12` runtime meshes after removing the 1-triangle `__lightmap_carrier`, limit `<= 25`)
-  - **Textures**: `6` embedded WebP textures (`<= 2048 px` max dimension: Cycles 256-sample lightmap, Cycles contact AO, and the 4 preserved incised lapis/gold Tablet of Destinies maps; `0` non-WebP)
+  - **File size**: `5,282,900` bytes (**5.28 MB** decimal / **5.04 MiB**, limit `< 8 MB`)
+  - **Meshes**: `16` in GLB (`15` runtime meshes after removing the 1-triangle `__lightmap_carrier`, limit `<= 25`)
+  - **Textures**: `33` embedded WebP textures (`<= 2048 px` max dimension, `0` non-WebP)
   - **Lights**: `0` embedded or new real-time lights (`totalSceneLights = 8`, identical to stock board lights)
   - **7×8 Battle Floor Bounds**: Exact `X [-3.500, 3.500], Y [-0.140, 0.000], Z [-4.238, 4.238]`
-- **Underground Architecture (Grey-Box Massing)**:
-  - Massive stepped piers with submerged flood-line plinths, recessed carved pilaster/relief niches, heavy corbelled side arches, and soaring pointed vault ribs disappearing into subterranean darkness overhead while leaving the front completely open for `390×844` phone readability.
-  - One dramatic **collapsed corner** on the right bay exposing rough stratified subterranean bedrock, sheared vault ribs, fallen monoliths, angular rubble, flood silt banks, and thin hanging water drips.
-  - Cracked-open sealed treasury alcoves along both sides with fractured leaning stone seal slabs and irregular piles of broken jars, bowls, ingots, cylinder seals, and plaques half sunk in silt and shadow (no neat rows of chests).
-  - Six broad worn steps ascending behind the board into a deep 3-tier corbelled dark stone recess housing the **Tablet of Destinies** (deep blue lapis with gold light strictly inside the cut cuneiform writing).
-  - Recessed flood channels wrapping the board with **shallow black mirror-like water** reflecting the six oil lamps, the Tablet glow, and subtle cool sheen from the overhead crack.
+- **Materials & Architecture**:
+  - **Sharp wet subterranean limestone (`vault-stone`) & carved reliefs (`carved-relief`)**: Crisp photographic dressed ashlar (`CC0 castle_brick_07 + sandstone_blocks_04 + sandstone_cracks`) with dark flood tide-lines, calcareous salt crust, wet roughness drop near water, and deeply incised Babylonian rosettes & stepped cuneiform registers across the shrine portal, pedestal, and pier pilasters. Frontmost ribs thinned/removed so nothing obscures the view.
+  - **Unique `2048×2048` pale cold limestone 7×8 floor (`ritual-stone`)**: Distinct worn slab tones, hairline cracks, damp silt joints, and perimeter flood patina while staying clearly the brightest large surface so dark champions read effortlessly on 390 px phones.
+  - **Collapsed wet bedrock corner (`bedrock`, `silt`)**: High-resolution stratified wet limestone bedrock (`CC0 rock_face + rock_wall_04`), fallen wet boulders, flood silt banks (`CC0 brown_mud_dry + sandy_gravel_02`), and thin hanging water drips.
+  - **Lamplit royal treasury hoards (`dull-gold`, `tarnished-bronze`, `broken-pottery`)**: Irregular heaps of hammered dull old gold chalices, ingots, and sun-disks, verdigris-patinated bronze bowls/ewers/shields (`CC0 rusty_metal_02 + blue_plaster_weathered`), and broken wheel-thrown pottery jars (`CC0 clay_plaster`) half sunk in silt across both cracked side alcoves and flanking the shrine steps (never neat rows).
+  - **Still, shallow black mirror water (`water`)**: Dark glassy channels around the board reflecting all eight flickering oil lamps, the golden Tablet of Destinies, and the upside-down fluted stone piers & sanctuary jambs, with subtle drip micro-ripples.
 - **Three-Source Cycles Lighting (Metal GPU, 256 samples, Cold Blue-Grey vs. Warm Amber)**:
-  1. **Narrow cold pale ceiling-crack shaft (+ volumetric beam & soft circular dust motes)** slashing diagonally onto the middle of the `7×8` board so the fighting floor is clearly the brightest large surface for dark red and black champions, while hushed cold blue-slate bounce keeps carved wall masonry faintly legible (never plain flat black).
-  2. **The Tablet of Destinies' warm amber glow** contained inside the dark rear recess and spilling gently down the upper worn steps.
-  3. **Six small oil lamps** casting intimate warm amber halos on adjacent piers/alcoves and shimmering warm reflection trails across the shallow black floodwater below.
-  - `buried-treasury.js` updates subterranean cold slate fog/background (`0x060b12`), aligned cold crack `sun`, exposure, black lamp-reflecting water shader, volumetric dust shaft, and `THREE.AgXToneMapping` scoped strictly inside `paint()`.
+  1. **Soft, uneven cold ceiling-fissure shaft (+ volumetric dust & circular motes)** shining through protruding broken ceiling teeth onto the `7×8` floor with no hard theatre-spotlight circle, while upper vault ribs fade smoothly into hushed subterranean shadow.
+  2. **Stronger Tablet of Destinies amber glow** (`emissiveIntensity = 8.4`, deep blue lapis with luminous gold writing + warm recessed shrine spill bathing the carved portal jambs and pedestal so the eye goes straight to it).
+  3. **Eight small oil lamps** warming adjacent piers, carved reliefs, and spilled gold/bronze/pottery hoards with warm flame halos and shimmering vertical gold reflections in the black water.
+  - `buried-treasury.js` sets subterranean cold fog (`0x060b12`), aligned ceiling-crack directional shadow, black reflective water shader, wet stone sheen, live metallic oil-lamp hoard glints, and `THREE.AgXToneMapping` scoped strictly inside `paint()`.
 
-#### Stage 2 Grey-Box Review Pictures (`docs/art/saga-arenas/realism/`)
+#### Buried Treasury Review Pictures (`docs/art/saga-arenas/realism/`)
 
-- **Wide (`1280×800`)**: `realism/buried-treasury-greybox-wide.png` · Before/After: `realism/buried-treasury-greybox-compare-wide.png`
-- **Phone (`390×844`)**: `realism/buried-treasury-greybox-390.png` · Before/After: `realism/buried-treasury-greybox-compare-390.png`
-- **Detail Close-ups**: `realism/buried-treasury-greybox-closeup.png` (Tablet recess & steps), `realism/buried-treasury-greybox-closeup-collapse.png` (collapsed bedrock corner & drips), `realism/buried-treasury-greybox-closeup-alcoves.png` (cracked alcoves & half-sunk treasure piles)
+- **Wide (`1280×800`)**: `realism/buried-treasury-wide.png` · Before/After: `realism/buried-treasury-compare-wide.png`
+- **Phone (`390×844`)**: `realism/buried-treasury-390.png` · Before/After: `realism/buried-treasury-compare-390.png`
+- **Detail Close-ups**: `realism/buried-treasury-closeup.png` (Tablet recess, carved reliefs & steps), `realism/buried-treasury-closeup-collapse.png` (wet bedrock collapse, boulders & drips), `realism/buried-treasury-closeup-alcoves.png` (cracked alcoves, gold/bronze/pottery hoard & black reflective water)
+- **Previous Approved Grey-Box**: `realism/buried-treasury-greybox-*.png`
 
 ### Saga IV · Sun Court (`bestiary/js/saga/sun-court.js`)
 - **Three genuinely different carved law stelae**: Replaced the repeated tablet with three distinct museum-style dark diorite carved reliefs packed in a 3-column `1536×1024` atlas with individual 3D heightfields—Left: Sippar Shamash Solar Disc, Law-Priests & Balance Scales; Center: Louvre Code of Hammurabi; Right: Ur-Nammu Libation & Enthroned Goddess Nisaba—each above unique dense vertical Old Babylonian cuneiform columns.
@@ -101,7 +102,11 @@ All photographic surface detail is derived strictly from **CC0 1.0 Universal (Pu
 | Poly Haven `sandy_gravel_02` (2k diff/nor/arm/disp) | CC0 1.0 | Wind-sorted desert grit & non-repeating sand grain breakup | https://polyhaven.com/a/sandy_gravel_02 |
 | Poly Haven `palm_bark` (2k diff/nor/arm/disp) | CC0 1.0 | Ringed fibrous date-palm trunk bark | https://polyhaven.com/a/palm_bark |
 | Poly Haven `brown_mud_dry` (2k diff/nor/arm/disp) | CC0 1.0 | Grounded mudbrick & earth rubble chunks | https://polyhaven.com/a/brown_mud_dry |
-| Poly Haven `rock_wall_04` (2k diff/nor/arm/disp) | CC0 1.0 | Weathered basalt plinths & tarnished ochre/bronze trim micro-grain | https://polyhaven.com/a/rock_wall_04 |
+| Poly Haven `rock_wall_04` (2k diff/nor/arm/disp) | CC0 1.0 | Weathered basalt plinths, tarnished ochre/bronze trim & wet vault bedrock | https://polyhaven.com/a/rock_wall_04 |
+| Poly Haven `castle_brick_07` (2k diff/nor/arm/disp) | CC0 1.0 | Sharp wet dark dressed subterranean limestone masonry (Buried Treasury) | https://polyhaven.com/a/castle_brick_07 |
+| Poly Haven `rock_face` (2k diff/nor/arm/disp) | CC0 1.0 | Stratified wet collapsed cave bedrock (Buried Treasury) | https://polyhaven.com/a/rock_face |
+| Poly Haven `rusty_metal_02` (2k diff/nor/arm/disp) | CC0 1.0 | Tarnished bronze, verdigris, dull hammered gold & oil lamp bowls (Buried Treasury) | https://polyhaven.com/a/rusty_metal_02 |
+| Self-authored (`treasury_textures.py` / `rebuild-buried-treasury.py`) | Project original | Procedural Mesopotamian carved relief rosettes & stepped registers, unique 2048 px cold limestone 7×8 floor, wheel-thrown pottery, and 256-sample Cycles vault lightmap & AO | `blender/saga-arenas/treasury_textures.py` |
 | Self-authored (`realism_textures.py`) | Project original | Procedural Babylonian mudbrick courses, crazed glazed lapis bricks & clay chips, 2048 px unique 7×8 floor slab layout, dual-band olive/dry-brown date-palm fronds, and raised glazed-brick relief re-grading (over existing in-repo `gate-relief` sculpt atlas) | `blender/saga-arenas/realism_textures.py` |
 | Self-authored Cycles bakes (`rebuild-ishtar-gate.py`) | Project original | 2048×2048 256-sample Cycles colored diffuse lightmap (`ishtar_lightmap`) & contact AO (`ishtar_ao`) | `blender/saga-arenas/rebuild-ishtar-gate.py` |
 
@@ -129,13 +134,14 @@ python3 blender/saga-arenas/pack-ishtar-realism.py \
   /tmp/ishtar-build/ishtar_ao.png \
   bestiary/saga/ishtar-gate.glb
 
-# Stage 2 Buried Treasury Grey-Box + Cycles Lighting pipeline (underground drowned royal vault):
+# Stage 2 Buried Treasury Textured Drowned Royal Vault pipeline:
+python3 blender/saga-arenas/treasury_textures.py <cc0_polyhaven_dir> /tmp/treasury-tex
 blender --background --python blender/saga-arenas/rebuild-buried-treasury.py -- \
-  <base-buried-treasury.blend> /tmp/treasury-gb --samples 256 --mode greybox
+  <base-buried-treasury.blend> /tmp/treasury-build --tex-dir /tmp/treasury-tex --samples 256 --mode textured
 python3 blender/saga-arenas/pack-treasury-realism.py \
-  /tmp/treasury-gb/buried-treasury-raw.glb \
-  /tmp/treasury-gb/treasury_lightmap.png \
-  /tmp/treasury-gb/treasury_ao.png \
+  /tmp/treasury-build/buried-treasury-raw.glb \
+  /tmp/treasury-build/treasury_lightmap.png \
+  /tmp/treasury-build/treasury_ao.png \
   bestiary/saga/buried-treasury.glb
 
 # Previous pack-arenas pipeline for Sun Court (Stage 2 pending approval):

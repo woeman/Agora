@@ -20,13 +20,14 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 BAKED_MATS = {
-    'ritual-stone', 'vault-stone', 'bedrock', 'silt', 'treasure', 'oil-lamps',
+    'ritual-stone', 'vault-stone', 'carved-relief', 'bedrock', 'silt',
+    'tarnished-bronze', 'dull-gold', 'broken-pottery', 'oil-lamps',
 }
 
 
 def warm_flame_mat(m):
     pbr = m.setdefault('pbrMetallicRoughness', {})
-    pbr['baseColorFactor'] = [1.0, 0.72, 0.28, 1.0]
+    pbr['baseColorFactor'] = [1.0, 0.74, 0.30, 1.0]
     pbr['roughnessFactor'] = 0.85
     pbr['metallicFactor'] = 0.0
     m['emissiveFactor'] = [1.0, 0.65, 0.18]
@@ -72,10 +73,19 @@ def pack_treasury(raw_glb, lightmap_png, ao_png, out_glb):
         raw_glb, out_glb,
         mat_tweaks={'flame': warm_flame_mat},
         mat_max_sizes={
-            ('tablet-glow', 'color'): 1024, ('tablet-glow', 'emissive'): 1024,
-            ('tablet-glow', 'normal'): 512, ('tablet-glow', 'orm'): 512,
+            ('ritual-stone', 'color'): 1536,    ('ritual-stone', 'normal'): 768,    ('ritual-stone', 'orm'): 512,
+            ('vault-stone', 'color'): 1024,     ('vault-stone', 'normal'): 768,     ('vault-stone', 'orm'): 512,
+            ('carved-relief', 'color'): 1024,   ('carved-relief', 'normal'): 768,   ('carved-relief', 'orm'): 512,
+            ('bedrock', 'color'): 1024,         ('bedrock', 'normal'): 640,         ('bedrock', 'orm'): 512,
+            ('silt', 'color'): 768,             ('silt', 'normal'): 512,            ('silt', 'orm'): 384,
+            ('tarnished-bronze', 'color'): 512, ('tarnished-bronze', 'normal'): 512,('tarnished-bronze', 'orm'): 384,
+            ('dull-gold', 'color'): 512,        ('dull-gold', 'normal'): 512,       ('dull-gold', 'orm'): 384,
+            ('broken-pottery', 'color'): 512,   ('broken-pottery', 'normal'): 512,  ('broken-pottery', 'orm'): 384,
+            ('oil-lamps', 'color'): 384,        ('oil-lamps', 'normal'): 384,       ('oil-lamps', 'orm'): 256,
+            ('tablet-glow', 'color'): 1024,     ('tablet-glow', 'emissive'): 1024,
+            ('tablet-glow', 'normal'): 512,     ('tablet-glow', 'orm'): 512,
         },
-        webp_q_color=82,
+        webp_q_color=80,
         webp_q_normal=78,
         webp_q_orm=74,
         webp_q_emissive=84,
@@ -84,7 +94,7 @@ def pack_treasury(raw_glb, lightmap_png, ao_png, out_glb):
         lightmap_path=lightmap_png,
         ao_path=ao_png,
         baked_materials=BAKED_MATS,
-        webp_q_lightmap=86,
+        webp_q_lightmap=85,
         webp_q_ao=82,
     )
     verify_glb(out_glb)
