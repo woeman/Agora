@@ -42,6 +42,23 @@ S.win(1, {cid: 'peri', scars: 1}); assert.deepEqual(S.arriving(2), {cid: 'peri',
 S.win(2, {cid: 'peri', star: 3, scars: 2, by: 'alfarabi'}); S.win(1, {alone: true});
 assert.deepEqual(S.arriving(2), {alone: true}); assert.deepEqual(S.arriving(3), {cid: 'peri', star: 3, scars: 2, by: 'alfarabi'}, 'replaying I leaves II alone');
 store.set(S.KEY, '{"won":[1],"from":{"1":{"cid":7}}}'); assert.equal(S.arriving(2), null);
+// a traded champion keeps no scars, its finished item and the strength taken from the old champion
+S.reset();
+S.win(3, {cid: 'lamassu', star: 1, scars: 0, by: 'ibnsina', item: 'sword+bow', legacy: {hp: 640, atk: 72}});
+assert.deepEqual(S.arriving(4), {cid: 'lamassu', star: 1, scars: 0, by: 'ibnsina', item: 'sword+bow', legacy: {hp: 640, atk: 72}}, 'a trade with no scars still arrives, with its item and kept strength');
+S.win(4, {cid: 'humbaba', star: 4, scars: 5, by: 'alghazali'});
+assert.equal(S.arriving(5).scars, 4, 'scars stop at the scar cap');
+S.recordChoice(3, 'keep');
+S.recordChoice(3, 'keep');
+assert.equal(S.choices()[3], 'keep', 'the vault choice is saved once');
+S.win(4, {cid: 'humbaba', star: 4, scars: 4, by: 'alghazali'});
+assert.equal(S.choices()[3], 'keep', 'a later win keeps the vault choice');
+S.recordTrade({cid: 'peri', star: 2, scars: 1, at: 3});
+S.recordTrade({cid: 'peri', star: 2, scars: 1, at: 3});
+assert.equal(S.traded().length, 1, 'the same vault trade is recorded once');
+S.win(3, {cid: 'peri', star: 2, scars: 2, by: 'ibnsina', corrupt: true});
+assert.equal(S.arriving(4).corrupt, true, 'corruption still travels');
+assert.equal(S.arriving(4).item, undefined, 'a kept champion does not invent an item');
 
 // the carried champion in a match
 const R = await import('../bestiary/modes/js/agora/rules.js'), L = await import('../bestiary/modes/js/agora/layers.js');
@@ -75,6 +92,16 @@ for (const by of Object.keys(L.ENTRY)) for (const star of [1, 2, 3, 4]) {
 { // the trial link's champion is inside from the first round
   const G = two({carry: {cid: 'peri', star: 4, scars: 1, by: 'ibnsina', now: true}}), me = R.you(G);
   assert(carried(me)[0].plat); assert.equal(G.entrances.length, 1); assert.equal(R.spendable(G), 2);
+}
+{ // a traded champion keeps zero scars, the finished item and the legacy share
+  const G = two({carry: {cid: 'lamassu', star: 1, scars: 0, by: 'ibnsina', now: true, item: 'sword+bow', legacy: {hp: 640, atk: 72}}}), me = R.you(G);
+  assert.equal(me.carry.scars, 0, 'zero scars stay zero');
+  const capped = two({carry: {cid: 'humbaba', star: 3, scars: 5, by: 'alghazali', now: true}});
+  assert.equal(R.you(capped).carry.scars, 4, 'a carried champion cannot arrive above the scar cap');
+  const u = carried(me)[0];
+  assert.equal(u.cid, 'lamassu'); assert.equal(u.scars, 0); assert.deepEqual(u.items, ['sword+bow']); assert.deepEqual(u.legacy, {hp: 640, atk: 72});
+  const hunter = G.players.find(p => p.carry?.nemesis);
+  assert(hunter && L.NEMESES[L.threatOf(byId.lamassu)].includes(hunter.carry.cid), 'the nemesis answers the champion that arrived');
 }
 { // in the fight: scars cost health and add damage, platinum adds both, and only a nemesis has an edge
   const stats = (star, scars) => { const G = two({carry: {cid: 'peri', star, scars}}), me = R.you(G); G.pending = []; me.bench = []; me.board = [{uid: 900, cid: 'peri', star: Math.min(3, star), items: [], c: 3, r: 7, scars, ...(star > 3 && {plat: true})}]; return R.startFight(G).B.units.find(y => y.side === 'A'); };
@@ -313,6 +340,27 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   assert(SEEK.players.slice(1).some(p => R.mesoCount(SEEK, p) < 2), 'after the gate is finished, rivals return to their strongest army');
 }
 
+// A rival's carousel pick must not depend on how often a sort compares two creatures.
+// Node and the browser ask a different number of times, and a roll inside the sort used to change the next shop.
+{
+  const playToShop = () => {
+    const G = R.newGame({layers: ['divine'], region: 'mideast', quick: true, saga: true, sagaMap: 2, seed: 140, carry: {cid: 'djinn', star: 2, scars: 1, by: 'alghazali'}});
+    for (let i = 0; i < 12 && R.roundKind(G) !== 'carousel'; i++) { R.autoTurn(G); if (R.startFight(G)) R.finishFight(G); }
+    assert.equal(R.roundKind(G), 'carousel', 'the second stage opens on a carousel');
+    R.answer(G, 0);
+    return {shop: R.you(G).shop.join(','), state: G.R.state(), bench: R.you(G).bench.map(u => u.cid).join(',')};
+  };
+  const plain = playToShop();
+  const real = Array.prototype.sort;
+  Array.prototype.sort = function (cmp) {
+    if (typeof cmp !== 'function') return real.call(this);
+    return real.call(this, (a, b) => { cmp(a, b); return cmp(a, b); });
+  };
+  let twice;
+  try { twice = playToShop(); } finally { Array.prototype.sort = real; }
+  assert.deepEqual(twice, plain, 'asking a sort twice leaves the carousel and the next shop unchanged');
+}
+
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
 assert.equal(S.win(1), false);
@@ -320,6 +368,11 @@ assert.equal(S.win(1), false);
 // every built encounter is a mode the match page knows, and every encounter has a lamp
 const view = readFileSync(new URL('../bestiary/modes/js/agora/view.js', import.meta.url), 'utf8'), map = readFileSync(new URL('../bestiary/modes/saga.html', import.meta.url), 'utf8');
 for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); if (e.mode) assert(view.includes(`qm === '${e.mode}'`)); }
+assert(view.includes('agora-saga-match'), 'a Saga match saves in its own slot');
+assert(view.includes('L.SCAR_MAX'), 'a champion leaving a match cannot gain more scars than the cap');
+assert(view.includes('u.legacy || k?.legacy'), 'only a vault trade sends kept strength on');
+assert(view.includes('recordChoice'), 'the vault choice is saved for the ending');
+assert(view.includes('G.setup.trial'), 'a trial match is not saved');
 assert(view.includes('left'), 'the gate bars show gold left to go');
 assert(view.includes('lawTeamLine'), 'the senate shows what a law would do for your team');
 assert(view.includes('buy * 2'), 'Saga IV bought votes count double on the senate button');

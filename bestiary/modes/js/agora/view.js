@@ -126,11 +126,11 @@ function presetFor(layers) { const k = [...layers].sort().join(); const p = L.PR
 // The old setup screen (homelands, presets, layer ticks) is gone (Will, Dec 18): every mode starts from the Game Modes page.
 $('menuBtn').onclick = () => { if (G && !busy && (!G.pending.length || R.openingCounsel(G))) menu(); };
 
-const SLOT = saveSlot;
-// Saving matches is switched off for now (Will, 18 Dec 2026): every visit starts a
-// fresh game, so throw away any match an older version left behind. ?saves=1 keeps
-// the save machinery working for the automated layout tests.
-const SAVING = Q.get('saves') === '1';
+const sagaMode = /^saga[2-5]?$/.test(Q.get('mode') || '');
+// Saga keeps the match in play, so a reload in the middle of a campaign returns to that match.
+// Other modes still start fresh unless ?saves=1. The Saga slot is separate from the main game.
+const SLOT = sagaMode ? 'agora-saga-match' : saveSlot;
+const SAVING = Q.get('saves') === '1' || sagaMode;
 if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-v1'])) { try { localStorage.removeItem(key); } catch {} }
 let inspecting = false;
 // Saga's custom GLB arenas (sanctuary, buried-treasury, sun-court, ishtar-gate)
@@ -147,7 +147,7 @@ const sagaArena = g => SAGA_MAP_ARENA[g.setup.sagaMap] || sagaPreview(g) || (inS
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
-  if (!SAVING || previewOnly || auto || busy || G.setup.lesson || (G.pending.length && !R.openingCounsel(G))) return;
+  if (!SAVING || previewOnly || auto || busy || G.setup.lesson || G.setup.trial || (G.pending.length && !R.openingCounsel(G))) return;
   try {
     const data = R.snapshot(G);
     if (data && data !== lastSave) { localStorage.setItem(SLOT, data); lastSave = data; }
@@ -156,7 +156,10 @@ function persist() {
 function begin(opts = {}) {
   const layers = opts.layers || setup.layers, region = opts.region || setup.region;
   const existing = !opts.resume && !opts.lesson && !auto && !opts.confirmed && saved();
-  if (existing) {
+  if (existing && opts.saga && !opts.trial) {
+    const want = opts.sagaMap || 1;
+    if ((existing.setup?.sagaMap || 1) === want) { begin({resume: existing}); return; }
+  } else if (existing && !opts.trial) {
     modal('<h2>Game in progress</h2><p>Round ' + R.label(existing) + ' is saved on this device. Starting a new game replaces it.</p><div class="row"><button class="btn pri" data-resume>Continue</button><button class="btn" data-new>Start new game</button><a class="btn" href="../../index.html">Menu</a></div>', false);
     $('box').onclick = e => {
       if (e.target.closest('[data-resume]')) { guided = false; begin({resume: existing}); }
@@ -1222,6 +1225,7 @@ function midpointModal(q) {
     const b = e.target.closest('[data-mid]'); if (!b) return;
     const choice = b.dataset.mid;
     R.answer(G, choice);
+    if (!G.setup.trial && !previewOnly && !auto) Saga.recordChoice(G.setup.sagaMap || 3, choice);
     if (choice === 'trade' && !G.setup.trial && !previewOnly && !auto && G.traded?.length) Saga.recordTrade(G.traded.at(-1));
     const g = G.log[G.log.length - 1]; if (g) toast(g.s, 4000);
     render(); next();
@@ -1537,10 +1541,15 @@ function travellers() {
   const k = me.carry, by = k?.by || me.counsel[0];
   for (const u of [...me.board, ...me.bench]) {
     const star = R.isCarried(u) && (u.plat || k?.star >= 3) ? 4 : u.star, was = best[u.cid];
-    const scars = Math.max(was?.scars || 1, (u.scars || 0) + 1);
+    const scars = Math.min(L.SCAR_MAX, Math.max(was?.scars || 0, (u.scars || 0) + 1));
     const corrupt = !!(u.corrupt || was?.corrupt);
     const carried = !!(R.isCarried(u) || was?.carried);
-    best[u.cid] = {cid: u.cid, star: Math.max(was?.star || 1, star), scars, by, ...(corrupt && {corrupt: true}), ...(carried && {carried: true})};
+    // Only a vault trade sends an item and kept strength on. A crafted item stays with the match.
+    const worn = (u.items || []).find(it => typeof it === 'string' && it.includes('+'));
+    const traded = !!(u.legacy || k?.legacy);
+    const item = carried && traded ? (worn || was?.item || k?.item) : (was?.item || (carried && k?.item) || undefined);
+    const legacy = carried ? (u.legacy || was?.legacy || k?.legacy) : was?.legacy;
+    best[u.cid] = {cid: u.cid, star: Math.max(was?.star || 1, star), scars, by, ...(corrupt && {corrupt: true}), ...(carried && {carried: true}), ...(item && {item}), ...(legacy && {legacy})};
   }
   if (k && !me.entered) best[k.cid] = {...k, carried: true}; // it never came in, so it leaves as it arrived
   return Object.values(best)
@@ -1553,7 +1562,7 @@ function travelChoice() {
   return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
     `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}" class="${[t.star > 3 && 'plat', t.corrupt && 'corrupt'].filter(Boolean).join(' ')}"><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
-    <p aria-live="polite">${name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}${now.corrupt ? 'bears the dark water’s taint. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
+    <p aria-live="polite">${name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}${now.corrupt ? 'bears the dark water’s taint. It ' : ''}joins you partway through the next match, stars and all${now.item ? ', with the item it carries' : ''}${now.legacy ? ' and the strength kept from the trade' : ''}. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
 }
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1), st = L.SAGA_STORY[here.n];
@@ -1730,7 +1739,8 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, trial: G.setup.trial && {...G.setup.carry}, shallows: G.setup.shallows, previewArena: G.setup.previewArena});
+  if (G.setup.saga) { try { localStorage.removeItem(SLOT); } catch {} }
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, trial: G.setup.trial && {...G.setup.carry}, shallows: G.setup.shallows, previewArena: G.setup.previewArena, confirmed: true});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -2026,6 +2036,7 @@ document.addEventListener('keydown', e => {
 
 // ------------------------------------------------------------------ start
 window.agoraMusicToggle = () => toggleMusic(); // the tiny corner button (music-chip.js)
+if (Q.get('probe') === '1') { window.agoraProbe = () => G; window.agoraRender = () => render(); window.agoraBusy = () => busy; }
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();
 else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:true,prototypeGame:true,sundering:true,

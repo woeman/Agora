@@ -73,8 +73,9 @@ export function newGame(setup) {
   if (setup.saga && setup.alone) you(G).hp -= L.SAGA_ALONE;
   G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
   if (carried) {
-    const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
-    you(G).carry = {cid: d.id, star, scars, by, ...(carried.corrupt && {corrupt: true}), ...carried.now && {now: true}};
+    const star = carried.star || 1, scars = Number.isFinite(carried.scars) ? Math.min(L.SCAR_MAX, Math.max(0, Math.floor(carried.scars))) : 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
+    const legacy = carried.legacy && Number.isFinite(carried.legacy.hp) && Number.isFinite(carried.legacy.atk) ? {hp: Math.round(carried.legacy.hp), atk: Math.round(carried.legacy.atk)} : null;
+    you(G).carry = {cid: d.id, star, scars, by, ...(carried.corrupt && {corrupt: true}), ...carried.now && {now: true}, ...(typeof carried.item === 'string' && carried.item && {item: carried.item}), ...(legacy && {legacy})};
     if (G.foes) { // the rivals won their own first match, and each of them carries somebody too
       const gap = id => Math.abs(byId[id].cost - d.cost), near = ids => shuffle(R, ids.filter(id => id !== d.id)).sort((a, b) => gap(a) - gap(b));
       const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
@@ -91,7 +92,7 @@ export function newGame(setup) {
     if (setup.sagaMap === 5) p.seekGate = true;
     const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
     if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
-    if (!p.bot || G.foes) p.tray.push(randomComponent(R));
+    if (!p.bot || (G.foes && G.foes.kit !== 0)) p.tray.push(randomComponent(R));
     if (p.bot) arm(G, p);
   }
   if (carried?.now) enter(G, you(G)); // a trial starts with its champion already inside
@@ -352,7 +353,8 @@ export function startRound(G) {
     } else {
       const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
       const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
-      const order = alive(G).slice().sort((a, b) => a.hp - b.hp || R() - .5);
+      // One tie-break each. A sort may ask for the same pair more than once, and Node and the browser do not ask equally often.
+      const order = alive(G).map(p => ({p, tie: R()})).sort((a, b) => a.p.hp - b.p.hp || a.tie - b.tie).map(x => x.p);
       const before = order.slice(0, order.indexOf(me) < 0 ? order.length : order.indexOf(me));
       for (const p of before) if (p.bot) botCarousel(G, p, offer);
       G.carouselAfter = me.hp > 0 ? order.slice(order.indexOf(me) + 1).filter(p => p.bot) : [];
@@ -513,8 +515,10 @@ function finishCarousel(G, offer) {
 }
 function botCarousel(G, p, offer) {
   if (!offer.length) return;
-  const score = o => byId[o.cid].cost + (byId[o.cid].realm === p.realm || byId[o.cid].kinds[0] === p.kind ? 3 : 0) + (p.roster.some(u => u.cid === o.cid) ? 2 : 0) + G.R();
-  const o = offer.slice().sort((a, b) => score(b) - score(a))[0]; offer.splice(offer.indexOf(o), 1);
+  // Score once. Calling the random roll inside the sort made the next shop depend on how often the sort compared two creatures.
+  const scored = offer.map(o => ({o, score: byId[o.cid].cost + (byId[o.cid].realm === p.realm || byId[o.cid].kinds[0] === p.kind ? 3 : 0) + (p.roster.some(u => u.cid === o.cid) ? 2 : 0) + G.R()}));
+  scored.sort((a, b) => b.score - a.score);
+  const o = scored[0].o; offer.splice(offer.indexOf(o), 1);
   const u = unit(G, o.cid, 1); u.items = [randomItem(G.R)].slice(0, G.R() < .5 ? 1 : 0); p.roster.push(u); merge(G, p, o.cid);
 }
 function openPandora(G, p, r) {
