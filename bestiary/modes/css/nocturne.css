@@ -29,7 +29,7 @@ html[data-nocturne] #arena3d.on #gl3 {cursor:zoom-in}
 #arena3d.planning #ov3 :is(.hp,.mp),#arena3d.planning .tag:has(.st:empty),
 html[data-nocturne] body:has(#arena3d.on) :is(.top,#game),
 body.bare-court :is(.top,#game,#ov3,#toast,#banner,.meter,#itemTip),
-body.bare-court #arena3d.on > :not(#gl3),
+body.bare-court #arena3d.on > :not(#gl3,#cnt3),
 body:has(#arena3d.planning) .dusk {display:none!important}
 #restoreHud:not([hidden]) {
   position:fixed;inset:0;width:100%;height:100%;z-index:40;cursor:zoom-out;

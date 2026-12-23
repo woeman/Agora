@@ -303,7 +303,7 @@ async function initialiseBoard() {
       if (r.width && r.height) b.resize(r.width, r.height);
     };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
-    $('b3skip').onclick = () => { skip = true; };
+    $('b3skip').onclick = () => { skip = true; clearPop(); };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
     // these pages keep their own nine-place bench, so the Bestiary's eight-place 3D bench is left out
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
@@ -667,8 +667,28 @@ function closeIn(b, B, w) {
   };
   b.drift = .18; requestAnimationFrame(go);
 }
-export function pop(t) { const el = $('cnt3'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
-export function show3d(how) { home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; syncCameraControls(); }
+let popTimer = 0;
+export function clearPop() {
+  clearTimeout(popTimer);
+  popTimer = 0;
+  const el = $('cnt3');
+  if (!el) return;
+  el.onanimationend = el.onanimationcancel = null;
+  el.classList.remove('show');
+  el.textContent = '';
+}
+export function pop(t) {
+  const el = $('cnt3');
+  if (!el) return;
+  clearPop();
+  if (!t) return;
+  el.textContent = t;
+  void el.offsetWidth;
+  el.onanimationend = el.onanimationcancel = clearPop;
+  el.classList.add('show');
+  popTimer = setTimeout(clearPop, 1200);
+}
+export function show3d(how) { clearPop(); home3d(); const a = $('arena3d'); a.classList.toggle('on', how === 'fight'); a.classList.toggle('bg', how === 'bg'); b3on = !!how; syncCameraControls(); }
 
 // ------------------------------------------------------------------ planning on the 3D floor (Will, Dec 13: 3D models in the shop, not picture tokens)
 // The classic layouts embed the canvas in the floor box. Nocturne uses
@@ -684,6 +704,7 @@ function home3d() {
 export const planReady = () => !!B3 && !flatOn() && Q.get('flat') !== '1';
 export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   const b = B3; if (!b || !planReady()) return null; planWhole = whole;
+  clearPop();
   if(b.comparing)return b;
   const a = $('arena3d'), dock = isNocturne() ? a : host;
   if ($('gl3').parentNode !== dock) { dock.prepend($('ov3')); dock.prepend($('gl3')); }
@@ -786,7 +807,7 @@ export async function play3d(B, o, done) {
     soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
     b.playbackRate=aerialOpening && hold>0 ? 1 : spd();
-    if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
+    if (hold > 0 && !skip) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
     if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
     if (o.timeLimit && !B.over && B.t > o.timeLimit) { B.over = true; B.winner = 'draw'; }
@@ -823,6 +844,7 @@ export async function play3d(B, o, done) {
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
     $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     if (B.over) {
+      clearPop();
       b.watch?.stop();
       b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];
