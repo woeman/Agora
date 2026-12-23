@@ -52,9 +52,9 @@ export function ledger(G) {
   const next = interest(G,{...p,gold:50})===0?'Interest suspended':base===5?'Maximum interest':(base+1)*10-p.gold+' more gold for +1 interest';
   return `<h2>Treasury · ${p.gold} gold</h2><div class="ledger"><div><span>Interest now · +${base}</span><b>${next}</b></div>
     <div><span>Roll shop</span><b>${spending(G,R.rollCost(G,p))}</b></div>
-    ${p.lvl+1<LVL_ODDS.length?'<div><span>Buy XP</span><b>'+spending(G,R.XPBUY)+'</b></div>':''}
+    ${p.lvl+1<LVL_ODDS.length?'<div><span>Buy XP</span><b>'+spending(G,R.xpCost(G))+'</b></div>':''}
     </div><p>Every 10 gold kept earns 1 interest, up to 5. A win or loss streak pays extra from the second fight.</p>
-    ${rd.kind==='carousel'?'':'<div class="ledger"><b>Estimated income if you hold</b>'+estimate(true)+estimate(false)+'</div><small>At current standings, before new laws or bonuses.</small>'}
+    ${['carousel','senate'].includes(R.roundKind(G))?'':'<div class="ledger"><b>Estimated income if you hold</b>'+estimate(true)+estimate(false)+'</div><small>At current standings, before new laws or bonuses.</small>'}
     <div class="ledger"><b>Shop odds · level ${p.lvl}</b>
     ${LVL_ODDS[p.lvl].map((v,i)=>'<div><span>Cost '+(i+1)+'</span><b>'+v+'%</b></div>').join('')}</div><small>Before pool availability.</small>
     <div class="row"><button class="btn pri" data-done>Return to shop</button></div>`;

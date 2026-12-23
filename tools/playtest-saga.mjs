@@ -1,4 +1,4 @@
-// node tools/playtest-saga.mjs [--games 60] [--map 1|2|3] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--mid keep|trade|corrupt] [--relic id]
+// node tools/playtest-saga.mjs [--games 60] [--map 1|2|3|4] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--mid keep|trade|corrupt] [--relic id] [--law id] [--buy 0..4]
 // How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
 // This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
 // rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
@@ -33,6 +33,24 @@ function team(units, lvl) {
 }
 const MID = process.argv.includes('--mid') && process.argv[process.argv.indexOf('--mid') + 1];
 const RELIC = process.argv.includes('--relic') && process.argv[process.argv.indexOf('--relic') + 1];
+const LAW = process.argv.includes('--law') && process.argv[process.argv.indexOf('--law') + 1];
+const BUY_VOTES = process.argv.includes('--buy') ? arg('buy', 0) : null;
+function scoreLaw(G, me, x) {
+  const units = me.board.length ? me.board : me.bench, my = k => units.filter(u => byId[u.cid].kinds[0] === k).length;
+  const hps = R.alive(G).map(q => q.hp), topHp = Math.max(...hps), lowHp = Math.min(...hps);
+  switch (x.id) {
+    case 'lex_talionis': return me.hp >= G.startHp * .6 && me.streak >= 0 ? 1.8 : -1.5;
+    case 'builder_code': return my('guardian') * 1.6 - .4;
+    case 'debt_relief': return me.gold >= 20 ? -2.2 : 2.1;
+    case 'sumptuary_seal': return units.filter(u => byId[u.cid].cost === 2).length * 1.1 - units.filter(u => byId[u.cid].cost >= 4).length * 1.3;
+    case 'silver_levy': return me.hp === lowHp && lowHp < topHp ? 2.8 : me.hp === topHp && lowHp < topHp ? -2.4 : .3;
+    case 'blood_price': return me.streak > 0 ? 2.2 : me.streak < 0 ? -2.0 : .1;
+    case 'river_ordeal': return (my('trickster') + units.filter(u => ['sorcerer', 'hexer', 'mystic'].includes(byId[u.cid].role)).length) * .9 - my('guardian') * .7;
+    case 'marsh_peace': return me.hp < G.startHp * .55 ? 2.3 : me.gold > 25 ? .4 : -1.1;
+    case 'open_market': return me.lvl >= 6 || me.gold < 20 ? 1.4 : -1.0;
+  }
+  return 0;
+}
 function turn(G) {
   const me = R.you(G); let guard = 0;
   while (G.pending.length && guard++ < 10) {
@@ -44,18 +62,32 @@ function turn(G) {
       const want = RELIC && q.options.includes(RELIC) ? RELIC
         : q.options.find(id => id !== 'tablet' || hasMeso) || q.options[0];
       R.answer(G, want);
+    } else if (q.kind === 'senate') {
+      const forced = LAW ? q.options.findIndex(o => o.id === LAW) : -1;
+      const ranked = q.options.map((x, i) => [scoreLaw(G, me, x), i]).sort((a, b) => b[0] - a[0]);
+      const pick = forced >= 0 ? forced : ranked[0][1];
+      const gap = ranked[0][0] - ranked[1][0];
+      const spare = Math.max(0, R.spendable(G) - (R.stageOf(G) <= 2 ? 6 : 12));
+      let buy = 0;
+      if (BUY_VOTES != null) {
+        while (buy < BUY_VOTES && R.extraVoteCost(G, buy) != null && R.extraVotesTotal(G, buy + 1) <= R.spendable(G)) buy++;
+      } else {
+        const wantBuy = forced >= 0 ? 2 : gap >= 1.8 ? 2 : gap >= .9 ? 1 : 0;
+        while (buy < wantBuy && R.extraVoteCost(G, buy) != null && R.extraVotesTotal(G, buy + 1) <= spare) buy++;
+      }
+      R.answer(G, {law: pick, buy, move: R.moveReady(G) && (forced >= 0 || ranked[0][0] >= 1.2)});
     } else R.answer(G, q.options[0]);
   }
-  const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25;
+  const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25, xc = R.xpCost(G), rc = R.rollCost(G, me);
   const want = cid => { const d = byId[cid], n = own().filter(u => u.cid === cid && u.star < 3).length, tc = traitCounts(team(own(), me.lvl));
     return n || d.cost >= 4 || own().length < me.lvl + 1 || traitsOf(d).some(k => tc[k] && TRAITS[k]?.th.some(t => t === tc[k] + 1)); };
   const shop = () => { for (let i = 0; i < me.shop.length; i++) if (me.shop[i] && want(me.shop[i])) {
     if (me.bench.length >= R.BENCH) { const keep = new Set(team(own(), me.lvl)), w = me.bench.filter(u => !keep.has(u) && !R.isCarried(u)).sort((a, b) => worth(a) - worth(b))[0]; if (w) R.sell(G, w.uid); }
     R.buy(G, i); } };
   const goal = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)], floor = low ? 0 : st <= 2 ? 10 : st === 3 ? 30 : 20;
-  while (me.lvl < goal && me.gold >= 4 + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
+  while (me.lvl < goal && R.spendable(G) >= xc + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
   shop();
-  for (let i = 0; i < 8 && me.gold - 2 >= floor && (st >= 3 || low); i++) { R.roll(G); shop(); }
+  for (let i = 0; i < 8 && me.gold - rc >= floor && R.spendable(G) >= rc && (st >= 3 || low); i++) { R.roll(G); shop(); }
   // field the team, tanks in front and archers behind, exactly as rivals do
   const all = own(), pick = team(all, me.lvl), spots = flip(placeArmy(pick.map(u => ({cid: u.cid, uid: u.uid}))));
   for (const u of all) { delete u.c; delete u.r; }
@@ -72,7 +104,7 @@ let rivalSeats = 0;
 const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf('--cid') + 1];
 let won = 0, place = 0, rounds = 0, hp = 0;
 const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
-const MAP_LAYERS = {1: ['scholarly', 'water'], 2: ['divine'], 3: ['mythic']};
+const MAP_LAYERS = {1: ['scholarly', 'water'], 2: ['divine'], 3: ['mythic'], 4: ['political']};
 for (let g = 0; g < GAMES; g++) {
   const G = R.newGame({layers: MAP_LAYERS[MAP] || ['divine'], region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
     seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(L.SCAR_MAX, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});

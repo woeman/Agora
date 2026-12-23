@@ -58,6 +58,27 @@
 #box .act-ending{padding:16px 20px;border-top:1px solid #857150;background:linear-gradient(120deg,#0f2036,#182a38);text-align:left}
 #box .act-ending h3{margin:0 0 6px;font:600 24px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
 #box .act-ending p{margin:0;font:500 16px/1.45 'Cormorant Garamond',Georgia,serif;color:#f3e8d2}
+/* Saga IV (Sun Court senate): stone law chip, escalating vote bar, vote count & result */
+#strip .chipx.stone{border-color:#d8ba78;color:#fff0c4;background:#2e2618cc}
+.saga-senate .senate-sub{margin:0 0 10px;font-size:14px;color:#dce6f4}
+.saga-senate .saga-buy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:1px solid #8a785966;border-radius:8px;background:#101a30aa;font-size:14px}
+.saga-senate .vote-ctl{display:inline-flex;align-items:center;gap:6px}
+.saga-senate .vote-sum{margin-left:auto;color:#ffe2a9;font-size:14px}
+.saga-senate .stone-opt{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.35;color:#e8dfc8;cursor:pointer}
+.saga-senate .stone-opt input{margin-top:3px;width:16px;height:16px;flex:none}
+.saga-senate .senate-tally{display:grid;gap:10px;margin:10px 0 14px}
+.saga-senate .tally-row{padding:10px 12px;border:1px solid #6e634e88;border-radius:8px;background:#101a30bb}
+.saga-senate .tally-row.won{border-color:#f2c97d;background:#1f2738ee;box-shadow:0 0 12px #e2b76633}
+.saga-senate .tally-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;color:#f4ead4}
+.saga-senate .tally-head strong{color:#ffe2a9}
+.saga-senate .tally-bar{height:8px;margin:6px 0;border-radius:4px;background:#0a1120;overflow:hidden}
+.saga-senate .tally-bar i{display:block;height:100%;background:linear-gradient(90deg,#c59746,#ffe2a9);border-radius:4px}
+.saga-senate .tally-who{font-size:13px;color:#c9d6e8}
+.saga-senate .senate-result{padding:12px 14px;border:1px solid #e2b766;border-radius:8px;background:#152036;margin-bottom:10px}
+.saga-senate .res-kicker{font:600 13px/1.3 Cinzel,Georgia,serif;text-transform:uppercase;letter-spacing:.06em;color:#f2c97d}
+.saga-senate .senate-result h3{margin:4px 0 6px;font:600 22px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
+.saga-senate .senate-result p{margin:0;font-size:15px;line-height:1.4;color:#efe5d0}
+.saga-senate .senate-result .stone-note{margin-top:8px;padding-top:8px;border-top:1px solid #8a785966;font-size:14px;color:#d6e3f2}
 /* Saga III–V readability floor: keep every visible label at least 13px and within the viewport on 390x844 and 1280x800 */
 html[data-saga-map]{
   .btn,.chipx,.choice i,.choice span,.fine,.chron-kicker,.chron-key,.chron-record,.meta,.reading-note{font-size:max(13px,1em)}

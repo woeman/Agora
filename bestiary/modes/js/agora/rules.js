@@ -58,7 +58,7 @@ export function newGame(setup) {
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
   const startHp = setup.saga ? L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
-    law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp};
+    law: null, stoneLaw: null, lawPrev: null, lastSenate: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp};
   G.eggs = makeEggs2(G, home);
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);
   G.players = [player(G, 0, setup.name || 'You', '', false)];
@@ -87,6 +87,7 @@ export function newGame(setup) {
   }
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
+    if (setup.sagaMap === 4) { p.statesman = 'hammurabi'; p.smStage = -9; }
     const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
     if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
     if (!p.bot || G.foes) p.tray.push(randomComponent(R));
@@ -120,16 +121,28 @@ export const label = G => roundOf(G.round).label;
 const say = (G, s) => { G.log.push({r: label(G), s}); if (G.log.length > 80) G.log.shift(); };
 
 // ------------------------------------------------------------------ prices (Mercantile and the senate's laws)
+export const activeLaws = G => [G.law, G.stoneLaw].filter(Boolean);
+export const hasLaw = (G, id) => !!(G.on.political && activeLaws(G).some(l => l.id === id));
 export function priceOf(G, cid) {
   const d = byId[cid]; let p = d.cost;
   if (G.on.mercantile) p += L.marketDelta(left(G.pool, cid), fullCopies(cid), d.cost, G.market.idle[cid] || 0);
-  if (G.law && G.law.id === 'levy' && d.kinds[0] === G.law.who) p += 1;
-  if (G.law && G.law.id === 'patron' && d.realm === G.law.who) p -= 1;
-  if (G.law && G.law.id === 'sumptuary' && d.cost >= 4) p += 1;
+  if (G.on.political) for (const law of activeLaws(G)) {
+    if (law.id === 'levy' && d.kinds[0] === law.who) p += 1;
+    if (law.id === 'patron' && d.realm === law.who) p -= 1;
+    if ((law.id === 'sumptuary' || law.id === 'sumptuary_seal') && d.cost >= 4) p += 1;
+    if (law.id === 'sumptuary_seal' && d.cost === 2) p -= 1;
+  }
   return Math.max(1, p);
 }
 export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : byId[u.cid].cost; return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
-export const rollCost = (G, p) => p.freeRolls > 0 ? 0 : G.law && G.law.id === 'conscription' ? 1 : ROLL;
+export const rollCost = (G, p) => {
+  if (p.freeRolls > 0) return 0;
+  let c = ROLL;
+  if (hasLaw(G, 'conscription') || hasLaw(G, 'open_market')) c -= 1;
+  if (hasLaw(G, 'marsh_peace')) c += 1;
+  return Math.max(1, c);
+};
+export const xpCost = G => hasLaw(G, 'open_market') ? XPBUY + 1 : XPBUY;
 function marketTick(G) {
   for (const c of roster) { const n = left(G.pool, c.id); if (G.market.last[c.id] === n) G.market.idle[c.id] = (G.market.idle[c.id] || 0) + 1; else G.market.idle[c.id] = 0; G.market.last[c.id] = n; }
 }
@@ -218,7 +231,7 @@ export function roll(G, p = you(G)) {
   fillShop(G, p); return true;
 }
 function addXP(p, n) { p.xp += n; while (p.lvl < MAXLVL && p.xp >= XPNEED[p.lvl]) { p.xp -= XPNEED[p.lvl]; p.lvl++; } if (p.lvl >= MAXLVL) p.xp = 0; }
-export function buyXP(G, p = you(G)) { if (spendable(G, p) < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
+export function buyXP(G, p = you(G)) { const c = xpCost(G); if (spendable(G, p) < c || p.lvl >= MAXLVL) return false; p.gold -= c; p.spent += c; addXP(p, 4); return true; }
 export function toggleLock(G) { you(G).lock = !you(G).lock; }
 
 // ------------------------------------------------------------------ your floor: rows HALF..ROWS-1
@@ -281,7 +294,11 @@ export function equipRelic(G, relicId, uid) {
   if (!r || !u || relicReason(G, relicId, u)) return false;
   r.uid = uid; return true;
 }
-export function roundKind(G, round = G.round) { return roundOf(round).kind; }
+export function roundKind(G, round = G.round) {
+  const k = roundOf(round).kind;
+  if (G.setup.sagaMap === 4 && k === 'carousel') return 'senate';
+  return k;
+}
 
 // ------------------------------------------------------------------ rounds
 export function startRound(G) {
@@ -313,7 +330,11 @@ export function startRound(G) {
   if (G.on.water && st > 1 && G.tideSeen !== st) { G.tideSeen = st; say(G, `The tide rises: ${L.TIDE[L.tideOf(st)]}.` + (L.tideHigh(st) && !L.tideHigh(st - 1) ? ' High tide: Marid and Bahamut wake.' : '')); }
   G.rain = !!(G.on.water && rd.kind === 'pve');
   if (G.on.scholarly && (advisedFirst(G) ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
-  if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);
+  if (G.on.political) {
+    if (G.setup.sagaMap === 4) {
+      if ((st === 1 && rd.step === 3) || roundKind(G) === 'senate') senateOpen(G);
+    } else if (st >= 2 && rd.step === 2) senateOpen(G);
+  }
   // Saga III: midpoint trade once, as stage 4 opens
   if (G.setup.sagaMap === 3 && st === 4 && !G.tradeDone) openMidpoint(G);
   // Pandora's box
@@ -501,17 +522,44 @@ function lawCopy(G, l) { const x = {id: l.id}; if (l.who === 'kind') x.who = pic
 export function lawName(x) { const l = L.LAW_BY[x.id]; const w = x.who ? (KINDS[x.who] ? KINDS[x.who].name + 's' : L.realmName(x.who)) : ''; return {name: l.name.replace('{who}', w), txt: l.txt.replace('{who}', w)}; }
 function botLawScore(G, p, x) {
   const units = botArmyUnits(p), my = id => units.filter(u => byId[u.cid].kinds[0] === id).length, rl = id => units.filter(u => byId[u.cid].realm === id).length;
+  const hps = alive(G).map(q => q.hp), topHp = Math.max(...hps), lowHp = Math.min(...hps);
   switch (x.id) {
     case 'dole': return 2; case 'austerity': return p.gold >= 30 ? -3 : 1; case 'levy': return -my(x.who) + .5;
     case 'patron': return rl(x.who) * 1.2; case 'walls': return my('guardian') - 1; case 'games': return p.hp > 50 ? 1.5 : -2;
     case 'poorlaw': return p.hp < 40 ? 3 : -.5; case 'embargo': return -.5; case 'pax': return p.hp < 50 ? 2.5 : -1; case 'conscription': return 1;
     case 'sumptuary': return -units.filter(u => byId[u.cid].cost >= 4).length + 1; case 'colonies': return 1.5; case 'triumph': return p.streak > 0 ? 2 : 0;
-    case 'ostracism': return p.hp === Math.max(...alive(G).map(x => x.hp)) ? -2 : 1; case 'phalanx': return .5;
+    case 'ostracism': return p.hp === topHp ? -2 : 1; case 'phalanx': return .5;
+    // Saga IV · Hammurabi's 9 laws
+    case 'lex_talionis': return p.hp >= G.startHp * .6 && p.streak >= 0 ? 1.8 : -1.5;
+    case 'builder_code': return my('guardian') * 1.6 - rl('persia') * .8 - .4;
+    case 'debt_relief': return p.gold >= 20 ? -2.2 : 2.1;
+    case 'sumptuary_seal': return units.filter(u => byId[u.cid].cost === 2).length * 1.1 - units.filter(u => byId[u.cid].cost >= 4).length * 1.3;
+    case 'silver_levy': return p.hp === lowHp && lowHp < topHp ? 2.8 : p.hp === topHp && lowHp < topHp ? -2.4 : .3;
+    case 'blood_price': return p.streak > 0 ? 2.2 : p.streak < 0 ? -2.0 : .1;
+    case 'river_ordeal': return (my('trickster') + units.filter(u => ['sorcerer', 'hexer', 'mystic'].includes(byId[u.cid].role)).length) * .9 - my('guardian') * .7;
+    case 'marsh_peace': return p.hp < G.startHp * .55 ? 2.3 : p.gold > 25 ? .4 : -1.1;
+    case 'open_market': return p.lvl >= 6 || p.gold < 20 ? 1.4 : -1.0;
   }
   return 0;
 }
 function senateOpen(G) {
   const me = you(G), st = stageOf(G);
+  if (G.setup.sagaMap === 4) {
+    // Set in Stone: a law with 2 stages shifts into stoneLaw for its second stage while a new law is voted on.
+    if (G.stoneLaw) { G.lawPrev = G.stoneLaw; G.stoneLaw = null; }
+    if (G.law && G.law.stages >= 2) { G.stoneLaw = {...G.law, stages: 1}; }
+    else if (G.law) G.lawPrev = G.law;
+    const pool = L.SAGA_LAWS.filter(l => l.id !== G.stoneLaw?.id);
+    const laws = shuffle(G.R, pool).slice(0, 3).map(l => lawCopy(G, l));
+    const prefs = rivals(G).map(p => {
+      const ranked = laws.map((x, i) => [botLawScore(G, p, x), i]).sort((a, b) => b[0] - a[0]);
+      return {p, best: ranked[0][1], gap: ranked[0][0] - ranked[1][0]};
+    });
+    G.senate = {laws, prefs, bribe: null, stage: st};
+    if (me.hp > 0) G.pending.push({kind: 'senate', options: laws, bribe: null, title: 'The Sun Court sits'});
+    else senateClose(G, null);
+    return;
+  }
   const laws = shuffle(G.R, L.LAWS).slice(0, 3).map(l => lawCopy(G, l));
   if (!me.statesman && me.hp > 0) G.pending.push({kind: 'statesman', options: shuffle(G.R, L.STATESMEN.filter(s => s.tier === 1)).slice(0, 2).map(s => s.id), title: 'Seat a statesman'});
   for (const p of rivals(G)) if (!p.statesman) p.statesman = pick(G.R, L.STATESMEN.filter(s => s.tier === 1)).id;
@@ -524,41 +572,75 @@ function senateOpen(G) {
   else senateClose(G, null);
 }
 export const voteCost = G => you(G).statesman === 'cyrus' ? 1 : 2;
-export const moveReady = G => you(G).statesman && G.round - you(G).smUsed >= 8;
-// choice: {law: index | null, buy: 0..3, bribe: bool, move: bool, pick: lawId (Cleopatra)}
+export const extraVoteCost = (G, boughtSoFar) => G.setup.sagaMap === 4 ? (L.SAGA_VOTE_PRICES[boughtSoFar] ?? null) : (boughtSoFar < 3 ? voteCost(G) : null);
+export const extraVotesTotal = (G, count) => { let sum = 0; for (let i = 0; i < count; i++) sum += extraVoteCost(G, i) || 0; return sum; };
+export const moveReady = (G, p = you(G)) => {
+  if (!p.statesman) return false;
+  if (G.setup.sagaMap === 4) return p.statesman === 'hammurabi' && !G.stoneLaw && stageOf(G) - (p.smStage ?? -9) >= 2;
+  return G.round - p.smUsed >= 8;
+};
+// choice: {law: index | null, buy: 0..4, bribe: bool, move: bool, pick: lawId (Cleopatra)}
 function senateClose(G, choice) {
   const S = G.senate, me = you(G), tally = S.laws.map(() => 0), backers = S.laws.map(() => []);
-  let lawIdx = null, mult = 1, keepOld = false, cancel = false, twoStages = false;
+  const breakdown = S.laws.map(() => []);
+  let lawIdx = null, mult = 1, keepOld = false, cancel = false, twoStages = false, stoneLawIdx = null;
   if (choice) {
-    const sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, move = choice.move && moveReady(G) ? sm && sm.id : null;
-    if (move) { me.smUsed = G.round; say(G, `${sm.name}: ${sm.move}.`); }
-    if (move === 'cleopatra' && choice.pick) { S.laws.push(lawCopy(G, L.LAW_BY[choice.pick])); tally.push(0); backers.push([]); choice.law = S.laws.length - 1; }
+    const sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, move = choice.move && moveReady(G, me) ? sm && sm.id : null;
+    if (move) { me.smUsed = G.round; me.smStage = stageOf(G); say(G, `${sm.name}: ${sm.move}.`); }
+    if (move === 'cleopatra' && choice.pick) { S.laws.push(lawCopy(G, L.LAW_BY[choice.pick])); tally.push(0); backers.push([]); breakdown.push([]); choice.law = S.laws.length - 1; }
     lawIdx = choice.bribe && S.bribe ? S.bribe.law : choice.law;
     if (choice.bribe && S.bribe) { me.gold += S.bribe.gold; const b = G.players[S.bribe.from]; b.gold = Math.max(0, b.gold - S.bribe.gold); say(G, `You took ${S.bribe.gold} gold from ${b.name} for your vote.`); }
-    const buy = Math.max(0, Math.min(3, choice.buy || 0)), cost = buy * voteCost(G);
-    const bought = me.gold >= cost ? buy : 0; me.gold -= bought * voteCost(G); me.spent += bought * voteCost(G);
+    const maxBuy = G.setup.sagaMap === 4 ? L.SAGA_VOTE_PRICES.length : 3;
+    let buy = Math.max(0, Math.min(maxBuy, choice.buy || 0));
+    while (buy > 0 && spendable(G, me) < extraVotesTotal(G, buy)) buy--;
+    const cost = extraVotesTotal(G, buy);
+    me.gold -= cost; me.spent += cost;
     if (move === 'pericles') mult = 3;
     if (move === 'cicero') { keepOld = true; me.gold += 3; }
     if (move === 'solon') cancel = true;
-    if (move === 'hammurabi') twoStages = true;
+    if (move === 'hammurabi') { twoStages = true; stoneLawIdx = lawIdx; }
     if (move === 'themistocles') me.gold += 6;
     if (move === 'hatshepsut') me.tray.push(randomComponent(G.R), randomComponent(G.R));
     if (move === 'ashoka') { for (const p of alive(G)) p.hp = Math.min(G.startHp, p.hp + (p === me ? 12 : 6)); }
     const smv = sm ? sm.votes : 0;
-    if (lawIdx != null && S.laws[lawIdx]) { tally[lawIdx] += (1 + smv + bought * (me.statesman === 'cicero' ? 2 : 1)) * mult; backers[lawIdx].push(me.id); }
+    if (lawIdx != null && S.laws[lawIdx]) {
+      const votes = (1 + smv + buy * (me.statesman === 'cicero' ? 2 : 1)) * mult;
+      tally[lawIdx] += votes; backers[lawIdx].push(me.id);
+      breakdown[lawIdx].push({id: me.id, name: 'You', votes, bought: buy, stone: move === 'hammurabi'});
+    }
     if (me.statesman === 'pericles') me.gold += 3;
     if (me.statesman === 'ashoka') me.hp = Math.min(G.startHp, me.hp + 4);
     me.backed = lawIdx;
   }
-  for (const {p, best} of S.prefs) { if (p.hp <= 0) continue; const v = 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + (p.gold > 20 && G.R() < .4 ? 1 : 0); tally[best] += v; backers[best].push(p.id); }
+  for (const {p, best, gap = 0} of S.prefs) {
+    if (p.hp <= 0) continue;
+    let bought = 0, usedStone = false;
+    if (G.setup.sagaMap === 4) {
+      // Rivals buy extra votes at the same escalating prices when they want a law and have spare gold
+      const budget = Math.max(0, spendable(G, p) - (stageOf(G) <= 2 ? 6 : 12));
+      const want = gap >= 2.2 ? 2 : gap >= 1.0 ? 1 : 0;
+      for (let k = 0; k < want; k++) {
+        const nextCost = extraVotesTotal(G, bought + 1);
+        if (nextCost <= budget && G.R() < .75) bought++;
+      }
+      if (bought > 0) { const c = extraVotesTotal(G, bought); p.gold -= c; p.spent += c; }
+      if (moveReady(G, p) && gap >= 1.5 && G.R() < .5) { p.smUsed = G.round; p.smStage = stageOf(G); usedStone = true; }
+    } else if (p.gold > 20 && G.R() < .4) bought = 1;
+    const v = 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + bought;
+    tally[best] += v; backers[best].push(p.id);
+    breakdown[best].push({id: p.id, name: p.name, votes: v, bought, stone: usedStone});
+  }
   if (S.bribe && !(choice && choice.bribe)) { /* the briber's gold stays home */ }
   if (keepOld && G.law) { G.law.stages = 1; say(G, `The senate is talked out. ${lawName(G.law).name} stands.`); G.senate = null; return; }
   if (cancel) { G.law = null; say(G, 'The senate sits, and lifts every law: none is in force this stage.'); G.senate = null; return; }
   const top = Math.max(...tally), win = tally.map((v, i) => [v, i]).filter(([v]) => v === top).map(([, i]) => i);
   const first = choice && choice.move && me.statesman === 'augustus' && lawIdx != null && me.smUsed === G.round;
   const w = first ? lawIdx : lawIdx != null && win.includes(lawIdx) && me.statesman === 'pericles' ? lawIdx : pick(G.R, win);
-  G.law = {...S.laws[w], by: backers[w], votes: tally[w], of: tally.reduce((a, b) => a + b, 0), stages: twoStages && w === lawIdx ? 2 : 1};
-  say(G, `The senate passed ${lawName(G.law).name}, ${tally[w]} votes of ${G.law.of}.`);
+  const stoneWon = (twoStages && w === stoneLawIdx) || breakdown[w].some(b => b.stone);
+  const totalVotes = tally.reduce((a, b) => a + b, 0);
+  G.law = {...S.laws[w], by: backers[w], votes: tally[w], of: totalVotes, stages: stoneWon ? 2 : 1, ...(stoneWon && {stone: true})};
+  G.lastSenate = {stage: S.stage, laws: S.laws.map(l => ({...l})), tally, breakdown, winner: w, total: totalVotes, stone: stoneWon, stoneCarried: G.stoneLaw ? {...G.stoneLaw} : null};
+  say(G, `The senate passed ${lawName(G.law).name}, ${tally[w]} votes of ${G.law.of}${stoneWon ? ' (set in stone for 2 stages)' : ''}.`);
   if (lawIdx === w && me.statesman === 'solon') me.gold += 2;
   if (lawIdx === w && choice && choice.move && me.statesman === 'cyrus') for (const id of backers[w]) if (id !== me.id) { const b = G.players[id]; if (b.gold > 0) { b.gold--; me.gold++; } }
   G.senate = null;
@@ -752,12 +834,14 @@ export function applyLayers(G, B, side, p, specs) {
     if (has(G, p, 'stonehenge')) mine.forEach(u => u.manaMul *= 1.2);
     if (has(G, p, 'terracotta')) mine.forEach(u => { hpMul(u, 1.12); u.arm += 10; });
   }
-  // Political: the law in force
-  if (G.on.political && G.law) {
-    if (G.law.id === 'walls') mine.filter(u => u.d.kinds[0] === 'guardian').forEach(u => u.arm += 25);
-    if (G.law.id === 'games') mine.forEach(u => u.dmgMul *= 1.15);
-    if (G.law.id === 'phalanx') mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) u.arm += 12; });
-    if (p.statesman === 'hammurabi' && G.law.by.includes(p.id)) mine.filter(u => u.d.realm === 'mesopotamia').forEach(u => hpMul(u, 1.15));
+  // Political: the law(s) in force (current + any law Set in Stone)
+  if (G.on.political && activeLaws(G).length) {
+    if (hasLaw(G, 'walls') || hasLaw(G, 'builder_code')) mine.filter(u => u.d.kinds[0] === 'guardian').forEach(u => u.arm += 25);
+    if (hasLaw(G, 'builder_code')) mine.forEach(u => u.asMul *= .9);
+    if (hasLaw(G, 'games') || hasLaw(G, 'lex_talionis')) mine.forEach(u => u.dmgMul *= 1.15);
+    if (hasLaw(G, 'river_ordeal')) mine.forEach(u => { u.manaMul *= 1.25; hpMul(u, .9); });
+    if (hasLaw(G, 'phalanx')) mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) u.arm += 12; });
+    if (p.statesman === 'hammurabi' && activeLaws(G).some(l => l.by?.includes(p.id))) mine.filter(u => u.d.realm === 'mesopotamia').forEach(u => hpMul(u, 1.15));
   }
   if (G.on.political && p.statesman === 'hatshepsut') mine.filter(u => u.d.realm === 'nile').forEach(u => hpMul(u, 1.12));
   // Terrestrial: fish feed the sea creatures
@@ -810,12 +894,12 @@ export function playOn(G) { if (!G.over && you(G).hp <= 0) endRound(G, {}); }
 // you: set up this round's fight. Returns null on a carousel round (no fight).
 export function startFight(G) {
   if (G.pending.length || G.over) return null;
-  const rd = roundOf(G.round), me = you(G);
-  if (rd.kind === 'carousel') { endRound(G, {}); return null; }
+  const rk = roundKind(G), me = you(G);
+  if (rk === 'carousel' || rk === 'senate') { if (G.setup.sagaMap === 4) for (const p of alive(G)) p.last = null; endRound(G, {}); return null; }
   if (!me.board.length) autoPlace(G);
   const mine = specsOf(me.board);
   let opp = null, theirs;
-  if (rd.kind === 'pve') theirs = wildArmy(G);
+  if (rk === 'pve') theirs = wildArmy(G);
   else {
     const live = rivals(G), recent = me.recent || [];
     let opts = live.filter(p => !recent.includes(p.id)); if (!opts.length) opts = live;
@@ -824,7 +908,7 @@ export function startFight(G) {
   }
   G.fightNo++;
   const B = makeBattle(G, me, mine, opp, theirs, G.seed + G.round * 7919);
-  G.fight = {B, opp: opp && opp.id, kind: rd.kind};
+  G.fight = {B, opp: opp && opp.id, kind: rk};
   return G.fight;
 }
 // the rivals fight each other (out of sight), then everyone is paid and shops
@@ -833,16 +917,16 @@ export function finishFight(G) {
   const rd = roundOf(G.round), st = rd.stage, me = you(G), won = F.B.winner === 'A', lost = F.B.winner === 'B';
   const surv = side => F.B.units.filter(u => u.alive && u.side === side);
   const res = {won, lost, dmg: 0, loot: [], kind: F.kind, opp: F.opp};
-  const loseHp = (p, base) => { let d = base; if (G.on.political && G.law && G.law.id === 'games') d += 2; if (G.on.political && G.law && G.law.id === 'pax') d = Math.ceil(d / 2); p.hp -= d; return d; };
+  const loseHp = (p, base) => { let d = base; if (hasLaw(G, 'games') || hasLaw(G, 'lex_talionis') || hasLaw(G, 'blood_price')) d += 2; if (hasLaw(G, 'pax') || hasLaw(G, 'marsh_peace')) d = Math.ceil(d / 2); p.hp -= d; return d; };
   if (F.kind === 'pve') {
     if (lost) res.dmg = loseHp(me, Math.max(1, damageFor(Math.max(st, 2), surv('B')) - 2));
     const n = won ? (st === 1 ? 1 : 2 + Math.floor(st / 2)) : 1; for (let i = 0; i < n; i++) { const it = randomComponent(G.R); me.tray.push(it); res.loot.push(it); }
     if (won && st >= 2) { me.gold += 2; res.gold = 2; }
   } else {
     const opp = G.players[F.opp];
-    if (won) { opp.hp -= damageFor(st, surv('A')); me.streak = Math.max(1, me.streak + 1); opp.streak = Math.min(-1, opp.streak - 1); me.pvpWins++; opp.last = 'lost'; }
+    if (won) { loseHp(opp, damageFor(st, surv('A'))); me.streak = Math.max(1, me.streak + 1); opp.streak = Math.min(-1, opp.streak - 1); me.pvpWins++; opp.last = 'lost'; }
     else if (lost) { res.dmg = loseHp(me, damageFor(st, surv('B'))); me.streak = Math.min(-1, me.streak - 1); opp.streak = Math.max(1, opp.streak + 1); opp.last = 'won'; }
-    else { res.dmg = loseHp(me, STAGE_DMG[Math.min(st, 7)]); opp.hp -= STAGE_DMG[Math.min(st, 7)]; }
+    else { res.dmg = loseHp(me, STAGE_DMG[Math.min(st, 7)]); loseHp(opp, STAGE_DMG[Math.min(st, 7)]); }
   }
   me.last = won ? 'won' : lost ? 'lost' : 'draw';
   // after-fight healing
@@ -854,8 +938,8 @@ export function finishFight(G) {
   const done = questsAfter(G.eggs, {rival: F.kind === 'pvp', won, lost, counts: tiers, hp: me.hp, flawless: won && surv('A').length === F.B.units.filter(u => u.side === 'A').length, gold: me.gold, units: owned(me), floor: me.board});
   for (const id of done) say(G, `${byId[id].name}’s egg hatches. From level 7 it can turn up in your shop.`);
   res.hatched = done;
-  // the statesman's quest
-  if (G.on.political && me.statesman && L.STATESMAN_BY[me.statesman].tier === 1 && me.pvpWins >= L.STATESMAN_QUEST && !me.greatOffered) {
+  // the statesman's quest (not in Saga IV, where Hammurabi holds your seat)
+  if (G.on.political && G.setup.sagaMap !== 4 && me.statesman && L.STATESMAN_BY[me.statesman].tier === 1 && me.pvpWins >= L.STATESMAN_QUEST && !me.greatOffered) {
     me.greatOffered = true; G.pending.push({kind: 'statesman', options: shuffle(G.R, L.STATESMEN.filter(s => s.tier === 2)).slice(0, 2).map(s => s.id), title: 'A greater statesman answers your call'});
   }
   G.history = G.history || []; G.history.push({r: rd.label, won, lost, dmg: res.dmg, opp: F.opp});
@@ -865,32 +949,34 @@ export function finishFight(G) {
 }
 
 function botFights(G) {
-  const rd = roundOf(G.round), st = rd.stage; if (rd.kind === 'carousel') return;
+  const rd = roundOf(G.round), st = rd.stage, rk = roundKind(G); if (rk === 'carousel' || rk === 'senate') return;
   const me = you(G), live = rivals(G).filter(p => !(G.fightLog && G.fightLog.includes(p.id)));
   const lastOpp = me.hp > 0 && G.history && G.history.length ? G.history[G.history.length - 1].opp : null;
-  if (rd.kind === 'pve') { for (const p of live) { const R = rng(G.seed + p.id * 31 + G.round); if (R() < Math.max(.05, .45 - st * .08)) p.hp -= 2; p.gold += R() < .6 ? 2 : 0; } return; }
+  if (rk === 'pve') { for (const p of live) { const R = rng(G.seed + p.id * 31 + G.round); if (R() < Math.max(.05, .45 - st * .08)) p.hp -= 2; p.gold += R() < .6 ? 2 : 0; if (G.setup.sagaMap === 4) p.last = null; } return; }
   const rest = shuffle(G.R, live.filter(p => p.id !== lastOpp));
   while (rest.length >= 2) {
     const a = rest.pop(), b = rest.pop(), A = flip(armyOf(G, a)), Bs = armyOf(G, b);
     if (!A.length || !Bs.length) continue;
     const F = runOut(makeBattle(G, a, A, b, Bs, G.seed + G.round * 131 + a.id * 7 + b.id));
     const sa = F.units.filter(u => u.alive && u.side === 'A'), sb = F.units.filter(u => u.alive && u.side === 'B');
-    const law = d => { if (G.on.political && G.law && G.law.id === 'games') d += 2; if (G.on.political && G.law && G.law.id === 'pax') d = Math.ceil(d / 2); return d; };
-    if (F.winner === 'A') { b.hp -= law(damageFor(st, sa)); a.streak = Math.max(1, a.streak + 1); b.streak = Math.min(-1, b.streak - 1); a.pvpWins++; }
-    else if (F.winner === 'B') { a.hp -= law(damageFor(st, sb)); b.streak = Math.max(1, b.streak + 1); a.streak = Math.min(-1, a.streak - 1); b.pvpWins++; }
-    else { a.hp -= STAGE_DMG[Math.min(st, 7)]; b.hp -= STAGE_DMG[Math.min(st, 7)]; }
+    const law = d => { if (hasLaw(G, 'games') || hasLaw(G, 'lex_talionis') || hasLaw(G, 'blood_price')) d += 2; if (hasLaw(G, 'pax') || hasLaw(G, 'marsh_peace')) d = Math.ceil(d / 2); return d; };
+    if (F.winner === 'A') { b.hp -= law(damageFor(st, sa)); a.streak = Math.max(1, a.streak + 1); b.streak = Math.min(-1, b.streak - 1); a.pvpWins++; a.last = 'won'; b.last = 'lost'; }
+    else if (F.winner === 'B') { a.hp -= law(damageFor(st, sb)); b.streak = Math.max(1, b.streak + 1); a.streak = Math.min(-1, a.streak - 1); b.pvpWins++; b.last = 'won'; a.last = 'lost'; }
+    else { const d = law(STAGE_DMG[Math.min(st, 7)]); a.hp -= d; b.hp -= d; a.last = b.last = 'draw'; }
   }
 }
 
 // income for anyone; returns the parts, for the panel
 export function incomeOf(G, p, won) {
   const parts = [['Base', 5]];
-  const interest = G.on.political && G.law && G.law.id === 'austerity' ? 0 : Math.min(5, Math.floor(p.gold / 10)); if (interest) parts.push(['Interest', interest]);
+  const interest = hasLaw(G, 'austerity') || hasLaw(G, 'debt_relief') ? 0 : Math.min(5, Math.floor(p.gold / 10)); if (interest) parts.push(['Interest', interest]);
   const s = Math.abs(p.streak), streak = s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0; if (streak) parts.push([p.streak > 0 ? 'Win streak' : 'Loss streak', streak]);
   if (won) parts.push(['Win', 1]);
   if (upkeepOf(G, p)) parts.push([byId[p.carry.cid].name + '’s upkeep', -upkeepOf(G, p)]);
-  if (won && G.on.political && G.law && G.law.id === 'triumph') parts.push(['Triumph', 2]);
-  if (G.on.political && G.law && G.law.id === 'ostracism' && p.hp === Math.max(...alive(G).map(x => x.hp))) parts.push(['Ostracism', -2]);
+  if (won && (hasLaw(G, 'triumph') || hasLaw(G, 'blood_price'))) parts.push([hasLaw(G, 'blood_price') ? 'Blood Price' : 'Triumph', 2]);
+  const live = alive(G), hps = live.map(x => x.hp), topHp = Math.max(...hps), lowHp = Math.min(...hps);
+  if (hasLaw(G, 'ostracism') && p.hp === topHp) parts.push(['Ostracism', -2]);
+  if (hasLaw(G, 'silver_levy') && live.length > 1 && topHp > lowHp && p.hp === topHp) parts.push(['Silver Tithe', -2]);
   if (G.on.political && p.statesman === 'themistocles') parts.push(['Themistocles', 1]);
   if (G.on.mythic && p.relics.some(r => r.id === 'sampo')) parts.push(['The Sampo', 1]);
   const ctx = ctxOf(G, p);
@@ -898,8 +984,10 @@ export function incomeOf(G, p, won) {
   if (G.on.scholarly && p.counsel.includes('keynes')) { const k = Math.floor(p.spentLast * (p.streak <= -2 ? .5 : .25)); if (k) parts.push(['Keynes', k]); }
   if (G.on.caravans && ctx.routes) parts.push(['Trade routes', ctx.routes * L.ROUTE_GOLD]);
   if (G.on.mythic && p.relics.some(r => r.id === 'draupnir')) parts.push(['Draupnir', 2]);
-  if (G.on.political && G.law && G.law.id === 'dole') parts.push(['Grain dole', 2]);
-  if (G.on.political && G.law && G.law.id === 'poorlaw' && p.hp === Math.min(...alive(G).map(x => x.hp))) parts.push(['Poor law', 4]);
+  if (hasLaw(G, 'dole')) parts.push(['Grain dole', 2]);
+  if (hasLaw(G, 'debt_relief')) parts.push(['Debt Jubilee', 2]);
+  if (hasLaw(G, 'poorlaw') && p.hp === lowHp) parts.push(['Poor law', 4]);
+  if (hasLaw(G, 'silver_levy') && live.length > 1 && topHp > lowHp && p.hp === lowHp) parts.push(['Silver Tithe', 3]);
   if (has(G, p, 'zimbabwe')) parts.push(['Great Zimbabwe', 2]);
   if (has(G, p, 'colossus')) parts.push(['Colossus', 2]);
   if (has(G, p, 'persepolis')) parts.push(['Persepolis', 1]);
@@ -926,10 +1014,10 @@ function endRound(G, results) {
     if (G.setup.relaxed && p === me) parts.push(['Practice', 2]);
     const gold = parts.reduce((s, x) => s + x[1], 0); p.gold += gold; if (p === me) G.lastIncome = parts;
     addXP(p, (G.setup.quick ? 4 : 2) + (has(G, p, 'nalanda') ? 2 : 0) + (has(G, p, 'ziggurat') ? 2 : 0) + (has(G, p, 'library') && !G.on.scholarly ? 2 : 0)
-      + (G.on.political && G.law && G.law.id === 'colonies' ? 1 : 0) + (G.on.political && p.statesman === 'augustus' ? 1 : 0) + (G.on.mythic && p.relics.some(r => r.id === 'sampo') ? 1 : 0));
+      + (hasLaw(G, 'colonies') ? 1 : 0) + (G.on.political && p.statesman === 'augustus' ? 1 : 0) + (G.on.mythic && p.relics.some(r => r.id === 'sampo') ? 1 : 0));
     if (G.on.political && G.law && G.law.stages <= 0) { /* expired below */ }
   }
-  if (G.law) { if (roundOf(G.round + 1).step === 2 && roundOf(G.round + 1).stage >= 3) G.law.stages--; if (G.law.stages <= 0 && G.on.political) { G.lawPrev = G.law; } }
+  if (G.law && G.setup.sagaMap !== 4) { if (roundOf(G.round + 1).step === 2 && roundOf(G.round + 1).stage >= 3) G.law.stages--; if (G.law.stages <= 0 && G.on.political) { G.lawPrev = G.law; } }
   if (G.foes && roundOf(G.round).kind === 'pve') for (const p of rivals(G)) for (let n = G.foes.drops; n > 0; n--) p.tray.push(randomComponent(G.R));
   for (const p of rivals(G)) botTurn(G, p, st);
   G.round++;
@@ -949,9 +1037,9 @@ function arm(G, p) {
   }
 }
 function botTurn(G, p, st) {
-  const R = G.R, target = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)];
+  const R = G.R, target = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)], xc = xpCost(G), rc = rollCost(G, p);
   if (!p.egg && st >= 4 && G.R() < .12) { const ds = eggList(G); if (ds.length) p.egg = pick(R, ds).id; }
-  while (p.lvl < target && spendable(G, p) >= 4 + (st >= 3 ? 10 : 0)) { p.gold -= 4; addXP(p, 4); }
+  while (p.lvl < target && spendable(G, p) >= xc + (st >= 3 ? 10 : 0)) { p.gold -= xc; addXP(p, 4); }
   const keep = st <= 2 ? 10 : st <= 4 ? 30 : p.hp < 40 ? 0 : 20;
   // a wonder, now and then
   if (G.on.monumental && p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
@@ -962,7 +1050,7 @@ function botTurn(G, p, st) {
       const fits = d.dragon || d.realm === p.realm || d.kinds[0] === p.kind || (!p.plain && botWants(p, cid)), pairs = p.roster.some(u => u.cid === cid && u.star < 3), room = p.roster.length < p.lvl + 4;
       if (spendable(G, p) >= price && (fits || pairs || p.roster.length < p.lvl) && (room || pairs)) buy(G, i, p);
     }
-    if (p.gold - 2 < keep || rolls >= 5 || spendable(G, p) < 4) break; p.gold -= 2; rolls++; fillShop(G, p);
+    if (p.gold - rc < keep || rolls >= 5 || spendable(G, p) < rc + 2) break; p.gold -= rc; rolls++; fillShop(G, p);
   }
   const value = u => byId[u.cid].cost * STAR_COPIES[u.star] + (byId[u.cid].realm === p.realm || byId[u.cid].kinds[0] === p.kind ? 1.5 : 0);
   while (p.roster.length > p.lvl + 4) { const w = p.roster.filter(u => !isCarried(u)).sort((a, b) => value(a) - value(b))[0]; sell(G, w.uid, p); }
@@ -979,8 +1067,8 @@ export function autoTurn(G) {
     else if (q.kind === 'tile' || q.kind === 'carousel') answer(G, 0);
     else answer(G, q.options[0]);
   }
-  const st = stageOf(G);
-  while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && spendable(G) >= 4 + (st >= 3 ? 10 : 0)) buyXP(G);
+  const st = stageOf(G), xc = xpCost(G);
+  while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && spendable(G) >= xc + (st >= 3 ? 10 : 0)) buyXP(G);
   for (let k = 0; k < 3; k++) { for (let i = 0; i < SHOP; i++) if (me.shop[i] && spendable(G) >= priceOf(G, me.shop[i]) + 2) buy(G, i); if (me.gold > 30) roll(G); }
   while (me.bench.length > 6) sell(G, me.bench.filter(u => !isCarried(u)).sort((a, b) => byId[a.cid].cost - byId[b.cid].cost)[0].uid);
   autoPlace(G);

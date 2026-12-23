@@ -5,7 +5,7 @@ export const ENCOUNTERS = [
   {n: 1, num: 'I', name: 'The Sundering', mode: 'saga'},
   {n: 2, num: 'II', name: 'The Drowned Shrine', mode: 'saga2'},
   {n: 3, num: 'III', name: 'Mythic', mode: 'saga3'},
-  {n: 4, num: 'IV', name: 'Political'},
+  {n: 4, num: 'IV', name: 'Political', mode: 'saga4'},
   {n: 5, num: 'V', name: 'Monumental'},
 ];
 export const encounter = n => ENCOUNTERS.find(e => e.n === n);

@@ -394,9 +394,14 @@ function drawLobby() {
   }).join('');
 }
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
-function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">🏛 No law yet</span>`; return `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>`; }
+function lawChip() {
+  if (!G.on.political) return '';
+  let h = G.law ? `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>` : `<span class="chipx law" data-k="law">🏛 No law yet</span>`;
+  if (G.stoneLaw) h += `<span class="chipx law stone" data-k="stone" title="Set in Stone">🪨 ${esc(R.lawName(G.stoneLaw).name)}</span>`;
+  return h;
+}
 function drawStrip() {
-  const me = R.you(G), rd = roundOf(G.round), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? 'The carousel' : 'A rival';
+  const me = R.you(G), rd = roundOf(G.round), rk = R.roundKind(G), kind = rk === 'pve' ? 'Wild creatures' : rk === 'carousel' ? 'The carousel' : rk === 'senate' ? 'The senate' : 'A rival';
   let h = `<span class="chipx round" data-k="round" title="${kind}">${rd.label}<span class="encounter"> · ${kind}</span></span>`;
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">🧭 ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
@@ -415,7 +420,8 @@ function drawStrip() {
 }
 $('strip').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || !G) return; const k = b.dataset.k, me = R.you(G);
-  if (k === 'law') toast(G.law ? `${R.lawName(G.law).name}: ${R.lawName(G.law).txt}` : 'The senate first meets at 2-2.', 4000);
+  if (k === 'law') toast(G.law ? `${R.lawName(G.law).name}: ${R.lawName(G.law).txt}${G.law.stone ? ' (Set in Stone: lasts next stage too.)' : ''}` : G.setup.sagaMap === 4 ? 'The Sun Court first sits at 1-3.' : 'The senate first meets at 2-2.', 4500);
+  else if (k === 'stone') toast(G.stoneLaw ? `Set in Stone · ${R.lawName(G.stoneLaw).name}: ${R.lawName(G.stoneLaw).txt}` : '', 4500);
   else if (k === 'bless') toast(`${L.BLESSING_BY[me.blessing].name}: ${L.BLESSING_BY[me.blessing].txt}`, 4500);
   else if (k.startsWith('c:')) { me.observer=k.slice(2); drawStrip(); drawFloor(); persist(); const c = L.COUNSEL_BY[k.slice(2)], fits = c.fit(me.board, R.ctxOf(G, me)); toast(`${c.name}. ${c.base} ${fits ? 'Your board fits: ' : 'If your board fits: '}${c.big}`, 6000); }
   else if (k === 'sm') { const s = L.STATESMAN_BY[me.statesman]; toast(`${s.name} of ${s.from}. ${s.txt} ${s.move}: ${s.moveTxt}`, 6000); }
@@ -456,8 +462,8 @@ function drawWater() {
 // the flooded square on both floors (yours and, mirrored, the rival's)
 const floods = () => G.on.water ? [L.floodTile(G.seed, 'A', COLS, ROWS), L.floodTile(G.seed, 'B', COLS, ROWS)] : [];
 function roundTip() {
-  const rd = roundOf(G.round);
-  return rd.kind === 'pve' ? 'Wild creatures this round: win for item components.' : rd.kind === 'carousel' ? 'The carousel: everyone takes a creature with an item, the lowest health first.' : 'This round you face one of the seven rivals.';
+  const rk = R.roundKind(G);
+  return rk === 'pve' ? 'Wild creatures this round: win for item components.' : rk === 'carousel' ? 'The carousel: everyone takes a creature with an item, the lowest health first.' : rk === 'senate' ? 'The Sun Court sits this round: back one of three laws.' : 'This round you face a rival.';
 }
 
 // ------------------------------------------------------------------ the sky and its wonders
@@ -560,8 +566,8 @@ function drawFloor() {
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
   for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : fit ? 'fit-' + fit(u) : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
-  const rd = roundOf(G.round);
-  h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
+  const rk = R.roundKind(G);
+  h += `<span class="foecap">${rk === 'carousel' || rk === 'senate' ? 'No fight this round' : rk === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.innerHTML = h+aimNote;
 }
@@ -570,8 +576,8 @@ const courtHit = el => el.id === 'gl3' || (isNocturne() && planReady() && el ===
 function drawFloor3d(me, f, selU) {
   f.classList.add('shopping', 'in3d'); f.style.height = Math.round(CS * COLS * .7) + 'px';
   for (const el of [...f.children]) if (el.id !== 'gl3' && el.id !== 'ov3') el.remove();
-  const rd = roundOf(G.round), selAt = selU != null ? me.board.find(u => u.uid === selU) : null;
-  let h = `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
+  const rk = R.roundKind(G), selAt = selU != null ? me.board.find(u => u.uid === selU) : null;
+  let h = `<span class="foecap">${rk === 'carousel' || rk === 'senate' ? 'No fight this round' : rk === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
@@ -832,11 +838,11 @@ for(const node of [$('floor'),$('bench')])node.addEventListener('contextmenu',e=
 
 // ------------------------------------------------------------------ the shop
 function drawShop() {
-  const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me), held = R.upkeepOf(G), purse = R.spendable(G);
-  const next = rd.kind === 'carousel' ? 'Next round ›' : isNocturne() ? 'Fight' : 'Fight ›';
+  const me = R.you(G), rk = R.roundKind(G), rc = R.rollCost(G, me), xc = R.xpCost(G), held = R.upkeepOf(G), purse = R.spendable(G);
+  const next = rk === 'carousel' || rk === 'senate' ? 'Next round ›' : isNocturne() ? 'Fight' : 'Fight ›';
   $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold${held ? `, ${held} held for upkeep` : ''}, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b>${held ? `<em>${held} held</em>` : ''}<span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
     <button class="btn" data-a="roll" ${rc && purse < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
-    <button class="btn" data-a="xp" ${purse < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
+    <button class="btn" data-a="xp" ${purse < xc || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · ${xc}</button>
     <button class="btn" data-a="lock" aria-pressed="${me.lock}" title="Keep this shop next round">${me.lock ? 'Unlock' : 'Lock'}</button>
     ${G.on.monumental ? `<button class="btn" data-a="wonders">🏛 Wonders</button>` : ''}
     <button class="btn pri fight" data-a="fight"${isNocturne() && planReady() ? ' title="Fight · Tap the battlefield to show controls"' : ''}>${R.openingCounsel(G) ? 'Counsel' : next}</button>`;
@@ -1190,6 +1196,7 @@ function midpointModal(q) {
   };
 }
 function senateModal(q) {
+  if (G.setup.sagaMap === 4) return sagaSenateModal(q);
   const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, ready = sm && R.moveReady(G);
   let pick = null, buy = 0;
   const draw = () => {
@@ -1214,6 +1221,75 @@ function senateModal(q) {
       R.answer(G, a === 'abstain' ? {law: null, move} : {law: pick, buy, bribe: a === 'bribe', move, pick: move && cleo ? cleo : null});
       const g = G.log[G.log.length - 1]; if (g) toast(g.s, 3500);
       render(); next(); afterPick('senate');
+    }
+  };
+}
+function sagaSenateModal(q) {
+  const me = R.you(G), sm = L.STATESMAN_BY[me.statesman], baseVotes = 1 + (sm ? sm.votes : 0);
+  const ready = R.moveReady(G), purse = R.spendable(G), hint = sagaHint('senate');
+  let pick = null, buy = 0, stone = false;
+  const drawVote = () => {
+    const nextPrice = R.extraVoteCost(G, buy), totalCost = R.extraVotesTotal(G, buy);
+    const canBuyMore = nextPrice != null && R.extraVotesTotal(G, buy + 1) <= purse;
+    let h = `<div class="senate saga-senate">
+      <h2>The Sun Court sits · Stage ${R.stageOf(G)}</h2>
+      ${hint}
+      <p class="senate-sub"><b>${esc(sm.name)}</b> holds your seat (<b>${baseVotes} votes</b>) · <b>${purse} gold</b> spendable${G.stoneLaw ? ` · Standing in stone: <b>${esc(R.lawName(G.stoneLaw).name)}</b>` : ''}</p>
+      <div class="choices">${q.options.map((x, i) => {
+        const n = R.lawName(x);
+        return `<button type="button" class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic">🏛</span><div><b>${esc(n.name)}</b><span>${esc(n.txt)}</span></div></button>`;
+      }).join('')}</div>
+      <div class="vote saga-buy">
+        <span>Extra votes (${nextPrice != null ? `next: ${nextPrice} gold` : 'max bought'}):</span>
+        <span class="vote-ctl">
+          <button type="button" class="btn" data-a="minus" ${buy <= 0 ? 'disabled' : ''}>−</button>
+          <b>+${buy}</b>
+          <button type="button" class="btn" data-a="plus" ${!canBuyMore ? 'disabled' : ''}>+</button>
+        </span>
+        <span class="vote-sum">Casting <b>${baseVotes + buy}</b>${totalCost ? ` (−${totalCost} gold)` : ''}</span>
+      </div>
+      <div class="vote"><label class="stone-opt"><input type="checkbox" id="smMove" ${stone ? 'checked' : ''} ${ready ? '' : 'disabled'}> <b>Set in Stone:</b> ${ready ? 'make your backed law last one more stage if it passes.' : G.stoneLaw ? 'a law is already set in stone this stage.' : 'recharging for one stage.'}</label></div>
+      <div class="row"><button type="button" class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast ${baseVotes + buy} votes</button></div>
+    </div>`;
+    modal(h);
+  };
+  const drawResult = () => {
+    const res = G.lastSenate, winLaw = R.lawName(res.laws[res.winner]), maxV = Math.max(1, ...res.tally);
+    const rows = res.laws.map((x, i) => {
+      const n = R.lawName(x), v = res.tally[i], who = res.breakdown[i];
+      const voters = who.length ? who.map(b => `${esc(b.name)} (${b.votes}${b.stone ? ' · Stone' : ''})`).join(', ') : 'No votes';
+      return `<div class="tally-row ${i === res.winner ? 'won' : ''}">
+        <div class="tally-head"><b>${esc(n.name)}</b><strong>${v} vote${v === 1 ? '' : 's'}</strong></div>
+        <div class="tally-bar"><i style="width:${Math.round(100 * v / maxV)}%"></i></div>
+        <div class="tally-who">${voters}</div>
+      </div>`;
+    }).join('');
+    modal(`<div class="senate saga-senate">
+      <h2>The count · Stage ${res.stage}</h2>
+      <div class="senate-tally">${rows}</div>
+      <div class="senate-result">
+        <div class="res-kicker">Decree passed · ${res.tally[res.winner]} of ${res.total} votes${res.stone ? ' · Set in Stone (2 stages)' : ''}</div>
+        <h3>${esc(winLaw.name)}</h3>
+        <p>${esc(winLaw.txt)}</p>
+        ${res.stoneCarried ? `<p class="stone-note">Also standing in stone: <b>${esc(R.lawName(res.stoneCarried).name)}</b> — ${esc(R.lawName(res.stoneCarried).txt)}</p>` : ''}
+      </div>
+      <div class="row"><button type="button" class="btn pri" data-a="done">Continue</button></div>
+    </div>`);
+  };
+  drawVote();
+  $('box').onclick = e => {
+    if (e.target.closest('[data-a="done"]')) { close(); render(); next(); return; }
+    const l = e.target.closest('[data-law]'); if (l) { pick = +l.dataset.law; return drawVote(); }
+    if (e.target.id === 'smMove') { stone = !!e.target.checked; return; }
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'minus') { buy = Math.max(0, buy - 1); return drawVote(); }
+    if (a === 'plus') { if (R.extraVoteCost(G, buy) != null && R.extraVotesTotal(G, buy + 1) <= purse) buy++; return drawVote(); }
+    if (a === 'vote' && pick != null) {
+      stone = !!($('smMove') && $('smMove').checked);
+      R.answer(G, {law: pick, buy, move: stone});
+      render();
+      if (G.lastSenate) return drawResult();
+      close(); next();
     }
   };
 }
@@ -1427,8 +1503,8 @@ function fight() {
   inspecting = false;
   const reversed = G.setup.lesson && R.you(G).board.find(u => u.cid === 'ifrit').r === HALF;
   sel = null;
-  const rd = roundOf(G.round), F = R.startFight(G);
-  if (!F) { banner(rd.label, 'The carousel turns'); render(); return next(); }
+  const rd = roundOf(G.round), rk = R.roundKind(G), F = R.startFight(G);
+  if (!F) { banner(rd.label, rk === 'senate' ? 'The Sun Court adjourns' : 'The carousel turns'); render(); return next(); }
   const opp = F.opp != null ? G.players[F.opp] : null;
   banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
   const opening=openingOf(F.B);
@@ -1660,7 +1736,8 @@ function advice(p) {
     const d = byId[u.cid];
     return d.name + ' · ' + (d.range === 1 ? 'Try the front row.' : d.range > 2 ? 'Keep behind your front line.' : 'Try a middle row.') + ' Tap a tile or use arrows and Enter.';
   }
-  if (roundOf(G.round).kind === 'carousel') return 'No fight this round. Finish shopping, then advance.';
+  const rk = R.roundKind(G);
+  if (rk === 'carousel' || rk === 'senate') return 'No fight this round. Finish shopping, then advance.';
   if (!p.board.length && p.bench.length) return 'Drag ' + byId[p.bench[0].cid].name + ' onto the board, or tap Fill to place your reserves.';
   if (!p.board.length) return 'Recruit a creature from the shop before you fight.';
   if (p.bench.length && R.places(p) < p.lvl && p.bench.some(u => !byId[u.cid].dragon || (p.lvl - R.places(p) >= 2 && !p.board.some(x => byId[x.cid].dragon)))) return 'Space on the board. Field another creature from your bench.';
@@ -1873,6 +1950,13 @@ else if (qm === 'saga3') {
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 2)), scars: Math.max(1, Math.min(L.SCAR_MAX, Math.floor(Q.get('scars')) || 2)), by: Q.get('by') || 'ibnsina', ...(Q.get('corrupt') === '1' && {corrupt: true}), now: Q.get('wait') !== '1'} : undefined;
   if (!previewOnly && !auto && !trial && !Saga.playable(3)) location.replace('saga.html');
   else begin({layers:['mythic'],region:'mideast',quick:true,saga:true,sagaMap:3,trial,
+    seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
+}
+// Encounter 4: Political (Sun Court, Hammurabi, 9 Hammurabi laws, rising vote cost), in the Sun Court.
+else if (qm === 'saga4') {
+  const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 2)), scars: Math.max(1, Math.min(L.SCAR_MAX, Math.floor(Q.get('scars')) || 2)), by: Q.get('by') || 'ibnsina', ...(Q.get('corrupt') === '1' && {corrupt: true}), now: Q.get('wait') !== '1'} : undefined;
+  if (!previewOnly && !auto && !trial && !Saga.playable(4)) location.replace('saga.html');
+  else begin({layers:['political'],region:'mideast',quick:true,saga:true,sagaMap:4,trial,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
 else if (PREVIEW_ARENAS[qm]) begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : [], region: 'mideast', quick: true, previewArena: qm,

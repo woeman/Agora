@@ -197,7 +197,20 @@ export const LAWS = [
   {id: 'ostracism', name: 'Ostracism', txt: 'The player with the most health earns 2 less gold each round.'},
   {id: 'phalanx', name: 'The Phalanx Decree', txt: 'Creatures standing beside another gain 12 armour.'},
 ];
-export const LAW_BY = Object.fromEntries(LAWS.map(l => [l.id, l]));
+// Saga IV (Sun Court): 9 laws in the spirit of Hammurabi's code, each one plain sentence with a real trade-off.
+export const SAGA_LAWS = [
+  {id: 'lex_talionis',   name: 'Eye for an Eye',     txt: 'All creatures deal 15% more damage, but every lost fight costs 2 more health.'},
+  {id: 'builder_code',   name: 'The Builder’s Debt', txt: 'Guardians gain 25 armour, but every creature attacks 10% slower.'},
+  {id: 'debt_relief',    name: 'The Debt Jubilee',   txt: 'Every keeper gets 2 extra gold each round, but no one earns interest.'},
+  {id: 'sumptuary_seal', name: 'The Royal Tariff',   txt: 'Cost-4 and cost-5 creatures cost 1 more gold, while cost-2 creatures cost 1 less.'},
+  {id: 'silver_levy',    name: 'The Silver Tithe',   txt: 'The keeper with the least health gains 3 gold a round, and the leader pays 2 gold.'},
+  {id: 'blood_price',    name: 'The Blood Price',    txt: 'Winning a fight pays 2 extra gold, but losing one costs 2 extra health.'},
+  {id: 'river_ordeal',   name: 'Ordeal by Water',    txt: 'Powers fill 25% faster, but every creature starts with 10% less health.'},
+  {id: 'marsh_peace',    name: 'The King’s Truce',   txt: 'Lost fights cost half the health, but shop rolls cost 1 more gold.'},
+  {id: 'open_market',    name: 'The Open Gate',      txt: 'Shop rolls cost 1 gold, but buying experience costs 5 gold instead of 4.'},
+];
+export const LAW_BY = Object.fromEntries([...LAWS, ...SAGA_LAWS].map(l => [l.id, l]));
+export const SAGA_VOTE_PRICES = [2, 4, 6, 8]; // escalating gold cost for each extra vote bought in Saga IV
 
 export const STATESMEN = [
   // seated at the first senate (one of two offered)
@@ -288,6 +301,7 @@ export const SAGA_HP = 60;
 export const SAGA_FOES = {
   2: {drops: 1, nemeses: 1},
   3: {drops: 1, nemeses: 1},
+  4: {drops: 1, nemeses: 1},
 };
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
@@ -330,6 +344,19 @@ export const SAGA_STORY = {
     hints: {
       relic: 'Pick one relic at the stage 2, 4 and 6 carousels—the Tablet of Destinies bonds only to a Mesopotamian creature.',
       midpoint: 'Choose once before stage 4: keep your champion with another scar, trade it for a stronger one-star, or let the water corrupt it.',
+    },
+  },
+  4: {
+    place: 'The Sun Court',
+    open: [
+      'Above the receding flood stands the sunlit court, where three carved stelae wait for a decree.',
+      'Hammurabi takes your seat at the bench with two votes and the power to set a law in stone.',
+      'Every stage the senate sits in place of the carousel—gold buys extra votes, and every rival weighs the scales.',
+    ],
+    go: 'Take Your Seat',
+    close: 'Your laws stand over the drying city; ahead rises the blue brick of the gate.',
+    hints: {
+      senate: 'Back one of three laws each stage and buy extra votes at rising gold; Set in Stone makes your passed law last one more stage.',
     },
   },
 };

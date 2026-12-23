@@ -17,10 +17,13 @@ assert(S.win(2));
 assert(S.unlocked(3) && S.playable(3), 'winning II opens III');
 assert.equal(S.current().n, 3);
 assert(S.win(3));
-assert(S.unlocked(4) && !S.playable(4), 'IV is earned once III is won (until built)');
+assert(S.unlocked(4) && S.playable(4), 'winning III opens IV');
 assert.equal(S.current().n, 4);
+assert(S.win(4));
+assert(S.unlocked(5) && !S.playable(5), 'V is earned once IV is won (until built)');
+assert.equal(S.current().n, 5);
 const again = await import('../bestiary/modes/js/saga-progress.js?reload');
-assert.deepEqual(again.wins(), [1, 2, 3], 'progress is there on the next visit');
+assert.deepEqual(again.wins(), [1, 2, 3, 4], 'progress is there on the next visit');
 S.reset(); assert.deepEqual(S.wins(), []);
 // traded champions are saved quietly and survive wins; corruption travels on
 S.win(3, {cid: 'peri', star: 2, scars: 2, by: 'ibnsina', corrupt: true});
@@ -156,6 +159,74 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
       assert(bu.corrupt && bu.maxhp < pv.now.hp && bu.dmgMul > 1.2, 'corruption applies in combat');
     }
   }
+}
+
+// Saga IV (Political): Hammurabi seated with 2 votes, 9 laws, no carousel, senate every stage, rising vote prices, Set in Stone
+{
+  assert.equal(L.SAGA_LAWS.length, 9, 'nine Hammurabi laws');
+  assert.equal(new Set(L.SAGA_LAWS.map(l => l.id)).size, 9);
+  assert.deepEqual(L.SAGA_VOTE_PRICES, [2, 4, 6, 8]);
+  const four = extra => R.newGame({layers: ['political'], region: 'mideast', quick: true, saga: true, sagaMap: 4, seed: 13, carry: {cid: 'lamassu', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
+  const G = four(), me = R.you(G);
+  assert(G.players.every(p => p.statesman === 'hammurabi'), 'Hammurabi seated at tier 1 for all players');
+  assert.equal(L.STATESMAN_BY.hammurabi.tier, 1);
+  assert.equal(L.STATESMAN_BY.hammurabi.votes, 2);
+  assert.equal(R.extraVoteCost(G, 0), 2);
+  assert.equal(R.extraVoteCost(G, 1), 4);
+  assert.equal(R.extraVoteCost(G, 2), 6);
+  assert.equal(R.extraVotesTotal(G, 3), 12);
+  // Advance through stages 1, 2, 3: senate must sit every stage and never a carousel
+  const senateStages = [];
+  let stoneUsedStage = null, stoneLawId = null, stoneSeenNextStage = false;
+  for (let n = 0; n < 24 && !G.over; n++) {
+    for (const q of G.pending) assert.notEqual(q.kind, 'carousel', 'no carousel in Saga IV');
+    if (G.pending[0]?.kind === 'senate') {
+      const st = R.stageOf(G);
+      senateStages.push(st);
+      const opts = G.pending[0].options;
+      assert.equal(opts.length, 3, 'three law cards offered');
+      assert(opts.every(o => L.SAGA_LAWS.some(l => l.id === o.id)), 'all offered laws are from SAGA_LAWS');
+      if (stoneUsedStage != null && st === stoneUsedStage + 1) {
+        assert.equal(G.stoneLaw?.id, stoneLawId, 'Set in Stone law carries into the next stage');
+        stoneSeenNextStage = true;
+      }
+      me.gold = Math.max(me.gold, 25);
+      const useStone = stoneUsedStage == null && R.moveReady(G);
+      const before = me.gold;
+      R.answer(G, {law: 0, buy: 2, move: useStone}); // costs 2 + 4 = 6 gold, casts 1 + 2 + 2 = 5 votes
+      assert.equal(before - me.gold, 6, 'buying 2 extra votes costs 2 + 4 = 6 gold');
+      assert(G.lastSenate && G.lastSenate.tally.length === 3 && G.lastSenate.breakdown.length === 3, 'senate records tally and voter breakdown');
+      assert(G.lastSenate.total >= 5 + 3, 'rivals also cast votes');
+      if (useStone && G.lastSenate.winner === 0) { stoneUsedStage = st; stoneLawId = opts[0].id; assert.equal(G.law.stages, 2); }
+    }
+    me.hp = Math.max(me.hp, 40);
+    if (R.startFight(G)) R.finishFight(G);
+  }
+  assert(senateStages.includes(1) && senateStages.includes(2) && senateStages.includes(3), `senate sits every stage (saw ${senateStages.join(',')})`);
+  assert(stoneSeenNextStage, 'Set in Stone keeps the passed law active for one more stage');
+  // Law effect checks
+  const Ltest = four({seed: 17}), p0 = R.you(Ltest);
+  Ltest.law = {id: 'sumptuary_seal', stages: 1};
+  assert.equal(R.priceOf(Ltest, 'pazuzu'), 5, 'Royal Tariff raises cost-4 to 5');
+  assert.equal(R.priceOf(Ltest, 'lamassu'), 1, 'Royal Tariff lowers cost-2 to 1');
+  Ltest.law = {id: 'open_market', stages: 1};
+  assert.equal(R.rollCost(Ltest, p0), 1, 'Open Gate lowers roll cost to 1');
+  assert.equal(R.xpCost(Ltest), 5, 'Open Gate raises XP cost to 5');
+  Ltest.law = {id: 'marsh_peace', stages: 1};
+  assert.equal(R.rollCost(Ltest, p0), 3, 'King’s Truce raises roll cost by 1');
+  Ltest.law = {id: 'debt_relief', stages: 1}; p0.gold = 35;
+  const incDebt = R.incomeOf(Ltest, p0, false);
+  assert(!incDebt.some(([k]) => k === 'Interest') && incDebt.some(([k, v]) => k === 'Debt Jubilee' && v === 2), 'Debt Jubilee grants +2g and removes interest');
+  Ltest.law = {id: 'silver_levy', stages: 1}; p0.hp = 20; Ltest.players[1].hp = 60; Ltest.players[2].hp = 45; Ltest.players[3].hp = 45;
+  assert(R.incomeOf(Ltest, p0, false).some(([k, v]) => k === 'Silver Tithe' && v === 3), 'Silver Tithe pays +3g to lowest health');
+  assert(R.incomeOf(Ltest, Ltest.players[1], false).some(([k, v]) => k === 'Silver Tithe' && v === -2), 'Silver Tithe taxes leader 2g');
+  // Combat laws: lex_talionis, builder_code, river_ordeal
+  const army = [{cid: 'lamassu', star: 1, c: 3, r: 7, items: []}];
+  const probe = lawId => { Ltest.law = lawId ? {id: lawId, stages: 1} : null; const B = R.makeBattle(Ltest, p0, army, null, [{cid: 'girtablilu', star: 1, c: 3, r: 0, items: []}], 5); return B.units.find(u => u.side === 'A'); };
+  const base = probe(null), eye = probe('lex_talionis'), bld = probe('builder_code'), ord = probe('river_ordeal');
+  assert(eye.dmgMul > base.dmgMul * 1.1, 'Eye for an Eye boosts damage');
+  assert(bld.arm >= base.arm + 25 && bld.asMul < base.asMul, 'Builder’s Debt adds guardian armour and slows attacks');
+  assert(ord.manaMul > base.manaMul * 1.2 && ord.maxhp < base.maxhp, 'Ordeal by Water fills mana faster and lowers health');
 }
 
 // storage that refuses: the win is reported as not kept

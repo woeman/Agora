@@ -113,6 +113,34 @@ for (const g of games) {
     console.log(`saga3              mideast  seed ${seed}: ${M.over ? (M.over.won ? 'won' : 'place ' + M.over.place) : 'unfinished'} at ${G0.label(M)}, relics ${relicCarousels}, midpoint ${midSeen}`);
   }
 }
+
+// ------------------------------------------------------------------ Saga, Encounter 4 (Political)
+{
+  const sagaLawIds = new Set(L0.SAGA_LAWS.map(l => l.id));
+  for (const seed of [1, 2, 7]) {
+    const P = G0.newGame({layers: ['political'], region: 'mideast', quick: true, saga: true, sagaMap: 4, seed, carry: {cid: 'lamassu', star: 2, scars: 1, by: 'ibnsina'}});
+    let n = 0, senates = 0, carousels = 0, badLaw = false, err = null;
+    try {
+      while (!P.over && n++ < 80) {
+        for (const q of P.pending) {
+          if (q.kind === 'carousel') carousels++;
+          if (q.kind === 'senate') { senates++; if (q.options.some(o => !sagaLawIds.has(o.id))) badLaw = true; }
+        }
+        G0.autoTurn(P);
+        if (n < 30) G0.you(P).hp = Math.max(G0.you(P).hp, 30);
+        if (G0.startFight(P)) G0.finishFight(P);
+        for (const p of P.players) if (!(p.gold >= 0)) throw new Error(p.name + ' gold ' + p.gold);
+      }
+    } catch (e) { err = e; }
+    ok(!err, `saga4 seed ${seed}: ${err && err.stack}`);
+    ok(P.over, `saga4 seed ${seed} ended`);
+    ok(carousels === 0, `saga4 seed ${seed}: no carousels`);
+    ok(senates >= 3, `saga4 seed ${seed}: senate sat every stage (${senates})`);
+    ok(!badLaw, `saga4 seed ${seed}: only Hammurabi laws offered`);
+    ok(P.players.every(p => p.statesman === 'hammurabi'), `saga4 seed ${seed}: Hammurabi seated`);
+    console.log(`saga4              mideast  seed ${seed}: ${P.over ? (P.over.won ? 'won' : 'place ' + P.over.place) : 'unfinished'} at ${G0.label(P)}, senates ${senates}, law ${P.law ? P.law.id : '-'}`);
+  }
+}
 function roundAt(label) { for (let r = 1; r < 80; r++) if (roundOf(r).label === label) return r; return 1; }
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
