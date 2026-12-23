@@ -3,8 +3,6 @@ import {skinClone} from './pose.js';
 import {RIGGED} from './roster.js';
 import {arm} from './wand.js';
 
-const STREAM=9, BURST=64, DRIPS=34, WATER=.03, shade=new T.Color();
-
 // The imported idle is a combat stance. Pose the upper body from rest,
 // leaving the hips, robe and feet planted. All angles are relative to bind.
 export function observe(model, id) {
@@ -69,10 +67,10 @@ export function observe(model, id) {
   return pose;
 }
 
-function balustrade(group) {
+function balustrade(group, posts, trim) {
   // A low, open reading terrace. Keep the view from the board unobstructed.
-  const enamel=new T.MeshStandardMaterial({color:0x184560,roughness:.58});
-  const brass=new T.MeshStandardMaterial({color:0xe4aa54,metalness:.38,roughness:.38});
+  const enamel=new T.MeshStandardMaterial({color:posts,roughness:.58});
+  const brass=new T.MeshStandardMaterial({color:trim,metalness:.38,roughness:.38});
   const post=new T.CylinderGeometry(.039,.05,.32,8);
   const cap=new T.OctahedronGeometry(.071);
   const rail=new T.TorusGeometry(.53,.033,6,24,Math.PI*.85);
@@ -96,13 +94,38 @@ export function counselLamps(world){
   }
   return world.counselLamps;
 }
-const TERRACE_LAMP=[0xffdfa6,2.6,2.45,1.55], CAGE_LAMP=[0xb8d4e0,2.4,2.6,1.6];
 function lightSeat(world,h,rival){
-  const lamp=counselLamps(world)[rival], [colour,power,reach,decay]=h.terraceKind==='bubble'?CAGE_LAMP:TERRACE_LAMP;
-  lamp.color.setHex(colour);lamp.intensity=power;lamp.distance=reach;lamp.decay=decay;
+  const lamp=counselLamps(world)[rival];
+  lamp.color.setHex(0xffdfa6);lamp.intensity=2.6;lamp.distance=2.45;lamp.decay=1.55;
   h.lampSpot.getWorldPosition(lamp.position);
 }
-const hash=n=>{const k=Math.sin(n*127.1+31.7)*43758.5453;return k-Math.floor(k)};
+
+// The podium's tiers from the floor up, then its balustrade: night-blue enamel in the Sapphire court, worn limestone with
+// bronze trim everywhere else (Will, Dec 23: a podium in place of the cage).
+const PODIUM={
+  enamel:{tiers:[0x10284a,0xf3be69,0x196775,0xf9ce79,0x163353],posts:0x184560,trim:0xe4aa54},
+  stone:{tiers:[0x9c8b70,0xa9793c,0xb8a684,0xa9793c,0x857660],posts:0xa89675,trim:0xa9793c}
+};
+
+// In the Sundering Depths each philosopher floats in one slow bubble of air (Will, Dec 23). A plain clear one looked too
+// plain (Dec 18), so the skin wavers, its rim shifts between sea-green and rose, and light slides over it.
+function airBubble() {
+  const skin=new T.Mesh(new T.SphereGeometry(1,48,32),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{time:{value:0}},
+    vertexShader:`uniform float time;varying vec3 n;varying vec3 v;varying vec3 p;
+      void main(){p=position;vec3 q=position*(1.+.014*sin(position.y*4.+time*1.3)+.011*sin(position.x*5.-time*1.7));
+        vec4 w=modelViewMatrix*vec4(q,1.);n=normalize(normalMatrix*normal);v=normalize(-w.xyz);gl_Position=projectionMatrix*w;}`,
+    fragmentShader:`uniform float time;varying vec3 n;varying vec3 v;varying vec3 p;
+      void main(){vec3 N=normalize(n);float rim=pow(1.-max(0.,dot(N,normalize(v))),2.6);
+        float film=.5+.5*sin(p.y*5.+2.*sin(p.x*3.+time*.35)+time*.5);
+        vec3 tint=mix(vec3(.42,.86,.84),vec3(.86,.66,.86),film*.55);
+        float window=smoothstep(.93,.985,dot(N,normalize(vec3(-.5,.66,.56))));
+        float low=smoothstep(.95,.995,dot(N,normalize(vec3(.52,-.6,.6))));
+        float shine=.6*window+.28*low;
+        gl_FragColor=vec4(mix(tint,vec3(.94,1.,1.),min(1.,shine*1.4)),clamp(.035+.62*rim+shine,0.,.8));}`}));
+  skin.name='Air bubble';skin.scale.set(.98,1.17,.98);skin.position.y=1.24;skin.renderOrder=3;
+  return skin;
+}
 
 // This group never enters board.figs, picking, combat, pathfinding or stats.
 function seatIn(world,h,id,rival) {
@@ -117,137 +140,43 @@ function seatIn(world,h,id,rival) {
     h.guest.clear();
   }
   if(!id||!RIGGED.has('ph-'+id))return;
-  const underwater=world.arenaTheme==='sundering';
-  if(h.terrace && h.terraceKind!==(underwater?'bubble':'terrace')){world.S.remove(h.terrace);h.terrace=null;h.bubble=null;}
-  if(!h.terrace && !underwater){
-    const group=h.terrace=new T.Group();world.S.add(group);
-    for(const [r,y,h,c] of [[.57,.03,.27,0x10284a],[.6,.17,.06,0xf3be69],[.5,.24,.105,0x196775],[.49,.31,.04,0xf9ce79],[.44,.34,.04,0x163353]]){
-      const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),new T.MeshStandardMaterial({color:c,metalness:.22,roughness:.54}));
-      m.position.y=y;m.castShadow=m.receiveShadow=true;group.add(m);
+  const kind=world.arenaTheme==='sapphire-night'?'enamel':'stone';
+  if(h.terrace&&h.terraceKind!==kind){world.S.remove(h.terrace);h.terrace=null;}
+  if(!h.terrace){
+    const group=h.terrace=new T.Group(),podium=new T.Group(),{tiers,posts,trim}=PODIUM[kind];world.S.add(group);group.add(podium);
+    for(const [i,[r,y,h]] of [[.57,.03,.27],[.6,.17,.06],[.5,.24,.105],[.49,.31,.04],[.44,.34,.04]].entries()){
+      const m=new T.Mesh(new T.CylinderGeometry(r,r,h,kind==='stone'?32:12),new T.MeshStandardMaterial({color:tiers[i],metalness:.22,roughness:.54}));
+      m.position.y=y;m.castShadow=m.receiveShadow=true;podium.add(m);
     }
-    balustrade(group);
+    balustrade(podium,posts,trim);
     const spot=h.lampSpot=new T.Object3D();spot.position.set(.95,1.96,.97);group.add(spot);
     const guest=h.guest=new T.Group();guest.position.y=.36;guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
-    group.position.set(rival?4.37:-4.37,.02,rival?-1.43:1.43);
-    h.terraceKind='terrace';
-  }
-  if(!h.terrace){
-    // Underwater, the philosopher is held in a hanging gothic cage (Will, Dec 18: the clear air bubble looked too plain;
-    // he wants something darker and more ornate, like the philosopher is trapped in a prison). Blackened iron bars rise
-    // from an eight-sided floor and close in a pointed lancet arch, bound by three bands with small spikes, a finial on
-    // top and a chain running up out of sight. A faint skin of trapped air still clings inside, and a thread of small
-    // bubbles escapes through the roof. It sways slowly on its chain. It never enters picking, combat or stats.
-    // In the ankle-deep court it hangs in the open air instead (Will, Dec 22: no bubbles there): it comes up streaming, then drips.
-    const group=h.terrace=new T.Group();world.S.add(group);
-    const cage=new T.Group();group.add(cage);
-    const iron=new T.MeshStandardMaterial({color:0x17151b,metalness:.85,roughness:.42,emissive:0x0b1714,emissiveIntensity:.6});
-    const rust=new T.MeshStandardMaterial({color:0x2a2228,metalness:.7,roughness:.6});
-    const R=.7,wall=1.42,apex=2.3,bars=12;
-    for(let i=0;i<bars;i++){
-      const th=i/bars*Math.PI*2,c=Math.cos(th),sn=Math.sin(th),pts=[];
-      for(let k=0;k<=4;k++)pts.push(new T.Vector3(R*c,.1+k/4*(wall-.1),R*sn));
-      // the pointed arch: the radius closes faster near the top, so the bars meet in a lancet point
-      for(let k=1;k<=8;k++){const q=k/8,r=R*Math.cos(q*Math.PI/2)**.8;pts.push(new T.Vector3(r*c,wall+(apex-wall)*Math.sin(q*Math.PI/2)**1.1,r*sn));}
-      const bar=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),40,i%3?.017:.026,6,false),iron);
-      bar.castShadow=true;cage.add(bar);
-    }
-    for(const [y,r,t] of [[.11,R,.035],[.78,R,.022],[wall,R,.03],[apex-.36,R*.43,.018]]){
-      const band=new T.Mesh(new T.TorusGeometry(r,t,8,48),iron);band.rotation.x=Math.PI/2;band.position.y=y;cage.add(band);
-    }
-    // small spikes along the top band, pointing outwards and up, and gothic trefoil rings between the bars below it
-    const spike=new T.ConeGeometry(.022,.16,5);
-    for(let i=0;i<bars;i++){
-      const th=(i+.5)/bars*Math.PI*2;
-      const s1=new T.Mesh(spike,iron);s1.position.set(Math.cos(th)*(R+.03),wall+.07,Math.sin(th)*(R+.03));
-      s1.rotation.set(Math.sin(th)*.5,0,-Math.cos(th)*.5);cage.add(s1);
-      const ring=new T.Mesh(new T.TorusGeometry(.075,.009,6,20),rust);
-      ring.position.set(Math.cos(th)*R,wall-.14,Math.sin(th)*R);ring.lookAt(0,wall-.14,0);cage.add(ring);
-    }
-    const floor=new T.Mesh(new T.CylinderGeometry(R+.06,R+.11,.1,8),new T.MeshStandardMaterial({color:0x5a5258,metalness:.45,roughness:.7}));floor.position.y=.05;floor.receiveShadow=true;cage.add(floor);
-    const keel=new T.Mesh(new T.ConeGeometry(R*.55,.42,8),iron);keel.rotation.x=Math.PI;keel.position.y=-.21;cage.add(keel);
-    const finial=new T.Mesh(new T.ConeGeometry(.05,.34,6),iron);finial.position.y=apex+.15;cage.add(finial);
-    const eye=new T.Mesh(new T.TorusGeometry(.07,.016,6,16),iron);eye.position.y=apex+.36;cage.add(eye);
-    for(let k=0;k<26;k++){ // the chain it hangs from, rising out of view
-      const link=new T.Mesh(new T.TorusGeometry(.055,.014,5,12),rust);
-      link.scale.y=1.5;link.position.y=apex+.48+k*.15;link.rotation.y=k%2?Math.PI/2:0;cage.add(link);
-    }
-    const skin=new T.Mesh(new T.SphereGeometry(1,40,24),new T.ShaderMaterial({
-      transparent:true,depthWrite:false,side:T.FrontSide,
-      uniforms:{tint:{value:new T.Color(0x6f8fa6)},time:{value:0}},
-      vertexShader:`varying vec3 n;varying vec3 v;void main(){vec4 w=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-w.xyz);gl_Position=projectionMatrix*w;}`,
-      fragmentShader:`uniform vec3 tint;uniform float time;varying vec3 n;varying vec3 v;
-        void main(){float f=1.-max(0.,dot(normalize(n),normalize(v)));float rim=pow(f,3.);
-          gl_FragColor=vec4(tint*(.6+.5*rim),clamp(.02+.28*rim,0.,.4));}`}));
-    skin.scale.set(R*.96,1.05,R*.96);skin.position.y=1.05;skin.renderOrder=3;cage.add(skin); // the trapped air, only a faint rim
-    const air=new T.Mesh(new T.CircleGeometry(.6,32),new T.MeshBasicMaterial({color:0x8fb3c4,transparent:true,opacity:.08,depthWrite:false}));
-    air.rotation.x=-Math.PI/2;air.position.y=.105;cage.add(air);
-    const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:0xcfe6ee,transparent:true,opacity:.45,depthWrite:false}),BURST);
-    beads.frustumCulled=false;cage.add(beads);
-    const drops=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xd8eef2,transparent:true,opacity:.7,depthWrite:false}),DRIPS);
-    const rings=new T.InstancedMesh(new T.RingGeometry(.91,1,28).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}),DRIPS);
-    for(const m of [drops,rings]){m.frustumCulled=false;group.add(m);}
-    for(let i=0;i<DRIPS;i++)rings.setColorAt(i,shade.setRGB(0,0,0));
-    const spot=h.lampSpot=new T.Object3D();spot.position.set(.2,1.75,.3);cage.add(spot); // cold light from above, enough to see the prisoner
-    const guest=h.guest=new T.Group();guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);guest.position.y=.1;cage.add(guest);
-    group.position.set(rival?4.37:-4.37,.3,rival?-1.43:1.43);
-    const dummy=new T.Object3D();
-    // Water off the iron: from the floor's rim and the band above the bars, down to the water, a ring where each drop lands.
-    function drip(t){
-      const age=t-(h.bubble.since??=t);
-      for(let i=0;i<DRIPS;i++){
-        const span=1.5+1.3*hash(i),turn=t/span+hash(i+50),k=turn%1,n=Math.floor(turn);
-        const flow=.16+.84*Math.exp(-Math.max(0,age-k*span)/2.4), on=hash(i*7.3+n)<flow;
-        const low=i%2,th=hash(i+n*3.1)*Math.PI*2,r=low?.79:.745,top=low?.02:1.39,floorY=WATER-group.position.y;
-        const x=r*Math.cos(th),z=r*Math.sin(th);
-        // gather for a moment, let go, fall, then spread
-        const hang=.3*span,fallen=Math.max(0,k*span-hang),y=top-3.4*fallen*fallen,land=Math.sqrt((top-floorY)/3.4);
-        const size=on&&y>floorY?.017*Math.min(1,k*span/.25):0;
-        dummy.rotation.set(0,0,0);dummy.position.set(x,Math.max(y,floorY),z);
-        dummy.scale.set(size,size*(1+Math.min(1,fallen*4)*(1.2+5*flow)),size);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix);
-        const q=(fallen-land)/.75,wet=on&&q>0&&q<1;
-        dummy.position.y=floorY+.004;dummy.scale.setScalar(wet?.03+.19*Math.sqrt(q):0);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);
-        rings.setColorAt(i,shade.setRGB(.15,.23,.24).multiplyScalar(wet?(1-q)**1.5:0));
-      }
-      drops.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=rings.instanceColor.needsUpdate=true;
-    }
-    // burst: 0 for the thin stream of the depths, up to 1 as the cage plunges with the falling court
-    h.bubble={skin,air,beads,drops,rings,guest,cage,size:1,fit(){},tick(t,burst=0,shallow=world.arena?.level==='gate'){
-      // it hangs from the chain: the whole cage swings from a pivot high above, and drifts up and down a little
-      group.position.y=.3+.05*Math.sin(t*.7)+.02*Math.sin(t*1.7+1);
-      cage.rotation.z=.03*Math.sin(t*.5);cage.rotation.x=.022*Math.sin(t*.37+2);
-      skin.material.uniforms.time.value=t;
-      skin.visible=air.visible=beads.visible=!shallow;
-      drops.visible=rings.visible=shallow;
-      if(shallow)return drip(t);
-      beads.count=burst>0?BURST:STREAM;
-      for(let i=0;i<beads.count;i++){
-        if(i>=STREAM){ // the burst: air torn out between the bars on every side
-          const k=(t*(.55+.5*hash(i))+hash(i+9))%1,a=hash(i+3)*Math.PI*2+k*1.4,r=.3+.55*hash(i+5)+.25*k;
-          dummy.position.set(r*Math.cos(a),.1+2*hash(i+7)+k*1.9,r*Math.sin(a));
-          dummy.scale.setScalar(burst*(.02+.05*hash(i+11)**2)*Math.sin(Math.PI*k));
-          dummy.updateMatrix();beads.setMatrixAt(i,dummy.matrix);continue;
-        }
-        const k=(t*.2+i/9)%1,sway=.06*Math.sin(t*2.1+i*1.7);
-        dummy.position.set(.12*Math.sin(i*2.3)+sway,apex-.2+k*2,.08*Math.cos(i*1.9));
-        dummy.scale.setScalar((.02+.025*((i*7)%3)/2)*(1-k*.5)*(k<.04?k/.04:1));
-        dummy.updateMatrix();beads.setMatrixAt(i,dummy.matrix);
-      }
-      beads.instanceMatrix.needsUpdate=true;
-    }};
-    h.terraceKind='bubble';h.bubble.fit();h.bubble.tick(0);
+    const x=kind==='stone'?4.2:4.37; // a little closer in, clear of the Sun Court's desks
+    group.position.set(rival?x:-x,.02,rival?-1.43:1.43);
+    h.terraceKind=kind;
+    const bubble=kind==='stone'?airBubble():null;
+    if(bubble)group.add(bubble);
+    // On the podium, or afloat in the bubble. The Sundering's fall passes `deep` itself, before the level changes.
+    h.settle=(t,deep=world.arena?.level==='shrine')=>{
+      podium.visible=!deep;
+      if(bubble){bubble.visible=deep;bubble.material.uniforms.time.value=t;}
+      const p=rival*2.1;
+      group.position.y=deep?.3+.08*Math.sin(t*.6+p):.02;
+      group.rotation.set(deep?.025*Math.sin(t*.43+p):0,0,deep?.03*Math.sin(t*.37+p):0);
+    };
   }
   h.terrace.visible=true;
-  if(h.bubble){h.bubble.since=undefined;h.bubble.tick(world.still?0:world.clock?.elapsedTime||0);}
+  h.settle(world.still?0:world.clock?.elapsedTime||0);
   lightSeat(world,h,rival);
   world.loadModel('ph-'+id,m=>{
     if(h.observerId!==id)return;
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
     h.guest.clear();h.guest.add(guest);
-    const pose=observe(guest,id),bubble=h.bubble;
+    const pose=observe(guest,id);
     h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
     const wand=h.wand;
-    h.observe=t=>{pose(t);bubble?.tick(t);lightSeat(world,h,rival);wand?.tick(t);};
+    h.observe=t=>{pose(t);h.settle(t);lightSeat(world,h,rival);wand?.tick(t);};
     h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(t);};
     const t=world.still?0:world.clock?.elapsedTime||0;
     h.observe(t); if(!world.still) h.observe.react('choose',t);
