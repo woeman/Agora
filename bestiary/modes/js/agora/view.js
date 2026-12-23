@@ -1168,6 +1168,8 @@ function next(forceChoice = false) {
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
   }
+  // Part 2 opens on the blessing, with no story card. Draw the shrine behind that choice, as the other parts do.
+  render();
   modal(h);
   $('box').onclick = e => {
     const b = e.target.closest('[data-i]'); if (!b) return; const v = b.dataset.i, choice = q.kind === 'tile' || q.kind === 'carousel' ? +v : v;

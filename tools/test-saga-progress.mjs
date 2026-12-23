@@ -398,6 +398,7 @@ assert(!/stronger/.test(L.SAGA_STORY[3].hints.midpoint), 'the vault hint does no
 assert(view.includes('campaignFinale'), 'winning part 5 shows the champion, stars, scars and vault choice');
 assert(view.includes('Backing the winning law pays 2 gold.'), 'the senate shows the gold paid for the winning law');
 assert(!view.includes('toast(L.SAGA_STORY[5].hints.gate'), 'the gate rule is not toasted again after the story');
+assert(view.includes('Draw the shrine behind that choice'), 'part 2 draws the shrine while the blessing is still open');
 const sagaPlay = readFileSync(new URL('../tools/playtest-saga.mjs', import.meta.url), 'utf8');
 assert(sagaPlay.includes('buildBalanced();\n    shop();'), 'balanced play sets gate gold aside before shopping');
 console.log('saga progress ok');

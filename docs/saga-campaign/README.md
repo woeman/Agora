@@ -88,3 +88,25 @@ Rejected part 3 eases, measured earlier on this branch:
 - No wild-round drops: a 2-star champion won about 70%. Too easy.
 - No nemesis: the 2-star vault choices landed near 48–50%, but the hunter left the match.
 - Rivals one star and one scar weaker: trade rose to 53%, above the 50% ceiling.
+
+## Stage 5 — speed
+
+Measured in headless Chrome at 390×844, with the processor slowed four times. Each part used a full board of eight, then a rival fight with sixteen creatures. The phone profile on this machine is the light graphics setting: pixel ratio 1, shadow map 512.
+
+| Part | Arena ready | Full board models | Plan heap | Plan frames | Fight heap | Fight frames |
+|---|---|---|---|---|---|---|
+| I | 1.8 s | 69 s | 119 MB | 0.4 / s | 146 MB | 0.3 / s |
+| II | 5.3 s | 71 s | 74 MB | 0.5 / s | 137 MB | 0.3 / s |
+| III | 4.1 s | 45 s | 80 MB | 0.5 / s | 133 MB | 0.3 / s |
+| IV | 4.0 s | 52 s | 67 MB | 0.4 / s | 134 MB | 0.3 / s |
+| V | 4.3 s | 61 s | 80 MB | 0.4 / s | 136 MB | 0.3 / s |
+
+Arena ready is the time until the 3D floor is up. Full board models is the extra wait until all eight planning models stand. Without the processor slowdown, the same Treasury board still took 38 s for those models. The loader fetches two models at a time so a full board does not stall the page. That limit was left as it is.
+
+The slow frames come from the arena draw on this software renderer. On the Treasury, hiding the arena raised the rate from about 2 frames a second to about 37. Turning shadows off barely changed it. Figures, health bars and the shop are the game's own drawing. The arena scripts, models and lighting were not edited. Parts I and II were not retuned. The Sundering and the Drowned Shrine are the same kind of heavy draw, and that is written here.
+
+Part 2 used to stay dark until the blessing was chosen, because that opening choice never drew the floor. The shrine now draws behind the blessing. `part2-blessing-shrine.png`.
+
+Five Buried Treasury matches were played in one page, using Play again so the same board stayed alive. After each match the heap was 86, 92, 110, 118 and 102 MB. Geometries were 171, 164, 189, 171 and 167. Textures were 206, 197, 205, 214 and 192. Each match ended with eight figures, eight name tags and no leftover fight effects. Memory rose and then settled. No leftover from the previous match stayed on the floor.
+
+Screenshots: `perf-part*-plan.png`, `perf-part*.png`. The raw numbers are in `perf.json`.

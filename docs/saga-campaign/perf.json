@@ -1,0 +1,376 @@
+[
+  {
+    "part": "1",
+    "loadMs": 1791,
+    "modelsMs": 68850,
+    "filled": {
+      "round": 1,
+      "lvl": 8,
+      "board": 8,
+      "bench": 1
+    },
+    "plan": {
+      "fps": 0.4,
+      "frames": 3,
+      "ms": 7178,
+      "heapMB": 119,
+      "figs": 8,
+      "models": 14,
+      "geometries": 168,
+      "textures": 104,
+      "calls": 254,
+      "triangles": 500529,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "filledAgain": {
+      "round": 4,
+      "lvl": 8,
+      "board": 8,
+      "bench": 4
+    },
+    "fight": {
+      "fps": 0.3,
+      "frames": 2,
+      "ms": 7592,
+      "heapMB": 146,
+      "figs": 16,
+      "models": 31,
+      "geometries": 365,
+      "textures": 232,
+      "calls": 482,
+      "triangles": 1013464,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "arenaHidden": {
+      "fps": 0,
+      "frames": 2,
+      "triangles": 1010070
+    }
+  },
+  {
+    "part": "2",
+    "loadMs": 5333,
+    "modelsMs": 70800,
+    "filled": {
+      "round": 1,
+      "lvl": 8,
+      "board": 8,
+      "bench": 2
+    },
+    "plan": {
+      "fps": 0.5,
+      "frames": 3,
+      "ms": 5808,
+      "heapMB": 74,
+      "figs": 8,
+      "models": 14,
+      "geometries": 183,
+      "textures": 144,
+      "calls": 244,
+      "triangles": 662997,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "filledAgain": {
+      "round": 4,
+      "lvl": 8,
+      "board": 8,
+      "bench": 7
+    },
+    "fight": {
+      "fps": 0.3,
+      "frames": 2,
+      "ms": 6753,
+      "heapMB": 137,
+      "figs": 16,
+      "models": 30,
+      "geometries": 348,
+      "textures": 229,
+      "calls": 445,
+      "triangles": 1168546,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "arenaHidden": {
+      "fps": 0,
+      "frames": 2,
+      "triangles": 950232
+    }
+  },
+  {
+    "part": "3",
+    "loadMs": 4116,
+    "modelsMs": 45499,
+    "filled": {
+      "round": 1,
+      "lvl": 8,
+      "board": 8,
+      "bench": 0
+    },
+    "plan": {
+      "fps": 0.5,
+      "frames": 4,
+      "ms": 7525,
+      "heapMB": 80,
+      "figs": 8,
+      "models": 13,
+      "geometries": 144,
+      "textures": 104,
+      "calls": 233,
+      "triangles": 538833,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "filledAgain": {
+      "round": 4,
+      "lvl": 8,
+      "board": 8,
+      "bench": 3
+    },
+    "fight": {
+      "fps": 0.3,
+      "frames": 3,
+      "ms": 9809,
+      "heapMB": 133,
+      "figs": 16,
+      "models": 31,
+      "geometries": 320,
+      "textures": 209,
+      "calls": 438,
+      "triangles": 1020768,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "arenaHidden": {
+      "fps": 0,
+      "frames": 2,
+      "triangles": 950532
+    }
+  },
+  {
+    "part": "4",
+    "loadMs": 3994,
+    "modelsMs": 52082,
+    "filled": {
+      "round": 1,
+      "lvl": 8,
+      "board": 8,
+      "bench": 0
+    },
+    "plan": {
+      "fps": 0.4,
+      "frames": 3,
+      "ms": 6979,
+      "heapMB": 67,
+      "figs": 8,
+      "models": 14,
+      "geometries": 157,
+      "textures": 141,
+      "calls": 220,
+      "triangles": 631438,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "filledAgain": {
+      "round": 4,
+      "lvl": 8,
+      "board": 8,
+      "bench": 3
+    },
+    "fight": {
+      "fps": 0.3,
+      "frames": 3,
+      "ms": 10808,
+      "heapMB": 134,
+      "figs": 16,
+      "models": 32,
+      "geometries": 310,
+      "textures": 233,
+      "calls": 439,
+      "triangles": 1177991,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "arenaHidden": {
+      "fps": 0,
+      "frames": 2,
+      "triangles": 1006724
+    }
+  },
+  {
+    "part": "5",
+    "loadMs": 4292,
+    "modelsMs": 61322,
+    "filled": {
+      "round": 1,
+      "lvl": 8,
+      "board": 8,
+      "bench": 0
+    },
+    "plan": {
+      "fps": 0.4,
+      "frames": 2,
+      "ms": 4508,
+      "heapMB": 80,
+      "figs": 8,
+      "models": 13,
+      "geometries": 147,
+      "textures": 131,
+      "calls": 208,
+      "triangles": 614961,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "filledAgain": {
+      "round": 4,
+      "lvl": 8,
+      "board": 8,
+      "bench": 5
+    },
+    "fight": {
+      "fps": 0.3,
+      "frames": 3,
+      "ms": 10683,
+      "heapMB": 136,
+      "figs": 16,
+      "models": 29,
+      "geometries": 315,
+      "textures": 232,
+      "calls": 414,
+      "triangles": 1103745,
+      "pixelRatio": 1,
+      "canvas": [
+        390,
+        844
+      ],
+      "shadow": 512,
+      "shadowType": 2,
+      "lite": true,
+      "arena": "sundering"
+    },
+    "arenaHidden": {
+      "fps": 0,
+      "frames": 2,
+      "triangles": 943887
+    }
+  },
+  {
+    "five": [
+      {
+        "match": 1,
+        "heapMB": 86,
+        "figs": 8,
+        "models": 28,
+        "geometries": 171,
+        "textures": 206,
+        "fx": 0,
+        "tags": 8
+      },
+      {
+        "match": 2,
+        "heapMB": 92,
+        "figs": 8,
+        "models": 28,
+        "geometries": 164,
+        "textures": 197,
+        "fx": 0,
+        "tags": 8
+      },
+      {
+        "match": 3,
+        "heapMB": 110,
+        "figs": 8,
+        "models": 29,
+        "geometries": 189,
+        "textures": 205,
+        "fx": 0,
+        "tags": 8
+      },
+      {
+        "match": 4,
+        "heapMB": 118,
+        "figs": 8,
+        "models": 32,
+        "geometries": 171,
+        "textures": 214,
+        "fx": 0,
+        "tags": 8
+      },
+      {
+        "match": 5,
+        "heapMB": 102,
+        "figs": 8,
+        "models": 30,
+        "geometries": 167,
+        "textures": 192,
+        "fx": 0,
+        "tags": 8
+      }
+    ]
+  }
+]
