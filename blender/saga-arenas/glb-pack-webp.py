@@ -110,7 +110,8 @@ def mat_uses_tex(m):
 def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, normal_transforms=None,
              mat_tweaks=None, mat_max_sizes=None,
              webp_q_color=82, webp_q_normal=88, webp_q_orm=80, webp_q_emissive=86, max_size=512,
-             quantize=True):
+             quantize=True, lightmap_path=None, ao_path=None, baked_materials=None,
+             webp_q_lightmap=88, webp_q_ao=84):
     gltf, bin_data = read_glb(in_path)
     color_transforms = color_transforms or {}
     orm_transforms = orm_transforms or {}
@@ -241,10 +242,20 @@ def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, norm
                     bv_i = add_bv(nrm.tobytes(), target=34962)
                     new_attrs['NORMAL'] = add_acc(bv_i, 5126, len(nrm), 'VEC3')
 
-            if 'TEXCOORD_0' in attrs and uses_tex:
+            if 'TEXCOORD_0' in attrs and (uses_tex or mat.get('name') in ('dust-shaft', 'dust-motes')):
                 uv = read_accessor(gltf, bin_data, attrs['TEXCOORD_0']).astype(np.float32)
                 bv_i = add_bv(uv.tobytes(), target=34962)
                 new_attrs['TEXCOORD_0'] = add_acc(bv_i, 5126, len(uv), 'VEC2')
+
+            if 'TEXCOORD_1' in attrs:
+                uv1 = read_accessor(gltf, bin_data, attrs['TEXCOORD_1']).astype(np.float32)
+                if quantize and len(uv1) > 0 and float(uv1.min()) >= -1e-4 and float(uv1.max()) <= 1.0001:
+                    q1 = np.clip(np.round(uv1 * 65535.0), 0, 65535).astype(np.uint16)
+                    bv_i = add_bv(q1.tobytes(), target=34962)
+                    new_attrs['TEXCOORD_1'] = add_acc(bv_i, 5123, len(q1), 'VEC2', normalized=True)
+                else:
+                    bv_i = add_bv(uv1.tobytes(), target=34962)
+                    new_attrs['TEXCOORD_1'] = add_acc(bv_i, 5126, len(uv1), 'VEC2')
 
             if 'COLOR_0' in attrs:
                 col = read_accessor(gltf, bin_data, attrs['COLOR_0']).astype(np.float32)
@@ -276,7 +287,7 @@ def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, norm
         im = Image.open(io.BytesIO(raw))
         has_alpha = im.mode in ('RGBA', 'LA') or ('transparency' in im.info)
         im = im.convert('RGBA' if has_alpha else 'RGB')
-        m_max = mat_max_sizes.get(mname, max_size)
+        m_max = mat_max_sizes.get((mname, role), mat_max_sizes.get(mname, max_size))
         if role == 'color' and mname in color_transforms:
             im = color_transforms[mname](im)
         elif role == 'orm' and mname in orm_transforms:
@@ -329,6 +340,80 @@ def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, norm
         for k in ('normalTexture', 'occlusionTexture', 'emissiveTexture'):
             if k in m:
                 m[k]['index'] = tex_remap[m[k]['index']]
+
+    # Optional unified UV1 baked Cycles AO & Lightmap WebP injection (kept strictly <= 2048!)
+    def append_webp_texture(img_path, name, quality, clamp=True):
+        im = Image.open(img_path).convert('RGB')
+        if max(im.size) > 2048:
+            im.thumbnail((2048, 2048), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, 'WEBP', quality=quality, method=6)
+        wbytes = buf.getvalue()
+        bv_idx = add_bv(wbytes)
+        img_idx = len(new_images)
+        new_images.append({'bufferView': bv_idx, 'mimeType': 'image/webp', 'name': name})
+        samplers = gltf.setdefault('samplers', [])
+        clamp_samp = {'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}
+        samp_idx = None
+        if clamp:
+            for si_i, sp in enumerate(samplers):
+                if sp == clamp_samp:
+                    samp_idx = si_i
+                    break
+            if samp_idx is None:
+                samp_idx = len(samplers)
+                samplers.append(clamp_samp)
+        tex_idx = len(new_textures)
+        nt = {'extensions': {'EXT_texture_webp': {'source': img_idx}}}
+        if samp_idx is not None:
+            nt['sampler'] = samp_idx
+        new_textures.append(nt)
+        return tex_idx, len(wbytes)
+
+    baked_set = set(baked_materials) if baked_materials is not None else None
+    if ao_path and os.path.exists(ao_path):
+        ao_tex_idx, ao_bytes = append_webp_texture(ao_path, 'cycles_ao', webp_q_ao, clamp=True)
+        for m in gltf.get('materials', []):
+            mn = m.get('name', '')
+            if baked_set is None or mn in baked_set:
+                m['occlusionTexture'] = {'index': ao_tex_idx, 'texCoord': 1, 'strength': 1.0}
+        print(f'  Embedded Cycles AO WebP: {ao_bytes/1024:.1f} KB (texCoord=1)')
+
+    if lightmap_path and os.path.exists(lightmap_path):
+        lm_tex_idx, lm_bytes = append_webp_texture(lightmap_path, 'cycles_lightmap', webp_q_lightmap, clamp=True)
+        # Bind to existing __lightmap carrier material if present
+        found_carrier = False
+        for m in gltf.get('materials', []):
+            if m.get('name') == '__lightmap':
+                m.setdefault('pbrMetallicRoughness', {})['baseColorTexture'] = {'index': lm_tex_idx, 'texCoord': 0}
+                found_carrier = True
+                break
+        if not found_carrier:
+            # Create a tiny zero-area carrier mesh so GLTFLoader decodes the WebP lightmap natively
+            c_mat_idx = len(gltf.setdefault('materials', []))
+            gltf['materials'].append({
+                'name': '__lightmap',
+                'pbrMetallicRoughness': {
+                    'baseColorTexture': {'index': lm_tex_idx, 'texCoord': 0},
+                    'roughnessFactor': 1.0,
+                    'metallicFactor': 0.0,
+                },
+            })
+            zero_pos = np.zeros((3, 3), dtype=np.float32)
+            zero_uv = np.array([[0, 0], [1, 0], [0, 1]], dtype=np.float32)
+            zero_idx = np.array([0, 1, 2], dtype=np.uint16)
+            p_acc = add_acc(add_bv(zero_pos.tobytes(), target=34962), 5126, 3, 'VEC3', mn=[0.0, 0.0, 0.0], mx=[0.0, 0.0, 0.0])
+            u_acc = add_acc(add_bv(zero_uv.tobytes(), target=34962), 5126, 3, 'VEC2')
+            i_acc = add_acc(add_bv(zero_idx.tobytes(), target=34963), 5123, 3, 'SCALAR')
+            c_mesh_idx = len(gltf.setdefault('meshes', []))
+            gltf['meshes'].append({
+                'name': '__lightmap_carrier',
+                'primitives': [{'attributes': {'POSITION': p_acc, 'TEXCOORD_0': u_acc}, 'indices': i_acc, 'material': c_mat_idx}],
+            })
+            c_node_idx = len(gltf.setdefault('nodes', []))
+            gltf['nodes'].append({'name': '__lightmap_carrier', 'mesh': c_mesh_idx})
+            gltf['scenes'][gltf.get('scene', 0)].setdefault('nodes', []).append(c_node_idx)
+        print(f'  Embedded Cycles Lightmap WebP: {lm_bytes/1024:.1f} KB')
 
     gltf['bufferViews'] = new_bvs
     gltf['accessors'] = new_accs
