@@ -8,7 +8,7 @@ Polished GLB models, loaders, build sources, and live mid-fight review screensho
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | **Saga III · Buried Treasury** | `bestiary/modes/agora.html?mode=buried-treasury` | `bestiary/saga/buried-treasury.glb` | 6.21 MB → **5.04 MiB** (5.28 MB decimal) | 67 → **16** (15 runtime) | 33 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO + sharp CC0 PBR) |
 | **Saga IV · Sun Court** | `bestiary/modes/agora.html?mode=sun-court` | `bestiary/saga/sun-court.glb` | 8.34 MB → **4.75 MiB** (4.98 MB) | 74 → **20** | 40 WebP (`EXT_texture_webp`) |
-| **Saga V · Ishtar Gate** | `bestiary/modes/agora.html?mode=ishtar-gate` | `bestiary/saga/ishtar-gate.glb` | 7.30 MB → **7.42 MiB** (7.78 MB decimal) | 54 → **18** (17 runtime) | 42 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO) |
+| **Saga V · Ishtar Gate** | `bestiary/modes/agora.html?mode=ishtar-gate` | `bestiary/saga/ishtar-gate.glb` | 7.30 MB → **7.56 MiB** (7.93 MB decimal) | 54 → **18** (17 runtime) | 42 WebP (`EXT_texture_webp`, `<= 2048 px`, Cycles Lightmap + AO) |
 
 All three models preserve the exact 7×8 battle floor size and position (`X [-3.500, 3.500], Y [-0.140, 0.000], Z [-4.238, 4.238]`), use `KHR_mesh_quantization` + `EXT_texture_webp`, stay well under 25 meshes, and contain zero embedded real-time lights. Stage 1 of the realism overhaul upgrades **Ishtar Gate** (below) with 256-sample Cycles baked lighting & contact AO, CC0 photographic PBR scans, broken hand-worn geometry, and scoped AgX tone mapping while staying strictly under 8 MB (`7,782,988` bytes).
 
@@ -59,7 +59,7 @@ Rebuilt from scratch as a **fully underground drowned royal vault** deep below t
 Rebuilt over six iterative render-and-inspect rounds to replace flat cartoon materials, oversized orange bricks, unshadowed surfaces, and repeating sand ripples with an ancient, heavy, sun-worn film-set / museum reconstruction:
 
 - **Verified Limits & Runtime Stats**:
-  - **File size**: `7,782,988` bytes (**7.78 MB** decimal / **7.42 MiB**, limit `< 8 MB`)
+  - **File size**: `7,927,992` bytes (**7.93 MB** decimal / **7.56 MiB**, limit `< 8 MB`)
   - **Meshes**: `18` in GLB (`17` runtime meshes after removing the 1-triangle `__lightmap_carrier`, limit `<= 25`)
   - **Textures**: `42` embedded WebP textures (`<= 2048 px` max dimension, `0` non-WebP images)
   - **Lights**: `0` embedded or new real-time lights (`totalSceneLights = 8`, identical to stock board lights)
@@ -75,7 +75,7 @@ Rebuilt over six iterative render-and-inspect rounds to replace flat cartoon mat
   - **Worn front steps & borders (`sandstone`)**: Replaced blocky front steps and flat upper landing with individual beveled, hand-worn stone blocks, rounded edges, intact court curb stones, and windblown sand drifted into inner corners.
   - **Date palms (`palm-bark`, `leaf`)**: Rebuilt all 3 palms with curved ringed trunks (`palm_bark`), slender hanging dusty-olive fronds lit from both sides (translucency shader eliminating pitch-black undersides), and a lower skirt of dry brown dead fronds.
   - **Guardian Lamassu statues (`guardian-stone`)**: Single carved weathered limestone material with curvature-driven crevice shadowing in beards/wings and subtle sun-wear along high points.
-  - **Seamless desert sand & atmospheric sky (`sand`, `sky`)**: Replaced the six overlapping sand sheets and periodic ripple ridges with a single continuous organic non-repeating dune heightfield banked against outer walls, gate flanks, palms, and ruins, paired with dual-scale world-space anti-tiling and a warm hazy horizon fading into pale desert sky blue-grey so distant Babylon and the Etemenanki ziggurat recede naturally.
+  - **Seamless late-afternoon desert sand & sky (`sand`, `sky`)**: Replaced the six overlapping sand sheets and periodic ripple ridges with a single continuous organic dune heightfield in honey-coloured sand with sinuous wind ripples and half-buried weathered desert stone clusters, banked flush against outer walls, gate flanks, front terrace wings/cheek-walls (eliminating side pits), palms, and ruins, paired with a warm golden horizon fading cleanly into clear late-afternoon blue sky and warmer golden sunlight on the gate.
 
 #### Stage 1 Realism Review Pictures (`docs/art/saga-arenas/realism/`)
 

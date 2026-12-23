@@ -232,7 +232,8 @@ function relight(scene) {
     } else if (name === 'sand') {
       m.roughness = 1.0;
       m.metalness = 0;
-      patchBakedMaterial(m, {hemiKeep: 0.10, directDiff: 0.18, directSpec: 0.18, isSand: true});
+      if (m.normalScale) m.normalScale.set(1.55, 1.55);
+      patchBakedMaterial(m, {hemiKeep: 0.10, directDiff: 0.32, directSpec: 0.22, isSand: true});
     } else if (name === 'aged-gold') {
       m.roughness = 1.0;
       m.metalness = 1.0;
@@ -305,13 +306,13 @@ export function makeArena(board) {
   }
 
   return {
-    // Soft dusty desert haze beginning gracefully past 24m so distant Babylon & Etemenanki fade naturally into horizon mist.
-    // Sun direction matches the Cycles low-left-front warm afternoon sun so live champion shadows align with baked shadows!
+    // Late-afternoon warm gold horizon mist fading smoothly past 26m so distant Babylon glows warmly against clear blue sky.
+    // Sun direction matches the Cycles low-left-front warm late-afternoon sun so live champion shadows align with baked shadows!
     A: {
-      fog: [0xdcccb0, 24, 80],
-      hemi: [0xdce3ed, 0x6b5c49, 0.96],
-      sun: [0xffdfb5, 1.85, -15, 9.2, 8.2],
-      exposure: 1.00,
+      fog: [0xebb970, 26, 86],
+      hemi: [0xd2e4f8, 0x856642, 0.96],
+      sun: [0xffc680, 2.06, -15, 9.2, 8.2],
+      exposure: 1.02,
       dais: 0x3b3025,
     },
     root, nocturne: true, paint,

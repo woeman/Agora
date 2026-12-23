@@ -812,15 +812,17 @@ def gen_guardian_stone(cc0_dir, out_dir, size=1024):
 # 7. NATURAL WINDBLOWN DESERT SAND (1024x1024 CC0 dense_sand + sandy_gravel_02, NO stripes!)
 # ==============================================================================
 def gen_desert_sand(cc0_dir, out_dir, size=1024):
-    """Organic non-periodic desert sand & fine grit (breaks up repeating ripple stripes completely)."""
+    """Sunlit late-afternoon honey-coloured desert sand with organic curved wind ripples & desert grit (no straight repeating stripes)."""
     ds = load_cc0_set(cc0_dir, 'dense_sand', size)
     sg = load_cc0_set(cc0_dir, 'sandy_gravel_02', size)
 
     n_mix = tileable_noise(size, size, freqs=(3, 6, 12), weights=(0.55, 0.30, 0.15), seed=701)
-    # Remove any directional low-freq banding by combining two rotated sand scans + fine desert grit
+    n_warp1 = tileable_noise(size, size, freqs=(2, 4, 8), weights=(0.55, 0.30, 0.15), seed=719)
+    n_warp2 = tileable_noise(size, size, freqs=(4, 8, 16), weights=(0.50, 0.32, 0.18), seed=733)
+
+    # Combine two rotated CC0 sand scans + fine desert grit to break photographic tile repeats
     ds_rot = np.rot90(ds['Diffuse'], 1)
     ds_n_rot = np.rot90(ds['nor_gl'], 1).copy()
-    # Adjust rotated tangent-space normal (90 deg CCW: nx' = -ny, ny' = nx)
     nx_o = ds_n_rot[:, :, 0] * 2.0 - 1.0
     ny_o = ds_n_rot[:, :, 1] * 2.0 - 1.0
     ds_n_rot[:, :, 0] = (-ny_o) * 0.5 + 0.5
@@ -828,28 +830,42 @@ def gen_desert_sand(cc0_dir, out_dir, size=1024):
 
     w_mix = smoothstep(0.28, 0.72, n_mix)[:, :, None]
     sand_base = ds['Diffuse'] * (1.0 - w_mix * 0.45) + ds_rot * (w_mix * 0.45)
-    sand_base = sand_base * 0.68 + sg['Diffuse'] * 0.32
+    sand_base = sand_base * 0.66 + sg['Diffuse'] * 0.34
 
-    # Warm dusty pale Mesopotamian desert sand (muted, realistic, NOT bright cartoon yellow-orange!)
-    albedo = desaturate_and_grade(sand_base, sat=0.58, gain=(1.12, 1.04, 0.92), gamma=0.92)
+    # Organic wind-blown curved desert ripples (domain-warped sinuous sand waves with patchy wind-scoured calm areas!)
+    yy = np.linspace(0, 1, size, endpoint=False, dtype=np.float32)
+    xx = np.linspace(0, 1, size, endpoint=False, dtype=np.float32)
+    X, Y = np.meshgrid(xx, yy)
+    phase_a = (X * 7.0 + Y * 4.0) * 2.0 * math.pi + (n_warp1 - 0.5) * 9.5 + (n_warp2 - 0.5) * 3.2
+    phase_b = (X * 11.0 - Y * 3.0) * 2.0 * math.pi + (n_warp2 - 0.5) * 8.0
+    # Asymmetric aeolian ripple profile (steeper leeward slope, gentler windward face)
+    rip_a = 0.5 + 0.5 * np.sin(phase_a + 0.32 * np.sin(phase_a))
+    rip_b = 0.5 + 0.5 * np.sin(phase_b + 0.25 * np.sin(phase_b))
+    rip_mask = smoothstep(0.22, 0.76, n_mix * 0.65 + n_warp1 * 0.35)
+    ripple_h = (rip_a * 0.68 + rip_b * 0.32) * (0.35 + 0.65 * rip_mask)
+
+    # Rich sunlit late-afternoon honey-coloured Mesopotamian desert sand (warm golden-amber, ZERO grey!)
+    albedo = desaturate_and_grade(sand_base, sat=0.78, gain=(1.26, 1.03, 0.70), gamma=0.90)
     lum = float((0.299 * albedo[:, :, 0] + 0.587 * albedo[:, :, 1] + 0.114 * albedo[:, :, 2]).mean())
-    albedo = np.clip(albedo * (0.64 / max(0.2, lum)), 0.18, 0.85)
+    albedo = np.clip(albedo * (0.67 / max(0.2, lum)), 0.18, 0.89)
+    # Subtle warm sunlit crest highlight & cooler shadowed ripple trough tint so wind ripples read crisply!
+    albedo *= (0.94 + 0.11 * ripple_h[:, :, None])
+    albedo = np.clip(albedo, 0.18, 0.90)
 
-    # Gentle organic wind-scoured micro-normal (subtle so no repeating ripples!)
+    # Blend organic curved wind-ripple normals with CC0 dense_sand + sandy_gravel_02 micro-grain!
+    nrm_rip = height_to_normal_arr(ripple_h, strength=4.6, wrap=True)
     nrm_base = blend_normals_rnm(ds['nor_gl'], ds_n_rot, w2=0.45)
-    nrm = blend_normals_rnm(nrm_base, sg['nor_gl'], w2=0.32)
-    # Soften normal intensity slightly so distant desert reads silky & wind-swept, never grainy plastic
-    flat = np.array([0.5, 0.5, 1.0], np.float32)[None, None, :]
-    nrm = nrm * 0.68 + flat * 0.32
+    nrm_grain = blend_normals_rnm(nrm_base, sg['nor_gl'], w2=0.35)
+    nrm = blend_normals_rnm(nrm_rip, nrm_grain, w2=0.62)
 
-    ao = np.clip(0.86 + 0.14 * ds['arm'][:, :, 0], 0.76, 1.0)
-    rough = np.clip(0.92 + (ds['arm'][:, :, 1] - 0.5) * 0.10, 0.88, 0.98)
+    ao = np.clip(0.84 + 0.16 * ds['arm'][:, :, 0] - (1.0 - ripple_h) * 0.08, 0.70, 1.0)
+    rough = np.clip(0.90 + (ds['arm'][:, :, 1] - 0.5) * 0.12, 0.84, 0.98)
     orm = np.stack([ao, rough, np.zeros_like(ao)], axis=-1)
 
     save_rgb(albedo, os.path.join(out_dir, 'sand_albedo.png'))
     save_rgb(nrm, os.path.join(out_dir, 'sand_normal.png'))
     save_rgb(orm, os.path.join(out_dir, 'sand_orm.png'))
-    print('  Built desert_sand (CC0 dense_sand + sandy_gravel_02, zero ripple stripes)')
+    print('  Built desert_sand (late-afternoon honey-coloured sand + organic curved wind ripples + grit)')
 
 
 # ==============================================================================

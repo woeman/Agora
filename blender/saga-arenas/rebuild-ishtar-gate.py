@@ -1046,39 +1046,45 @@ def _axis_samples(lo, hi, hero_lo, hero_hi, hero_step, outer_step):
 
 def _sand_height(gx, gz):
     ax = abs(gx)
-    # Main court + balustrade + Processional Way footprint: |X| < 6.00, -14.2 < Z < 4.75
-    out_main_x = _ss(5.85, 6.50, ax)
-    out_main_z = max(1.0 - _ss(-14.2, -12.2, gz), _ss(4.65, 5.40, gz))
+    # Tuck sand underground ONLY strictly inside the interior of the court & recessed front steps!
+    # Transitions happen INSIDE the solid balustrade walls (|X|=5.75..6.15) and cheek-walls (|X|=3.12..4.10)
+    # so sand meets the outer stone flanks & front landing wings FLUSH with ZERO hard-edged excavated pits!
+    out_main_x = _ss(5.45, 6.08, ax)
+    out_main_z = max(1.0 - _ss(-14.2, -12.2, gz), _ss(4.65, 5.45, gz))
     out_main = max(out_main_x, out_main_z)
 
-    # Monumental front steps & cheek-walls footprint: |X| < 4.28, 4.4 <= Z <= 8.18
-    out_step_x = _ss(4.08, 4.90, ax)
-    out_step_z = _ss(7.85, 8.65, gz)
+    # Recessed front stairs core ONLY (|X| < 3.65, 4.4 <= Z <= 7.80; cheek-walls span |X|=3.12..4.10!)
+    out_step_x = _ss(3.40, 4.02, ax)
+    out_step_z = _ss(7.45, 8.20, gz)
     out_steps = 1.0 if gz < 4.4 else max(out_step_x, out_step_z)
 
-    # Broad front landing wings: |X| < 7.05, 4.15 <= Z <= 6.38
-    out_wing = 1.0 if (gz < 4.15 or gz > 6.45) else max(_ss(6.85, 7.55, ax), _ss(6.05, 6.55, gz))
+    outside_court = min(out_main, out_steps)
 
-    outside_court = min(out_main, out_steps, out_wing)
-
-    # Organic non-repeating multi-directional rolling desert dune landscape (ZERO countable stripes!)
+    # Organic non-repeating multi-directional rolling desert dune landscape + delicate wind-blown sand ripples!
     far_rise = 0.88 * (1.0 - _ss(-74.0, -28.0, gz)) + 0.58 * _ss(20.0, 48.0, ax)
     d1 = 0.42 * math.sin(gx * 0.055 + gz * 0.032 + 0.7) * math.cos(gx * 0.028 - gz * 0.061 + 1.2)
     d2 = 0.25 * math.sin(gx * 0.115 - gz * 0.088 + 2.4 + 0.8 * math.sin(gz * 0.045))
     d3 = 0.13 * math.cos(gx * 0.18 + gz * 0.14 - 0.5) * math.sin(gx * 0.09 - gz * 0.16 + 1.9)
-    d4 = 0.045 * math.sin(gx * 0.31 + gz * 0.24) * math.cos(gx * 0.22 - gz * 0.29)
-    y_desert = -0.34 + far_rise + d1 + d2 + d3 + d4
-    # Foreground in front of monumental steps slopes gently down to -0.84m to meet the bottom step cleanly!
-    front_dip = _ss(3.5, 9.0, gz) * math.exp(-(ax / 14.5) ** 2)
-    y_desert -= 0.50 * front_dip
+    # Natural sinuous late-afternoon wind ripples catching low raking golden sunlight across the dunes!
+    rwarp = 1.45 * math.sin(gx * 0.14 - gz * 0.11 + 0.6) + 0.75 * math.cos(gx * 0.23 + gz * 0.19)
+    wind_rip = (0.042 * math.sin(gx * 0.88 + gz * 0.52 + rwarp) + 0.022 * math.sin(gx * 1.45 - gz * 0.38 - rwarp * 0.6)) * _ss(6.4, 8.8, ax)
+    y_desert = -0.34 + far_rise + d1 + d2 + d3 + wind_rip
+    # Foreground in front of monumental steps slopes gently down to -0.82m to meet the bottom step & front wings cleanly!
+    front_dip = _ss(3.6, 8.6, gz) * math.exp(-(ax / 13.5) ** 2)
+    y_desert -= 0.46 * front_dip
 
     gy = -1.38 * (1.0 - outside_court) + y_desert * outside_court
 
-    # Wind-banked sand drifts nestled naturally against BOTH outer mudbrick balustrade walls
-    if -5.8 < gz < 5.6 and 5.6 < ax < 11.5:
-        d_wall = max(0.0, ax - 6.15)
-        bank_w = 0.68 * math.exp(-(d_wall / 2.2) ** 2) * (0.82 + 0.18 * math.sin(gz * 0.85 + (1.0 if gx > 0 else 0.0)))
-        gy += bank_w * outside_court
+    # Wind-banked sand drifts nestled naturally against BOTH outer mudbrick balustrade walls AND front landing wings!
+    if -5.8 < gz < 6.4 and 5.6 < ax < 11.8:
+        d_wall = max(0.0, ax - (6.45 if gz > 4.2 else 6.15))
+        bank_w = 0.62 * math.exp(-(d_wall / 2.3) ** 2) * (0.82 + 0.18 * math.sin(gz * 0.85 + (1.0 if gx > 0 else 0.0)))
+        gy += bank_w * outside_court * (1.0 - 0.55 * _ss(4.6, 6.4, gz))
+
+    # Gentle sand bank hugging the outer faces of the stepped front cheek-walls (|X| = 4.0..7.2, Z = 5.6..8.4) -> ZERO pits!
+    if 5.2 < gz < 8.8 and 3.85 < ax < 8.2:
+        d_cw = max(0.0, ax - 4.05)
+        gy += 0.24 * math.exp(-(d_cw / 2.0) ** 2) * outside_court * (1.0 - _ss(6.2, 8.6, gz))
 
     # Wind-banked sand against outer flanks of Ishtar Gate towers
     if -16.0 < gz < -7.5 and 6.0 < ax < 13.5:
@@ -1102,11 +1108,16 @@ def _sand_height(gx, gz):
     if gz < -12.0 and ax < 5.2:
         gy = min(gy, 0.25)
 
-    # Guarantee sand stays safely buried under the court, front wings & bottom step
+    # Keep sand tucked cleanly underneath the front landing wing top slabs (|X|<6.62, Z=4.55..6.04) WITHOUT digging an outside trench!
+    if 4.45 < gz < 6.12 and 4.35 < ax < 6.70:
+        wing_in = (1.0 - _ss(6.48, 6.72, ax)) * (1.0 - _ss(5.88, 6.12, gz))
+        gy = gy * (1.0 - wing_in) + min(gy, -0.34) * wing_in
+
+    # Guarantee sand stays safely buried under the court core & bottom step
     if outside_court < 0.08:
         gy = min(gy, -1.36)
-    elif gz > 7.3 and gz < 8.55 and ax < 4.4:
-        gy = min(gy, -0.84)
+    elif gz > 7.3 and gz < 8.55 and ax < 3.9:
+        gy = min(gy, -0.82)
     return gy
 
 
@@ -1258,6 +1269,49 @@ for x0, x1, y_b, z0, z1, cnt in rubble_zones:
         add_rubble_chunk(bm_rub, cx, y_b + sy * 0.22, cz, sx, sy, sz,
                          rng_r.uniform(0, 6.28), rng_r.uniform(-0.3, 0.3), seed=1000 + rc_idx)
 
+# Scattered natural half-buried weathered desert stones & pebble clusters embedded in the honey-coloured sand!
+# Organic eroded rock silhouettes (subdiv-1 sculpted cobbles, ZERO rectangular blocks!) merged into ishtar__rubble.
+def add_desert_stone(bm, cx, cy, cz, rx, ry, rz, yaw, seed):
+    res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    rr = random.Random(seed)
+    ca_y, sa_y = math.cos(yaw), math.sin(yaw)
+    for v in res['verts']:
+        ux, uy, uz = v.co.x, v.co.z, -v.co.y
+        jit = 0.76 + 0.48 * rr.random()
+        # Flattened underside buried naturally in drifted sand, gently wind-carved upper stone dome
+        ly = uy * ry * (0.45 if uy < 0 else 1.0) * jit
+        lx = ux * rx * jit
+        lz = uz * rz * jit
+        gx = cx + lx * ca_y - lz * sa_y
+        gz = cz + lx * sa_y + lz * ca_y
+        v.co = g2b(gx, cy + ly, gz)
+
+
+stone_scatter_zones = [
+    (-17.5, -7.2, -11.5, 7.6, 24),   # Left dune slope, palm bases & outer left front approach
+    (  7.2, 17.5, -13.5, 7.6, 26),   # Right dune slope, right palm & outer right front approach
+    ( -7.8, -4.5,   6.0, 9.5,  8),   # Foreground left beside front steps
+    (  4.5,  7.8,   6.0, 9.5,  8),   # Foreground right beside front steps
+]
+for sx0, sx1, sz0, sz1, scnt in stone_scatter_zones:
+    for _ in range(scnt):
+        rc_idx += 1
+        cx = rng_r.uniform(sx0, sx1)
+        cz = rng_r.uniform(sz0, sz1)
+        # Cluster 2-3 varied wind-scoured cobbles together organically (like real desert scree!)
+        n_cl = 3 if rng_r.random() < 0.30 else (2 if rng_r.random() < 0.55 else 1)
+        for ki in range(n_cl):
+            rc_idx += 1
+            ox = cx + (rng_r.uniform(-0.48, 0.48) if ki > 0 else 0.0)
+            oz = cz + (rng_r.uniform(-0.48, 0.48) if ki > 0 else 0.0)
+            oy = _sand_height(ox, oz)
+            sc_k = 1.0 if ki == 0 else rng_r.uniform(0.45, 0.72)
+            rx = rng_r.uniform(0.11, 0.28) * sc_k
+            ry = rng_r.uniform(0.06, 0.14) * sc_k
+            rz = rng_r.uniform(0.09, 0.24) * sc_k
+            # Embed ~40% below sand surface so every stone sits grounded in drifted honey sand!
+            add_desert_stone(bm_rub, ox, oy + ry * 0.15, oz, rx, ry, rz, rng_r.uniform(0, 6.28), seed=2400 + rc_idx)
+
 bmesh.ops.recalc_face_normals(bm_rub, faces=bm_rub.faces)
 for f in bm_rub.faces:
     f.smooth = False
@@ -1309,26 +1363,36 @@ nt_s.links.new(b_s.outputs['BSDF'], o_s.inputs['Surface'])
 me_sky.materials.append(mat_sky)
 
 ca_sky = reset_vcol(me_sky, (1.0, 1.0, 1.0, 1.0))
-# Low warm afternoon sun direction (from left-front-west) for soft atmospheric sun-glow haze
-sun_dir = mathutils.Vector((-0.72, 0.36, 0.58)).normalized()
+# Late-afternoon warm sun direction (from left-front-west) for rich golden horizon fading smoothly into clear sky blue!
+sun_dir = mathutils.Vector((-0.72, 0.32, 0.60)).normalized()
 for poly in me_sky.polygons:
     for li in poly.loop_indices:
         v = me_sky.vertices[me_sky.loops[li].vertex_index]
         gx, gy, gz = b2g(v.co)
         d = mathutils.Vector((gx, gy, gz)).normalized()
-        elev = max(0.0, min(1.0, (d.y + 0.03) / 0.28))
-        # Calibrated for AgX: warm hazy Mesopotamian desert dust at horizon (#dcccb0) fading smoothly
-        # across the camera's visible sky arc into authentic sun-bleached pale desert sky blue-grey overhead!
-        t_sky = elev ** 0.72
-        hr, hg, hb = 0.86, 0.79, 0.67   # matches A.fog[0] = 0xdcccb0 under AgX!
-        zr, zg, zb = 0.48, 0.60, 0.73   # authentic sun-washed pale desert cerulean-grey (never cartoon cyan, never flat grey)
-        r = hr * (1.0 - t_sky) + zr * t_sky
-        g = hg * (1.0 - t_sky) + zg * t_sky
-        b = hb * (1.0 - t_sky) + zb * t_sky
-        # Gentle warm afternoon solar haze toward left-west horizon
+        # Mapped cleanly across the camera's visible sky arc above distant Babylon so horizon glows warm gold
+        # and upper frame grades unmistakably into clear late-afternoon blue (ZERO grey haze!).
+        elev = max(0.0, min(1.0, (d.y + 0.010) / 0.19))
+        # 3-stop photographic late-afternoon desert gradient calibrated for AgX:
+        #   0.00 -> rich late-afternoon golden-amber horizon (matches A.fog = 0xebb970)
+        #   0.36 -> luminous warm gold-apricot mid-horizon (keeps horizon unmistakably golden, zero grey!)
+        #   1.00 -> crisp clear late-afternoon sky blue
+        if elev < 0.36:
+            u = elev / 0.36
+            u = u * u * (3.0 - 2.0 * u)
+            r = 1.00 * (1.0 - u) + 0.94 * u
+            g = 0.72 * (1.0 - u) + 0.76 * u
+            b = 0.36 * (1.0 - u) + 0.56 * u
+        else:
+            u = (elev - 0.36) / 0.64
+            u = u ** 0.85
+            r = 0.94 * (1.0 - u) + 0.18 * u
+            g = 0.76 * (1.0 - u) + 0.48 * u
+            b = 0.56 * (1.0 - u) + 0.90 * u
+        # Warm golden solar atmospheric bloom on the left-west afternoon horizon
         s_dot = max(0.0, d.dot(sun_dir))
-        glow = (s_dot ** 3.6) * 0.14 * (1.0 - elev * 0.45)
-        ca_sky.data[li].color = (min(0.98, r + glow * 1.12), min(0.95, g + glow * 0.85), min(0.90, b + glow * 0.35), 1.0)
+        glow = (s_dot ** 3.0) * 0.20 * (1.0 - elev * 0.50)
+        ca_sky.data[li].color = (min(0.99, r + glow * 1.15), min(0.96, g + glow * 0.78), min(0.94, b + glow * 0.22), 1.0)
 sky_obj = bpy.data.objects.new('ishtar__sky', me_sky)
 bpy.context.collection.objects.link(sky_obj)
 # CRITICAL: Hide sky dome from Cycles render/bake so it never blocks sun or world skylight!
@@ -1661,13 +1725,12 @@ if not SKIP_BAKE:
         if ho:
             ho.hide_render = True
 
-    # 11A. ONE LOW WARM AFTERNOON SUN FROM THE LEFT-FRONT + COOL BLUE SKY DOME!
-    # Sun positioned at (-15, 9.2, 8.2) in glTF space (low ~28 deg elevation from left-front)
-    # -> casts long grounded diagonal shadows from palms, left wall, statues, gate arch, battlements & steps!
+    # 11A. WARM LATE-AFTERNOON GOLDEN SUN FROM THE LEFT-FRONT + CLEAR BLUE SKY DOME!
+    # Low ~28 deg elevation casts grounded diagonal shadows with warm amber sunlight on gate & honey sand vs. clear blue shadows!
     sun_data = bpy.data.lights.new('IshtarSun', type='SUN')
-    sun_data.energy = 4.6
-    sun_data.color = (1.00, 0.83, 0.60)  # Low warm golden desert afternoon sun!
-    sun_data.angle = math.radians(3.6)   # Soft realistic solar penumbra
+    sun_data.energy = 5.15
+    sun_data.color = (1.00, 0.72, 0.38)  # Rich warm late-afternoon golden sun!
+    sun_data.angle = math.radians(3.4)   # Crisp-yet-natural late-afternoon solar penumbra
     sun_obj = bpy.data.objects.new('IshtarSun', sun_data)
     bpy.context.collection.objects.link(sun_obj)
     # Point sun from g2b(-15, 9.2, 8.2) toward origin (0, 0, 0)
@@ -1685,7 +1748,7 @@ if not SKIP_BAKE:
         pl_o.location = g2b(lx, ly, lz)
         bpy.context.collection.objects.link(pl_o)
 
-    # Cool blue desert sky hemisphere world (creates cool blue shadows contrasting warm sunlight!)
+    # Clear late-afternoon blue sky dome with warm golden horizon bounce (crisp cool blue shadows vs. golden sunlight!)
     world = bpy.data.worlds.get('IshtarWorld') or bpy.data.worlds.new('IshtarWorld')
     scene.world = world
     world.use_nodes = True
@@ -1693,14 +1756,14 @@ if not SKIP_BAKE:
     wnt.nodes.clear()
     w_out = wnt.nodes.new('ShaderNodeOutputWorld')
     w_bg = wnt.nodes.new('ShaderNodeBackground')
-    w_bg.inputs['Strength'].default_value = 0.92
+    w_bg.inputs['Strength'].default_value = 0.88
     w_tc = wnt.nodes.new('ShaderNodeTexCoord')
     w_sep = wnt.nodes.new('ShaderNodeSeparateXYZ')
     w_ramp = wnt.nodes.new('ShaderNodeValToRGB')
     w_ramp.color_ramp.elements[0].position = 0.0
-    w_ramp.color_ramp.elements[0].color = (0.56, 0.52, 0.45, 1.0)   # dusty warm ground horizon
-    w_ramp.color_ramp.elements[1].position = 0.55
-    w_ramp.color_ramp.elements[1].color = (0.34, 0.50, 0.78, 1.0)   # cool sky blue zenith (cool blue shadows!)
+    w_ramp.color_ramp.elements[0].color = (0.82, 0.62, 0.36, 1.0)   # warm golden late-afternoon desert horizon
+    w_ramp.color_ramp.elements[1].position = 0.52
+    w_ramp.color_ramp.elements[1].color = (0.24, 0.50, 0.88, 1.0)   # clear late-afternoon blue sky zenith!
     wnt.links.new(w_tc.outputs['Generated'], w_sep.inputs['Vector'])
     wnt.links.new(w_sep.outputs['Z'], w_ramp.inputs['Fac'])
     wnt.links.new(w_ramp.outputs['Color'], w_bg.inputs['Color'])
