@@ -242,7 +242,7 @@ def pack_glb(in_path, out_path, color_transforms=None, orm_transforms=None, norm
                     bv_i = add_bv(nrm.tobytes(), target=34962)
                     new_attrs['NORMAL'] = add_acc(bv_i, 5126, len(nrm), 'VEC3')
 
-            if 'TEXCOORD_0' in attrs and uses_tex:
+            if 'TEXCOORD_0' in attrs and (uses_tex or mat.get('name') in ('dust-shaft', 'dust-motes')):
                 uv = read_accessor(gltf, bin_data, attrs['TEXCOORD_0']).astype(np.float32)
                 bv_i = add_bv(uv.tobytes(), target=34962)
                 new_attrs['TEXCOORD_0'] = add_acc(bv_i, 5126, len(uv), 'VEC2')
