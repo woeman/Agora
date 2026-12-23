@@ -127,7 +127,7 @@ function turn(G) {
 const BY = process.argv.includes('--by') && process.argv[process.argv.indexOf('--by') + 1], entered = [], theirs = [];
 let rivalSeats = 0;
 const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf('--cid') + 1];
-let won = 0, place = 0, rounds = 0, hp = 0, gateMine = 0, gateFoe = 0;
+let won = 0, place = 0, rounds = 0, hp = 0, gateMine = 0, gateFoe = 0, gateAt = [];
 const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
 const MAP_LAYERS = {1: ['scholarly', 'water'], 2: ['divine'], 3: ['mythic'], 4: ['political'], 5: ['monumental']};
 for (let g = 0; g < GAMES; g++) {
@@ -135,10 +135,13 @@ for (let g = 0; g < GAMES; g++) {
     seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(L.SCAR_MAX, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
   for (let i = 0; i < 80 && !G.over; i++) { turn(G); if (R.startFight(G)) R.finishFight(G); }
   if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }
-  if (MAP === 5) { const by = G.wonders.ishtargate.by; if (by === 0) gateMine++; else if (by != null) gateFoe++; }
+  if (MAP === 5) { const by = G.wonders.ishtargate.by; if (by === 0) gateMine++; else if (by != null) gateFoe++; if (by != null && G.gateFinished) gateAt.push(G.gateFinished.round); }
   won += !!G.over?.won; place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;
 }
 const mid = a => { const s = a.slice().sort((x, y) => x - y), r = s[s.length >> 1]; return r ? roundOf(r).label : 'never'; };
 if (entered.length || rivalSeats) console.log(`  yours entered in ${Math.round(100 * entered.length / GAMES)}% of matches, half of them by ${mid(entered)}; rivals' in ${Math.round(100 * theirs.length / rivalSeats)}%, by ${mid(theirs)}`);
-if (MAP === 5) console.log(`  gate (${GATE}): finished by you in ${Math.round(100 * gateMine / GAMES)}%, by a rival in ${Math.round(100 * gateFoe / GAMES)}%`);
+if (MAP === 5) {
+  const mid = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? roundOf(s[s.length >> 1]).label : 'never'; };
+  console.log(`  gate (${GATE}): finished by you in ${Math.round(100 * gateMine / GAMES)}%, by a rival in ${Math.round(100 * gateFoe / GAMES)}%, by anyone in ${Math.round(100 * (gateMine + gateFoe) / GAMES)}%, half of finishes by ${mid(gateAt)}`);
+}
 console.log(`map ${MAP}, ${STAR && MAP > 1 ? `${CID || 'a ' + COST + '-cost'} at ${STAR} star` : 'no champion'}, ${ITEMS ? 'items used' : 'items ignored'}: wins ${Math.round(100 * won / GAMES)}% of ${GAMES}, average place ${(place / GAMES).toFixed(2)}, ${(rounds / GAMES).toFixed(1)} rounds, ${(hp / GAMES).toFixed(0)} health left`);

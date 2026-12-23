@@ -167,16 +167,18 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
 {
   assert.equal(L.SAGA_LAWS.length, 9, 'nine Hammurabi laws');
   assert.equal(new Set(L.SAGA_LAWS.map(l => l.id)).size, 9);
-  assert.deepEqual(L.SAGA_VOTE_PRICES, [2, 4, 6, 8]);
+  assert.deepEqual(L.SAGA_VOTE_PRICES, [1, 1, 1, 1]);
   const four = extra => R.newGame({layers: ['political'], region: 'mideast', quick: true, saga: true, sagaMap: 4, seed: 13, carry: {cid: 'lamassu', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
   const G = four(), me = R.you(G);
   assert(G.players.every(p => p.statesman === 'hammurabi'), 'Hammurabi seated at tier 1 for all players');
   assert.equal(L.STATESMAN_BY.hammurabi.tier, 1);
   assert.equal(L.STATESMAN_BY.hammurabi.votes, 2);
-  assert.equal(R.extraVoteCost(G, 0), 2);
-  assert.equal(R.extraVoteCost(G, 1), 4);
-  assert.equal(R.extraVoteCost(G, 2), 6);
-  assert.equal(R.extraVotesTotal(G, 3), 12);
+  assert.equal(me.gold, 7, 'Saga IV starts with 2 extra gold');
+  assert.equal(R.extraVoteCost(G, 0), 1);
+  assert.equal(R.extraVoteCost(G, 1), 1);
+  assert.equal(R.extraVoteCost(G, 2), 1);
+  assert.equal(R.extraVotesTotal(G, 3), 3);
+  assert.match(R.lawTeamLine(G, {id: 'builder_code'}), /Guardian|Guardians|slow/);
   // Advance through stages 1, 2, 3: senate must sit every stage and never a carousel
   const senateStages = [];
   let stoneUsedStage = null, stoneLawId = null, stoneSeenNextStage = false;
@@ -195,10 +197,12 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
       me.gold = Math.max(me.gold, 25);
       const useStone = stoneUsedStage == null && R.moveReady(G);
       const before = me.gold;
-      R.answer(G, {law: 0, buy: 2, move: useStone}); // costs 2 + 4 = 6 gold, casts 1 + 2 + 2 = 5 votes
-      assert.equal(before - me.gold, 6, 'buying 2 extra votes costs 2 + 4 = 6 gold');
+      R.answer(G, {law: 0, buy: 2, move: useStone}); // 1 + 1 gold, each bought vote counts double
+      const passed = G.lastSenate && G.lastSenate.winner === 0;
+      assert.equal(before - me.gold, passed ? -3 : 2, passed ? 'a passed backed law refunds the votes and pays 3 gold' : 'buying 2 extra votes costs 1 + 1 gold');
       assert(G.lastSenate && G.lastSenate.tally.length === 3 && G.lastSenate.breakdown.length === 3, 'senate records tally and voter breakdown');
-      assert(G.lastSenate.total >= 5 + 3, 'rivals also cast votes');
+      assert(G.lastSenate.breakdown[0].some(b => b.id === 0 && b.votes === 7 && b.bought === 2), 'two bought votes count as four');
+      assert(G.lastSenate.total >= 7 + 3, 'rivals also cast votes');
       if (useStone && G.lastSenate.winner === 0) { stoneUsedStage = st; stoneLawId = opts[0].id; assert.equal(G.law.stages, 2); }
     }
     me.hp = Math.max(me.hp, 40);
@@ -236,6 +240,7 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   const five = extra => R.newGame({layers: ['monumental'], region: 'mideast', quick: true, saga: true, sagaMap: 5, seed: 23, carry: {cid: 'girtablilu', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
   const G = five(), me = R.you(G);
   assert.deepEqual(R.regionWonders(G).map(w => w.id), ['ishtargate'], 'Saga V builds the Ishtar Gate only');
+  assert.equal(R.wonderCost(G, 'ishtargate'), 10, 'the Ishtar Gate costs 10 gold');
   me.gold = 40;
   me.board = [{uid: 910, cid: 'girtablilu', star: 2, items: [], c: 3, r: 7, carried: true}, {uid: 911, cid: 'peri', star: 1, items: [], c: 2, r: 7}];
   assert.equal(R.mesoCount(G, me), 1);
@@ -250,13 +255,14 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   const before = me.gold;
   assert.equal(R.layStone(G, 'ishtargate', 5), true);
   assert.equal(G.wonders.ishtargate.prog[0], 5);
-  assert.equal(before - me.gold, 5);
+  assert.equal(G.wonders.ishtargate.halfBy, 0, 'the first keeper to halfway claims the mark');
+  assert.equal(before - me.gold, 3, 'halfway pays 2 gold after laying 5');
   // Finish the Gate
   const rem = R.wonderCost(G, 'ishtargate') - 5;
   assert.equal(R.layStone(G, 'ishtargate', rem + 10), true, 'excess gold is capped to exact remaining cost');
   assert.equal(G.wonders.ishtargate.by, 0, 'first finisher claims the Gate');
   assert.equal(G.wonders.ishtargate.prog[0], R.wonderCost(G, 'ishtargate'));
-  assert.equal(before - me.gold, R.wonderCost(G, 'ishtargate'), 'no overpayment past completion');
+  assert.equal(before - me.gold, R.wonderCost(G, 'ishtargate') - L.SAGA_GATE.halfGold, 'halfway gold is kept, and finishing does not overcharge');
   assert.equal(G.players[1].gold, rivalGoldBefore + 4, 'other builders receive half their gold back');
   assert.equal(R.layStone(G, 'ishtargate', 2), false, 'cannot keep putting gold in once finished');
   // Gate power applies in combat
@@ -274,6 +280,14 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
     R.autoTurn(C); R.you(C).hp = Math.max(R.you(C).hp, 40);
     if (R.startFight(C)) R.finishFight(C);
   }
+  const RIV = five({seed: 31});
+  for (const p of RIV.players.slice(1)) {
+    p.gold = 40; p.roster = [{uid: 800 + p.id * 2, cid: 'girtablilu', star: 1, items: []}, {uid: 801 + p.id * 2, cid: 'lamassu', star: 1, items: []}];
+    p.lvl = 4;
+  }
+  R.autoTurn(RIV);
+  if (R.startFight(RIV)) R.finishFight(RIV);
+  assert(RIV.players.slice(1).some(p => (RIV.wonders.ishtargate.prog[p.id] || 0) >= 2), 'rivals put gold into the gate steadily');
 }
 
 // storage that refuses: the win is reported as not kept
@@ -283,4 +297,6 @@ assert.equal(S.win(1), false);
 // every built encounter is a mode the match page knows, and every encounter has a lamp
 const view = readFileSync(new URL('../bestiary/modes/js/agora/view.js', import.meta.url), 'utf8'), map = readFileSync(new URL('../bestiary/modes/saga.html', import.meta.url), 'utf8');
 for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); if (e.mode) assert(view.includes(`qm === '${e.mode}'`)); }
+assert(view.includes('left'), 'the gate bars show gold left to go');
+assert(view.includes('lawTeamLine'), 'the senate shows what a law would do for your team');
 console.log('saga progress ok');

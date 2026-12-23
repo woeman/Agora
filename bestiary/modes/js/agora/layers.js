@@ -210,7 +210,7 @@ export const SAGA_LAWS = [
   {id: 'open_market',    name: 'The Open Gate',      txt: 'Shop rolls cost 1 gold, but buying experience costs 5 gold instead of 4.'},
 ];
 export const LAW_BY = Object.fromEntries([...LAWS, ...SAGA_LAWS].map(l => [l.id, l]));
-export const SAGA_VOTE_PRICES = [2, 4, 6, 8]; // escalating gold cost for each extra vote bought in Saga IV
+export const SAGA_VOTE_PRICES = [1, 1, 1, 1]; // gentler rise so one or two votes stay affordable
 
 export const STATESMEN = [
   // seated at the first senate (one of two offered)
@@ -218,7 +218,7 @@ export const STATESMEN = [
     move: 'Shake off burdens', moveTxt: 'Once a stage: end the law in force at once.'},
   {id: 'cicero', name: 'Cicero', from: 'Rome', tier: 1, votes: 1, txt: '+1 vote. Votes you buy count double.',
     move: 'Filibuster', moveTxt: 'Once a stage: the vote is talked out and the old law stands, and you take 3 gold.'},
-  {id: 'hammurabi', name: 'Hammurabi', from: 'Babylon', tier: 1, votes: 2, txt: '+2 votes. While a law you backed stands, your Mesopotamian creatures gain 15% health.',
+  {id: 'hammurabi', name: 'Hammurabi', from: 'Babylon', tier: 1, votes: 2, txt: '+2 votes. While a law you backed stands, your Mesopotamian creatures gain 30% health.',
     move: 'Set in stone', moveTxt: 'Once a stage: the law you back, if it passes, lasts a second stage.'},
   {id: 'cyrus', name: 'Cyrus', from: 'Persia', tier: 1, votes: 1, txt: '+1 vote. Buying votes costs 1 gold, not 2.',
     move: 'The Cylinder', moveTxt: 'Once a stage: every player who backed your law gives you 1 gold.'},
@@ -307,11 +307,12 @@ export const SAGA_FOES = {
 // Saga V (Monumental): Ishtar Gate cost, Mesopotamian board requirement, and permanent match bonus for the first finisher.
 export const SAGA_GATE = {
   id: 'ishtargate',
-  cost: 24,
+  cost: 10,
   minMeso: 2,
-  arm: 25,
-  hp: 1.12,
-  txt: 'Your creatures gain 25 armour and 12% health for the rest of the match.',
+  arm: 14,
+  hp: 1.05,
+  halfGold: 2,
+  txt: 'Your creatures gain 14 armour and 5% health for the rest of the match.',
 };
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that

@@ -518,7 +518,8 @@ function drawSagaGateSky(sky) {
   const rows = G.players.map(p => {
     const v = W.prog[p.id] || 0, isMe = p === me, won = W.by === p.id, out = p.hp <= 0;
     const nm = isMe ? 'You' : p.name.split(' ')[0];
-    return `<span class="gp ${isMe ? 'me' : ''} ${won ? 'won' : ''} ${out ? 'out' : ''}"><b>${esc(nm)}</b><em>${won ? '★' : `${v}/${cost}`}</em><i><u style="width:${Math.min(100, Math.round(100 * v / cost))}%"></u></i></span>`;
+    const left = Math.max(0, cost - v);
+    return `<span class="gp ${isMe ? 'me' : ''} ${won ? 'won' : ''} ${out ? 'out' : ''}"><b>${esc(nm)}</b><em>${won ? '★' : `${left} left`}</em><i><u style="width:${Math.min(100, Math.round(100 * v / cost))}%"></u></i></span>`;
   }).join('');
   sky.className = `sky saga-gate${done ? ' risen' : ''}${mine ? ' mine' : done ? ' foe' : ''}`;
   sky.innerHTML = `<div class="gate-art" aria-hidden="true"><svg viewBox="0 0 80 56" preserveAspectRatio="xMidYMax meet">
@@ -1270,6 +1271,7 @@ function sagaSenateModal(q) {
         const n = R.lawName(x);
         return `<button type="button" class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic">🏛</span><div><b>${esc(n.name)}</b><span>${esc(n.txt)}</span></div></button>`;
       }).join('')}</div>
+      ${pick != null ? `<p class="law-team">${esc(R.lawTeamLine(G, q.options[pick]))}</p>` : ''}
       <div class="vote saga-buy">
         <span>Extra votes (${nextPrice != null ? `next: ${nextPrice} gold` : 'max bought'}):</span>
         <span class="vote-ctl">
@@ -1277,10 +1279,10 @@ function sagaSenateModal(q) {
           <b>+${buy}</b>
           <button type="button" class="btn" data-a="plus" ${!canBuyMore ? 'disabled' : ''}>+</button>
         </span>
-        <span class="vote-sum">Casting <b>${baseVotes + buy}</b>${totalCost ? ` (−${totalCost} gold)` : ''}</span>
+        <span class="vote-sum">Casting <b>${baseVotes + buy * 2}</b>${totalCost ? ` (−${totalCost} gold)` : ''}</span>
       </div>
       <div class="vote"><label class="stone-opt"><input type="checkbox" id="smMove" ${stone ? 'checked' : ''} ${ready ? '' : 'disabled'}> <b>Set in Stone:</b> ${ready ? 'make your backed law last one more stage if it passes.' : G.stoneLaw ? 'a law is already set in stone this stage.' : 'recharging for one stage.'}</label></div>
-      <div class="row"><button type="button" class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast ${baseVotes + buy} votes</button></div>
+      <div class="row"><button type="button" class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast ${baseVotes + buy * 2} votes</button></div>
     </div>`;
     modal(h);
   };
@@ -1357,7 +1359,7 @@ function sagaGateModal() {
       const v = W.prog[p.id] || 0, isMe = p === me, won = W.by === p.id, out = p.hp <= 0;
       const pct = Math.min(100, Math.round(100 * v / cost));
       return `<div class="gate-row ${isMe ? 'me' : ''} ${won ? 'won' : ''} ${out ? 'out' : ''}">
-        <div class="gate-row-head"><b>${isMe ? 'You' : esc(p.name)}</b><span>${won ? 'Finished!' : out ? `${v}/${cost} · Out` : `${v} / ${cost} gold`}</span></div>
+        <div class="gate-row-head"><b>${isMe ? 'You' : esc(p.name)}</b><span>${won ? 'Finished!' : out ? `${Math.max(0, cost - v)} left · Out` : `${Math.max(0, cost - v)} gold left`}</span></div>
         <div class="gate-bar"><i style="width:${pct}%"></i></div>
       </div>`;
     }).join('');

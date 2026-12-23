@@ -107,7 +107,7 @@ function homeRealm(G, want) {
   return rs.includes(want) ? want : pick(G.R, rs);
 }
 function player(G, id, name, title, bot) {
-  return {id, name, title, bot, hp: G.startHp, gold: (G.setup.quick ? 5 : 2) + (!bot && G.setup.relaxed ? 4 : 0), lvl: 3, xp: 0, streak: 0, wins: 0, pvpWins: 0, out: 0,
+  return {id, name, title, bot, hp: G.startHp, gold: (G.setup.quick ? 5 : 2) + (!bot && G.setup.relaxed ? 4 : 0) + (!bot && G.setup.sagaMap === 4 ? 2 : 0), lvl: 3, xp: 0, streak: 0, wins: 0, pvpWins: 0, out: 0,
     board: [], bench: [], roster: [], shop: [], lock: false, tray: [], freeRolls: 0,
     counsel: [], blessing: null, relics: [], statesman: null, smUsed: -9, tiles: [], ore: 0, fish: 0, focus: null,
     spent: 0, spentLast: 0, backed: null, last: null, history: []};
@@ -521,6 +521,22 @@ function openPandora(G, p, r) {
 // ------------------------------------------------------------------ the senate (Political)
 function lawCopy(G, l) { const x = {id: l.id}; if (l.who === 'kind') x.who = pick(G.R, Object.keys(KINDS)); if (l.who === 'realm') x.who = pick(G.R, Object.keys(REALMS).filter(k => REALMS[k].region === G.region && (!G.setup.shallows || shopList(G).some(c => c.realm === k)))); return x; }
 export function lawName(x) { const l = L.LAW_BY[x.id]; const w = x.who ? (KINDS[x.who] ? KINDS[x.who].name + 's' : L.realmName(x.who)) : ''; return {name: l.name.replace('{who}', w), txt: l.txt.replace('{who}', w)}; }
+export function lawTeamLine(G, x, p = you(G)) {
+  const units = p.board.length ? p.board : [...p.board, ...p.bench], my = k => units.filter(u => byId[u.cid].kinds[0] === k).length;
+  const live = alive(G), hps = live.map(q => q.hp), topHp = Math.max(...hps), lowHp = Math.min(...hps);
+  switch (x.id) {
+    case 'lex_talionis': return p.hp >= G.startHp * .6 ? 'Your healthy team would hit harder under this law.' : 'Your wounded team would pay extra health on every loss.';
+    case 'builder_code': return my('guardian') ? `Your ${my('guardian')} Guardian${my('guardian') > 1 ? 's' : ''} would gain armour, and everyone would attack slower.` : 'You have no Guardians, so this law would only slow your attacks.';
+    case 'debt_relief': return p.gold >= 20 ? 'You would lose interest and gain only 2 gold a round.' : 'You would gain 2 gold a round and skip interest.';
+    case 'sumptuary_seal': return units.filter(u => byId[u.cid].cost === 2).length >= units.filter(u => byId[u.cid].cost >= 4).length ? 'Your cheaper creatures would cost less to buy.' : 'Your costly creatures would cost more to buy.';
+    case 'silver_levy': return p.hp === lowHp && lowHp < topHp ? 'You are lowest on health, so you would gain 3 gold a round.' : p.hp === topHp && lowHp < topHp ? 'You lead on health, so you would pay 2 gold a round.' : 'This tithe would not pay or tax you right now.';
+    case 'blood_price': return p.streak > 0 ? 'Your win streak would pay 2 extra gold.' : 'A loss would cost your team 2 extra health.';
+    case 'river_ordeal': return 'Your creatures would fill power faster and start with less health.';
+    case 'marsh_peace': return p.hp < G.startHp * .55 ? 'Lost fights would cost your wounded team half the health.' : 'Lost fights would hurt less, but your shop rolls would cost more.';
+    case 'open_market': return p.lvl >= 6 || p.gold < 20 ? 'Your shop rolls would cost 1 gold.' : 'Buying experience would cost you 5 gold instead of 4.';
+  }
+  return 'This law would change the next stage for every keeper.';
+}
 function botLawScore(G, p, x) {
   const units = botArmyUnits(p), my = id => units.filter(u => byId[u.cid].kinds[0] === id).length, rl = id => units.filter(u => byId[u.cid].realm === id).length;
   const hps = alive(G).map(q => q.hp), topHp = Math.max(...hps), lowHp = Math.min(...hps);
@@ -605,7 +621,7 @@ function senateClose(G, choice) {
     if (move === 'ashoka') { for (const p of alive(G)) p.hp = Math.min(G.startHp, p.hp + (p === me ? 12 : 6)); }
     const smv = sm ? sm.votes : 0;
     if (lawIdx != null && S.laws[lawIdx]) {
-      const votes = (1 + smv + buy * (me.statesman === 'cicero' ? 2 : 1)) * mult;
+      const votes = (1 + smv + buy * (G.setup.sagaMap === 4 || me.statesman === 'cicero' ? 2 : 1)) * mult;
       tally[lawIdx] += votes; backers[lawIdx].push(me.id);
       breakdown[lawIdx].push({id: me.id, name: 'You', votes, bought: buy, stone: move === 'hammurabi'});
     }
@@ -619,15 +635,15 @@ function senateClose(G, choice) {
     if (G.setup.sagaMap === 4) {
       // Rivals buy extra votes at the same escalating prices when they want a law and have spare gold
       const budget = Math.max(0, spendable(G, p) - (stageOf(G) <= 2 ? 6 : 12));
-      const want = gap >= 2.2 ? 2 : gap >= 1.0 ? 1 : 0;
+      const want = gap >= 2.2 ? 1 : 0;
       for (let k = 0; k < want; k++) {
         const nextCost = extraVotesTotal(G, bought + 1);
-        if (nextCost <= budget && G.R() < .75) bought++;
+        if (nextCost <= budget && G.R() < .55) bought++;
       }
       if (bought > 0) { const c = extraVotesTotal(G, bought); p.gold -= c; p.spent += c; }
       if (moveReady(G, p) && gap >= 1.5 && G.R() < .5) { p.smUsed = G.round; p.smStage = stageOf(G); usedStone = true; }
     } else if (p.gold > 20 && G.R() < .4) bought = 1;
-    const v = 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + bought;
+    const v = 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + bought * (G.setup.sagaMap === 4 ? 2 : 1);
     tally[best] += v; backers[best].push(p.id);
     breakdown[best].push({id: p.id, name: p.name, votes: v, bought, stone: usedStone});
   }
@@ -640,6 +656,10 @@ function senateClose(G, choice) {
   const stoneWon = (twoStages && w === stoneLawIdx) || breakdown[w].some(b => b.stone);
   const totalVotes = tally.reduce((a, b) => a + b, 0);
   G.law = {...S.laws[w], by: backers[w], votes: tally[w], of: totalVotes, stages: stoneWon ? 2 : 1, ...(stoneWon && {stone: true})};
+  if (G.setup.sagaMap === 4) for (const b of breakdown[w]) {
+    const p = G.players[b.id];
+    p.gold += 3 + extraVotesTotal(G, b.bought || 0);
+  }
   G.lastSenate = {stage: S.stage, laws: S.laws.map(l => ({...l})), tally, breakdown, winner: w, total: totalVotes, stone: stoneWon, stoneCarried: G.stoneLaw ? {...G.stoneLaw} : null};
   say(G, `The senate passed ${lawName(G.law).name}, ${tally[w]} votes of ${G.law.of}${stoneWon ? ' (set in stone for 2 stages)' : ''}.`);
   if (lawIdx === w && me.statesman === 'solon') me.gold += 2;
@@ -704,6 +724,11 @@ function lay(G, p, wid, n, free) {
     p.gold -= n; p.spent += n;
   }
   W.prog[p.id] = (W.prog[p.id] || 0) + n;
+  if (G.setup.sagaMap === 5 && wid === L.SAGA_GATE.id && W.halfBy == null && W.prog[p.id] >= Math.ceil(cost / 2)) {
+    W.halfBy = p.id;
+    const bonus = L.SAGA_GATE.halfGold || 0;
+    if (bonus) { p.gold += bonus; say(G, `${p === you(G) ? 'You reach' : p.name + ' reaches'} the halfway mark of the Ishtar Gate and ${p === you(G) ? 'take' : 'takes'} ${bonus} gold.`); }
+  }
   if (W.prog[p.id] >= cost) {
     W.by = p.id; G.gateFinished = {by: p.id, wid, round: G.round};
     say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
@@ -862,7 +887,7 @@ export function applyLayers(G, B, side, p, specs) {
     if (hasLaw(G, 'games') || hasLaw(G, 'lex_talionis')) mine.forEach(u => u.dmgMul *= 1.15);
     if (hasLaw(G, 'river_ordeal')) mine.forEach(u => { u.manaMul *= 1.25; hpMul(u, .9); });
     if (hasLaw(G, 'phalanx')) mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) u.arm += 12; });
-    if (p.statesman === 'hammurabi' && activeLaws(G).some(l => l.by?.includes(p.id))) mine.filter(u => u.d.realm === 'mesopotamia').forEach(u => hpMul(u, 1.15));
+    if (p.statesman === 'hammurabi' && activeLaws(G).some(l => l.by?.includes(p.id))) mine.filter(u => u.d.realm === 'mesopotamia').forEach(u => hpMul(u, 1.3));
   }
   if (G.on.political && p.statesman === 'hatshepsut') mine.filter(u => u.d.realm === 'nile').forEach(u => hpMul(u, 1.12));
   // Terrestrial: fish feed the sea creatures
@@ -1068,8 +1093,8 @@ function botTurn(G, p, st) {
       const wid = L.SAGA_GATE.id, W = G.wonders[wid];
       if (W.by == null && !gateReason(G, p, wid) && p.hp >= 22) {
         const mine = W.prog[p.id] || 0, rem = L.SAGA_GATE.cost - mine, spare = spendable(G, p);
-        if (rem <= spare && rem <= 8) lay(G, p, wid, rem, false);
-        else if (spare > keep + 3 && R() < (mine > 0 || p.realm === 'mesopotamia' ? .7 : .5)) lay(G, p, wid, Math.min(2 + Math.floor(st / 2), spare - keep), false);
+        if (rem <= spare && rem <= 4) lay(G, p, wid, rem, false);
+        else if (spare > keep + 2) lay(G, p, wid, Math.min(2, spare - keep, rem), false);
       }
     } else if (p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
   }
