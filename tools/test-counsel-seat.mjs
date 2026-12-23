@@ -1,6 +1,6 @@
 // node tools/test-counsel-seat.mjs
-// The philosophers' seats never change the number of lights (that rebuilds every shader mid-match), and their cages
-// drip in the ankle-deep court but bubble only underwater.
+// The philosophers' seats never change the number of lights (that rebuilds every shader mid-match), and they stand
+// on open podiums everywhere but the Sundering Depths, where each floats in one air bubble.
 import {registerHooks} from 'node:module';
 import assert from 'node:assert/strict';
 registerHooks({resolve(name,context,next){
@@ -12,21 +12,18 @@ const T=await import('three');
 const {seat,seatRival,counselLamps}=await import('../bestiary/js/counsellor.js');
 const {holdShaders}=await import('../bestiary/js/shader-keeper.js');
 const lights=S=>{let n=0;S.traverseVisible(o=>{n+=!!o.isLight});return n};
-for(const [theme,level] of [['sundering','gate'],['sundering','shrine'],['sapphire-night']]){
+for(const [theme,level] of [['sundering','gate'],['sundering','shrine'],['sundering',undefined],['sapphire-night']]){
   const board={S:new T.Scene(),arenaTheme:theme,arena:{level},clock:{elapsedTime:3},loadModel(){}};
   const lamps=counselLamps(board);
   assert.equal(lights(board.S),2);assert(lamps.every(l=>l.intensity===0));
   seat(board,'ibnsina');seatRival(board,'alfarabi');
   assert.equal(lights(board.S),2);assert(lamps.every(l=>l.intensity>0));
   assert(lamps[0].position.x<-3&&lamps[1].position.x>3,'each lamp hangs at its own seat');
-  for(const h of [board,board.rival])if(theme==='sundering'){
-    const b=h.bubble,wet=level==='gate';
-    for(const t of [3,3.5,9,40]){
-      b.tick(t);assert.equal(b.beads.visible,!wet);assert.equal(b.skin.visible,!wet);assert.equal(b.drops.visible,wet);
-      for(const m of [b.beads,b.drops,b.rings])assert(m.instanceMatrix.array.every(Number.isFinite));
-    }
-    const calm=(b.tick(5,0,false),b.beads.count);b.tick(5,1,false);
-    assert(b.beads.visible&&b.beads.count>calm,'the plunge is a burst');
+  for(const h of [board,board.rival]){
+    const bubble=h.terrace.getObjectByName('Air bubble'),podium=h.terrace.children[0],deep=level==='shrine';
+    for(const t of [3,9,40]){h.settle(t);assert.equal(!!bubble?.visible,deep);assert.equal(podium.visible,!deep);}
+    if(level==='gate'){h.settle(5,true);assert(bubble.visible&&!podium.visible,'afloat once the court has fallen');h.settle(6);assert(podium.visible);}
+    let beads=0;h.terrace.traverse(o=>{beads+=!!o.isInstancedMesh});assert.equal(beads,0,'no stream of bubbles');
   }
   seatRival(board,null);assert.equal(lights(board.S),2);assert.equal(lamps[1].intensity,0);assert(lamps[0].intensity>0);
 }
