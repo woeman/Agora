@@ -241,6 +241,9 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   const G = five(), me = R.you(G);
   assert.deepEqual(R.regionWonders(G).map(w => w.id), ['ishtargate'], 'Saga V builds the Ishtar Gate only');
   assert.equal(R.wonderCost(G, 'ishtargate'), 10, 'the Ishtar Gate costs 10 gold');
+  assert.equal(L.SAGA_GATE.halfGold, 2, 'the first keeper to halfway takes 2 gold');
+  assert.equal(L.SAGA_GATE.arm, 12);
+  assert.equal(L.SAGA_GATE.hp, 1.04);
   me.gold = 40;
   me.board = [{uid: 910, cid: 'girtablilu', star: 2, items: [], c: 3, r: 7, carried: true}, {uid: 911, cid: 'peri', star: 1, items: [], c: 2, r: 7}];
   assert.equal(R.mesoCount(G, me), 1);
@@ -288,6 +291,16 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   R.autoTurn(RIV);
   if (R.startFight(RIV)) R.finishFight(RIV);
   assert(RIV.players.slice(1).some(p => (RIV.wonders.ishtargate.prog[p.id] || 0) >= 2), 'rivals put gold into the gate steadily');
+  if (RIV.wonders.ishtargate.by == null) assert(RIV.players.every(p => p.seekGate), 'keepers still seek the gate while it is unfinished');
+  const SEEK = five({seed: 37});
+  for (const p of SEEK.players.slice(1)) {
+    p.roster = [{uid: 820 + p.id * 2, cid: 'girtablilu', star: 1, items: []}, {uid: 821 + p.id * 2, cid: 'lamassu', star: 1, items: []}, {uid: 860 + p.id, cid: 'peri', star: 2, items: []}];
+    p.lvl = 2;
+  }
+  assert(SEEK.players.slice(1).every(p => R.mesoCount(SEEK, p) >= 2), 'rivals field two Mesopotamians while the gate is open');
+  SEEK.wonders.ishtargate.by = 0;
+  for (const p of SEEK.players) p.seekGate = false;
+  assert(SEEK.players.slice(1).some(p => R.mesoCount(SEEK, p) < 2), 'after the gate is finished, rivals return to their strongest army');
 }
 
 // storage that refuses: the win is reported as not kept
@@ -299,4 +312,7 @@ const view = readFileSync(new URL('../bestiary/modes/js/agora/view.js', import.m
 for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); if (e.mode) assert(view.includes(`qm === '${e.mode}'`)); }
 assert(view.includes('left'), 'the gate bars show gold left to go');
 assert(view.includes('lawTeamLine'), 'the senate shows what a law would do for your team');
+assert(view.includes('buy * 2'), 'Saga IV bought votes count double on the senate button');
+const sagaPlay = readFileSync(new URL('../tools/playtest-saga.mjs', import.meta.url), 'utf8');
+assert(sagaPlay.includes('buildBalanced();\n    shop();'), 'balanced play sets gate gold aside before shopping');
 console.log('saga progress ok');

@@ -85,7 +85,7 @@
 #sky.saga-gate.risen.mine{border-color:#6bc5ff;box-shadow:0 0 18px #3399ff66,inset 0 0 12px #2b7bd444}
 #sky.saga-gate.risen.foe{border-color:#ff8a96;box-shadow:0 0 14px #e2647455}
 #sky.saga-gate .gate-art{flex:none;width:54px;height:40px}
-#sky.saga-gate .gate-art svg{width:100%;height:100%;display:block}
+#sky.saga-gate .gate-art svg{position:static!important;width:100%!important;height:100%!important;display:block}
 #sky.saga-gate .gate-info{flex:1;min-width:0;display:grid;gap:4px}
 #sky.saga-gate .gate-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 13px/1.15 Georgia,serif;color:#ffe2a9}
 #sky.saga-gate .gate-cta{padding:2px 8px;border-radius:4px;border:1px solid #e2b766;background:#1f3050;color:#fff2cc;font:600 13px/1.15 Inter,system-ui,sans-serif}
@@ -99,14 +99,14 @@
 #sky.saga-gate .gp i{display:block;height:5px;border-radius:3px;background:#091121;overflow:hidden}
 #sky.saga-gate .gp i u{display:block;height:100%;background:linear-gradient(90deg,#2d82d6,#ffe2a9);text-decoration:none}
 #sky.saga-gate .gp.me i u{background:linear-gradient(90deg,#52b4ff,#fff0bd)}
-html[data-saga-map="5"][data-nocturne] body.court:has(#arena3d.planning) #game #sky.saga-gate:not(:empty){width:min(92vw,460px);max-width:460px;height:auto;max-height:none;min-height:84px;overflow:visible;padding:6px 10px}
-html[data-saga-map="5"] body.court:has(#arena3d.planning):has(#sel:not([hidden])) #game #sky.saga-gate{display:none}
+html[data-saga-map="5"][data-nocturne] body.court:has(#arena3d.planning) #game #sky.saga-gate:not(:empty){width:min(54vw,520px)!important;max-width:520px;height:auto!important;max-height:none;min-height:84px;top:11.5%!important;padding:7px 12px;overflow:visible}
+html[data-saga-map="5"] body.court:has(#arena3d.planning):has(#sel:not([hidden])) #game #sky.saga-gate:not(:empty){display:none!important}
 html[data-saga-map="5"] #sky.saga-gate .gp em{white-space:nowrap}
 html[data-saga-map="5"] #sky.saga-gate .gp i{background:#243656;height:6px}
 @media (aspect-ratio < 1){
-  html[data-saga-map="5"][data-nocturne] body.court:has(#arena3d.planning) #game #sky.saga-gate:not(:empty){width:96vw;max-width:374px;padding:6px 8px;gap:6px;top:calc(var(--nav) + 3 * var(--row) + 7px);height:auto;max-height:none;min-height:118px}
-  html[data-saga-map="5"] #sky.saga-gate .gate-art{width:36px;height:28px}
-  html[data-saga-map="5"] #sky.saga-gate .gate-prog{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+  html[data-saga-map="5"][data-nocturne] body.court:has(#arena3d.planning) #game #sky.saga-gate:not(:empty){width:96vw!important;max-width:374px;padding:6px 10px;gap:8px;top:calc(var(--nav) + 3 * var(--row) + 7px)!important;height:auto!important;max-height:none;min-height:118px}
+  html[data-saga-map="5"] #sky.saga-gate .gate-art{width:42px;height:34px}
+  html[data-saga-map="5"] #sky.saga-gate .gate-prog{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
   html[data-saga-map="5"] #sky.saga-gate .gp{display:grid;gap:2px}
   html[data-saga-map="5"] #sky.saga-gate .gp i{display:block}
 }
@@ -126,34 +126,28 @@ html[data-saga-map="5"] #sky.saga-gate .gp i{background:#243656;height:6px}
 .saga-gate-modal .gate-req.warn{border:1px solid #d49456;background:#2e1d10cc;color:#ffe2c0}
 .saga-gate-modal .gate-purse,.saga-gate-modal .gate-done{margin:4px 0 10px;font-size:15px;color:#e7ecf5}
 .saga-gate-modal .gate-btns{margin-bottom:10px}
-/* Saga III–V readability floor: keep every visible label at least 13px and within the viewport on 390x844 and 1280x800 */
-html[data-saga-map]{
-  .btn,.chipx,.choice i,.choice span,.fine,.chron-kicker,.chron-key,.chron-record,.meta,.reading-note{font-size:max(13px,1em)}
-  #box .travel-row small,#box .travel-row b{font-size:13px}
-  #box .chronicle p,#box .chronicle small,#box .chron-kicker,#box .chron-key,#box .chron-record{font-size:max(13px,1em)}
-  #box .chron-kicker,#box .chron-key,#box .chron-record{font-size:13px}
-  #shopbar .gold em{font-size:13px}
-  .u .st,.tag .nm,.floor .cap,.floor .foecap,.sky .lbl{font-size:13px}
+/* Saga III–V readability floor: keep every visible label at least 13px and within the viewport on 390x844 and 1280x800.
+   Scoped strictly to html[data-saga-map] so Saga I, Saga II and The Shallows remain unchanged. */
+html[data-saga-map] {
+  --size: max(13px, 1.7dvh);
 }
-html[data-saga-map] body.court:has(#arena3d.planning){
-  --size:clamp(13px,1.7dvh,19px);
-  #game #floor .cap{font-size:13px}
-  #game #shopbar button[data-a]:not(.fight){font-size:13px}
-  #game #shop .offer-case .card .nm,#game #shop .offer-case .card[data-long=true] .nm,#game #shop .card .nm,#game #shop .card[data-long=true] .nm{font-size:13px}
-  #game #shop .card .pr{font-size:13px}
-  #game #shop .card .tr{font-size:13px}
-  #game #lobby .pl,#game #lobby .pl.me b{font-size:13px}
-  #game #traits .bond span,#game #traits .bond strong{font-size:13px}
-  #game #sel .selected-champ .selection-actions .btn,#game #sel .veteran{font-size:13px}
-  .selected-champ .vitals dt,.champion-link small,.vitals dt{font-size:13px}
-  .top .brand,.top #strip,.top #strip .chipx,.top #stats span,.top #menuBtn,.top .back,.top #expand{font-size:13px}
-  #game .logbox:not([open]) summary::after{font-size:13px}
+html[data-saga-map] :is(.btn, .chipx, .choice i, .choice span, .fine, .chron-kicker, .chron-key, .chron-record, .meta, .reading-note, .u .st, .tag .nm, .floor .cap, .floor .foecap, .sky .lbl, .num.mi, #ov3 .st, #ov3 .num, .meter button, .meter footer, .meter small, .meter span, .meter b, .meter select, .watch-controls .btn) {
+  font-size: max(13px, 1em) !important;
 }
-@media (aspect-ratio < 1){
-  html[data-saga-map] body.court:has(#arena3d.planning){
-    --size:clamp(13px,3.4vw,16px);
-    .top #strip .chipx{font-size:13px;padding:2px 6px}
-    #game #shopbar{grid-template:100%/ .86fr 1fr 1.1fr .92fr 1.28fr}
-    #game #shopbar .gold em{font-size:13px}
+html[data-saga-map] :is(#box .travel-row small, #box .travel-row b, #box .chron-kicker, #box .chron-key, #box .chron-record, #shopbar .gold em, .top #stats span, .top #stats small, .top a.back, .top #menuBtn, .top #strip .chipx, .top #strip .round, #game #inspect, #game #tools .btn, #game #tray button, #game #tray span, #game #tray b, #game #floor .cap, #game #lobby .pl, #game #lobby .pl .n, #game #lobby .pl.me b, #game #traits .bond span, #game #traits .bond strong, #game #shopbar .btn, #game #shopbar button[data-a], #game #shopbar .gold b, #game #shop .card .nm, #game #shop .card[data-long=true] .nm, #game #shop .card .pr, #game #shop .card .tr, #game #sel .selected-champ .selection-actions .btn, #game #sel .veteran, .selected-champ .vitals dt, .champion-link small, .vitals dt, #game .logbox:not([open]) summary::after) {
+  font-size: 13px !important;
+}
+html[data-saga-map] #game #shopbar button.btn[data-a=fight] {
+  font-size: max(14px, var(--size)) !important;
+}
+html[data-saga-map] #game #lobby .pl.me b {
+  padding: 0 2px;
+  line-height: 1.05;
+}
+@media (aspect-ratio < 1) {
+  html[data-saga-map] body.court:has(#arena3d.planning) {
+    --size: max(13px, 3.4vw);
   }
+  html[data-saga-map] .top #strip .chipx { padding: 2px 6px; }
+  html[data-saga-map] #game #shopbar { grid-template: 100%/ .86fr 1fr 1.1fr .92fr 1.28fr; }
 }

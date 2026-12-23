@@ -88,6 +88,7 @@ export function newGame(setup) {
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
     if (setup.sagaMap === 4) { p.statesman = 'hammurabi'; p.smStage = -9; }
+    if (setup.sagaMap === 5) p.seekGate = true;
     const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
     if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
     if (!p.bot || G.foes) p.tray.push(randomComponent(R));
@@ -731,6 +732,7 @@ function lay(G, p, wid, n, free) {
   }
   if (W.prog[p.id] >= cost) {
     W.by = p.id; G.gateFinished = {by: p.id, wid, round: G.round};
+    if (G.setup.sagaMap === 5 && wid === L.SAGA_GATE.id) for (const q of G.players) q.seekGate = false;
     say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
     for (const [id, v] of Object.entries(W.prog)) if (+id !== p.id) { G.players[id].gold += Math.floor(v / 2); }
     if (wid === 'library' && p === you(G) && G.on.scholarly) offerCounsel(G, true);
@@ -757,10 +759,12 @@ function botArmyUnits(p, roster = p.roster) {
   for (;;) {
     const counts = traitCounts(out), have = new Set(out.map(u => u.cid));
     let best = null, score = -1;
+    const mesoNow = out.filter(u => byId[u.cid].realm === 'mesopotamia').length;
     for (const u of left) {
       if (!fits(u)) continue; const d = byId[u.cid]; let lit = 0;
       if (!have.has(u.cid)) for (const k of traitsOf(d)) { const n = counts[k] || 0, add = d.dragon && k === d.realm ? 3 : 1; lit += tierOf(k, n + add) - tierOf(k, n); }
-      const sc = value(u) + SYN_W * lit; if (sc > score) { score = sc; best = u; }
+      const mb = p.seekGate && mesoNow < L.SAGA_GATE.minMeso && d.realm === 'mesopotamia' ? 6 : 0;
+      const sc = value(u) + SYN_W * lit + mb; if (sc > score) { score = sc; best = u; }
     }
     if (!best) return out; take(best); left.splice(left.indexOf(best), 1);
   }
@@ -768,6 +772,7 @@ function botArmyUnits(p, roster = p.roster) {
 // would this creature light a synergy tier on the rival's board, or take one a step nearer?
 function botWants(p, cid) {
   const board = botArmyUnits(p), d = byId[cid]; if (board.some(u => u.cid === cid)) return false;
+  if (p.seekGate && d.realm === 'mesopotamia' && board.filter(u => byId[u.cid].realm === 'mesopotamia').length < L.SAGA_GATE.minMeso) return true;
   const counts = traitCounts(board);
   return traitsOf(d).some(k => { const n = counts[k] || 0, next = TRAITS[k] && TRAITS[k].th.find(t => t > n); return next && n > 0 && next - n <= (d.dragon && k === d.realm ? 3 : 1) + 1; });
 }
@@ -1094,7 +1099,7 @@ function botTurn(G, p, st) {
       if (W.by == null && !gateReason(G, p, wid) && p.hp >= 22) {
         const mine = W.prog[p.id] || 0, rem = L.SAGA_GATE.cost - mine, spare = spendable(G, p);
         if (rem <= spare && rem <= 4) lay(G, p, wid, rem, false);
-        else if (spare > keep + 2) lay(G, p, wid, Math.min(2, spare - keep, rem), false);
+        else if (spare > keep + 3) lay(G, p, wid, Math.min(2, spare - keep, rem), false);
       }
     } else if (p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
   }

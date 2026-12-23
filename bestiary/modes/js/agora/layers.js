@@ -309,10 +309,10 @@ export const SAGA_GATE = {
   id: 'ishtargate',
   cost: 10,
   minMeso: 2,
-  arm: 14,
-  hp: 1.05,
+  arm: 12,
+  hp: 1.04,
   halfGold: 2,
-  txt: 'Your creatures gain 14 armour and 5% health for the rest of the match.',
+  txt: 'Your creatures gain 12 armour and 4% health for the rest of the match.',
 };
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
