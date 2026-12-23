@@ -181,6 +181,7 @@ function merge(G, p, cid) {
       if (three.some(u => u.plat)) keep.plat = true; // the carried champion lives on in the merged one
       if (three.some(u => u.corrupt)) keep.corrupt = true;
       if (three.some(u => u.nemesis)) keep.nemesis = true;
+      const heir = three.find(u => u.legacy); if (heir) keep.legacy = heir.legacy;
       keep.star = star + 1; keep.items = [];
       for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot || G.foes) p.tray.push(it); }
       if (!p.bot) say(G, `${byId[cid].name} rose to ${'★'.repeat(keep.star)}.`);
@@ -210,7 +211,7 @@ function enter(G, p) {
   const k = p.carry; if (!k || p.entered || !k.now && (stageOf(G) < L.ENTRY_STAGE || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
   const d = byId[k.cid], w = d.dragon ? 2 : 1, floor = !p.bot && places(p) + w <= p.lvl && !(d.dragon && p.board.some(x => byId[x.cid].dragon));
   if (!p.bot && !floor && benchFull(p)) return false; // nowhere to stand yet: it tries again next round
-  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars, carried: true}, k.star > 3 && {plat: true}, k.corrupt && {corrupt: true}, k.nemesis && {nemesis: true});
+  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars, carried: true}, k.star > 3 && {plat: true}, k.corrupt && {corrupt: true}, k.nemesis && {nemesis: true}, k.legacy && {legacy: k.legacy}, k.item && {items: [k.item]});
   take(G.pool, k.cid, STAR_COPIES[star]);
   if (p.bot) p.roster.push(u);
   else { p.bench.push(u); if (floor) stand(G, p, u); }
@@ -406,7 +407,7 @@ function unitStats(spec) {
   const dmgM = L.scarDamage(spec.scars || 0) * (spec.plat ? L.PLATINUM.dmg : 1) * (spec.corrupt ? L.CORRUPT.dmg : 1);
   return {hp: Math.round(s.hp * hpM), atk: Math.round(s.atk * dmgM), star: spec.plat ? 4 : star, scars: spec.scars || 0, plat: !!spec.plat, corrupt: !!spec.corrupt};
 }
-function strongerReplacement(G, curCid) {
+function rarerReplacement(G, curCid) {
   const cur = byId[curCid], pool = shopList(G).filter(c => c.id !== curCid && !c.dragon);
   const wantCost = cur.cost < 5 ? Math.min(5, Math.max(4, cur.cost + 2)) : 5;
   let opts = pool.filter(c => c.cost === wantCost);
@@ -414,13 +415,15 @@ function strongerReplacement(G, curCid) {
   if (!opts.length) opts = pool;
   return pick(G.R, opts).id;
 }
-export function midpointPreview(subject, replacementCid) {
+export function midpointPreview(subject, replacementCid, extra = {}) {
   const now = unitStats(subject);
   const nextScars = Math.min(L.SCAR_MAX, (subject.scars || 0) + 1);
   const keep = unitStats({...subject, scars: nextScars});
   const trade = unitStats({cid: replacementCid, star: 1, scars: 0, plat: false, corrupt: false});
+  const at2 = unitStats({cid: replacementCid, star: 2, scars: 0, plat: false, corrupt: false});
+  const share = L.legacyShare(extra.stage || 4);
   const corrupt = unitStats({...subject, corrupt: true});
-  return {now, keep: {...keep, scars: nextScars}, trade: {...trade, cid: replacementCid}, corrupt};
+  return {now, keep: {...keep, scars: nextScars}, trade: {...trade, cid: replacementCid, item: extra.item || null, at2: {hp: at2.hp + Math.round(now.hp * share), atk: at2.atk + Math.round(now.atk * share)}}, corrupt};
 }
 function subjectOf(p) {
   const all = owned(p);
@@ -430,7 +433,7 @@ function subjectOf(p) {
   const top = all.slice().sort((a, b) => byId[b.cid].cost * STAR_COPIES[b.star] - byId[a.cid].cost * STAR_COPIES[a.star])[0];
   return top ? {u: top, cid: top.cid, star: top.star, scars: top.scars || 0, plat: !!top.plat, corrupt: !!top.corrupt, uid: top.uid} : null;
 }
-function applyMidpoint(G, p, choice, repCid, subjectUid) {
+function applyMidpoint(G, p, choice, repCid, subjectUid, item) {
   const u = subjectUid != null ? owned(p).find(x => x.uid === subjectUid) : owned(p).find(isCarried);
   const cid = u ? u.cid : p.carry?.cid;
   if (!cid) return;
@@ -446,18 +449,21 @@ function applyMidpoint(G, p, choice, repCid, subjectUid) {
       G.traded = G.traded || [];
       G.traded.push({cid, star: oldStar, scars: oldScars, at: G.setup.sagaMap || 3});
     }
+    const old = unitStats({cid, star: Math.min(3, oldStar), scars: oldScars, plat: oldStar > 3, corrupt: !!(u ? u.corrupt : p.carry?.corrupt)});
+    const gift = item || randomItem(G.R);
+    const legacy = {hp: old.hp, atk: old.atk};
     if (u) {
       give(G.pool, u.cid, STAR_COPIES[Math.min(3, u.star)], byId[u.cid].cost);
       if (!p.bot || G.foes) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
       for (const r of p.relics) if (r.uid === u.uid) r.uid = null;
       take(G.pool, repCid, 1);
-      const nu = Object.assign(unit(G, repCid, 1), {carried: true, scars: 0});
+      const nu = Object.assign(unit(G, repCid, 1), {carried: true, scars: 0, items: [gift], legacy});
       if (p.board.includes(u)) { nu.c = u.c; nu.r = u.r; p.board[p.board.indexOf(u)] = nu; }
       else if (p.bench.includes(u)) p.bench[p.bench.indexOf(u)] = nu;
       else if (p.roster.includes(u)) p.roster[p.roster.indexOf(u)] = nu;
       merge(G, p, repCid);
     }
-    if (p.carry) p.carry = {cid: repCid, star: 1, scars: 0, by: p.carry.by};
+    if (p.carry) p.carry = {cid: repCid, star: 1, scars: 0, by: p.carry.by, legacy, item: gift};
     if (!p.bot) say(G, `You traded ${byId[cid].name} for ${byId[repCid].name} ★.`);
   } else if (choice === 'corrupt') {
     if (u) { u.corrupt = true; u.carried = true; }
@@ -470,13 +476,13 @@ function openMidpoint(G) {
   const me = you(G);
   for (const p of rivals(G)) {
     const sub = subjectOf(p); if (!sub) continue;
-    const rep = strongerReplacement(G, sub.cid);
+    const rep = rarerReplacement(G, sub.cid);
     applyMidpoint(G, p, pick(G.R, ['keep', 'trade', 'corrupt']), rep, sub.uid);
   }
   if (me.hp <= 0) return;
   const sub = subjectOf(me); if (!sub) return;
-  const rep = strongerReplacement(G, sub.cid);
-  G.pending.push({kind: 'midpoint', title: 'The Vault’s Bargain', subject: {cid: sub.cid, star: sub.star, scars: sub.scars, plat: sub.plat, corrupt: sub.corrupt, uid: sub.uid}, replacement: rep, options: ['keep', 'trade', 'corrupt']});
+  const rep = rarerReplacement(G, sub.cid);
+  G.pending.push({kind: 'midpoint', title: 'The Vault’s Bargain', subject: {cid: sub.cid, star: sub.star, scars: sub.scars, plat: sub.plat, corrupt: sub.corrupt, uid: sub.uid}, replacement: rep, item: randomItem(G.R), options: ['keep', 'trade', 'corrupt']});
 }
 export function answer(G, choice) {
   const q = G.pending[0], me = you(G); if (!q) return false;
@@ -489,7 +495,7 @@ export function answer(G, choice) {
       say(G, best ? `You took ${L.RELIC_BY[choice].name}.` : `You took ${L.RELIC_BY[choice].name}. It waits in hand until you field a Mesopotamian creature.`);
       break;
     }
-    case 'midpoint': applyMidpoint(G, me, choice, q.replacement, q.subject.uid); break;
+    case 'midpoint': applyMidpoint(G, me, choice, q.replacement, q.subject.uid, q.item); break;
     case 'tile': me.tiles.push(q.options[choice]); say(G, `Your home tile: ${L.TERRAIN[q.options[choice].t].name} ${q.options[choice].n}.`); break;
     case 'carousel': {
       const o = q.options[choice]; if (!o) break;
@@ -658,8 +664,7 @@ function senateClose(G, choice) {
   const totalVotes = tally.reduce((a, b) => a + b, 0);
   G.law = {...S.laws[w], by: backers[w], votes: tally[w], of: totalVotes, stages: stoneWon ? 2 : 1, ...(stoneWon && {stone: true})};
   if (G.setup.sagaMap === 4) for (const b of breakdown[w]) {
-    const p = G.players[b.id];
-    p.gold += 3 + extraVotesTotal(G, b.bought || 0);
+    G.players[b.id].gold += 2; // backing the winning law pays 2 gold; vote gold is not returned
   }
   G.lastSenate = {stage: S.stage, laws: S.laws.map(l => ({...l})), tally, breakdown, winner: w, total: totalVotes, stone: stoneWon, stoneCarried: G.stoneLaw ? {...G.stoneLaw} : null};
   say(G, `The senate passed ${lawName(G.law).name}, ${tally[w]} votes of ${G.law.of}${stoneWon ? ' (set in stone for 2 stages)' : ''}.`);
@@ -804,7 +809,8 @@ export function applyLayers(G, B, side, p, specs) {
   // Saga: carried champions, on either side: their scars, platinum, water corruption, and a nemesis's edge over yours (layers.js NEMESES)
   for (const u of mine) {
     const own = (p.bot ? p.roster : [...p.board, ...p.bench]).find(x => x.uid === u.src);
-    if (!own || !(own.scars || own.plat || own.corrupt || own.nemesis)) continue;
+    if (!own || !(own.scars || own.plat || own.corrupt || own.nemesis || own.legacy)) continue;
+    if (own.legacy) { const share = L.legacyShare(stageOf(G)); u.maxhp += Math.round(own.legacy.hp * share); u.hp = u.maxhp; u.atk += Math.round(own.legacy.atk * share); }
     if (own.scars) { hpMul(u, L.scarHealth(own.scars)); u.dmgMul *= L.scarDamage(own.scars); }
     if (own.plat) { u.plat = true; hpMul(u, L.PLATINUM.hp); u.dmgMul *= L.PLATINUM.dmg; }
     if (own.corrupt) { u.corrupt = true; hpMul(u, L.CORRUPT.hp); u.dmgMul *= L.CORRUPT.dmg; }

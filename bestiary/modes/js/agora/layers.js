@@ -210,7 +210,9 @@ export const SAGA_LAWS = [
   {id: 'open_market',    name: 'The Open Gate',      txt: 'Shop rolls cost 1 gold, but buying experience costs 5 gold instead of 4.'},
 ];
 export const LAW_BY = Object.fromEntries([...LAWS, ...SAGA_LAWS].map(l => [l.id, l]));
-export const SAGA_VOTE_PRICES = [1, 1, 1, 1]; // gentler rise so one or two votes stay affordable
+export const SAGA_VOTE_PRICES = [1, 1, 2, 4]; // one or two stay cheap; the third and fourth cost more
+// Share of the traded-away champion's health and attack. It starts when the vault opens and grows each later stage.
+export const legacyShare = stage => Math.min(.4, .08 + .08 * Math.max(0, (stage || 4) - 4));
 
 export const STATESMEN = [
   // seated at the first senate (one of two offered)
@@ -354,7 +356,7 @@ export const SAGA_STORY = {
     close: 'The vault seals behind you; what you kept, or traded away, walks out into the sun.',
     hints: {
       relic: 'Pick one relic at the stage 2, 4 and 6 carousels—the Tablet of Destinies bonds only to a Mesopotamian creature.',
-      midpoint: 'Choose once before stage 4: keep your champion with another scar, trade it for a stronger one-star, or let the water corrupt it.',
+      midpoint: 'Choose once before stage 4: keep your champion with another scar, trade it for a rarer champion with one star, no scars and no upkeep, or let the water corrupt it.',
     },
   },
   4: {
@@ -367,7 +369,7 @@ export const SAGA_STORY = {
     go: 'Take Your Seat',
     close: 'Your laws stand over the drying city; ahead rises the blue brick of the gate.',
     hints: {
-      senate: 'Back one of three laws each stage and buy extra votes at rising gold; Set in Stone makes your passed law last one more stage.',
+      senate: 'Back one of three laws each stage. Each extra vote you buy counts double, and backing the winning law pays 2 gold.',
     },
   },
   5: {
@@ -381,7 +383,7 @@ export const SAGA_STORY = {
     close: 'The blue bricks stand dry in the sun, and the flood is over.',
     ending: 'The water has gone. The Middle East act is complete—the Confluence and Africa are still to come.',
     hints: {
-      gate: 'Put gold into your Ishtar Gate between fights while fielding at least 2 Mesopotamian creatures; the first to finish keeps its power for the match.',
+      gate: 'Put gold into your Ishtar Gate between fights while fielding at least 2 Mesopotamian creatures; the first to finish keeps its power for the match. First to halfway takes 2 gold.',
     },
   },
 };

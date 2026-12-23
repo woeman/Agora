@@ -1178,7 +1178,7 @@ function next(forceChoice = false) {
 }
 function afterPick(kind) { const k = PICK_TIP[kind]; if (k && !owed.includes(k)) owed.push(k); setTimeout(tipsNow, 450); }
 function midpointModal(q) {
-  const sub = q.subject, cur = byId[sub.cid], rep = byId[q.replacement], pv = R.midpointPreview(sub, q.replacement);
+  const sub = q.subject, cur = byId[sub.cid], rep = byId[q.replacement], pv = R.midpointPreview(sub, q.replacement, {item: q.item, stage: R.stageOf(G)});
   const keepPctHp = Math.round(100 * (pv.keep.hp - pv.now.hp) / Math.max(1, pv.now.hp));
   const keepPctAtk = Math.round(100 * (pv.keep.atk - pv.now.atk) / Math.max(1, pv.now.atk));
   const corPctHp = Math.round((L.CORRUPT.hp - 1) * 100);
@@ -1203,8 +1203,8 @@ function midpointModal(q) {
         <div>
           <b>Trade for ${esc(rep.name)}</b>
           <i>★ · Cost ${rep.cost} · ${esc(REALMS[rep.realm].name)}</i>
-          <span>Part with ${esc(cur.name)} for a stronger champion at one star.</span>
-          <span class="nums">Health ${pv.trade.hp} · Attack ${pv.trade.atk}<br>0 scars · 0 gold upkeep</span>
+          <span>Trade it for a rarer champion with one star, no scars and no upkeep.</span>
+          <span class="nums">Carries ${esc(itemName(pv.trade.item))}.<br>At two stars: Health ${pv.trade.at2.hp} · Attack ${pv.trade.at2.atk}</span>
         </div>
       </button>
       <button type="button" class="choice" data-mid="corrupt">
@@ -1273,7 +1273,7 @@ function sagaSenateModal(q) {
       }).join('')}</div>
       ${pick != null ? `<p class="law-team">${esc(R.lawTeamLine(G, q.options[pick]))}</p>` : ''}
       <div class="vote saga-buy">
-        <span>Extra votes (${nextPrice != null ? `next: ${nextPrice} gold` : 'max bought'}):</span>
+        <span>Extra votes, each counting double (${nextPrice != null ? `next: ${nextPrice} gold` : 'max bought'}):</span>
         <span class="vote-ctl">
           <button type="button" class="btn" data-a="minus" ${buy <= 0 ? 'disabled' : ''}>−</button>
           <b>+${buy}</b>
@@ -2048,7 +2048,7 @@ else if (qm === 'saga3') {
   else begin({layers:['mythic'],region:'mideast',quick:true,saga:true,sagaMap:3,trial,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
-// Encounter 4: Political (Sun Court, Hammurabi, 9 Hammurabi laws, rising vote cost), in the Sun Court.
+// Encounter 4: Political (Sun Court, Hammurabi, 9 Hammurabi laws, bought votes count double), in the Sun Court.
 else if (qm === 'saga4') {
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 2)), scars: Math.max(1, Math.min(L.SCAR_MAX, Math.floor(Q.get('scars')) || 2)), by: Q.get('by') || 'ibnsina', ...(Q.get('corrupt') === '1' && {corrupt: true}), now: Q.get('wait') !== '1'} : undefined;
   if (!previewOnly && !auto && !trial && !Saga.playable(4)) location.replace('saga.html');

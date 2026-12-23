@@ -141,18 +141,27 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
     }
     const mid = M.pending.find(q => q.kind === 'midpoint');
     assert(mid, `midpoint trade appears at stage 4 (${choice})`);
-    const pv = R.midpointPreview(mid.subject, mid.replacement);
+    const pv = R.midpointPreview(mid.subject, mid.replacement, {item: mid.item, stage: R.stageOf(M)});
     assert(pv.keep.hp < pv.now.hp && pv.keep.atk > pv.now.atk, 'keep wounded preview shows exact scar delta');
     assert(pv.corrupt.hp < pv.now.hp && pv.corrupt.atk > pv.now.atk, 'corrupt preview shows exact corruption delta');
     assert.equal(pv.trade.star, 1, 'trade replacement starts at 1 star');
-    assert(byId[mid.replacement].cost > byId[mid.subject.cid].cost, 'trade replacement is stronger');
+    assert(mid.item && mid.item.includes('+'), 'the trade offers one finished item');
+    assert.equal(pv.trade.item, mid.item, 'the preview shows the finished item');
+    assert(pv.trade.at2.hp > pv.trade.hp && pv.trade.at2.atk > pv.trade.atk, 'the preview shows health and attack at two stars');
+    assert(byId[mid.replacement].cost > byId[mid.subject.cid].cost, 'trade replacement is the rarer champion');
     while (M.pending[0].kind !== 'midpoint') R.answer(M, M.pending[0].options[0]);
     R.answer(M, choice);
     const cu = carried(p0)[0];
     if (choice === 'keep') assert.equal(cu.scars, 2);
     if (choice === 'trade') {
       assert.equal(cu.cid, mid.replacement); assert.equal(cu.star, 1); assert.equal(R.upkeepOf(M), 0);
+      assert.deepEqual(cu.items, [mid.item], 'the new champion keeps the finished item');
+      assert(cu.legacy && cu.legacy.hp === pv.now.hp && cu.legacy.atk === pv.now.atk, 'the new champion keeps a share of the old strength');
+      assert(L.legacyShare(5) > L.legacyShare(4), 'that share grows each stage');
       assert.equal(M.traded.length, 1); assert.equal(M.traded[0].cid, 'peri');
+      p0.board = [Object.assign(cu, {c: 3, r: 7})];
+      const F = R.startFight(M), bu = F.B.units.find(u => u.side === 'A' && u.src === cu.uid);
+      assert(bu.maxhp > pv.trade.hp && bu.atk > pv.trade.atk, 'the kept share and the item raise the traded champion in combat');
     }
     if (choice === 'corrupt') {
       assert.equal(cu.corrupt, true);
@@ -163,11 +172,11 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   }
 }
 
-// Saga IV (Political): Hammurabi seated with 2 votes, 9 laws, no carousel, senate every stage, rising vote prices, Set in Stone
+// Saga IV (Political): Hammurabi seated with 2 votes, 9 laws, no carousel, senate every stage, vote prices, Set in Stone
 {
   assert.equal(L.SAGA_LAWS.length, 9, 'nine Hammurabi laws');
   assert.equal(new Set(L.SAGA_LAWS.map(l => l.id)).size, 9);
-  assert.deepEqual(L.SAGA_VOTE_PRICES, [1, 1, 1, 1]);
+  assert.deepEqual(L.SAGA_VOTE_PRICES, [1, 1, 2, 4]);
   const four = extra => R.newGame({layers: ['political'], region: 'mideast', quick: true, saga: true, sagaMap: 4, seed: 13, carry: {cid: 'lamassu', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
   const G = four(), me = R.you(G);
   assert(G.players.every(p => p.statesman === 'hammurabi'), 'Hammurabi seated at tier 1 for all players');
@@ -176,8 +185,9 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   assert.equal(me.gold, 7, 'Saga IV starts with 2 extra gold');
   assert.equal(R.extraVoteCost(G, 0), 1);
   assert.equal(R.extraVoteCost(G, 1), 1);
-  assert.equal(R.extraVoteCost(G, 2), 1);
-  assert.equal(R.extraVotesTotal(G, 3), 3);
+  assert.equal(R.extraVoteCost(G, 2), 2);
+  assert.equal(R.extraVoteCost(G, 3), 4);
+  assert.equal(R.extraVotesTotal(G, 4), 8);
   assert.match(R.lawTeamLine(G, {id: 'builder_code'}), /Guardian|Guardians|slow/);
   // Advance through stages 1, 2, 3: senate must sit every stage and never a carousel
   const senateStages = [];
@@ -199,7 +209,7 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
       const before = me.gold;
       R.answer(G, {law: 0, buy: 2, move: useStone}); // 1 + 1 gold, each bought vote counts double
       const passed = G.lastSenate && G.lastSenate.winner === 0;
-      assert.equal(before - me.gold, passed ? -3 : 2, passed ? 'a passed backed law refunds the votes and pays 3 gold' : 'buying 2 extra votes costs 1 + 1 gold');
+      assert.equal(before - me.gold, passed ? 0 : 2, passed ? 'backing the winning law pays 2 gold, and the 2 gold spent on votes is not returned' : 'buying 2 extra votes costs 1 + 1 gold');
       assert(G.lastSenate && G.lastSenate.tally.length === 3 && G.lastSenate.breakdown.length === 3, 'senate records tally and voter breakdown');
       assert(G.lastSenate.breakdown[0].some(b => b.id === 0 && b.votes === 7 && b.bought === 2), 'two bought votes count as four');
       assert(G.lastSenate.total >= 7 + 3, 'rivals also cast votes');
@@ -313,6 +323,12 @@ for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); if (e.m
 assert(view.includes('left'), 'the gate bars show gold left to go');
 assert(view.includes('lawTeamLine'), 'the senate shows what a law would do for your team');
 assert(view.includes('buy * 2'), 'Saga IV bought votes count double on the senate button');
+assert(view.includes('each counting double'), 'the senate says each bought vote counts double');
+assert(view.includes('At two stars'), 'the trade shows health and attack at two stars');
+assert.equal(L.SAGA_STORY[4].hints.senate, 'Back one of three laws each stage. Each extra vote you buy counts double, and backing the winning law pays 2 gold.');
+assert(L.SAGA_STORY[5].hints.gate.includes('First to halfway takes 2 gold.'));
+assert(L.SAGA_STORY[3].hints.midpoint.includes('Trade it for a rarer champion with one star, no scars and no upkeep') || L.SAGA_STORY[3].hints.midpoint.includes('trade it for a rarer champion with one star, no scars and no upkeep'));
+assert(!/stronger/.test(L.SAGA_STORY[3].hints.midpoint), 'the vault hint does not call the trade stronger');
 const sagaPlay = readFileSync(new URL('../tools/playtest-saga.mjs', import.meta.url), 'utf8');
 assert(sagaPlay.includes('buildBalanced();\n    shop();'), 'balanced play sets gate gold aside before shopping');
 console.log('saga progress ok');
