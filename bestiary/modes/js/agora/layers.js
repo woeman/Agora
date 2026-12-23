@@ -294,15 +294,17 @@ export function regionFor(stage, home) {
 // 80% of simulated games and never saw high tide; at 60 they reach stage 3 in 99%, and the lobby lasts to about 4-2.
 export const SAGA_HP = 60;
 // The carried champion (saga-design.md): one champion follows you out of each Saga match you win. It keeps its
-// stars (Will, Dec 22: let a player get attached to how a three-star looks) but not its items, and gains a scar a match: less health, more damage, up to three. Coming alone is allowed, and stings: that much less health.
+// stars (Will, Dec 22: let a player get attached to how a three-star looks), and gains a scar a match: less health, more damage, up to three. A vault trade also sends on the finished item and the strength kept from the old champion. Coming alone is allowed, and stings: that much less health.
 // How tough the rivals are in each encounter (Will, Dec 22: the second match must be harder than the first).
 //   drops    rivals start with an item component, get this many from every wild round, and wear them. Elsewhere they hold only carousel items.
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
+//   kit      0: rivals do not open with an item component. The player still does.
+//   rivalEase  rivals carry this many fewer scars than your champion. Stars stay the same, and the nemesis still hunts.
 // Tuned with tools/playtest-saga.mjs.
 export const SAGA_FOES = {
   2: {drops: 1, nemeses: 1},
-  3: {drops: 1, nemeses: 1},
+  3: {drops: 1, nemeses: 1, kit: 0, rivalEase: 1},
   4: {drops: 1, nemeses: 1},
   5: {drops: 1, nemeses: 1},
 };

@@ -140,6 +140,18 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
 // Saga III (Mythic): relics only at stage 2/4/6 carousels, Tablet guaranteed at stage 2, Mesopotamian-only bond, midpoint trade
 {
   const three = extra => R.newGame({layers: ['mythic'], region: 'mideast', quick: true, saga: true, sagaMap: 3, seed: 11, carry: {cid: 'peri', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
+  {
+    const eased = R.newGame({layers: ['mythic'], region: 'mideast', quick: true, saga: true, sagaMap: 3, seed: 11, carry: {cid: 'peri', star: 2, scars: 2, by: 'ibnsina'}});
+    assert.equal(L.SAGA_FOES[3].kit, 0, 'part 3 rivals do not open with an item component');
+    assert.equal(L.SAGA_FOES[3].rivalEase, 1, 'part 3 rivals carry one fewer scar');
+    assert.equal(L.SAGA_FOES[3].nemeses, 1, 'part 3 still sends a nemesis');
+    assert(eased.players.slice(1).every(p => p.carry.star === 2 && p.carry.scars === 1), 'part 3 rivals keep the champion stars and lose one scar');
+    assert.equal(eased.players.filter(p => p.carry?.nemesis).length, 1);
+    assert(eased.players.slice(1).every(p => p.tray.length === 0), 'part 3 rivals start with an empty tray');
+    assert.equal(R.you(eased).tray.length, 1, 'the player still opens with an item component');
+    const shrine = R.newGame({layers: ['divine'], region: 'mideast', quick: true, saga: true, sagaMap: 2, seed: 11, carry: {cid: 'peri', star: 2, scars: 2, by: 'ibnsina'}});
+    assert(shrine.players.slice(1).every(p => p.carry.star === 2 && p.carry.scars === 2), 'part 2 rivals still match the champion scars');
+  }
   const G = three(), me = R.you(G);
   // Advance to stage 2 carousel (2-4)
   while (R.label(G) !== '2-4' && !G.over) { G.pending = []; R.startFight(G); R.finishFight(G); }

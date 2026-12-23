@@ -46,3 +46,28 @@ Bugs fixed:
 - A kept champion could carry a crafted item out of the match. Only a vault trade sends an item and kept strength on.
 
 `node tools/test-saga-progress.mjs` covers these.
+
+## Stage 3 — fairness
+
+`node tools/playtest-saga.mjs --games 200 --cost 3` for each part. A carried champion is a 3-cost at the listed stars. Part 3 was also played once for each vault choice.
+
+| Part | 1 star | 2 stars | 3 stars |
+|---|---|---|---|
+| I, no champion | 68% | 68% | 68% |
+| II | 26% | 20% | 29% |
+| III keep | 48% | 46% | 60% |
+| III trade | 47% | 47% | 39% |
+| III corrupt | 49% | 48% | 61% |
+| IV | 58% | 52% | 62% |
+| V | 57% | 49% | 51% |
+
+Part 3 started this campaign at 38% for a 2-star champion. Rivals there no longer open with an item component, and they carry one fewer scar than the champion. They keep the same stars, and the nemesis still hunts. Trade, relics and corruption were not changed. At 2 stars the three vault choices sit between 46% and 48%. A 1-star champion stays above 30%. A 3-star champion that is kept or corrupted stays at or under 61%.
+
+A 3-star champion that is traded wins 39%. The trade still sends on a one-star replacement, and that rule was left as it is. Easing the rivals further would push a kept or corrupted 3-star champion toward the 65% ceiling.
+
+Parts 1 and 2 were not changed. Part 1, with no champion, wins 68%. Part 2 wins 26%, 20% and 29% at 1, 2 and 3 stars, all under the 30% floor. That is the live shrine, and it is written here rather than retuned.
+
+Rejected part 3 eases, measured earlier on this branch:
+- No wild-round drops: a 2-star champion won about 70%. Too easy.
+- No nemesis: the 2-star vault choices landed near 48–50%, but the hunter left the match.
+- Rivals one star and one scar weaker: trade rose to 53%, above the 50% ceiling.

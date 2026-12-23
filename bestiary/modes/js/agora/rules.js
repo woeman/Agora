@@ -82,7 +82,8 @@ export function newGame(setup) {
       rivals(G).forEach((p, i) => {
         const nemesis = i < G.foes.nemeses, kin = regionPool(home).filter(c => c.realm === p.realm || c.kinds[0] === p.kind);
         const cid = nemesis ? hunters[i % hunters.length] : near((kin.length ? kin : regionPool(home)).map(c => c.id))[0] || hunters[0];
-        p.carry = {cid, star, scars, nemesis, by: pick(R, Object.keys(L.ENTRY))}; if (nemesis) p.kind = byId[cid].kinds[0];
+        const ease = G.foes.rivalEase || 0;
+        p.carry = {cid, star, scars: Math.max(0, scars - ease), nemesis, by: pick(R, Object.keys(L.ENTRY))}; if (nemesis) p.kind = byId[cid].kinds[0];
       });
     }
   }
