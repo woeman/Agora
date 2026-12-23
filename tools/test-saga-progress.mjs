@@ -20,10 +20,12 @@ assert(S.win(3));
 assert(S.unlocked(4) && S.playable(4), 'winning III opens IV');
 assert.equal(S.current().n, 4);
 assert(S.win(4));
-assert(S.unlocked(5) && !S.playable(5), 'V is earned once IV is won (until built)');
+assert(S.unlocked(5) && S.playable(5), 'winning IV opens V');
 assert.equal(S.current().n, 5);
+assert(S.win(5));
+assert.equal(S.current(), null, 'winning V finishes the Middle East act');
 const again = await import('../bestiary/modes/js/saga-progress.js?reload');
-assert.deepEqual(again.wins(), [1, 2, 3, 4], 'progress is there on the next visit');
+assert.deepEqual(again.wins(), [1, 2, 3, 4, 5], 'progress is there on the next visit');
 S.reset(); assert.deepEqual(S.wins(), []);
 // traded champions are saved quietly and survive wins; corruption travels on
 S.win(3, {cid: 'peri', star: 2, scars: 2, by: 'ibnsina', corrupt: true});
@@ -227,6 +229,51 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   assert(eye.dmgMul > base.dmgMul * 1.1, 'Eye for an Eye boosts damage');
   assert(bld.arm >= base.arm + 25 && bld.asMul < base.asMul, 'Builder’s Debt adds guardian armour and slows attacks');
   assert(ord.manaMul > base.manaMul * 1.2 && ord.maxhp < base.maxhp, 'Ordeal by Water fills mana faster and lowers health');
+}
+
+// Saga V (Monumental): no carousel, Ishtar Gate only, 2+ Mesopotamian creatures required, first finisher keeps power
+{
+  const five = extra => R.newGame({layers: ['monumental'], region: 'mideast', quick: true, saga: true, sagaMap: 5, seed: 23, carry: {cid: 'girtablilu', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
+  const G = five(), me = R.you(G);
+  assert.deepEqual(R.regionWonders(G).map(w => w.id), ['ishtargate'], 'Saga V builds the Ishtar Gate only');
+  me.gold = 40;
+  me.board = [{uid: 910, cid: 'girtablilu', star: 2, items: [], c: 3, r: 7, carried: true}, {uid: 911, cid: 'peri', star: 1, items: [], c: 2, r: 7}];
+  assert.equal(R.mesoCount(G, me), 1);
+  assert(R.gateReason(G, me), 'cannot put gold in with only 1 Mesopotamian creature');
+  assert.equal(R.layStone(G, 'ishtargate', 5), false, 'layStone refuses with < 2 Mesopotamians');
+  me.board.push({uid: 912, cid: 'lamassu', star: 1, items: [], c: 4, r: 7});
+  assert.equal(R.mesoCount(G, me), 2);
+  assert.equal(R.gateReason(G, me), null, '2 Mesopotamians unlocks building');
+  // Rival also puts in gold to test refund when player finishes
+  G.wonders.ishtargate.prog[1] = 8;
+  const rivalGoldBefore = G.players[1].gold;
+  const before = me.gold;
+  assert.equal(R.layStone(G, 'ishtargate', 5), true);
+  assert.equal(G.wonders.ishtargate.prog[0], 5);
+  assert.equal(before - me.gold, 5);
+  // Finish the Gate
+  const rem = R.wonderCost(G, 'ishtargate') - 5;
+  assert.equal(R.layStone(G, 'ishtargate', rem + 10), true, 'excess gold is capped to exact remaining cost');
+  assert.equal(G.wonders.ishtargate.by, 0, 'first finisher claims the Gate');
+  assert.equal(G.wonders.ishtargate.prog[0], R.wonderCost(G, 'ishtargate'));
+  assert.equal(before - me.gold, R.wonderCost(G, 'ishtargate'), 'no overpayment past completion');
+  assert.equal(G.players[1].gold, rivalGoldBefore + 4, 'other builders receive half their gold back');
+  assert.equal(R.layStone(G, 'ishtargate', 2), false, 'cannot keep putting gold in once finished');
+  // Gate power applies in combat
+  const specs = [{cid: 'peri', star: 1, c: 3, r: 7, items: []}];
+  const Bwith = R.makeBattle(G, me, specs, null, [{cid: 'girtablilu', star: 1, c: 3, r: 0, items: []}], 5);
+  const Gno = five({seed: 23});
+  const Bwithout = R.makeBattle(Gno, R.you(Gno), specs, null, [{cid: 'girtablilu', star: 1, c: 3, r: 0, items: []}], 5);
+  const u1 = Bwith.units.find(u => u.side === 'A'), u0 = Bwithout.units.find(u => u.side === 'A');
+  assert(u1.arm >= u0.arm + L.SAGA_GATE.arm && u1.maxhp > u0.maxhp, 'Ishtar Gate grants armour and health to the finisher');
+  // No carousel in Saga V (2-4 is a PvP round, not carousel)
+  const C = five({seed: 29});
+  for (let n = 0; n < 20 && !C.over; n++) {
+    assert.notEqual(R.roundKind(C), 'carousel', 'no carousel in Saga V');
+    for (const q of C.pending) assert.notEqual(q.kind, 'carousel');
+    R.autoTurn(C); R.you(C).hp = Math.max(R.you(C).hp, 40);
+    if (R.startFight(C)) R.finishFight(C);
+  }
 }
 
 // storage that refuses: the win is reported as not kept

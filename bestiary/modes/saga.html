@@ -158,11 +158,12 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back,body:is(.diving,.r
     }
     // Carry on from the first encounter not yet won. Once every built one is won, say what is missing instead.
     go.disabled=!now||!playable(now.n,won);
-    go.textContent=!now?'The act is complete':!go.disabled?(won.length?'Continue: ':'Begin: ')+now.name:title(now)+' is still being built';
+    go.textContent=!now?'The Middle East act is complete':!go.disabled?(won.length?'Continue: ':'Begin: ')+now.name:title(now)+' is still being built';
     go.onclick=()=>lamp(now.n).click();
     const who=now&&arriving(now.n),name=who?.cid&&byId[who.cid]?.name,line=document.getElementById('with');
-    line.hidden=!who||!name&&!who.alone;
-    line.textContent=name?name+' '+'★'.repeat(who.star)+' travels with you · '+who.scars+(who.scars===1?' scar':' scars')+(who.corrupt?' · corrupted':''):'You travel alone';
+    if(!now){line.hidden=false;line.textContent='The water has gone. The Confluence and Africa are still to come.';}
+    else{line.hidden=!who||!name&&!who.alone;
+    line.textContent=name?name+' '+'★'.repeat(who.star)+' travels with you · '+who.scars+(who.scars===1?' scar':' scars')+(who.corrupt?' · corrupted':''):'You travel alone';}
     over.hidden=!won.length;
     over.textContent='Start Saga over';clearTimeout(sure);sure=0;
   }

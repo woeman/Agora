@@ -297,6 +297,7 @@ export function equipRelic(G, relicId, uid) {
 export function roundKind(G, round = G.round) {
   const k = roundOf(round).kind;
   if (G.setup.sagaMap === 4 && k === 'carousel') return 'senate';
+  if (G.setup.sagaMap === 5 && k === 'carousel') return 'pvp';
   return k;
 }
 
@@ -675,17 +676,37 @@ export function tripodReroll(G) {
 }
 
 // ------------------------------------------------------------------ wonders (Monumental)
-export const regionWonders = G => L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
+export const regionWonders = G => G.setup.sagaMap === 5 ? [L.WONDER_BY[L.SAGA_GATE.id]] : L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
 export const wondersOf = (G, p) => L.WONDERS.filter(w => G.wonders[w.id].by === p.id).map(w => w.id);
+export const wonderCost = (G, wid) => G.setup.sagaMap === 5 && wid === L.SAGA_GATE.id ? L.SAGA_GATE.cost : L.WONDER_BY[wid].cost;
+export const wonderTxt = (G, wid) => G.setup.sagaMap === 5 && wid === L.SAGA_GATE.id ? L.SAGA_GATE.txt : L.WONDER_BY[wid].txt;
+export function mesoCount(G, p = you(G)) {
+  const units = p.bot ? botArmyUnits(p) : p.board;
+  return units.filter(u => byId[u.cid].realm === 'mesopotamia').length;
+}
+export function gateReason(G, p = you(G), wid = L.SAGA_GATE.id) {
+  if (G.setup.sagaMap !== 5 || wid !== L.SAGA_GATE.id) return null;
+  if (G.wonders[wid]?.by != null) return 'The Ishtar Gate is already complete.';
+  if (mesoCount(G, p) < L.SAGA_GATE.minMeso) return `Field at least ${L.SAGA_GATE.minMeso} Mesopotamian creatures on your board to put gold into the Ishtar Gate.`;
+  return null;
+}
 const has = (G, p, wid) => G.on.monumental && G.wonders[wid] && G.wonders[wid].by === p.id;
 function focusWonder(G, p) { const open = regionWonders(G).filter(w => G.wonders[w.id].by == null); if (p.focus && open.some(w => w.id === p.focus)) return p.focus; return open[0] && open[0].id; }
 function lay(G, p, wid, n, free) {
   if (!wid) { p.gold += Math.ceil(n / 3); return false; }
   const W = G.wonders[wid], def = L.WONDER_BY[wid]; if (W.by != null) return false;
-  if (!free) { if (p.gold < n) return false; p.gold -= n; p.spent += n; }
+  if (gateReason(G, p, wid)) return false;
+  const cost = wonderCost(G, wid), rem = cost - (W.prog[p.id] || 0);
+  if (rem <= 0) return false;
+  if (!free) {
+    n = Math.min(n, rem);
+    if (n <= 0 || spendable(G, p) < n) return false;
+    p.gold -= n; p.spent += n;
+  }
   W.prog[p.id] = (W.prog[p.id] || 0) + n;
-  if (W.prog[p.id] >= def.cost) {
-    W.by = p.id; say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
+  if (W.prog[p.id] >= cost) {
+    W.by = p.id; G.gateFinished = {by: p.id, wid, round: G.round};
+    say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
     for (const [id, v] of Object.entries(W.prog)) if (+id !== p.id) { G.players[id].gold += Math.floor(v / 2); }
     if (wid === 'library' && p === you(G) && G.on.scholarly) offerCounsel(G, true);
   }
@@ -823,7 +844,7 @@ export function applyLayers(G, B, side, p, specs) {
   // Monumental
   if (G.on.monumental) {
     if (has(G, p, 'gardens')) mine.forEach(u => u.regen += .015);
-    if (has(G, p, 'ishtargate')) mine.forEach(u => u.arm += 20);
+    if (has(G, p, 'ishtargate')) mine.forEach(u => { u.arm += G.setup.sagaMap === 5 ? L.SAGA_GATE.arm : 20; if (G.setup.sagaMap === 5 && L.SAGA_GATE.hp) hpMul(u, L.SAGA_GATE.hp); });
     if (has(G, p, 'persepolis')) mine.forEach(u => u.asMul *= 1.08);
     if (has(G, p, 'pyramids')) S.weigh = (S.weigh || 0) + 1;
     if (has(G, p, 'parthenon')) mine.forEach(u => u.dmgMul *= 1.12);
@@ -1041,8 +1062,17 @@ function botTurn(G, p, st) {
   if (!p.egg && st >= 4 && G.R() < .12) { const ds = eggList(G); if (ds.length) p.egg = pick(R, ds).id; }
   while (p.lvl < target && spendable(G, p) >= xc + (st >= 3 ? 10 : 0)) { p.gold -= xc; addXP(p, 4); }
   const keep = st <= 2 ? 10 : st <= 4 ? 30 : p.hp < 40 ? 0 : 20;
-  // a wonder, now and then
-  if (G.on.monumental && p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
+  // a wonder, now and then (in Saga V, rivals follow the same 2-Mesopotamian rule for the Ishtar Gate)
+  if (G.on.monumental) {
+    if (G.setup.sagaMap === 5) {
+      const wid = L.SAGA_GATE.id, W = G.wonders[wid];
+      if (W.by == null && !gateReason(G, p, wid) && p.hp >= 22) {
+        const mine = W.prog[p.id] || 0, rem = L.SAGA_GATE.cost - mine, spare = spendable(G, p);
+        if (rem <= spare && rem <= 8) lay(G, p, wid, rem, false);
+        else if (spare > keep + 3 && R() < (mine > 0 || p.realm === 'mesopotamia' ? .7 : .5)) lay(G, p, wid, Math.min(2 + Math.floor(st / 2), spare - keep), false);
+      }
+    } else if (p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
+  }
   let rolls = 0;
   for (;;) {
     for (let i = 0; i < SHOP; i++) {
@@ -1074,7 +1104,11 @@ export function autoTurn(G) {
   autoPlace(G);
   for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.find(x => x.items.length < 3); if (u) giveItemTo(G, i, u.uid); }
   if (G.on.mythic) for (const r of me.relics) if (!me.board.some(u => u.uid === r.uid)) { const u = me.board.filter(x => !relicReason(G, r.id, x)).sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0]; if (u) equipRelic(G, r.id, u.uid); }
-  if (G.on.monumental && me.gold > 40) { const w = regionWonders(G).find(w => G.wonders[w.id].by == null); if (w) layStone(G, w.id, 4); }
+  if (G.on.monumental) {
+    if (G.setup.sagaMap === 5) {
+      if (!gateReason(G, me) && spendable(G) > 22) layStone(G, L.SAGA_GATE.id, 2);
+    } else if (me.gold > 40) { const w = regionWonders(G).find(w => G.wonders[w.id].by == null); if (w) layStone(G, w.id, 4); }
+  }
 }
 
 // Checkpoint between decisions only. Preserve the random stream as well as

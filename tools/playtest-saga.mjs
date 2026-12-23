@@ -1,4 +1,4 @@
-// node tools/playtest-saga.mjs [--games 60] [--map 1|2|3|4] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--mid keep|trade|corrupt] [--relic id] [--law id] [--buy 0..4]
+// node tools/playtest-saga.mjs [--games 60] [--map 1|2|3|4|5] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--mid keep|trade|corrupt] [--relic id] [--law id] [--buy 0..4] [--gate balanced|rush|ignore]
 // How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
 // This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
 // rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
@@ -35,6 +35,7 @@ const MID = process.argv.includes('--mid') && process.argv[process.argv.indexOf(
 const RELIC = process.argv.includes('--relic') && process.argv[process.argv.indexOf('--relic') + 1];
 const LAW = process.argv.includes('--law') && process.argv[process.argv.indexOf('--law') + 1];
 const BUY_VOTES = process.argv.includes('--buy') ? arg('buy', 0) : null;
+const GATE = (process.argv.includes('--gate') && process.argv[process.argv.indexOf('--gate') + 1]) || 'balanced';
 function scoreLaw(G, me, x) {
   const units = me.board.length ? me.board : me.bench, my = k => units.filter(u => byId[u.cid].kinds[0] === k).length;
   const hps = R.alive(G).map(q => q.hp), topHp = Math.max(...hps), lowHp = Math.min(...hps);
@@ -85,6 +86,30 @@ function turn(G) {
     if (me.bench.length >= R.BENCH) { const keep = new Set(team(own(), me.lvl)), w = me.bench.filter(u => !keep.has(u) && !R.isCarried(u)).sort((a, b) => worth(a) - worth(b))[0]; if (w) R.sell(G, w.uid); }
     R.buy(G, i); } };
   const goal = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)], floor = low ? 0 : st <= 2 ? 10 : st === 3 ? 30 : 20;
+  // Saga V 'rush' strategy: hoard and dump every spendable coin into the Ishtar Gate (buying Mesopotamians first if needed)
+  if (G.setup.sagaMap === 5 && GATE === 'rush' && G.wonders.ishtargate.by == null) {
+    if (R.mesoCount(G, me) < L.SAGA_GATE.minMeso) {
+      for (let i = 0; i < me.shop.length; i++) if (me.shop[i] && byId[me.shop[i]].realm === 'mesopotamia') R.buy(G, i);
+      const all0 = own(), mesos = all0.filter(u => byId[u.cid].realm === 'mesopotamia').slice(0, 2);
+      const rest = team(all0.filter(u => !mesos.includes(u)), Math.max(0, me.lvl - mesos.length));
+      const pick0 = [...mesos, ...rest], spots0 = flip(placeArmy(pick0.map(u => ({cid: u.cid, uid: u.uid}))));
+      for (const u of all0) { delete u.c; delete u.r; }
+      me.board = pick0; me.bench = all0.filter(u => !pick0.includes(u)).slice(0, R.BENCH);
+      for (const s of spots0) Object.assign(pick0.find(u => u.uid === s.uid), {c: s.c, r: s.r});
+    }
+    if (!R.gateReason(G, me) && R.spendable(G) >= 2) R.layStone(G, L.SAGA_GATE.id, R.spendable(G));
+  }
+  // Saga V 'balanced' strategy: build steadily from spare gold above floor before rolling down, when fielding 2+ Mesopotamians
+  const allPre = own(), pickPre = team(allPre, me.lvl);
+  if (G.setup.sagaMap === 5 && GATE === 'balanced' && G.wonders.ishtargate.by == null && !low) {
+    const mesos = pickPre.filter(u => byId[u.cid].realm === 'mesopotamia').length;
+    if (mesos >= L.SAGA_GATE.minMeso) {
+      me.board = pickPre; me.bench = allPre.filter(u => !pickPre.includes(u)).slice(0, R.BENCH);
+      const W = G.wonders.ishtargate, mine = W.prog[me.id] || 0, rem = R.wonderCost(G, L.SAGA_GATE.id) - mine, spare = R.spendable(G);
+      if (rem <= spare && rem <= 10) R.layStone(G, L.SAGA_GATE.id, rem);
+      else if (st >= 2 && spare >= floor + 2) R.layStone(G, L.SAGA_GATE.id, Math.min(4, spare - floor));
+    }
+  }
   while (me.lvl < goal && R.spendable(G) >= xc + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
   shop();
   for (let i = 0; i < 8 && me.gold - rc >= floor && R.spendable(G) >= rc && (st >= 3 || low); i++) { R.roll(G); shop(); }
@@ -102,16 +127,18 @@ function turn(G) {
 const BY = process.argv.includes('--by') && process.argv[process.argv.indexOf('--by') + 1], entered = [], theirs = [];
 let rivalSeats = 0;
 const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf('--cid') + 1];
-let won = 0, place = 0, rounds = 0, hp = 0;
+let won = 0, place = 0, rounds = 0, hp = 0, gateMine = 0, gateFoe = 0;
 const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
-const MAP_LAYERS = {1: ['scholarly', 'water'], 2: ['divine'], 3: ['mythic'], 4: ['political']};
+const MAP_LAYERS = {1: ['scholarly', 'water'], 2: ['divine'], 3: ['mythic'], 4: ['political'], 5: ['monumental']};
 for (let g = 0; g < GAMES; g++) {
   const G = R.newGame({layers: MAP_LAYERS[MAP] || ['divine'], region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
     seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(L.SCAR_MAX, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
   for (let i = 0; i < 80 && !G.over; i++) { turn(G); if (R.startFight(G)) R.finishFight(G); }
   if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }
+  if (MAP === 5) { const by = G.wonders.ishtargate.by; if (by === 0) gateMine++; else if (by != null) gateFoe++; }
   won += !!G.over?.won; place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;
 }
 const mid = a => { const s = a.slice().sort((x, y) => x - y), r = s[s.length >> 1]; return r ? roundOf(r).label : 'never'; };
 if (entered.length || rivalSeats) console.log(`  yours entered in ${Math.round(100 * entered.length / GAMES)}% of matches, half of them by ${mid(entered)}; rivals' in ${Math.round(100 * theirs.length / rivalSeats)}%, by ${mid(theirs)}`);
+if (MAP === 5) console.log(`  gate (${GATE}): finished by you in ${Math.round(100 * gateMine / GAMES)}%, by a rival in ${Math.round(100 * gateFoe / GAMES)}%`);
 console.log(`map ${MAP}, ${STAR && MAP > 1 ? `${CID || 'a ' + COST + '-cost'} at ${STAR} star` : 'no champion'}, ${ITEMS ? 'items used' : 'items ignored'}: wins ${Math.round(100 * won / GAMES)}% of ${GAMES}, average place ${(place / GAMES).toFixed(2)}, ${(rounds / GAMES).toFixed(1)} rounds, ${(hp / GAMES).toFixed(0)} health left`);

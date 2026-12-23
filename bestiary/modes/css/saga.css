@@ -79,6 +79,50 @@
 .saga-senate .senate-result h3{margin:4px 0 6px;font:600 22px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
 .saga-senate .senate-result p{margin:0;font-size:15px;line-height:1.4;color:#efe5d0}
 .saga-senate .senate-result .stone-note{margin-top:8px;padding-top:8px;border-top:1px solid #8a785966;font-size:14px;color:#d6e3f2}
+/* Saga V (Ishtar Gate): rising gate behind the floor + all four players' progress + build modal */
+#sky.saga-gate{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid #d5b473;border-radius:8px;background:linear-gradient(135deg,#0c1d3ae6,#081226ef);color:#f3e8d2;cursor:pointer;box-sizing:border-box;z-index:5}
+#sky.saga-gate.risen.mine{border-color:#6bc5ff;box-shadow:0 0 18px #3399ff66,inset 0 0 12px #2b7bd444}
+#sky.saga-gate.risen.foe{border-color:#ff8a96;box-shadow:0 0 14px #e2647455}
+#sky.saga-gate .gate-art{flex:none;width:54px;height:40px}
+#sky.saga-gate .gate-art svg{width:100%;height:100%;display:block}
+#sky.saga-gate .gate-info{flex:1;min-width:0;display:grid;gap:4px}
+#sky.saga-gate .gate-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 13px/1.15 Georgia,serif;color:#ffe2a9}
+#sky.saga-gate .gate-cta{padding:2px 8px;border-radius:4px;border:1px solid #e2b766;background:#1f3050;color:#fff2cc;font:600 13px/1.15 Inter,system-ui,sans-serif}
+#sky.saga-gate .gate-prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#sky.saga-gate .gp{display:grid;gap:2px;min-width:0;font-size:13px;line-height:1.1;color:#dce6f4}
+#sky.saga-gate .gp.me b{color:#ffe2a9}
+#sky.saga-gate .gp.won em{color:#7fd4ff}
+#sky.saga-gate .gp.out{opacity:.5}
+#sky.saga-gate .gp b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sky.saga-gate .gp em{font-style:normal;font-size:13px;color:#c9d8ec}
+#sky.saga-gate .gp i{display:block;height:5px;border-radius:3px;background:#091121;overflow:hidden}
+#sky.saga-gate .gp i u{display:block;height:100%;background:linear-gradient(90deg,#2d82d6,#ffe2a9);text-decoration:none}
+#sky.saga-gate .gp.me i u{background:linear-gradient(90deg,#52b4ff,#fff0bd)}
+html[data-saga-map="5"] body.court:has(#arena3d.planning) #game #sky.saga-gate{width:min(58vw,560px);height:auto;min-height:66px;top:11.5%}
+html[data-saga-map="5"] body.court:has(#arena3d.planning):has(#sel:not([hidden])) #game #sky.saga-gate{display:none}
+@media (aspect-ratio < 1){
+  html[data-saga-map="5"] body.court:has(#arena3d.planning) #game #sky.saga-gate{width:96vw;max-width:374px;padding:5px 8px;gap:6px;top:calc(var(--nav) + 3 * var(--row) + 7px);height:auto;min-height:62px}
+  html[data-saga-map="5"] #sky.saga-gate .gate-art{width:40px;height:32px}
+  html[data-saga-map="5"] #sky.saga-gate .gate-prog{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+  html[data-saga-map="5"] #sky.saga-gate .gp{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+  html[data-saga-map="5"] #sky.saga-gate .gp i{display:none}
+}
+.saga-gate-modal .gate-hero{display:flex;align-items:center;gap:14px;margin:8px 0 12px;padding:10px 12px;border:1px solid #8a785966;border-radius:8px;background:#101b33cc}
+.saga-gate-modal .gate-hero svg{width:76px;height:56px;flex:none}
+.saga-gate-modal .gate-hero p{margin:0;font-size:15px;line-height:1.4;color:#efe5d0;text-align:left}
+.saga-gate-modal .gate-list{display:grid;gap:8px;margin-bottom:12px}
+.saga-gate-modal .gate-row{padding:8px 10px;border:1px solid #6b635288;border-radius:6px;background:#0e172bcc}
+.saga-gate-modal .gate-row.me{border-color:#e2b766}
+.saga-gate-modal .gate-row.won{border-color:#6bc5ff;background:#132645ee}
+.saga-gate-modal .gate-row.out{opacity:.6}
+.saga-gate-modal .gate-row-head{display:flex;justify-content:space-between;font-size:14px;color:#f2e7d0;margin-bottom:5px}
+.saga-gate-modal .gate-bar{height:8px;border-radius:4px;background:#080e1c;overflow:hidden}
+.saga-gate-modal .gate-bar i{display:block;height:100%;background:linear-gradient(90deg,#2d82d6,#ffe2a9);border-radius:4px}
+.saga-gate-modal .gate-req{padding:8px 10px;border-radius:6px;font-size:14px;line-height:1.35;margin-bottom:8px;text-align:left}
+.saga-gate-modal .gate-req.ok{border:1px solid #4aa68a;background:#102b28cc;color:#d6f5ea}
+.saga-gate-modal .gate-req.warn{border:1px solid #d49456;background:#2e1d10cc;color:#ffe2c0}
+.saga-gate-modal .gate-purse,.saga-gate-modal .gate-done{margin:4px 0 10px;font-size:15px;color:#e7ecf5}
+.saga-gate-modal .gate-btns{margin-bottom:10px}
 /* Saga III–V readability floor: keep every visible label at least 13px and within the viewport on 390x844 and 1280x800 */
 html[data-saga-map]{
   .btn,.chipx,.choice i,.choice span,.fine,.chron-kicker,.chron-key,.chron-record,.meta,.reading-note{font-size:max(13px,1em)}

@@ -141,6 +141,30 @@ for (const g of games) {
     console.log(`saga4              mideast  seed ${seed}: ${P.over ? (P.over.won ? 'won' : 'place ' + P.over.place) : 'unfinished'} at ${G0.label(P)}, senates ${senates}, law ${P.law ? P.law.id : '-'}`);
   }
 }
+
+// ------------------------------------------------------------------ Saga, Encounter 5 (Monumental)
+{
+  for (const seed of [1, 2, 7]) {
+    const V = G0.newGame({layers: ['monumental'], region: 'mideast', quick: true, saga: true, sagaMap: 5, seed, carry: {cid: 'girtablilu', star: 2, scars: 1, by: 'ibnsina'}});
+    let n = 0, carousels = 0, err = null;
+    try {
+      while (!V.over && n++ < 80) {
+        if (G0.roundKind(V) === 'carousel') carousels++;
+        for (const q of V.pending) if (q.kind === 'carousel') carousels++;
+        G0.autoTurn(V);
+        if (n < 30) G0.you(V).hp = Math.max(G0.you(V).hp, 30);
+        if (G0.startFight(V)) G0.finishFight(V);
+        for (const p of V.players) if (!(p.gold >= 0)) throw new Error(p.name + ' gold ' + p.gold);
+      }
+    } catch (e) { err = e; }
+    const W = V.wonders.ishtargate, totalProg = Object.values(W.prog).reduce((a, b) => a + b, 0);
+    ok(!err, `saga5 seed ${seed}: ${err && err.stack}`);
+    ok(V.over, `saga5 seed ${seed} ended`);
+    ok(carousels === 0, `saga5 seed ${seed}: no carousels`);
+    ok(G0.regionWonders(V).length === 1 && G0.regionWonders(V)[0].id === 'ishtargate', `saga5 seed ${seed}: Ishtar Gate only`);
+    console.log(`saga5              mideast  seed ${seed}: ${V.over ? (V.over.won ? 'won' : 'place ' + V.over.place) : 'unfinished'} at ${G0.label(V)}, gate by ${W.by == null ? 'none' : V.players[W.by].name} (prog ${totalProg})`);
+  }
+}
 function roundAt(label) { for (let r = 1; r < 80; r++) if (roundOf(r).label === label) return r; return 1; }
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -302,6 +302,16 @@ export const SAGA_FOES = {
   2: {drops: 1, nemeses: 1},
   3: {drops: 1, nemeses: 1},
   4: {drops: 1, nemeses: 1},
+  5: {drops: 1, nemeses: 1},
+};
+// Saga V (Monumental): Ishtar Gate cost, Mesopotamian board requirement, and permanent match bonus for the first finisher.
+export const SAGA_GATE = {
+  id: 'ishtargate',
+  cost: 24,
+  minMeso: 2,
+  arm: 25,
+  hp: 1.12,
+  txt: 'Your creatures gain 25 armour and 12% health for the rest of the match.',
 };
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
@@ -357,6 +367,20 @@ export const SAGA_STORY = {
     close: 'Your laws stand over the drying city; ahead rises the blue brick of the gate.',
     hints: {
       senate: 'Back one of three laws each stage and buy extra votes at rising gold; Set in Stone makes your passed law last one more stage.',
+    },
+  },
+  5: {
+    place: 'The Ishtar Gate',
+    open: [
+      'The flood has drained back to the walls of Babylon, where the blue-brick Ishtar Gate waits to rise.',
+      'There is no carousel here. Every keeper builds their own gate between fights, gold by gold.',
+      'Field at least two Mesopotamian creatures to put gold in—the first to finish claims the Gate’s power for the match.',
+    ],
+    go: 'Raise the Gate',
+    close: 'The blue bricks stand dry in the sun, and the flood is over.',
+    ending: 'The water has gone. The Middle East act is complete—the Confluence and Africa are still to come.',
+    hints: {
+      gate: 'Put gold into your Ishtar Gate between fights while fielding at least 2 Mesopotamian creatures; the first to finish keeps its power for the match.',
     },
   },
 };

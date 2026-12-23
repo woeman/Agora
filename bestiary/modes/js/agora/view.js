@@ -185,7 +185,7 @@ function begin(opts = {}) {
   $('game').classList.toggle('lesson', !!G.setup.lesson);
   if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.textContent = '‹ Saga map'; }
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
-  tideDrawn = null;
+  tideDrawn = null; gateAnnounced = null;
   $('sub').textContent = sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
@@ -233,7 +233,9 @@ function storyModal() {
   </div>`, false);
   $('box').onclick = e => {
     if (!e.target.closest('[data-go]')) return;
-    close(); next();
+    close();
+    if (G.setup.sagaMap === 5 && L.SAGA_STORY[5]?.hints?.gate) toast(L.SAGA_STORY[5].hints.gate, 7000);
+    next();
   };
 }
 function travelNews() {
@@ -481,9 +483,11 @@ const SHAPES = {
   stones: 'M6 50 V22 H14 V50 Z M22 50 V22 H30 V50 Z M4 22 V16 H32 V22 Z M44 50 V24 H52 V50 Z M60 50 V24 H68 V50 Z M42 24 V18 H70 V24 Z M34 50 V36 H40 V50 Z M72 50 V34 H78 V50 Z',
   ranks: 'M6 36 V27 H12 V36 Z M7 27 V22 H11 V27 Z M16 36 V27 H22 V36 Z M17 27 V22 H21 V27 Z M26 36 V27 H32 V36 Z M27 27 V22 H31 V27 Z M36 36 V27 H42 V36 Z M37 27 V22 H41 V27 Z M46 36 V27 H52 V36 Z M47 27 V22 H51 V27 Z M56 36 V27 H62 V36 Z M57 27 V22 H61 V27 Z M66 36 V27 H72 V36 Z M67 27 V22 H71 V27 Z M2 50 V41 H8 V50 Z M3 41 V36 H7 V41 Z M12 50 V41 H18 V50 Z M13 41 V36 H17 V41 Z M22 50 V41 H28 V50 Z M23 41 V36 H27 V41 Z M32 50 V41 H38 V50 Z M33 41 V36 H37 V41 Z M42 50 V41 H48 V50 Z M43 41 V36 H47 V41 Z M52 50 V41 H58 V50 Z M53 41 V36 H57 V41 Z M62 50 V41 H68 V50 Z M63 41 V36 H67 V41 Z M72 50 V41 H78 V50 Z M73 41 V36 H77 V41 Z',
 };
+let gateAnnounced = null;
 function drawSky() {
   const sky = $('sky');
   if (!G.on.monumental) { sky.className = 'sky none'; sky.innerHTML = ''; return; }
+  if (G.setup.sagaMap === 5) return drawSagaGateSky(sky);
   sky.className = 'sky';
   const ws = R.regionWonders(G), me = R.you(G);
   let svg = `<svg viewBox="0 0 300 58" preserveAspectRatio="xMidYMax meet"><defs>`;
@@ -499,6 +503,33 @@ function drawSky() {
       <path d="${SHAPES[w.shape]}" fill="${col}" opacity="${W.by != null ? .95 : .55}" clip-path="url(#wc${i})"/></g>`;
   });
   sky.innerHTML = svg + `</svg><span class="lbl">Wonders · tap to build</span>`;
+}
+function drawSagaGateSky(sky) {
+  const me = R.you(G), wid = L.SAGA_GATE.id, W = G.wonders[wid], cost = R.wonderCost(G, wid);
+  const done = W.by != null, mine = W.by === me.id;
+  if (done && gateAnnounced !== W.by) {
+    gateAnnounced = W.by;
+    const who = mine ? 'You' : G.players[W.by].name;
+    banner(`${who} finished the Ishtar Gate`, L.SAGA_GATE.txt);
+  }
+  const best = done ? cost : Math.max(0, ...G.players.map(p => W.prog[p.id] || 0));
+  const f = Math.min(1, best / cost);
+  const fillCol = mine ? '#4fb3ff' : done ? '#ff8a96' : '#3a90e0';
+  const rows = G.players.map(p => {
+    const v = W.prog[p.id] || 0, isMe = p === me, won = W.by === p.id, out = p.hp <= 0;
+    const nm = isMe ? 'You' : p.name.split(' ')[0];
+    return `<span class="gp ${isMe ? 'me' : ''} ${won ? 'won' : ''} ${out ? 'out' : ''}"><b>${esc(nm)}</b><em>${won ? '★' : `${v}/${cost}`}</em><i><u style="width:${Math.min(100, Math.round(100 * v / cost))}%"></u></i></span>`;
+  }).join('');
+  sky.className = `sky saga-gate${done ? ' risen' : ''}${mine ? ' mine' : done ? ' foe' : ''}`;
+  sky.innerHTML = `<div class="gate-art" aria-hidden="true"><svg viewBox="0 0 80 56" preserveAspectRatio="xMidYMax meet">
+      <defs><clipPath id="sgc"><rect x="0" y="${50 - 50 * f}" width="80" height="60"/></clipPath></defs>
+      <path d="${SHAPES.gate}" fill="rgba(45,110,190,.16)" stroke="rgba(242,201,125,.55)" stroke-width="1.3"/>
+      <path d="${SHAPES.gate}" fill="${fillCol}" stroke="#ffe2a9" stroke-width="1" opacity="${done ? 1 : .82}" clip-path="url(#sgc)"/>
+    </svg></div>
+    <div class="gate-info">
+      <div class="gate-top"><strong>${done ? (mine ? 'Ishtar Gate · Yours' : `Gate · ${esc(G.players[W.by].name.split(' ')[0])}`) : 'Ishtar Gate'}</strong><span class="gate-cta">${done ? 'View' : 'Build'}</span></div>
+      <div class="gate-prog">${rows}</div>
+    </div>`;
 }
 $('sky').onclick = () => { if (G && G.on.monumental && !busy) wondersModal(); };
 
@@ -1294,6 +1325,7 @@ function sagaSenateModal(q) {
   };
 }
 function wondersModal() {
+  if (G.setup.sagaMap === 5) return sagaGateModal();
   const me = R.you(G), ws = R.regionWonders(G);
   const draw = () => {
     let h = `<h2>Wonders of ${esc(R.regionName(G.region))}</h2><p>Lay stone with gold, a little each round. The first to finish a wonder keeps it; the others get half their stone back as gold.</p><div class="wlist">`;
@@ -1311,6 +1343,61 @@ function wondersModal() {
   $('box').onclick = e => {
     const b = e.target.closest('[data-w]'); if (b) { R.layStone(G, b.dataset.w, +b.dataset.n); render(); if (G.pending.length) { close(); return next(); } return draw(); }
     if (e.target.closest('[data-a="close"]')) { close(); render(); }
+  };
+}
+function sagaGateModal() {
+  const wid = L.SAGA_GATE.id, hint = sagaHint('gate');
+  const draw = () => {
+    const me = R.you(G), W = G.wonders[wid], cost = R.wonderCost(G, wid), done = W.by != null;
+    const mine = W.prog[me.id] || 0, rem = Math.max(0, cost - mine), purse = R.spendable(G);
+    const meso = R.mesoCount(G, me), why = R.gateReason(G, me, wid);
+    const best = done ? cost : Math.max(0, ...G.players.map(p => W.prog[p.id] || 0));
+    const f = Math.min(1, best / cost), fillCol = W.by === me.id ? '#4fb3ff' : done ? '#ff8a96' : '#3a90e0';
+    const players = G.players.map(p => {
+      const v = W.prog[p.id] || 0, isMe = p === me, won = W.by === p.id, out = p.hp <= 0;
+      const pct = Math.min(100, Math.round(100 * v / cost));
+      return `<div class="gate-row ${isMe ? 'me' : ''} ${won ? 'won' : ''} ${out ? 'out' : ''}">
+        <div class="gate-row-head"><b>${isMe ? 'You' : esc(p.name)}</b><span>${won ? 'Finished!' : out ? `${v}/${cost} · Out` : `${v} / ${cost} gold`}</span></div>
+        <div class="gate-bar"><i style="width:${pct}%"></i></div>
+      </div>`;
+    }).join('');
+    const btn = n => {
+      const amt = Math.min(n, rem);
+      const label = amt === rem ? `Finish · ${amt} gold` : `Put in ${amt} gold`;
+      return `<button type="button" class="btn pri" data-lay="${amt}" ${why || purse < amt ? 'disabled' : ''}>${label}</button>`;
+    };
+    const controls = done
+      ? `<p class="gate-done">${W.by === me.id ? 'The Ishtar Gate rises behind your floor.' : `${esc(G.players[W.by].name)} finished first and claims the Gate’s power.`} ${esc(R.wonderTxt(G, wid))}</p>`
+      : `<div class="gate-req ${why ? 'warn' : 'ok'}">Mesopotamian creatures on your floor: <b>${meso} / ${L.SAGA_GATE.minMeso}</b>${why ? ` — ${esc(why)}` : ' — Ready to build.'}</div>
+         <p class="gate-purse">Spendable gold: <b>${purse}</b> · Remaining to finish: <b>${rem}</b></p>
+         <div class="row gate-btns">${btn(2)}${rem > 2 ? btn(5) : ''}</div>`;
+    modal(`<div class="saga-gate-modal">
+      <h2>The Ishtar Gate</h2>
+      ${hint}
+      <div class="gate-hero">
+        <svg viewBox="0 0 80 56" aria-hidden="true"><defs><clipPath id="sgm"><rect x="0" y="${50 - 50 * f}" width="80" height="60"/></clipPath></defs>
+          <path d="${SHAPES.gate}" fill="rgba(45,110,190,.16)" stroke="rgba(242,201,125,.55)" stroke-width="1.3"/>
+          <path d="${SHAPES.gate}" fill="${fillCol}" stroke="#ffe2a9" stroke-width="1" opacity="${done ? 1 : .85}" clip-path="url(#sgm)"/>
+        </svg>
+        <p>${esc(R.wonderTxt(G, wid))} First to ${cost} gold keeps it for the match; others get half back.</p>
+      </div>
+      <div class="gate-list">${players}</div>
+      ${controls}
+      <div class="row"><button type="button" class="btn" data-done>Done</button></div>
+    </div>`, false);
+  };
+  draw();
+  $('box').onclick = e => {
+    const b = e.target.closest('[data-lay]');
+    if (b) {
+      const n = +b.dataset.lay, why = R.gateReason(G, R.you(G), wid);
+      if (why) { sfx('wrong', .35); toast(why, 4500); return; }
+      if (!change(() => R.layStone(G, wid, n))) { sfx('wrong', .35); toast('Not enough spendable gold.'); return; }
+      sfx('buy', .4);
+      render();
+      return draw();
+    }
+    if (e.target.closest('[data-done]')) { close(); render(); }
   };
 }
 function standings(){
@@ -1332,7 +1419,14 @@ function showPlayer(p) {
   if (G.on.scholarly && p.counsel.length) bits.push('Counsel: ' + p.counsel.map(id => L.COUNSEL_BY[id].name).join(', '));
   if (G.on.political && p.statesman) bits.push(`${SM_IC[p.statesman]} ${L.STATESMAN_BY[p.statesman].name}`);
   if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => RELIC_IC[r.id] + ' ' + L.RELIC_BY[r.id].name).join(', '));
-  if (G.on.monumental) { const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', ')); }
+  if (G.on.monumental) {
+    if (G.setup.sagaMap === 5) {
+      const wid = L.SAGA_GATE.id, W = G.wonders[wid], prog = W.prog[p.id] || 0, cost = R.wonderCost(G, wid);
+      bits.push(W.by === p.id ? 'Ishtar Gate (finished)' : `Ishtar Gate: ${prog}/${cost}`);
+    } else {
+      const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', '));
+    }
+  }
   if (bits.length) h += `<p>${bits.map(esc).join(' · ')}</p>`;
   const live=G.players.filter(x=>x.hp>0);
   const tabs='<div class="browse"><button class="btn" data-standings>Standings</button>'+
@@ -1957,6 +2051,13 @@ else if (qm === 'saga4') {
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 2)), scars: Math.max(1, Math.min(L.SCAR_MAX, Math.floor(Q.get('scars')) || 2)), by: Q.get('by') || 'ibnsina', ...(Q.get('corrupt') === '1' && {corrupt: true}), now: Q.get('wait') !== '1'} : undefined;
   if (!previewOnly && !auto && !trial && !Saga.playable(4)) location.replace('saga.html');
   else begin({layers:['political'],region:'mideast',quick:true,saga:true,sagaMap:4,trial,
+    seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
+}
+// Encounter 5: Monumental (Ishtar Gate race between fights, 2+ Mesopotamians to build), at the Ishtar Gate.
+else if (qm === 'saga5') {
+  const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 2)), scars: Math.max(1, Math.min(L.SCAR_MAX, Math.floor(Q.get('scars')) || 2)), by: Q.get('by') || 'ibnsina', ...(Q.get('corrupt') === '1' && {corrupt: true}), now: Q.get('wait') !== '1'} : undefined;
+  if (!previewOnly && !auto && !trial && !Saga.playable(5)) location.replace('saga.html');
+  else begin({layers:['monumental'],region:'mideast',quick:true,saga:true,sagaMap:5,trial,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
 else if (PREVIEW_ARENAS[qm]) begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : [], region: 'mideast', quick: true, previewArena: qm,

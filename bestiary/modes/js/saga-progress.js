@@ -6,7 +6,7 @@ export const ENCOUNTERS = [
   {n: 2, num: 'II', name: 'The Drowned Shrine', mode: 'saga2'},
   {n: 3, num: 'III', name: 'Mythic', mode: 'saga3'},
   {n: 4, num: 'IV', name: 'Political', mode: 'saga4'},
-  {n: 5, num: 'V', name: 'Monumental'},
+  {n: 5, num: 'V', name: 'Monumental', mode: 'saga5'},
 ];
 export const encounter = n => ENCOUNTERS.find(e => e.n === n);
 export const title = e => e.num + ' · ' + e.name;
