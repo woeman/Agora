@@ -1069,7 +1069,9 @@ function botTurn(G, p, st) {
       if (W.by == null && !gateReason(G, p, wid) && p.hp >= 22) {
         const mine = W.prog[p.id] || 0, rem = L.SAGA_GATE.cost - mine, spare = spendable(G, p);
         if (rem <= spare && rem <= 8) lay(G, p, wid, rem, false);
-        else if (spare > keep + 3 && R() < (mine > 0 || p.realm === 'mesopotamia' ? .7 : .5)) lay(G, p, wid, Math.min(2 + Math.floor(st / 2), spare - keep), false);
+        else if (st >= 2 && spare >= 10 && R() < (mine > 0 ? .7 : .45)) {
+          lay(G, p, wid, Math.min(4, Math.max(2, Math.floor((spare - 6) / 2))), false);
+        }
       }
     } else if (p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
   }

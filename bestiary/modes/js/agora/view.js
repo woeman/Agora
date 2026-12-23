@@ -256,7 +256,7 @@ function tellNews() {
   const say = (hunter ? line(hunter) : mine ? '' : theirs.map(line).join(' ')) + (hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
   const game = G, soon = (ms, f) => setTimeout(() => { if (G === game && !busy) f(); }, auto ? 0 : ms);
   soon(1500, () => { // let the last fight's result be read first, and the name be read before the small print
-    const e = mine || hunter; if (e) banner(byId[e.cid].name + ' ' + stars(e.star), mine ? 'enters the shrine' : 'your nemesis enters');
+    const e = mine || hunter; if (e) banner(byId[e.cid].name + ' ' + stars(e.star), mine ? (G.setup.sagaMap >= 3 ? 'enters ' + L.SAGA_STORY[G.setup.sagaMap].place : 'enters the shrine') : 'your nemesis enters');
     if (mine) enter3d(mine.uid);
     soon(e ? 2400 : 0, () => {
       const cost = mine && R.upkeepOf(G), benched = mine && R.you(G).bench.some(u => u.uid === mine.uid);
@@ -1279,7 +1279,7 @@ function sagaSenateModal(q) {
         </span>
         <span class="vote-sum">Casting <b>${baseVotes + buy}</b>${totalCost ? ` (−${totalCost} gold)` : ''}</span>
       </div>
-      <div class="vote"><label class="stone-opt"><input type="checkbox" id="smMove" ${stone ? 'checked' : ''} ${ready ? '' : 'disabled'}> <b>Set in Stone:</b> ${ready ? 'make your backed law last one more stage if it passes.' : G.stoneLaw ? 'a law is already set in stone this stage.' : 'recharging for one stage.'}</label></div>
+      <div class="vote"><label class="stone-opt"><input type="checkbox" id="smMove" ${stone ? 'checked' : ''} ${ready ? '' : 'disabled'}><span><b>Set in Stone:</b> ${ready ? 'make your backed law last one more stage if it passes.' : G.stoneLaw ? 'a law is already set in stone this stage.' : 'recharging for one stage.'}</span></label></div>
       <div class="row"><button type="button" class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast ${baseVotes + buy} votes</button></div>
     </div>`;
     modal(h);

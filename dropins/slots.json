@@ -1570,6 +1570,46 @@
         "docs/art/saga-arenas/sun-court-wide.png",
         "dropins/slots.json"
       ]
+    },
+    {
+      "branch": "grok/saga-3-5",
+      "requestedBy": "Will",
+      "reason": "Will requested building Saga encounters III (Mythic), IV (Political) and V (Monumental) on grok/saga-3-5 after merging origin/claude/project-thread-t2ztt6, using the existing arenas without editing arena models or arena scripts, extending the mode/progress/playtest suites, tuning 200-match balance, and saving screenshots and the balance table in docs/saga-3-5/ for review before merge.",
+      "files": [
+        "bestiary/js/board.js",
+        "bestiary/js/saga/corrupt.js",
+        "bestiary/js/saga/platinum.js",
+        "bestiary/modes/css/saga.css",
+        "bestiary/modes/js/agora/chronicle.js",
+        "bestiary/modes/js/agora/fight3d.js",
+        "bestiary/modes/js/agora/inspector.js",
+        "bestiary/modes/js/agora/layers.js",
+        "bestiary/modes/js/agora/rules.js",
+        "bestiary/modes/js/agora/view.js",
+        "bestiary/modes/js/saga-progress.js",
+        "bestiary/modes/saga.html",
+        "docs/saga-3-5/README.md",
+        "docs/saga-3-5/saga3-floor-1280.png",
+        "docs/saga-3-5/saga3-floor-390.png",
+        "docs/saga-3-5/saga3-relic-390.png",
+        "docs/saga-3-5/saga3-story-390.png",
+        "docs/saga-3-5/saga3-trade-1280.png",
+        "docs/saga-3-5/saga3-trade-390.png",
+        "docs/saga-3-5/saga4-floor-1280.png",
+        "docs/saga-3-5/saga4-floor-390.png",
+        "docs/saga-3-5/saga4-senate-1280.png",
+        "docs/saga-3-5/saga4-senate-390.png",
+        "docs/saga-3-5/saga4-tally-1280.png",
+        "docs/saga-3-5/saga5-ending-1280.png",
+        "docs/saga-3-5/saga5-floor-1280.png",
+        "docs/saga-3-5/saga5-floor-390.png",
+        "docs/saga-3-5/saga5-gate-1280.png",
+        "docs/saga-3-5/saga5-gate-390.png",
+        "dropins/slots.json",
+        "tools/playtest-saga.mjs",
+        "tools/test-agora-modes.mjs",
+        "tools/test-saga-progress.mjs"
+      ]
     }
   ]
 }

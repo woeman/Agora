@@ -19,14 +19,16 @@ if (!arg('upkeep', 1)) L.UPKEEP.fill(0);
 
 const worth = u => byId[u.cid].cost * STAR_COPIES[u.star];
 // the best team for these places: value plus what each creature lights, one dragon at most
-function team(units, lvl) {
+function team(units, lvl, mesoBoost = false) {
   const out = [], left = units.slice(); let used = 0;
   for (;;) {
     const n = traitCounts(out), have = new Set(out.map(u => u.cid)); let best = null, top = -1;
+    const mesoNow = out.filter(u => byId[u.cid].realm === 'mesopotamia').length;
     for (const u of left) {
       const d = byId[u.cid]; if (used + (d.dragon ? 2 : 1) > lvl || d.dragon && out.some(x => byId[x.cid].dragon)) continue;
       const lit = have.has(u.cid) ? 0 : traitsOf(d).reduce((s, k) => s + tierOf(k, (n[k] || 0) + 1) - tierOf(k, n[k] || 0), 0);
-      if (worth(u) + 4 * lit > top) { top = worth(u) + 4 * lit; best = u; }
+      const mb = mesoBoost && mesoNow < L.SAGA_GATE.minMeso && d.realm === 'mesopotamia' ? 3 : 0;
+      if (worth(u) + 4 * lit + mb > top) { top = worth(u) + 4 * lit + mb; best = u; }
     }
     if (!best) return out; out.push(best); left.splice(left.indexOf(best), 1); used += byId[best.cid].dragon ? 2 : 1;
   }
@@ -81,13 +83,15 @@ function turn(G) {
   }
   const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25, xc = R.xpCost(G), rc = R.rollCost(G, me);
   const want = cid => { const d = byId[cid], n = own().filter(u => u.cid === cid && u.star < 3).length, tc = traitCounts(team(own(), me.lvl));
-    return n || d.cost >= 4 || own().length < me.lvl + 1 || traitsOf(d).some(k => tc[k] && TRAITS[k]?.th.some(t => t === tc[k] + 1)); };
+    const needMeso = G.setup.sagaMap === 5 && GATE === 'balanced' && G.wonders.ishtargate.by == null && d.realm === 'mesopotamia' && own().filter(u => byId[u.cid].realm === 'mesopotamia').length < 2;
+    return n || needMeso || d.cost >= 4 || own().length < me.lvl + 1 || traitsOf(d).some(k => tc[k] && TRAITS[k]?.th.some(t => t === tc[k] + 1)); };
   const shop = () => { for (let i = 0; i < me.shop.length; i++) if (me.shop[i] && want(me.shop[i])) {
     if (me.bench.length >= R.BENCH) { const keep = new Set(team(own(), me.lvl)), w = me.bench.filter(u => !keep.has(u) && !R.isCarried(u)).sort((a, b) => worth(a) - worth(b))[0]; if (w) R.sell(G, w.uid); }
     R.buy(G, i); } };
   const goal = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)], floor = low ? 0 : st <= 2 ? 10 : st === 3 ? 30 : 20;
   // Saga V 'rush' strategy: hoard and dump every spendable coin into the Ishtar Gate (buying Mesopotamians first if needed)
-  if (G.setup.sagaMap === 5 && GATE === 'rush' && G.wonders.ishtargate.by == null) {
+  const rushing = G.setup.sagaMap === 5 && GATE === 'rush' && G.wonders.ishtargate.by == null;
+  if (rushing) {
     if (R.mesoCount(G, me) < L.SAGA_GATE.minMeso) {
       for (let i = 0; i < me.shop.length; i++) if (me.shop[i] && byId[me.shop[i]].realm === 'mesopotamia') R.buy(G, i);
       const all0 = own(), mesos = all0.filter(u => byId[u.cid].realm === 'mesopotamia').slice(0, 2);
@@ -99,22 +103,26 @@ function turn(G) {
     }
     if (!R.gateReason(G, me) && R.spendable(G) >= 2) R.layStone(G, L.SAGA_GATE.id, R.spendable(G));
   }
-  // Saga V 'balanced' strategy: build steadily from spare gold above floor before rolling down, when fielding 2+ Mesopotamians
-  const allPre = own(), pickPre = team(allPre, me.lvl);
-  if (G.setup.sagaMap === 5 && GATE === 'balanced' && G.wonders.ishtargate.by == null && !low) {
-    const mesos = pickPre.filter(u => byId[u.cid].realm === 'mesopotamia').length;
-    if (mesos >= L.SAGA_GATE.minMeso) {
-      me.board = pickPre; me.bench = allPre.filter(u => !pickPre.includes(u)).slice(0, R.BENCH);
-      const W = G.wonders.ishtargate, mine = W.prog[me.id] || 0, rem = R.wonderCost(G, L.SAGA_GATE.id) - mine, spare = R.spendable(G);
-      if (rem <= spare && rem <= 10) R.layStone(G, L.SAGA_GATE.id, rem);
-      else if (st >= 2 && spare >= floor + 2) R.layStone(G, L.SAGA_GATE.id, Math.min(4, spare - floor));
-    }
+  // Saga V 'balanced' strategy: build steadily from spare gold when fielding 2+ Mesopotamians without starving the army
+  const wantGate = G.setup.sagaMap === 5 && GATE === 'balanced' && G.wonders.ishtargate.by == null && me.hp >= 22;
+  const buildBalanced = () => {
+    if (!wantGate) return;
+    const allNow = own(), pickNow = team(allNow, me.lvl, true);
+    const mesos = pickNow.filter(u => byId[u.cid].realm === 'mesopotamia').length;
+    if (mesos < L.SAGA_GATE.minMeso) return;
+    me.board = pickNow; me.bench = allNow.filter(u => !pickNow.includes(u)).slice(0, R.BENCH);
+    const W = G.wonders.ishtargate, mine = W.prog[me.id] || 0, rem = R.wonderCost(G, L.SAGA_GATE.id) - mine, spare = R.spendable(G);
+    if (rem <= spare && rem <= 10) R.layStone(G, L.SAGA_GATE.id, rem);
+    else if (st >= 2 && spare >= 8) R.layStone(G, L.SAGA_GATE.id, Math.min(5, Math.max(2, Math.floor((spare - 4) / 2))));
+  };
+  if (!rushing) {
+    while (me.lvl < goal && R.spendable(G) >= xc + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
+    shop();
+    buildBalanced();
+    for (let i = 0; i < 8 && me.gold - rc >= floor && R.spendable(G) >= rc && (st >= 3 || low); i++) { R.roll(G); shop(); }
   }
-  while (me.lvl < goal && R.spendable(G) >= xc + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
-  shop();
-  for (let i = 0; i < 8 && me.gold - rc >= floor && R.spendable(G) >= rc && (st >= 3 || low); i++) { R.roll(G); shop(); }
   // field the team, tanks in front and archers behind, exactly as rivals do
-  const all = own(), pick = team(all, me.lvl), spots = flip(placeArmy(pick.map(u => ({cid: u.cid, uid: u.uid}))));
+  const all = own(), pick = team(all, me.lvl, wantGate), spots = flip(placeArmy(pick.map(u => ({cid: u.cid, uid: u.uid}))));
   for (const u of all) { delete u.c; delete u.r; }
   me.board = pick; me.bench = all.filter(u => !pick.includes(u)).slice(0, R.BENCH);
   for (const s of spots) Object.assign(pick.find(u => u.uid === s.uid), {c: s.c, r: s.r});

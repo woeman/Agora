@@ -307,11 +307,11 @@ export const SAGA_FOES = {
 // Saga V (Monumental): Ishtar Gate cost, Mesopotamian board requirement, and permanent match bonus for the first finisher.
 export const SAGA_GATE = {
   id: 'ishtargate',
-  cost: 24,
+  cost: 20,
   minMeso: 2,
-  arm: 25,
-  hp: 1.12,
-  txt: 'Your creatures gain 25 armour and 12% health for the rest of the match.',
+  arm: 22,
+  hp: 1.08,
+  txt: 'Your creatures gain 22 armour and 8% health for the rest of the match.',
 };
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
