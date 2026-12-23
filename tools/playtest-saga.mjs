@@ -1,4 +1,4 @@
-// node tools/playtest-saga.mjs [--games 60] [--map 1|2] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0]
+// node tools/playtest-saga.mjs [--games 60] [--map 1|2|3] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--mid keep|trade|corrupt] [--relic id]
 // How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
 // This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
 // rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
@@ -31,9 +31,21 @@ function team(units, lvl) {
     if (!best) return out; out.push(best); left.splice(left.indexOf(best), 1); used += byId[best.cid].dragon ? 2 : 1;
   }
 }
+const MID = process.argv.includes('--mid') && process.argv[process.argv.indexOf('--mid') + 1];
+const RELIC = process.argv.includes('--relic') && process.argv[process.argv.indexOf('--relic') + 1];
 function turn(G) {
   const me = R.you(G); let guard = 0;
-  while (G.pending.length && guard++ < 10) { const q = G.pending[0]; R.answer(G, q.kind === 'carousel' ? 0 : q.options[0]); }
+  while (G.pending.length && guard++ < 10) {
+    const q = G.pending[0];
+    if (q.kind === 'carousel') R.answer(G, 0);
+    else if (q.kind === 'midpoint') R.answer(G, MID && q.options.includes(MID) ? MID : q.options[0]);
+    else if (q.kind === 'relic') {
+      const hasMeso = [...me.board, ...me.bench].some(u => byId[u.cid].realm === 'mesopotamia');
+      const want = RELIC && q.options.includes(RELIC) ? RELIC
+        : q.options.find(id => id !== 'tablet' || hasMeso) || q.options[0];
+      R.answer(G, want);
+    } else R.answer(G, q.options[0]);
+  }
   const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25;
   const want = cid => { const d = byId[cid], n = own().filter(u => u.cid === cid && u.star < 3).length, tc = traitCounts(team(own(), me.lvl));
     return n || d.cost >= 4 || own().length < me.lvl + 1 || traitsOf(d).some(k => tc[k] && TRAITS[k]?.th.some(t => t === tc[k] + 1)); };
@@ -50,15 +62,20 @@ function turn(G) {
   me.board = pick; me.bench = all.filter(u => !pick.includes(u)).slice(0, R.BENCH);
   for (const s of spots) Object.assign(pick.find(u => u.uid === s.uid), {c: s.c, r: s.r});
   if (ITEMS) for (const u of pick.slice().sort((a, b) => worth(b) - worth(a))) for (let i = me.tray.length - 1; i >= 0; i--) R.giveItemTo(G, i, u.uid);
+  if (G.on.mythic) for (const r of me.relics) {
+    const holder = pick.filter(u => !R.relicReason(G, r.id, u)).sort((a, b) => worth(b) - worth(a))[0];
+    if (holder && r.uid !== holder.uid) R.equipRelic(G, r.id, holder.uid);
+  }
 }
 const BY = process.argv.includes('--by') && process.argv[process.argv.indexOf('--by') + 1], entered = [], theirs = [];
 let rivalSeats = 0;
 const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf('--cid') + 1];
 let won = 0, place = 0, rounds = 0, hp = 0;
 const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
+const MAP_LAYERS = {1: ['scholarly', 'water'], 2: ['divine'], 3: ['mythic']};
 for (let g = 0; g < GAMES; g++) {
-  const G = R.newGame({layers: MAP === 2 ? ['divine'] : ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP === 2 ? 2 : undefined,
-    seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(3, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
+  const G = R.newGame({layers: MAP_LAYERS[MAP] || ['divine'], region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
+    seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(L.SCAR_MAX, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
   for (let i = 0; i < 80 && !G.over; i++) { turn(G); if (R.startFight(G)) R.finishFight(G); }
   if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }
   won += !!G.over?.won; place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;

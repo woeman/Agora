@@ -12,7 +12,7 @@ import {RIGGED} from '../../../js/roster.js';
 // =====================================================================
 import {CREATURES, REALMS, KINDS, TRAITS, byId, MAXLVL, XPNEED, LVL_ODDS, placesOf, traitsOf} from '../../../js/data.js';
 import {COPIES, STAR_COPIES, left, take, give} from '../../../js/pool.js';
-import {createBattle, rng, traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
+import {createBattle, rng, statsOf, traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {roundOf, damageFor, STAGE_DMG, placeArmy, flip, START_HP, PLAYERS} from '../../../js/lobby.js';
 import {RIVALS} from '../../../js/lines.js';
 import {randomComponent, giveItem, isComp, randomItem} from '../../../js/items.js';
@@ -74,7 +74,7 @@ export function newGame(setup) {
   G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
   if (carried) {
     const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
-    you(G).carry = {cid: d.id, star, scars, by, ...carried.now && {now: true}};
+    you(G).carry = {cid: d.id, star, scars, by, ...(carried.corrupt && {corrupt: true}), ...carried.now && {now: true}};
     if (G.foes) { // the rivals won their own first match, and each of them carries somebody too
       const gap = id => Math.abs(byId[id].cost - d.cost), near = ids => shuffle(R, ids.filter(id => id !== d.id)).sort((a, b) => gap(a) - gap(b));
       const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
@@ -163,7 +163,9 @@ function merge(G, p, cid) {
       const three = all.slice(0, 3), keep = three.find(u => p.board.includes(u)) || three[0];
       const items = three.flatMap(u => u.items);
       for (const u of three) if (u !== keep) remove(p, u);
-      const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; if (three.some(u => u.plat)) keep.plat = true; // the carried champion lives on in the merged one
+      const carry = three.find(isCarried); if (carry) { keep.scars = Math.max(keep.scars || 0, carry.scars || 0); keep.carried = true; }
+      if (three.some(u => u.plat)) keep.plat = true; // the carried champion lives on in the merged one
+      if (three.some(u => u.corrupt)) keep.corrupt = true;
       if (three.some(u => u.nemesis)) keep.nemesis = true;
       keep.star = star + 1; keep.items = [];
       for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot || G.foes) p.tray.push(it); }
@@ -187,14 +189,14 @@ export function buy(G, slot, p = you(G)) {
   const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else p.bench.push(u);
   merge(G, p, cid); return true;
 }
-// Saga's carried champion: marked by its scars, and never for sale. It can only be traded between matches.
-export const isCarried = u => u.scars > 0;
+// Saga's carried champion: marked by its scars (or traded in mid-match), and never for sale.
+export const isCarried = u => u.scars > 0 || !!u.carried;
 // a carried champion comes in once its keeper meets the condition, from ENTRY_STAGE on. True if it entered.
 function enter(G, p) {
   const k = p.carry; if (!k || p.entered || !k.now && (stageOf(G) < L.ENTRY_STAGE || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
   const d = byId[k.cid], w = d.dragon ? 2 : 1, floor = !p.bot && places(p) + w <= p.lvl && !(d.dragon && p.board.some(x => byId[x.cid].dragon));
   if (!p.bot && !floor && benchFull(p)) return false; // nowhere to stand yet: it tries again next round
-  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars}, k.star > 3 && {plat: true}, k.nemesis && {nemesis: true});
+  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars, carried: true}, k.star > 3 && {plat: true}, k.corrupt && {corrupt: true}, k.nemesis && {nemesis: true});
   take(G.pool, k.cid, STAR_COPIES[star]);
   if (p.bot) p.roster.push(u);
   else { p.bench.push(u); if (floor) stand(G, p, u); }
@@ -267,7 +269,19 @@ export function giveItemTo(G, trayIdx, uid) {
   const p = you(G), it = p.tray[trayIdx], u = owned(p).find(x => x.uid === uid); if (!it || !u) return false;
   const r = giveItem(u.items, it); if (!r) return false; u.items = r.items; p.tray.splice(trayIdx, 1); return r.made || true;
 }
-export function equipRelic(G, relicId, uid) { const r = you(G).relics.find(x => x.id === relicId); if (!r) return false; r.uid = uid; return true; }
+// Saga III: the Tablet of Destinies bonds only to a Mesopotamian creature.
+export function relicReason(G, relicId, u) {
+  if (!u) return 'Choose a creature first.';
+  if (G.setup.sagaMap === 3 && relicId === 'tablet' && byId[u.cid].realm !== 'mesopotamia')
+    return 'The Tablet of Destinies bonds only to a Mesopotamian creature.';
+  return null;
+}
+export function equipRelic(G, relicId, uid) {
+  const me = you(G), r = me.relics.find(x => x.id === relicId), u = owned(me).find(x => x.uid === uid);
+  if (!r || !u || relicReason(G, relicId, u)) return false;
+  r.uid = uid; return true;
+}
+export function roundKind(G, round = G.round) { return roundOf(round).kind; }
 
 // ------------------------------------------------------------------ rounds
 export function startRound(G) {
@@ -300,22 +314,29 @@ export function startRound(G) {
   G.rain = !!(G.on.water && rd.kind === 'pve');
   if (G.on.scholarly && (advisedFirst(G) ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
   if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);
+  // Saga III: midpoint trade once, as stage 4 opens
+  if (G.setup.sagaMap === 3 && st === 4 && !G.tradeDone) openMidpoint(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
   // the dice
   if (G.on.terrestrial && G.round > 1) rollDice(G);
   // the carousel (no fight that round)
-  if (rd.kind === 'carousel') {
-    const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
-    const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
-    const order = alive(G).slice().sort((a, b) => a.hp - b.hp || R() - .5);
-    const before = order.slice(0, order.indexOf(me) < 0 ? order.length : order.indexOf(me));
-    for (const p of before) if (p.bot) botCarousel(G, p, offer);
-    G.carouselAfter = me.hp > 0 ? order.slice(order.indexOf(me) + 1).filter(p => p.bot) : [];
-    if (me.hp > 0 && offer.length) G.pending.push({kind: 'carousel', options: offer, title: 'The carousel'});
-    else finishCarousel(G, offer);
-    G.carouselOffer = offer;
-    if (G.on.mythic && [2, 4, 6].includes(st)) offerRelics(G);
+  if (roundKind(G) === 'carousel') {
+    if (G.setup.sagaMap === 3 && [2, 4, 6].includes(st)) {
+      // Saga III: relics only at the stage 2, 4 and 6 carousels
+      offerRelics(G);
+    } else {
+      const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
+      const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
+      const order = alive(G).slice().sort((a, b) => a.hp - b.hp || R() - .5);
+      const before = order.slice(0, order.indexOf(me) < 0 ? order.length : order.indexOf(me));
+      for (const p of before) if (p.bot) botCarousel(G, p, offer);
+      G.carouselAfter = me.hp > 0 ? order.slice(order.indexOf(me) + 1).filter(p => p.bot) : [];
+      if (me.hp > 0 && offer.length) G.pending.push({kind: 'carousel', options: offer, title: 'The carousel'});
+      else finishCarousel(G, offer);
+      G.carouselOffer = offer;
+      if (G.on.mythic && [2, 4, 6].includes(st)) offerRelics(G);
+    }
   }
   for (const p of alive(G)) { if (!(p === me && me.lock && me.shop.length)) fillShop(G, p); }
   me.lock = false;
@@ -331,17 +352,121 @@ function offerCounsel(G, extra) {
   G.pending.push({kind: 'counsel', options: opts, title: extra ? 'The Library: one more philosopher' : 'Choose your counsel'});
   if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, pool.filter(c => !p.counsel.includes(c.id))).slice(0, 3); if (!o.length) continue; const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
 }
+function relicOfferFor(G, p) {
+  const avail = relicList(G).filter(r => !p.relics.some(x => x.id === r.id));
+  if (G.setup.sagaMap === 3 && stageOf(G) === 2 && avail.some(r => r.id === 'tablet')) {
+    const rest = shuffle(G.R, avail.filter(r => r.id !== 'tablet')).slice(0, 2).map(r => r.id);
+    return ['tablet', ...rest];
+  }
+  return shuffle(G.R, avail).slice(0, 3).map(r => r.id);
+}
 function offerRelics(G) {
-  const me = you(G), opts = shuffle(G.R, relicList(G).filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 3).map(r => r.id);
-  if (opts.length) G.pending.push({kind: 'relic', options: opts, title: 'A relic'});
+  const me = you(G), opts = relicOfferFor(G, me);
+  if (opts.length) G.pending.push({kind: 'relic', options: opts, title: G.setup.sagaMap === 3 ? 'Choose a relic' : 'A relic'});
+  if (G.setup.sagaMap === 3) {
+    // Saga III: rivals play by the same rules — every alive rival picks from 3 relics (Tablet included at stage 2)
+    for (const p of rivals(G)) {
+      const ro = relicOfferFor(G, p); if (!ro.length) continue;
+      const units = botArmyUnits(p), hasMeso = units.some(u => byId[u.cid].realm === 'mesopotamia');
+      const eligible = ro.filter(id => id !== 'tablet' || hasMeso);
+      const id = pick(G.R, eligible.length ? eligible : ro);
+      p.relics.push({id, uid: null, opens: G.round + 3});
+    }
+    return;
+  }
   for (const p of rivals(G)) if (G.R() < .8) { const r = pick(G.R, relicList(G).filter(x => !p.relics.some(y => y.id === x.id))); if (r) p.relics.push({id: r.id, uid: null, opens: G.round + 3}); }
+}
+// ------------------------------------------------------------------ Saga III: the midpoint trade (once, before stage 4)
+function unitStats(spec) {
+  const star = Math.min(3, spec.star || 1), s = statsOf(spec.cid, star);
+  const hpM = L.scarHealth(spec.scars || 0) * (spec.plat ? L.PLATINUM.hp : 1) * (spec.corrupt ? L.CORRUPT.hp : 1);
+  const dmgM = L.scarDamage(spec.scars || 0) * (spec.plat ? L.PLATINUM.dmg : 1) * (spec.corrupt ? L.CORRUPT.dmg : 1);
+  return {hp: Math.round(s.hp * hpM), atk: Math.round(s.atk * dmgM), star: spec.plat ? 4 : star, scars: spec.scars || 0, plat: !!spec.plat, corrupt: !!spec.corrupt};
+}
+function strongerReplacement(G, curCid) {
+  const cur = byId[curCid], pool = shopList(G).filter(c => c.id !== curCid && !c.dragon);
+  const wantCost = cur.cost < 5 ? Math.min(5, Math.max(4, cur.cost + 2)) : 5;
+  let opts = pool.filter(c => c.cost === wantCost);
+  if (!opts.length) opts = pool.filter(c => c.cost > cur.cost);
+  if (!opts.length) opts = pool;
+  return pick(G.R, opts).id;
+}
+export function midpointPreview(subject, replacementCid) {
+  const now = unitStats(subject);
+  const nextScars = Math.min(L.SCAR_MAX, (subject.scars || 0) + 1);
+  const keep = unitStats({...subject, scars: nextScars});
+  const trade = unitStats({cid: replacementCid, star: 1, scars: 0, plat: false, corrupt: false});
+  const corrupt = unitStats({...subject, corrupt: true});
+  return {now, keep: {...keep, scars: nextScars}, trade: {...trade, cid: replacementCid}, corrupt};
+}
+function subjectOf(p) {
+  const all = owned(p);
+  const carried = all.find(isCarried);
+  if (carried) return {u: carried, cid: carried.cid, star: carried.plat ? 4 : carried.star, scars: carried.scars || 0, plat: !!carried.plat, corrupt: !!carried.corrupt, uid: carried.uid};
+  if (p.carry) return {u: null, cid: p.carry.cid, star: p.carry.star || 1, scars: p.carry.scars || 0, plat: (p.carry.star || 1) > 3, corrupt: !!p.carry.corrupt, uid: null};
+  const top = all.slice().sort((a, b) => byId[b.cid].cost * STAR_COPIES[b.star] - byId[a.cid].cost * STAR_COPIES[a.star])[0];
+  return top ? {u: top, cid: top.cid, star: top.star, scars: top.scars || 0, plat: !!top.plat, corrupt: !!top.corrupt, uid: top.uid} : null;
+}
+function applyMidpoint(G, p, choice, repCid, subjectUid) {
+  const u = subjectUid != null ? owned(p).find(x => x.uid === subjectUid) : owned(p).find(isCarried);
+  const cid = u ? u.cid : p.carry?.cid;
+  if (!cid) return;
+  if (choice === 'keep') {
+    const nextScars = Math.min(L.SCAR_MAX, ((u ? u.scars : p.carry?.scars) || 0) + 1);
+    if (u) { u.scars = nextScars; u.carried = true; }
+    if (p.carry) p.carry.scars = nextScars;
+    if (!p.bot) say(G, `${byId[cid].name} stays at your side, wounded (${nextScars} ${nextScars === 1 ? 'scar' : 'scars'}).`);
+  } else if (choice === 'trade') {
+    const oldStar = u ? (u.plat ? 4 : u.star) : (p.carry?.star || 1);
+    const oldScars = u ? (u.scars || 0) : (p.carry?.scars || 0);
+    if (!p.bot) {
+      G.traded = G.traded || [];
+      G.traded.push({cid, star: oldStar, scars: oldScars, at: G.setup.sagaMap || 3});
+    }
+    if (u) {
+      give(G.pool, u.cid, STAR_COPIES[Math.min(3, u.star)], byId[u.cid].cost);
+      if (!p.bot || G.foes) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
+      for (const r of p.relics) if (r.uid === u.uid) r.uid = null;
+      take(G.pool, repCid, 1);
+      const nu = Object.assign(unit(G, repCid, 1), {carried: true, scars: 0});
+      if (p.board.includes(u)) { nu.c = u.c; nu.r = u.r; p.board[p.board.indexOf(u)] = nu; }
+      else if (p.bench.includes(u)) p.bench[p.bench.indexOf(u)] = nu;
+      else if (p.roster.includes(u)) p.roster[p.roster.indexOf(u)] = nu;
+      merge(G, p, repCid);
+    }
+    if (p.carry) p.carry = {cid: repCid, star: 1, scars: 0, by: p.carry.by};
+    if (!p.bot) say(G, `You traded ${byId[cid].name} for ${byId[repCid].name} ★.`);
+  } else if (choice === 'corrupt') {
+    if (u) { u.corrupt = true; u.carried = true; }
+    if (p.carry) p.carry.corrupt = true;
+    if (!p.bot) say(G, `The dark water corrupts ${byId[cid].name}: −${Math.round((1 - L.CORRUPT.hp) * 100)}% health, +${Math.round((L.CORRUPT.dmg - 1) * 100)}% damage.`);
+  }
+}
+function openMidpoint(G) {
+  G.tradeDone = true;
+  const me = you(G);
+  for (const p of rivals(G)) {
+    const sub = subjectOf(p); if (!sub) continue;
+    const rep = strongerReplacement(G, sub.cid);
+    applyMidpoint(G, p, pick(G.R, ['keep', 'trade', 'corrupt']), rep, sub.uid);
+  }
+  if (me.hp <= 0) return;
+  const sub = subjectOf(me); if (!sub) return;
+  const rep = strongerReplacement(G, sub.cid);
+  G.pending.push({kind: 'midpoint', title: 'The Vault’s Bargain', subject: {cid: sub.cid, star: sub.star, scars: sub.scars, plat: sub.plat, corrupt: sub.corrupt, uid: sub.uid}, replacement: rep, options: ['keep', 'trade', 'corrupt']});
 }
 export function answer(G, choice) {
   const q = G.pending[0], me = you(G); if (!q) return false;
   switch (q.kind) {
     case 'blessing': me.blessing = choice; say(G, `You took ${L.BLESSING_BY[choice].name}’s blessing.`); break;
     case 'counsel': if (!L.COUNSEL_BY[choice]) break; me.counsel.push(choice); me.observer = choice; say(G, `${L.COUNSEL_BY[choice].name} joins your counsel.`); break;
-    case 'relic': { const best = me.board.slice().sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0]; me.relics.push({id: choice, uid: best ? best.uid : null, opens: G.round + 3}); say(G, `You took ${L.RELIC_BY[choice].name}.`); break; }
+    case 'relic': {
+      const best = me.board.filter(u => !relicReason(G, choice, u)).sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0];
+      me.relics.push({id: choice, uid: best ? best.uid : null, opens: G.round + 3});
+      say(G, best ? `You took ${L.RELIC_BY[choice].name}.` : `You took ${L.RELIC_BY[choice].name}. It waits in hand until you field a Mesopotamian creature.`);
+      break;
+    }
+    case 'midpoint': applyMidpoint(G, me, choice, q.replacement, q.subject.uid); break;
     case 'tile': me.tiles.push(q.options[choice]); say(G, `Your home tile: ${L.TERRAIN[q.options[choice].t].name} ${q.options[choice].n}.`); break;
     case 'carousel': {
       const o = q.options[choice]; if (!o) break;
@@ -543,12 +668,14 @@ export function applyLayers(G, B, side, p, specs) {
   const hpMul = (u, m) => { u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; };
   const front = side === 'A' ? Math.min(...mine.map(u => u.r)) : Math.max(...mine.map(u => u.r));
   const foeFront = side === 'A' ? Math.max(...foes.map(u => u.r)) : Math.min(...foes.map(u => u.r));
-  // Saga: carried champions, on either side: their scars, platinum, and a nemesis's edge over yours (layers.js NEMESES)
+  // Saga: carried champions, on either side: their scars, platinum, water corruption, and a nemesis's edge over yours (layers.js NEMESES)
   for (const u of mine) {
-    const own = (p.bot ? p.roster : p.board).find(x => x.uid === u.src); if (!own?.scars) continue;
-    hpMul(u, L.scarHealth(own.scars)); u.dmgMul *= L.scarDamage(own.scars);
+    const own = (p.bot ? p.roster : [...p.board, ...p.bench]).find(x => x.uid === u.src);
+    if (!own || !(own.scars || own.plat || own.corrupt || own.nemesis)) continue;
+    if (own.scars) { hpMul(u, L.scarHealth(own.scars)); u.dmgMul *= L.scarDamage(own.scars); }
     if (own.plat) { u.plat = true; hpMul(u, L.PLATINUM.hp); u.dmgMul *= L.PLATINUM.dmg; }
-    if (!own.nemesis) continue;
+    if (own.corrupt) { u.corrupt = true; hpMul(u, L.CORRUPT.hp); u.dmgMul *= L.CORRUPT.dmg; }
+    if (!own.nemesis || !you(G).carry) continue;
     const yours = byId[you(G).carry.cid], kind = L.threatOf(yours), gap = 1 + L.EDGE.gap * Math.max(0, yours.cost - u.d.cost);
     hpMul(u, gap); u.dmgMul *= gap;
     if (kind === 'far') u.ambush = true;
@@ -596,7 +723,9 @@ export function applyLayers(G, B, side, p, specs) {
   }
   // Mythic relics
   if (G.on.mythic) for (const r of p.relics) {
-    const h = p.bot ? mine.slice().sort((a, b) => b.d.cost * b.star - a.d.cost * a.star)[0] : mine.find(u => u.src === r.uid); if (!h) continue;
+    const ok = u => !relicReason(G, r.id, u);
+    const h = p.bot ? mine.filter(ok).sort((a, b) => b.d.cost * b.star - a.d.cost * a.star)[0] : mine.find(u => u.src === r.uid && ok(u));
+    if (!h) continue;
     h.relic = r.id;
     if (r.id === 'mjolnir') h.splash = Math.max(h.splash, .5);
     if (r.id === 'fleece') { hpMul(h, 1.3); mine.filter(u => u.d.realm === h.d.realm).forEach(u => u.dmgMul *= 1.1); }
@@ -856,6 +985,7 @@ export function autoTurn(G) {
   while (me.bench.length > 6) sell(G, me.bench.filter(u => !isCarried(u)).sort((a, b) => byId[a.cid].cost - byId[b.cid].cost)[0].uid);
   autoPlace(G);
   for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.find(x => x.items.length < 3); if (u) giveItemTo(G, i, u.uid); }
+  if (G.on.mythic) for (const r of me.relics) if (!me.board.some(u => u.uid === r.uid)) { const u = me.board.filter(x => !relicReason(G, r.id, x)).sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0]; if (u) equipRelic(G, r.id, u.uid); }
   if (G.on.monumental && me.gold > 40) { const w = regionWonders(G).find(w => G.wonders[w.id].by == null); if (w) layStone(G, w.id, 4); }
 }
 

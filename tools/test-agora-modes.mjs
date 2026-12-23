@@ -88,6 +88,31 @@ for (const g of games) {
   ok(high[0][1] > low[0][1] && high[1][1] > low[1][1] && high[0][2] && high[1][2], 'Bahamut and Marid gain health at high tide');
   ok(high[2][1] === low[2][1] && !high[2][2], 'Kraken gets no tide bonus');
 }
+
+// ------------------------------------------------------------------ Saga, Encounter 3 (Mythic)
+{
+  for (const seed of [1, 2, 7]) {
+    const M = G0.newGame({layers: ['mythic'], region: 'mideast', quick: true, saga: true, sagaMap: 3, seed, carry: {cid: 'girtablilu', star: 2, scars: 1, by: 'ibnsina'}});
+    let n = 0, relicCarousels = 0, tabletAt2 = false, midSeen = false, err = null;
+    try {
+      while (!M.over && n++ < 80) {
+        for (const q of M.pending) {
+          if (q.kind === 'relic') { relicCarousels++; if (G0.stageOf(M) === 2 && q.options.includes('tablet')) tabletAt2 = true; }
+          if (q.kind === 'midpoint') midSeen = true;
+        }
+        G0.autoTurn(M);
+        if (n < 35) G0.you(M).hp = Math.max(G0.you(M).hp, 30);
+        if (G0.startFight(M)) G0.finishFight(M);
+      }
+    } catch (e) { err = e; }
+    ok(!err, `saga3 seed ${seed}: ${err && err.stack}`);
+    ok(M.over, `saga3 seed ${seed} ended`);
+    ok(tabletAt2, `saga3 seed ${seed}: Tablet of Destinies offered at stage 2`);
+    ok(relicCarousels >= 2, `saga3 seed ${seed}: relics offered across stages (${relicCarousels})`);
+    ok(midSeen, `saga3 seed ${seed}: midpoint trade offered before stage 4`);
+    console.log(`saga3              mideast  seed ${seed}: ${M.over ? (M.over.won ? 'won' : 'place ' + M.over.place) : 'unfinished'} at ${G0.label(M)}, relics ${relicCarousels}, midpoint ${midSeen}`);
+  }
+}
 function roundAt(label) { for (let r = 1; r < 80; r++) if (roundOf(r).label === label) return r; return 1; }
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

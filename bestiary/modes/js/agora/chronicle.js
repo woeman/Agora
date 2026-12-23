@@ -10,8 +10,8 @@ const escape=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 const number=n=>n.toLocaleString('en-AU');
 const stars=n=>'★'.repeat(n);
 const outcome=r=>r.won?'Victory':r.lost?'Defeat':'Draw';
-function face({cid,star}){
-  return '<span class="chron-face">'+portrait(byId[cid],undefined,star)+'</span>';
+function face({cid,star,corrupt}){
+  return '<span class="chron-face'+(corrupt?' corrupt':'')+'">'+portrait(byId[cid],undefined,star)+'</span>';
 }
 export function logBattle(G,r){
   const last=G.history?.at(-1);
@@ -19,7 +19,8 @@ export function logBattle(G,r){
   last.hp=Math.max(0,G.players[0].hp);
   last.seconds=+r.duration.toFixed(1);
   const plat=G.players[0].board.find(u=>u.plat)?.cid; // Saga's fourth star
-  last.crew=r.team.map(({cid,star,dealt,blocked,aid,finishes})=>({cid,star,dealt,blocked,aid,finishes,...cid===plat&&{plat:true}}));
+  const corrupt=G.players[0].board.find(u=>u.corrupt)?.cid;
+  last.crew=r.team.map(({cid,star,dealt,blocked,aid,finishes})=>({cid,star,dealt,blocked,aid,finishes,...cid===plat&&{plat:true},...cid===corrupt&&{corrupt:true}}));
 }
 
 export function tally(history){
@@ -39,7 +40,7 @@ export function tally(history){
         ledger.set(u.cid,s);
       }
       if(!present.has(u.cid)){s.rounds++;present.add(u.cid)}
-      s.star=Math.max(s.star,u.star);if(u.plat)s.plat=true;
+      s.star=Math.max(s.star,u.star);if(u.plat)s.plat=true;if(u.corrupt)s.corrupt=true;
       for(const k of ['dealt','blocked','aid','finishes'])s[k]+=u[k]||0;
       damage+=u.dealt||0;
     }
@@ -82,7 +83,7 @@ function sagaActions(G,next){
     (next?'<button class="btn pri" data-a="next">Continue to '+escape(next.num)+'</button>':'');
 }
 
-export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',title='Match chronicle',record='',sample=false,traits=[],saga=false,travel='',next=null}={}){
+export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',title='Match chronicle',record='',story='',ending='',sample=false,traits=[],saga=false,travel='',next=null}={}){
   const history=G.history,r=history[at],s=tally(history);
   const lead=s.roster[0],top=lead&&s.damage>0;
   const form=top&&(nightForm(lead.cid,lead.star)||rankForm(lead.cid,lead.star));
@@ -102,11 +103,13 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
         <p>${s.victories} won · ${s.losses} lost${s.draws?' · '+s.draws+' drawn':''} · Best streak ${s.longest}</p>
         <p>${G.players[0].pvpWins} rival ${G.players[0].pvpWins===1?'win':'wins'} · Level ${G.players[0].lvl} · Round ${escape(history.at(-1).r)}</p>
         ${traits.length?'<p>'+traits.map(escape).join(' · ')+'</p>':''}
+        ${story?'<p class="chron-story">'+escape(story)+'</p>':''}
         ${record?'<p class="chron-record">'+escape(record)+'</p>':''}
       </div>
       ${top?'<div class="chron-lead">'+face(lead)+'<div><span class="chron-kicker">Damage leader</span><h3>'+escape(byId[lead.cid].name)+' <small>'+stars(lead.star+(lead.plat?1:0))+'</small></h3>'+
       (form?'<em>'+escape(form.title)+'</em>':'')+'<p>'+number(lead.dealt)+' damage · '+Math.round(100*lead.dealt/s.damage)+'% of team</p><p>'+lead.rounds+(lead.rounds===1?' battle · ':' battles · ')+lead.finishes+(lead.finishes===1?' finishing blow':' finishing blows')+'</p></div></div>':''}
     </div>
+    ${ending?'<section class="act-ending"><h3>The Water Has Gone</h3><p>'+escape(ending)+'</p></section>':''}
     ${travel}
     <div class="chron-columns">
       <section>

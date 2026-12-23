@@ -786,7 +786,7 @@ export async function scene(region, list, drift = .3) {
 export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
-  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
+  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, corrupt: u.corrupt, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;

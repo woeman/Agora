@@ -14,11 +14,22 @@ assert(S.playable(1) && S.playable(2), 'winning I opens II, and I can be replaye
 assert.equal(S.current().n, 2);
 assert(S.win(1)); assert.deepEqual(S.wins(), [1], 'a second win changes nothing');
 assert(S.win(2));
-assert(S.unlocked(3) && !S.playable(3), 'III is earned but not built, so it cannot be entered');
+assert(S.unlocked(3) && S.playable(3), 'winning II opens III');
 assert.equal(S.current().n, 3);
+assert(S.win(3));
+assert(S.unlocked(4) && !S.playable(4), 'IV is earned once III is won (until built)');
+assert.equal(S.current().n, 4);
 const again = await import('../bestiary/modes/js/saga-progress.js?reload');
-assert.deepEqual(again.wins(), [1, 2], 'progress is there on the next visit');
+assert.deepEqual(again.wins(), [1, 2, 3], 'progress is there on the next visit');
 S.reset(); assert.deepEqual(S.wins(), []);
+// traded champions are saved quietly and survive wins; corruption travels on
+S.win(3, {cid: 'peri', star: 2, scars: 2, by: 'ibnsina', corrupt: true});
+S.recordTrade({cid: 'girtablilu', star: 2, scars: 1, at: 3});
+assert.equal(S.arriving(4).corrupt, true, 'corruption travels to the next encounter');
+assert.equal(S.traded().length, 1); assert.equal(S.traded()[0].cid, 'girtablilu');
+S.win(3, {cid: 'peri', star: 2, scars: 2, by: 'ibnsina', corrupt: true});
+assert.equal(S.traded().length, 1, 'winning preserves the hidden traded list');
+S.reset(); assert.deepEqual(S.traded(), []);
 for (const bad of ['', '{', 'null', '[]', '{"won":3}', '{"won":["x",9,null]}']) { store.set(S.KEY, bad); assert.deepEqual(S.wins(), [], bad); assert(S.playable(1)); }
 // who travels on: kept per encounter, changeable, and safe against an older or damaged save
 S.reset(); S.win(1); assert.equal(S.arriving(2), null, 'a win with nobody chosen brings nobody, without a penalty');
@@ -92,6 +103,59 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   for (const p of G.players.slice(1)) for (const u of p.roster) assert(u.items.length <= 3);
   const one = R.newGame({layers: ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: true, seed: 6}); assert(!one.foes);
   assert(worn(one).length < items.length / 2, 'elsewhere rivals hold only what a carousel hands them');
+}
+
+// Saga III (Mythic): relics only at stage 2/4/6 carousels, Tablet guaranteed at stage 2, Mesopotamian-only bond, midpoint trade
+{
+  const three = extra => R.newGame({layers: ['mythic'], region: 'mideast', quick: true, saga: true, sagaMap: 3, seed: 11, carry: {cid: 'peri', star: 2, scars: 1, by: 'ibnsina', now: true}, ...extra});
+  const G = three(), me = R.you(G);
+  // Advance to stage 2 carousel (2-4)
+  while (R.label(G) !== '2-4' && !G.over) { G.pending = []; R.startFight(G); R.finishFight(G); }
+  assert.equal(G.pending.length, 1, '2-4 in Saga III offers relics only, no creature carousel');
+  assert.equal(G.pending[0].kind, 'relic');
+  assert(G.pending[0].options.includes('tablet'), 'Tablet of Destinies is always offered at stage 2');
+  assert(G.players.slice(1).filter(p => p.hp > 0).every(p => p.relics.length >= 1), 'every alive rival takes a relic by the same rule');
+  // Put only a Persian unit (peri) on board and pick Tablet: it must stay in hand, not bond
+  me.board = [{uid: 901, cid: 'peri', star: 2, items: [], c: 3, r: 7, scars: 1, carried: true}];
+  me.bench = [{uid: 902, cid: 'girtablilu', star: 1, items: [], c: undefined, r: undefined}];
+  R.answer(G, 'tablet');
+  const tab = me.relics.find(r => r.id === 'tablet');
+  assert.equal(tab.uid, null, 'Tablet stays in hand when no Mesopotamian creature is on the floor');
+  assert(R.relicReason(G, 'tablet', me.board[0]), 'trying a non-Mesopotamian explains why');
+  assert.equal(R.equipRelic(G, 'tablet', 901), false, 'Tablet refuses a Persian creature');
+  assert.equal(tab.uid, null, 'Tablet remains in hand after refusal');
+  assert.equal(R.equipRelic(G, 'tablet', 902), true, 'Tablet bonds to a Mesopotamian creature');
+  assert.equal(tab.uid, 902);
+  // Advance to stage 4 opening (4-1): midpoint trade appears once
+  for (const choice of ['keep', 'trade', 'corrupt']) {
+    const M = three({seed: 19}), p0 = R.you(M);
+    while (R.stageOf(M) < 4 && !M.over) {
+      while (M.pending.length) { const q = M.pending[0]; R.answer(M, q.kind === 'carousel' ? 0 : q.options[0]); }
+      p0.hp = Math.max(p0.hp, 40);
+      if (R.startFight(M)) R.finishFight(M);
+    }
+    const mid = M.pending.find(q => q.kind === 'midpoint');
+    assert(mid, `midpoint trade appears at stage 4 (${choice})`);
+    const pv = R.midpointPreview(mid.subject, mid.replacement);
+    assert(pv.keep.hp < pv.now.hp && pv.keep.atk > pv.now.atk, 'keep wounded preview shows exact scar delta');
+    assert(pv.corrupt.hp < pv.now.hp && pv.corrupt.atk > pv.now.atk, 'corrupt preview shows exact corruption delta');
+    assert.equal(pv.trade.star, 1, 'trade replacement starts at 1 star');
+    assert(byId[mid.replacement].cost > byId[mid.subject.cid].cost, 'trade replacement is stronger');
+    while (M.pending[0].kind !== 'midpoint') R.answer(M, M.pending[0].options[0]);
+    R.answer(M, choice);
+    const cu = carried(p0)[0];
+    if (choice === 'keep') assert.equal(cu.scars, 2);
+    if (choice === 'trade') {
+      assert.equal(cu.cid, mid.replacement); assert.equal(cu.star, 1); assert.equal(R.upkeepOf(M), 0);
+      assert.equal(M.traded.length, 1); assert.equal(M.traded[0].cid, 'peri');
+    }
+    if (choice === 'corrupt') {
+      assert.equal(cu.corrupt, true);
+      p0.board = [Object.assign(cu, {c: 3, r: 7})];
+      const F = R.startFight(M), bu = F.B.units.find(u => u.side === 'A' && u.src === cu.uid);
+      assert(bu.corrupt && bu.maxhp < pv.now.hp && bu.dmgMul > 1.2, 'corruption applies in combat');
+    }
+  }
 }
 
 // storage that refuses: the win is reported as not kept

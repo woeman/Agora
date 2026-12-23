@@ -285,7 +285,10 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}};
+export const SAGA_FOES = {
+  2: {drops: 1, nemeses: 1},
+  3: {drops: 1, nemeses: 1},
+};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -309,8 +312,27 @@ export const ENTRY = {
   alghazali: {ask: 'fall behind a rival on health', met: (u, p, G) => G.players.some(x => x !== p && x.hp > p.hp)},
   alfarabi: {ask: 'hold a trade route: two each from two linked homelands', met: u => routesHeld(u).length > 0},
 };
-export const SAGA_ALONE = 15, SCAR_MAX = 3;
+export const SAGA_ALONE = 15, SCAR_MAX = 4;
 export const scarHealth = n => 1 - .08 * Math.min(n, SCAR_MAX), scarDamage = n => 1 + .1 * Math.min(n, SCAR_MAX);
+// Water corruption (Saga III midpoint choice): less health, more damage, and a visible colour change that travels on.
+export const CORRUPT = {hp: .80, dmg: 1.28};
+// Short story openers (2-3 lines), closers (1 line), and first-time plain-sentence rule hints for Saga III–V.
+export const SAGA_STORY = {
+  3: {
+    place: 'The Buried Treasury',
+    open: [
+      'The floodwaters retreat into cracked vaults, leaving sunken relics on the stone.',
+      'On the far plinth glows the Tablet of Destinies—it answers only a Mesopotamian hand.',
+      'Before the vault closes, the water will ask what your champion is worth.',
+    ],
+    go: 'Enter the Treasury',
+    close: 'The vault seals behind you; what you kept, or traded away, walks out into the sun.',
+    hints: {
+      relic: 'Pick one relic at the stage 2, 4 and 6 carousels—the Tablet of Destinies bonds only to a Mesopotamian creature.',
+      midpoint: 'Choose once before stage 4: keep your champion with another scar, trade it for a stronger one-star, or let the water corrupt it.',
+    },
+  },
+};
 export const SAGA_BLESSINGS = ['marduk', 'ishtar']; // Encounter 2 · Divine (claude-saga-prompt.md)
 export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
 export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));

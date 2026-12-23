@@ -63,6 +63,7 @@ import {nightForm} from './nocturne-ranks.js';
 import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {platinum} from './saga/platinum.js';
+import {corrupt} from './saga/corrupt.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 // Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
@@ -567,7 +568,7 @@ export class Board {
     for (const u of list) {
       let f = this.figs.get(u.key);
       const echo=u.cid==='nasnas' && !!u.unit?.clone;
-      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || !!f.plat !== !!u.plat || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || !!f.plat !== !!u.plat || !!f.corrupt !== !!u.corrupt || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
       // Warm only the matching echo when its owner actually enters a fight.
       if(battle && u.cid==='nasnas' && !echo && !this.models[nightForm(u.cid,u.star).echoKey]){
         this.model(u.cid,{star:u.star,night:f.night,nasEcho:true,podium:()=>{}});
@@ -630,7 +631,7 @@ export class Board {
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star + (u.plat ? 1 : 0))}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
-    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, corrupt: !!u.corrupt, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
     // Until its 3D model arrives, the champion stands on its plinth as its painted cut-out, so the board is never empty.
     if (!body.children.length && typeof Image !== 'undefined') try {
@@ -669,7 +670,7 @@ export class Board {
     land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
-    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose();
+    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); f.corruptFx?.dispose();
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials.
     for(const child of f.plinth||[]){
@@ -823,6 +824,7 @@ export class Board {
     f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
     f.platinum?.dispose(); f.platinum=null;
+    f.corruptFx?.dispose(); f.corruptFx=null;
     f.coating?.dispose(); f.coating=null;
     const classic=rankForm(f.cid,f.star);
     const form=f.night?nightForm(f.cid,f.star):classic?.finish && classic;
@@ -885,6 +887,7 @@ export class Board {
     if(!f.seaFx && !f.voidFx && !f.eclipse && !f.hollow && !f.nasRig && !f.jinn)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
     if(f.plat)f.platinum=platinum(s,f.g,{lite:graphics().lite,still:this.still});
+    if(f.corrupt)f.corruptFx=corrupt(s,f.g,{lite:graphics().lite,still:this.still});
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
