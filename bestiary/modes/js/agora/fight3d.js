@@ -321,26 +321,10 @@ async function initialiseBoard() {
   return B3;
 }
 // a close framing of the floor (the bench sits empty in a fight) under a slow sway of the view
-// Saga II's one camera: low enough to see the gallery. An upright phone frames the whole floor and the box over the altar;
-// a wide screen also takes in both arcades. Each row: a point that must be on screen, and the edges it may touch.
-function sanctuaryPose(C) {
-  const wide=C.aspect>=1, pitch=wide?.52:.6, radius=18, look=wide?[0,1.4,-1.6]:[0,1,-2];
-  const pose={look,home:[0,look[1]+radius*Math.sin(pitch),look[2]+radius*Math.cos(pitch)]};
-  C.zoom=1;C.position.fromArray(pose.home);C.lookAt(...look);C.updateMatrixWorld();C.updateProjectionMatrix();
-  const p=C.position.clone();let zoom=4;
-  for(const [x,y,z,right,top,bottom] of wide
-    ?[[3.8,0,4.4,.7,1,.93],[6.2,7,-3.8,.92,.98,1],[6.2,7,-7.2,.92,.98,1]]
-    :[[3.72,0,4.4,.96,1,.5],[2.5,4.9,-9.6,1,.6,1]]) {
-    p.set(x,y,z).project(C);
-    zoom=Math.min(zoom,right/Math.abs(p.x),p.y>0?top/p.y:bottom/-p.y);
-  }
-  C.zoom=zoom;C.updateProjectionMatrix();
-  return pose;
-}
 function compose(b,whole,court) {
   if (SAGA_ARENAS[branch] && b.arenaTheme==='sundering') {
-    const pose = sagaLoaded.get(branch)?.cameraPose || sanctuaryPose;
-    return aimCamera(b, pose(b.C));
+    const saga = sagaLoaded.get(branch); // each arena brings the one camera its picture was taken from
+    if (saga) return aimCamera(b, saga.cameraPose(b.C));
   }
   const drowned = branch==='shrine' && b.arenaTheme==='sundering' && !!court;
   // Fit the four corners at the shrine while keeping the arch and the
