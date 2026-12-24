@@ -34,6 +34,14 @@ T.Material.prototype.setValues=function(values){
   if(this.transparent && this.side===T.DoubleSide && this.blending===T.AdditiveBlending && !this.depthWrite)this.forceSinglePass=true;
 };
 
+// A lamp shines only so far, yet three.js works out its full gloss on every pixel of the court, for all of them. Sapphire
+// has nine. Beyond a lamp's reach the answer is exactly nothing, so skip it there: the picture is the same.
+const LAMP='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+{
+  const text=T.ShaderChunk.lights_fragment_begin,at=text.indexOf(LAMP,text.indexOf('getPointLightInfo'));
+  if(at>0 && at<text.indexOf('NUM_SPOT_LIGHTS'))T.ShaderChunk.lights_fragment_begin=text.slice(0,at)+'if ( directLight.visible ) '+text.slice(at);
+}
+
 // Call after a frame. A program three.js still counts as in use is never deleted.
 export function holdShaders(renderer,camera,scene){
   const programs=renderer.info?.programs;

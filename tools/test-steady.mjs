@@ -13,7 +13,8 @@ globalThis.localStorage={getItem:()=>null,setItem(){}};
 globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
 globalThis.self=globalThis;
 const T=await import('three');
-const {plinth,createPlinths}=await import('../bestiary/js/plinths.js');
+const {courtSolid}=await import('../bestiary/js/court-solid.js');
+const {plinth,createPlinths,createSquares}=await import('../bestiary/js/plinths.js');
 const {Board}=await import('../bestiary/js/board.js');
 
 const stone=()=>new T.MeshStandardMaterial({color:0x334455});
@@ -37,6 +38,37 @@ figs[0].g.visible=false;plinths.gather(figs);
 assert(drawn.every(m=>m.count===2),'a fallen champion takes its plinth along');
 drawn[0].getMatrixAt(0,at);assert.equal(at.elements[12],2);
 plinths.gather([]);assert(drawn.every(m=>!m.visible));
+
+// the squares: drawn together until one is lit up, still there to be picked
+const tiles=[0,1,2].map(i=>{const t=new T.Mesh(new T.BoxGeometry(1,.1,1),stone());t.position.x=i;return t});
+const field={S:new T.Scene(),tiles};field.S.add(...tiles);
+const squares=createSquares(field);field.S.updateMatrixWorld(true);squares.gather();
+assert.equal(squares.mesh.count,3);assert(tiles.every(t=>!t.visible));
+const ray=new T.Raycaster(new T.Vector3(1,5,0),new T.Vector3(0,-1,0));
+assert.equal(ray.intersectObjects(tiles,false)[0].object,tiles[1],'a square must stay pickable');
+tiles[1].material.emissive.setHex(0x224466);squares.gather();
+assert(tiles[1].visible && squares.mesh.count===2,'a lit square draws itself');
+for(const t of tiles){t.material.transparent=true;t.material.opacity=0}
+tiles[2].material.opacity=.45;squares.gather();
+assert.deepEqual(tiles.map(t=>t.visible),[false,false,true]);assert.equal(squares.mesh.count,0);
+
+// the court's solid: still stone only, and the shadows go back when it leaves
+const court=new T.Group(),brick=(name,edit)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),stone());m.name=name;m.castShadow=true;edit?.(m);court.add(m);return m};
+for(let i=0;i<8;i++)brick('stone');
+const glass=brick('glass',m=>{m.material.transparent=true}),leaf=brick('leaf',m=>{m.material.alphaTest=.5}),
+  orbit=brick('orbit',m=>{m.userData.moves=true}),cloth=brick('cloth',m=>{m.material.onBeforeCompile=()=>{}}),gone=brick('gone',m=>{m.visible=false});
+const mirrored=brick('mirrored',m=>{m.scale.x=-1;m.position.y=3});
+const solid=courtSolid(court);
+assert.equal(solid.pieces,9);
+const [heap]=solid.group.children;
+assert(heap.castShadow && !heap.material.colorWrite && heap.geometry.attributes.position.count===9*36);
+assert([glass,leaf,orbit,cloth,gone].every(m=>m.castShadow) && !mirrored.castShadow);
+{ // a mirrored stone keeps its faces outward
+  const p=heap.geometry.attributes.position,v=[0,1,2].map(i=>new T.Vector3().fromBufferAttribute(p,8*36+i));
+  const n=v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
+  assert(n.dot(v[0].clone().sub(mirrored.position))>0);
+}
+solid.remove();assert(mirrored.castShadow && !court.getObjectByName('Court solid'));
 
 // a make-believe screen: `cost` says how long a frame takes at a given sharpness
 function run(cost,seconds,ratio=2){

@@ -31,7 +31,8 @@ import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat, seatRival, counselLamps} from './counsellor.js';
-import {plinth, createPlinths} from './plinths.js';
+import {courtSolid} from './court-solid.js';
+import {plinth, createPlinths, createSquares} from './plinths.js';
 import {lighten, wear, shed, chooseDetail, shadowSolids} from './detail.js';
 import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
@@ -536,7 +537,12 @@ export class Board {
   stage() {
     if (this.understudy || !this.figs) return;
     // Saga's courts bring their own floor and keep the squares only as hints, so most of the 56 are fully clear.
-    for (const t of this.tiles) t.visible = !(t.material.transparent && t.material.opacity === 0);
+    (this.squares ||= createSquares(this)).gather();
+    // the court's solid belongs to one court in one light; the night dress adds its own stonework
+    if (this.arena && (this.solidOf !== this.arena || this.solidNight !== !!this.arena.nocturne)) {
+      this.solid?.remove(); this.solidOf = this.arena; this.solidNight = !!this.arena.nocturne;
+      this.solid = this.arena.root ? courtSolid(this.arena.root) : null;
+    }
     if (this.figs.size && !this.plinths) this.plinths = createPlinths(this);
     this.plinths?.gather(this.figs.values());
   }
@@ -820,14 +826,21 @@ export class Board {
   // Never waits more than 4 s: if the browser can't report progress the model still appears.
   warm(obj) {
     if (!this.R.compileAsync) return Promise.resolve();
-    return Promise.race([this.R.compileAsync(obj, this.C, this.S).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+    // three.js has compileAsync for this, but it fails for good if one of the materials is thrown away while it waits,
+    // as a champion's can be when you sell it or the round moves on. A material that is gone has nothing left to wait for.
+    if (!this.R.compile || !this.R.properties) return Promise.race([this.R.compileAsync(obj, this.C, this.S).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+    return new Promise(done => {
+      const waiting = [...this.R.compile(obj, this.C, this.S)], until = performance.now() + 4000;
+      const look = () => waiting.every(m => this.R.properties.get(m).currentProgram?.isReady() ?? true) || performance.now() > until ? done() : setTimeout(look, 10);
+      setTimeout(look, 0);
+    });
   }
   // The court's shared fight effects, built while the court opens. The battle lamps are skipped: compiling a group that
   // holds lights would count them twice.
   rehearseEffects() {
     if (this.still || !this.R.compileAsync) return;
     this.warm(this.rehearsal ??= commonEffects());
-    this.warm((this.plinths ||= createPlinths(this)).group);
+    this.warm((this.plinths ||= createPlinths(this)).group); this.warm((this.squares ||= createSquares(this)).mesh);
     for (const m of this.battleLight?.group.children || []) if (m.isMesh) this.warm(m);
   }
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).

@@ -298,6 +298,7 @@ export function nocturneCourt(lite,windows,maps,water,still=false) {
       axis.add(circle);
       const star=new T.Mesh(stones,i===2?mat.crystal:mat.gilt);
       star.position.x=1;star.scale.setScalar(1/radius);circle.add(star);
+      circle.traverse(o=>{o.userData.moves=true}); // see court-solid.js
       orbits.push({circle,side:s,band:i});
     }
     // Arcaded waterfall heads on the real outgoing channels.
