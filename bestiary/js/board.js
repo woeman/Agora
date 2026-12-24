@@ -31,6 +31,8 @@ import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat, seatRival, counselLamps} from './counsellor.js';
+import {lighten, wear, shed, chooseDetail, shadowSolids} from './detail.js';
+import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
@@ -62,6 +64,7 @@ import {tidalMotion} from './jormungandr-tide.js';
 import {nightForm} from './nocturne-ranks.js';
 import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
+import {platinum} from './saga/platinum.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
 import {paving, guardianGate} from './court.js';
 // Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
@@ -76,6 +79,7 @@ function jinnShadow(material){
   return !material.transparent && /^(Night sky|Obsidian|Ifrit \||Hadal scales|Tarnished scales|Steel grey|Salt frost)/.test(material.name);
 }
 const BITE = new Set(['fafnir']); // champions whose melee blow is a big, readable bite (Will, Dec 13)
+const faceAt = new THREE.Vector3();
 const cellPos = (c, r) => new THREE.Vector3(c - (COLS - 1) / 2, 0, r - (ROWS - 1) / 2 + .25 * (r >= HALF ? 1 : -1));
 const benchPos = i => new THREE.Vector3(i - (BENCH - 1) / 2, 0, ROWS / 2 + 1.35);
 
@@ -358,6 +362,7 @@ export class Board {
     // on the spot and stalls the frame. Only check while debugging (?shaders=check).
     this.R.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]shaders=check/.test(location.search);
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
+    shadowSolids(this.R, () => this.understudy ? [this.understudy] : this.standing());
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
@@ -510,6 +515,8 @@ export class Board {
     });
   }
   // a creature's fitted model, loaded once and shared with the figures
+  // everyone with a sculpted model on show: the champions and the two seated philosophers
+  *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) yield h.sitter; }
   seat(id) { seat(this,id); }
   seatRival(id) { seatRival(this,id); }
   loadModel(id, cb) {
@@ -566,7 +573,7 @@ export class Board {
     for (const u of list) {
       let f = this.figs.get(u.key);
       const echo=u.cid==='nasnas' && !!u.unit?.clone;
-      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || !!f.plat !== !!u.plat || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
       // Warm only the matching echo when its owner actually enters a fight.
       if(battle && u.cid==='nasnas' && !echo && !this.models[nightForm(u.cid,u.star).echoKey]){
         this.model(u.cid,{star:u.star,night:f.night,nasEcho:true,podium:()=>{}});
@@ -627,9 +634,9 @@ export class Board {
     for (const m of [paint, carve, lip, band, teamRing, teamHalo]) m.castShadow = false;
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
-    el.innerHTML = `<div class="st">${'★'.repeat(u.star)}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
+    el.innerHTML = `<div class="st">${'★'.repeat(u.star + (u.plat ? 1 : 0))}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
-    const f = {key: u.key, cid: u.cid, star: u.star, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
     // Until its 3D model arrives, the champion stands on its plinth as its painted cut-out, so the board is never empty.
     if (!body.children.length && typeof Image !== 'undefined') try {
@@ -668,7 +675,7 @@ export class Board {
     land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
-    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose();
+    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); shed(f);
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials.
     for(const child of f.plinth||[]){
@@ -759,10 +766,15 @@ export class Board {
         // Its special's effects are built with it: compiled once here, kept, and never drawn (shader-keeper.js).
         if(f.nasEcho && form?.echoKey===key)veilRim(wrap);
         m.rehearsal=castRehearsal(form,this.lite) || (form?.id==='nasnas' ? splitRehearsal(this.lite) : null);
-        Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal)]).then(() => {
-          m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; m.state = 'ok';
-          m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
-        });
+        m.casts = o => m.jinn ? jinnShadow(o.material) : !((id==='peri'||form?.finish?.firstBlood) && o.material?.transparent);
+        const ready = detail => { m.detail = detail; m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; };
+        const show = () => { m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = []; };
+        const built = Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal), this.R.compileAsync && lighten(wrap, m.casts).catch(() => null)]);
+        // then a dress rehearsal out of sight, so its first real entrance doesn't stall the picture (backstage.js)
+        if (this.R.compileAsync) built.then(([,, detail]) => { ready(detail);
+          return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho});
+        }).then(show);
+        else built.then(() => { ready(null); show(); });
       }, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -821,6 +833,7 @@ export class Board {
     f.seaFx?.dispose(); f.seaFx=null;
     f.combat?.dispose();f.combat=null;
     f.performance?.dispose(); f.performance=null;
+    f.platinum?.dispose(); f.platinum=null;
     f.coating?.dispose(); f.coating=null;
     const classic=rankForm(f.cid,f.star);
     const form=f.night?nightForm(f.cid,f.star):classic?.finish && classic;
@@ -836,6 +849,7 @@ export class Board {
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
+    shed(f); wear(f, s, m.detail);
     // A failed rank request can still resolve to the skinned one-star model.
     const seaRig=form?.id==='tiamat' && (custom || f.modelKey==='tiamat');
     if (SLITHER.has(f.cid) && !seaRig && !(custom && (f.cid==='jormungandr'||f.cid==='apep'||f.cid==='falak'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
@@ -882,6 +896,7 @@ export class Board {
     if (f.cid === 'apep' && !f.eclipse && f.mouthB && !legendary(f)) froth(f);
     if(!f.seaFx && !f.voidFx && !f.eclipse && !f.hollow && !f.nasRig && !f.jinn)looks(f,s);
     if(f.night && !custom && f.cid!=='girtablilu')f.coating=rankMetal(s,f.star);
+    if(f.plat)f.platinum=platinum(s,f.g,{lite:graphics().lite,still:this.still});
     if (f.tents?.length && !f.ink && !f.combat) { // the Kraken bleeds a slow pool of dark ink round itself (Will: proper creepy)
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
@@ -911,8 +926,10 @@ export class Board {
     let out = list;
     for (let i = 0; i < out.length; i++) {
       const e = out[i];
-      if (e.t !== 'atk' || e.landed || e.ranged || e.clash) continue;
-      const a = this.byUid(e.a), b = this.byUid(e.b);
+      // A grounded champion's close-up ability (Dec 20: the Ghoul's False Traveller) strikes the flier the same way as its swing.
+      const close = e.t === 'cast' && !e.landed && this.closeCast(out, i);
+      if ((e.t !== 'atk' || e.landed || e.ranged || e.clash) && !close) continue;
+      const a = this.byUid(close ? e.u : e.a), b = close || this.byUid(e.b);
       if (!a || !b || b.dead || !airborne(b) || airGap(b) < .35) continue;
       if (a.cid !== 'anzu' && winged(a) && !(this.battle.formation && moveOf(byId[a.cid]) !== 'flier')) continue; // meets it in the air
       let j = i + 1;
@@ -923,6 +940,16 @@ export class Board {
       this.schedule(() => { if (this.battle === battle) this.events(group); }, MEET_TIME * 1000);
     }
     return out;
+  }
+  // The one flier a cast hits, when the caster stands beside its cell (a close-up blow, not a spell from across the board).
+  closeCast(list, i) {
+    const c = this.byUid(list[i].u); if (!c?.unit) return null;
+    const hit = new Set();
+    for (let j = i + 1; j < list.length && !['atk', 'cast', 'stomp', 'grab', 'sky', 'zap', 'end'].includes(list[j].t); j++)
+      if (list[j].t === 'dmg' && list[j].how === 'ab' && list[j].u !== list[i].u) hit.add(list[j].u);
+    if (hit.size !== 1) return null;
+    const v = this.byUid([...hit][0]);
+    return v?.unit && v.side !== c.side && Math.max(Math.abs(v.unit.c - c.unit.c), Math.abs(v.unit.r - c.unit.r)) <= 1 ? v : null;
   }
   schedule(fn, ms) {
     if (this.still || !ms) { fn(); return; }
@@ -1012,7 +1039,7 @@ export class Board {
       }
       if ((e.t === 'dmg' || e.t === 'die') && f && hold.has(f)) { const ev = {...e, u: e.u}; this.schedule(() => { if (this.figs.get(f.key) === f) this.events([ev]); }, hold.get(f) * 1000); continue; }
       if (e.t === 'atk' && a && b) { // melee lunges in and bites; ranged rears back and looses a shot
-        const to = b.g.position.clone().sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
+        const to = (b.air ? airPoint(b, undefined, 0) : b.g.position.clone()).sub(a.g.position).setY(0), dist = to.length(); a.lungeDir = to.normalize();
         if(e.ruby && !this.still){
           const next=list[list.indexOf(e)+1];
           const missed=next?.t==='dodge'||next?.t==='miss';
@@ -1246,7 +1273,7 @@ export class Board {
       else if (e.t === 'taunt' && f) this.num(f, 'Missed me!', 'cast');
       else if (e.t === 'feint' && f) this.num(f, 'Feint', 'mi');
       else if (e.t === 'lock' && a && b) { // blades lock: both lean in, sparks fly between them
-        if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = y.g.position.clone().sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
+        if (!this.still) { for (const [x, y] of [[a, b], [b, a]]) { x.lunge = x.lungeT = .5; x.lungeK = .32; x.lungeDir = (y.air ? airPoint(y, undefined, 0) : y.g.position.clone()).sub(x.g.position).setY(0).normalize(); playClip(x, 'attack'); }
           const m = a.g.position.clone().add(b.g.position).multiplyScalar(.5).setY(.8); this.boltFx(m.clone().setY(1.1), m, 0xffe2a0); this.ringFx(a, '#ffd27a', .4); this.onMove?.('lock', a, .12); }
         this.num(this.byUid(e.w) || a, 'Blade lock', 'cast'); }
       else if (e.t === 'shove' && f) { f.knock = f.knockT = .4; f.pushed = .35; if (!this.still) playClip(f, 'hit'); }
@@ -1440,7 +1467,7 @@ export class Board {
       if (f.homeMk) f.homeMk.visible = !f.dead;
       // a creature with a walk clip walks between cells at a steady pace, so its legs have time to stride (Will, Dec 13: Fafnir slid across in one piece);
       // the others still ease in. Its pace speeds up only if it falls behind, and the stride rate follows the pace so the feet don't skate.
-      if (f.leap && !f.dead) { const L = f.leap; L.t += dt; const p = Math.min(1, L.t / L.T); f.g.position.lerpVectors(L.from, f.to, sm(p)); L.lift = Math.sin(Math.PI * p) * L.h; if (p >= 1) f.leap = null; }
+      if (f.leap && !f.dead) { const L = f.leap; L.t += dt; const p = Math.min(1, L.t / L.T); f.g.position.lerpVectors(L.from, f.to, sm(p)); L.lift = L.drop ? L.drop * (1 - p * p) : Math.sin(Math.PI * p) * L.h; if (p >= 1) f.leap = null; }
       else if (f.sortie && !f.dead) f.g.position.copy(f.to);
       else if (f.pushed>0 && !f.dead) {
         const portion=Math.min(1,dt/f.pushed);
@@ -1458,9 +1485,9 @@ export class Board {
       if (u && this.battle && !f.dead) { const tf = f.rubyLock || f.bullStrike?.target || f.ossuaryStrike?.target || (u.target && u.target.alive && this.figs.get('b' + u.target.uid));
         const mv = !f.pushed && f.walking && f.to && Math.hypot(f.to.x - f.g.position.x, f.to.z - f.g.position.z) > .1; // a walker faces where it is going, then turns to its foe
         // Primeval Sea stays aimed at the flooded tile even after a retarget.
-        const aim=f.seaFx?.targetPoint || (mv ? f.to : tf?.g?.position);
+        const aim=f.seaFx?.targetPoint || (mv ? f.to : tf?.air ? airPoint(tf, faceAt, 0) : tf?.g?.position); // a flier is faced where it really is in the air, not its empty cell (Will, Dec 20)
         const want=aim ? Math.atan2(aim.x-f.g.position.x,aim.z-f.g.position.z) : (f.side==='A' ? Math.PI : 0);
-        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : 7)); f.g.rotation.y = f.yaw; }
+        let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f.faceT > 0) f.faceT -= dt; f.yaw += d * Math.min(1, dt * (this.still ? 30 : f.faceT > 0 ? 20 : tf?.air && !mv ? 12 : 7)); f.g.rotation.y = f.yaw; }
       const cy = Math.cos(f.g.rotation.y), sy = Math.sin(f.g.rotation.y), lx = f.lungeDir ? f.lungeDir.x * cy - f.lungeDir.z * sy : 0, lz = f.lungeDir ? f.lungeDir.x * sy + f.lungeDir.z * cy : 0; // the blow's direction in the body's own frame
       f.bob += dt * (fl ? .95 : .75); // bob starts at a random point for each creature, so they never move in step
       f.body.position.set(0, fl ? .45 + Math.sin(f.bob) * .04 * idle : .1 + Math.sin(f.bob) * .006 * idle, 0); // the Banshee hangs in the air
@@ -1636,6 +1663,8 @@ export class Board {
   paintBoard(rect,v) {
     this.arena?.placeShadows?.(this.figs);
     this.battleLight?.paint(this.C);
+    chooseDetail(this);
+    this.backstage?.tick();
     // On a phone the perimeter view can put the camera more than forty
     // units from the court. Keep the fog at the same depth past the tiles.
     const fog=this.wideRoc && this.battle ? this.S?.fog : null;
@@ -1654,7 +1683,7 @@ export class Board {
       try{this.R.render(this.S,this.C)}
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
-    holdShaders(this.R);
+    holdShaders(this.R, this.C, this.S);
     } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } if (pulled) { this.C.position.sub(this._pull); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);

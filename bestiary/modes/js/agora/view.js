@@ -10,7 +10,7 @@ import * as L from './layers.js';
 import * as Saga from '../saga-progress.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
-import {icon} from './equipment.js';
+import {icon,usesFor,bestForge,applyUse,effect} from './equipment.js';
 import {crest,openTraits,traitPreview} from './traits.js';
 import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
@@ -18,14 +18,15 @@ import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {floodTiles} from './fight3d.js';
-import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
+import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, enter3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
 import {setTableau, standingFace, sockets, mountFalls, nocturneOffer} from './nocturne.js';
-import {championPanel, championFace, highlights, statLine} from './champion.js';
+import {championPanel, pinnedBar} from './champion.js';
 import {attributes, ability} from '../../../js/attributes.js';
 import {reducedMotion} from '../../../js/display.js';
 import {giveItem} from '../../../js/items.js';
+import {partCard} from './part-card.js';
 import {inspectUnit, placement, gains, spending, ledger, itemLine} from './inspector.js';
 import {bonds, bondButton, bondDetail, emblem} from '../../../js/synergies.js';
 import {previewMove, describeChanges, moveOptions, changeList, tierChanges, canField} from './formation.js';
@@ -33,7 +34,8 @@ import {openingOf, scoutBody, comparisonReport} from './scout.js';
 import {watchBattle} from './watch.js';
 import './tutorial.js';
 import './parl-howto.js';
-import {howTo, LAYER_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
+import {emblemArt, EMOJI} from './emblems.js';
+import {howTo, LAYER_TIPS, SAGA_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -45,12 +47,12 @@ import {portrait, painting} from '../portraits.js';
 import {shopPainting, bindShopArtFallback} from '../shop-art.js';
 bindShopArtFallback();
 const HEADS = new Set('heraclitus diogenes marcus epictetus plato laozi socrates aristotle hobbes nietzsche descartes smith keynes confucius epicurus avicenna alfarabi alghazali'.split(' '));
-const RELIC_IC = {mjolnir: '🔨', fleece: '🐏', gyges: '💍', aegis: '🛡', pomegranate: '🍎', draupnir: '💰', tripod: '⚱', tablet: '📜', pandora: '📦', gungnir: '🔱', cauldron: '🍲', sampo: '⚙', eye: '👁', medusa: '🐍'};
-const GOD_IC = {zeus: '⚡', odin: '🐦‍⬛', ra: '☀', ishtar: '✶', marduk: '🌊', dagda: '🍲'};
-const SM_IC = {solon: '⚖', cicero: '🗣', hammurabi: '𒀭', cyrus: '🏺', pericles: '🏛', cleopatra: '👑', ashoka: '☸', themistocles: '⛵', hatshepsut: '☥', augustus: '🦅'};
+const icons = ids => Object.fromEntries(ids.map(id => [id, emblemArt(id)]));
+const RELIC_IC = icons(L.RELICS.map(r => r.id)), GOD_IC = icons(L.BLESSINGS.map(b => b.id)), SM_IC = icons(L.STATESMEN.map(x => x.id));
 const initials = n => n.replace(/^(The|Great) /, '').split(/[\s-]+/).slice(0, 2).map(w => w[0]).join('');
 const costCls = c => 'c' + Math.min(6, c);
 const stars = s => '★'.repeat(s);
+const starsOf = u => stars(u.star + (u.plat ? 1 : 0)); // platinum (Saga) is a three-star with a fourth
 
 let G = null, sel = null, busy = false, speed = +(localStorage.getItem('agora-modes-speed') || 1), auto = Q.get('auto') === '1';
 let toastT = 0;
@@ -62,14 +64,16 @@ const T = window.AgoraTut, TUT = !previewOnly && !auto && Q.get('tut') !== '0';
 if (Q.get('tut') === 'reset') T.reset();
 let guided = false;
 const tipOK = () => TUT && G && !G.setup.lesson && Object.keys(G.on).length && !busy && !T.busy() && !$('modal').classList.contains('show');
-function tipOnce(k) { if (!tipOK() || T.seen('tip-' + k) || !LAYER_TIPS[k]) return; T.tip('tip-' + k, {kicker: 'New', ...LAYER_TIPS[k]}); }
+const drawn = t => ({...t, svg: emblemArt(EMOJI[t.icon]), list: t.list?.map(([i, b, r]) => [i, b, r, emblemArt(EMOJI[i])])}); // a card's emoji gives way to its emblem where there is one
+const sagaTip = k => G?.setup.saga && SAGA_TIPS[k] ? 'saga-' + k : k; // Saga plays some layers by rules of its own
+function tipOnce(k) { const id = 'tip-' + sagaTip(k), t = sagaTip(k) !== k ? SAGA_TIPS[k] : LAYER_TIPS[k]; if (!tipOK() || T.seen(id) || !t) return; T.tip(id, {kicker: 'New', ...drawn(t)}); }
 const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political'}; // the carousel explains itself in its own pick
 let tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
 function tipsNow() { // what the floor shows right now that the player has never been told about
   if (!tipOK() || R.openingCounsel(G)) return;
   const me = R.you(G);
-  while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + k)) { tipOnce(k); return; } }
-  if (tipRound !== G.round) { const k = ['water', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + k)); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
+  while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
+  if (tipRound !== G.round) { const k = ['water', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
   if ([...me.board, ...me.bench].some(u => u.star >= 2)) tipOnce('star');
@@ -80,7 +84,7 @@ function howToFor(id) { // id: a preset, or null for the game in play
   if (id === 'parliament') return T.deck(window.AgoraParlHowto, {title: 'Parliament · how to play'});
   const layers = id ? L.PRESETS.find(p => p.id === id).layers : G ? Object.keys(G.on).filter(k => G.on[k]) : setup.layers;
   const p = id || presetFor(layers);
-  return T.deck(howTo(layers, p), {title: 'How to play · ' + ((L.PRESETS.find(x => x.id === p) || {}).name || 'your mix'), key: 'howto-' + p, done: G ? 'Back to the game' : 'Got it'});
+  return T.deck(howTo(layers, p, G ? {playing: true, saga: G.setup.saga && sagaHere().n} : {}).map(drawn), {title: 'How to play · ' + (G?.setup.saga ? sagaHere().name : ((L.PRESETS.find(x => x.id === p) || {}).name || 'your mix')), key: 'howto-' + (G?.setup.saga ? sagaHere().mode : p), done: G ? 'Back to the game' : 'Got it'});
 }
 function toast(s, ms = 2400) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function banner(t, p = '') { $('banT').textContent = t; $('banP').textContent = p; const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
@@ -99,7 +103,7 @@ function disc(cid, star) {
 function token(u, side, extra = '') {
   const items = (u.items || []).map(it => isNocturne()?icon(it):`<i class="${isComp(it) ? '' : 'full'}"></i>`).join('');
   const relic = G && G.on.mythic && R.you(G).relics.find(r => r.uid === u.uid);
-  return `<div class="u ${side} ${extra}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${stars(u.star)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}${u.scars ? `<span class="scar" title="Your carried champion">${'/'.repeat(Math.min(3, u.scars))}</span>` : ''}</div>`;
+  return `<div class="u ${side} ${extra}${u.plat ? ' plat' : ''}" data-uid="${u.uid}">${disc(u.cid,u.star)}<div class="st">${starsOf(u)}</div>${items ? `<div class="its">${items}</div>` : ''}${relic ? `<span class="rel">${RELIC_IC[relic.id]}</span>` : ''}${u.scars ? `<span class="scar" title="Your carried champion">${'/'.repeat(Math.min(3, u.scars))}</span>` : ''}</div>`;
 }
 const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""></span>` : `<span class="pic">${esc(fallback)}</span>`;
 // a counsellor's head: its own art, or a shared one (Saga's Ibn Sina wears the main game's Avicenna)
@@ -134,13 +138,13 @@ if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-
 let inspecting = false;
 // ChatGPT's Drowned Shrine (js/saga/sanctuary.js): Saga's second map, and one of the Shallows' arenas
 const inShrine = g => g.setup.sagaMap===2 || g.setup.shallows?.arena==='drowned-shrine';
-// The next three Saga arenas: picked in the Shallows, or opened by their own preview address (not in Saga progress yet)
+// Saga's arenas III to V: also picked in the Shallows, or opened by their own preview address
 const PREVIEW_ARENAS = {
   'buried-treasury': {name: 'Buried Treasury'},
   'sun-court':       {name: 'Sun Court'},
   'ishtar-gate':     {name: 'Ishtar Gate'},
 };
-const sagaPreview = g => [g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
+const sagaPreview = g => [g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
@@ -162,8 +166,8 @@ function begin(opts = {}) {
     return;
   }
   close();
-  const arriving = opts.saga ? Saga.arriving(opts.sagaMap || 1) : null;
-  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, sagaMap: opts.sagaMap, shallows: opts.shallows, previewArena: opts.previewArena});
+  const arriving = opts.trial || (opts.saga ? Saga.arriving(opts.sagaMap || 1) : null);
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, trial: !!opts.trial, sagaMap: opts.sagaMap, shallows: opts.shallows, previewArena: opts.previewArena});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   // The Shallows names its own arena (js/shallows-setup.js).
   if (!opts.resume && !opts.sagaMap && !opts.previewArena && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
@@ -179,7 +183,7 @@ function begin(opts = {}) {
   if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.textContent = '‹ Saga map'; }
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   tideDrawn = null;
-  $('sub').textContent = sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
+  $('sub').textContent = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
   soundPhase('planning');
   playFor(G.region); scrollTo(0, 0); tipLvl = 0;
   if(exhibition && isNocturne() && !layers.length && !G.setup.lesson){
@@ -204,8 +208,39 @@ function begin(opts = {}) {
     });
   } else next();
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
-  const carried = R.you(G).bench.find(R.isCarried);
-  if (carried) toast(byId[carried.cid].name + ' travelled with you. ' + scarLine(carried.scars), 4200);
+  news = travelNews();
+  tellNews();
+}
+let news = ''; // what this Saga match brings, said once the opening choice is out of the way
+function travelNews() {
+  const k = R.you(G).carry; if (!k || k.now) return G.foes ? 'Rivals wear items here.' : '';
+  const hunter = G.players.find(p => p.carry?.nemesis);
+  return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} brings its nemesis: ${byId[hunter.carry.cid].name}.` : ''}`;
+}
+const needs = k => k.now ? '' : `It enters from ${L.ENTRY_STAGE}-1, once you ${L.ENTRY[k.by].ask}.`;
+// Said whenever the board is yours again: first the news, then whoever has just walked in.
+function tellNews() {
+  if (!G || G.pending.length || busy || G.over) return;
+  if (G.setup.saga && G.round === 1 && !G.opened) { // the encounter's name and one line, then what this match brings
+    G.opened = true; banner(sagaHere().name, sagaHere().line); if (news) { const n = news, game = G; news = ''; setTimeout(() => { if (G === game && !busy) toast(n, 7000); }, auto ? 0 : 2600); }
+    if (!G.entrances?.length) return;
+  }
+  const come = G.entrances || []; G.entrances = [];
+  if (!come.length) { if (news) { toast(news, 7000); news = ''; } return; }
+  news = '';
+  const mine = come.find(e => e.p === 0), theirs = come.filter(e => e.p !== 0), hunter = theirs.find(e => e.nemesis), yours = R.you(G).carry;
+  const line = e => `${G.players[e.p].name} brings in ${byId[e.cid].name} ${stars(e.star)}.`;
+  // the nemesis is news; the other rivals' champions are only worth saying on a quiet round (the log has them all)
+  const say = (hunter ? line(hunter) : mine ? '' : theirs.map(line).join(' ')) + (hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
+  const game = G, soon = (ms, f) => setTimeout(() => { if (G === game && !busy) f(); }, auto ? 0 : ms);
+  soon(1500, () => { // let the last fight's result be read first, and the name be read before the small print
+    const e = mine || hunter; if (e) banner(byId[e.cid].name + ' ' + stars(e.star), mine ? 'has come for you' : 'your nemesis enters');
+    if (mine) enter3d(mine.uid);
+    soon(e ? 2400 : 0, () => {
+      const cost = mine && R.upkeepOf(G), benched = mine && R.you(G).bench.some(u => u.uid === mine.uid);
+      toast([benched && 'It waits on your bench.', cost && `Upkeep: ${cost} gold a round, held back for you.`, say].filter(Boolean).join(' ') || 'The gallery is on its feet.', 6000);
+    });
+  });
 }
 const scarWord = n => n + (n === 1 ? ' scar' : ' scars');
 const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.';
@@ -334,40 +369,46 @@ function drawLobby() {
     const label=esc((you?'You':p.name)+', rank '+(i+1)+' of '+sorted.length+', '+hp+' health');
     return `<button class="pl ${you?'me':''} ${hp<=0?'out':''} ${fighting===p.id?'foe':''}" data-pid="${p.id}" data-place="${i+1}"
       aria-label="${label}" title="${label}"${you?' aria-current="true"':''}>
-      ${isNocturne()?standingFace(p):''}<span class="n">${hp}</span><b>${you?'You':esc(p.name.split(' ')[0])}</b>
+      ${isNocturne()?standingFace(p):''}<span class="n">${hp}</span><b>${you?'You':esc(p.name.split(' ')[0])}</b>${G.tablet===p.id?`<em class="holds" title="Holds the Tablet of Destinies">${TABLET_IC}</em>`:''}
       <div class="hpb"><i style="width:${hp/G.startHp*100}%"></i></div></button>`;
   }).join('');
 }
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
-function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">🏛 No law yet</span>`; return `<span class="chipx law" data-k="law">🏛 ${esc(R.lawName(G.law).name)}</span>`; }
+function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">${emblemArt('law')}<b>No law yet</b></span>`; return `<span class="chipx law" data-k="law">${emblemArt('law')}<b>${esc(R.lawName(G.law).name)}</b></span>`; }
 function drawStrip() {
-  const me = R.you(G), rd = roundOf(G.round), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? 'The carousel' : 'A rival';
+  const me = R.you(G), rd = roundOf(G.round), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? restDay().name : 'A rival';
   let h = `<span class="chipx round" data-k="round" title="${kind}">${rd.label}<span class="encounter"> · ${kind}</span></span>`;
-  if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">🧭 ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
+  if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">${emblemArt('compass')} ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
-  if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} ${esc(L.BLESSING_BY[me.blessing].name)}</span>`;
+  if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
-  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">🌊 ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
+  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
+  if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(G.players[G.tablet].name.split(' ')[0])}</b></button>`; }
+  if (sagaGate()) { const w = R.openCourse(G), W = w && G.wonders[w.id]; h += `<button class="chipx gate" data-k="gate" title="The Ishtar Gate" aria-label="${w ? `${w.name}: ${W.prog[me.id] || 0} of ${w.cost} bricks` : 'The Ishtar Gate is finished'}">${GATE_IC}<b>${w ? `${w.short} ${W.prog[me.id] || 0}/${w.cost}` : 'Finished'}</b></button>`; }
   if (G.on.mythic) for (const r of me.relics) h += `<span class="chipx" data-k="r:${r.id}">${RELIC_IC[r.id]}</span>`;
   if (G.on.terrestrial) {
     if (G.dice) h += `<span class="chipx" data-k="dice"><span class="die roll">${G.dice[0]}</span><span class="die roll">${G.dice[1]}</span></span>`;
     for (const t of me.tiles) { const T = L.TERRAIN[t.t]; h += `<span class="chipx tile ${G.raid === t.n ? 'raided' : ''}" data-k="tile" style="border-color:${T.col}">${T.icon}<span class="num ${t.n === 6 || t.n === 8 ? 'hot' : ''}">${t.n}</span></span>`; }
-    if (me.relics.some(r => r.id === 'tripod') && me.tripodStage !== R.stageOf(G)) h += `<span class="chipx" data-k="tripod">⚱ Roll again</span>`;
+    if (me.relics.some(r => r.id === 'tripod') && me.tripodStage !== R.stageOf(G)) h += `<span class="chipx" data-k="tripod">${RELIC_IC.tripod} Roll again</span>`;
   }
+  if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="${esc(byId[me.carry.cid].name)} waits outside" aria-label="${esc(byId[me.carry.cid].name)} waits outside"><span class="chron-face">${portrait(byId[me.carry.cid], undefined, Math.min(3, me.carry.star))}</span><b>${esc(byId[me.carry.cid].name)} waits</b></button>`;
   $('strip').innerHTML = h;
 }
 $('strip').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || !G) return; const k = b.dataset.k, me = R.you(G);
-  if (k === 'law') toast(G.law ? `${R.lawName(G.law).name}: ${R.lawName(G.law).txt}` : 'The senate first meets at 2-2.', 4000);
+  if (k === 'law') toast(G.law ? `${R.lawName(G.law).name}: ${R.lawName(G.law).txt}${G.law.stages > 1 ? ' Set in stone: it stands through the next senate too.' : ''}` : `The senate first meets at ${G.setup.saga ? '2-1' : '2-2'}.`, 4000);
+  else if (k === 'tablet') toast(`The Tablet of Destinies. ${L.TABLET_TXT}`, 7000);
+  else if (k === 'gate') wondersModal();
   else if (k === 'bless') toast(`${L.BLESSING_BY[me.blessing].name}: ${L.BLESSING_BY[me.blessing].txt}`, 4500);
   else if (k.startsWith('c:')) { me.observer=k.slice(2); drawStrip(); drawFloor(); persist(); const c = L.COUNSEL_BY[k.slice(2)], fits = c.fit(me.board, R.ctxOf(G, me)); toast(`${c.name}. ${c.base} ${fits ? 'Your board fits: ' : 'If your board fits: '}${c.big}`, 6000); }
   else if (k === 'sm') { const s = L.STATESMAN_BY[me.statesman]; toast(`${s.name} of ${s.from}. ${s.txt} ${s.move}: ${s.moveTxt}`, 6000); }
-  else if (k.startsWith('r:')) { const r = L.RELIC_BY[k.slice(2)]; toast(`${r.name}: ${r.txt} Tap a creature, then give it the relic.`, 5000); }
+  else if (k.startsWith('r:')) { const r = L.RELIC_BY[k.slice(2)]; relicSheet(r.id); }
   else if (k === 'dice') toast(G.raid ? `Last roll ${G.dice[0] + G.dice[1]}. Raiders hold every ${G.raid} until the next seven.` : `Last roll ${G.dice[0] + G.dice[1]}.`, 3500);
   else if (k === 'tile') toast('Your lands pay when their number is rolled. 6 and 8 come up most and pay least; 2 and 12 are rare and pay most. A seven sends raiders.', 6000);
   else if (k === 'tripod') { const d = R.tripodReroll(G); if (d) toast(`The Pythia rolls ${d[0] + d[1]} for your lands.`); render(); }
   else if (k === 'odyssey') toast('The Odyssey: each stage moves the lobby to a new region, with its own creatures and wonders.', 4500);
+  else if (k === 'waits') toast(`${byId[me.carry.cid].name} ${stars(me.carry.star)} is waiting outside. ${needs(me.carry)}${L.UPKEEP[me.carry.star] ? ` Then ${L.UPKEEP[me.carry.star]} gold a round.` : ''}`, 6000);
   else if (k === 'round') toast(roundTip(), 4500);
   else if (k === 'tide') toast(tideTip(), 6500);
 };
@@ -395,7 +436,27 @@ function drawWater() {
 const floods = () => G.on.water ? [L.floodTile(G.seed, 'A', COLS, ROWS), L.floodTile(G.seed, 'B', COLS, ROWS)] : [];
 function roundTip() {
   const rd = roundOf(G.round);
-  return rd.kind === 'pve' ? 'Wild creatures this round: win for item components.' : rd.kind === 'carousel' ? 'The carousel: everyone takes a creature with an item, the lowest health first.' : 'This round you face one of the seven rivals.';
+  return rd.kind === 'pve' ? 'Wild creatures this round: win for item components.' : rd.kind === 'carousel' ? restDay().txt : 'This round you face one of your rivals, chosen as the fight opens.';
+}
+
+// mid-stage there is no fight. Usually the carousel turns; Saga IV and V spend the day their own way.
+const restDay = () => G.setup.saga && G.setup.sagaMap === 4 ? {name: 'The senate sits', txt: 'The senate sits today instead of the carousel. Every keeper is paid an item part.'}
+  : G.setup.saga && G.setup.sagaMap === 5 ? {name: 'A building day', txt: 'No fight today. Lay bricks, take wages, or borrow tools.'}
+  : {name: 'The carousel', txt: 'The carousel: everyone takes a creature with an item, the lowest health first.'};
+const sagaGate = () => !!G.setup.saga && G.setup.sagaMap === 5;
+const TABLET_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 3v12l-1 3H6l-1-3V6Z" fill="#2c4f86" stroke="#f3d58c" stroke-width="1.6"/><path d="M8 8h3l1-1M14 8h2M8 12h2l1 1M13 12h3M8 16h4M14 16l2-1" stroke="#f3d58c" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
+const GATE_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7l1-1V4h2v2h1V4h2v3h6V4h2v2h1V4h2v2l1 1v14h-6v-6a3 3 0 0 0-6 0v6Z" fill="#2558a5" stroke="#f3d58c" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+// who holds which relic, and one tap to change it
+function relicSheet(id) {
+  const me = R.you(G), r = L.RELIC_BY[id], held = me.relics.find(x => x.id === id); if (!held || busy) return;
+  const all = [...me.board, ...me.bench];
+  modal(`<h2>${RELIC_IC[id]} ${esc(r.name)}</h2><p>${esc(r.txt)}</p>${['draupnir', 'sampo', 'pandora', 'tripod'].includes(id) ? '<p class="fine">It works for you whoever carries it.</p>' : `<p class="fine">Who carries it?</p><div class="relic-row">${all.map(u =>
+    `<button type="button" data-uid="${u.uid}" aria-pressed="${held.uid === u.uid}"><span class="chron-face">${portrait(byId[u.cid], undefined, u.star)}</span><b>${esc(byId[u.cid].name)}</b><small>${starsOf(u)}${me.bench.includes(u) ? ' · bench' : ''}</small></button>`).join('')}</div>`}
+    <div class="row"><button class="btn pri" data-done>Done</button></div>`, false);
+  $('box').onclick = e => {
+    const b = e.target.closest('[data-uid]'); if (b) { change(() => R.equipRelic(G, id, +b.dataset.uid)); render(); return relicSheet(id); }
+    if (e.target.closest('[data-done]')) close();
+  };
 }
 
 // ------------------------------------------------------------------ the sky and its wonders
@@ -415,7 +476,7 @@ const SHAPES = {
 };
 function drawSky() {
   const sky = $('sky');
-  if (!G.on.monumental) { sky.className = 'sky none'; sky.innerHTML = ''; return; }
+  if (!G.on.monumental || sagaGate()) { sky.className = 'sky none'; sky.innerHTML = ''; return; }
   sky.className = 'sky';
   const ws = R.regionWonders(G), me = R.you(G);
   let svg = `<svg viewBox="0 0 300 58" preserveAspectRatio="xMidYMax meet"><defs>`;
@@ -515,7 +576,7 @@ function drawFloor3d(me, f, selU) {
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote);
   floodTiles(floods());
-  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})),
+  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})),
     sel?.type==='item' ? itemGuide(sel.idx) : tileGuide(selU), false, watching(me))?.trackPromotions(me);
   // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
   if (planReady()) board3d().then(b => b?.preload?.([...me.bench, ...me.shop.filter(Boolean).map(cid => ({cid: cid.cid || cid, star: 1})),
@@ -582,7 +643,7 @@ function equipNow(uid,idx) {
   if (!result) { toast('All three slots are full. Choose another champion.'); return; }
   const ok=change(()=>R.giveItemTo(G,idx,uid));
   sel=null;
-  if (ok) { sfx('coin',.35); toast(byId[u.cid].name+(result.made?' forged '+itemName(result.made):' took '+itemName(it))+' · Undo (Z)',3200); }
+  if (ok) gaveItem(u.cid,result.made||it,!!result.made);
   render();
 }
 // What a tray item would do to each champion: 'forge' (makes a full item), 'hold' (takes the component), 'full' (no room).
@@ -619,13 +680,40 @@ function equipPreview(uid,idx) {
 }
 function hideTip(){ $('itemTip').hidden=true; }
 function showTip(b) {
-  const tip=$('itemTip'), it=b && R.you(G).tray[+b.dataset.i];
-  if (!it || busy || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
-  const r=b.getBoundingClientRect();
-  tip.innerHTML=itemLine(it)+'<small>Tap or drag it onto a champion. Gold: forges a full item.</small>';
+  const tip=$('itemTip'), p=G&&R.you(G), it=b && p.tray[+b.dataset.i];
+  // A lifted item must not reopen the card: it would cover the champion it is dropped on.
+  if (!it || busy || drag?.el || $('modal').classList.contains('show') || !b.getBoundingClientRect) return hideTip();
+  const night=isNocturne()&&!G.setup.lesson, r=b.getBoundingClientRect();
+  tip.innerHTML=night?partCard(p,+b.dataset.i):itemLine(it)+'<small>Tap or drag it onto a champion. Gold: forges a full item.</small>';
+  tip.classList.toggle('part-card',night);
+  tip.classList.toggle('pinned',night&&sel?.type==='item'&&sel.idx===+b.dataset.i);
   tip.hidden=false;
-  tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2))+'px';
-  tip.style.top=(r.top>tip.offsetHeight+10?r.top-tip.offsetHeight-7:r.bottom+7)+'px';
+  const w=tip.offsetWidth,h=tip.offsetHeight,rail=night&&b.closest('.quick-items')?.getBoundingClientRect();
+  let x=r.left+r.width/2-w/2,y=r.top>h+10?r.top-h-7:r.bottom+7;
+  if(rail){ // under the row of parts, else over it, else beside it, so the parts and Cancel stay in reach
+    if(rail.bottom+h+12<innerHeight)y=rail.bottom+6;
+    else if(rail.top>h+12)y=rail.top-h-6;
+    else {x=rail.right+8;y=(innerHeight-h)/2;}
+    if(x!==rail.right+8&&innerWidth>innerHeight)x=rail.left;
+  }
+  tip.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px';
+  tip.style.top=Math.max(8,y)+'px';
+}
+// a row on the pinned card: forge or give it there and then
+$('itemTip').onclick=e=>{
+  if(e.target.closest('[data-shut]')){sel=null;render();return;}
+  const row=e.target.closest('[data-use]');
+  if(!row||busy||sel?.type!=='item')return;
+  const idx=sel.idx,use=usesFor(R.you(G),idx)[+row.dataset.use];
+  if(!use)return;
+  const ok=change(()=>applyUse(G,idx,use));
+  sel=null;
+  if(ok)gaveItem(use.u.cid,use.kind==='hold'?use.u.items.at(-1):use.id,use.kind==='forge');
+  render();
+};
+function gaveItem(cid,it,forged){
+  sfx('coin',.35);
+  toast(byId[cid].name+(forged?' forged ':' took ')+itemName(it)+': '+effect(it).replace(/\.$/,'')+' · Undo'+(matchMedia('(hover:hover)').matches?' (Z)':''),3600);
 }
 function pinnedTip(){ if (sel?.type==='item') showTip($('tray').querySelector('[data-i="'+sel.idx+'"]')); else hideTip(); }
 $('tray').onpointerover=$('tray').onfocusin=e=>showTip(e.target.closest('[data-i]'));
@@ -634,17 +722,20 @@ window.addEventListener('resize',hideTip);
 document.addEventListener('scroll',hideTip,true);
 function drawTray() {
   const me=R.you(G),night=isNocturne()&&!G.setup.lesson;
+  // Gold: the two parts (or one, if a champion holds the other) that forge the best item for someone on the board now.
+  const gold=new Set(),best=night&&bestForge(me);
+  if(best){gold.add(best.index);if(!best.held)gold.add(me.tray.findIndex((it,i)=>i!==best.index&&it===best.other));}
   const buttons=me.tray.map((it,i)=>{
     const active=sel?.type==='item'&&sel.idx===i;
-    return `<button class="it ${active?'on':''}" data-i="${i}" aria-describedby="itemTip" aria-label="${esc(itemName(it))}" aria-pressed="${active}">${icon(it)}</button>`;
+    return `<button class="it ${active?'on':''}${gold.has(i)?' ready':''}" data-i="${i}" aria-describedby="itemTip" aria-label="${esc(itemName(it))}" aria-pressed="${active}">${icon(it)}</button>`;
   }).join('');
   const chosen=sel?.type==='item'&&me.tray[sel.idx];
   const label=chosen?'Cancel':'Armoury';
   $('tray').innerHTML=night?
     `<button class="arm-toggle" data-armoury aria-haspopup="dialog" title="Armoury (A) · ${me.tray.length} in your tray">${icon(chosen||'chest')}<span>${label}</span>${!chosen&&me.tray.length?'<b>'+me.tray.length+'</b>':''}</button>`+
-    (buttons?'<div class="quick-items">'+buttons+'</div>':''):
+    (buttons?'<div class="quick-items">'+buttons+(G.round<=3&&!chosen?'<small>Tap one</small>':'')+'</div>':''):
     buttons+'<small>'+(buttons?'Tap an item, then a creature':'Items you win land here.')+'</small>';
-  if(!night)pinnedTip();
+  pinnedTip();
 }
 function armoury(unit,id,back=close) {
   if(!G||busy||G.setup.lesson||!isNocturne())return;
@@ -725,29 +816,14 @@ $('traits').addEventListener('focusin',e=>{
 });
 $('traits').addEventListener('focusout',dismissReadout);
 $('traits').addEventListener('scroll',dismissReadout);
+// Champions no longer pop a hover panel (Will, Dec 20): tap one and the slim bar at the top pins it.
+// Hovering a team trait still previews it.
 function readUnit(e) {
   if(!isNocturne() || locked() || drag ||
       e.buttons || e.pointerType==='touch' || innerWidth<760 || innerHeight<530) return dismissReadout();
   const bond=e.target.closest('#traits [data-bond]');
   if(bond)return readTrait(bond);
-  if(sel || !planReady())return dismissReadout();
-  const p=R.you(G), offer=e.target.closest('#shop [data-i]');
-  const uid=+e.target.closest('#bench .u')?.dataset.uid;
-  const tile=!offer && !uid && courtHit(e.target) && pick3d(e.clientX,e.clientY);
-  const u=offer ? {cid:p.shop[+offer.dataset.i],star:1,items:[]} :
-    uid ? p.bench.find(x=>x.uid===uid) : tile && p.board.find(x=>x.c===tile.c&&x.r===tile.r);
-  if(!u?.cid) return dismissReadout();
-  const key=offer?'offer'+offer.dataset.i:u.uid;
-  if(key===reading)return;
-  dismissReadout(); reading=key;
-  const left=offer||(!uid&&e.clientX<innerWidth/2);
-  readTimer=setTimeout(()=>{
-    if(locked()||drag||sel||key!==reading)return dismissReadout();
-    const el=$('readout');
-    el.innerHTML=championPanel(inspectUnit(G,u),offer?'Shop':uid?'Reserve':'Formation',p.tray,true);
-    el.dataset.side=left?'left':'right';
-    el.hidden=false;
-  },offer?170:330);
+  dismissReadout();
 }
 $('game').addEventListener('pointermove',readUnit);
 $('game').addEventListener('pointerleave',dismissReadout);
@@ -763,13 +839,13 @@ for(const node of [$('floor'),$('bench')])node.addEventListener('contextmenu',e=
 
 // ------------------------------------------------------------------ the shop
 function drawShop() {
-  const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me);
+  const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me), held = R.upkeepOf(G), purse = R.spendable(G);
   const next = rd.kind === 'carousel' ? 'Next round ›' : isNocturne() ? 'Fight' : 'Fight ›';
-  $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b><span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
-    <button class="btn" data-a="roll" ${me.gold < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
-    <button class="btn" data-a="xp" ${me.gold < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
+  $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold${held ? `, ${held} held for upkeep` : ''}, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b>${held ? `<em>${held} held</em>` : ''}<span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
+    <button class="btn" data-a="roll" ${rc && purse < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
+    <button class="btn" data-a="xp" ${purse < R.XPBUY || me.lvl >= MAXLVL ? 'disabled' : ''}>+4 XP · 4</button>
     <button class="btn" data-a="lock" aria-pressed="${me.lock}" title="Keep this shop next round">${me.lock ? 'Unlock' : 'Lock'}</button>
-    ${G.on.monumental ? `<button class="btn" data-a="wonders">🏛 Wonders</button>` : ''}
+    ${G.on.monumental ? `<button class="btn" data-a="wonders">${sagaGate() ? 'The gate' : 'Wonders'}</button>` : ''}
     <button class="btn pri fight" data-a="fight"${isNocturne() && planReady() ? ' title="Fight · Tap the battlefield to show controls"' : ''}>${R.openingCounsel(G) ? 'Counsel' : next}</button>`;
   const owned = [...me.board, ...me.bench];
   $('shop').innerHTML = me.shop.map((cid, i) => {
@@ -780,7 +856,7 @@ function drawShop() {
     // ★★★ art appears only on the champion once it has actually been promoted. The tag still says it would upgrade.
     const rank = promotionStar(owned,cid,isNocturne());
     const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
-    const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && me.gold < p ? 'disabled' : ''}>
+    const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && purse < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,1) : shopPainting(d,undefined,1)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
       <span class="nm">${esc(d.name)}</span><span class="tr">${bonus && !n ? emblem(bonus.k) : ''}${esc(tr.replace(/^✦ /,''))}</span><span class="origin">${esc(REALMS[d.realm].name)} · ${esc(KINDS[d.kinds[0]].name)}</span></button>`;
@@ -855,7 +931,7 @@ function inspectOffer(index,level=1) {
     ${night?'':traitTags(d)}
     <p class="cost-line">${spending(G,price)} · ${rank>1?'Combines into '+((nightForm(cid,rank)||rankForm(cid,rank))?.title||esc(d.name))+' '+stars(rank)+'.':copies>=2?'Three copies combine now.':copies+' of 3 copies owned.'}</p>
     ${blocked?'<p>Bench full. Field or sell a reserve first.</p>':''}
-    <button class="btn pri" data-buy ${blocked||me.gold<price?'disabled':''}>Recruit · ${price} gold</button>
+    <button class="btn pri" data-buy ${blocked||R.spendable(G)<price?'disabled':''}>Recruit · ${price} gold</button>
     ${night?'':ability(stats)}${placement(me.board,cid)}${attributes(stats)}${galleryLink(d,rank)}</section>`,false);
   $('box').onclick = e => {
     if(night&&gearAction(e,offer,n=>inspectOffer(index,n),level))return;
@@ -896,23 +972,11 @@ function drawSel() {
   const d = byId[u.cid], field = me.board.includes(u);
   box.hidden = false;
   if(isNocturne() && planReady()) {
-    const stats=inspectUnit(G,u);
     box.dataset.uid=String(u.uid);
-    box.innerHTML=`<div class="selected-champ">
-      <button class="champion-link" type="button" data-a="details" aria-haspopup="dialog" aria-label="View ${esc(d.name)} stats, special and suggested items">
-        ${championFace(stats)}<span><b>${esc(d.name)}</b><small>${stars(u.star)} · ${esc(d.ab.name)}</small></span></button>
-      <div class="selection-actions">
-        <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
-        <button class="btn" type="button" data-a="moves" aria-haspopup="dialog">Place</button>
-        ${field?'<button class="btn" type="button" data-a="bench">Bench</button>':''}
-        ${u.scars?`<small class="veteran">Carried · ${scarWord(u.scars)}</small>`:`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${esc(d.name)} for ${R.sellValue(G,u)} gold">Sell <b>+${R.sellValue(G,u)}</b><i class="coin" aria-hidden="true"></i></button>`}
-        <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button>
-      </div>
-      ${statLine(highlights(stats).rows)}
-    </div>`;
+    box.innerHTML=pinnedBar(inspectUnit(G,u),me.tray,{actual:u.star+(u.plat?1:0),sell:R.sellValue(G,u),carried:u.scars?scarWord(u.scars):''});
     return;
   }
-  box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.star} star">${stars(u.star)}</span></h3>
+  box.innerHTML = `<div class="selection-head"><h3><span class="selection-name">${esc(d.name)}</span> <span class="selection-stars" aria-label="${u.plat ? 'Platinum' : u.star + ' star'}">${starsOf(u)}</span></h3>
     <button type="button" class="dismiss" data-a="dismiss" aria-label="Clear selection">×</button></div>
     <p class="selection-hint">${field ? 'Tap a lit tile to move or swap.' : 'Tap a lit tile to place your reserve.'}</p>
     <div class="selection-actions"><button type="button" class="btn" data-a="details" aria-haspopup="dialog">Details</button>
@@ -930,7 +994,7 @@ function showUnitDetails(uid,level) {
   const field=me.board.includes(u), night=isNocturne();
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
-    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(u.cid)):`<h2>${esc(d.name)} ${stars(u.star)}</h2>`}
+    ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(u.cid)):`<h2>${esc(d.name)} ${starsOf(u)}</h2>`}
     <div class="meta">${form ? esc(form.title)+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
     ${night?'':traitTags(d)}
@@ -938,7 +1002,7 @@ function showUnitDetails(uid,level) {
     ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
-    ${u.scars ? `<p class="fine">Your carried champion. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
+    ${u.scars ? `<p class="fine">Your carried champion${u.plat ? ', now platinum: +' + Math.round(100 * L.PLATINUM.hp - 100) + '% health and damage' : ''}. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
     <div class="row">${u.scars ? '' : `<button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>`}
     ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
     ${galleryLink(d,u.star)}
@@ -971,6 +1035,11 @@ function unitAction(a, uid, relicId) {
   render();
 }
 $('sel').onclick = e => {
+  const gear = e.target.closest('[data-gear]');
+  if (gear && !busy && sel?.type === 'unit') {
+    const me = R.you(G), u = [...me.board, ...me.bench].find(x => x.uid === sel.uid);
+    if (u) return armoury(u, gear.dataset.gear || undefined);
+  }
   const b = e.target.closest('[data-a]');
   if (!b || busy || sel?.type !== 'unit') return;
   unitAction(b.dataset.a, sel.uid, b.dataset.id);
@@ -987,8 +1056,8 @@ function drawTraits() {
   }
   if (G.on.caravans) {
     const held = L.routesHeld(p.board);
-    h += held.length ? held.map(r => `<button class="tr2 on" style="--c:#e2b766" data-route="${r.id}">🐪 ${esc(r.name)}</button>`).join('') :
-      '<button class="tr2" style="--c:#a99f90" data-route="">🐪 No trade route</button>';
+    h += held.length ? held.map(r => `<button class="tr2 on" style="--c:#e2b766" data-route="${r.id}">${emblemArt('camel')} ${esc(r.name)}</button>`).join('') :
+      '<button class="tr2" style="--c:#a99f90" data-route="">'+emblemArt('camel')+' No trade route</button>';
   }
   $('traits').innerHTML = h || '<span class="fine" style="margin:0">Field creatures to see their synergies.</span>';
 }
@@ -1027,7 +1096,7 @@ function close() { $('modal').classList.remove('show'); }
 function next(forceChoice = false) {
   if (!G) return;
   if (G.over) return gameOver();
-  const q = G.pending[0]; if (!q) { close(); render(); if (auto) setTimeout(autoStep, 250); return; }
+  const q = G.pending[0]; if (!q) { close(); render(); tellNews(); if (auto) setTimeout(autoStep, 250); return; }
   if (auto) { R.autoTurn(G); return next(); }
   if (!forceChoice && R.openingCounsel(G)) { close(); render(); return; }
   const me = R.you(G), ctx = R.ctxOf(G, me);
@@ -1037,8 +1106,12 @@ function next(forceChoice = false) {
     case 'blessing': h += `<p>One god of the ancient world watches over you all game.</p><div class="choices">${q.options.map(id => { const b = L.BLESSING_BY[id]; return card(id, `<span class="pic" style="border-color:${b.col}">${GOD_IC[id]}</span>`, b.name, b.pantheon, esc(b.txt)); }).join('')}</div>`; break;
     case 'counsel': h += `<p>Choose a philosopher to watch from the terrace. Their advice helps the whole team. Match their teaching for a stronger effect.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
     case 'relic': h += `<p>A relic of the myths. It stays with one creature, and you can move it between fights.</p><div class="choices">${q.options.map(id => { const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt)); }).join('')}</div>`; break;
+    case 'bargain': { const k = me.carry && byId[me.carry.cid].name;
+      h += `<p>Something in the vault will part with a relic for ${L.BARGAIN.hp} health${k ? `, and a scar on ${esc(k)}` : ''}. It is not saying what it does with them.</p><div class="choices">${q.options.map(id => { if (id === 'refuse') return card(id, '<span class="pic">' + emblemArt('refuse') + '</span>', 'Walk away', '', 'Keep your health. You have ' + me.hp + '.'); const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt), `<span class="bigx price">−${L.BARGAIN.hp} health${k ? ' · +1 scar' : ''}</span>`); }).join('')}</div>`; break; }
+    case 'labour': { const w = R.openCourse(G), W = w && G.wonders[w.id], n = R.masonsOf(me);
+      h += `<p>${w ? `<b>${esc(w.name)}</b> are rising: you have ${W.prog[me.id] || 0} of ${w.cost} bricks. ${n ? `${n > 1 ? `Your ${n} Mesopotamian creatures already lay ${n}` : 'Your Mesopotamian creature already lays one'} a round.` : 'Field Mesopotamian creatures and each lays a brick a round.'}` : 'The gate is finished, and everyone still wants paying.'}</p><div class="choices">${q.options.map(id => { const x = L.LABOUR.find(y => y.id === id); return card(id, `<span class="pic">${emblemArt(id)}</span>`, x.name, '', esc(x.txt)); }).join('')}</div>`; break; }
     case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} times in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
-    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `Carries ${esc(itemName(o.item))}: ${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
+    case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices two">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `<em class="carries">${icon(o.item)}${esc(itemName(o.item))}</em>${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
   }
@@ -1054,16 +1127,16 @@ function next(forceChoice = false) {
 }
 function afterPick(kind) { const k = PICK_TIP[kind]; if (k && !owed.includes(k)) owed.push(k); setTimeout(tipsNow, 450); }
 function senateModal(q) {
-  const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, ready = sm && R.moveReady(G);
+  const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, code = id => L.CODE_LAWS.find(l => l.id === id), ready = sm && R.moveReady(G);
   let pick = null, buy = 0;
   const draw = () => {
     const votes = 1 + (sm ? sm.votes : 0), vc = R.voteCost(G);
-    let h = `<div class="senate"><h2>The senate meets</h2><p>Every player votes on one law for this stage. You have ${votes} vote${votes > 1 ? 's' : ''}${sm ? `, with ${esc(sm.name)}` : ''}. The rivals vote for what suits their boards.</p>
-      <div class="choices">${q.options.map((x, i) => { const n = R.lawName(x); return `<button class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic">🏛</span><div><b>${esc(n.name)}</b><span>${esc(n.txt)}</span></div></button>`; }).join('')}</div>`;
+    let h = `<div class="senate"><h2>The senate meets</h2><p>Every keeper votes on one law. It stands until the next sitting.${G.law && G.setup.saga ? ` In force now: ${esc(R.lawName(G.law).name)}.` : ''} You have ${votes} vote${votes > 1 ? 's' : ''}${sm ? `, with ${esc(sm.name)}` : ''}. The rivals vote for what suits their boards.</p>
+      <div class="choices">${q.options.map((x, i) => { const n = R.lawName(x); return `<button class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic${code(x.id) ? ' code' : ''}">${emblemArt(code(x.id) ? 'hammurabi' : 'law')}</span><div><b>${esc(n.name)}</b>${code(x.id) ? `<i>The Code of Hammurabi, law ${code(x.id).no}</i>` : ''}<span>${esc(n.txt)}</span></div></button>`; }).join('')}</div>`;
     if (q.bribe) { const b = G.players[q.bribe.from], n = R.lawName(q.options[q.bribe.law]); h += `<div class="bribe">${esc(b.name)} offers you <b>${q.bribe.gold} gold</b> to vote for <b>${esc(n.name)}</b>. <button class="btn" data-a="bribe">Take the gold and vote</button></div>`; }
     h += `<div class="vote">Buy votes (⛁${vc} each): <button class="btn" data-a="minus">−</button><b>${buy}</b><button class="btn" data-a="plus">+</button></div>`;
     if (sm) h += `<div class="vote"><label><input type="checkbox" id="smMove" ${ready ? '' : 'disabled'}> ${esc(sm.move)}: ${esc(sm.moveTxt)} ${ready ? '' : '(used this stage)'}</label></div>`;
-    if (sm && sm.id === 'cleopatra' && ready) h += `<div class="vote">Her alliance names: <select id="cleo">${L.LAWS.filter(l => !l.who).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>`;
+    if (sm && sm.id === 'cleopatra' && ready) h += `<div class="vote">Her alliance names: <select id="cleo">${R.lawBook(G).filter(l => !l.who).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>`;
     h += `<div class="row"><button class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast your vote</button><button class="btn" data-a="abstain">Abstain</button></div></div>`;
     modal(h);
   };
@@ -1083,21 +1156,24 @@ function senateModal(q) {
 }
 function wondersModal() {
   const me = R.you(G), ws = R.regionWonders(G);
+  const gate = sagaGate();
   const draw = () => {
-    let h = `<h2>Wonders of ${esc(R.regionName(G.region))}</h2><p>Lay stone with gold, a little each round. The first to finish a wonder keeps it; the others get half their stone back as gold.</p><div class="wlist">`;
+    const now = gate && R.openCourse(G), n = gate && R.masonsOf(me);
+    let h = gate ? `<h2>The Ishtar Gate</h2><p>Three courses, one after another. Whoever finishes a course keeps its power; the rest get half their bricks back as gold. ${n ? n > 1 ? `Your ${n} Mesopotamian creatures lay ${n} free bricks a round.` : 'Your Mesopotamian creature lays a free brick a round.' : 'Each Mesopotamian creature on your floor lays a free brick every round.'}</p><div class="wlist">`
+      : `<h2>Wonders of ${esc(R.regionName(G.region))}</h2><p>Lay stone with gold, a little each round. The first to finish a wonder keeps it; the others get half their stone back as gold.</p><div class="wlist">`;
     for (const w of ws) {
       const W = G.wonders[w.id], mine = W.prog[me.id] || 0, top = Math.max(0, ...Object.entries(W.prog).filter(([k]) => +k !== me.id).map(([, v]) => v));
       const by = W.by != null ? (W.by === me.id ? 'Yours' : 'Built by ' + G.players[W.by].name) : '';
-      h += `<div class="wonder ${W.by != null ? 'built' : ''} ${W.by === me.id ? 'mine' : ''}"><div class="dn"><b>${esc(w.name)}</b> <small>${mine}/${w.cost} stone${top ? ` · a rival has ${top}` : ''}</small><span>${esc(w.txt)}</span>
+      h += `<div class="wonder ${W.by != null ? 'built' : ''} ${W.by === me.id ? 'mine' : ''}"><div class="dn"><b>${esc(w.name)}</b> <small>${mine}/${w.cost} ${gate ? 'bricks' : 'stone'}${top ? ` · a rival has ${top}` : ''}</small><span>${esc(w.txt)}</span>
         <div class="bar"><i style="width:${Math.min(100, mine / w.cost * 100)}%"></i><u style="left:${Math.min(100, top / w.cost * 100)}%"></u></div>${by ? `<small>${esc(by)}</small>` : ''}</div>
-        ${W.by == null ? `<div><button class="btn" data-w="${w.id}" data-n="2" ${me.gold < 2 ? 'disabled' : ''}>Lay 2 ⛁2</button><br><button class="btn" data-w="${w.id}" data-n="5" ${me.gold < 5 ? 'disabled' : ''}>Lay 5 ⛁5</button></div>` : ''}</div>`;
+        ${gate && W.by == null && w !== now ? '<div><small>Waits its turn</small></div>' : W.by == null ? `<div><button class="btn" data-w="${w.id}" data-n="2" ${R.spendable(G) < 2 ? 'disabled' : ''}>Lay 2 ⛁2</button><br><button class="btn" data-w="${w.id}" data-n="5" ${R.spendable(G) < 5 ? 'disabled' : ''}>Lay 5 ⛁5</button></div>` : ''}</div>`;
     }
     h += `</div><div class="row"><button class="btn pri" data-a="close">Done</button></div>`;
     modal(h, false);
   };
   draw();
   $('box').onclick = e => {
-    const b = e.target.closest('[data-w]'); if (b) { R.layStone(G, b.dataset.w, +b.dataset.n); render(); if (G.pending.length) { close(); return next(); } return draw(); }
+    const b = e.target.closest('[data-w]'); if (b) { change(() => R.layStone(G, b.dataset.w, +b.dataset.n)); sfx('coin', .5); render(); tellBuilt(); if (G.pending.length) { close(); return next(); } return draw(); }
     if (e.target.closest('[data-a="close"]')) { close(); render(); }
   };
 }
@@ -1116,10 +1192,11 @@ function showPlayer(p) {
   const reserves=p.bot?p.roster.filter(u=>!army.some(x=>x.uid0===u.uid)):p.bench;
   let h = `<h2>${esc(p.bot ? p.name : 'You')}</h2>${p.title ? `<p><i>${esc(p.title)}</i></p>` : ''}<p>Health ${Math.max(0, p.hp)} · level ${p.lvl} · ${p.bot ? `${p.gold} gold · ` : ''}${p.streak > 1 ? `won ${p.streak} in a row` : p.streak < -1 ? `lost ${-p.streak} in a row` : ''}</p>`;
   const bits = [];
-  if (G.on.divine && p.blessing) bits.push(`${GOD_IC[p.blessing]} ${L.BLESSING_BY[p.blessing].name}`);
+  if (G.on.divine && p.blessing) bits.push(`${L.BLESSING_BY[p.blessing].name}`);
   if (G.on.scholarly && p.counsel.length) bits.push('Counsel: ' + p.counsel.map(id => L.COUNSEL_BY[id].name).join(', '));
-  if (G.on.political && p.statesman) bits.push(`${SM_IC[p.statesman]} ${L.STATESMAN_BY[p.statesman].name}`);
-  if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => RELIC_IC[r.id] + ' ' + L.RELIC_BY[r.id].name).join(', '));
+  if (G.on.political && p.statesman) bits.push(`${L.STATESMAN_BY[p.statesman].name}`);
+  if (G.tablet === p.id) bits.push('Holds the Tablet of Destinies');
+  if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => L.RELIC_BY[r.id].name).join(', '));
   if (G.on.monumental) { const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', ')); }
   if (bits.length) h += `<p>${bits.map(esc).join(' · ')}</p>`;
   const live=G.players.filter(x=>x.hp>0);
@@ -1143,8 +1220,8 @@ function menu() {
   if (!G) return;
   const on = L.LAYERS.filter(l => G.on[l.id]);
   // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
-  const arena = sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name + '.' : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
-  modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => l.icon + ' ' + esc(l.name)).join(', ') : ''}</p>
+  const arena = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
+  modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => esc(l.name)).join(', ') : ''}</p>
     <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? '<button class="btn" data-a="change">Change match</button>' : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
     <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
   for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
@@ -1215,30 +1292,37 @@ function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallow
 // Saga: which encounter this is, and what its results screen offers. The win itself is kept as soon as it is settled.
 const sagaHere = () => Saga.encounter(G.setup.sagaMap || 1);
 function keepSagaWin() {
-  if (!G.setup.saga || !G.over?.won || G.sagaKept != null) return;
+  if (!G.setup.saga || G.setup.trial || !G.over?.won || G.sagaKept != null) return;
   G.travellers = travellers();
   G.sagaKept = !previewOnly && !auto && Saga.win(sagaHere().n, G.travels = G.travellers[0]);
 }
-// Who could travel on: the final team, one of each, every one with a scar from this match. The carried champion comes
+// Who could travel on: the final team, one of each, every one that fought with a scar from this match. The carried champion comes
 // first and stays the choice unless you change it, otherwise whoever did the most damage.
 function travellers() {
   const me = R.you(G), dealt = {}, best = {};
   for (const h of G.history || []) for (const u of h.crew || []) dealt[u.cid] = (dealt[u.cid] || 0) + (u.dealt || 0);
-  for (const u of [...me.board, ...me.bench]) best[u.cid] = {cid: u.cid, scars: Math.max(best[u.cid]?.scars || 1, (u.scars || 0) + 1)};
+  // The champion waits next time for whoever advised you first. One that came with three stars and won again is platinum.
+  const k = me.carry, by = k?.by || me.counsel[0];
+  for (const u of [...me.board, ...me.bench]) {
+    const star = u.scars && (u.plat || k?.star >= 3) ? 4 : u.star, was = best[u.cid];
+    best[u.cid] = {cid: u.cid, star: Math.max(was?.star || 1, star), scars: Math.max(was?.scars || 1, (u.scars || 0) + 1), by};
+  }
+  if (k && !me.entered) best[k.cid] = {...k}; // it never came in, so it leaves as it arrived
   return Object.values(best).sort((a, b) => b.scars - a.scars || (dealt[b.cid] || 0) - (dealt[a.cid] || 0));
 }
 function travelChoice() {
   if (!G.travellers || !G.sagaKept) return '';
   const now = G.travels, name = now?.cid && byId[now.cid].name;
   return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
-    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"><span class="chron-face">${portrait(byId[t.cid], undefined, 1)}</span><b>${esc(byId[t.cid].name)}</b></button>`).join('')}
+    `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"${t.star > 3 ? ' class="plat"' : ''}><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
-    <p aria-live="polite">${name ? `<b>${esc(name)}</b> starts the next match with you, back at one star. ${scarLine(now.scars)}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
+    <p aria-live="polite">${name && !Saga.encounter(sagaHere().n + 1) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
 }
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
   if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: 'Finish first to clear ' + Saga.title(here) + '. Anything you have unlocked is safe.'};
-  const kept = G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
+  const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
+  if (!next) return {title: 'The water is gone', record: 'All five encounters won. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : ' You carried no one, and the gate opened anyway.')};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
@@ -1280,7 +1364,7 @@ function fight() {
   const reversed = G.setup.lesson && R.you(G).board.find(u => u.cid === 'ifrit').r === HALF;
   sel = null;
   const rd = roundOf(G.round), F = R.startFight(G);
-  if (!F) { banner(rd.label, 'The carousel turns'); render(); return next(); }
+  if (!F) { banner(rd.label, restDay().name === 'The carousel' ? 'The carousel turns' : 'The day is over'); render(); tellBuilt(); return next(); }
   const opp = F.opp != null ? G.players[F.opp] : null;
   banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
   const opening=openingOf(F.B);
@@ -1314,12 +1398,19 @@ function fight() {
       if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.report.gold) parts.push('+' + G.report.gold + ' gold');
+      if (res.tablet && !G.over) parts.push(res.tablet === 'won' ? 'You take the Tablet of Destinies' : 'The Tablet of Destinies is taken from you');
       if (!G.over || !before) toast(parts.join(' · '), 3200);
       if (res.lost && !G.over) setTimeout(() => tipOnce('loss'), 3400);
       if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
     }
-    render(); next();
+    render(); tellBuilt(); next();
   });
+}
+// a course of the Ishtar Gate has just been finished, by anyone
+function tellBuilt() {
+  const w = (G.built || []).map(id => L.WONDER_BY[id]).pop(); G.built = []; if (!w || G.over || !sagaGate()) return;
+  const mine = G.wonders[w.id].by === R.you(G).id, game = G;
+  setTimeout(() => { if (G !== game) return; banner(w.name, mine ? 'Yours. ' + w.txt : 'Finished by ' + G.players[G.wonders[w.id].by].name); if (mine) sfx('levelup', .5); }, auto ? 0 : 900);
 }
 let showFor = null;
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
@@ -1328,7 +1419,7 @@ async function armyBack() {
   if (flatOn()) { show3d(null); return; }
   if (!planReady()) { const b = await board3d(); if (b && G && !busy) { layout(); drawFloor(); drawShop(); drawSel(); planning(); } return; } // the 3D floor takes over as soon as it is ready
   if (planReady()) return;
-  await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
+  await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
 async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
@@ -1359,7 +1450,7 @@ function playFlat(B, done) {
   let h = '<div class="mid"></div>';
   for (const u of B.units) {
     const side = u.side === 'A' ? 'A' : G.fight.kind === 'pve' ? 'B wild' : 'B';
-    h += token({uid: 'b' + u.uid, cid: u.cid, star: u.star, items: []}, side, 'fighting').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`).replace('</div><div class="st">', '</div><div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div><div class="st">');
+    h += token({uid: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, items: []}, side, 'fighting').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`).replace('</div><div class="st">', '</div><div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div><div class="st">');
   }
   f.innerHTML = h;
   for (const u of B.units) els[u.uid] = f.querySelector(`[data-uid="b${u.uid}"]`);
@@ -1410,7 +1501,7 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, shallows: G.setup.shallows, previewArena: G.setup.previewArena});
+  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, trial: G.setup.trial && {...G.setup.carry}, shallows: G.setup.shallows, previewArena: G.setup.previewArena});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -1517,7 +1608,9 @@ function advice(p) {
   if (!p.board.length) return 'Recruit a creature from the shop before you fight.';
   if (p.bench.length && R.places(p) < p.lvl && p.bench.some(u => !byId[u.cid].dragon || (p.lvl - R.places(p) >= 2 && !p.board.some(x => byId[x.cid].dragon)))) return 'Space on the board. Field another creature from your bench.';
   if (p.shop.some(cid => cid && p.gold >= R.priceOf(G,cid) && [...p.bench,...p.board].filter(u => u.cid === cid && u.star === 1).length >= 2)) return 'A third copy is in the shop. Recruit it to upgrade immediately.';
-  if (G.round <= 3 && p.tray.length) return 'Tap an item, then a creature to equip it. Fight when ready.';
+  const forge = bestForge(p);
+  if (forge) return byId[forge.u.cid].name + ' can forge ' + itemName(forge.id) + '. Tap a gold item to do it.';
+  if (G.round <= 3 && p.tray.length) return 'Tap an item to see who wants it. Fight when ready.';
   if (p.lock) return 'Shop locked. These offers will stay for the next round.';
   if (G.report?.loss) return 'Lost ' + G.report.loss + ' health. Check the recap before moving your front line.';
   return 'Ready when you are. Three matching creatures combine into a stronger one.';
@@ -1712,10 +1805,13 @@ else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:
 // Saga (js/saga-progress.js), reached from saga.html. Encounter 1: Water, on The Sundering.
 else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sundering:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
-// Encounter 2: Divine (Marduk or Ishtar), on the v07 Drowned Shrine. It opens once Encounter 1 is won.
-else if (qm === 'saga2') {
-  if (!previewOnly && !auto && !Saga.playable(2)) location.replace('saga.html');
-  else begin({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,
+// Encounters 2 to 5, each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
+else if (/^saga[2-5]$/.test(qm)) {
+  const here = Saga.ENCOUNTERS.find(e => e.mode === qm);
+  // ?champion=peri&stars=4 tries a carried champion out: nothing is saved. &wait=1 makes it earn its entrance.
+  const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 3)), scars: 1, by: Q.get('by') || 'ibnsina', now: Q.get('wait') !== '1'} : undefined;
+  if (!previewOnly && !auto && !trial && !Saga.playable(here.n)) location.replace('saga.html');
+  else begin({layers:here.layers,region:'mideast',quick:true,saga:true,sagaMap:here.n,trial,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
 else if (PREVIEW_ARENAS[qm]) begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : [], region: 'mideast', quick: true, previewArena: qm,

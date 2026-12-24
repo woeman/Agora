@@ -46,7 +46,8 @@ export const regionDragons = region => roster.filter(c => REALMS[c.realm] && REA
 const allowed = (G, kind) => G.setup.shallows ? c => G.setup.shallows[kind].includes(c.id) : () => true;
 export const shopList = G => G.setup.shallows ? roster.filter(c => !c.dragon && allowed(G, 'champions')(c)) : regionPool(G.region);
 export const eggList = (G, region = G.region) => regionDragons(region).filter(allowed(G, 'champions'));
-const relicList = G => L.RELICS.filter(allowed(G, 'relics'));
+const saga = (G, n) => !!G.setup.saga && G.setup.sagaMap === n;
+const relicList = G => L.RELICS.filter(r => allowed(G, 'relics')(r) && !(G.setup.saga && L.SAGA_NO_RELIC.includes(r.id)));
 export const fullCopies = cid => COPIES[byId[cid].cost];
 
 // ------------------------------------------------------------------ a new game
@@ -67,17 +68,32 @@ export function newGame(setup) {
     p.style = w.style; p.lines = w.lines || []; p.kind = w.kind || pick(R, kinds); p.realm = homeRealm(G, w.home);
     G.players.push(p);
   }
-  for (const w of L.WONDERS) G.wonders[w.id] = {by: null, prog: {}};
-  // Saga: the champion you carried here stands in for your random opener. Coming alone costs health instead (layers.js).
+  for (const w of [...L.WONDERS, ...L.GATE]) G.wonders[w.id] = {by: null, prog: {}};
+  // Saga: the champion you carried here waits outside (enter, below). Coming alone costs health instead (layers.js).
   const carried = setup.saga && setup.carry && roster.some(c => c.id === setup.carry.cid) ? setup.carry : null;
   if (setup.saga && setup.alone) you(G).hp -= L.SAGA_ALONE;
-  if (carried && take(pool, carried.cid)) you(G).bench.push(Object.assign(unit(G, carried.cid, 1), {scars: carried.scars}));
+  G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
+  if (carried) {
+    const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
+    you(G).carry = {cid: d.id, star, scars, by, ...carried.now && {now: true}};
+    if (G.foes) { // the rivals won their own first match, and each of them carries somebody too
+      const gap = id => Math.abs(byId[id].cost - d.cost), near = ids => shuffle(R, ids.filter(id => id !== d.id)).sort((a, b) => gap(a) - gap(b));
+      const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
+      rivals(G).forEach((p, i) => {
+        const nemesis = i < G.foes.nemeses, kin = regionPool(home).filter(c => c.realm === p.realm || c.kinds[0] === p.kind);
+        const cid = nemesis ? hunters[i % hunters.length] : near((kin.length ? kin : regionPool(home)).map(c => c.id))[0] || hunters[0];
+        p.carry = {cid, star, scars, nemesis, by: pick(R, Object.keys(L.ENTRY))}; if (nemesis) p.kind = byId[cid].kinds[0];
+      });
+    }
+  }
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
     const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
-    if (!p.bench.length && take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
-    if (!p.bot) p.tray.push(randomComponent(R));
+    if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
+    if (!p.bot || G.foes) p.tray.push(randomComponent(R));
+    if (p.bot) arm(G, p);
   }
+  if (carried?.now) enter(G, you(G)); // a trial starts with its champion already inside
   startRound(G);
   return G;
 }
@@ -111,6 +127,7 @@ export function priceOf(G, cid) {
   if (G.law && G.law.id === 'levy' && d.kinds[0] === G.law.who) p += 1;
   if (G.law && G.law.id === 'patron' && d.realm === G.law.who) p -= 1;
   if (G.law && G.law.id === 'sumptuary' && d.cost >= 4) p += 1;
+  if (G.law && G.law.id === 'scales' && d.cost >= 4 && !d.dragon) p -= 1;
   return Math.max(1, p);
 }
 export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : byId[u.cid].cost; return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
@@ -148,19 +165,23 @@ function merge(G, p, cid) {
       const three = all.slice(0, 3), keep = three.find(u => p.board.includes(u)) || three[0];
       const items = three.flatMap(u => u.items);
       for (const u of three) if (u !== keep) remove(p, u);
-      const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; // the carried champion lives on in the merged one
+      const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; if (three.some(u => u.plat)) keep.plat = true; // the carried champion lives on in the merged one
+      if (three.some(u => u.nemesis)) keep.nemesis = true;
       keep.star = star + 1; keep.items = [];
-      for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot) p.tray.push(it); }
+      for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot || G.foes) p.tray.push(it); }
       if (!p.bot) say(G, `${byId[cid].name} rose to ${'★'.repeat(keep.star)}.`);
       again = true;
     }
   }
 }
 function remove(p, u) { for (const k of ['board', 'bench', 'roster']) { const i = p[k].indexOf(u); if (i >= 0) p[k].splice(i, 1); } }
+// Saga: what a carried champion costs its keeper each round once it is in, by the stars it came with. That much gold is never spent.
+export const upkeepOf = (G, p = you(G)) => p.entered ? L.UPKEEP[p.carry.star] : 0;
+export const spendable = (G, p = you(G)) => Math.max(0, p.gold - upkeepOf(G, p));
 function canBuy(G, p, cid) {
   if (!cid) return false;
   const pairs = owned(p).filter(u => u.cid === cid && u.star === 1).length >= 2;
-  return p.gold >= priceOf(G, cid) && (p.bot ? true : !benchFull(p) || pairs);
+  return spendable(G, p) >= priceOf(G, cid) && (p.bot ? true : !benchFull(p) || pairs);
 }
 export function buy(G, slot, p = you(G)) {
   const cid = p.shop[slot]; if (!canBuy(G, p, cid)) return false;
@@ -170,20 +191,34 @@ export function buy(G, slot, p = you(G)) {
 }
 // Saga's carried champion: marked by its scars, and never for sale. It can only be traded between matches.
 export const isCarried = u => u.scars > 0;
+// a carried champion comes in once its keeper meets the condition, from ENTRY_STAGE on. True if it entered.
+function enter(G, p) {
+  const k = p.carry; if (!k || p.entered || !k.now && (stageOf(G) < L.ENTRY_STAGE || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
+  const d = byId[k.cid], w = d.dragon ? 2 : 1, floor = !p.bot && places(p) + w <= p.lvl && !(d.dragon && p.board.some(x => byId[x.cid].dragon));
+  if (!p.bot && !floor && benchFull(p)) return false; // nowhere to stand yet: it tries again next round
+  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars}, k.star > 3 && {plat: true}, k.nemesis && {nemesis: true});
+  take(G.pool, k.cid, STAR_COPIES[star]);
+  if (p.bot) p.roster.push(u);
+  else { p.bench.push(u); if (floor) stand(G, p, u); }
+  p.entered = G.round; merge(G, p, k.cid);
+  say(G, `${d.name} ${p.bot ? 'joins ' + p.name : 'has come for you'}.`);
+  (G.entrances = G.entrances || []).push({p: p.id, cid: k.cid, uid: u.uid, star: k.star, nemesis: !!k.nemesis});
+  return true;
+}
 export function sell(G, uid, p = you(G)) {
   const u = owned(p).find(x => x.uid === uid); if (!u || isCarried(u)) return false;
   p.gold += sellValue(G, u); give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
-  if (!p.bot) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
+  if (!p.bot || G.foes) for (const it of u.items) p.tray.push(...(isComp(it) ? [it] : it.split('+')));
   for (const r of p.relics) if (r.uid === uid) r.uid = null;
   remove(p, u); return true;
 }
 export function roll(G, p = you(G)) {
-  const c = rollCost(G, p); if (p.gold < c) return false;
+  const c = rollCost(G, p); if (c && spendable(G, p) < c) return false;
   if (p.freeRolls > 0) p.freeRolls--; else { p.gold -= c; p.spent += c; }
   fillShop(G, p); return true;
 }
 function addXP(p, n) { p.xp += n; while (p.lvl < MAXLVL && p.xp >= XPNEED[p.lvl]) { p.xp -= XPNEED[p.lvl]; p.lvl++; } if (p.lvl >= MAXLVL) p.xp = 0; }
-export function buyXP(G, p = you(G)) { if (p.gold < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
+export function buyXP(G, p = you(G)) { if (spendable(G, p) < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
 export function toggleLock(G) { you(G).lock = !you(G).lock; }
 
 // ------------------------------------------------------------------ your floor: rows HALF..ROWS-1
@@ -217,15 +252,18 @@ export function toBench(G, uid) {
 }
 // fill empty places from the bench, best first, into the rows their range wants
 export function autoPlace(G, p = you(G)) {
-  const want = d => d.range >= 3 ? ROWS - 1 : d.range === 2 ? ROWS - 2 : HALF;
   const score = u => byId[u.cid].cost * (u.star === 1 ? 1 : u.star === 2 ? 3 : 9);
   for (const u of p.bench.slice().sort((a, b) => score(b) - score(a))) {
     const d = byId[u.cid]; if (places(p) + (d.dragon ? 2 : 1) > p.lvl) continue;
     if (d.dragon && p.board.some(x => byId[x.cid].dragon)) continue;
-    const r0 = want(d), rows = [r0, ...[HALF, HALF + 1, HALF + 2, HALF + 3].filter(r => r !== r0)];
-    let done = false;
-    for (const r of rows) { for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!p.board.some(x => x.c === c && x.r === r)) { place(G, u.uid, c, r); done = true; break; } if (done) break; }
+    stand(G, p, u);
   }
+}
+// one creature from the bench to the first free cell its range wants
+function stand(G, p, u) {
+  const d = byId[u.cid], r0 = d.range >= 3 ? ROWS - 1 : d.range === 2 ? ROWS - 2 : HALF;
+  for (const r of [r0, ...[HALF, HALF + 1, HALF + 2, HALF + 3].filter(r => r !== r0)])
+    for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!p.board.some(x => x.c === c && x.r === r)) return place(G, u.uid, c, r);
 }
 export function giveItemTo(G, trayIdx, uid) {
   const p = you(G), it = p.tray[trayIdx], u = owned(p).find(x => x.uid === uid); if (!it || !u) return false;
@@ -258,18 +296,27 @@ export function startRound(G) {
     const offer = () => shuffle(R, L.BLESSINGS).sort((a, b) => live(a) - live(b)).slice(0, 3);
     const opts = G.setup.sagaMap === 2 ? L.SAGA_BLESSINGS.map(id => L.BLESSING_BY[id]) : offer(); // Saga II: Marduk or Ishtar
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
-    for (const p of rivals(G)) p.blessing = pick(R, offer()).id;
+    for (const p of rivals(G)) p.blessing = pick(R, G.setup.sagaMap === 2 ? opts : offer()).id; // rivals choose between the same two
   }
   if (G.on.water && st > 1 && G.tideSeen !== st) { G.tideSeen = st; say(G, `The tide rises: ${L.TIDE[L.tideOf(st)]}.` + (L.tideHigh(st) && !L.tideHigh(st - 1) ? ' High tide: Marid and Bahamut wake.' : '')); }
   G.rain = !!(G.on.water && rd.kind === 'pve');
   if (G.on.scholarly && (advisedFirst(G) ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
-  if (G.on.political && st >= 2 && rd.step === 2) senateOpen(G);
+  if (saga(G, 3) && rd.label === '2-1') { const p = pick(R, rivals(G)); G.tablet = p.id; say(G, `${p.name} has found the Tablet of Destinies.`); }
+  if (saga(G, 3) && rd.label === L.BARGAIN.round) offerBargain(G);
+  if (saga(G, 4) && G.round === 1) seatStatesmen(G);
+  if (sits(G, rd)) { // a law set in stone stands through the sitting
+    if (G.law && G.law.stages > 0) say(G, `${lawName(G.law).name} is set in stone. The senate goes home early.`);
+    else senateOpen(G);
+  }
+  if (saga(G, 4) && rd.kind === 'carousel') { for (const p of alive(G)) p.tray.push(randomComponent(R)); say(G, 'The senate takes the carousel’s day, and pays every keeper an item part.'); }
+  if (saga(G, 5)) masons(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
   // the dice
   if (G.on.terrestrial && G.round > 1) rollDice(G);
   // the carousel (no fight that round)
-  if (rd.kind === 'carousel') {
+  if (rd.kind === 'carousel' && saga(G, 5)) labourDay(G);
+  else if (rd.kind === 'carousel' && !saga(G, 4)) {
     const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
     const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
     const order = alive(G).slice().sort((a, b) => a.hp - b.hp || R() - .5);
@@ -279,7 +326,7 @@ export function startRound(G) {
     if (me.hp > 0 && offer.length) G.pending.push({kind: 'carousel', options: offer, title: 'The carousel'});
     else finishCarousel(G, offer);
     G.carouselOffer = offer;
-    if (G.on.mythic && [2, 4, 6].includes(st)) offerRelics(G);
+    if (G.on.mythic && (saga(G, 3) || [2, 4, 6].includes(st))) offerRelics(G);
   }
   for (const p of alive(G)) { if (!(p === me && me.lock && me.shop.length)) fillShop(G, p); }
   me.lock = false;
@@ -300,12 +347,46 @@ function offerRelics(G) {
   if (opts.length) G.pending.push({kind: 'relic', options: opts, title: 'A relic'});
   for (const p of rivals(G)) if (G.R() < .8) { const r = pick(G.R, relicList(G).filter(x => !p.relics.some(y => y.id === x.id))); if (r) p.relics.push({id: r.id, uid: null, opens: G.round + 3}); }
 }
+// Saga III's midpoint trade: a relic now, for health and a scar. You may refuse; rivals weigh it by the health they have left.
+function offerBargain(G) {
+  const me = you(G), opts = shuffle(G.R, relicList(G).filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 2).map(r => r.id);
+  if (me.hp > L.BARGAIN.hp && opts.length) G.pending.push({kind: 'bargain', options: [...opts, 'refuse'], title: 'The vault offers a trade'});
+  for (const p of rivals(G)) if (p.hp > 35 && G.R() < .5) {
+    const r = pick(G.R, relicList(G).filter(x => !p.relics.some(y => y.id === x.id)));
+    p.hp -= L.BARGAIN.hp; p.relics.push({id: r.id, uid: null, opens: G.round + 3}); scar(p); say(G, `${p.name} makes the vault’s trade.`);
+  }
+}
+const scar = p => { for (const u of owned(p)) if (isCarried(u)) u.scars++; if (p.carry && !p.entered) p.carry.scars++; };
+const best = p => p.board.slice().sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0];
+// The Tablet of Destinies goes to whoever beats its holder. Returns true if it moved.
+function takeTablet(G, winner, loser) {
+  if (G.tablet == null || G.tablet !== loser.id) return false;
+  G.tablet = winner.id; say(G, `${winner === you(G) ? 'You take' : winner.name + ' takes'} the Tablet of Destinies from ${loser === you(G) ? 'you' : loser.name}.`); return true;
+}
+// Saga V: Mesopotamian creatures lay a brick each, every round, and the carousel's day is spent on the works.
+export const masonsOf = p => (p.bot ? botArmyUnits(p) : p.board).filter(u => byId[u.cid].realm === L.MASON).length;
+export const openCourse = G => L.GATE.find(w => G.wonders[w.id].by == null) || null;
+const bricks = (G, p, n) => { const w = openCourse(G); if (w && n) lay(G, p, w.id, n, true); return !!w; };
+function masons(G) { for (const p of shuffle(G.R, alive(G))) bricks(G, p, masonsOf(p)); } // shuffled, so no seat always lays the last brick
+function labour(G, p, id) {
+  const n = L.LABOUR.find(x => x.id === id).n;
+  if (id === 'bricks') { if (!bricks(G, p, n)) p.gold += n; } else if (id === 'wages') p.gold += n; else for (let i = 0; i < n; i++) p.tray.push(randomComponent(G.R));
+}
+function labourDay(G) {
+  if (you(G).hp > 0) G.pending.push({kind: 'labour', options: L.LABOUR.filter(x => x.id !== 'bricks' || openCourse(G)).map(x => x.id), title: 'A building day'});
+  for (const p of rivals(G)) labour(G, p, openCourse(G) && G.R() < .5 ? 'bricks' : G.R() < .5 ? 'wages' : 'tools');
+}
 export function answer(G, choice) {
   const q = G.pending[0], me = you(G); if (!q) return false;
   switch (q.kind) {
     case 'blessing': me.blessing = choice; say(G, `You took ${L.BLESSING_BY[choice].name}’s blessing.`); break;
     case 'counsel': if (!L.COUNSEL_BY[choice]) break; me.counsel.push(choice); me.observer = choice; say(G, `${L.COUNSEL_BY[choice].name} joins your counsel.`); break;
-    case 'relic': { const best = me.board.slice().sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0]; me.relics.push({id: choice, uid: best ? best.uid : null, opens: G.round + 3}); say(G, `You took ${L.RELIC_BY[choice].name}.`); break; }
+    case 'relic': { me.relics.push({id: choice, uid: best(me)?.uid ?? null, opens: G.round + 3}); say(G, `You took ${L.RELIC_BY[choice].name}.`); break; }
+    case 'bargain':
+      if (choice === 'refuse' || !q.options.includes(choice)) { say(G, 'You left the vault’s trade on the table.'); break; }
+      me.hp -= L.BARGAIN.hp; scar(me); me.relics.push({id: choice, uid: best(me)?.uid ?? null, opens: G.round + 3});
+      say(G, `You traded ${L.BARGAIN.hp} health for ${L.RELIC_BY[choice].name}.`); break;
+    case 'labour': labour(G, me, choice); say(G, `A building day: ${L.LABOUR.find(x => x.id === choice).txt}`); break;
     case 'tile': me.tiles.push(q.options[choice]); say(G, `Your home tile: ${L.TERRAIN[q.options[choice].t].name} ${q.options[choice].n}.`); break;
     case 'carousel': {
       const o = q.options[choice]; if (!o) break;
@@ -345,13 +426,23 @@ function botLawScore(G, p, x) {
     case 'patron': return rl(x.who) * 1.2; case 'walls': return my('guardian') - 1; case 'games': return p.hp > 50 ? 1.5 : -2;
     case 'poorlaw': return p.hp < 40 ? 3 : -.5; case 'embargo': return -.5; case 'pax': return p.hp < 50 ? 2.5 : -1; case 'conscription': return 1;
     case 'sumptuary': return -units.filter(u => byId[u.cid].cost >= 4).length + 1; case 'colonies': return 1.5; case 'triumph': return p.streak > 0 ? 2 : 0;
+    case 'eye': return .5; case 'flood': return p.streak < 0 ? 3 : -.5; case 'builder': return units.some(u => byId[u.cid].cost >= 4) && p.hp > 25 ? 2 : -1;
+    case 'scales': return units.filter(u => byId[u.cid].cost >= 4).length + .5;
     case 'ostracism': return p.hp === Math.max(...alive(G).map(x => x.hp)) ? -2 : 1; case 'phalanx': return .5;
   }
   return 0;
 }
+const sits = (G, rd) => !!G.on.political && rd.stage >= 2 && (G.setup.saga && L.SENATE_STEPS[G.setup.sagaMap] || [2]).includes(rd.step);
+// what the senate can pass here: Saga IV has the Code, and no trade routes to embargo
+export const lawBook = G => saga(G, 4) ? [...L.CODE_LAWS, ...L.LAWS.filter(l => l.id !== 'embargo')] : L.LAWS;
+function seatStatesmen(G) {
+  G.pending.push({kind: 'statesman', options: L.SAGA_STATESMEN.slice(), title: 'Who speaks for you?'});
+  for (const p of rivals(G)) p.statesman = pick(G.R, L.STATESMEN.filter(s => s.tier === 1)).id;
+}
 function senateOpen(G) {
   const me = you(G), st = stageOf(G);
-  const laws = shuffle(G.R, L.LAWS).slice(0, 3).map(l => lawCopy(G, l));
+  const code = saga(G, 4) ? shuffle(G.R, L.CODE_LAWS.filter(l => l.id !== G.law?.id)).slice(0, 1) : []; // one of the three is always from the Code
+  const laws = [...code, ...shuffle(G.R, L.LAWS.filter(l => lawBook(G).includes(l))).slice(0, 3 - code.length)].map(l => lawCopy(G, l));
   if (!me.statesman && me.hp > 0) G.pending.push({kind: 'statesman', options: shuffle(G.R, L.STATESMEN.filter(s => s.tier === 1)).slice(0, 2).map(s => s.id), title: 'Seat a statesman'});
   for (const p of rivals(G)) if (!p.statesman) p.statesman = pick(G.R, L.STATESMEN.filter(s => s.tier === 1)).id;
   // a rival who wants another law offers you gold for your vote
@@ -432,17 +523,17 @@ export function tripodReroll(G) {
 }
 
 // ------------------------------------------------------------------ wonders (Monumental)
-export const regionWonders = G => L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
-export const wondersOf = (G, p) => L.WONDERS.filter(w => G.wonders[w.id].by === p.id).map(w => w.id);
+export const regionWonders = G => saga(G, 5) ? L.GATE : L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
+export const wondersOf = (G, p) => [...L.WONDERS, ...L.GATE].filter(w => G.wonders[w.id].by === p.id).map(w => w.id);
 const has = (G, p, wid) => G.on.monumental && G.wonders[wid] && G.wonders[wid].by === p.id;
 function focusWonder(G, p) { const open = regionWonders(G).filter(w => G.wonders[w.id].by == null); if (p.focus && open.some(w => w.id === p.focus)) return p.focus; return open[0] && open[0].id; }
 function lay(G, p, wid, n, free) {
   if (!wid) { p.gold += Math.ceil(n / 3); return false; }
-  const W = G.wonders[wid], def = L.WONDER_BY[wid]; if (W.by != null) return false;
+  const W = G.wonders[wid], def = L.WONDER_BY[wid]; if (W.by != null || (L.GATE.includes(def) && openCourse(G) !== def)) return false;
   if (!free) { if (p.gold < n) return false; p.gold -= n; p.spent += n; }
   W.prog[p.id] = (W.prog[p.id] || 0) + n;
   if (W.prog[p.id] >= def.cost) {
-    W.by = p.id; say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
+    W.by = p.id; (G.built = G.built || []).push(wid); say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
     for (const [id, v] of Object.entries(W.prog)) if (+id !== p.id) { G.players[id].gold += Math.floor(v / 2); }
     if (wid === 'library' && p === you(G) && G.on.scholarly) offerCounsel(G, true);
   }
@@ -507,8 +598,18 @@ export function applyLayers(G, B, side, p, specs) {
   const hpMul = (u, m) => { u.maxhp = Math.round(u.maxhp * m); u.hp = u.maxhp; };
   const front = side === 'A' ? Math.min(...mine.map(u => u.r)) : Math.max(...mine.map(u => u.r));
   const foeFront = side === 'A' ? Math.max(...foes.map(u => u.r)) : Math.min(...foes.map(u => u.r));
-  // Saga: the carried champion's scars
-  for (const u of mine) { const n = p.board.find(x => x.uid === u.src)?.scars; if (n) { hpMul(u, L.scarHealth(n)); u.dmgMul *= L.scarDamage(n); } }
+  // Saga: carried champions, on either side: their scars, platinum, and a nemesis's edge over yours (layers.js NEMESES)
+  for (const u of mine) {
+    const own = (p.bot ? p.roster : p.board).find(x => x.uid === u.src); if (!own?.scars) continue;
+    hpMul(u, L.scarHealth(own.scars)); u.dmgMul *= L.scarDamage(own.scars);
+    if (own.plat) { u.plat = true; hpMul(u, L.PLATINUM.hp); u.dmgMul *= L.PLATINUM.dmg; }
+    if (!own.nemesis) continue;
+    const yours = byId[you(G).carry.cid], kind = L.threatOf(yours), gap = 1 + L.EDGE.gap * Math.max(0, yours.cost - u.d.cost);
+    hpMul(u, gap); u.dmgMul *= gap;
+    if (kind === 'far') u.ambush = true;
+    if (kind === 'tank') for (const f of foes) if (you(G).board.some(x => isCarried(x) && x.uid === f.src)) { f.arm *= 1 - L.EDGE.shred; f.abTaken *= 1 + L.EDGE.pierce; }
+    if (kind === 'near') hpMul(u, 1 + L.EDGE.wall);
+  }
   // Scholarly
   for (const id of G.on.scholarly ? p.counsel : []) {
     const c = L.COUNSEL_BY[id], big = c.fit(units, ctx);
@@ -563,8 +664,13 @@ export function applyLayers(G, B, side, p, specs) {
     if (r.id === 'eye') h.mana = h.maxMana;
     if (r.id === 'medusa') { const v = foes.slice().sort((a, b) => cheb(a, h) - cheb(b, h))[0]; if (v) v.stun = Math.max(v.stun, 3); }
   }
+  // the Tablet of Destinies (Saga III)
+  if (G.tablet === p.id) mine.forEach(u => { u.manaMul *= u.d.realm === L.TABLET.realm ? L.TABLET.kin : L.TABLET.rest; u.tablet = 1; });
   // Monumental
   if (G.on.monumental) {
+    if (has(G, p, 'gate-lions')) mine.forEach(u => u.asMul *= 1.12);
+    if (has(G, p, 'gate-bulls')) mine.forEach(u => u.arm += 20);
+    if (has(G, p, 'gate-dragons')) mine.forEach(u => u.dmgMul *= 1.15);
     if (has(G, p, 'gardens')) mine.forEach(u => u.regen += .015);
     if (has(G, p, 'ishtargate')) mine.forEach(u => u.arm += 20);
     if (has(G, p, 'persepolis')) mine.forEach(u => u.asMul *= 1.08);
@@ -581,6 +687,8 @@ export function applyLayers(G, B, side, p, specs) {
   if (G.on.political && G.law) {
     if (G.law.id === 'walls') mine.filter(u => u.d.kinds[0] === 'guardian').forEach(u => u.arm += 25);
     if (G.law.id === 'games') mine.forEach(u => u.dmgMul *= 1.15);
+    if (G.law.id === 'eye') X.eye = 1;
+    if (G.law.id === 'builder') { const top = mine.slice().sort((a, b) => b.d.cost - a.d.cost || b.star - a.star)[0]; if (top) hpMul(top, 1.3); }
     if (G.law.id === 'phalanx') mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) u.arm += 12; });
     if (p.statesman === 'hammurabi' && G.law.by.includes(p.id)) mine.filter(u => u.d.realm === 'mesopotamia').forEach(u => hpMul(u, 1.15));
   }
@@ -614,6 +722,12 @@ function hookStep(B) {
       if (u.gyges > 0) { u.gyges -= dt; if (u.gyges <= 0) u.hidden = false; }
     }
     step0(dt);
+    // An Eye for an Eye (Saga IV): the one who struck it down pays, though never with its life
+    for (const v of B.units) {
+      if (v.alive || v.eyeSeen || !B.side[v.side].lx?.eye) continue; v.eyeSeen = true;
+      const by = B.units.find(u => u.uid === v.slainBy && u.alive); if (!by) continue;
+      const n = Math.min(by.hp - 1, Math.round(by.maxhp * .2)); if (n > 0) { by.hp -= n; B.events.push({t: 'zap', u: by.uid, col: '#ff7a5c'}, {t: 'dmg', u: by.uid, n, how: 'light'}); }
+    }
     // Odin: the fallen feed the rest
     for (const v of B.units) {
       if (v.alive || v.odinSeen) continue; v.odinSeen = true; const X = B.side[v.side].lx;
@@ -652,16 +766,21 @@ export function startFight(G) {
   G.fight = {B, opp: opp && opp.id, kind: rd.kind};
   return G.fight;
 }
+// what a lost fight costs once the law has had its say
+function lawDamage(G, d) {
+  const law = G.on.political && G.law && G.law.id;
+  return law === 'games' ? d + 2 : law === 'builder' ? d + 3 : law === 'pax' ? Math.ceil(d / 2) : d;
+}
 // the rivals fight each other (out of sight), then everyone is paid and shops
 export function finishFight(G) {
   const F = G.fight; if (!F) return null; if (!F.B.over) runOut(F.B);
   const rd = roundOf(G.round), st = rd.stage, me = you(G), won = F.B.winner === 'A', lost = F.B.winner === 'B';
   const surv = side => F.B.units.filter(u => u.alive && u.side === side);
   const res = {won, lost, dmg: 0, loot: [], kind: F.kind, opp: F.opp};
-  const loseHp = (p, base) => { let d = base; if (G.on.political && G.law && G.law.id === 'games') d += 2; if (G.on.political && G.law && G.law.id === 'pax') d = Math.ceil(d / 2); p.hp -= d; return d; };
+  const loseHp = (p, base) => { const d = lawDamage(G, base); p.hp -= d; return d; };
   if (F.kind === 'pve') {
     if (lost) res.dmg = loseHp(me, Math.max(1, damageFor(Math.max(st, 2), surv('B')) - 2));
-    const n = won ? (st === 1 ? 1 : 2 + Math.floor(st / 2)) : st === 1 ? 1 : 1; for (let i = 0; i < n; i++) { const it = randomComponent(G.R); me.tray.push(it); res.loot.push(it); }
+    const n = won ? (st === 1 ? 1 : 2 + Math.floor(st / 2)) : 1; for (let i = 0; i < n; i++) { const it = randomComponent(G.R); me.tray.push(it); res.loot.push(it); }
     if (won && st >= 2) { me.gold += 2; res.gold = 2; }
   } else {
     const opp = G.players[F.opp];
@@ -669,6 +788,7 @@ export function finishFight(G) {
     else if (lost) { res.dmg = loseHp(me, damageFor(st, surv('B'))); me.streak = Math.min(-1, me.streak - 1); opp.streak = Math.max(1, opp.streak + 1); opp.last = 'won'; }
     else { res.dmg = loseHp(me, STAGE_DMG[Math.min(st, 7)]); opp.hp -= STAGE_DMG[Math.min(st, 7)]; }
   }
+  if (F.kind === 'pvp' && (won || lost)) { const o = G.players[F.opp]; if (takeTablet(G, won ? me : o, won ? o : me)) res.tablet = won ? 'won' : 'lost'; }
   me.last = won ? 'won' : lost ? 'lost' : 'draw';
   // after-fight healing
   if (won && G.on.scholarly) { if (me.counsel.includes('epicurus')) me.hp = Math.min(G.startHp, me.hp + (L.COUNSEL_BY.epicurus.fit(me.board, ctxOf(G, me)) ? 5 : 2)); }
@@ -700,10 +820,11 @@ function botFights(G) {
     if (!A.length || !Bs.length) continue;
     const F = runOut(makeBattle(G, a, A, b, Bs, G.seed + G.round * 131 + a.id * 7 + b.id));
     const sa = F.units.filter(u => u.alive && u.side === 'A'), sb = F.units.filter(u => u.alive && u.side === 'B');
-    const law = d => { if (G.on.political && G.law && G.law.id === 'games') d += 2; if (G.on.political && G.law && G.law.id === 'pax') d = Math.ceil(d / 2); return d; };
+    const law = d => lawDamage(G, d);
     if (F.winner === 'A') { b.hp -= law(damageFor(st, sa)); a.streak = Math.max(1, a.streak + 1); b.streak = Math.min(-1, b.streak - 1); a.pvpWins++; }
     else if (F.winner === 'B') { a.hp -= law(damageFor(st, sb)); b.streak = Math.max(1, b.streak + 1); a.streak = Math.min(-1, a.streak - 1); b.pvpWins++; }
     else { a.hp -= STAGE_DMG[Math.min(st, 7)]; b.hp -= STAGE_DMG[Math.min(st, 7)]; }
+    if (F.winner === 'A') takeTablet(G, a, b); else if (F.winner === 'B') takeTablet(G, b, a);
   }
 }
 
@@ -713,6 +834,7 @@ export function incomeOf(G, p, won) {
   const interest = G.on.political && G.law && G.law.id === 'austerity' ? 0 : Math.min(5, Math.floor(p.gold / 10)); if (interest) parts.push(['Interest', interest]);
   const s = Math.abs(p.streak), streak = s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0; if (streak) parts.push([p.streak > 0 ? 'Win streak' : 'Loss streak', streak]);
   if (won) parts.push(['Win', 1]);
+  if (upkeepOf(G, p)) parts.push([byId[p.carry.cid].name + '’s upkeep', -upkeepOf(G, p)]);
   if (won && G.on.political && G.law && G.law.id === 'triumph') parts.push(['Triumph', 2]);
   if (G.on.political && G.law && G.law.id === 'ostracism' && p.hp === Math.max(...alive(G).map(x => x.hp))) parts.push(['Ostracism', -2]);
   if (G.on.political && p.statesman === 'themistocles') parts.push(['Themistocles', 1]);
@@ -722,6 +844,7 @@ export function incomeOf(G, p, won) {
   if (G.on.scholarly && p.counsel.includes('keynes')) { const k = Math.floor(p.spentLast * (p.streak <= -2 ? .5 : .25)); if (k) parts.push(['Keynes', k]); }
   if (G.on.caravans && ctx.routes) parts.push(['Trade routes', ctx.routes * L.ROUTE_GOLD]);
   if (G.on.mythic && p.relics.some(r => r.id === 'draupnir')) parts.push(['Draupnir', 2]);
+  if (G.on.political && G.law && G.law.id === 'flood' && !won && p.streak < 0) parts.push(['Flood clause', 3]);
   if (G.on.political && G.law && G.law.id === 'dole') parts.push(['Grain dole', 2]);
   if (G.on.political && G.law && G.law.id === 'poorlaw' && p.hp === Math.min(...alive(G).map(x => x.hp))) parts.push(['Poor law', 4]);
   if (has(G, p, 'zimbabwe')) parts.push(['Great Zimbabwe', 2]);
@@ -739,7 +862,8 @@ function endRound(G, results) {
   for (const p of fallen) {
     p.out = order--; p.hp = 0;
     for (const u of [...p.roster, ...p.board, ...p.bench]) give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
-    p.roster = []; if (p.bot) returnShop(G, p); say(G, p === me ? 'You are out.' : `${p.name} is out.`);
+    p.roster = []; if (G.tablet === p.id) { const heir = shuffle(G.R, alive(G))[0]; G.tablet = heir ? heir.id : null; } // the Tablet never leaves the game with its keeper
+    if (p.bot) returnShop(G, p); say(G, p === me ? 'You are out.' : `${p.name} is out.`);
   }
   // playtests (tools/playtest-agora.mjs) set setup.untilLast to let the rivals play on after you fall
   if (me.hp <= 0 && !(G.setup.untilLast && rivals(G).length > 1)) { if (G.setup.untilLast) for (const p of rivals(G)) p.out = 1; G.over = {place: me.out, won: me.out === 1}; return; }
@@ -753,17 +877,29 @@ function endRound(G, results) {
       + (G.on.political && G.law && G.law.id === 'colonies' ? 1 : 0) + (G.on.political && p.statesman === 'augustus' ? 1 : 0) + (G.on.mythic && p.relics.some(r => r.id === 'sampo') ? 1 : 0));
     if (G.on.political && G.law && G.law.stages <= 0) { /* expired below */ }
   }
-  if (G.law) { if (roundOf(G.round + 1).step === 2 && roundOf(G.round + 1).stage >= 3) G.law.stages--; if (G.law.stages <= 0 && G.on.political) { G.lawPrev = G.law; } }
+  if (G.law && sits(G, roundOf(G.round + 1))) { G.law.stages--; if (G.law.stages <= 0) G.lawPrev = G.law; }
+  if (G.foes && roundOf(G.round).kind === 'pve') for (const p of rivals(G)) for (let n = G.foes.drops; n >= 1 || n > 0 && G.R() < n; n--) p.tray.push(randomComponent(G.R));
   for (const p of rivals(G)) botTurn(G, p, st);
   G.round++;
+  G.entrances = []; for (const p of alive(G)) enter(G, p);
   startRound(G);
 }
 
 // ------------------------------------------------------------------ the rivals' turn
+// a rival puts on what it holds: armour on Guardians, blades and rods on the rest, its best creature first
+const TOUGH = ['mail', 'cloak', 'girdle'];
+function arm(G, p) {
+  if (!G.foes) return;
+  const field = botArmyUnits(p);
+  for (const pass of [0, 1]) for (let i = p.tray.length - 1; i >= 0; i--) for (const u of field) {
+    if (!pass && (byId[u.cid].kinds[0] === 'guardian') !== TOUGH.includes(p.tray[i])) continue;
+    const r = giveItem(u.items, p.tray[i]); if (r) { u.items = r.items; p.tray.splice(i, 1); break; }
+  }
+}
 function botTurn(G, p, st) {
   const R = G.R, target = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)];
   if (!p.egg && st >= 4 && G.R() < .12) { const ds = eggList(G); if (ds.length) p.egg = pick(R, ds).id; }
-  while (p.lvl < target && p.gold >= 4 + (st >= 3 ? 10 : 0)) { p.gold -= 4; addXP(p, 4); }
+  while (p.lvl < target && spendable(G, p) >= 4 + (st >= 3 ? 10 : 0)) { p.gold -= 4; addXP(p, 4); }
   const keep = st <= 2 ? 10 : st <= 4 ? 30 : p.hp < 40 ? 0 : 20;
   // a wonder, now and then
   if (G.on.monumental && p.gold > keep + 4 && R() < .55) { const w = p.focus && G.wonders[p.focus].by == null ? p.focus : (regionWonders(G).filter(w => G.wonders[w.id].by == null)[0] || {}).id; if (w) { p.focus = w; lay(G, p, w, 2 + Math.floor(st / 2), false); } }
@@ -772,12 +908,13 @@ function botTurn(G, p, st) {
     for (let i = 0; i < SHOP; i++) {
       const cid = p.shop[i]; if (!cid) continue; const d = byId[cid], price = priceOf(G, cid);
       const fits = d.dragon || d.realm === p.realm || d.kinds[0] === p.kind || (!p.plain && botWants(p, cid)), pairs = p.roster.some(u => u.cid === cid && u.star < 3), room = p.roster.length < p.lvl + 4;
-      if (p.gold >= price && (fits || pairs || p.roster.length < p.lvl) && (room || pairs)) buy(G, i, p);
+      if (spendable(G, p) >= price && (fits || pairs || p.roster.length < p.lvl) && (room || pairs)) buy(G, i, p);
     }
-    if (p.gold - 2 < keep || rolls >= 5 || p.gold < 4) break; p.gold -= 2; rolls++; fillShop(G, p);
+    if (p.gold - 2 < keep || rolls >= 5 || spendable(G, p) < 4) break; p.gold -= 2; rolls++; fillShop(G, p);
   }
   const value = u => byId[u.cid].cost * STAR_COPIES[u.star] + (byId[u.cid].realm === p.realm || byId[u.cid].kinds[0] === p.kind ? 1.5 : 0);
-  while (p.roster.length > p.lvl + 4) { const w = p.roster.slice().sort((a, b) => value(a) - value(b))[0]; sell(G, w.uid, p); }
+  while (p.roster.length > p.lvl + 4) { const w = p.roster.filter(u => !isCarried(u)).sort((a, b) => value(a) - value(b))[0]; sell(G, w.uid, p); }
+  arm(G, p);
 }
 
 // ------------------------------------------------------------------ playing yourself, for tests and ?auto=1
@@ -788,11 +925,12 @@ export function autoTurn(G) {
     const q = G.pending[0];
     if (q.kind === 'senate') answer(G, {law: 0, buy: me.gold > 30 ? 1 : 0, bribe: !!q.bribe && G.R() < .5, move: moveReady(G) && G.R() < .5});
     else if (q.kind === 'tile' || q.kind === 'carousel') answer(G, 0);
+    else if (q.kind === 'bargain') answer(G, me.hp > 35 ? q.options[0] : 'refuse');
     else answer(G, q.options[0]);
   }
   const st = stageOf(G);
-  while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && me.gold >= 4 + (st >= 3 ? 10 : 0)) buyXP(G);
-  for (let k = 0; k < 3; k++) { for (let i = 0; i < SHOP; i++) if (me.shop[i] && me.gold >= priceOf(G, me.shop[i]) + 2) buy(G, i); if (me.gold > 30) roll(G); }
+  while (me.lvl < [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)] && spendable(G) >= 4 + (st >= 3 ? 10 : 0)) buyXP(G);
+  for (let k = 0; k < 3; k++) { for (let i = 0; i < SHOP; i++) if (me.shop[i] && spendable(G) >= priceOf(G, me.shop[i]) + 2) buy(G, i); if (me.gold > 30) roll(G); }
   while (me.bench.length > 6) sell(G, me.bench.filter(u => !isCarried(u)).sort((a, b) => byId[a.cid].cost - byId[b.cid].cost)[0].uid);
   autoPlace(G);
   for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.find(x => x.items.length < 3); if (u) giveItemTo(G, i, u.uid); }

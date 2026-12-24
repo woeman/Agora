@@ -1,6 +1,6 @@
 // Gives a still, robed figure (separate turban, face, robe, mantle, sleeve, hand and shoe parts, arms hanging, facing +z,
 // metres) the few bones bestiary/js/counsellor.js poses, and trims it to about 28k triangles. Made for ChatGPT's Ibn Sina,
-// Al-Farabi and Al-Ghazali (Dec 21); newer versions with the same part names can be put straight through it.
+// Al-Farabi and Al-Ghazali (v4.1, Dec 22); newer versions with the same part names can be put straight through it.
 //   npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp   (outside the repo)
 //   node tools/rig-robed.mjs <still.glb> bestiary/models/ph-<id>.glb
 import {NodeIO} from '@gltf-transform/core';
@@ -35,8 +35,8 @@ for (const n of names) skin.addJoint(node[n]);
 const step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function weights(part, [x, y]) {
   const side = x > 0 ? 'Left' : 'Right', chest = step(.92, 1.2, y);
-  if (/turban/.test(part)) return {Head: 1};
   if (/face/.test(part)) { const h = step(1.43, 1.5, y); return {Head: h, Spine: 1 - h}; }
+  if (/turban|eyeball|iris/.test(part)) return {Head: 1};
   if (/shoe/.test(part)) return {Hips: 1};
   if (/hand/.test(part)) { const h = step(.88, .83, y); return {[side + 'Hand']: h, [side + 'ForeArm']: 1 - h}; }
   if (/sleeve/.test(part)) { const s = step(1.43, 1.33, y), f = step(1.17, 1.03, y); return {Spine: 1 - s, [side + 'Arm']: s * (1 - f), [side + 'ForeArm']: s * f}; }

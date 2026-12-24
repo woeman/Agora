@@ -1,4 +1,5 @@
 // The Shallows' setup page. Every tap redraws from `setup`; Play carries it to the match in the address (shallows-setup.js).
+import {emblemArt, EMOJI} from './agora/emblems.js';
 import {CREATURES, REALMS} from '../../js/data.js';
 import {REGIONS, regionOf} from '../../js/regions.js';
 import {portrait} from './portraits.js';
@@ -36,7 +37,7 @@ function drawLayers() {
   $('layers').innerHTML = S.SHALLOWS_LAYERS.map(l => {
     const open = S.layerOpen(l.id), on = setup.layers.includes(l.id), [kind, all] = PICKS[l.id] || [];
     let h = `<div class="layer"><button type="button" class="switch" role="switch" aria-checked="${on}" data-layer="${l.id}"${open ? '' : ' disabled'}>
-      <i aria-hidden="true">${l.icon}</i><span><b>${esc(l.name)}</b><small>${open ? esc(l.line) : '🔒 Opens with a second region'}</small></span></button>`;
+      <i aria-hidden="true">${emblemArt(EMOJI[l.icon]) || l.icon}</i><span><b>${esc(l.name)}</b><small>${open ? esc(l.line) : '🔒 Opens with a second region'}</small></span></button>`;
     if (on && kind) h += `<details data-kind="${kind}"${opened.has(kind) ? ' open' : ''}><summary>Choose ${kind} · ${S.chosen(setup, kind).length} of ${all.length}</summary>
       <div class="picks">${all.map(o => `<button type="button" data-pick="${kind}:${o.id}"${press(!setup[kind].has(o.id))}><b>${esc(o.name)}</b><small>${esc(o.txt)}</small></button>`).join('')}</div></details>`;
     return h + '</div>';

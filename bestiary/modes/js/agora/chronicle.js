@@ -18,7 +18,8 @@ export function logBattle(G,r){
   if(!last)return;
   last.hp=Math.max(0,G.players[0].hp);
   last.seconds=+r.duration.toFixed(1);
-  last.crew=r.team.map(({cid,star,dealt,blocked,aid,finishes})=>({cid,star,dealt,blocked,aid,finishes}));
+  const plat=G.players[0].board.find(u=>u.plat)?.cid; // Saga's fourth star
+  last.crew=r.team.map(({cid,star,dealt,blocked,aid,finishes})=>({cid,star,dealt,blocked,aid,finishes,...cid===plat&&{plat:true}}));
 }
 
 export function tally(history){
@@ -38,7 +39,7 @@ export function tally(history){
         ledger.set(u.cid,s);
       }
       if(!present.has(u.cid)){s.rounds++;present.add(u.cid)}
-      s.star=Math.max(s.star,u.star);
+      s.star=Math.max(s.star,u.star);if(u.plat)s.plat=true;
       for(const k of ['dealt','blocked','aid','finishes'])s[k]+=u[k]||0;
       damage+=u.dealt||0;
     }
@@ -70,7 +71,7 @@ function table(rows,key){
   const sorted=rows.slice().sort((a,b)=>b[key]-a[key]),peak=sorted[0]?.[key]||1;
   if(!sorted.length)return '<p>No champions recorded.</p>';
   return sorted.map(u=>'<div class="chron-line">'+face(u)+'<div><strong>'+escape(byId[u.cid].name)+'</strong> '+
-    '<small>'+stars(u.star)+'</small><div class="chron-bar"><i style="width:'+100*u[key]/peak+'%"></i></div></div>'+
+    '<small>'+stars(u.star+(u.plat?1:0))+'</small><div class="chron-bar"><i style="width:'+100*u[key]/peak+'%"></i></div></div>'+
     '<b>'+number(u[key])+'</b></div>').join('');
 }
 
@@ -103,7 +104,7 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
         ${traits.length?'<p>'+traits.map(escape).join(' · ')+'</p>':''}
         ${record?'<p class="chron-record">'+escape(record)+'</p>':''}
       </div>
-      ${top?'<div class="chron-lead">'+face(lead)+'<div><span class="chron-kicker">Damage leader</span><h3>'+escape(byId[lead.cid].name)+' <small>'+stars(lead.star)+'</small></h3>'+
+      ${top?'<div class="chron-lead">'+face(lead)+'<div><span class="chron-kicker">Damage leader</span><h3>'+escape(byId[lead.cid].name)+' <small>'+stars(lead.star+(lead.plat?1:0))+'</small></h3>'+
       (form?'<em>'+escape(form.title)+'</em>':'')+'<p>'+number(lead.dealt)+' damage · '+Math.round(100*lead.dealt/s.damage)+'% of team</p><p>'+lead.rounds+(lead.rounds===1?' battle · ':' battles · ')+lead.finishes+(lead.finishes===1?' finishing blow':' finishing blows')+'</p></div></div>':''}
     </div>
     ${travel}

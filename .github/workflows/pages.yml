@@ -28,6 +28,7 @@ jobs:
       - run: node tools/test-bestiary.mjs
       - run: node tools/test-formation.mjs
       - run: node tools/test-flier-hits.mjs
+      - run: node tools/test-flier-aim.mjs
       - run: node tools/test-footwork.mjs
       - run: node tools/test-sapphire-arena.mjs
       - run: node tools/test-sapphire-landscape.mjs
@@ -35,8 +36,10 @@ jobs:
       - run: node tools/test-rank-podium.mjs
       - run: node tools/test-saga-gallery.mjs
       - run: node tools/test-saga-progress.mjs
+      - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
       - run: node tools/test-counsel-seat.mjs
+      - run: node tools/test-detail.mjs
       - run: node tools/build-web.js www
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

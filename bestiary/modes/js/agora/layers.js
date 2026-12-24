@@ -92,7 +92,7 @@ export const COUNSEL = [
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
 // The Middle East's three: the whole counsel pool in Saga, Quick Play and the Sundering (rules.js counselPool).
-// Figures and the two new portraits are ChatGPT's (Dec 20-21), rigged by tools/rig-robed.mjs; Ibn Sina's portrait is
+// Figures and the two new portraits are ChatGPT's (Dec 20-22), rigged by tools/rig-robed.mjs; Ibn Sina's portrait is
 // the main game's Avicenna.
 export const SAGA_COUNSEL = [
   {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
@@ -197,7 +197,14 @@ export const LAWS = [
   {id: 'ostracism', name: 'Ostracism', txt: 'The player with the most health earns 2 less gold each round.'},
   {id: 'phalanx', name: 'The Phalanx Decree', txt: 'Creatures standing beside another gain 12 armour.'},
 ];
-export const LAW_BY = Object.fromEntries(LAWS.map(l => [l.id, l]));
+// Saga IV only: four rulings out of Hammurabi's own code (the numbers are the laws they come from), put as rules of this game.
+export const CODE_LAWS = [
+  {id: 'eye', no: 196, name: 'An Eye for an Eye', txt: 'Whoever strikes a creature down loses a fifth of its own health.'},
+  {id: 'flood', no: 48, name: 'The Flood Clause', txt: 'No one owes for a flood: lose a fight, and get 3 more gold that round.'},
+  {id: 'builder', no: 229, name: 'The Builder’s Answer', txt: 'Each side’s costliest creature gains 30% health, but a lost fight costs 3 more health.'},
+  {id: 'scales', no: 108, name: 'Honest Weights', txt: 'Creatures that cost 4 or 5 cost 1 less gold.'},
+];
+export const LAW_BY = Object.fromEntries([...LAWS, ...CODE_LAWS].map(l => [l.id, l]));
 
 export const STATESMEN = [
   // seated at the first senate (one of two offered)
@@ -206,7 +213,7 @@ export const STATESMEN = [
   {id: 'cicero', name: 'Cicero', from: 'Rome', tier: 1, votes: 1, txt: '+1 vote. Votes you buy count double.',
     move: 'Filibuster', moveTxt: 'Once a stage: the vote is talked out and the old law stands, and you take 3 gold.'},
   {id: 'hammurabi', name: 'Hammurabi', from: 'Babylon', tier: 1, votes: 2, txt: '+2 votes. While a law you backed stands, your Mesopotamian creatures gain 15% health.',
-    move: 'Set in stone', moveTxt: 'Once a stage: the law you back, if it passes, lasts a second stage.'},
+    move: 'Set in stone', moveTxt: 'Once a stage: the law you back, if it passes, stands through the next senate too.'},
   {id: 'cyrus', name: 'Cyrus', from: 'Persia', tier: 1, votes: 1, txt: '+1 vote. Buying votes costs 1 gold, not 2.',
     move: 'The Cylinder', moveTxt: 'Once a stage: every player who backed your law gives you 1 gold.'},
   {id: 'themistocles', name: 'Themistocles', from: 'Athens', tier: 1, votes: 1, txt: '+1 vote. +1 gold every round.',
@@ -246,7 +253,14 @@ export const WONDERS = [
   {id: 'stonehenge', region: 'europe', name: 'Stonehenge', shape: 'stones', cost: 20, txt: 'Your creatures’ power fills 20% faster.'},
   {id: 'terracotta', region: 'asia', name: 'The Terracotta Army', shape: 'ranks', cost: 22, txt: 'Your creatures gain 12% health and 10 armour.'},
 ];
-export const WONDER_BY = Object.fromEntries(WONDERS.map(w => [w.id, w]));
+// Saga V only: the Ishtar Gate, raised in three courses, one after the other. Each is a race of its own. The beasts are the
+// real ones: lions along the Processional Way, then the bulls of Adad and the dragons of Marduk on the gate itself.
+export const GATE = [
+  {id: 'gate-lions', region: 'mideast', name: 'The Lions of the Way', short: 'Lions', shape: 'walls', cost: 14, txt: 'Your creatures attack 12% faster.'},
+  {id: 'gate-bulls', region: 'mideast', name: 'The Bulls of Adad', short: 'Bulls', shape: 'gate', cost: 20, txt: 'Your creatures gain 20 armour.'},
+  {id: 'gate-dragons', region: 'mideast', name: 'The Dragons of Marduk', short: 'Dragons', shape: 'gate', cost: 26, txt: 'Your creatures deal 15% more.'},
+];
+export const WONDER_BY = Object.fromEntries([...WONDERS, ...GATE].map(w => [w.id, w]));
 
 // ------------------------------------------------------------------ Terrestrial: lands and dice
 export const TERRAIN = {
@@ -278,12 +292,57 @@ export function regionFor(stage, home) {
 // Saga's starting health (Will, Dec 20: raise it if 32 isn't enough). At 32 a weak player was out before stage 3 in
 // 80% of simulated games and never saw high tide; at 60 they reach stage 3 in 99%, and the lobby lasts to about 4-2.
 export const SAGA_HP = 60;
-// The carried champion (saga-design.md): one champion follows you out of each Saga match you win. It arrives at one star
-// with no items (bot matches: a five-cost keeping three stars wins 98%, at one star 20%, a fresh team 2%). What it keeps is
-// its scars, one a match: less health, more damage, up to three. Coming alone is allowed, and stings: that much less health.
+// The carried champion (saga-design.md): one champion follows you out of each Saga match you win. It keeps its
+// stars (Will, Dec 22: let a player get attached to how a three-star looks) but not its items, and gains a scar a match: less health, more damage, up to three. Coming alone is allowed, and stings: that much less health.
+// How tough the rivals are in each encounter (Will, Dec 22: the second match must be harder than the first).
+//   drops    rivals start with an item component, get this many from every wild round (1.5: one, and half the time two), and wear them. Elsewhere they hold only carousel items.
+//   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
+//            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
+// Tuned with tools/playtest-saga.mjs.
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 2, nemeses: 1}, 5: {drops: 2, nemeses: 1}};
+// Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
+// edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
+// much bigger, GAP for each gold between them.
+//   far    fights from the back: assassins, who leap the line and open with a critical hit without needing the bond
+//   tank   stands in front: armour shredders. Your champion loses SHRED of its armour and takes PIERCE more from powers
+//   near   fights in front without the bulk: a wall, with WALL more health
+export const EDGE = {gap: .12, shred: .5, pierce: .1, wall: .1};
+export const NEMESES = {far: ['ghoul', 'nasnas', 'peri'], tank: ['mushussu', 'ifrit', 'djinn', 'pazuzu'], near: ['girtablilu', 'kusarikku', 'humbaba', 'whitediv', 'bahamut']};
+export const NEMESIS_WORDS = {far: 'They leap your front line.', tank: 'They shred armour.', near: 'They are hard to move.'};
+export const threatOf = d => d.range >= 2 ? 'far' : d.kinds[0] === 'guardian' || ['bulwark', 'juggernaut'].includes(d.role) ? 'tank' : 'near';
+// Upkeep (Will, Dec 22): a champion that arrived starred up costs gold every round, and that much is held back from every
+// spend so the bill can always be paid. By stars; his figure is the 2 for three stars.
+export const UPKEEP = [0, 0, 1, 2, 3];
+// Platinum, the fourth star (Will, Dec 22): Saga only, for a three-star that has now won two encounters with you.
+export const PLATINUM = {hp: 1.5, dmg: 1.5};
+// The travelling champion waits outside until the philosopher who first advised you in the Sundering is satisfied
+// (saga-design.md). None of them asks for a layer this match lacks: a trade route counts here without the Caravans.
+export const ENTRY_STAGE = 3; // in bot matches all three are met by 2-2, and Will wants it to arrive later in the game
+export const ENTRY = {
+  ibnsina: {ask: 'field three from one homeland on your floor', met: u => Object.keys(REALMS).some(r => realmCount(u, r) >= 3)},
+  alghazali: {ask: 'fall behind a rival on health', met: (u, p, G) => G.players.some(x => x !== p && x.hp > p.hp)},
+  alfarabi: {ask: 'hold a trade route: two each from two linked homelands', met: u => routesHeld(u).length > 0},
+};
 export const SAGA_ALONE = 15, SCAR_MAX = 3;
 export const scarHealth = n => 1 - .08 * Math.min(n, SCAR_MAX), scarDamage = n => 1 + .1 * Math.min(n, SCAR_MAX);
 export const SAGA_BLESSINGS = ['marduk', 'ishtar']; // Encounter 2 · Divine (claude-saga-prompt.md)
+// Encounter 3 · Mythic. There is one Tablet of Destinies and four keepers. A rival opens stage 2 holding it; beat whoever
+// holds it and it is yours. Relics come at every carousel, because a Saga match is over before the usual stage 6.
+// Then the midpoint trade (saga-design.md): one more relic, paid for in health and with a scar on your champion.
+export const TABLET = {kin: 1.4, rest: 1.15, realm: 'mesopotamia'};
+export const TABLET_TXT = 'There is only one. While you hold it, your Mesopotamian creatures’ power fills 40% faster and everyone else’s 15%. Lose a fight and the winner takes it.';
+export const BARGAIN = {round: '3-2', hp: 10};
+export const SAGA_NO_RELIC = ['tablet', 'tripod']; // the Tablet is fought over, and the Tripod needs lands to read
+// Encounter 4 · Political. Hammurabi or Cyrus takes your seat before round one. The senate sits twice a stage, and its second
+// sitting takes the carousel's day, so every keeper is paid an item part for turning up.
+export const SENATE_STEPS = {4: [1, 4]}, SAGA_STATESMEN = ['hammurabi', 'cyrus'];
+// Encounter 5 · Monumental. Mesopotamian creatures on your floor lay a brick each, every round. The carousel's day is a building day.
+export const MASON = 'mesopotamia';
+export const LABOUR = [
+  {id: 'bricks', name: 'Lay bricks', n: 7, txt: '7 bricks on the course now rising.'},
+  {id: 'wages', name: 'Take wages', n: 6, txt: '6 gold.'},
+  {id: 'tools', name: 'Borrow tools', n: 2, txt: 'Two item parts. No one asks for them back.'},
+];
 export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
 export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));
 export const TIDE_HIGH = 2;
