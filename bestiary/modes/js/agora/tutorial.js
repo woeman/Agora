@@ -83,11 +83,11 @@
   // ---------------------------------------------------------------- deck: the how-to sheet
   // a page: {icon (emoji) | img (url), title, text, list: [[icon, bold, rest]], dia: html}
   function pageHTML(p) {
-    const art = p.img ? `<img src="${esc(p.img)}" alt="">` : esc(p.icon || '✦');
+    const art = p.img ? `<img src="${esc(p.img)}" alt="">` : p.svg || esc(p.icon || '✦');
     let h = `<div class="at-art"><span class="at-ring"></span><div class="at-medal">${art}</div></div><h3>${esc(p.title)}</h3>`;
     if (p.text) h += `<p>${esc(p.text)}</p>`;
     if (p.dia) h += `<div class="at-dia">${p.dia}</div>`;
-    if (p.list) h += `<ul>${p.list.map(([i, b, r]) => `<li><span class="at-i">${esc(i)}</span><span><b>${esc(b)}</b> ${esc(r || '')}</span></li>`).join('')}</ul>`;
+    if (p.list) h += `<ul>${p.list.map(([i, b, r, svg]) => `<li><span class="at-i">${svg || esc(i)}</span><span><b>${esc(b)}</b> ${esc(r || '')}</span></li>`).join('')}</ul>`;
     if (p.after) h += `<p>${esc(p.after)}</p>`;
     return h;
   }
@@ -191,9 +191,10 @@
     style(); queue.push([key, card]); if (!tipping) nextTip();
   }
   function nextTip() {
+    if (queue.length && document.querySelector('#modal.show')) { tipping = true; setTimeout(nextTip, 500); return; } // never over a choice
     const q = queue.shift(); if (!q) { tipping = false; return; } tipping = true;
     const [key, c] = q; mark(key);
-    const t = el('at-tip', `<div class="at-ic">${esc(c.icon || '✦')}</div><div><div class="at-n">${esc(c.kicker || 'New')}</div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div><button class="at-b pri at-ok">Got it</button>`);
+    const t = el('at-tip', `<div class="at-ic">${c.svg || esc(c.icon || '✦')}</div><div><div class="at-n">${esc(c.kicker || 'New')}</div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div><button class="at-b pri at-ok">Got it</button>`);
     document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('show'));
     const go = () => { clearTimeout(tm); t.classList.remove('show'); setTimeout(() => { t.remove(); nextTip(); }, reduce() ? 0 : 420); };
     const tm = setTimeout(go, c.ms || 12000);
