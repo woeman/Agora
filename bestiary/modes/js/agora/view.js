@@ -243,7 +243,7 @@ function tellNews() {
   });
 }
 const scarWord = n => n + (n === 1 ? ' scar' : ' scars');
-const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.';
+const scarLine = n => scarWord(n) + ': ' + Math.round(100 * L.scarHealth(n) - 100) + '% health, +' + Math.round(100 * L.scarDamage(n) - 100) + '% damage.' + (n >= L.SCAR_MAX ? ' More scars change nothing now.' : '');
 function change(fn) {
   const before = R.snapshot(G), result = fn();
   if (before && before !== R.snapshot(G)) {
