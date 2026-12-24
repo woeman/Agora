@@ -48,7 +48,7 @@ def main(arena, desk, phone, out, conf):
         size = {'desk': 3400, 'phone': 1680}[which]; h, w = z.shape
         img = (y[..., ::-1] * 255 + .5).astype(np.uint8)
         if w > size: img = cv2.resize(img, (size, round(h * size / w)), interpolation=cv2.INTER_AREA)
-        cv2.imwrite(f'{out}/{arena}-{which}.webp', img, [cv2.IMWRITE_WEBP_QUALITY, 84])
+        cv2.imwrite(f'{out}/{arena}-{which}.webp', img, [cv2.IMWRITE_WEBP_QUALITY, 91])
         # what may move
         k = 640 / max(w, h); q = (round(w * k), round(h * k)); L = np.array([.2126, .7152, .0722], np.float32)
         fire = cv2.GaussianBlur(rgb(ch, 'Combined_fire') @ L, (0, 0), max(1, w / 700)); day = cv2.GaussianBlur(rgb(ch, 'Combined_day') @ L, (0, 0), max(1, w / 700))

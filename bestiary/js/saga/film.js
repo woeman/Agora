@@ -70,6 +70,7 @@ function texture(img, colour) {
 
 // set: {id, name, A (the light on the champions), fires: [[x, y, z, height], ...], fire: how much firelight flickers,
 //       shade: [colour, opacity] of the champions' shadows, motes: {n, low, size, tone} dust in the air,
+//       close: how much nearer a wide screen looks than the picture was taken from,
 //       crowd: true when the picture's living parts include people, who stir at a knockout and at the bell}
 export function filmSet(set) {
   let base = '../', meta = null, bin = null; const reels = {}; // the loaded pictures, kept for a rematch
@@ -88,7 +89,7 @@ export function filmSet(set) {
   function cameraPose(C) {
     const m = meta[side(C)], {look, pitch, radius} = m;
     const home = [look[0], look[1] + radius * Math.sin(pitch), look[2] + radius * Math.cos(pitch)];
-    C.zoom = FOV / Math.min(m.ty, m.tx / C.aspect); C.updateProjectionMatrix();
+    C.zoom = FOV / Math.min(m.ty, m.tx / C.aspect) * (C.aspect >= 1 ? set.close || 1 : 1); C.updateProjectionMatrix();
     return {look, home};
   }
 
