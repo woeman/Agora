@@ -17,6 +17,7 @@ export function dressStone(P,maps,clock,enabled) {
   };
   for(const [family,keys] of Object.entries(families)) for(const name of keys){
     const material=P[name];
+    material.userData.still=true; // it colours the stone and never moves it (court-solid.js)
     material.customProgramCacheKey=()=>'nocturne-'+family+'-1';
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{uWear:enabled,uCrag:{value:maps.slate},uClock:clock});
