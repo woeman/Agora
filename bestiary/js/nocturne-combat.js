@@ -61,7 +61,7 @@ const impact=(d,t)=>d&&d.g.visible&&!d.dead&&t.figs.get(d.key)===d;
 const body=f=>airPoint(f,undefined,.52);
 const colour=f=>spells[f?.cid]?.[0]||amber;
 function direction(source,target){
-  return source?target.g.position.clone().sub(source.g.position).setY(0).normalize():new Vector3();
+  return source?(target.air?airPoint(target,undefined,0):target.g.position.clone()).sub(source.g.position).setY(0).normalize():new Vector3();
 }
 
 // Fafnir's four clips already include the forward stride. Match the impact
