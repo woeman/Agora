@@ -229,10 +229,10 @@ def build():
     lamp((0, 7.9, 2.9), 150, (1., .68, .30), .5); lamp((0, 11.6, 2.6), 160, (.35, .55, 1.), .8)
 
     # fire: two bowls by the dais, two at the front, and hanging lamps in the cells
-    coal = glow('coal', (1, .22, .03), 7)
+    coal = glow('coal', (1, .22, .03), 4)
     for px, py, g_ in ((-1.75, 7.85, .87), (1.75, 7.85, .87), (-4.75, -5.15, -.05), (4.75, -5.15, -.05)):
         blocks('bowl-stand', [(px, py, g_ + .3)], (.52, .52, .62), black, wear=.03, bump=.003, cuts=(5, 5, 5), seed=3); o = lathe('bowl', [(.02, .62), (.14, .63), (.22, .70), (.42, .86), (.45, .95), (.41, .95), (.36, .87), (.02, .80)], bronze, 48); o.location = (px, py, g_)
-        rubble('coals', 40, lambda R: (px + R.normal(0, .14), py + R.normal(0, .14)), coal, (.05, .13), 3, lambda x, y: g_ + .84); lamp((px, py, g_ + 1.35), 270, (1., .60, .27), .16)
+        rubble('coals', 40, lambda R: (px + R.normal(0, .14), py + R.normal(0, .14)), coal, (.05, .13), 3, lambda x, y: g_ + .84); lamp((px, py, g_ + 1.8), 250, (1., .60, .27), .2)
     glass = glow('lamp', (1., .50, .14), 22)
     for sx in (-1, 1):
         for i, c in enumerate(cells):

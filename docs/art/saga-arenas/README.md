@@ -1,5 +1,7 @@
 # Saga Arenas III–V — Polish & Preview Notes
 
+> **Superseded (25 Dec 2026).** Will asked for a full realistic refinement, so these models are being replaced by film sets: see [blender/saga-film](../../../blender/saga-film/README.md). This page describes the earlier models, kept in Git history.
+
 Polished GLB models, loaders, build sources, and live mid-fight review screenshots for the three desert Saga arenas (Maps III–V), wired as standalone previews without altering menus, Saga progression, combat, items, champions, or existing arenas.
 
 ## Summary

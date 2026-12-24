@@ -33,13 +33,44 @@ def glazed():
     k.finish(k.principled(**{'Base Color': col, 'Roughness': r, 'Specular IOR Level': .55, 'Normal': n}))
     g.data.materials.clear(); g.data.materials.append(k.m)
     s = 5.75; g.scale = (6.9, 5.6, s); lo = min(v[2] for v in g.bound_box); g.location = (0, 11.2, .86 - lo * s); g.name = 'gate'
+    # the model's modern-looking grille under the arch goes, so the street shows through
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(g.data); sx, sy, sz = g.scale; ox, oy, oz = g.location
+    out = [f for f in bm.faces if all(abs(v.co.x * sx + ox) < 1.12 and 12.6 < v.co.y * sy + oy < 14.4 and 1.2 < v.co.z * sz + oz < 5.1 for v in f.verts)]
+    print('grille faces', len(out)); bmesh.ops.delete(bm, geom=out, context='FACES'); bm.to_mesh(g.data); bm.free()
     return g
+
+def friezes():
+    """A band of white rosettes in raised glazed brick across each tower, over the model's round openings (they read as eyes)."""
+    blue = stone('blue brick', (.028, .145, .31), (.012, .075, .215), stain=(.24, .17, .10), scale=1.6, rough=.30, dust=.2, pits=.25, island=.75, crack=.15, edge=.25)
+    gold = stone('gold brick', (.78, .40, .07), (.55, .22, .03), stain=(.20, .12, .06), scale=2, rough=.35, dust=.12, pits=.25, island=.6, crack=.1, edge=.2)
+    white = stone('white glaze', (.70, .64, .52), (.44, .37, .27), stain=(.26, .17, .10), scale=3, rough=.4, dust=.25, pits=.6, island=.2, crack=.5, edge=.3)
+    clay = plain('mortar', (.13, .095, .062))
+    y = 8.70
+    for cx in (-3.82, 3.82):
+        w = 1.40
+        brick_wall('frieze', (cx - w, y), (cx + w, y), 9.36, 10.38, .26, blue, brick=(.30, .092), seed=60 + int(cx), jitter=.003, wear=.006)
+        for z in (9.31, 10.36): brick_wall('fillet', (cx - w - .03, y - .03), (cx + w + .03, y - .03), z, z + .10, .28, gold, brick=(.24, .095), seed=70 + int(cx), jitter=.002, wear=.008)
+        mesh('mortar', [(cx - w, y - .118, 9.36), (cx + w, y - .118, 9.36), (cx + w, y - .118, 10.38), (cx - w, y - .118, 10.38)], [(0, 1, 2, 3)], clay)
+        V, F, K = [], [], []
+        for q in range(5):
+            x = cx + (q - 2) * .54; z = 9.86
+            for a in np.arange(12) * math.pi / 6:   # petals: low domes, wider at the tip
+                b = len(V); c, s_ = math.cos(a), math.sin(a); n = 14; V.append((x + c * .145, y - .165, z + s_ * .145))
+                for ring, h in ((.6, -.157), (1., -.128)):
+                    for t in np.arange(n) * 2 * math.pi / n:
+                        u = .145 + .075 * ring * math.cos(t); v = .038 * ring * math.sin(t) * (1 + .35 * math.cos(t)); V.append((x + c * u - s_ * v, y + h, z + s_ * u + c * v))
+                F += [(b, b + 1 + i, b + 1 + (i + 1) % n) for i in range(n)] + [(b + 1 + i, b + 1 + n + i, b + 1 + n + (i + 1) % n, b + 1 + (i + 1) % n) for i in range(n)]
+            K.append((x, z))
+        mesh('petals', V, F, white, smooth=True)
+        for i, (x, z) in enumerate(K):
+            o = lathe('heart', [(.064, 0), (.06, .022), (.038, .042), (.01, .048)], gold, 24); o.location = (x, y - .13, z); o.rotation_euler = (math.pi / 2, 0, 0)
 
 
 def build():
     s = start(); light_groups('day', 'fire')
     sky((-.62, -.70, .50), strength=.75, sun=4.6, size=.012, colour=(1., .80, .56), zenith=(.13, .27, .56), horizon=(.86, .70, .50))
-    gate = glazed()
+    gate = glazed(); friezes()
     pale = stone('pale', (.80, .70, .54), (.63, .53, .39), stain=(.24, .17, .11), scale=1.0, rough=.82, dust=.30, pits=.45, island=.38, crack=.30, edge=.3)
     way = stone('way', (.55, .44, .30), (.355, .27, .18), scale=.9, dust=.85, pits=1., island=.5, sandy=-.10, crack=.7)
     trim = stone('trim', (.50, .39, .26), (.33, .25, .165), scale=1.3, dust=.5, pits=.9, island=.5, sandy=-.2)
