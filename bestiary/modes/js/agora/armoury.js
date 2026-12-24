@@ -60,7 +60,7 @@ function itemTile(id,chosen,plan,part,core){
   const note=part?'+ '+itemName(partner):plan.held?'In tray':plan.ready?'Ready':core?'Core item':'';
   return `<button class="relic-tile" data-item="${id}" aria-pressed="${id===chosen}"
     title="${itemName(id)} · ${bonuses(id)}" data-ready="${plan.ready}">
-    ${icon(id)}<b>${itemName(id)}</b>${note?'<small>'+note+'</small>':''}</button>`;
+    ${icon(id)}<b>${itemName(id)}</b>${part?'':'<span class="tile-recipe" aria-hidden="true">'+id.split('+').map(c=>icon(c)).join('<i>+</i>')+'</span>'}${note?'<small>'+note+'</small>':''}</button>`;
 }
 
 export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
@@ -69,7 +69,10 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
   unit=unit||units[0];
   const initialPart=isComp(id)?id:'';
   let chosen=initialPart?'':id;
-  const state={part:initialPart,filter:'All',query:''};
+  // From a champion (Will, Dec 20): open on that champion's suggested items, with the chosen one's recipe beside it.
+  const fromChampion=!!unit&&!initialPart&&(!id||recommendations(inspectUnit(G,unit),p.tray).some(o=>o.id===id));
+  const state={part:initialPart,filter:fromChampion?'Build':'All',query:''};
+  const direct=!!id&&!initialPart;
   const count=part=>p.tray.filter(c=>c===part).length;
   const candidates=()=>unit?recommendations(inspectUnit(G,unit),p.tray):[];
   const plan=key=>fitItem(unit?.items,p.tray,key);
@@ -94,9 +97,9 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
       <section class="arm-library">
         <div class="arm-filters">
           <input type="search" data-search aria-label="Search items, effects and ingredients" placeholder="Search by name, effect or ingredient" autocomplete="off">
-          <select data-filter aria-label="Filter items">${sections.map(k=>'<option value="'+k+'">'+(k==='Build'?'Suggested':k==='All'?'All items':k)+'</option>').join('')}</select>
+          <select data-filter aria-label="Filter items">${sections.map(k=>'<option value="'+k+'"'+(k===state.filter?' selected':'')+'>'+(k==='Build'?'Suggested for '+esc(byId[unit.cid].name):k==='All'?'All items':k)+'</option>').join('')}</select>
         </div>
-        <button class="arm-chart-toggle" data-chart aria-pressed="false">Recipe chart: every pair at a glance</button>
+        <button class="arm-chart-toggle" data-chart aria-pressed="false">▦ Recipe chart · every pair at a glance</button>
         <div class="component-title">Choose a component to see its eight recipes</div>
         <div class="component-rail">${parts}</div>
         <div class="arm-count"><span aria-live="polite"></span><button data-reset>Clear</button></div>
@@ -108,8 +111,8 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
   const grid=q('.relic-grid'),details=q('.arm-details'),input=q('[data-search]'),filter=q('[data-filter]'),exit=q('[data-done]');
   const detail=active=>{
     pane.classList.toggle('reading-item',!!active);
-    exit.textContent=active?'All items':'Back';
-    details.innerHTML=chosen?inspectItem(G,unit,chosen):'';
+    exit.textContent=active&&!direct?'All items':'Back';
+    details.innerHTML=chosen?(active?'<button class="arm-all" data-all>‹ All items</button>':'')+inspectItem(G,unit,chosen):'';
     details.scrollTop=0;
   };
   // The recipe chart (Will, Dec 18: easier to see how items combine): the eight components across and down, the
@@ -156,15 +159,18 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
       if(state.filter==='Build'){state.part='';state.query=input.value='';}
       refresh();
     }else if(e.target.hasAttribute('data-bearer')){
-      unit=units[+e.target.value];refresh(narrow()&&pane.classList.contains('reading-item'));
+      unit=units[+e.target.value];
+      const build=filter.querySelector('[value=Build]');if(build)build.textContent='Suggested for '+byId[unit.cid].name;
+      refresh(narrow()&&pane.classList.contains('reading-item'));
     }
   };
   box.onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
     const d=b.dataset;
+    if(d.all!=null){detail(false);grid.querySelector('[aria-pressed=true]')?.focus();return;}
     if(d.done!=null){
-      if(pane.classList.contains('reading-item')){
+      if(pane.classList.contains('reading-item')&&!direct){
         detail(false);grid.querySelector('[aria-pressed=true]')?.focus();return;
       }
       return back();
