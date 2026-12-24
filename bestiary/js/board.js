@@ -1456,7 +1456,7 @@ export class Board {
     if (raw > .25 || !this.R.getPixelRatio) return; // a hidden tab or a stalled frame says nothing about the steady rate
     const top = this.ratioTop(), now = this.R.getPixelRatio(), P = this.paceState ||= {avg: 1 / 60, slow: 0, fast: 0, hold: 0};
     if (now > top + .01) { this.R.setPixelRatio(top); return; } // the window grew, or an arena set a lower cap
-    if (this.still) return;
+    if (this.still || this.backstage?.busy) return; // champions arriving make for uneven frames that fewer pixels wouldn't cure
     P.avg += (raw - P.avg) * .05; P.hold = Math.max(0, P.hold - raw);
     // Did the last step down help? If the picture runs no faster, something other than its sharpness is slow (or the
     // device holds itself to 30 frames to save power), so give the detail back and leave it alone for a minute.
