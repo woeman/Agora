@@ -16,7 +16,7 @@ const pictureBytes=t=>{const i=t.image;return i?.width?i.width*i.height*5.3:0};
 function costume(root){
   const parts=[],pictures=new Set();
   root.traverse(o=>{
-    if(!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine)return;
+    if(!o.layers.mask || (!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine))return; // a plinth's pieces are only handles (plinths.js)
     parts.push(o);
     for(const m of [o.material].flat()){
       if(!m)continue;
@@ -52,7 +52,7 @@ export function createBackstage(board){
     job.f=f;f.g.position.copy(WINGS);
     setLevel(f,2);
     Object.assign(job,costume(f.g));
-    f.g.traverse(o=>{o.layers.set(LAYER);o.frustumCulled=false});
+    f.g.traverse(o=>{if(o.layers.mask)o.layers.set(LAYER);o.frustumCulled=false});
     for(const o of job.parts){for(let p=o.parent;p && p!==f.g.parent;p=p.parent)p.visible=true;o.visible=false;}
     if(f.detail?.shade)job.parts=job.parts.filter(o=>o!==f.detail.shade);
     job.ready=false;

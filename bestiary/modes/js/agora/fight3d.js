@@ -799,7 +799,7 @@ export async function play3d(B, o, done) {
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
   $('h3t').textContent = o.foe || '';
-  let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false; // a beat to look at both sides before the first blow
+  let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false, score = ''; // a beat to look at both sides before the first blow
   sfx('horn', .45);
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
@@ -841,7 +841,10 @@ export async function play3d(B, o, done) {
       else contactSound(event);
     }
     const a = B.units.filter(u => u.alive && u.side === 'A').length, n = B.units.filter(u => u.alive && u.side !== 'A').length;
-    $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
+    if (score !== a + '/' + n) { // only when it changes: rewriting it every frame made the page lay itself out again each time
+      score = a + '/' + n;
+      $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
+    }
     if (B.over) {
       b.watch?.stop();
       b.watch=null;

@@ -55,8 +55,37 @@ const solid=o=>o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material);
 const plainCaster=o=>o.isSkinnedMesh && !o.material.alphaTest && !o.material.alphaMap && !o.customDepthMaterial &&
   !o.morphTargetInfluences?.length;
 
+// The philosophers came in with a separate skeleton for every garment, fourteen each, and each one was worked out and sent
+// to the graphics card in every frame. Join them: one skeleton that holds every bone they use, and the skins renumbered.
+export function oneSkeleton(model){
+  const skins=[];model.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});
+  const old=new Set(skins.map(o=>o.skeleton));
+  if(old.size<2)return;
+  const bones=[],inverses=[],places=new Map(),numbers=new Map();
+  for(const s of old)numbers.set(s,s.bones.map((bone,i)=>{
+    // the same bone can be bound in two ways, so it is known by both
+    const key=bone.uuid+s.boneInverses[i].elements.map(x=>x.toFixed(6)).join();
+    if(!places.has(key)){places.set(key,bones.length);bones.push(bone);inverses.push(s.boneInverses[i]);}
+    return places.get(key);
+  }));
+  const whole=new T.Skeleton(bones,inverses),owner=new Map();
+  for(const o of skins){
+    const map=numbers.get(o.skeleton),{skinIndex:from}=o.geometry.attributes;
+    if(owner.has(o.geometry) && owner.get(o.geometry)!==o.skeleton)o.geometry=o.geometry.clone();
+    if(owner.get(o.geometry)!==o.skeleton){
+      owner.set(o.geometry,o.skeleton);
+      const to=new (bones.length>255?Uint16Array:Uint8Array)(from.count*4);
+      for(let i=0;i<from.count;i++)for(let j=0;j<4;j++)to[i*4+j]=map[from.getComponent(i,j)]??0;
+      o.geometry.setAttribute('skinIndex',new T.BufferAttribute(to,4));
+    }
+    o.bind(whole,o.bindMatrix);
+  }
+  for(const s of old)s.dispose();
+}
+
 // Prepare a loaded model, before it is first shown. `casts` says which of its meshes throw a shadow on the board.
 export async function lighten(model,casts){
+  oneSkeleton(model);
   model.updateMatrixWorld(true);
   const list=[],arrays=[],known=new Map();
   model.traverse(o=>{list.push(o)});

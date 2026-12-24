@@ -4,13 +4,13 @@
 #arena3d.on{display:block}
 #gl3{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov3{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#ov3 .tag{position:absolute;left:0;top:0;width:44px;margin-left:-22px;display:flex;flex-direction:column;align-items:center;gap:1px}
+#ov3 .tag{position:absolute;left:0;top:0;width:44px;margin-left:-22px;display:flex;flex-direction:column;align-items:center;gap:1px;will-change:transform}
 #ov3 .tag .st{font-size:10px;color:var(--gold2,#f0d48a);line-height:1;text-shadow:0 1px 2px #000}
 #ov3 .tag .hp,#ov3 .tag .mp{width:100%;height:3.5px;background:rgba(0,0,0,.65);border-radius:2px;overflow:hidden}#ov3 .tag .mp{height:2px}
-#ov3 .tag .hp i,#ov3 .tag .mp i{display:block;height:100%;width:100%;transition:width .12s}
+#ov3 .tag .hp i,#ov3 .tag .mp i{display:block;height:100%;width:100%;transform-origin:0 50%}
 #ov3 .tag.you .hp i{background:linear-gradient(90deg,#3fb0f0,#8fe0ff)}#ov3 .tag.them .hp i{background:linear-gradient(90deg,#e83a4e,#ff8a96)}
 #ov3 .tag .mp i{background:#c9a6ff}#ov3 .tag.sh .hp{box-shadow:0 0 0 1px #f0d48a}#ov3 .tag.stun .st::after{content:' ✶';color:#fff}
-#ov3 .num{position:absolute;left:0;top:0;font:700 14px 'Cinzel',serif;color:#ffd0c8;text-shadow:0 1px 3px #000;white-space:nowrap;transform-origin:center}
+#ov3 .num{position:absolute;left:0;top:0;font:700 14px 'Cinzel',serif;color:#ffd0c8;text-shadow:0 1px 3px #000;white-space:nowrap;transform-origin:center;will-change:transform,opacity}
 #ov3 .num.ab{color:#ffb06a;font-size:16px}#ov3 .num.po{color:#8fe08a;font-size:12px}#ov3 .num.li{color:#cfe0ff}#ov3 .num.he{color:#8fffb0}#ov3 .num.mi{color:#ccc;font-style:italic;font-size:12px}
 #ov3 .num.cast{font:italic 600 15px 'Cormorant Garamond',serif;color:#f0d48a;margin-left:-40px}
 #ov3 .num.crit{color:#ffd76a}#ov3 .num.big{font-size:21px;color:#fff0d8;text-shadow:0 0 6px #ff6a3a,0 1px 3px #000}
@@ -43,13 +43,14 @@ main{position:relative;z-index:1}
 .floor.in3d .foecap{background:rgba(7,6,10,.6);padding:2px 6px;border-radius:3px}
 .floor.in3d #ov3 .tag .hp,.floor.in3d #ov3 .tag .mp{display:none}
 /* A spell about to go off: the full mana bar pulses (Dec 18) */
-#ov3 .tag.ready .mp{animation:manaReady .45s ease-in-out infinite alternate}
+#ov3 .tag.ready .mp{position:relative;overflow:visible;box-shadow:0 0 2px 0 rgba(201,166,255,.5)}
+#ov3 .tag.ready .mp::after{content:'';position:absolute;inset:0;border-radius:2px;box-shadow:0 0 7px 2px rgba(214,186,255,.95);animation:manaReady .45s ease-in-out infinite alternate}
 #ov3 .tag.ready .mp i{background:#e6d2ff}
-@keyframes manaReady{from{box-shadow:0 0 2px 0 rgba(201,166,255,.5)}to{box-shadow:0 0 7px 2px rgba(214,186,255,.95)}}
+@keyframes manaReady{from{opacity:0}to{opacity:1}}
 /* The round's top damage dealer, named as the fight ends */
 #mvp3{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);padding:6px 16px;border-radius:999px;background:rgba(10,14,30,.72);border:1px solid rgba(240,212,138,.6);
   font:700 clamp(13px,3.4vw,18px) 'Cinzel',serif;color:#f6dca0;letter-spacing:.04em;white-space:nowrap;pointer-events:none;opacity:0;z-index:6}
 #mvp3.show{animation:mvp 2.6s ease-out forwards}
 #mvp3 b{color:#fff}
 @keyframes mvp{0%{opacity:0;transform:translate(-50%,-30%)}12%{opacity:1;transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#ov3 .tag.ready .mp{animation:none;box-shadow:0 0 5px 1px rgba(214,186,255,.9)}}
+@media (prefers-reduced-motion:reduce){#ov3 .tag.ready .mp::after{animation:none;box-shadow:0 0 5px 1px rgba(214,186,255,.9)}}
