@@ -13,7 +13,7 @@ const H = id => '../../art/h/' + id + '.webp';
 // ------------------------------------------------------------------ the basics every mode shares
 export const BASICS = [
   {img: C('lamassu'), title: 'Last keeper standing',
-    text: 'You and seven rivals each build an army of mythic creatures. Every round your army fights on its own. Lose a fight and you lose health.',
+    text: 'You and your rivals each build an army of mythic creatures. Every round your army fights on its own. Lose a fight and you lose health.',
     after: 'The last player with health left wins the lobby.'},
   {img: C('huma'), title: 'Buy from the shop',
     text: 'Tap a card to buy it for the gold shown. To read its abilities first, turn on Inspect and tap the card.',
@@ -34,7 +34,7 @@ export const BASICS = [
   {icon: '⛁', title: 'Gold',
     list: [['⛁', '5 gold', 'every round, win or lose.'], ['🏦', 'Interest:', '1 more for every 10 you save, up to 5.'], ['🔥', 'Streaks:', 'win or lose two or more in a row for extra gold.'], ['💰', 'Selling', 'gives you back what you paid.']]},
   {icon: '⚔', title: 'The rounds',
-    list: [['🐾', 'Wild creatures', 'fill the first three rounds and end each stage. Beat them for item parts.'], ['🧑‍🤝‍🧑', 'Rivals', 'most rounds: one of the seven, chosen as the fight opens.'], ['🎠', 'The carousel', 'mid-stage: everyone takes a creature carrying an item, lowest health first.'], ['🗡', 'Items:', 'tap one in your tray, then a creature. Two parts forge a full item.']]},
+    list: [['🐾', 'Wild creatures', 'fill the first three rounds and end each stage. Beat them for item parts.'], ['🧑‍🤝‍🧑', 'Rivals', 'most rounds: one of them, chosen as the fight opens.'], ['🎠', 'The carousel', 'mid-stage: everyone takes a creature carrying an item, lowest health first.'], ['🗡', 'Items:', 'tap one in your tray, then a creature. Two parts forge a full item.']]},
   {img: C('fafnir'), title: 'Dragons',
     text: 'Each region has dragons asleep in eggs. Meet an egg’s quest in your fights and it hatches. From level 7 its dragon can turn up in your shop.',
     after: 'A dragon takes two places, and only one can be on the floor.'},
@@ -45,7 +45,7 @@ export const BASICS = [
 // the same basics on one page, for the bigger modes
 const BASICS_SHORT = {icon: '📖', title: 'The basics',
   list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['⛁', 'Sell', 'a creature: tap it, then Sell. Or drag it onto the shop, or press E.'], ['◈', 'Traits', 'shows bonuses for shared realms, kinds and roles. Tap an emblem for details.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
-  after: 'Classic’s guide teaches each of these slowly.'};
+};
 
 // ------------------------------------------------------------------ a page for each layer
 export const LAYER_PAGES = {
@@ -69,7 +69,7 @@ export const LAYER_PAGES = {
     list: [['🗳', 'Buy votes', 'with gold, or take a rival’s bribe to vote their way.'], ['👤', 'A statesman', 'takes your seat: extra votes and a special move once a stage.'], ['🏆', 'Win fights', 'and a greater statesman answers your call.']]},
   monumental: {icon: '🗿', title: 'Wonders',
     text: 'Each region has wonders. Lay gold on one, a little each round. The first player to finish it keeps its power for good.',
-    list: [['🏛', 'Tap Wonders', 'or the skyline above your floor to build.'], ['↩', 'Beaten to it?', 'You get half your stone back as gold.']]},
+    list: [['🏛', 'Tap Wonders', 'to build.'], ['↩', 'Beaten to it?', 'You get half your stone back as gold.']]},
   terrestrial: {icon: '🎲', title: 'Lands and dice',
     text: 'You pick a home tile with a number. Two dice roll every round, and your tile pays when its number comes up.',
     list: [['6', '6 and 8', 'come up most but pay least.'], ['2', '2 and 12', 'are rare and pay most.'], ['7', 'A seven', 'sends raiders to a number until the next seven.']]},
@@ -87,13 +87,33 @@ const INTRO = {
   custom: {icon: '✦', title: 'Your own mix', text: 'You ticked your own set of layers. Here is what each one adds.'},
 };
 
+// Saga: what each encounter adds to the basics
+const TRAVELLER_PAGE = {icon: '⚔', title: 'The one who came with you',
+  text: 'Your champion waits outside until stage 3, and until your first adviser is satisfied. The chip at the top says what they want.',
+  list: [['⛁', 'Upkeep', 'of up to 3 gold a round once it is in. It is held back for you.'], ['/', 'Scars', 'cost a little health and add damage.'], ['☠', 'A nemesis', 'comes for it. One rival brought theirs on purpose.']]};
+export const SAGA_PAGES = {
+  1: [{img: H('alfarabi'), title: 'Take advice',
+    text: 'Three philosophers offer counsel, in round one and twice more. Each helps everyone a little, and a team that suits them a lot.',
+    after: 'Whoever you choose first decides when your champion may join later matches.'},
+    {icon: '🌊', title: 'The tide', text: 'The water rises every stage, and one square of your floor is flooded.',
+    list: [['🐟', 'Sea creatures', 'fight harder on it. Everyone else wades.'], ['⬆', 'High tide', 'from stage 3 makes Marid and Bahamut stronger.']]}],
+  2: [{icon: '⚡', title: 'One god', text: 'Marduk or Ishtar, chosen before the first fight and kept all match. Your rivals choose too. Mesopotamian creatures gain most from either.'}],
+  3: [{icon: '📜', title: 'The Tablet of Destinies', text: 'There is only one, and a rival finds it first. While you hold it, your Mesopotamian creatures’ power fills 40% faster and everyone else’s 15%.',
+    after: 'Beat whoever holds it and it is yours. Lose, and it is theirs.'},
+    {icon: '🏺', title: 'Relics', text: 'Every carousel also offers a relic, and at 3-2 the vault offers a trade.', list: [['👆', 'Tap a relic', 'at the top to choose who carries it.'], ['♥', 'The trade', 'costs health, and leaves a scar on your champion.']]}],
+  4: [{icon: '🏛', title: 'The senate', text: 'Hammurabi or Cyrus speaks for you. The senate sits twice a stage, and one of the three laws always comes from Hammurabi’s Code.',
+    list: [['🗳', 'Buy votes', 'with gold, or take a bribe to vote someone else’s way.'], ['⚖', 'A law', 'binds everyone until the next sitting, you included.'], ['🗡', 'No carousel.', 'You are paid an item part for attending.']]}],
+  5: [{icon: '🧱', title: 'The Ishtar Gate', text: 'It rises in three courses: lions, bulls, dragons. Whoever finishes a course keeps its power for the match.',
+    list: [['🧱', 'Bricks', 'cost a gold each. Tap the gate chip at the top.'], ['🦁', 'Mesopotamian creatures', 'on your floor each lay one free, every round.'], ['↩', 'Beaten to it?', 'You get half your bricks back as gold.']]}],
+};
 // the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
-export function howTo(layers, preset) {
+export function howTo(layers, preset, {playing = false, saga = 0} = {}) {
+  if (saga) return [BASICS_SHORT, ...SAGA_PAGES[saga] || [], ...saga > 1 ? [TRAVELLER_PAGE] : []];
   const id = INTRO[preset] ? preset : 'custom';
   const pages = [INTRO[id]];
   if (!layers.length) pages.push(...BASICS.slice(0, 8), BASICS[8]);
   else pages.push(BASICS_SHORT, ...layers.map(l => LAYER_PAGES[l]).filter(Boolean));
-  if (layers.length) pages.push({icon: '▶', title: 'Ready', text: 'Pick your home region at the top of the setup screen, then tap Begin. A short card explains each new thing the first time it appears.'});
+  if (layers.length && !playing) pages.push({icon: '▶', title: 'Ready', text: 'A short card explains each new thing the first time it appears.'});
   return pages;
 }
 
@@ -118,6 +138,12 @@ export const LAYER_TIPS = {
   hatched: {icon: '🥚', title: 'An egg hatched', text: 'Its dragon can now turn up in your shop from level 7. A dragon takes two places, and only one fits on the floor.'},
 };
 
+// the same cards where Saga plays a layer by its own rules
+export const SAGA_TIPS = {
+  mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top. Tap it to choose who carries it.'},
+  political: {icon: '🏛', title: 'The law', text: 'It binds everyone until the senate sits again, twice a stage. Tap it at the top to read it.'},
+  monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},
+};
 // ------------------------------------------------------------------ the guided first game: words only; the page says where and when
 export const FIRST_STEPS = [
   {id: 'shop', title: 'Buy a creature', text: 'This is the shop. The number on each card is its price. Tap any card to buy it.', doing: 'Tap a card'},

@@ -596,6 +596,9 @@ for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATU
 // Will (Dec 12): Anzu, the winged lion-eagle, is Mesopotamia's five; the Lamassu steps down to two. Abilities follow the new cost.
 { const a = CREATURES.find(x => x.id === 'anzu'); a.ab = {...a.ab, p: 320, stun: 1.5};
   const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
+// Playtests (Dec 24): the Simurgh healed so much, from out of reach, that she won about 73% of second Saga matches at two and three
+// stars where the others won 25 to 46%. Her feather now heals 200, not 280, and her own blows land 25% softer: level with Anzu.
+{ const s = CREATURES.find(x => x.id === 'simurgh'); s.ab = {...s.ab, p: 200}; s.atkMul = .75; }
 // Playtests (tools/playtest-agora.mjs, Dec 19): set against two five-gold creatures in the same two places, Fafnir won 39%,
 // Apep 46% and Tiamat 84% (Zahhak 53% after the Persia trim). A hatched dragon should repay its quest without deciding the game alone: about 60 to 75%.
 { const tune = (id, o) => Object.assign(CREATURES.find(x => x.id === id), o);

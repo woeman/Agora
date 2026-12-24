@@ -65,3 +65,5 @@ footer p.wrong{color:#ffc19a}
   .modes:not(.two){grid-template-columns:repeat(4,1fr)}
 }
 @media (prefers-reduced-motion:reduce){html.ascending::before{display:none}}
+.emb{width:24px;height:24px;vertical-align:-.25em;color:#f0cf86}
+.emb path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
