@@ -92,7 +92,7 @@ export const COUNSEL = [
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
 // The Middle East's three: the whole counsel pool in Saga, Quick Play and the Sundering (rules.js counselPool).
-// Figures and the two new portraits are ChatGPT's (Dec 20-21), rigged by tools/rig-robed.mjs; Ibn Sina's portrait is
+// Figures and the two new portraits are ChatGPT's (Dec 20-22), rigged by tools/rig-robed.mjs; Ibn Sina's portrait is
 // the main game's Avicenna.
 export const SAGA_COUNSEL = [
   {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
