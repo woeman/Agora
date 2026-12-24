@@ -90,3 +90,34 @@ export function createPlinths(board,room=48){
     }
   };
 }
+
+// The board's 56 squares, drawn together the same way. A square that is lit up as a hint, or that a court has made
+// see-through, draws itself. The squares stay in the scene for picking, which doesn't mind whether they are visible.
+export function createSquares(board){
+  const {tiles}=board,first=tiles[0],m=new T.InstancedMesh(first.geometry,first.material.clone(),tiles.length);
+  m.name='Squares';m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(tiles.length*3),3);
+  m.receiveShadow=true;m.frustumCulled=false;m.raycast=()=>{};m.material.color.set(0xffffff);
+  board.S.add(m);
+  const LOOK=['map','roughness','metalness'];
+  return {
+    mesh:m,
+    gather(){
+      let n=0,moved=false,tinted=false;
+      const at=m.instanceMatrix.array,tint=m.instanceColor.array,look=m.material;
+      const lead=tiles.find(t=>!t.material.transparent)?.material;
+      if(lead)for(const k of LOOK)if(look[k]!==lead[k]){if(k==='map' && !look.map!==!lead.map)look.needsUpdate=true;look[k]=lead[k];}
+      for(const t of tiles){
+        const own=t.material,e=t.matrixWorld.elements;
+        if(own.transparent){t.visible=own.opacity>0;continue;}
+        t.visible=own.emissive.getHex()!==0 || LOOK.some(k=>own[k]!==look[k]);
+        if(t.visible)continue;
+        for(let i=0;i<16;i++)if(at[n*16+i]!==Math.fround(e[i])){at[n*16+i]=e[i];moved=true;}
+        ['r','g','b'].forEach((c,i)=>{const v=Math.fround(own.color[c]);if(tint[n*3+i]!==v){tint[n*3+i]=v;tinted=true;}});
+        n++;
+      }
+      if(moved)m.instanceMatrix.needsUpdate=true;
+      if(tinted)m.instanceColor.needsUpdate=true;
+      m.count=n;m.visible=n>0;
+    }
+  };
+}
