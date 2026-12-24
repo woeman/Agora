@@ -11,16 +11,17 @@ const side = C => C.aspect >= 1 ? 'desk' : 'phone';
 
 const VERTEX = `uniform mat4 lens; varying vec4 at; varying vec3 spot;
   void main(){ vec4 w=modelMatrix*vec4(position,1.); spot=w.xyz; at=lens*w; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; varying vec4 at; varying vec3 spot;
+const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uniform vec3 crowd[4]; varying vec4 at; varying vec3 spot;
   void main(){
     vec2 uv=at.xy/at.w*.5+.5; vec3 move=texture2D(live,uv).rgb;
     vec2 p=spot.xz;
     vec2 wave=vec2(sin(p.x*3.1+p.y*1.7+hour*1.1)+.6*sin(p.x*7.3-p.y*5.1-hour*1.9),sin(p.y*4.2-p.x*1.3+hour*1.3)+.6*sin(p.y*8.1+p.x*3.7+hour*2.1));
     vec2 sway=vec2(sin(hour*.9+spot.x*.5+spot.y*.35)+.35*sin(hour*2.3+spot.x*1.9),.35*sin(hour*1.3+spot.x*.8));
     vec2 to=uv+move.g*wave*vec2(.00085,.0012)+move.b*sway*vec2(.00130,.0010);
-    // the crowd rising to a blow: every figure bobs on a beat of its own
-    float who=floor(spot.x*1.7)*3.7+floor(spot.z*1.5)*5.3+floor(spot.y*2.2)*1.9;
-    to.y-=move.b*stir*step(abs(spot.x),9.6)*.0042*pow(abs(sin(hour*(5.+fract(who*.37)*3.)+who)),1.5);
+    // the crowd rising to a blow: a ripple of heads, each part of the bench on a beat of its own
+    vec3 in0=step(crowd[0],spot)*step(spot,crowd[1]), in1=step(crowd[2],spot)*step(spot,crowd[3]);
+    float people=max(in0.x*in0.y*in0.z,in1.x*in1.y*in1.z), beatAt=2.6*sin(spot.x*2.1+spot.y)+3.1*sin(spot.z*1.7);
+    to.y-=move.b*stir*people*.0034*(.5+.5*sin(hour*7.+beatAt));
     // never pull in a neighbour that is standing still
     vec3 there=texture2D(live,to).rgb; to=mix(uv,to,clamp(max(there.g*step(.3,move.g),there.b*step(.05,move.b))*1.6,0.,1.));
     vec3 c=texture2D(film,to).rgb;
@@ -71,7 +72,7 @@ function texture(img, colour) {
 // set: {id, name, A (the light on the champions), fires: [[x, y, z, height], ...], fire: how much firelight flickers,
 //       shade: [colour, opacity] of the champions' shadows, motes: {n, low, size, tone} dust in the air,
 //       close: how much nearer a wide screen looks than the picture was taken from,
-//       crowd: true when the picture's living parts include people, who stir at a knockout and at the bell}
+//       crowd: where the people are, as two boxes [low, high, low, high]; they stir at a knockout and at the result}
 export function filmSet(set) {
   let base = '../', meta = null, bin = null; const reels = {}; // the loaded pictures, kept for a rematch
   const reel = which => reels[which] ??= Promise.all([image(base + `saga/film/${set.id}-${which}.webp`), image(base + `saga/film/${set.id}-${which}-live.webp`)])
@@ -116,7 +117,7 @@ export function filmSet(set) {
       if (!got) { reel(which).catch(e => console.warn('Could not load the view', e)); return null; }
       if (shots[which]) return shots[which];
       const material = new T.ShaderMaterial({name: 'saga-film', vertexShader: VERTEX, fragmentShader: FRAGMENT, side: T.DoubleSide, toneMapped: false,
-        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, fire: {value: set.fire ?? .22}}});
+        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, fire: {value: set.fire ?? .22}, crowd: {value: (set.crowd || [[9, 9, 9], [0, 0, 0], [9, 9, 9], [0, 0, 0]]).map(p => new T.Vector3(...p))}}});
       const mesh = new T.Mesh(relief(meta[which]), material); mesh.frustumCulled = false; mesh.name = 'film ' + which; root.add(mesh);
       R.initTexture?.(material.uniforms.film.value); R.initTexture?.(material.uniforms.live.value);
       return shots[which] = mesh;

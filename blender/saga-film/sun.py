@@ -46,7 +46,7 @@ def build():
             y += d
     lay(3.95, 5.4, -5.6, 5.5, 1.); lay(-5.4, -3.95, -5.6, 5.5, 1.); lay(-3.95, 3.95, 4.72, 5.5, 1.1); lay(-3.95, 3.95, -5.6, -4.72, 1.1)
     lay(-14, 14, -13.5, -8.2, 1.3, -.95)
-    blocks('paving', C, S, way, wear=.02, bump=.006, cuts=(6, 6, 3), seed=3, chip=.5); joint_bed(-5.42, 5.42, -5.62, 5.52, dune, z=-.088); joint_bed(-14, 14, -13.6, -5.6, dune, z=-.905)
+    blocks('paving', C, S, way, wear=.02, bump=.006, cuts=(6, 6, 3), seed=3, chip=.5); joint_bed(-5.42, 5.42, -5.62, 5.52, dune, z=-.088); joint_bed(-5.5, 5.5, -13.6, -5.6, dune, z=-.905)
     # front steps
     C, S = [], []
     for i in range(6):

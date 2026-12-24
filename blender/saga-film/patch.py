@@ -5,6 +5,7 @@ a, b = OpenEXR.File(full), OpenEXR.File(part)
 for A, B in zip(a.parts, b.parts):
     for name, ch in A.channels.items():
         new = np.asarray(B.channels[name].pixels); old = np.array(ch.pixels); H, W = old.shape[:2]; h, w = new.shape[:2]
-        x, y = round(crop[0] * W), H - round(crop[3] * H); m = 6
-        old[y + m:y + h - m, x + m:x + w - m] = new[m:h - m, m:w - m]; ch.pixels = old
+        x, y = min(round(crop[0] * W), W - w), min(H - round(crop[3] * H), H - h)
+        l, r, t, b = (0 if x <= 0 else 6), (w if x + w >= W else w - 6), (0 if y <= 0 else 6), (h if y + h >= H else h - 6)  # a small margin, except at the frame's own edge
+        old[y + t:y + b, x + l:x + r] = new[t:b, l:r]; ch.pixels = old
 a.write(full.replace('.exr', '-patched.exr')); print('patched', full, (w, h), 'at', (x, y))
