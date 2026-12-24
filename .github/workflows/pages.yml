@@ -34,7 +34,7 @@ jobs:
       - run: node tools/test-sapphire-landscape.mjs
       - run: node tools/test-camera-views.mjs
       - run: node tools/test-rank-podium.mjs
-      - run: node tools/test-saga-gallery.mjs
+      - run: node tools/test-saga-match.mjs
       - run: node tools/test-saga-film.mjs
       - run: node tools/test-saga-progress.mjs
       - run: node tools/test-item-uses.mjs

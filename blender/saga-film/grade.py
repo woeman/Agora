@@ -44,12 +44,13 @@ def paint_sky(cam, h, w, haze, zenith, clouds=.35, seed=3, glow=None, crop=(0, 0
         g = np.exp(-((u - glow[0]) ** 2 + (v - glow[1]) ** 2) / glow[2] ** 2)[..., None]; c = c + g * np.array(glow[3], np.float32)
     return c
 
-def grade(lin, z, exposure=1., haze=(.8, .68, .5), start=30, density=.012, far=.9, bloom=.06, threshold=1.6, sat=1.05, contrast=1.04, warm=(1, 1, 1), vignette=.0, sky=None, cam=None, alpha=None, mist=None):
+def grade(lin, z, exposure=1., haze=(.8, .68, .5), start=30, density=.012, far=.9, bloom=.06, threshold=1.6, sat=1.05, contrast=1.04, warm=(1, 1, 1), vignette=.0, sky=None, cam=None, alpha=None, mist=None, melt=False):
     x = lin * exposure; a = np.ones_like(z) if alpha is None else np.clip(alpha, 0, 1)
     if mist is not None: z = np.where(a > .02, np.clip((mist - (1 - a)) / np.maximum(a, .02), 0, 1) * 400, 400)  # averaged over each pixel, so leaf edges stay clean
     d = np.where(z > 1e6, 1e6, z); k = np.clip(1 - np.exp(-np.maximum(0, d - start) * density), 0, far)[..., None]
-    x = x * (1 - k) + np.array(haze, np.float32) * k * a[..., None]
-    if sky: x = x + paint_sky(cam, *z.shape, haze, **sky) * (1 - a[..., None])
+    air = paint_sky(cam, *z.shape, haze, **sky) if sky else 0
+    x = x * (1 - k) + (air if melt else np.array(haze, np.float32)) * k * a[..., None]  # melt: the far end fades into the painted air itself, so no edge shows
+    if sky: x = x + air * (1 - a[..., None])
     if bloom:
         h, w = x.shape[:2]; q = cv2.resize(np.maximum(0, np.minimum(x, 12) - threshold), (w // 4, h // 4), interpolation=cv2.INTER_AREA); g = 0
         for s, a in ((h / 260, .5), (h / 90, .3), (h / 32, .2)): g = g + a * cv2.GaussianBlur(q, (0, 0), s / 1.0)

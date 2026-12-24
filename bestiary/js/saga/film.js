@@ -28,7 +28,7 @@ const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uni
     float beat=.55*sin(hour*7.3+p.x*.7)+.30*sin(hour*13.1+p.y*.9)+.15*sin(hour*23.7+p.x);
     c*=1.+move.r*fire*beat;
     float glint=sin(p.x*23.+wave.x*2.+hour*1.7)*sin(p.y*31.+wave.y*2.-hour*2.3);
-    c*=1.+move.g*(.10*wave.x*wave.y*.4+.55*smoothstep(.90,1.,glint));
+    c*=1.+move.g*(.10*wave.x*wave.y*.4+.38*smoothstep(-15.,-9.,spot.z)*smoothstep(.92,1.,glint));
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }`;
