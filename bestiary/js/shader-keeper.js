@@ -26,6 +26,14 @@ function keepText(renderer,camera,scene){
   fresh.length=0;
 }
 
+// A see-through surface with two sides is drawn twice, back then front, and three.js looks its shader up again for each. For
+// light that only adds up the order makes no difference, so once is enough.
+const {setValues}=T.Material.prototype;
+T.Material.prototype.setValues=function(values){
+  setValues.call(this,values);
+  if(this.transparent && this.side===T.DoubleSide && this.blending===T.AdditiveBlending && !this.depthWrite)this.forceSinglePass=true;
+};
+
 // Call after a frame. A program three.js still counts as in use is never deleted.
 export function holdShaders(renderer,camera,scene){
   const programs=renderer.info?.programs;

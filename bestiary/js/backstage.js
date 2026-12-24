@@ -16,7 +16,7 @@ const pictureBytes=t=>{const i=t.image;return i?.width?i.width*i.height*5.3:0};
 function costume(root){
   const parts=[],pictures=new Set();
   root.traverse(o=>{
-    if(!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine)return;
+    if(!o.layers.mask || (!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine))return; // a plinth's pieces are only handles (plinths.js)
     parts.push(o);
     for(const m of [o.material].flat()){
       if(!m)continue;
@@ -28,7 +28,8 @@ function costume(root){
 }
 
 export function createBackstage(board){
-  const queue=[],camera=new T.PerspectiveCamera(40,1,.1,40),sent=new WeakSet();
+  const queue=[],camera=new T.PerspectiveCamera(40,1,.1,40),sent=new WeakSet(),met=new WeakSet();
+  const shaderOf=m=>m && board.R.properties?.get(m).currentProgram;
   camera.position.copy(WINGS).add(new T.Vector3(0,1,6));camera.lookAt(WINGS);camera.layers.set(LAYER);
   let now=null,seen=0,timer=0;
   const size=new T.Vector4(),scissor=new T.Vector4();
@@ -52,7 +53,7 @@ export function createBackstage(board){
     job.f=f;f.g.position.copy(WINGS);
     setLevel(f,2);
     Object.assign(job,costume(f.g));
-    f.g.traverse(o=>{o.layers.set(LAYER);o.frustumCulled=false});
+    f.g.traverse(o=>{if(o.layers.mask)o.layers.set(LAYER);o.frustumCulled=false});
     for(const o of job.parts){for(let p=o.parent;p && p!==f.g.parent;p=p.parent)p.visible=true;o.visible=false;}
     if(f.detail?.shade)job.parts=job.parts.filter(o=>o!==f.detail.shade);
     job.ready=false;
@@ -101,9 +102,14 @@ export function createBackstage(board){
       try{board.R.initTexture(t)}catch{/* drawn later, the ordinary way */}
     }
     if(left<=0 || !now.ready)return false;
+    // The first drawing with a new shader waits for the graphics card to finish building it, so meet one new one per frame.
     const list=[];
+    let strangers=0;
     while(now.parts.length && left>0){
-      const o=now.parts.pop(),g=o.geometry;list.push(o);
+      const o=now.parts.at(-1),g=o.geometry,news=[o.material].flat().map(shaderOf).filter(p=>p && !met.has(p));
+      if(news.length && strangers++)break;
+      for(const p of news)met.add(p);
+      now.parts.pop();list.push(o);
       if(g && !sent.has(g)){sent.add(g);for(const a of Object.values(g.attributes))if(!sent.has(a)){sent.add(a);left-=a.array?.byteLength||a.data?.array.byteLength||0}}
     }
     const job=now;
