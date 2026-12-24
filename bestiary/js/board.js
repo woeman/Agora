@@ -31,6 +31,8 @@ import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat, seatRival, counselLamps} from './counsellor.js';
+import {lighten, wear, shed, chooseDetail, shadowSolids} from './detail.js';
+import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
@@ -360,6 +362,7 @@ export class Board {
     // on the spot and stalls the frame. Only check while debugging (?shaders=check).
     this.R.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]shaders=check/.test(location.search);
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = THREE.PCFSoftShadowMap;
+    shadowSolids(this.R, () => this.understudy ? [this.understudy] : this.standing());
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
@@ -512,6 +515,8 @@ export class Board {
     });
   }
   // a creature's fitted model, loaded once and shared with the figures
+  // everyone with a sculpted model on show: the champions and the two seated philosophers
+  *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) yield h.sitter; }
   seat(id) { seat(this,id); }
   seatRival(id) { seatRival(this,id); }
   loadModel(id, cb) {
@@ -670,7 +675,7 @@ export class Board {
     land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
-    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose();
+    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); shed(f);
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials.
     for(const child of f.plinth||[]){
@@ -761,10 +766,15 @@ export class Board {
         // Its special's effects are built with it: compiled once here, kept, and never drawn (shader-keeper.js).
         if(f.nasEcho && form?.echoKey===key)veilRim(wrap);
         m.rehearsal=castRehearsal(form,this.lite) || (form?.id==='nasnas' ? splitRehearsal(this.lite) : null);
-        Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal)]).then(() => {
-          m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; m.state = 'ok';
-          m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = [];
-        });
+        m.casts = o => m.jinn ? jinnShadow(o.material) : !((id==='peri'||form?.finish?.firstBlood) && o.material?.transparent);
+        const ready = detail => { m.detail = detail; m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; };
+        const show = () => { m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = []; };
+        const built = Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal), this.R.compileAsync && lighten(wrap, m.casts).catch(() => null)]);
+        // then a dress rehearsal out of sight, so its first real entrance doesn't stall the picture (backstage.js)
+        if (this.R.compileAsync) built.then(([,, detail]) => { ready(detail);
+          return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho});
+        }).then(show);
+        else built.then(() => { ready(null); show(); });
       }, () => {
         m.state = 'none';
         if (key !== id) for (const w of m.wait) {
@@ -839,6 +849,7 @@ export class Board {
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
+    shed(f); wear(f, s, m.detail);
     // A failed rank request can still resolve to the skinned one-star model.
     const seaRig=form?.id==='tiamat' && (custom || f.modelKey==='tiamat');
     if (SLITHER.has(f.cid) && !seaRig && !(custom && (f.cid==='jormungandr'||f.cid==='apep'||f.cid==='falak'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
@@ -1652,6 +1663,8 @@ export class Board {
   paintBoard(rect,v) {
     this.arena?.placeShadows?.(this.figs);
     this.battleLight?.paint(this.C);
+    chooseDetail(this);
+    this.backstage?.tick();
     // On a phone the perimeter view can put the camera more than forty
     // units from the court. Keep the fog at the same depth past the tiles.
     const fog=this.wideRoc && this.battle ? this.S?.fog : null;
@@ -1670,7 +1683,7 @@ export class Board {
       try{this.R.render(this.S,this.C)}
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
-    holdShaders(this.R);
+    holdShaders(this.R, this.C, this.S);
     } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } if (pulled) { this.C.position.sub(this._pull); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);

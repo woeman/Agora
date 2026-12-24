@@ -20,7 +20,16 @@ function phaseOf(seed) {
 
 // One solid draw contains the stepped setting, metalwork and cut gems. Inset
 // dark enamel, a braided lip and small raised palmettes survive a still render.
-function setting(star, p, lite) {
+// The metalwork is the same for every champion of a rank and kind, and takes about 10 ms to build: build it once.
+const cast=new Map();
+function metalwork(star,p,lite){
+  const key=star+p.name+lite;
+  if(!cast.has(key))cast.set(key,carve(star,p,lite));
+  const geometry=new T.BufferGeometry();
+  for(const [name,a] of Object.entries(cast.get(key).attributes))geometry.setAttribute(name,a);
+  return geometry;
+}
+function carve(star, p, lite) {
   const parts=[], segments=lite?24:48;
   function part(geometry, colour, gem=0) {
     if (geometry.index) { const indexed=geometry;geometry=geometry.toNonIndexed();indexed.dispose(); }
@@ -112,6 +121,10 @@ function setting(star, p, lite) {
   }
   leaf.dispose();
   const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
+  return geometry;
+}
+function setting(star, p, lite) {
+  const geometry=metalwork(star,p,lite);
   const glow={value:star===2?.18:.36};
   const material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.68,roughness:.43});
   material.onBeforeCompile=shader=>{

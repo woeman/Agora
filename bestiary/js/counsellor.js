@@ -2,6 +2,7 @@ import * as T from 'three';
 import {skinClone} from './pose.js';
 import {RIGGED} from './roster.js';
 import {arm} from './wand.js';
+import {wear,shed} from './detail.js';
 
 // The imported idle is a combat stance. Pose the upper body from rest,
 // leaving the hips, robe and feet planted. All angles are relative to bind.
@@ -136,6 +137,7 @@ function seatIn(world,h,id,rival) {
   counselLamps(world)[rival].intensity=0;
   if(h.terrace) {
     h.terrace.visible=false;
+    if(h.sitter)shed(h.sitter);
     h.guest.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
     h.guest.clear();
   }
@@ -173,6 +175,8 @@ function seatIn(world,h,id,rival) {
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
     h.guest.clear();h.guest.add(guest);
+    h.sitter??={g:h.terrace,body:h.guest};
+    shed(h.sitter);wear(h.sitter,guest,m.detail);
     const pose=observe(guest,id);
     h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
     const wand=h.wand;
