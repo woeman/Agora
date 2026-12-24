@@ -1313,10 +1313,10 @@ function travellers() {
 function travelChoice() {
   if (!G.travellers || !G.sagaKept) return '';
   const now = G.travels, name = now?.cid && byId[now.cid].name;
-  return `<section class="travel"><h3>Who travels on with you?</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
+  return `<section class="travel"><h3>${Saga.encounter(sagaHere().n + 1) ? 'Who travels on with you?' : 'Who walks through the gate with you?'}</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
     `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"${t.star > 3 ? ' class="plat"' : ''}><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
-    <p aria-live="polite">${name && !Saga.encounter(sagaHere().n + 1) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : `You go alone, with ${L.SAGA_ALONE} less health.`}</p></section>`;
+    <p aria-live="polite">${name && !Saga.encounter(sagaHere().n + 1) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : Saga.encounter(sagaHere().n + 1) ? `You go alone, with ${L.SAGA_ALONE} less health.` : 'You walk through alone.'}</p></section>`;
 }
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);

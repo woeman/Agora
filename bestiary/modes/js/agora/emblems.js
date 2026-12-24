@@ -36,6 +36,8 @@ const P = {
   augustus: 'M12 21C4 19 3 11 6 4M12 21c8-2 9-10 6-17M5 9l3 1M4.5 13l3.5.5M6 17l3-.5M19 9l-3 1M19.5 13l-3.5.5M18 17l-3-.5',
   // the senate, the works and the vault
   law: 'M7 3.5h12v14a3 3 0 0 1-3 3H5a3 3 0 0 0 3-3v-14M5 20.5a3 3 0 0 1-3-3h6M11 8h5M11 11.5h5M11 15h3',
+  book: 'M12 6.5C9.5 4.8 6 4.5 3 5v13c3-.5 6.5-.2 9 1.5 2.5-1.7 6-2 9-1.5V5c-3-.5-6.5-.2-9 1.5ZM12 6.5v13',
+  basket: 'M3 9h18l-2 11H5ZM7.5 9 11 3.5M16.5 9 13 3.5M9 12.5v4M12 12.5v4M15 12.5v4',
   bricks: 'M3 6h18v12H3ZM3 12h18M9 6v6M15 6v6M6 12v6M12 12v6M18 12v6',
   wages: 'M12 4c4 0 7 1.2 7 3s-3 3-7 3-7-1.2-7-3 3-3 7-3ZM5 7v5c0 1.8 3 3 7 3s7-1.2 7-3V7M5 12v5c0 1.8 3 3 7 3s7-1.2 7-3v-5',
   tools: 'M3.5 8.5l5-5L13 8l-5 5ZM11 10l9 9-1.5 1.5-9-9M4 21l6-6',
@@ -47,4 +49,4 @@ const P = {
 export const emblemArt = (id, cls = '') => P[id] ? `<svg class="emb${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[id]}"/></svg>` : '';
 export const EMBLEMS = Object.keys(P);
 // the emoji the rule cards (howto.js) and layers (layers.js) are written with, and the emblem each one stands for
-export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🧱': 'bricks', '⛁': 'wages'};
+export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools'};
