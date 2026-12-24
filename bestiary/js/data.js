@@ -599,7 +599,7 @@ for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATU
 // Playtests (Dec 24): the Simurgh healed so much, from out of reach, that she won about 73% of second Saga matches at two and three
 // stars where the others won 25 to 46%. Her feather now heals 200, not 280, and her own blows land 25% softer.
 { const s = CREATURES.find(x => x.id === 'simurgh'); s.ab = {...s.ab, p: 200}; s.atkMul = .75; }
-// The same playtests, carried in at three stars: Anzu won 80%, the Manticore 12% and Nasnas 13%, the rest mostly 27 to 60%. Now about 64, 31 and 29%.
+// The same playtests, carried in at three stars: Anzu won 80%, the Manticore 12% and Nasnas 13%, the rest mostly 27 to 60%. Now about 60, 31 and 25%.
 { const tune = (id, p, o) => { const c = CREATURES.find(x => x.id === id); Object.assign(c, o); if (p) c.ab = {...c.ab, p}; };
   tune('anzu', 250, {atkMul: .85}); tune('manticore', 200, {hpMul: 1.2}); tune('nasnas', 0, {hpMul: 1.15, atkMul: 1.1}); }
 // Playtests (tools/playtest-agora.mjs, Dec 19): set against two five-gold creatures in the same two places, Fafnir won 39%,

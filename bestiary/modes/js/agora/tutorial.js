@@ -70,7 +70,7 @@
 .at-bub .at-skip{background:none;border:0;color:#a99f90;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:6px 0}
 .at-tip{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:280;width:min(440px,calc(100vw - 20px));display:flex;gap:12px;align-items:flex-start;background:linear-gradient(180deg,#221b12,#15110b);border:1px solid rgba(226,183,102,.7);border-radius:16px;padding:12px 14px;color:#efe4cf;box-shadow:0 14px 40px rgba(0,0,0,.6);transform:translate(-50%,140%);transition:transform .45s cubic-bezier(.2,.9,.25,1.2);font-family:inherit}
 .at-tip.show{transform:translate(-50%,0)}
-body:has(#modal.show) .at-tip{visibility:hidden}
+body:has(#modal.show,#arena3d.on) .at-tip{visibility:hidden}
 .at-tip .at-ic{font-size:30px;line-height:1;flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1a140d;border:1px solid rgba(226,183,102,.5)}
 .at-tip .at-n{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#e2b766}
 .at-tip b{display:block;font-size:16px;color:#f6d896;margin:1px 0 3px}
@@ -192,13 +192,13 @@ body:has(#modal.show) .at-tip{visibility:hidden}
     style(); queue.push([key, card]); if (!tipping) nextTip();
   }
   function nextTip() {
-    if (queue.length && document.querySelector('#modal.show')) { tipping = true; setTimeout(nextTip, 500); return; } // never over a choice
+    if (queue.length && document.querySelector('#modal.show,#arena3d.on')) { tipping = true; setTimeout(nextTip, 500); return; } // never over a choice or a fight
     const q = queue.shift(); if (!q) { tipping = false; return; } tipping = true;
     const [key, c] = q; mark(key);
     const t = el('at-tip', `<div class="at-ic">${c.svg || esc(c.icon || '✦')}</div><div><div class="at-n">${esc(c.kicker || 'New')}</div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div><button class="at-b pri at-ok">Got it</button>`);
     document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('show'));
     const go = () => { clearTimeout(tm); t.classList.remove('show'); setTimeout(() => { t.remove(); nextTip(); }, reduce() ? 0 : 420); };
-    let tm; const wait = ms => { tm = setTimeout(() => document.querySelector('#modal.show') ? wait(4000) : go(), ms); }; wait(c.ms || 12000); // hidden while a choice is open (CSS), so it waits its turn
+    let tm; const wait = ms => { tm = setTimeout(() => document.querySelector('#modal.show,#arena3d.on') ? wait(4000) : go(), ms); }; wait(c.ms || 12000); // hidden during a choice or a fight (CSS), so it waits its turn
     t.querySelector('.at-ok').onclick = go;
   }
   const busy = () => !!(open || coaching);
