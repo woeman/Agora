@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../css/procession.css">
 <style>
 /* The shrine at night: the Processional Gate's own water (title.js, gate.js) under a night sky, one lamp for each encounter: lit once it is open.
-   The lamps are drawn in code; painted ones can replace them (chatgpt-saga-prompt.md). */
+   The lanterns are one painting (Meshy, nano-banana-pro, Dec 25), cut into five. */
 body.procession{margin:0;color:#e2d3af;overflow:hidden;font-family:Georgia,serif}
 .dusk{position:fixed;inset:0;background:#020a0d url(../art/sundering-gate.jpg) center/cover;filter:brightness(.42) saturate(.7) hue-rotate(8deg)}
 body.procession::before{background:radial-gradient(ellipse 60% 45% at 50% 58%,#00070a55 20%,#010509e6 90%),linear-gradient(#000308f0,#00030a99 40%,#0003078c);}
@@ -28,24 +28,23 @@ body.procession::before{background:radial-gradient(ellipse 60% 45% at 50% 58%,#0
 .procession nav.lamps{display:flex;flex-wrap:wrap;width:auto;max-width:860px;margin:1vh 0 0;filter:none;gap:clamp(8px,1.8vh,20px) clamp(10px,3vw,34px);align-items:flex-start;justify-content:center}
 .procession main .lamp{pointer-events:auto;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;width:clamp(86px,25vw,132px);text-decoration:none;color:#9aa8a6;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.lamp svg{width:auto;height:clamp(64px,16vh,150px);overflow:visible}
-.lamp .glass{fill:#0b1b1f;stroke:#6f6a55}
-.lamp .sigil{fill:none;stroke:#5d5a4b;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.lamp .chain{fill:none;stroke:#57533f}
-.lamp .flame{opacity:0}
+/* painted lanterns (art/saga/lamp-n.webp). Unlit, the same painting goes cold; the glow is a gradient behind the glass, faded rather than filtered. */
+.lantern{position:relative;display:block;height:clamp(96px,15.5vh,170px);transform-origin:50% 0}
+@media (min-width:900px) and (min-height:600px){.lantern{height:clamp(150px,26vh,300px)}}
+.lantern img{position:relative;display:block;height:100%;width:auto;filter:grayscale(.8) brightness(.46) contrast(1.1)}
+.lantern::before{content:"";position:absolute;left:50%;top:60%;width:290%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,#ffb14a80,#ff8c2433 38%,transparent 68%);opacity:0;transition:opacity .4s}
 .lamp b{font:600 clamp(14px,3.9vw,19px)/1.1 Cinzel,Georgia,serif;letter-spacing:.04em}
 .lamp span{font:600 clamp(13px,3.6vw,16px)/1.15 'Cormorant Garamond',Georgia,serif}
 .lamp small{font:clamp(12px,3.3vw,15px)/1.25 Georgia,serif;color:#7d8a88}
 .lamp.lit{color:#f3e2b6}
-.lamp.lit .glass{fill:#3a2a10;stroke:#e9c37a}
-.lamp.lit .sigil{stroke:#ffe3a1}
-.lamp.lit .flame{opacity:1;animation:flicker 2.4s ease-in-out infinite}
-.lamp.lit svg{filter:drop-shadow(0 0 14px #ffbf5c99) drop-shadow(0 0 40px #ff9d3355)}
+.lamp.lit img{filter:none}
+.lamp.lit .lantern::before{opacity:1;animation:flicker 2.4s ease-in-out infinite}
+.lamp.next .lantern{animation:sway 5s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}
 .lamp.lit small{color:#d8c9a2}
-.lamp.lit:hover svg,.lamp.lit:focus-visible svg{filter:drop-shadow(0 0 18px #ffd27acc) drop-shadow(0 0 54px #ffae4a88)}
+.lamp.lit:is(:hover,:focus-visible) img{filter:brightness(1.18)}
 .lamp[aria-disabled=true]{cursor:default}
-.lamp.won .flame{animation:none;opacity:.55}
-.lamp.won:not(.next) svg{filter:drop-shadow(0 0 8px #ffbf5c55)}
+.lamp.won:not(.next) .lantern::before{animation:none;opacity:.45}
 .saga .with{margin:0;font:italic 600 clamp(16px,4.3vw,20px)/1.2 'Cormorant Garamond',Georgia,serif;color:#f3e2b6}
 body.procession main .go{pointer-events:auto;width:auto;min-height:50px;padding:10px 26px;color:#2a1a06;background:linear-gradient(#f3d897,#c99a4a);border:1px solid #ffe9b5;border-radius:4px;cursor:pointer;
   font:600 clamp(16px,4.3vw,20px)/1.2 Cinzel,Georgia,serif;letter-spacing:.03em;text-shadow:none;touch-action:manipulation}
@@ -71,19 +70,19 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
 .lamp .left{display:flex;align-items:center;gap:5px;font:600 13px/1.1 'Cormorant Garamond',Georgia,serif;color:#f3e2b6}
 .lamp .left i{font-style:normal}
 /* small phones: five lamps, their travellers and the button on one screen */
-@media (max-height:760px) and (max-width:560px){.procession main.saga{gap:8px}.saga h1{font-size:40px}.lamp svg{height:70px}.procession main .lamp{gap:3px}.procession nav.lamps{margin:0;row-gap:6px}}
+@media (max-height:760px) and (max-width:560px){.procession main.saga{gap:8px}.saga h1{font-size:40px}.lantern{height:88px}.procession main .lamp{gap:3px}.procession nav.lamps{margin:0;row-gap:6px}}
 .lamp .left img{width:32px;height:32px;border-radius:50%;border:1px solid #e9c37a;object-fit:cover;flex:none}
 /* a phone on its side: everything has to fit in about 360px */
 @media (max-height:480px){
   .procession main.saga{gap:6px;padding-top:8px;padding-bottom:8px}
   .saga h1{font-size:38px}.saga .ask{font-size:16px;max-width:none}
   .procession nav.lamps{margin:0;flex-wrap:nowrap}
-  .lamp svg{height:70px}.procession main .lamp{gap:3px}
+  .lantern{height:88px}.procession main .lamp{gap:3px}
   .saga .with{font-size:15px}
   body.procession main .go{min-height:44px;padding:6px 22px;font-size:16px}
   body.procession main .over{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top))}
 }
-@media (prefers-reduced-motion:reduce){body.opening *{animation:none!important}.lamp.lit .flame,.saga h1{animation:none}}
+@media (prefers-reduced-motion:reduce){body.opening *{animation:none!important}.lamp .lantern,.lamp .lantern::before,.saga h1{animation:none}}
 </style>
 </head>
 <body class="procession opening">
@@ -98,48 +97,23 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
     <!-- One lamp per encounter; the script below lights them from js/saga-progress.js.
          id="play": title.js swims up through the surface from this link, then hands its last frame to the match (Will, Dec 22). -->
     <a class="lamp" data-n="1" id="play" href="agora.html?mode=saga">
-      <svg viewBox="0 0 100 150" aria-hidden="true" focusable="false">
-        <path class="chain" d="M50 2v18" stroke-width="2"/>
-        <path class="glass" stroke-width="3" d="M30 30h40l10 22v52l-10 22H30l-10-22V52z"/>
-        <ellipse class="flame" cx="50" cy="84" rx="24" ry="32" fill="#ffb54a44"/>
-        <path class="sigil" d="M30 72c7-9 13 9 20 0s13 9 20 0M30 88c7-9 13 9 20 0s13 9 20 0"/>
-      </svg>
+      <span class="lantern"><img src="../art/saga/lamp-1.webp" width="224" height="670" alt=""></span>
       <b>I</b><span>The Sundering</span><small></small>
     </a>
     <a class="lamp" data-n="2">
-      <svg viewBox="0 0 100 150" aria-hidden="true" focusable="false">
-        <path class="chain" d="M50 2v18" stroke-width="2"/>
-        <path class="glass" stroke-width="3" d="M30 30h40l10 22v52l-10 22H30l-10-22V52z"/>
-        <ellipse class="flame" cx="50" cy="84" rx="24" ry="32" fill="#ffb54a44"/>
-        <path class="sigil" d="M36 96V72a14 14 0 0 1 28 0v24M30 96h40"/>
-      </svg>
+      <span class="lantern"><img src="../art/saga/lamp-2.webp" width="224" height="670" alt=""></span>
       <b>II</b><span>The Drowned Shrine</span><small></small>
     </a>
     <a class="lamp" data-n="3">
-      <svg viewBox="0 0 100 150" aria-hidden="true" focusable="false">
-        <path class="chain" d="M50 2v18" stroke-width="2"/>
-        <path class="glass" stroke-width="3" d="M30 30h40l10 22v52l-10 22H30l-10-22V52z"/>
-        <ellipse class="flame" cx="50" cy="84" rx="24" ry="32" fill="#ffb54a44"/>
-        <path class="sigil" d="M37 62h26v34H37zM43 71h14M43 79h14M43 87h9"/>
-      </svg>
+      <span class="lantern"><img src="../art/saga/lamp-3.webp" width="224" height="670" alt=""></span>
       <b>III</b><span>The Buried Treasury</span><small></small>
     </a>
     <a class="lamp" data-n="4">
-      <svg viewBox="0 0 100 150" aria-hidden="true" focusable="false">
-        <path class="chain" d="M50 2v18" stroke-width="2"/>
-        <path class="glass" stroke-width="3" d="M30 30h40l10 22v52l-10 22H30l-10-22V52z"/>
-        <ellipse class="flame" cx="50" cy="84" rx="24" ry="32" fill="#ffb54a44"/>
-        <path class="sigil" d="M50 60v36M36 68h28M36 68l-6 14h12zM64 68l-6 14h12zM42 96h16"/>
-      </svg>
+      <span class="lantern"><img src="../art/saga/lamp-4.webp" width="224" height="670" alt=""></span>
       <b>IV</b><span>The Sun Court</span><small></small>
     </a>
     <a class="lamp" data-n="5">
-      <svg viewBox="0 0 100 150" aria-hidden="true" focusable="false">
-        <path class="chain" d="M50 2v18" stroke-width="2"/>
-        <path class="glass" stroke-width="3" d="M30 30h40l10 22v52l-10 22H30l-10-22V52z"/>
-        <ellipse class="flame" cx="50" cy="84" rx="24" ry="32" fill="#ffb54a44"/>
-        <path class="sigil" d="M32 96V62h8v6h20v-6h8v34M43 96V84a7 7 0 0 1 14 0v12"/>
-      </svg>
+      <span class="lantern"><img src="../art/saga/lamp-5.webp" width="224" height="670" alt=""></span>
       <b>V</b><span>The Ishtar Gate</span><small></small>
     </a>
   </nav>

@@ -200,7 +200,7 @@ body:has(#modal.show,#arena3d.on) .at-tip{visibility:hidden}
     document.body.appendChild(t);
     // On a match it hangs over the rivals' half, which nobody presses while planning: at the bottom it covered the shop and Fight.
     const under = sel => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r?.height ? r.bottom : 0; };
-    const top = Math.max(under('#strip'), innerHeight > innerWidth ? under('#tray') : 0);
+    const top = Math.max(under('#strip'), innerHeight > innerWidth ? Math.max(under('#tray'), under('#tray .quick-items')) : 0);
     if (top > 0 && top + t.offsetHeight < innerHeight * .62) { t.style.top = top + 8 + 'px'; t.classList.add('up'); }
     requestAnimationFrame(() => t.classList.add('show'));
     const go = () => { clearTimeout(tm); t.classList.remove('show'); setTimeout(() => { t.remove(); nextTip(); }, reduce() ? 0 : 420); };
