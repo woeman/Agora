@@ -41,6 +41,7 @@ function echo(source,channel,phase,lag,size){
   const layer=new T.SkinnedMesh(source.geometry,material);
   layer.bind(source.skeleton,source.bindMatrix);
   layer.frustumCulled=false;
+  layer.boundingSphere=source.boundingSphere?.clone() || new T.Sphere(); // or three.js works it out from every vertex, mid-fight
   return layer;
 }
 

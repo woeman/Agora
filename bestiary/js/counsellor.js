@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {skinClone} from './pose.js';
 import {RIGGED} from './roster.js';
 import {arm} from './wand.js';
@@ -68,22 +69,31 @@ export function observe(model, id) {
   return pose;
 }
 
+// Pieces that never move apart are one mesh, their colours painted on: a podium used to take twenty drawing calls and ten
+// more for its shadow, twice over, in every frame (measured Dec 24).
+function welded(pieces,look){
+  const paint=new T.Color(),parts=pieces.map(([shape,color,place])=>{
+    const g=shape.index?shape.toNonIndexed():shape,n=g.attributes.position.count,tint=new Float32Array(n*3);
+    if(place)g.applyMatrix4(place);
+    paint.set(color);for(let i=0;i<n;i++)paint.toArray(tint,i*3);
+    return g.setAttribute('color',new T.BufferAttribute(tint,3));
+  });
+  const geometry=mergeGeometries(parts,false);
+  for(const g of parts)g.dispose();
+  return new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,...look}));
+}
+
 function balustrade(group, posts, trim) {
   // A low, open reading terrace. Keep the view from the board unobstructed.
-  const enamel=new T.MeshStandardMaterial({color:posts,roughness:.58});
-  const brass=new T.MeshStandardMaterial({color:trim,metalness:.38,roughness:.38});
-  const post=new T.CylinderGeometry(.039,.05,.32,8);
-  const cap=new T.OctahedronGeometry(.071);
-  const rail=new T.TorusGeometry(.53,.033,6,24,Math.PI*.85);
+  const enamel=[],brass=[];
   for(let i=0;i<=6;i++){
-    const a=.72+i*Math.PI*.85/6;
-    for(const [geo,mat,y] of [[post,enamel,.46],[cap,brass,.67]]){
-      const part=new T.Mesh(geo,mat);
-      part.position.set(.53*Math.cos(a),y,-.53*Math.sin(a));group.add(part);
-    }
+    const a=.72+i*Math.PI*.85/6,at=y=>new T.Matrix4().makeTranslation(.53*Math.cos(a),y,-.53*Math.sin(a));
+    enamel.push([new T.CylinderGeometry(.039,.05,.32,8),posts,at(.46)]);
+    brass.push([new T.OctahedronGeometry(.071),trim,at(.67)]);
   }
-  const rim=new T.Mesh(rail,brass);
-  rim.rotation.set(-Math.PI/2,0,.72);rim.position.y=.618;group.add(rim);
+  brass.push([new T.TorusGeometry(.53,.033,6,24,Math.PI*.85),trim,
+    new T.Matrix4().makeRotationFromEuler(new T.Euler(-Math.PI/2,0,.72)).setPosition(0,.618,0)]);
+  group.add(welded(enamel,{roughness:.58}),welded(brass,{metalness:.38,roughness:.38}));
 }
 
 // One lamp for each philosopher's seat, in the scene from the start and dark while the seat is empty. A lamp that came and
@@ -146,10 +156,9 @@ function seatIn(world,h,id,rival) {
   if(h.terrace&&h.terraceKind!==kind){world.S.remove(h.terrace);h.terrace=null;}
   if(!h.terrace){
     const group=h.terrace=new T.Group(),podium=new T.Group(),{tiers,posts,trim}=PODIUM[kind];world.S.add(group);group.add(podium);
-    for(const [i,[r,y,h]] of [[.57,.03,.27],[.6,.17,.06],[.5,.24,.105],[.49,.31,.04],[.44,.34,.04]].entries()){
-      const m=new T.Mesh(new T.CylinderGeometry(r,r,h,kind==='stone'?32:12),new T.MeshStandardMaterial({color:tiers[i],metalness:.22,roughness:.54}));
-      m.position.y=y;m.castShadow=m.receiveShadow=true;podium.add(m);
-    }
+    const stack=welded([[.57,.03,.27],[.6,.17,.06],[.5,.24,.105],[.49,.31,.04],[.44,.34,.04]].map(([r,y,h],i)=>
+      [new T.CylinderGeometry(r,r,h,kind==='stone'?32:12),tiers[i],new T.Matrix4().makeTranslation(0,y,0)]),{metalness:.22,roughness:.54});
+    stack.castShadow=stack.receiveShadow=true;podium.add(stack);
     balustrade(podium,posts,trim);
     const spot=h.lampSpot=new T.Object3D();spot.position.set(.95,1.96,.97);group.add(spot);
     const guest=h.guest=new T.Group();guest.position.y=.36;guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
