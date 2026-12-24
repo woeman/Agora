@@ -6,11 +6,31 @@ import * as T from 'three';
 const HELD=400; // far above what a long match uses; only a guard against growing for ever
 const held=new WeakMap();
 
-// Call after a frame. A program three.js still counts as in use is never deleted. Hand-written shaders are left out:
-// three.js gives those a new identity each time their source is dropped, so holding the old program would not help.
-export function holdShaders(renderer){
+// Hand-written shaders need one more step. three.js numbers their source text, and gives the same text a new number once
+// the last material using it is gone, so a held program would never be found again: one spell's glow was rebuilt every
+// second (measured Dec 24). For each new text, keep one spare material alive that uses it.
+const fresh=[],texts=new Set();
+T.ShaderMaterial.prototype.onBeforeCompile=function(){
+  const text=this.vertexShader+'\n//\n'+this.fragmentShader;
+  if(texts.size<HELD && !texts.has(text)){texts.add(text);fresh.push(this);}
+};
+const LOOK=['defines','extensions','glslVersion','side','blending','transparent','depthWrite','depthTest','alphaTest',
+  'premultipliedAlpha','toneMapped','fog','lights','clipping','forceSinglePass','vertexColors','dithering'];
+function keepText(renderer,camera,scene){
+  while(fresh.length){
+    const m=fresh.pop(),spare=new T.ShaderMaterial({vertexShader:m.vertexShader,fragmentShader:m.fragmentShader});
+    for(const key of LOOK)if(m[key]!=null)spare[key]=m[key];
+    spare.uniforms=m.uniforms;spare.name='spare';
+    renderer.compile?.(new T.Mesh(new T.BufferGeometry(),spare),camera,scene);
+  }
+  fresh.length=0;
+}
+
+// Call after a frame. A program three.js still counts as in use is never deleted.
+export function holdShaders(renderer,camera,scene){
   const programs=renderer.info?.programs;
   if(!programs)return;
+  if(fresh.length && scene)keepText(renderer,camera,scene);
   let mine=held.get(renderer);
   if(!mine)held.set(renderer,mine={seen:new Set(),last:null,count:0});
   // The list only changes when something is built or dropped, so most frames stop here.
@@ -18,7 +38,7 @@ export function holdShaders(renderer){
   if(mine.count===programs.length && mine.last===last)return;
   mine.count=programs.length;mine.last=last;
   for(const p of programs){
-    if(mine.seen.has(p.id) || mine.seen.size>=HELD || p.type==='ShaderMaterial' || p.type==='RawShaderMaterial')continue;
+    if(mine.seen.has(p.id) || mine.seen.size>=HELD)continue;
     mine.seen.add(p.id);p.usedTimes++;
   }
 }

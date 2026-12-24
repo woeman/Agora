@@ -27,8 +27,8 @@ for(const [theme,level] of [['sundering','gate'],['sundering','shrine'],['sunder
   }
   seatRival(board,null);assert.equal(lights(board.S),2);assert.equal(lamps[1].intensity,0);assert(lamps[0].intensity>0);
 }
-// a built shader is held once; hand-written ones are left to three.js
+// a built shader is held once, hand-written ones too (their text is kept alive, so its number never changes)
 const programs=[{id:1,type:'MeshBasicMaterial',usedTimes:1},{id:2,type:'ShaderMaterial',usedTimes:1}],R={info:{programs}};
 holdShaders(R);holdShaders(R);programs.push({id:3,type:'SpriteMaterial',usedTimes:1});holdShaders(R);
-assert.deepEqual(programs.map(p=>p.usedTimes),[2,1,2]);
+assert.deepEqual(programs.map(p=>p.usedTimes),[2,2,2]);
 console.log('counsel seats ok');

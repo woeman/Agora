@@ -39,6 +39,7 @@ jobs:
       - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
       - run: node tools/test-counsel-seat.mjs
+      - run: node tools/test-detail.mjs
       - run: node tools/build-web.js www
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
