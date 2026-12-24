@@ -28,7 +28,15 @@ for(const file of ['ranks/nocturne/ghoul-1','ranks/nocturne/marid-2','models/tia
   const gl=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'');
   const model=new T.Group();model.add(gl.scene);
   gl.scene.scale.setScalar(1.15/new T.Box3().setFromObject(gl.scene).getSize(new T.Vector3()).y);
+  // joining the philosophers' garments under one skeleton must not move a vertex
+  const skins=[],spots=()=>skins.flatMap(o=>[0,.3,.7].map(k=>o.getVertexPosition(Math.floor(k*o.geometry.attributes.position.count),new T.Vector3()).applyMatrix4(o.matrixWorld)));
+  model.updateMatrixWorld(true);model.traverse(o=>{if(o.isSkinnedMesh)skins.push(o)});
+  const bones=[...new Set(skins.flatMap(o=>o.skeleton.bones))];
+  bones.forEach((b,i)=>b.rotateX(.1*Math.sin(i)));model.updateMatrixWorld(true);for(const o of skins)o.skeleton.update();
+  const stood=spots();
   const before=triangles(model),made=await lighten(model,()=>true);
+  assert.equal(new Set(skins.map(o=>o.skeleton)).size,1,file+' needs one skeleton');
+  skins[0].skeleton.update();spots().forEach((v,i)=>assert(v.distanceTo(stood[i])<1e-3,file+' moved a vertex'));
   assert(made,file+' got no lighter copies');
   assert.equal(triangles(model),before,'the source sculpture must stay whole');
   for(const [,[full,...lists]] of made.levels)for(const g of lists){

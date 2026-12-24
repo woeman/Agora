@@ -6,18 +6,23 @@
   background:repeating-linear-gradient(170deg,#1f8fae55 0 5px,#0e5a7044 5px 10px);box-shadow:inset 0 0 10px #47c6e266}
 #sagaWater{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
 #sagaWater[hidden]{display:none}
-#sagaWater .rain{position:absolute;inset:-20% 0 0;opacity:0;transition:opacity 1.2s ease;
-  background:repeating-linear-gradient(104deg,transparent 0 13px,#bfe6f02e 13px 14px,transparent 14px 31px),
-             repeating-linear-gradient(98deg,transparent 0 21px,#d8f3fa22 21px 22px,transparent 22px 47px);
-  background-size:140px 260px,190px 330px;animation:sagaRain .55s linear infinite}
+/* Two sheets of rain, each slid whole by the graphics card. Moving a background instead repaints the full screen every frame,
+   and it used to do so in every round, dry ones too. */
+#sagaWater .rain{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+#sagaWater .rain::before,#sagaWater .rain::after{content:'';position:absolute;inset:-340px 0 0 0}
+#sagaWater .rain::before{right:-60px;background:repeating-linear-gradient(104deg,transparent 0 13px,#bfe6f02e 13px 14px,transparent 14px 31px) 0 0/140px 260px}
+#sagaWater .rain::after{right:-60px;background:repeating-linear-gradient(98deg,transparent 0 21px,#d8f3fa22 21px 22px,transparent 22px 47px) 0 0/190px 330px}
 #sagaWater.raining .rain{opacity:.85}
-@keyframes sagaRain{to{background-position:-46px 260px,-38px 330px}}
+#sagaWater.raining .rain::before{animation:sagaRainNear .55s linear infinite}
+#sagaWater.raining .rain::after{animation:sagaRainFar .55s linear infinite}
+@keyframes sagaRainNear{to{transform:translate3d(-46px,260px,0)}}
+@keyframes sagaRainFar{to{transform:translate3d(-38px,330px,0)}}
 #sagaWater .surge{position:absolute;left:0;right:0;bottom:0;height:0;opacity:0;
   background:linear-gradient(to top,#0b4b5ccc,#1a8fa866 70%,#9fe7f499 calc(100% - 2px),transparent)}
 #sagaWater.rising .surge{animation:sagaSurge 2.6s ease-in-out}
 @keyframes sagaSurge{0%{height:0;opacity:0}35%{height:62%;opacity:1}70%{height:58%;opacity:.8}100%{height:0;opacity:0}}
-.calm #sagaWater .rain,.calm #sagaWater .surge{animation:none}
-@media (prefers-reduced-motion:reduce){#sagaWater .rain{animation:none}#sagaWater.rising .surge{animation:none}}
+.calm #sagaWater .rain::before,.calm #sagaWater .rain::after,.calm #sagaWater .surge{animation:none!important}
+@media (prefers-reduced-motion:reduce){#sagaWater .rain::before,#sagaWater .rain::after{animation:none!important}#sagaWater.rising .surge{animation:none}}
 /* The carried champion: its scars on the token, and the choice on the results screen */
 .u .scar{position:absolute;left:50%;top:1px;transform:translateX(-50%);z-index:3;padding:1px 3px 1px 1px;border-radius:4px;background:#1a0b0bd9;font:700 13px/1 Georgia,serif;letter-spacing:-1px;color:#ff8f78;text-shadow:0 1px 2px #000,0 0 3px #000}
 .selection-actions .veteran{align-self:center;padding:0 8px;color:#f0c5a8;font-size:13px;white-space:nowrap}

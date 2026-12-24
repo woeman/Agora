@@ -31,6 +31,7 @@ import {palaceGate, lamassuImpact} from './palace-gate.js';
 
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat, seatRival, counselLamps} from './counsellor.js';
+import {plinth, createPlinths} from './plinths.js';
 import {lighten, wear, shed, chooseDetail, shadowSolids} from './detail.js';
 import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
@@ -349,6 +350,20 @@ function aim(f, T, dt, still) {
   U.uA.value = on && f.slither ? .05 * (.3 + .7 * f.mv) : 0; // a faint ripple at rest, a fuller one on the move
 }
 
+// The health bar (0) and mana bar (1) over a champion. They glide to their new length, and the page is only touched when
+// one has visibly moved. A scale leaves the page's layout alone, where a width had it worked out again in every frame.
+function fillBar(f, i, want, dt) {
+  const bars = f.bars ||= ['.hp i', '.mp i'].map(at => ({el: f.el.querySelector(at), now: null, drawn: null})), b = bars[i];
+  want = Math.max(0, Math.min(1, want || 0));
+  b.now = dt === undefined || b.now === null || Math.abs(want - b.now) < .004 ? want : b.now + (want - b.now) * Math.min(1, dt * 18);
+  const drawn = Math.round(b.now * 200) / 200;
+  if (drawn !== b.drawn) b.el.style.transform = `scaleX(${b.drawn = drawn})`;
+}
+function markTag(f, name, on) {
+  const marks = f.marks ||= {};
+  if (marks[name] !== on) f.el.classList.toggle(name, marks[name] = on);
+}
+
 export class Board {
   constructor(canvas, overlay, opts = {}) {
     this.cv = canvas; this.ov = overlay; this.base = opts.base || ''; // base: where models/ sits, for a page in another folder
@@ -365,6 +380,7 @@ export class Board {
     shadowSolids(this.R, () => this.understudy ? [this.understudy] : this.standing());
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
+    this.S.onBeforeRender = () => this.stage();
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.onLand = f => dust(this, f); // a flier touching down to strike kicks up dust
@@ -516,6 +532,14 @@ export class Board {
   }
   // a creature's fitted model, loaded once and shared with the figures
   // everyone with a sculpted model on show: the champions and the two seated philosophers
+  // three.js calls this once everything is in its place for a frame, just before it decides what to draw.
+  stage() {
+    if (this.understudy || !this.figs) return;
+    // Saga's courts bring their own floor and keep the squares only as hints, so most of the 56 are fully clear.
+    for (const t of this.tiles) t.visible = !(t.material.transparent && t.material.opacity === 0);
+    if (this.figs.size && !this.plinths) this.plinths = createPlinths(this);
+    this.plinths?.gather(this.figs.values());
+  }
   *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) yield h.sitter; }
   seat(id) { seat(this,id); }
   seatRival(id) { seatRival(this,id); }
@@ -526,6 +550,7 @@ export class Board {
     if (m.state === 'loading') m.wait.push({podium: cb});
   }
   resize(w, h) {
+    this.spanNow = null;
     this.R.setSize(w, h, false); this.C.aspect = w / h;
     // fit the floor and bench: wider screens look from further back and lower, phones from above
     const need = 9.2, tall = h > w;
@@ -590,7 +615,7 @@ export class Board {
       if (!f.inBattle) f.g.position.copy(f.to);
       this.homeMark(f, null); // advance and hold (Dec 18): champions leave their starting cell for good, so no ring is left behind
       f.inBattle = !!battle; f.el.classList.toggle('bench', u.zone === 'bench');
-      if (!battle) { f.g.position.copy(f.to); f.el.querySelector('.hp i').style.width = '100%'; f.el.querySelector('.mp i').style.width = '0%'; }
+      if (!battle) { f.g.position.copy(f.to); fillBar(f, 0, 1); fillBar(f, 1, 0); }
     }
   }
   // the plinths' carvings (Will, Dec 13: more arcane): a ring of wedge-cut glyphs and circles on the top, a band of them round the side,
@@ -614,24 +639,11 @@ export class Board {
   figure(u) {
     const d = byId[u.cid], g = new THREE.Group(), size = figureSize(u.cid,u.star);
     // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.37, .41, .075, 10), new THREE.MeshStandardMaterial({color: 0x7a6a55, roughness: .95, flatShading: true})); disc.position.y = .04; g.add(disc);
-    const gl = this.glyphs(), paint = new THREE.Mesh(new THREE.CylinderGeometry(.392, .405, .032, 10, 1, true), gl[u.side === 'A' ? 'A' : 'B']); paint.position.y = .035; g.add(paint);
-    const carve = new THREE.Mesh(new THREE.CircleGeometry(.34, 30), gl.top); carve.rotation.x = -Math.PI / 2; carve.position.y = .0985; g.add(carve); // the glyph ring on the top
-    const lip = new THREE.Mesh(new THREE.CylinderGeometry(.35, .37, .02, 10), new THREE.MeshStandardMaterial({color: 0x8c7b63, roughness: .9, flatShading: true})); lip.position.y = .087; g.add(lip);
-    // a thin worn-bronze inlay in the cost colour round the top, so a creature's tier still reads on the floor
-    const band = new THREE.Mesh(new THREE.TorusGeometry(.345, .011, 4, 30), new THREE.MeshStandardMaterial({color: eyeColour(d), metalness: .6, roughness: .45})); band.rotation.x = Math.PI / 2; band.position.y = .097; g.add(band);
-    // Team ring (Will, Dec 17: sides must read at a glance; Dec 18: the broad glowing discs were too big and cartoony).
-    // A slim band hugging the plinth plus a faint edge, both well inside the champion's own tile (a tile is 1 wide).
-    const teamCol = u.side === 'A' ? 0x3a8dff : 0xff3d72;
-    const teamRing = new THREE.Mesh(new THREE.RingGeometry(.385, .43, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .85, toneMapped: false, depthWrite: false, side: THREE.DoubleSide}));
-    const teamHalo = new THREE.Mesh(new THREE.RingGeometry(.43, .465, 48), new THREE.MeshBasicMaterial({color: teamCol, transparent: true, opacity: .14, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide}));
-    for (const m of [teamRing, teamHalo]) { m.rotation.x = -Math.PI / 2; m.position.y = .046; m.renderOrder = 2; g.add(m); }
+    const {parts, team} = plinth(this.glyphs(), {side: u.side, cost: eyeColour(d)});
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
     if (fullRoster && !RIGGED.has(d.id)) body.add(buildFigure(d) || placeholder(d));
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    // The flat trim on the plinth (paint band, carving, inlay, lip, team ring) lies on the stone or the floor, so its shadow
-    // can't be seen; leaving it out of the shadow pass saves six draws per champion every frame.
-    for (const m of [paint, carve, lip, band, teamRing, teamHalo]) m.castShadow = false;
+    g.add(...parts);
     this.S.add(g);
     const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star + (u.plat ? 1 : 0))}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
@@ -645,8 +657,8 @@ export class Board {
       stand.scale.set(1.05 * size, 1.05 * size, 1); stand.position.y = .1 + .52 * size; stand.center.set(.5, .5);
       g.add(stand); f.stand = stand;
     } catch { /* a stand-in is optional */ }
-    f.plinth=[disc,paint,carve,lip,band,teamRing,teamHalo]; f.teamCol=teamCol;
-    f.foot=disc.material; f.cap=lip.material;
+    f.plinth=parts; f.teamCol=team;
+    f.foot=parts[0].material; f.cap=parts[3].material;
     if(this.arena?.nocturne)this.tintPlinth(f,true);
     this.rankPodium(f);
     return f;
@@ -677,9 +689,8 @@ export class Board {
     if(f.cid==='nasnas')releaseNasnas(f);
     f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); shed(f);
     removeFourthAura(f); f.rankAura?.dispose();
-    // The carved top and painted band share the court's glyph materials.
+    // The carved top and painted band share the court's glyph materials, and every plinth the same shapes.
     for(const child of f.plinth||[]){
-      child.geometry.dispose();
       if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
     }
     if (f.stand) f.stand.material.dispose();
@@ -816,6 +827,7 @@ export class Board {
   rehearseEffects() {
     if (this.still || !this.R.compileAsync) return;
     this.warm(this.rehearsal ??= commonEffects());
+    this.warm((this.plinths ||= createPlinths(this)).group);
     for (const m of this.battleLight?.group.children || []) if (m.isMesh) this.warm(m);
   }
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
@@ -1385,7 +1397,7 @@ export class Board {
     }
     // At most three labels stack on one creature (two on a phone). Chatter (miss, dodge, guard) and small numbers wait
     // their turn; a named power or a big hit pushes the oldest small label off instead, so the floor never turns to soup.
-    const cap = (this.cv?.clientWidth || 1000) < 600 ? 2 : 3;
+    const cap = ((this.cv && this.span().width) || 1000) < 600 ? 2 : 3;
     if (mine.length >= cap) {
       const minor = cls === 'mi' || (m && !big);
       if (minor) return;
@@ -1397,14 +1409,24 @@ export class Board {
     this.fx.push({el, f, t: 0, life: cls === 'cast' ? 1.1 : big ? 1 : .8, kind: 'num', dx: (Math.random() - .5) * 8, slot, val: m ? n : 0, cls, big});
   }
 
-  // Resolution follows the frame rate: when frames run slow for two seconds (under ~40 fps), render a quarter fewer
+  // Resolution follows the frame rate: when frames run slow for a second and a half (under 50 fps), render a quarter fewer
   // pixels per point, down to 1; when they run fast again for a while, step back up to the chosen quality. A sharp
   // screen keeps its full detail whenever it can afford it; a struggling one stays smooth.
   // The most pixels per point this screen may draw: the chosen quality, any cap an arena sets for its heavier
   // lighting (board.ratioCap), and a budget of about 6.3 million pixels in all. A big desktop monitor at a high
   // ratio would otherwise draw 8 to 15 million pixels a frame, and a fast graphics card kept climbing to it.
+  // The canvas's size on the page. Asking the page makes it lay itself out there and then, which cost a millisecond in
+  // every frame, so ask only when the browser says that the size changed.
+  span() {
+    if (!this.sizer && typeof ResizeObserver !== 'undefined') {
+      this.sizer = new ResizeObserver(() => { this.spanNow = null; }); this.sizer.observe(this.cv);
+    }
+    if (this.spanNow && this.sizer) return this.spanNow;
+    const {width, height} = this.cv.getBoundingClientRect?.() || {width: this.cv.clientWidth, height: this.cv.clientHeight};
+    return this.spanNow = {width, height};
+  }
   ratioTop() {
-    const w = this.cv.clientWidth || globalThis.innerWidth || 1, h = this.cv.clientHeight || globalThis.innerHeight || 1;
+    const {width, height} = this.span(), w = width || globalThis.innerWidth || 1, h = height || globalThis.innerHeight || 1;
     return Math.max(.25, Math.min(this.topQuality ?? graphics().ratio, this.ratioCap ?? Infinity, Math.sqrt(MAX_PIXELS / (w * h))));
   }
   // A graphics driver can reset (Windows does it when one frame takes too long) and take the 3D view with it.
@@ -1436,14 +1458,21 @@ export class Board {
     if (now > top + .01) { this.R.setPixelRatio(top); return; } // the window grew, or an arena set a lower cap
     if (this.still) return;
     P.avg += (raw - P.avg) * .05; P.hold = Math.max(0, P.hold - raw);
-    P.slow = P.avg > 1 / 40 ? P.slow + raw : 0; P.fast = P.avg < 1 / 56 ? P.fast + raw : 0;
+    // Did the last step down help? If the picture runs no faster, something other than its sharpness is slow (or the
+    // device holds itself to 30 frames to save power), so give the detail back and leave it alone for a minute.
+    if (P.trial && (P.trial.t += raw) > 2.5) {
+      const {from, was} = P.trial; P.trial = null;
+      if (P.avg > was * .93) { this.R.setPixelRatio(Math.min(top, from)); P.slow = P.fast = 0; P.hold = P.rest = 60; return; }
+    }
+    if (P.rest > 0) P.rest -= raw;
+    P.slow = P.avg > 1 / 50 ? P.slow + raw : 0; P.fast = P.avg < 1 / 56 ? P.fast + raw : 0;
     let next = now;
     const floor = Math.min(1, top);
-    if (P.slow > 2 && now > floor) next = Math.max(floor, now - .25);
+    if (P.slow > 1.5 && now > floor && !P.trial && !(P.rest > 0)) next = Math.max(floor, now - .25);
     else if (P.fast > 8 && now < top - .01 && !P.hold) next = Math.min(top, now + .25);
     if (next === now) return;
-    this.R.setPixelRatio(next); P.slow = P.fast = 0; P.avg = 1 / 50;
-    if (next < now) P.hold = 20; // after easing off, wait before trying full detail again
+    if (next < now) { P.hold = 20; P.trial = {t: 0, from: now, was: P.avg}; } // after easing off, wait before trying full detail again
+    this.R.setPixelRatio(next); P.slow = P.fast = 0;
   }
   frame() {
     const raw = this.clock.getDelta(), dt = Math.min(.05, raw); const T = this.clock.elapsedTime;
@@ -1459,7 +1488,7 @@ export class Board {
       for(const x of due)x.fn();
     }
     if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt, this.R.domElement.height); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
-    const rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3();
+    const rect = this.span(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
       const dt = elapsed;
       const u = f.unit;
@@ -1581,9 +1610,8 @@ export class Board {
         f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else { f.g.position.y = 0; if (f.cheer) cheerFrame(f, dt); }
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
-        f.el.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxhp * 100) + '%';
-        f.el.querySelector('.mp i').style.width = (u.mana / u.maxMana * 100) + '%';
-        f.el.classList.toggle('sh', u.shield > 0); f.el.classList.toggle('stun', u.stun > 0);
+        fillBar(f, 0, u.hp / u.maxhp, dt); fillBar(f, 1, u.mana / u.maxMana, dt);
+        markTag(f, 'sh', u.shield > 0); markTag(f, 'stun', u.stun > 0);
         windup(this, f, u, T);
       } else if (f.wind) dropWind(this, f);
       f.tide?.update(dt);
@@ -1598,7 +1626,7 @@ export class Board {
           f.rankAura.update(T, !this.still, this.battle ? (attacking(f) ? .34 : .64) : f.slot?.zone === 'bench' ? .72 : 1, this.R.domElement.height);
         }
       }
-      f.el.style.opacity = f.g.visible ? f.fade : 0;
+      const seen = f.g.visible ? f.fade : 0; if (f.seen !== seen) f.el.style.opacity = f.seen = seen;
     }
     if(!this.still)tickNasnas(this,elapsed,this.lite);
     for (let i = this.fx.length - 1; i >= 0; i--) {
@@ -1656,7 +1684,7 @@ export class Board {
 
   // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
   // same pose and project its overlays with the freshly updated camera matrix.
-  paintFrame(rect = this.cv.getBoundingClientRect(), v = new THREE.Vector3()) {
+  paintFrame(rect = this.span(), v = new THREE.Vector3()) {
     if(this.algolCues?.size)return paintUnmask(this,()=>this.paintBoard(rect,v));
     this.paintBoard(rect,v);
   }
@@ -1687,7 +1715,8 @@ export class Board {
     } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } if (pulled) { this.C.position.sub(this._pull); this.C.updateMatrixWorld(); } }
     for (const f of this.figs.values()) {
       airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);
-      f.el.style.transform = `translate(${(v.x + 1) / 2 * rect.width}px,${(1 - v.y) / 2 * rect.height}px)`;
+      const x = (v.x + 1) / 2 * rect.width, y = (1 - v.y) / 2 * rect.height;
+      if (!f.at || Math.abs(f.at.x - x) + Math.abs(f.at.y - y) > .02) { f.at = {x, y}; f.el.style.transform = `translate(${x}px,${y}px)`; }
     }
     for (const x of this.fx) if (x.kind === 'num') {
       const k = Math.min(1, x.t / x.life);

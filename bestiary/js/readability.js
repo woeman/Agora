@@ -31,7 +31,7 @@ export function manaReady(u) {
 // Called for every figure, every frame of a battle.
 export function windup(board, f, u, T) {
   const on = !board.still && board.battle && manaReady(u) && !f.dead;
-  f.el?.classList?.toggle('ready', !!on);
+  if (f.ready !== !!on) { f.ready = !!on; f.el?.classList?.toggle('ready', f.ready); }
   if (!on && !f.wind) return;
   if (!f.wind) {
     const col = f.side === 'A' ? 0x7fc8ff : 0xff7aa0;
@@ -51,7 +51,7 @@ export function windup(board, f, u, T) {
 export function dropWind(board, f) {
   if (!f.wind) return;
   for (const m of [f.wind.self, f.wind.mark]) { board.S.remove(m); m.geometry.dispose(); m.material.dispose(); }
-  f.wind = null; f.el?.classList?.toggle('ready', false);
+  f.wind = null; f.ready = false; f.el?.classList?.toggle('ready', false);
 }
 
 // Tap a champion in a fight: a line to whoever it is attacking, and a ring under that foe, for a few seconds.
