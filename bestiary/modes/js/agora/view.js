@@ -1318,9 +1318,24 @@ function travelChoice() {
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
     <p aria-live="polite">${name && !Saga.encounter(sagaHere().n + 1) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : Saga.encounter(sagaHere().n + 1) ? `You go alone, with ${L.SAGA_ALONE} less health.` : 'You walk through alone.'}</p></section>`;
 }
+// the one thing most worth changing next time, read off the match that was just lost
+function postMortem() {
+  const me = R.you(G), k = me.carry, empty = me.lvl - R.places(me), rest = me.tray.length;
+  if (k && !me.entered) return `${byId[k.cid].name} never got in. To open the door: ${L.ENTRY[k.by].ask}.`;
+  if (empty > 0 && me.bench.length) return `${empty === 1 ? 'A place' : empty + ' places'} on your floor stood empty while your bench watched.`;
+  if (rest >= 3) return `${rest} item parts never left your tray. They fight better on someone.`;
+  if (me.gold >= 20) return `You fell with ${me.gold} gold in hand. When health runs low, spend it.`;
+  const pairs = me.board.filter(u => u.star === 1).length;
+  if (pairs * 2 > me.board.length) return `Most of your team was still one-star. Three alike beat three different.`;
+  const team = [...me.board].sort((a, b) => (b.items?.length || 0) - (a.items?.length || 0));
+  if (R.stageOf(G) >= 3 && !team[0]?.items?.length) return 'No one was carrying an item.';
+  const lit = Object.entries(traitCounts(me.board.map(u => ({cid: u.cid, star: u.star, d: byId[u.cid]})))).filter(([t, n]) => TRAITS[t] && tierOf(t, n)).length;
+  if (lit < 3) return 'Few of your traits were lit. Shared homelands and kinds make the whole team stronger.';
+  const r = G.report; return r?.opponent != null ? `${G.players[r.opponent].name} finished it. Scout them under Rivals before the end next time.` : 'It was close enough to try again.';
+}
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
-  if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: 'Finish first to clear ' + Saga.title(here) + '. Anything you have unlocked is safe.'};
+  if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + Saga.title(here) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
   if (!next) return {title: 'The water is gone', record: 'All five encounters won. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : ' You carried no one, and the gate opened anyway.')};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
