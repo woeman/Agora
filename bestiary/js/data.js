@@ -597,8 +597,11 @@ for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATU
 { const a = CREATURES.find(x => x.id === 'anzu'); a.ab = {...a.ab, p: 320, stun: 1.5};
   const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
 // Playtests (Dec 24): the Simurgh healed so much, from out of reach, that she won about 73% of second Saga matches at two and three
-// stars where the others won 25 to 46%. Her feather now heals 200, not 280, and her own blows land 25% softer: level with Anzu.
+// stars where the others won 25 to 46%. Her feather now heals 200, not 280, and her own blows land 25% softer.
 { const s = CREATURES.find(x => x.id === 'simurgh'); s.ab = {...s.ab, p: 200}; s.atkMul = .75; }
+// The same playtests, carried in at three stars: Anzu won 80%, the Manticore 12% and Nasnas 13%, the rest mostly 27 to 60%. Now about 64, 31 and 29%.
+{ const tune = (id, p, o) => { const c = CREATURES.find(x => x.id === id); Object.assign(c, o); if (p) c.ab = {...c.ab, p}; };
+  tune('anzu', 250, {atkMul: .85}); tune('manticore', 200, {hpMul: 1.2}); tune('nasnas', 0, {hpMul: 1.15, atkMul: 1.1}); }
 // Playtests (tools/playtest-agora.mjs, Dec 19): set against two five-gold creatures in the same two places, Fafnir won 39%,
 // Apep 46% and Tiamat 84% (Zahhak 53% after the Persia trim). A hatched dragon should repay its quest without deciding the game alone: about 60 to 75%.
 { const tune = (id, o) => Object.assign(CREATURES.find(x => x.id === id), o);
