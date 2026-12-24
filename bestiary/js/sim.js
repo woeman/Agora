@@ -227,7 +227,7 @@ function kill(B, u, src) {
   const S = B.side[u.side];
   if (u.revive && !u.revived) { u.revived = true; u.hp = Math.round(u.maxhp * u.revive); u.poison = []; emit(B, {t: 'rise', u: u.uid}); return; }
   if (S.weigh && (S.weighed || 0) < S.weigh) { S.weighed = (S.weighed || 0) + 1; u.hp = Math.round(u.maxhp * .4); u.poison = []; emit(B, {t: 'rise', u: u.uid, weigh: true}); return; }
-  u.fellAt=B.t;
+  u.fellAt=B.t; u.slainBy=src && src.side!==u.side ? src.uid : null;
   if (src && src.side!==u.side) src.finishes=(src.finishes||0)+1;
   u.alive = false; u.hp = 0; emit(B, {t: 'die', u: u.uid});
 }

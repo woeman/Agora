@@ -14,7 +14,7 @@ assert(S.playable(1) && S.playable(2), 'winning I opens II, and I can be replaye
 assert.equal(S.current().n, 2);
 assert(S.win(1)); assert.deepEqual(S.wins(), [1], 'a second win changes nothing');
 assert(S.win(2));
-assert(S.unlocked(3) && !S.playable(3), 'III is earned but not built, so it cannot be entered');
+assert(S.playable(3) && !S.playable(4), 'winning II opens III and nothing further');
 assert.equal(S.current().n, 3);
 const again = await import('../bestiary/modes/js/saga-progress.js?reload');
 assert.deepEqual(again.wins(), [1, 2], 'progress is there on the next visit');
@@ -94,11 +94,65 @@ const worn = G => { for (let i = 0; i < 12 && !G.over; i++) { R.autoTurn(G); if 
   assert(worn(one).length < items.length / 2, 'elsewhere rivals hold only what a carousel hands them');
 }
 
+// Encounters III to V
+const go = (n, extra) => R.newGame({layers: S.encounter(n).layers, region: 'mideast', quick: true, saga: true, sagaMap: n, seed: 9, ...extra});
+const sums = G => { assert(G.over); assert(Object.values(G.pool).every(n => n >= 0)); };
+for (const n of [3, 4, 5]) for (let seed = 1; seed < 9; seed++) sums(play(go(n, {seed, carry: seed % 2 ? {cid: 'peri', star: 1 + seed % 4, scars: 1, by: 'ibnsina'} : undefined}), G => {
+  if (n === 3 && R.stageOf(G) > 1) assert(G.tablet != null && G.players[G.tablet].hp > 0, 'someone still in the match always holds the Tablet');
+  if (n === 5) { const by = L.GATE.map(w => G.wonders[w.id].by); assert(by.every((x, i) => x == null || !i || by[i - 1] != null), 'the courses rise in order'); }
+}));
+const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; for (const p of G.players) p.hp = 60; if (R.startFight(G)) R.finishFight(G); } for (const p of G.players) p.hp = 60; return G; };
+{ // III: the Tablet changes hands with the fight, helps its holder, and is never sold as an ordinary relic
+  const G = skipTo(go(3), '2-1'); assert(G.tablet > 0, 'a rival finds it first');
+  const me = R.you(G), holder = G.players[G.tablet]; me.board = units(['lamassu', 'peri']); me.bench = [];
+  const rate = () => { const B = R.makeBattle(G, me, me.board.map(u => ({...u, uid0: u.uid})), holder, [{cid: 'ghoul', star: 1, c: 3, r: 0, items: []}], 5); return B.units.filter(u => u.side === 'A').map(u => u.manaMul); };
+  const before = rate(); G.tablet = 0; const after = rate();
+  assert(Math.abs(after[0] / before[0] - L.TABLET.kin) < 1e-9 && Math.abs(after[1] / before[1] - L.TABLET.rest) < 1e-9, 'Mesopotamian creatures gain most');
+  G.pending = []; me.board = units(['ghoul']); me.recent = []; const F = R.startFight(G); F.B.over = true; F.B.winner = 'B'; const res = R.finishFight(G);
+  assert.equal(res.tablet, 'lost'); assert.notEqual(G.tablet, 0);
+  const H = skipTo(go(3), '2-4'), offer = H.pending.find(q => q.kind === 'relic'); assert(offer && !offer.options.some(id => L.SAGA_NO_RELIC.includes(id)));
+}
+{ // III: the midpoint trade costs health and scars the champion, or nothing at all
+  const at = () => { const G = skipTo(go(3, {carry: {cid: 'peri', star: 2, scars: 1, by: 'ibnsina'}}), L.BARGAIN.round); while (G.pending[0].kind !== 'bargain') G.pending.shift(); return G; };
+  const scars = G => (carried(R.you(G))[0] || R.you(G).carry).scars;
+  let G = at(), s = scars(G), n = R.you(G).relics.length; R.answer(G, G.pending[0].options[0]); assert.equal(R.you(G).hp, 60 - L.BARGAIN.hp); assert.equal(scars(G), s + 1); assert.equal(R.you(G).relics.length, n + 1);
+  G = at(); s = scars(G); R.answer(G, 'refuse'); assert.equal(R.you(G).hp, 60); assert.equal(scars(G), s);
+}
+{ // IV: a statesman before the first fight, two sittings a stage, always one law from the Code, and an item part instead of a carousel
+  const G = go(4); assert.deepEqual(G.pending.map(q => [q.kind, q.options]), [['statesman', L.SAGA_STATESMEN]]); R.answer(G, 'hammurabi');
+  for (const at of ['2-1', '2-4', '3-1']) {
+    const parts = at === '2-4' && R.you(G).tray.length; skipTo(G, at); const q = G.pending.find(q => q.kind === 'senate'); assert(q, 'the senate sits at ' + at);
+    assert.equal(q.options.filter(x => L.CODE_LAWS.some(l => l.id === x.id)).length >= 1, true); assert(!q.options.some(x => x.id === 'embargo')); assert(!G.pending.some(q => q.kind === 'carousel'));
+  }
+  while (G.pending[0].kind !== 'senate') G.pending.shift(); G.senate.prefs = []; R.answer(G, {law: 0, buy: 0, bribe: false, move: true}); const law = G.law; assert.equal(law.stages, 2);
+  skipTo(G, '3-4'); assert.equal(G.law, law, 'set in stone: it stands through the next sitting'); assert(!G.pending.some(q => q.kind === 'senate'));
+  skipTo(G, '4-1'); assert(G.pending.some(q => q.kind === 'senate'), 'and no longer');
+}
+{ // IV: what the Code does
+  const G = go(4), me = R.you(G); G.pending = []; me.board = units(['ghoul']); me.streak = -1; G.law = {id: 'flood', by: [], stages: 1};
+  assert(R.incomeOf(G, me, false).some(([k]) => k === 'Flood clause')); assert(!R.incomeOf(G, me, true).some(([k]) => k === 'Flood clause'));
+  G.law = {id: 'scales', by: [], stages: 1}; assert.equal(R.priceOf(G, 'roc'), 4); assert.equal(R.priceOf(G, 'ghoul'), 1);
+  G.law = {id: 'eye', by: [], stages: 1}; const B = R.makeBattle(G, me, [{cid: 'roc', star: 3, c: 3, r: 5, items: []}], G.players[1], [{cid: 'ghoul', star: 1, c: 3, r: 3, items: []}], 5);
+  while (!B.over) B.step(.05); const roc = B.units.find(u => u.side === 'A'); assert(roc.alive && B.events.some(e => e.t === 'dmg' && e.u === roc.uid && e.n >= Math.round(roc.maxhp * .19)), 'an eye for an eye');
+}
+{ // V: bricks in order, masons for free, the first to finish keeps it, and the others are paid half back
+  const G = go(5), me = R.you(G), [lions, bulls] = L.GATE; G.pending = []; me.gold = 99; me.board = units(['lamassu', 'kusarikku', 'peri']);
+  assert.equal(R.masonsOf(me), 2); assert.equal(R.layStone(G, bulls.id, 2), false, 'the bulls wait for the lions');
+  const foe = G.players[1], had = foe.gold; G.wonders[lions.id].prog[1] = 6; R.layStone(G, lions.id, lions.cost - (G.wonders[lions.id].prog[0] || 0));
+  assert.equal(G.wonders[lions.id].by, 0); assert.equal(foe.gold, had + 3); assert.deepEqual(G.built, [lions.id]); assert.equal(R.openCourse(G), bulls);
+  const at = G.wonders[bulls.id].prog[0] || 0; G.pending = []; R.startFight(G); R.finishFight(G); assert.equal(G.wonders[bulls.id].prog[0], at + 2, 'two masons, two bricks');
+  skipTo(G, '2-4'); const q = G.pending.find(q => q.kind === 'labour'); assert(q && !G.pending.some(q => q.kind === 'carousel')); G.pending = [q]; const g = me.gold; R.answer(G, 'wages'); assert.equal(me.gold, g + 6);
+}
+{ // none of it leaks into other modes
+  const G = R.newGame({layers: ['mythic', 'political', 'monumental'], region: 'mideast', quick: true, seed: 3}); assert(!R.regionWonders(G).some(w => L.GATE.includes(w))); assert(!R.lawBook(G).some(l => L.CODE_LAWS.includes(l))); play(G); assert.equal(G.tablet, undefined);
+}
+
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
 assert.equal(S.win(1), false);
 
 // every built encounter is a mode the match page knows, and every encounter has a lamp
 const view = readFileSync(new URL('../bestiary/modes/js/agora/view.js', import.meta.url), 'utf8'), map = readFileSync(new URL('../bestiary/modes/saga.html', import.meta.url), 'utf8');
-for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); if (e.mode) assert(view.includes(`qm === '${e.mode}'`)); }
+for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-5]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line); }
+assert(view.includes('/^saga[2-5]$/'));
 console.log('saga progress ok');

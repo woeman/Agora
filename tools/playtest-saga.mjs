@@ -1,4 +1,4 @@
-// node tools/playtest-saga.mjs [--games 60] [--map 1|2] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0]
+// node tools/playtest-saga.mjs [--games 60] [--map 1..5] [--layer 1|0] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--tune '{"simurgh":{"atkMul":0.8}}']
 // How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
 // This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
 // rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
@@ -7,14 +7,17 @@ import {byId, TRAITS, traitsOf} from '../bestiary/js/data.js';
 import {traitCounts, tierOf} from '../bestiary/js/sim.js';
 import {placeArmy, flip, roundOf} from '../bestiary/js/lobby.js';
 import {STAR_COPIES} from '../bestiary/js/pool.js';
+import {encounter} from '../bestiary/modes/js/saga-progress.js';
 import * as L from '../bestiary/modes/js/agora/layers.js';
 import * as R from '../bestiary/modes/js/agora/rules.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : +process.argv[i + 1]; };
 const GAMES = arg('games', 60), MAP = arg('map', 2), STAR = arg('star', 1), COST = arg('cost', 3), ITEMS = arg('items', 1), SEED = arg('seed', 1);
+const LAYER = arg('layer', 1); // 0: ignore what the encounter teaches (no trade, no votes bought, no bricks)
 
 const foes = process.argv.indexOf('--foes'); // try other rivals: --foes '{"drops":2}'
 if (foes > 0) L.SAGA_FOES[MAP] = JSON.parse(process.argv[foes + 1]);
 const edge = process.argv.indexOf('--edge'); if (edge > 0) Object.assign(L.EDGE, JSON.parse(process.argv[edge + 1]));
+const tune = process.argv.indexOf('--tune'); if (tune > 0) for (const [id, o] of Object.entries(JSON.parse(process.argv[tune + 1]))) { if (o.p) byId[id].ab.p = o.p; Object.assign(byId[id], o); }
 if (!arg('upkeep', 1)) L.UPKEEP.fill(0);
 
 const worth = u => byId[u.cid].cost * STAR_COPIES[u.star];
@@ -33,7 +36,9 @@ function team(units, lvl) {
 }
 function turn(G) {
   const me = R.you(G); let guard = 0;
-  while (G.pending.length && guard++ < 10) { const q = G.pending[0]; R.answer(G, q.kind === 'carousel' ? 0 : q.options[0]); }
+  while (G.pending.length && guard++ < 10) { const q = G.pending[0]; R.answer(G, q.kind === 'carousel' ? 0
+    : q.kind === 'senate' ? (LAYER ? {law: 0, buy: me.gold >= 20 ? 1 : 0, bribe: false, move: R.moveReady(G)} : {law: null})
+    : q.kind === 'bargain' ? (LAYER && me.hp > 30 ? q.options[0] : 'refuse') : q.kind === 'labour' && !LAYER ? 'wages' : q.options[0]); }
   const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25;
   const want = cid => { const d = byId[cid], n = own().filter(u => u.cid === cid && u.star < 3).length, tc = traitCounts(team(own(), me.lvl));
     return n || d.cost >= 4 || own().length < me.lvl + 1 || traitsOf(d).some(k => tc[k] && TRAITS[k]?.th.some(t => t === tc[k] + 1)); };
@@ -43,6 +48,7 @@ function turn(G) {
   const goal = [0, 3, 5, 6, 7, 8, 9, 9][Math.min(st + 1, 7)], floor = low ? 0 : st <= 2 ? 10 : st === 3 ? 30 : 20;
   while (me.lvl < goal && me.gold >= 4 + (st >= 3 && !low ? 10 : 0) && R.buyXP(G));
   shop();
+  if (MAP === 5 && LAYER) for (let w; (w = R.openCourse(G)) && R.spendable(G) >= Math.max(floor, 10) + 2 && R.layStone(G, w.id, 2););
   for (let i = 0; i < 8 && me.gold - 2 >= floor && (st >= 3 || low); i++) { R.roll(G); shop(); }
   // field the team, tanks in front and archers behind, exactly as rivals do
   const all = own(), pick = team(all, me.lvl), spots = flip(placeArmy(pick.map(u => ({cid: u.cid, uid: u.uid}))));
@@ -57,7 +63,7 @@ const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf(
 let won = 0, place = 0, rounds = 0, hp = 0;
 const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
 for (let g = 0; g < GAMES; g++) {
-  const G = R.newGame({layers: MAP === 2 ? ['divine'] : ['scholarly', 'water'], region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP === 2 ? 2 : undefined,
+  const G = R.newGame({layers: encounter(MAP).layers, region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
     seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(3, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
   for (let i = 0; i < 80 && !G.over; i++) { turn(G); if (R.startFight(G)) R.finishFight(G); }
   if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }

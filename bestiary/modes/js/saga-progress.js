@@ -1,12 +1,13 @@
 // Saga's progress: which encounters are won, and who walked out of each. Winning one opens the next, and one champion
-// travels on (Will, Dec 22). A match in play is still never saved. To add an encounter, give it a `mode` here.
+// travels on (Will, Dec 22). A match in play is still never saved.
+// layers: the one system the encounter teaches (layers.js). arena: a map of js/saga/, where it isn't the Sundering or the shrine.
 export const KEY = 'agora-saga';
 export const ENCOUNTERS = [
-  {n: 1, num: 'I', name: 'The Sundering', mode: 'saga'},
-  {n: 2, num: 'II', name: 'The Drowned Shrine', mode: 'saga2'},
-  {n: 3, num: 'III', name: 'Mythic'},
-  {n: 4, num: 'IV', name: 'Political'},
-  {n: 5, num: 'V', name: 'Monumental'},
+  {n: 1, num: 'I', name: 'The Sundering', mode: 'saga', layers: ['scholarly', 'water'], line: 'The tide rises. Take advice.'},
+  {n: 2, num: 'II', name: 'The Drowned Shrine', mode: 'saga2', layers: ['divine'], line: 'A god is listening. Choose which.'},
+  {n: 3, num: 'III', name: 'The Buried Treasury', mode: 'saga3', layers: ['mythic'], arena: 'buried-treasury', line: 'One Tablet. Four keepers.'},
+  {n: 4, num: 'IV', name: 'The Sun Court', mode: 'saga4', layers: ['political'], arena: 'sun-court', line: 'The law is whatever passes.'},
+  {n: 5, num: 'V', name: 'The Ishtar Gate', mode: 'saga5', layers: ['monumental'], arena: 'ishtar-gate', line: 'Build it, or watch it built.'},
 ];
 export const encounter = n => ENCOUNTERS.find(e => e.n === n);
 export const title = e => e.num + ' · ' + e.name;
