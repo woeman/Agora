@@ -571,7 +571,7 @@ def senators(folder):
                 m = outer if 'mantle' in o.name or 'sleeve' in o.name else inner if 'robe' in o.name else None
                 if m: me.materials.clear(); me.materials.append(m)
             for o in new: bpy.data.objects.remove(o)
-            p = join(parts, f'elder-{pose}-{who}'); p.location = (0, 0, -800); out.append(p)
+            p = join(parts, f'elder-{pose}-{who}'); p.location = (0, 0, -800); p.pass_index = 2; out.append(p)
     return out
 
 
@@ -641,3 +641,14 @@ def banner_mat(name, ground=(.30, .022, .022), device=(.66, .44, .13)):
     e = k.math('MAXIMUM', k.math('ABSOLUTE', k.math('SUBTRACT', k.math('ABSOLUTE', du), .43)), 0); line = k.ramp(e, .028, .018); bars = k.ramp(k.math('ABSOLUTE', k.math('SUBTRACT', k.math('PINGPONG', k.math('ADD', v, .06), .08), .04)), .006, .002); bars = k.math('MULTIPLY', bars, k.ramp(v, .62, .64))
     col = k.mix(k.noise(3, 5), ground, tuple(c * .55 for c in ground)); col = k.mix(k.math('MAXIMUM', k.math('MAXIMUM', disc, line), bars), col, device); col = k.mix(k.math('MULTIPLY', k.noise(1.7, 6), .28), col, (.45, .33, .2))
     n = k.bump(k.noise(150, 2), .3, .004); return k.finish(k.principled(**{'Base Color': col, 'Roughness': .9, 'Specular IOR Level': .1, 'Sheen Weight': .3, 'Normal': n}))
+
+
+def arch_ring(name, cx, y, cz, r, a0, a1, mat, size=(.42, .5, .62), axis='x', seed=0, n=None, index=0):
+    """Wedge stones along an arc. axis x: the arch spans x at depth y. axis y: it spans y at x = cx."""
+    n = n or max(3, int(abs(a1 - a0) * r / size[0])); out = []
+    for i in range(n):
+        a = a0 + (a1 - a0) * (i + .5) / n; w = abs(a1 - a0) * r / n * .985; ca, sa = math.cos(a), math.sin(a)
+        if axis == 'x': fr = np.array([[-sa, 0, ca], [0, 1, 0], [ca, 0, sa]]); p = (cx + r * ca, y, cz + r * sa)
+        else: fr = np.array([[0, 1, 0], [-sa, 0, ca], [ca, 0, sa]]); p = (cx, y + r * ca, cz + r * sa)
+        o = blocks(name, [(0, 0, 0)], (w, size[1], size[2]), mat, wear=.03, bump=.010, cuts=(4, 4, 4), seed=seed * 100 + i, frame=fr, index=index); o.location = p; out.append(o)
+    return join(out, name)

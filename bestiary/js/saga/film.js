@@ -4,25 +4,30 @@
 // in the shader, and champions still cast live shadows on the floor.
 // Files, per arena: saga/film/<id>.json + .bin (relief and camera), <id>-desk/-phone.webp, <id>-desk/-phone-live.webp.
 import * as T from 'three';
+import {graphics} from '../display.js';
 
 const FOV = Math.tan(19 * Math.PI / 180); // the game camera's half height at zoom 1 (38 degrees)
 const side = C => C.aspect >= 1 ? 'desk' : 'phone';
 
 const VERTEX = `uniform mat4 lens; varying vec4 at; varying vec3 spot;
   void main(){ vec4 w=modelMatrix*vec4(position,1.); spot=w.xyz; at=lens*w; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire; varying vec4 at; varying vec3 spot;
+const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; varying vec4 at; varying vec3 spot;
   void main(){
     vec2 uv=at.xy/at.w*.5+.5; vec3 move=texture2D(live,uv).rgb;
     vec2 p=spot.xz;
     vec2 wave=vec2(sin(p.x*3.1+p.y*1.7+hour*1.1)+.6*sin(p.x*7.3-p.y*5.1-hour*1.9),sin(p.y*4.2-p.x*1.3+hour*1.3)+.6*sin(p.y*8.1+p.x*3.7+hour*2.1));
     vec2 sway=vec2(sin(hour*.9+spot.x*.5+spot.y*.35)+.35*sin(hour*2.3+spot.x*1.9),.35*sin(hour*1.3+spot.x*.8));
     vec2 to=uv+move.g*wave*vec2(.00085,.0012)+move.b*sway*vec2(.00130,.0010);
+    // the crowd rising to a blow: every figure bobs on a beat of its own
+    float who=floor(spot.x*1.7)*3.7+floor(spot.z*1.5)*5.3+floor(spot.y*2.2)*1.9;
+    to.y-=move.b*stir*step(abs(spot.x),9.6)*.0042*pow(abs(sin(hour*(5.+fract(who*.37)*3.)+who)),1.5);
     // never pull in a neighbour that is standing still
     vec3 there=texture2D(live,to).rgb; to=mix(uv,to,clamp(max(there.g*step(.3,move.g),there.b*step(.05,move.b))*1.6,0.,1.));
     vec3 c=texture2D(film,to).rgb;
     float beat=.55*sin(hour*7.3+p.x*.7)+.30*sin(hour*13.1+p.y*.9)+.15*sin(hour*23.7+p.x);
     c*=1.+move.r*fire*beat;
-    c+=move.g*.05*vec3(1.,.93,.8)*pow(max(0.,.5+.25*(wave.x+wave.y)*.8),10.);
+    float glint=sin(p.x*23.+wave.x*2.+hour*1.7)*sin(p.y*31.+wave.y*2.-hour*2.3);
+    c*=1.+move.g*(.10*wave.x*wave.y*.4+.55*smoothstep(.90,1.,glint));
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }`;
@@ -48,6 +53,13 @@ const FLAME_FRAGMENT = `uniform float hour; varying vec2 q; varying float seed;
     #include <colorspace_fragment>
   }`;
 
+// Dust in the light.
+const MOTE_VERTEX = `attribute vec4 place; uniform float hour,tall; uniform vec3 low,size; varying float glow;
+  void main(){ vec3 p=low+mod(place.xyz*size+vec3(.11*sin(hour*.13+place.w*40.),.05*hour*(place.w-.3),.09*cos(hour*.11+place.w*60.)),size);
+    vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; gl_PointSize=clamp((.016+.022*place.w)*projectionMatrix[1][1]*tall*.5/-v.z,1.,5.);
+    vec3 q=(p-low)/size; vec3 e=smoothstep(0.,.18,q)*smoothstep(1.,.82,q); glow=e.x*e.y*e.z*(.35+.65*pow(.5+.5*sin(hour*(.5+place.w)+place.w*90.),3.)); }`;
+const MOTE_FRAGMENT = `uniform vec3 tone; varying float glow; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(tone*glow*smoothstep(.5,.1,d),1.); }`;
+
 const image = url => new Promise((done, fail) => {
   const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode?.() || Promise.resolve()).then(() => done(i), () => done(i)); i.onerror = () => fail(Error('missing ' + url)); i.src = url;
 });
@@ -57,7 +69,8 @@ function texture(img, colour) {
 }
 
 // set: {id, name, A (the light on the champions), fires: [[x, y, z, height], ...], fire: how much firelight flickers,
-//       shade: [colour, opacity] of the champions' shadows, extra(root, clock) for anything of the arena's own}
+//       shade: [colour, opacity] of the champions' shadows, motes: {n, low, size, tone} dust in the air,
+//       crowd: true when the picture's living parts include people, who stir at a knockout and at the bell}
 export function filmSet(set) {
   let base = '../', meta = null, bin = null; const reels = {}; // the loaded pictures, kept for a rematch
   const reel = which => reels[which] ??= Promise.all([image(base + `saga/film/${set.id}-${which}.webp`), image(base + `saga/film/${set.id}-${which}-live.webp`)])
@@ -95,14 +108,14 @@ export function filmSet(set) {
   }
 
   function makeArena(board) {
-    const R = board.R, root = new T.Group(), hour = {value: 0}; root.name = set.name;
+    const R = board.R, root = new T.Group(), hour = {value: 0}, stir = {value: 0}; let last = 0; root.name = set.name;
     const shots = {};
     function shot(which) {
       const got = reels[which]?.ready;
       if (!got) { reel(which).catch(e => console.warn('Could not load the view', e)); return null; }
       if (shots[which]) return shots[which];
       const material = new T.ShaderMaterial({name: 'saga-film', vertexShader: VERTEX, fragmentShader: FRAGMENT, side: T.DoubleSide, toneMapped: false,
-        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, fire: {value: set.fire ?? .22}}});
+        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, fire: {value: set.fire ?? .22}}});
       const mesh = new T.Mesh(relief(meta[which]), material); mesh.frustumCulled = false; mesh.name = 'film ' + which; root.add(mesh);
       R.initTexture?.(material.uniforms.film.value); R.initTexture?.(material.uniforms.live.value);
       return shots[which] = mesh;
@@ -126,7 +139,15 @@ export function filmSet(set) {
         blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor}));
       flames.frustumCulled = false; flames.renderOrder = 1; root.add(flames);
     }
-    const extra = set.extra?.(root, hour, board);
+    let motes = null;
+    if (set.motes && !board.still) {
+      const {n, low, size, tone} = set.motes, g = new T.BufferGeometry(), count = graphics().lite ? n >> 1 : n; let seed = 7;
+      const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      g.setAttribute('position', new T.BufferAttribute(new Float32Array(count * 3), 3)); g.setAttribute('place', new T.BufferAttribute(Float32Array.from({length: count * 4}, roll), 4));
+      motes = new T.Points(g, new T.ShaderMaterial({name: 'saga-dust', vertexShader: MOTE_VERTEX, fragmentShader: MOTE_FRAGMENT, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending,
+        uniforms: {hour, tall: {value: 800}, low: {value: new T.Vector3(...low)}, size: {value: new T.Vector3(...size)}, tone: {value: new T.Color(tone)}}}));
+      motes.frustumCulled = false; motes.renderOrder = 2; root.add(motes);
+    }
     // The picture brings its own floor, so the plain board furniture steps aside. Tiles stay pickable and show only their hints.
     const hiding = board.S.children.filter(x => x === board.midline || x === board.disc || x === board.dais || x.material === board.floorTrim);
     const seen = hiding.map(x => x.visible);
@@ -144,16 +165,20 @@ export function filmSet(set) {
     }
     return {
       A: set.A, root, nocturne: true, paint,
-      update(t) { hour.value = t; extra?.tick?.(t); },
+      update(t) {
+        stir.value *= Math.exp(-Math.max(0, Math.min(.1, t - last)) * .9); if (stir.value < .01) stir.value = 0; last = t;
+        hour.value = t; if (motes) motes.material.uniforms.tall.value = R.domElement.height;
+      },
       align() {},
-      knockout(at) { extra?.knockout?.(at); },
-      respond(event) { extra?.respond?.(event); },
+      // fight3d.js calls these: a champion going down, the bell, and the result
+      knockout() { if (set.crowd && !board.still) stir.value = Math.max(stir.value, .75); },
+      respond(event) { if (set.crowd && !board.still && event !== 'combat') stir.value = 1; },
       dispose() {
         hiding.forEach((x, i) => { x.visible = seen[i]; });
         board.tiles.forEach((t, i) => { const m = t.material; [m.transparent, m.depthWrite, m.opacity, m.visible] = tileState[i]; m.needsUpdate = true; });
         for (const m of Object.values(shots)) { m.geometry.dispose(); m.material.uniforms.film.value.dispose(); m.material.uniforms.live.value.dispose(); m.material.dispose(); }
-        for (const m of [shade, flames]) if (m) { m.geometry.dispose(); m.material.dispose(); }
-        extra?.dispose?.(); root.clear();
+        for (const m of [shade, flames, motes]) if (m) { m.geometry.dispose(); m.material.dispose(); }
+        root.clear();
       },
     };
   }
