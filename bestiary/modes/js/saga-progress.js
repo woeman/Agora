@@ -12,7 +12,7 @@ export const encounter = n => ENCOUNTERS.find(e => e.n === n);
 export const title = e => e.num + ' · ' + e.name;
 export const href = e => 'agora.html?mode=' + e.mode;
 
-// {won: [1], from: {1: {cid, scars}}}: `from` holds who left each encounter, or {alone: true}. Kept per encounter, so
+// {won: [1], from: {1: {cid, star, scars, by}}}: `from` holds who left each encounter, or {alone: true}. Kept per encounter, so
 // replaying an early one changes only who enters the next.
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); return d && typeof d === 'object' ? d : {}; } catch { return {}; }
@@ -27,10 +27,10 @@ export function win(n, traveller) {
   const from = {...load().from}; if (traveller) from[n] = traveller;
   return store({won: [...new Set([...wins(), n])].sort((a, b) => a - b), from});
 }
-// who comes into encounter n: {cid, scars}, {alone: true}, or null when nothing was ever chosen
+// who comes into encounter n: {cid, star, scars, by}, {alone: true}, or null when nothing was ever chosen
 export function arriving(n) {
   const t = load().from?.[n - 1];
-  return t?.alone ? {alone: true} : typeof t?.cid === 'string' && t.scars > 0 ? {cid: t.cid, scars: Math.floor(t.scars)} : null;
+  return t?.alone ? {alone: true} : typeof t?.cid === 'string' && t.scars > 0 ? {cid: t.cid, star: [2, 3, 4].includes(t.star) ? t.star : 1, scars: Math.floor(t.scars), by: t.by || 'ibnsina'} : null;
 }
 export function reset() { try { localStorage.removeItem(KEY); } catch {} }
 

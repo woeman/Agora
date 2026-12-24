@@ -1,6 +1,7 @@
 // The index is the position in the paintings, independent of recipe order.
-import {COMP_IDS, ITEMS, isComp, itemName, itemStats, itemFx, giveItem, itemKey} from '../../../js/items.js';
+import {COMP_IDS, ITEMS, isComp, itemName, itemTxt, itemStats, itemFx, giveItem, itemKey} from '../../../js/items.js';
 import * as R from './rules.js';
+import {byId} from '../../../js/data.js';
 const paintings = [
   'bow+bow bow+cloak bow+girdle bow+glove bow+mail bow+rod bow+sword bow+tear cloak+cloak cloak+girdle cloak+glove cloak+mail',
   'cloak+rod cloak+sword cloak+tear girdle+girdle girdle+glove girdle+mail girdle+rod girdle+sword girdle+tear glove+glove glove+mail glove+rod',
@@ -83,11 +84,15 @@ const builds={
   cloud:'bow+tear bow+bow cloak+tear tear+tear girdle+tear bow+cloak mail+tear cloak+mail',
   taunt:'girdle+mail cloak+mail mail+tear cloak+girdle girdle+girdle cloak+cloak mail+mail girdle+tear'
 };
-export function recommendations(u,tray=[]){
-  const t=u.d.ab.type;
+// The eight items that suit a champion (its data.js entry), best first.
+export function buildFor(d){
+  const t=d.ab.type;
   const profile=t==='cloud'||t==='taunt'?t:['shield','heal','haste'].includes(t)?'mystic':
-    ['clone','frenzy','rage'].includes(t)?'brawler':u.d.role;
-  const ids=builds[profile].split(' '),items=u.items||[];
+    ['clone','frenzy','rage'].includes(t)?'brawler':d.role;
+  return builds[profile].split(' ');
+}
+export function recommendations(u,tray=[]){
+  const ids=buildFor(u.d),items=u.items||[];
   const all=ids.map((id,i)=>({id,core:i<3,equipped:items.includes(id),...fitItem(items,tray,id)}));
   // Keep the suggested build stable. Prioritise attainable alternatives.
   const score=o=>o.equipped?0:o.held?1:o.ready?2:o.blocked?6:3+o.missing.length;
@@ -115,3 +120,46 @@ export function reason(u,id){
   if(fx.hp||fx.arm)return 'Adds durability against sustained attacks.';
   return 'Opening mana is already full. Extra mana will not carry over.';
 }
+
+// Who should take this tray item (Will, Dec 22: make items clearer)? One entry for each champion with room, best first.
+// kind: 'forge' makes the full item `id` now, with `other`, which the champion holds (held) or the tray does;
+//       'hold' takes the part to wait for `id`, which still needs `other`; 'give' hands over a finished item.
+// fit: 2 for a core item of that champion's build, 1 for any other in it, 0 for the rest.
+export function usesFor(p,index){
+  const item=p.tray[index];
+  if(!item)return [];
+  const spare=p.tray.filter((it,i)=>i!==index&&isComp(it)),out=[];
+  for(const u of [...p.board,...p.bench]){
+    const items=u.items||[],loose=items.find(isComp),d=byId[u.cid],build=buildFor(d);
+    if(!giveItem(items,item))continue;
+    const rank=id=>{const i=build.indexOf(id);return i<0?10:i;};
+    const best=ids=>[...ids].sort((a,b)=>rank(a)-rank(b))[0];
+    let use;
+    if(!isComp(item))use={kind:'give',id:item};
+    else if(loose)use={kind:'forge',id:itemKey(loose,item),other:loose,held:true};
+    else {
+      const made=spare.length&&best(spare.map(c=>itemKey(c,item)));
+      // Two spare parts that suit nobody are better kept apart than forged for the sake of it.
+      if(made&&rank(made)<10)use={kind:'forge',id:made};
+      else use={kind:'hold',id:best(COMP_IDS.map(c=>itemKey(c,item)))};
+      const pair=use.id.split('+');pair.splice(pair.indexOf(item),1);use.other=pair[0];
+    }
+    const r=rank(use.id),field=p.board.includes(u);
+    out.push({u,...use,field,fit:r<3?2:r<8?1:0,
+      score:r+(use.kind==='hold'?3:0)+(field?0:6)-(u.star-1)*2-d.cost*.3});
+  }
+  return out.sort((a,b)=>a.score-b.score);
+}
+// The best item someone on the board could forge right now, if it suits them.
+export function bestForge(p){
+  return p.tray.flatMap((it,index)=>usesFor(p,index).map(o=>({...o,index})))
+    .filter(o=>o.kind==='forge'&&o.field&&o.fit).sort((a,b)=>a.score-b.score)[0]||null;
+}
+// Do what a usesFor entry says, through the game's own rules.
+export function applyUse(G,index,use){
+  if(use.kind==='forge'&&!use.held)return craft(G,use.u.uid,use.id);
+  return !!R.giveItemTo(G,index,use.u.uid);
+}
+// What an item does, in the words the rest of the match uses: mana and spells, not power.
+export const effect=id=>itemTxt(id).replace(/power damage/,'magic damage').replace(/(\d+ (?:starting )?)power/,'$1mana')
+  .replace(/Powers/g,'Spells').replace(/powers/g,'spells');
