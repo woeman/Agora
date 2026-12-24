@@ -60,7 +60,7 @@ def build():
                 C.append((x + e / 2, y + d / 2, z + R.normal(0, .008))); S.append((e - .025, d - .025, .16)); x += e
             y += d
     lay(3.95, 5.3, -5.6, 5.6, 1.); lay(-5.3, -3.95, -5.6, 5.6, 1.); lay(-3.95, 3.95, 4.72, 5.6, 1.1); lay(-3.95, 3.95, -5.6, -4.72, 1.1); lay(-10.5, 10.5, -14, -8.0, 1.3, -.95)
-    blocks('paving', C, S, way, wear=.022, bump=.007, cuts=(6, 6, 3), seed=3, chip=.55); joint_bed(-5.32, 5.32, -5.62, 5.62, dune, z=-.088); joint_bed(-10.5, 10.5, -14.1, -5.6, dune, z=-.905)
+    blocks('paving', C, S, way, wear=.022, bump=.007, cuts=(6, 6, 3), seed=3, chip=.55); joint_bed(-5.32, 5.32, -5.62, 5.62, dune, z=-.088); joint_bed(-5.2, 5.2, -14.1, -5.6, dune, z=-.905)
     C, S = [], []
     for i in range(6):
         y0 = -5.62 - i * .44; z = -.14 * (i + 1) - .045; w = 5.3; cu = np.sort(np.concatenate([[-w, w], np.linspace(-w, w, 9)[1:-1] + R.normal(0, .15, 7)]))
@@ -81,6 +81,7 @@ def build():
         mesh('bed', q(-.60), [(0, 1, 2, 3)], bed); mesh('pool', q(-.13), [(0, 1, 2, 3) if sx > 0 else (3, 2, 1, 0)], pool, index=1)
         blocks('edge', [(sx * 5.36, y, -.30) for y in np.arange(-5.3, 5.6, .99)], (.30, .97, .48), trim, wear=.03, bump=.008, cuts=(4, 7, 5), seed=33 + sx)
         blocks('sill', [(sx * 7.45, y, -.12) for y in np.arange(-5.5, 9.6, .99)], (.50, .97, .60), trim, wear=.035, bump=.010, cuts=(4, 7, 5), seed=35 + sx, chip=.6)
+        blocks('front sill', [(sx * (5.55 + i * .72), -5.92, -.36) for i in range(4)], (.70, .46, .66), trim, wear=.035, bump=.010, cuts=(6, 5, 5), seed=37 + sx, chip=.6)
         x, y = sx * R.uniform(5.5, 7.2, 500), R.uniform(-5.6, 9, 500); coins('sunk', x, y, lambda x, y: x * 0 - .585, old, 5)
 
     # side walls of brick, each with three arched treasure cells
@@ -131,7 +132,7 @@ def build():
         front = np.clip((-y - 6.4) / 3.5, 0, 1); front = front * front * (3 - 2 * front); top = top * (1 - front) + front * np.minimum(top, -.95 + .62 * np.maximum(0, np.abs(x) - 8.6))
         return np.where(d > 0, top + .10 * fbm(x * 1.2, y * 1.2, octaves=3, seed=5), -3)
     for sx in (-1, 1): terrain('over', sx * 8.02, sx * 34, -26, 30, 170, 260, outside, dune)
-    terrain('apron', -34, 34, -26, -6.3, 300, 120, lambda x, y: -.98 + .05 * fbm(x * .8, y * .8, octaves=4, seed=6) + .55 * np.maximum(0, np.abs(x) - 6.6 + .35 * fbm(x * .5, y * .5, octaves=3, seed=9)) ** 1.15 * np.clip((y + 12.5) / 5, 0, 1), dune)
+    terrain('apron', -34, 34, -26, -5.6, 300, 120, lambda x, y: -.98 + .05 * fbm(x * .8, y * .8, octaves=4, seed=6) + .55 * np.maximum(0, np.abs(x) - 6.6 + .35 * fbm(x * .5, y * .5, octaves=3, seed=9)) ** 1.15 * np.clip((y + 12.5) / 5, 0, 1), dune)
     terrain('over-back', -34, 34, 10.65, 60, 260, 170, outside, dune)
     def fall(x, y):
         c = np.hypot((x - 8.6) * .82, (y - 4.0) * .9); z = 3.6 - c * .88 + .12 * fbm(x * 1.1, y * 1.1, octaves=4, seed=7) - .10 * np.abs(value_noise(np.arctan2(y - 4, x - 8.6) * 7, c * .3, seed=3)); return z - .05
@@ -141,7 +142,7 @@ def build():
     piles = []
     def heap(cx, cy, r, h, n, seed, z0=.1, mat=gold, sq=1.):
         g = rng(seed); H = lambda x, y: z0 + h * np.maximum(0, 1 - ((x - cx) ** 2 + ((y - cy) / sq) ** 2) / r ** 2) ** 1.25 + .05 * fbm(x * 3, y * 3, octaves=3, seed=seed) * (((x - cx) ** 2 + ((y - cy) / sq) ** 2) < r * r)
-        terrain('mound', cx - r, cx + r, cy - r * sq, cy + r * sq, 40, 40, lambda x, y: H(x, y) - .012, old)
+        terrain('mound', cx - r, cx + r, cy - r * sq, cy + r * sq, 40, 40, lambda x, y: H(x, y) - .012 - 1.6 * np.clip((np.hypot(x - cx, (y - cy) / sq) / r - .97) * 7, 0, 1), old)  # the rim falls away steeply, so no square base shows
         a = g.uniform(0, 2 * np.pi, n); q = r * np.sqrt(g.random(n)) * (1 + .22 * (g.random(n) ** 6)); coins('coins', cx + q * np.cos(a), cy + q * np.sin(a) * sq, H, mat, seed); piles.append((cx, cy, r, H)); return H
     heaps = []
     for sx in (-1, 1):
@@ -150,7 +151,7 @@ def build():
             heaps.append((sx, c, heap(sx * 8.35, c + R.normal(0, .15), 1.32, 1.25 + R.uniform(-.2, .3), 2600, 10 + i + 5 * sx)))
     for sx in (-1, 1):
         heaps.append((sx, 8.6, heap(sx * 5.9, 8.75, 1.25, .95, 2300, 30 + sx, -.1))); heap(sx * 1.55, 9.35, .62, .42, 700, 34 + sx, .87); heap(sx * 2.75, 8.7, .55, .32, 520, 36 + sx, .87)
-    heap(-6.9, -5.3, .75, .5, 800, 41, .1)
+    heap(-6.75, -4.95, .82, .85, 1000, 41, -.20)
     g = rng(77); a = g.uniform(0, 1, 420); side = g.choice((-1, 1), 420); coins('stray', side * (3.98 + 1.25 * a ** .5), g.uniform(-5.3, 5.5, 420), lambda x, y: x * 0 - .035, gold, 8)
     coins('stair', g.uniform(-2.3, 2.3, 130), g.uniform(5.55, 7.7, 130), lambda x, y: .175 + np.floor((y - 5.5) / .4) * .17, gold, 9)
 
