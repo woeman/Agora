@@ -2,5 +2,5 @@
   "ishtar-gate": {"exposure": 1.18, "warm": [1.03, 1.0, 0.94], "sat": 1.12, "start": 34, "density": 0.01, "haze": [0.82, 0.7, 0.53], "sky": {"zenith": [0.2, 0.35, 0.62]}},
   "sun-court": {"start": 32, "density": 0.012, "haze": [0.8, 0.7, 0.55], "sky": {"zenith": [0.22, 0.36, 0.6]}},
   "buried-treasury": {"start": 26, "density": 0.02, "far": 0.85, "haze": [0.15, 0.13, 0.17], "exposure": 1.2, "sky": {"zenith": [0.03, 0.055, 0.13], "clouds": 0.0}},
-  "drowned-shrine": {"start": 21, "density": 0.035, "far": 0.97, "haze": [0.055, 0.15, 0.17], "exposure": 1.0, "sky": {"zenith": [0.012, 0.04, 0.048], "clouds": 0.0, "glow": [0, 0.6, 0.17, [0.08, 0.17, 0.16]]}}
+  "drowned-shrine": {"start": 21, "density": 0.035, "far": 0.985, "haze": [0.055, 0.15, 0.17], "exposure": 1.0, "melt": true, "sky": {"zenith": [0.012, 0.04, 0.048], "clouds": 0.0, "glow": [0, 0.6, 0.17, [0.08, 0.17, 0.16]]}}
 }
