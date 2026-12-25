@@ -48,6 +48,7 @@ for(const [lite,aspect] of [[false,1.78],[false,.46],[true,.46],[true,2.1]]){
   const {fx,camera,glow,figs,board,fin}=stand(lite,aspect),room=lite?1100:3500,[a,v]=figs;
   a.cid=ids[0];fin.prepare(a.cid);await settle();v.unit.slainBy=1;
   let fell=0,covered=0,frames=0;assert(fin.begin(fin.plan(v),()=>fell++));
+  assert(Number.isFinite(fin.clock(a,.016))&&Number.isFinite(fin.clock(v,.016)),"it may begin halfway through a frame, before its own clock has run");
   while(fin.on){
     fx.tick(1/60);fx.paint(camera,fin);frames++;covered+=fin.covers;
     const n=glow.visible?glow.geometry.drawRange.count/6:0,d=glow.geometry.attributes.position.data.array;

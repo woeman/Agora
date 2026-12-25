@@ -96,7 +96,7 @@ export function createFinishers(board){
     const art=finishers[a.cid],reel=reels.get(self.showAs||a.cid);
     if(!reel?.ready || a.dead || board.byUid(a.unit?.uid)!==a || !a.g.visible)return false;
     const speed=Math.min(4,board.playbackRate||1);
-    on={a,v,art,reel,sound:false,stuck:false,falls:[fall],t:0,rate:1+(speed-1)*.35,hit:false,col:art.col||signatureOf(a)?.col||0xffd27a};
+    on={a,v,art,reel,sound:false,stuck:false,falls:[fall],t:0,dt:0,rate:1+(speed-1)*.35,hit:false,col:art.col||signatureOf(a)?.col||0xffd27a};
     board.hitStop=board.slowMo=0;
     const turn=v.g.position.clone().sub(a.g.position);
     a.lunge=a.knock=0;a.faceT=.6;
@@ -156,6 +156,7 @@ export function createFinishers(board){
     return on.hit?on.dt*(.3+.6*clamp((on.t-HIT)/(END-HIT))):0;
   }
   // The two of them keep their own time.
+  // It can begin halfway through a frame, before tick() has run: until then dt is 0, never undefined.
   const clock=(f,elapsed)=>!on?elapsed:f===on.a?on.dt:f===on.v?on.dt*(on.hit?1:.2):elapsed;
 
   // The camera leans in for as long as it lasts. Returns the way back, so that no camera mode is ever moved.

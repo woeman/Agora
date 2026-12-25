@@ -8,7 +8,7 @@ behind what stands in front of them and cast live shadows on the floor, and the 
 | File | What it does |
 | :--- | :--- |
 | `stage.py` | Shared builders (worn blocks, brick walls, dunes, palms, statues, robed people, cloth, water) and materials |
-| `ishtar.py`, `sun.py`, `treasury.py`, `shrine.py`, `blackland.py`, `saltroad.py`, `lastpool.py`, `housestone.py` | One scene each |
+| `ishtar.py`, `sun.py`, `treasury.py`, `shrine.py`, `blackland.py`, `saltroad.py`, `lastpool.py`, `housestone.py`, `sealeddoor.py` | One scene each |
 | `stage_cams.py` | The game's cameras. Change one here and the picture must be rendered again |
 | `grade.py` | Haze, painted sky, glow and film colour |
 | `bake.py` | The finished pictures, the "what may move" masks and the relief, into `bestiary/saga/film/` |

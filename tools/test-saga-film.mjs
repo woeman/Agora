@@ -24,7 +24,7 @@ function webpSize(path) {
 const screens = {'a Pixel': [412, 915], 'a Pixel on its side': [915, 412], 'a Mac': [1440, 900], 'a wide monitor': [2560, 1080], 'a tablet': [820, 1180], 'an old phone': [320, 568]};
 const sets = readdirSync(here('js/saga/')).filter(f => readFileSync(here('js/saga/' + f), 'utf8').includes("from './film.js'"));
 assert(sets.length, 'no film sets');
-for (const file of ['ishtar-gate.js', 'sun-court.js', 'buried-treasury.js', 'sanctuary.js', 'black-land.js', 'salt-road.js', 'last-pool.js', 'house-of-stone.js']) assert(sets.includes(file), file + ' is not a film set');
+for (const file of ['ishtar-gate.js', 'sun-court.js', 'buried-treasury.js', 'sanctuary.js', 'black-land.js', 'salt-road.js', 'last-pool.js', 'house-of-stone.js', 'sealed-door.js']) assert(sets.includes(file), file + ' is not a film set');
 
 for (const file of sets) {
   const {prepare, cameraPose, makeArena} = await import('../bestiary/js/saga/' + file), id = /id: '([^']+)'/.exec(readFileSync(here('js/saga/' + file), 'utf8'))[1];
@@ -60,7 +60,7 @@ for (const file of sets) {
   console.log(`${id}: ${last.draws} draws, ${Math.round(last.tris)} triangles on a phone${last.risen ? ', with a crowd that stirs' : ''}`);
 }
 // Africa: the live sun stands where the picture's does, the ground is level under the board, and each can be chosen
-for (const [id, script] of [['black-land', 'blackland'], ['salt-road', 'saltroad'], ['last-pool', 'lastpool'], ['house-of-stone', 'housestone']]) {
+for (const [id, script] of [['black-land', 'blackland'], ['salt-road', 'saltroad'], ['last-pool', 'lastpool'], ['house-of-stone', 'housestone'], ['sealed-door', 'sealeddoor']]) {
   const module = readFileSync(here(`js/saga/${id}.js`), 'utf8'), scene = readFileSync(new URL(`../blender/saga-film/${script}.py`, import.meta.url), 'utf8');
   const [x, y, z] = /^SUN = \(([^)]+)\)/m.exec(scene)[1].split(',').map(Number), sun = /sun: \[0x\w+, ([^\]]+)\]/.exec(module)[1].split(',').map(Number).slice(1);
   assert(new T.Vector3(...sun).angleTo(new T.Vector3(x, z, -y)) < .02, id + ': the shadows fall another way in the picture');

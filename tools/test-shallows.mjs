@@ -9,7 +9,7 @@ import {RIGGED} from '../bestiary/js/roster.js';
 import {existsSync} from 'node:fs';
 const RIGGED_CREATURES = new Set([...RIGGED].filter(id => byId[id] && !id.startsWith('ph-')));
 
-assert.equal(S.ARENAS.map(a => a.name).join(), 'Sapphire Realm,The Sundering,Sundering Depths,Drowned Shrine,Buried Treasury,Sun Court,Ishtar Gate,The Black Land,The Salt Road,The Last Pool,The House of Stone');
+assert.equal(S.ARENAS.map(a => a.name).join(), 'Sapphire Realm,The Sundering,Sundering Depths,Drowned Shrine,Buried Treasury,Sun Court,Ishtar Gate,The Black Land,The Salt Road,The Last Pool,The House of Stone,The Sealed Door');
 for (const a of S.ARENAS) assert(existsSync(new URL(`../bestiary/art/arena/pick-${a.id}.webp`, import.meta.url)), a.id);
 assert(S.CHAMPIONS.every(c => REALMS[c.realm].region === 'mideast') && S.CHAMPIONS.length > 20, 'only the Middle East can be picked');
 assert.equal(S.MODES.map(m => m.id).join(), 'classic,scholar,pantheon,agora');
@@ -75,7 +75,7 @@ for (const m of S.MODES) for (const rivals of [3, 7]) for (const only of [null, 
 }
 // the Sundering falls once; its Depths start at the bottom and never fall; the others have no Sundering at all
 for (const [arena, start, falls] of [['sundering', 'gate', 1], ['sundering-depths', 'shrine', 0], ['sapphire-nocturne', null, 0], ['drowned-shrine', null, 0],
-  ['buried-treasury', null, 0], ['sun-court', null, 0], ['ishtar-gate', null, 0], ['black-land', null, 0], ['salt-road', null, 0], ['last-pool', null, 0], ['house-of-stone', null, 0]]) {
+  ['buried-treasury', null, 0], ['sun-court', null, 0], ['ishtar-gate', null, 0], ['black-land', null, 0], ['salt-road', null, 0], ['last-pool', null, 0], ['house-of-stone', null, 0], ['sealed-door', null, 0]]) {
   const x = S.fresh(); x.arena = arena; const got = match(x, 6); assert.equal(got.start, start); assert.equal(got.falls, falls, arena);
 }
 console.log('shallows ok');

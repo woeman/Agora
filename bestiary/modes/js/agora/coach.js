@@ -107,7 +107,7 @@ export function openCoach(page, asked) { // asked: the address's ?coach=
   const unmark = () => document.querySelectorAll('.soc-mark').forEach(e => e.classList.remove('soc-mark'));
   function mark() {
     unmark(); if (!move || card.hidden) return;
-    const m = move, find = {buy: () => `#shop .card[data-i="${m.slot}"]`, xp: () => '#shopbar [data-a=xp]', roll: () => '#shopbar [data-a=roll]', fight: () => '#shopbar [data-a=fight]', wall: () => '[data-lay]', lay: () => '#shopbar [data-a=wonders]',
+    const m = move, find = {buy: () => `#shop .card[data-i="${m.slot}"]`, xp: () => '#shopbar [data-a=xp]', roll: () => '#shopbar [data-a=roll]', fight: () => '#shopbar [data-a=fight]', wall: () => '[data-lay]', bury: () => '[data-tomb]', lay: () => '#shopbar [data-a=wonders]',
       sell: () => `#bench .u[data-uid="${m.uid}"]`, item: () => `#tray [data-i="${m.index}"]`, stand: () => m.spots.map(s => `#bench .u[data-uid="${s.uid}"]`).join(),
       answer: () => m.kind === 'mat' ? {leave: `#box [data-leave="${m.choice}"]`, offers: `#box [data-pile="${m.choice}"]`, mats: m.choice === 'none' ? '#box [data-pass]' : `#box [data-mat="${m.choice.i}"]`}[m.step] : m.kind === 'senate' ? `#box [data-law="${m.choice.law}"]` : R.openingCounsel(G()) ? `#council [data-preview="${m.choice}"]` : `#box [data-i="${m.choice}"]`}[m.do];
     document.querySelectorAll(find()).forEach(e => e.classList.add('soc-mark'));

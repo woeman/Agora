@@ -40,6 +40,8 @@ export const LAYERS = [
     txt: 'A pool fills the middle of the floor and nobody can stand in it. Every second of a fight, the side with more creatures at the water heals, all of it. Knock a drinker down and the water changes sides.'},
   {id: 'walls',      name: 'Walls',       icon: '🧱', line: 'Lay a wall, and stand behind it',
     txt: 'Each stage gives you a wall to lay on an empty square of your floor. Whoever walks must go round it. Shots, leaps and wings go over. Beat a keeper who has walls and their newest comes down, and its stones are yours.'},
+  {id: 'tomb',       name: 'The tomb',    icon: '⚱', line: 'Bury one, and it comes back grander',
+    txt: 'Seal one creature in your tomb. It misses two fights and comes back a star higher, three stars at most. Lose to a rival while it is down there and they break in: it comes back as it was, and they take its price in gold. You can rob them the same way.'},
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
@@ -357,7 +359,7 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}, 9: {drops: 1.5, nemeses: 1}, 10: {drops: 1.25, nemeses: 1}};
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}, 9: {drops: 1.5, nemeses: 1}, 10: {drops: 1.25, nemeses: 1}, 11: {drops: 1.5, nemeses: 1}};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -475,5 +477,13 @@ export const WALL_PLANS = [
   [[2, 6], [4, 6], [3, 6], [3, 4], [5, 6], [1, 6], [1, 4], [5, 4]],
   [[4, 6], [3, 6], [2, 4], [2, 6], [4, 4], [1, 6], [5, 6], [6, 6]],
 ];
+
+// ------------------------------------------------------------------ The tomb (Saga, Africa act: the Sealed Door)
+// p.tomb: {u: the creature, left: fights until it opens, round: when it was sealed}. A day without a fight doesn't count.
+//   fights  how many it misses
+//   top     the most stars it can come back with
+//   bots    how likely a rival with an empty tomb is to use it after a round
+//   spare   how many places from the end of its team a rival looks for somebody to bury
+export const TOMB = {fights: 2, top: 3, bots: .85, spare: 2};
 
 export const realmName = k => (REALMS[k] || {}).name || k;

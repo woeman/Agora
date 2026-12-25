@@ -230,12 +230,12 @@ export function* plan(G, memo) {
   // a finished star, then a level, then the rest of the shop
   if (offers[0]?.w.k === 'third') return buy(offers[0]);
   // nobody levels an empty floor: fill the places there are before paying for another
-  const body = all.length < me.lvl && offers[0]; if (body && me.bench.length < R.BENCH) return buy(body);
+  const body = all.length < me.lvl && offers[0]; if (body && R.seated(me) < R.BENCH) return buy(body);
   const goal = LEVEL_BY_STAGE[Math.min(st + 1, 7)];
   if (me.lvl < Math.min(goal, MAXLVL) && purse >= R.XPBUY + (st >= 3 && !low ? 10 : 0) && can('xp')) return {do: 'xp', key: 'xp', why: {k: 'xp', lvl: me.lvl, places: R.places(me)}};
   for (const o of offers) {
     if (o.w.k === 'spare' && purse - o.price < floor) continue;
-    if (me.bench.length < R.BENCH) return buy(o);
+    if (R.seated(me) < R.BENCH) return buy(o);
     const out = leastUseful(G, o.cid); if (out && can('sell:' + out.uid)) return {do: 'sell', key: 'sell:' + out.uid, uid: out.uid, cid: out.cid, gold: R.sellValue(G, out), why: {k: 'room', forCid: o.cid}};
   }
   // stone and bricks, when there is money that isn't doing anything
@@ -253,7 +253,7 @@ export function* plan(G, memo) {
     if (moved.length || me.board.length !== T.spots.length) {
       const fresh = T.spots.map(s => me.bench.find(u => u.uid === s.uid)).filter(Boolean);
       // whoever steps down needs a seat, and two must sit before a dragon can stand
-      const down = me.board.length - (T.spots.length - fresh.length), seats = R.BENCH - me.bench.length;
+      const down = me.board.length - (T.spots.length - fresh.length), seats = R.BENCH - R.seated(me);
       if (down > seats + (fresh.some(u => byId[u.cid].dragon) ? 0 : fresh.length)) {
         const out = me.bench.filter(u => !fresh.includes(u) && !R.isCarried(u) && can('sell:' + u.uid)).sort((x, y) => worth(x) - worth(y))[0];
         if (out) return {do: 'sell', key: 'sell:' + out.uid, uid: out.uid, cid: out.cid, gold: R.sellValue(G, out), why: {k: 'room', forCid: null}};
@@ -266,6 +266,11 @@ export function* plan(G, memo) {
     const shooter = me.board.filter(u => byId[u.cid].range >= 3 && !R.wallReason(G, me, u.c, u.r - 1)).sort((a, b) => worth(b) - worth(a))[0];
     const at = shooter ? {c: shooter.c, r: shooter.r - 1} : (([c, r]) => ({c, r}))(L.WALL_PLANS[0].find(([c, r]) => !R.wallReason(G, me, c, r)) || []);
     if (at.r) return {do: 'wall', key: 'wall', ...at, why: {k: 'wall', cid: shooter?.cid || null}};
+  }
+  // whoever the team can best spare for two fights goes into the tomb
+  if (G.on.tomb && !me.tomb && can('bury')) {
+    const by = us => us.filter(u => !R.tombReason(G, me, u.uid)).sort((a, b) => worth(b) - worth(a)), spare = by(me.bench)[0], last = by(me.board).at(-1), u = spare || rd.kind === 'pve' && me.board.length > 3 && last;
+    if (u) return {do: 'bury', key: 'bury', uid: u.uid, cid: u.cid, star: u.star + 1, why: {k: 'bury', cid: u.cid, star: u.star + 1}};
   }
   // then hand out what is in the tray
   if (me.tray.length) {
@@ -297,6 +302,7 @@ export function perform(G, memo, m) {
     case 'item': { const use = usesFor(me, m.index).find(x => x.u.uid === m.uid); return !!use && me.tray[m.index] === m.item && applyUse(G, m.index, use); }
     case 'stand': return stand(G, m.spots);
     case 'wall': return R.layWall(G, m.c, m.r);
+    case 'bury': return R.bury(G, m.uid);
     case 'fight': return true;
   }
   return false;
