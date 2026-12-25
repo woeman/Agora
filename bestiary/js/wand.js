@@ -5,9 +5,9 @@
 // random number changes.
 import * as T from 'three';
 import {welded} from './welded.js';
+import {wandHand} from './grip.js';
 import {COLOURS,PLAIN,LIFE,drawCast,drawFlourish,drawFizzle} from './spells.js';
 
-const RAISED={confucius:'Left',plato:'Left',diogenes:'Left'};
 const GOLD=0xd2a24a,BRONZE=0x9a6a34,STEEL=0x9aa7b3,IRON=0x33343b,EBONY=0x21170f,PI=Math.PI;
 
 // Shapes, placed along the wand: y is up it, from the palm (0) to the head (about .36).
@@ -90,43 +90,49 @@ function softLight(){
 export function arm(world,h,model,id,side){
   const colours=COLOURS[id]||PLAIN;
   let hand=null;
-  model.traverse(b=>{if(b.isBone&&b.name===(RAISED[id]||'Right')+'Hand')hand=b;});
+  model.traverse(b=>{if(b.isBone&&b.name===wandHand(id)+'Hand')hand=b;});
   if(!hand)return null;
   model.updateWorldMatrix(true,true);
   const s=hand.getWorldScale(new T.Vector3());
   const {made,glows,tip:height}=(WANDS[id]||WANDS.plain)(colours),wand=new T.Group();wand.name='Wand of '+id;
   const body=welded(made,{metalness:.35,roughness:.45}),light=welded(glows);
+  // its head burns: pale at heart, the colour is in the light around it
+  {const k=light.geometry.attributes.color;for(let i=0;i<k.count*k.itemSize;i++)if(i%k.itemSize<3)k.array[i]+=(1-k.array[i])*.5;}
   light.material.dispose();light.material=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const tip=new T.Object3D();tip.position.y=height;
-  const halo=new T.Sprite(new T.SpriteMaterial({map:softLight(),color:colours[0],transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  const halo=new T.Sprite(new T.SpriteMaterial({map:softLight(),color:colours[0],transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
   halo.raycast=()=>{};tip.add(halo);
   wand.add(body,light,tip);
   // the hand bone carries the rig's own units; undo its scale so the wand has the same size on every philosopher
-  const size=1.2;
+  const size=1.1;
   wand.scale.set(size/s.x,size/s.y,size/s.z);
-  wand.rotation.set(.6,0,.35);
-  wand.position.y=.075/s.y; // from the palm, not the wrist
+  let grip=null;model.traverse(o=>{grip||=o.userData.hands?.[wandHand(id)]});
+  if(grip?.shaft){ // through the closed fingers (grip.js), the wand's own front turned the way the palm faces
+    const y=new T.Vector3(...grip.shaft),x=new T.Vector3(...grip.n),z=x.clone().cross(y).normalize();
+    wand.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x.crossVectors(y,z),y,z));wand.position.fromArray(grip.hold);
+  }else wand.position.y=.075/s.y;
   hand.add(wand);
   // what the brush needs to know about the caster
-  const me={id,colours,tip:new T.Vector3(),size:1,star:1};
+  const me={id,colours,tip:new T.Vector3(),seat:new T.Vector3(),size:1,star:1};
   let busy=0,next=2.5+((id.charCodeAt(0)*.37)%2),flare=0;
   function target(){
     const own=[...world.figs.values()].filter(f=>f.unit&&!f.dead&&f.side===(side?'B':'A')&&f.g.visible);
     return own.length?own[Math.floor(Math.random()*own.length)]:null;
   }
+  model.getWorldPosition(me.seat);
   const self={wand,gesture:null,
     cast(t,f=target()){
       if(!f||world.still||!world.battleLight)return false;
       tip.getWorldPosition(me.tip);
       world.battleLight.sign(drawCast,me,{at:me.tip,life:LIFE,col:colours[0],target:f});
-      busy=t+LIFE;flare=t;self.gesture?.(t);
+      busy=t+LIFE;flare=t;self.gesture?.(t,f);
       return true;
     },
     // a cast that has been earned: sooner than the clock would have it, but never over the last one
     due(t){if(t>busy&&self.cast(t))next=t+6+3*Math.random();},
     react(event,t){
       if(world.still||!world.battleLight)return;
-      tip.getWorldPosition(me.tip);flare=t;
+      tip.getWorldPosition(me.tip);model.getWorldPosition(me.seat);flare=t;
       if(event==='loss')world.battleLight.sign(drawFizzle,me,{at:me.tip,life:1.3,col:colours[0]});
       else world.battleLight.sign(drawFlourish,me,{at:me.tip,life:event==='win'?3.2:2.2,col:colours[0]});
       next=Math.max(next,t+3);
@@ -135,7 +141,7 @@ export function arm(world,h,model,id,side){
       if(world.battle&&!world.battle.over&&!world.still&&t>next&&t>busy&&self.cast(t))next=t+6+3*Math.random();
       tip.getWorldPosition(me.tip);
       const warm=flare&&t-flare<1.4?Math.sin((t-flare)/1.4*PI):0;
-      halo.scale.setScalar(.2+.02*Math.sin(t*3.1)+.16*warm);
+      halo.scale.setScalar(.34+.03*Math.sin(t*3.1)+.3*warm);
     },
     dispose(){
       hand.remove(wand);
