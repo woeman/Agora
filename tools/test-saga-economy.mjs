@@ -32,4 +32,7 @@ for(const law of [{id:'patron',who:byId.marid.realm},{id:'scales'}]){
 // the sea's bite shows up in the report
 {const G=R.newGame({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sagaMap:6,seed:7}),B=(()=>{for(let i=0;i<60;i++){for(const p of G.players)p.hp=90;R.autoTurn(G);if(G.act===5&&R.atSea(G,R.you(G))){const F=R.startFight(G);if(F)return F.B;continue}if(R.startFight(G))R.finishFight(G)}})();
  assert(B,'reached the sea');while(!B.over)B.step(.1);assert(B.units.some(u=>u.side==='A'&&u.drowned>0&&u.taken>=u.drowned))}
+// bricks past the finish are never charged for
+{const G=R.newGame({layers:['monumental'],region:'mideast',seed:3}),me=R.you(G),w=R.regionWonders(G)[0];me.gold=30;G.wonders[w.id].prog[me.id]=w.cost-2;
+ assert(R.layStone(G,w.id,5));assert.equal(G.wonders[w.id].prog[me.id],w.cost);assert.equal(G.wonders[w.id].by,me.id);assert.equal(me.spent,2,'two bricks needed, two gold paid')}
 console.log('saga economy ok');

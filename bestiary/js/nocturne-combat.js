@@ -108,7 +108,7 @@ export function playNocturne(B,list,choose,play){
   }
   function aftermath(source,f,e,info){
     if(!f||f.dead)return;
-    B.onContact?.(e,info.crit);
+    B.onContact?.(e,info.crit,source,info);
     const p=body(f),canMove=!B.still;
     const put=(kind,time,col,r)=>fx?.add('impact',kind,p,time,col,r);
     switch(e.t){
@@ -310,7 +310,11 @@ export function playNocturne(B,list,choose,play){
       while(end<list.length&&!start(list[end]))end++;
       current=action(e,list.slice(i+1,end));
       // the creature's own way of moving, laid over its clip; it never changes when the blow lands
-      if(current && !(e.ruby))begins(B,current.a,{contact:current.lag||(e.t==='cast'?spells[current.a.cid]?.[3]:0),cast:e.t==='cast',target:current.v,ranged:e.ranged});
+      if(current && !(e.ruby)){
+        const contact=current.lag||(e.t==='cast'?spells[current.a.cid]?.[3]:0),cast=e.t==='cast';
+        begins(B,current.a,{contact,cast,target:current.v,ranged:e.ranged});
+        if(cast)B.onCast?.(current.a,contact);
+      }
       continue;
     }
     // Stomp damage is emitted at the footfall, already on the simulation clock.
