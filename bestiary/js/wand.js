@@ -1,78 +1,154 @@
-// Each philosopher holds a wand and casts in the colours of their own portrait (Will's queue, Dec 18). The wand is
-// drawn in code and held in the gesturing hand; its tip glows. While a fight runs, the philosopher sends a stream of
-// glowing motes from the tip to one of their own side's champions every few seconds (the counsel at work), and casts
-// at once when they react to a choice, a win or an upgrade. All of it is visual; no rule, stat or random number changes.
+// Each philosopher holds a wand of their own and casts in the colours of their own portrait (Will, Dec 18 and 25). The
+// wand is built here from plain shapes and held in the gesturing hand; its head glows. While a fight runs, the
+// philosopher sends their spell (spells.js) to one of their own side's champions every few seconds. They also raise it
+// over the wand for a choice, a promotion or a win, and a loss makes it sputter. All of it is visual; no rule, stat or
+// random number changes.
 import * as T from 'three';
-import {airPoint} from './winged-flight.js';
+import {welded} from './welded.js';
+import {wandHand} from './grip.js';
+import {COLOURS,PLAIN,LIFE,drawCast,drawFlourish,drawFizzle} from './spells.js';
 
-// Colours picked from each painting (art/p): the glow, and a pale core for the brightest motes.
-export const WAND_COLOURS={
-  socrates:[0x3f7bff,0xe8f0ff], plato:[0xb07ae8,0xf3e6ff], aristotle:[0x4fd68a,0xf0e3a0],
-  diogenes:[0xffb347,0xfff0c8], confucius:[0xe0463e,0xf6cf6a], descartes:[0x6fb6ff,0xe4f3ff],
-  hobbes:[0xb8c6d4,0xd94a3a], kant:[0x7d8cff,0xe6e8ff], nietzsche:[0xd23a4a,0xffd27a],
-  ibnsina:[0x5f7dff,0xffe2a6], alfarabi:[0x35c48a,0xffe9a8], alghazali:[0x9a6cf0,0xf0e6ff]
+const GOLD=0xd2a24a,BRONZE=0x9a6a34,STEEL=0x9aa7b3,IRON=0x33343b,EBONY=0x21170f,PI=Math.PI;
+
+// Shapes, placed along the wand: y is up it, from the palm (0) to the head (about .36).
+const at=(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz));
+const rod=(top,foot,y0,y1,col,n=8)=>[new T.CylinderGeometry(top,foot,y1-y0,n),col,at(0,(y0+y1)/2,0)];
+const hoop=(r,thick,y,col,rx=PI/2,ry=0,arc=2*PI,rz=0)=>[new T.TorusGeometry(r,thick,6,18,arc),col,at(0,y,0,rx,ry,rz)];
+const ball=(r,y,col,x=0,z=0)=>[new T.SphereGeometry(r,12,9),col,at(x,y,z)];
+const ring=(n,f)=>Array.from({length:n},(_,i)=>f(i*2*PI/n,i));
+
+// {made: what is lit by the court, glows: what gives light, tip: how far up the light sits}
+const WANDS={
+  // an olive twig, holding up the cup he was handed
+  socrates:c=>({tip:.375,
+    made:[[new T.CylinderGeometry(.01,.015,.2,7),0x6b5030,at(0,.02,0,0,0,.09)],[new T.CylinderGeometry(.008,.011,.2,7),0x7a5c38,at(.002,.2,0,0,0,-.13)],
+      [new T.SphereGeometry(.014,8,6),0x6b5030,at(-.009,.11,0)],
+      [new T.LatheGeometry([[.004,0],[.02,.006],[.008,.02],[.03,.034],[.044,.062],[.038,.062],[.026,.038]].map(q=>new T.Vector2(...q)),16),0xc0603a,at(.014,.295,0)]],
+    glows:[[new T.SphereGeometry(.034,12,8),c[0],at(.014,.36,0,0,0,0,1,.75,1)],ball(.018,.375,c[1],.014)]}),
+  plato:c=>({tip:.375,
+    made:[rod(.008,.013,-.09,.3,0xc79a42),hoop(.016,.005,.02,0x5b2f86),hoop(.016,.005,.05,0x5b2f86),hoop(.055,.0045,.375,GOLD,0,.4),hoop(.055,.0045,.375,GOLD,PI/2,0)],
+    glows:[[new T.OctahedronGeometry(.044),c[0],at(0,.375,0,0,.4,0,.85,1.15,.85)],[new T.OctahedronGeometry(.022),c[1],at(0,.375,0)]]}),
+  aristotle:c=>({tip:.37,
+    made:[rod(.009,.014,-.09,.34,0x3a2a18),hoop(.016,.005,.03,GOLD),
+      ...Array.from({length:12},(_,i)=>{const g=i*2.4,y=.09+i*.02;return [new T.SphereGeometry(.02,7,5),i%3?0x3d8f55:GOLD,at(.02*Math.cos(g),y,.02*Math.sin(g),.5*Math.sin(g),-g,-.7*Math.cos(g),.55,1.35,.22)];})],
+    glows:[ball(.032,.37,c[0]),ball(.018,.385,c[1])]}),
+  // a stick from the street and the lamp he carried by day, looking for an honest man
+  diogenes:c=>({tip:.355,
+    made:[[new T.CylinderGeometry(.011,.015,.38,6),0x6a5233,at(0,.09,0,0,0,.04)],[new T.CylinderGeometry(.042,.046,.012,8),BRONZE,at(0,.296,0)],[new T.ConeGeometry(.052,.04,8),BRONZE,at(0,.428,0)],
+      hoop(.014,.004,.458,BRONZE,0),...ring(4,g=>[new T.CylinderGeometry(.004,.004,.11,5),BRONZE,at(.038*Math.cos(g),.355,.038*Math.sin(g))])],
+    glows:[[new T.SphereGeometry(.026,10,8),c[0],at(0,.35,0,0,0,0,1,1.5,1)],ball(.015,.345,c[1])]}),
+  // a writing brush in red lacquer
+  confucius:c=>({tip:.4,
+    made:[rod(.012,.014,-.1,.27,0xa8241e,10),rod(.018,.015,.27,.31,GOLD,12),hoop(.015,.004,.2,GOLD),hoop(.018,.007,-.08,0x5fa67c),
+      [new T.SphereGeometry(.024,12,9),0x2a2320,at(0,.33,0,0,0,0,.95,1.4,.95)]],
+    glows:[[new T.ConeGeometry(.017,.06,10),c[0],at(0,.375,0)],ball(.013,.4,c[1])]}),
+  descartes:c=>({tip:.375,
+    made:[rod(.007,.012,-.09,.32,0x17151a),hoop(.013,.004,.04,0xd8dde4),hoop(.012,.004,.22,0xd8dde4),rod(.02,.009,.315,.33,GOLD,4),
+      ...[[1,0,0],[0,1,0],[0,0,1]].map(([x,y,z])=>[new T.CylinderGeometry(.0028,.0028,.15,5),GOLD,at(0,.378,0,z?PI/2:0,0,x?PI/2:0)])],
+    glows:[[new T.BoxGeometry(.058,.058,.058),c[0],at(0,.378,0,0,.5,0)],ball(.018,.453,c[1])]}),
+  // a sceptre with a crown on it, in case anybody forgot
+  hobbes:c=>({tip:.37,
+    made:[rod(.011,.016,-.1,.3,IRON),hoop(.018,.006,0,STEEL),hoop(.017,.006,.12,STEEL),hoop(.036,.008,.325,STEEL),
+      ...ring(7,(g,i)=>[new T.ConeGeometry(.011,i%2?.07:.1,5),STEEL,at(.036*Math.cos(g),.365,.036*Math.sin(g),.16*Math.sin(g),0,-.16*Math.cos(g))])],
+    glows:[ball(.027,.362,c[2]),ball(.013,.392,c[1])]}),
+  // perfectly straight, marked off at perfectly equal intervals
+  kant:c=>({tip:.375,
+    made:[rod(.0095,.0095,-.09,.33,0xe4dfd2,10),...Array.from({length:6},(_,i)=>hoop(.0105,.003,-.06+i*.07,0x2b3570)),hoop(.018,.004,.33,STEEL)],
+    glows:[...[[0,0],[PI/2,0],[0,PI/2]].map(([rx,rz])=>[new T.OctahedronGeometry(.056),c[0],at(0,.385,0,rx,0,rz,.26,1,.26)]),ball(.017,.385,c[1])]}),
+  nietzsche:c=>({tip:.345,
+    made:[rod(.012,.016,-.1,.35,0x5a3820),hoop(.017,.005,-.06,GOLD),[new T.BoxGeometry(.13,.062,.062),IRON,at(0,.345,0)],
+      [new T.BoxGeometry(.02,.07,.07),GOLD,at(.045,.345,0)],[new T.BoxGeometry(.02,.07,.07),GOLD,at(-.045,.345,0)]],
+    glows:[[new T.CylinderGeometry(.026,.026,.012,12),c[2],at(.07,.345,0,0,0,PI/2)],[new T.CylinderGeometry(.026,.026,.012,12),c[0],at(-.07,.345,0,0,0,PI/2)],[new T.BoxGeometry(.05,.008,.066),c[2],at(0,.345,0)]]}),
+  ibnsina:c=>({tip:.38,
+    made:[rod(.008,.013,-.09,.32,EBONY),hoop(.015,.005,.03,GOLD),hoop(.013,.004,.26,GOLD),hoop(.062,.005,.382,GOLD,0),hoop(.052,.0042,.382,GOLD,PI/2,.45),hoop(.055,.0042,.382,GOLD,0,PI/2)],
+    glows:[ball(.029,.382,c[0]),ball(.015,.382,c[1]),ball(.009,.447,c[1])]}),
+  // the neck of an oud, pegs and all
+  alfarabi:c=>({tip:.375,
+    made:[rod(.013,.016,-.1,.26,0x7a431d),rod(.004,.004,-.1,.262,0xf0dfb8,4),[new T.BoxGeometry(.022,.13,.018),0x5a2f14,at(0,.305,-.02,-.5)],
+      ...Array.from({length:6},(_,i)=>[new T.CylinderGeometry(.005,.007,.07,6),i%2?GOLD:0xe8d9b4,at(0,.275+i*.017,-.006-i*.008,0,0,PI/2)])],
+    glows:[ball(.03,.385,c[0],0,-.052),ball(.016,.395,c[1],0,-.05),ball(.012,.35,c[2],.045,-.03),ball(.012,.35,c[2],-.045,-.03)]}),
+  // a crescent, and in it a flame that nothing causes
+  alghazali:c=>({tip:.385,
+    made:[rod(.009,.014,-.09,.315,0x2a1512),hoop(.016,.005,.03,GOLD),hoop(.014,.004,.29,GOLD),hoop(.058,.009,.375,GOLD,0,0,PI*1.3,PI*.85)],
+    glows:[[new T.SphereGeometry(.025,10,8),c[0],at(0,.365,0)],[new T.ConeGeometry(.0225,.075,10),c[0],at(0,.409,0)],ball(.014,.368,c[1])]}),
+  plain:c=>({tip:.36,made:[rod(.009,.014,-.09,.34,EBONY),hoop(.016,.005,.21,GOLD)],glows:[ball(.026,.36,c[1])]})
 };
-const RAISED={confucius:'Left',plato:'Left',diogenes:'Left'};
-const MOTES=26, tmp=new T.Vector3(), s=new T.Vector3();
+
+// A soft round light. Every wand shares the picture.
+let blur;
+function softLight(){
+  if(blur)return blur;
+  const n=64,data=new Uint8Array(n*n*4);
+  for(let i=0;i<n*n;i++){
+    const d=Math.min(1,Math.hypot((i%n+.5)/n*2-1,((i/n|0)+.5)/n*2-1));
+    data.set([255,255,255,255*(.75*Math.exp(-9*d*d)+.25*Math.exp(-2.5*d))*(1-d*d)],i*4);
+  }
+  blur=new T.DataTexture(data,n,n);blur.magFilter=blur.minFilter=T.LinearFilter;blur.needsUpdate=true;
+  return blur;
+}
 
 export function arm(world,h,model,id,side){
-  const [glow,core]=WAND_COLOURS[id]||[0xbfe0ff,0xffffff];
+  const colours=COLOURS[id]||PLAIN;
   let hand=null;
-  model.traverse(b=>{if(b.isBone&&b.name===(RAISED[id]||'Right')+'Hand')hand=b;});
+  model.traverse(b=>{if(b.isBone&&b.name===wandHand(id)+'Hand')hand=b;});
   if(!hand)return null;
   model.updateWorldMatrix(true,true);
-  hand.getWorldScale(s);
-  const wand=new T.Group();wand.name='Wand of '+id;
-  const wood=new T.Mesh(new T.CylinderGeometry(.009,.015,.36,7),new T.MeshStandardMaterial({color:0x2a1d16,roughness:.55,metalness:.15}));
-  wood.position.y=.12;wand.add(wood);
-  const band=new T.Mesh(new T.TorusGeometry(.016,.005,5,12),new T.MeshStandardMaterial({color:0xc9a45a,metalness:.8,roughness:.3}));
-  band.rotation.x=Math.PI/2;band.position.y=.21;wand.add(band);
-  const tip=new T.Mesh(new T.SphereGeometry(.024,10,8),new T.MeshBasicMaterial({color:core,toneMapped:false}));
-  tip.position.y=.305;wand.add(tip);
-  const halo=new T.Mesh(new T.SphereGeometry(.045,12,8),new T.MeshBasicMaterial({color:glow,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
-  tip.add(halo);
+  const s=hand.getWorldScale(new T.Vector3());
+  const {made,glows,tip:height}=(WANDS[id]||WANDS.plain)(colours),wand=new T.Group();wand.name='Wand of '+id;
+  const body=welded(made,{metalness:.35,roughness:.45}),light=welded(glows);
+  // its head burns: pale at heart, the colour is in the light around it
+  {const k=light.geometry.attributes.color;for(let i=0;i<k.count*k.itemSize;i++)if(i%k.itemSize<3)k.array[i]+=(1-k.array[i])*.5;}
+  light.material.dispose();light.material=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+  const tip=new T.Object3D();tip.position.y=height;
+  const halo=new T.Sprite(new T.SpriteMaterial({map:softLight(),color:colours[0],transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  halo.raycast=()=>{};tip.add(halo);
+  wand.add(body,light,tip);
   // the hand bone carries the rig's own units; undo its scale so the wand has the same size on every philosopher
-  wand.scale.set(1/s.x,1/s.y,1/s.z);
-  wand.rotation.set(.6,0,.35);
-  wand.position.y=.075/s.y; // from the palm, not the wrist
+  const size=1.1;
+  wand.scale.set(size/s.x,size/s.y,size/s.z);
+  let grip=null;model.traverse(o=>{grip||=o.userData.hands?.[wandHand(id)]});
+  if(grip?.shaft){ // through the closed fingers (grip.js), the wand's own front turned the way the palm faces
+    const y=new T.Vector3(...grip.shaft),x=new T.Vector3(...grip.n),z=x.clone().cross(y).normalize();
+    wand.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x.crossVectors(y,z),y,z));wand.position.fromArray(grip.hold);
+  }else wand.position.y=.075/s.y;
   hand.add(wand);
-  const motes=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:glow,transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}),MOTES);
-  motes.frustumCulled=false;motes.visible=false;motes.count=MOTES;world.S.add(motes);
-  for(let i=0;i<MOTES;i++)motes.setColorAt(i,new T.Color(i%3?glow:core));
-  const from=new T.Vector3(),to=new T.Vector3(),mid=new T.Vector3(),o=new T.Object3D();
-  let cast=null,next=2.5+((id.charCodeAt(0)*.37)%2);
+  // what the brush needs to know about the caster
+  const me={id,colours,tip:new T.Vector3(),seat:new T.Vector3(),size:1,star:1};
+  let busy=0,next=2.5+((id.charCodeAt(0)*.37)%2),flare=0;
   function target(){
     const own=[...world.figs.values()].filter(f=>f.unit&&!f.dead&&f.side===(side?'B':'A')&&f.g.visible);
     return own.length?own[Math.floor(Math.random()*own.length)]:null;
   }
-  function begin(t,f){
-    if(!f||world.still)return;
-    tip.getWorldPosition(from);
-    cast={t0:t,f};
-  }
-  const self={wand,motes,
-    react(t){begin(t,target())},
-    tick(t){
-      halo.scale.setScalar(1+.2*Math.sin(t*3.1)+(cast?.35:0));
-      const live=world.battle&&!world.battle.over&&!world.still;
-      if(live&&!cast&&t>next){begin(t,target());next=t+5+3*Math.random();}
-      if(!cast){motes.visible=false;return;}
-      const k=(t-cast.t0)/1.1,f=cast.f;
-      if(k>=1.25||!world.figs.has(f.key)){cast=null;motes.visible=false;return;}
-      tip.getWorldPosition(from);airPoint(f,to,.6);
-      mid.lerpVectors(from,to,.5);mid.y+=1.2+.2*from.distanceTo(to);
-      motes.visible=true;
-      for(let i=0;i<MOTES;i++){
-        const p=Math.min(1,Math.max(0,k*1.15-i*.012)),q=1-p;
-        o.position.set(q*q*from.x+2*q*p*mid.x+p*p*to.x,q*q*from.y+2*q*p*mid.y+p*p*to.y,q*q*from.z+2*q*p*mid.z+p*p*to.z);
-        o.position.x+=.05*Math.sin(i*2.1+t*9);o.position.y+=.05*Math.cos(i*1.7+t*8);
-        const r=(p<=0||k>1.15&&p>=1)?0:(.045-.0012*i)*(p>=1?Math.max(0,1-(k-1)*5):1);
-        o.scale.setScalar(Math.max(0,r));o.updateMatrix();motes.setMatrixAt(i,o.matrix);
-      }
-      motes.instanceMatrix.needsUpdate=true;
-      if(!cast.landed&&k>=1){cast.landed=true;world.ringFx?.(f,'#'+glow.toString(16).padStart(6,'0'),.7);}
+  model.getWorldPosition(me.seat);
+  const self={wand,gesture:null,
+    cast(t,f=target()){
+      if(!f||world.still||!world.battleLight)return false;
+      tip.getWorldPosition(me.tip);
+      world.battleLight.sign(drawCast,me,{at:me.tip,life:LIFE,col:colours[0],target:f});
+      busy=t+LIFE;flare=t;self.gesture?.(t,f);
+      return true;
     },
-    dispose(){hand.remove(wand);world.S.remove(motes);motes.dispose();}
+    // a cast that has been earned: sooner than the clock would have it, but never over the last one
+    due(t){if(t>busy&&self.cast(t))next=t+6+3*Math.random();},
+    react(event,t){
+      if(world.still||!world.battleLight)return;
+      tip.getWorldPosition(me.tip);model.getWorldPosition(me.seat);flare=t;
+      if(event==='loss')world.battleLight.sign(drawFizzle,me,{at:me.tip,life:1.3,col:colours[0]});
+      else world.battleLight.sign(drawFlourish,me,{at:me.tip,life:event==='win'?3.2:2.2,col:colours[0]});
+      next=Math.max(next,t+3);
+    },
+    tick(t){
+      if(world.battle&&!world.battle.over&&!world.still&&t>next&&t>busy&&self.cast(t))next=t+6+3*Math.random();
+      tip.getWorldPosition(me.tip);
+      const warm=flare&&t-flare<1.4?Math.sin((t-flare)/1.4*PI):0;
+      halo.scale.setScalar(.34+.03*Math.sin(t*3.1)+.3*warm);
+    },
+    dispose(){
+      hand.remove(wand);
+      for(const m of [body,light]){m.geometry.dispose();m.material.dispose();}
+      halo.material.dispose();
+    }
   };
+  self.tick(world.still?0:world.clock?.elapsedTime||0);
   return self;
 }

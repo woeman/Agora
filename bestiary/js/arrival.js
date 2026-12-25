@@ -16,8 +16,6 @@ function write(key, value) {
 function syncPreferences() {
   el('arena').value = currentArena();
   const music = read(soundKey) !== 'off';
-  el('audio').setAttribute('aria-pressed', String(music));
-  el('audio').title = music ? 'Mute sound' : 'Enable sound';
   el('music').checked = music;
   window.agoraMusicSync?.();
   el('speed').value = read('agora-modes-speed') || '1';
@@ -30,12 +28,16 @@ el('arena').onchange = e => {
   setArenaPreference(e.target.value);
   syncPreferences();
 };
-el('audio').onclick = () => {
+// The tiny corner button (music-chip.js) is the title's only sound button; Settings has the same switch.
+window.agoraMusicToggle = () => {
   write(soundKey, el('music').checked ? 'off' : 'on');
   syncPreferences();
+  return read(soundKey) !== 'off';
 };
-window.agoraMusicToggle = () => { el('audio').click(); return read(soundKey) !== 'off'; }; // the tiny corner button (music-chip.js)
 el('music').onchange = e => { write(soundKey, e.target.checked ? 'on' : 'off'); syncPreferences(); };
+const nameLook = () => { el('look').textContent = window.uiStyle.name; };
+nameLook(); addEventListener('ui-style', nameLook);
+el('look').onclick = () => window.uiStyle.open();
 el('speed').onchange = e => write('agora-modes-speed', e.target.value);
 el('calm').onchange=e=>{
   write('agora-calm',e.target.checked?'1':'0');

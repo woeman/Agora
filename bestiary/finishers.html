@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agora · Finishing moves</title>
+<meta name="theme-color" content="#07060a">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<script type="importmap">{"imports": {"three": "./js/vendor/three.module.min.js", "three/addons/": "./js/vendor/addons/"}}</script>
+<link rel="stylesheet" href="css/finishers.css">
+<style>
+  html,body{margin:0;height:100%;background:#07060a;color:#f0e6d0;font:600 14px 'Cinzel',serif;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  #show{position:relative;flex:1;min-height:0;overflow:hidden}
+  #cv{display:block}#ov{position:absolute;inset:0;pointer-events:none;display:none}
+  #say{position:absolute;left:0;right:0;top:calc(14px + env(safe-area-inset-top));text-align:center;color:#b9ad97;pointer-events:none}
+  a{position:absolute;left:12px;top:calc(8px + env(safe-area-inset-top));padding:8px;color:#f0d48a;text-decoration:none;z-index:9}
+  nav{display:flex;gap:8px;overflow-x:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #3a3226;background:#0c0a10}
+  button{flex:none;min-height:44px;padding:0 14px;border:1px solid #4a4030;border-radius:4px;background:#15121a;color:#f0e6d0;font:inherit;cursor:pointer}
+  button[aria-pressed=true]{border-color:#f0d48a;color:#ffe9b0}
+</style>
+</head>
+<body>
+<div id="show"><canvas id="cv" aria-label="The fight"></canvas><div id="ov"></div><a href="gallery.html">Bestiary</a><p id="say" role="status">Pick a creature</p></div>
+<nav id="who" aria-label="Three-star creatures"></nav>
+<script type="module" src="js/finisher-preview.js"></script>
+</body>
+</html>

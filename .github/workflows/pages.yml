@@ -32,6 +32,7 @@ jobs:
       - run: node tools/test-footwork.mjs
       - run: node tools/test-moved-foes.mjs
       - run: node tools/test-signatures.mjs
+      - run: node tools/test-finishers.mjs
       - run: node tools/test-creature-sounds.mjs
       - run: node tools/test-sapphire-arena.mjs
       - run: node tools/test-sapphire-landscape.mjs
@@ -41,11 +42,19 @@ jobs:
       - run: node tools/test-saga-economy.mjs
       - run: node tools/test-saga-film.mjs
       - run: node tools/test-saga-progress.mjs
+      - run: node tools/test-saga-story.mjs
+      - run: node tools/test-boss.mjs
       - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
+      - run: node tools/test-ui-style.mjs
+      - run: node tools/test-coach.mjs
+      - run: node tools/test-descent.mjs
       - run: node tools/test-counsel-seat.mjs
+      - run: node tools/test-oratory.mjs
+      - run: node tools/test-counsel-ledger.mjs
       - run: node tools/test-detail.mjs
       - run: node tools/test-steady.mjs
+      - run: node tools/test-shared-pictures.mjs
       - run: node tools/build-web.js www
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

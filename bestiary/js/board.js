@@ -1,3 +1,4 @@
+import {closeHand} from './grip.js';
 import {healingFeather} from './healing-feather.js';
 import {mountRuby,fireRuby} from './ruby-lance.js';
 import {skyFire} from './sky-fire.js';
@@ -22,7 +23,7 @@ import {hoardFire} from './hoard-fire.js';
 import {playNocturne,fafnirStrike} from './nocturne-combat.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
-import {createRankPodium} from './rank-podium.js';
+import {createRankPodium, createPodiums} from './rank-podium.js';
 import {cueGate, gateFrame} from './sun-gate.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
 import {thirdRig,thirdCast,thirdBlow} from './bestiary-batch-three.js';
@@ -33,12 +34,15 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat, seatRival, counselLamps} from './counsellor.js';
 import {courtSolid} from './court-solid.js';
 import {plinth, createPlinths, createSquares} from './plinths.js';
+import {join, part, gather as gatherJoined, disguise} from './joined-parts.js';
 import {lighten, wear, shed, chooseDetail, shadowSolids} from './detail.js';
 import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
 import {sidestep,stagger,heavy,footwork,impact, fell, stepRate} from './footwork.js';
+import {createFinishers} from './finishers.js';
+import {LAYER as FILM} from './finishers/film.js';
 import {straighten,perform,settle,resetSignature} from './signatures.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
@@ -69,9 +73,11 @@ import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {platinum} from './saga/platinum.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
+import {sharePictures, retire} from './shared-pictures.js';
 import {paving, guardianGate} from './court.js';
 // Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
 const figureSize=(id,star)=>.84+Math.min(10,byId[id].cost)*.08+(star-1)*.12;
+const BOSS_SIZE=2.4; // a Saga boss fills nine squares (modes/js/agora/boss.js)
 function tagHeight(f,fallback){
   const effect=f.seaFx || f.voidFx || f.eclipse || f.tide;
   return effect ? effect.tagHeight/f.size : fallback;
@@ -382,9 +388,10 @@ export class Board {
     shadowSolids(this.R, () => this.understudy ? [this.understudy] : this.standing());
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
-    this.S.onBeforeRender = () => this.stage();
+    this.S.onBeforeRender = (_, __, camera) => this.stage(camera);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
-    this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
+    this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = sharePictures(new GLTFLoader()); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
+    this.finishers = createFinishers(this);
     this.onLand = f => dust(this, f); // a flier touching down to strike kicks up dust
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor();
@@ -535,7 +542,7 @@ export class Board {
   // a creature's fitted model, loaded once and shared with the figures
   // everyone with a sculpted model on show: the champions and the two seated philosophers
   // three.js calls this once everything is in its place for a frame, just before it decides what to draw.
-  stage() {
+  stage(camera = this.C) {
     if (this.understudy || !this.figs) return;
     // Saga's courts bring their own floor and keep the squares only as hints, so most of the 56 are fully clear.
     (this.squares ||= createSquares(this)).gather();
@@ -546,6 +553,8 @@ export class Board {
     }
     if (this.figs.size && !this.plinths) this.plinths = createPlinths(this);
     this.plinths?.gather(this.figs.values());
+    gatherJoined(this.figs.values());
+    this.rankTrim?.gather(this.figs.values(), camera);
   }
   *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) { yield h.sitter; if (h.desk) yield h.desk; } }
   seat(id) { seat(this,id); }
@@ -605,7 +614,7 @@ export class Board {
     for (const u of list) {
       let f = this.figs.get(u.key);
       const echo=u.cid==='nasnas' && !!u.unit?.clone;
-      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || !!f.plat !== !!u.plat || !!f.shade !== !!u.shade || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || (f.big || 0) !== (u.big || 0) || !!f.plat !== !!u.plat || !!f.shade !== !!u.shade || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
       // Warm only the matching echo when its owner actually enters a fight.
       if(battle && u.cid==='nasnas' && !echo && !this.models[nightForm(u.cid,u.star).echoKey]){
         this.model(u.cid,{star:u.star,night:f.night,nasEcho:true,podium:()=>{}});
@@ -644,7 +653,7 @@ export class Board {
     return this.gly = {top: topMat, A: sideMat(0x2d5ea8), B: sideMat(0xa8322a)};
   }
   figure(u) {
-    const d = byId[u.cid], g = new THREE.Group(), size = figureSize(u.cid,u.star);
+    const d = byId[u.cid], g = new THREE.Group(), size = figureSize(u.cid,u.star)*(u.big?BOSS_SIZE:1);
     // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
     const {parts, team} = plinth(this.glyphs(), {side: u.side, cost: eyeColour(d)});
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
@@ -652,10 +661,10 @@ export class Board {
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.add(...parts);
     this.S.add(g);
-    const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
+    const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them') + (u.big ? ' giant' : '');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star + (u.plat ? 1 : 0))}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
-    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, shade: !!u.shade, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, shade: !!u.shade, big: u.big, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
     // Until its 3D model arrives, the champion stands on its plinth as its painted cut-out, so the board is never empty.
     if (!body.children.length && typeof Image !== 'undefined') try {
@@ -687,20 +696,22 @@ export class Board {
   }
   rankPodium(f) {
     f.rankAura?.dispose();
-    f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
+    f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key, together:true});
+    if (f.rankAura && !this.rankTrim) this.warm((this.rankTrim = createPodiums(this)).group);
   }
   dropFigure(f){
     dropWind(this,f); if (this.aim?.f === f) this.aim = null;
     land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
-    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); shed(f);
+    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); part(f); shed(f);
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials, and every plinth the same shapes.
     for(const child of f.plinth||[]){
       if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
     }
     if (f.stand) f.stand.material.dispose();
+    f.g.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); // each copy has its own bones on the graphics card
     this.homeMark(f, null); this.S.remove(f.g); f.el.remove();
   }
   trackPromotions(me){
@@ -729,6 +740,7 @@ export class Board {
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.queueLoad(m, modelFile(key), !!f.preload, gl => {
+        m.kit = gl.kit; // what to free when nobody needs this model any more (shared-pictures.js)
         const sc = prepareModel(id, gl, form);
         if(form?.id==='jormungandr')this.R.localClippingEnabled=true;
         if(form?.finish?.jinn){
@@ -761,6 +773,7 @@ export class Board {
         }else{
           if(form)finishRank(sc,form);
           if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
+          if (id.startsWith('ph-')) closeHand(sc, id.slice(3)); // round the wand
           const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
           // Upright champions stand 1.15 tall. Long, low beasts (rhinos, serpents, great birds) were held to the same
           // box and came out small; they may now stretch to 1.7 along the floor before their height is capped.
@@ -791,7 +804,7 @@ export class Board {
         const built = Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal), this.R.compileAsync && lighten(wrap, m.casts, id.startsWith('ph-')).catch(() => null)]);
         // then a dress rehearsal out of sight, so its first real entrance doesn't stall the picture (backstage.js)
         if (this.R.compileAsync) built.then(([,, detail]) => { ready(detail);
-          return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho});
+          return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho, echo: !!f.nasEcho});
         }).then(show);
         else built.then(() => { ready(null); show(); });
       }, () => {
@@ -802,6 +815,7 @@ export class Board {
         m.wait = [];
       });
     }
+    m.wanted = performance.now();
     if (m.state === 'none' && key !== id) return this.model(id, f, true);
     if (f.podium) { if (m.state === 'loading') m.wait.push(f); else if(m.state==='ok') f.podium(m); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
@@ -832,7 +846,8 @@ export class Board {
     // as a champion's can be when you sell it or the round moves on. A material that is gone has nothing left to wait for.
     if (!this.R.compile || !this.R.properties) return Promise.race([this.R.compileAsync(obj, this.C, this.S).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
     return new Promise(done => {
-      const waiting = [...this.R.compile(obj, this.C, this.S)], until = performance.now() + 4000;
+      const bare = disguise(obj), waiting = [...this.R.compile(obj, this.C, this.S)], until = performance.now() + 4000;
+      bare();
       const look = () => waiting.every(m => this.R.properties.get(m).currentProgram?.isReady() ?? true) || performance.now() > until ? done() : setTimeout(look, 10);
       setTimeout(look, 0);
     });
@@ -843,14 +858,17 @@ export class Board {
     if (this.still || !this.R.compileAsync) return;
     this.warm(this.rehearsal ??= commonEffects());
     this.warm((this.plinths ||= createPlinths(this)).group); this.warm((this.squares ||= createSquares(this)).mesh);
+    this.warm((this.rankTrim ||= createPodiums(this)).group);
     for (const m of this.battleLight?.group.children || []) if (m.isMesh) this.warm(m);
   }
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
   preload(list) {
     for (const {cid, star} of list) if (byId[cid]) this.model(cid, {star, night: !!this.arena?.nocturne, preload: true, podium: () => {}});
+    retire(this);
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    if (f.star === 3) this.finishers?.prepare(f.cid); // its finishing move's picture, fetched long before it can be earned
     land(f);
     f.skyFire?.dispose(); f.skyFire=null;
     f.jinn?.dispose(); f.jinn=null;
@@ -876,7 +894,7 @@ export class Board {
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
-    shed(f); wear(f, s, m.detail);
+    part(f); shed(f); wear(f, s, m.detail);
     // A failed rank request can still resolve to the skinned one-star model.
     const seaRig=form?.id==='tiamat' && (custom || f.modelKey==='tiamat');
     if (SLITHER.has(f.cid) && !seaRig && !(custom && (f.cid==='jormungandr'||f.cid==='apep'||f.cid==='falak'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
@@ -928,6 +946,7 @@ export class Board {
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
+    if(!this.wholeParts)join(f,s,m); // last, when every effect has dressed the pieces
     if(f.reveal)this.promote(f);
     this.rankPodium(f); // retire the placeholder's rank resources on model replacement
   }
@@ -993,6 +1012,7 @@ export class Board {
   endBattleLight(){
     for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
     if(!this.arena?.nocturne)return;
+    this.finishers?.cancel();
     this.battleLight?.dispose();
     this.battleLight=null;
     this.pendingFX=[];
@@ -1496,7 +1516,9 @@ export class Board {
     const rate = this.battle ? Math.min(4,this.playbackRate || 1) : 1;
     let elapsed = dt * rate;
     this.lastDt = dt;
-    if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
+    const held = this.finishers?.tick(dt); // a finishing move holds the rest of the floor still
+    if (held != null) elapsed = held;
+    else if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
     else if (this.slowMo > 0) { this.slowMo -= dt; elapsed *= .3 + .7 * Math.max(0, 1 - this.slowMo / .7) ** 2; } // the round's final blow, in slow motion
     if (this.pendingFX?.length) {
       const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
@@ -1506,7 +1528,7 @@ export class Board {
     if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt, this.R.domElement.height); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
     const rect = this.span(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
-      const dt = elapsed;
+      const dt = this.finishers ? this.finishers.clock(f, elapsed) : elapsed;
       const u = f.unit;
       if (u && this.battle) { f.to = cellPos(u.c, u.r); if (f.sortie) sortieTo(f, dt); }
       if (f.homeMk) f.homeMk.visible = !f.dead;
@@ -1704,12 +1726,24 @@ export class Board {
   // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
   // same pose and project its overlays with the freshly updated camera matrix.
   paintFrame(rect = this.span(), v = new THREE.Vector3()) {
-    if(this.algolCues?.size)return paintUnmask(this,()=>this.paintBoard(rect,v));
-    this.paintBoard(rect,v);
+    const back=this.finishers?.closer();
+    try{
+      if(this.algolCues?.size)return paintUnmask(this,()=>this.paintBoard(rect,v));
+      this.paintBoard(rect,v);
+    }finally{back?.()}
+  }
+  // A finishing move's film covers the whole frame: draw it and its sparks, and leave the court and its shadows alone.
+  paintFilm() {
+    this.battleLight.paint(this.C,this.finishers);
+    const {layers}=this.C,mask=layers.mask,{shadowMap}=this.R,auto=shadowMap.autoUpdate;
+    layers.set(FILM);shadowMap.autoUpdate=false;
+    try{this.R.render(this.S,this.C)}
+    finally{layers.mask=mask;shadowMap.autoUpdate=auto}
   }
   paintBoard(rect,v) {
+    if(this.finishers?.covers)return this.paintFilm();
     this.arena?.placeShadows?.(this.figs);
-    this.battleLight?.paint(this.C);
+    this.battleLight?.paint(this.C,this.finishers?.on?this.finishers:null);
     chooseDetail(this);
     this.backstage?.tick();
     // On a phone the perimeter view can put the camera more than forty

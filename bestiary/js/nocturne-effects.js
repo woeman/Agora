@@ -1,6 +1,7 @@
 // Two dynamic meshes for the whole battle. Soft occluding smoke and deep water
 // go first, then light. Geometry is world-sized and depth tested against the court.
 import * as T from 'three';
+import {LAYER as FILM} from './finishers/film.js';
 const V=T.Vector3, tau=2*Math.PI;
 const clamp=t=>Math.min(1,Math.max(0,t));
 const ease=t=>{const x=clamp(t);return x*x*(3-2*x)};
@@ -148,6 +149,8 @@ function batch(group,add,limit){
       write(p.x+dx+hx,p.y+dy+hy,p.z+dz+hz,1,1,c,a,k,t);
       write(p.x-dx+hx,p.y-dy+hy,p.z-dz+hz,-1,1,c,a,k,t);
     },
+    // A finishing move's sparks (finishers.js) go over its film, and are drawn with it.
+    front(on){mesh.renderOrder=(on?900:0)+(add?10:9);on?mesh.layers.enable(FILM):mesh.layers.disable(FILM)},
     end(){
       mesh.visible=n>0;geo.setDrawRange(0,n/44*6);
       if(n){buffer.clearUpdateRanges();buffer.addUpdateRange(0,n);buffer.needsUpdate=true}
@@ -502,20 +505,23 @@ export function nocturneEffects(scene,lite){
     p.y=Math.max(.12,p.y+.39*f.size);
     return p;
   }
-  function paint(camera){
-    if(!cues.length&&!glowMeshActive)return;
-    glowMeshActive=cues.length>0;
+  // `film` is a finishing move that is playing: its sparks come last, and while it covers the frame nothing else is needed.
+  function paint(camera,film=null){
+    if(!cues.length&&!glowMeshActive&&!film)return;
+    glowMeshActive=cues.length>0||!!film;
+    glow.front(!!film);
     camera.updateMatrixWorld();
     right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1);
     view.setFromMatrixColumn(camera.matrixWorld,2);
     for(const l of lamps)l.intensity=0;
-    for(const e of cues){
+    if(!film?.covers)for(const e of cues){
       const t=e.age/e.life;
       if(e.style==='passage')passage(e,t);
       else if(e.style==='impact')impact(e,t);
       else if(e.style==='sign')e.draw(brush,e,t);
       else invocation(e,t);
     }
+    film?.draw(glow,camera);
     smoke.end();glow.end();
   }
   function reset(){

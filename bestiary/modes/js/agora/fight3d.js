@@ -6,6 +6,7 @@
 // =====================================================================
 import {readMix,createSoundscape} from './nocturne-sound.js';
 import {createVoices,hasVoice} from '../../../js/creature-voices.js';
+import {HIT} from '../../../js/finishers/stage.js';
 import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
@@ -15,6 +16,7 @@ import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
 import {createCameraChoices, matchCameraPose, courtCameraPose, flightCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
 import {flights} from '../../../js/sky-paths.js';
 import {reducedMotion} from '../../../js/display.js';
+import {makeMarks} from '../../../js/boss-marks.js';
 musicBase('../');
 export {playFor, cue, musicOn};
 
@@ -38,6 +40,8 @@ const SAGA_ARENAS = {
   'salt-road':       {path: '../../../js/saga/salt-road.js',       label: 'the Salt Road'},
   'last-pool':       {path: '../../../js/saga/last-pool.js',       label: 'the Last Pool'},
   'house-of-stone':  {path: '../../../js/saga/house-of-stone.js',  label: 'the House of Stone'},
+  'salt-sea':        {path: '../../../js/saga/salt-sea.js',        label: 'the salt sea'},      // the bosses' two (boss.js)
+  'black-night':     {path: '../../../js/saga/black-night.js',     label: 'the Black Land by night'},
 };
 const sagaLoaded = new Map();
 // The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
@@ -45,12 +49,13 @@ const sagaLoaded = new Map();
 // Saga's custom GLB arenas keep the same rule.
 export const fixedCamera = () => (branch==='shrine' || !!SAGA_ARENAS[branch]) && B3?.arenaTheme==='sundering';
 export async function openSundering(level) {
-  branch=level;
+  const was=branch; branch=level;
   if (SAGA_ARENAS[level]) {
     if (!sagaLoaded.has(level) && !b3fail) {
       try { const m=await import(SAGA_ARENAS[level].path); await m.prepare('../'); sagaLoaded.set(level, m); }
       catch(error) { console.warn('Could not load ' + SAGA_ARENAS[level].label, error); }
     }
+    if (B3 && was && was!==level) { B3.arenaMode=null; B3.cameraChoices?.reset(); syncCameraControls(); } // starting again from another arena
     return;
   }
   if (branch && !makeCourt && !b3fail) {
@@ -67,7 +72,9 @@ export async function fetchArena(level) {
 }
 export async function changeArena(level) {
   if (branch === level || b3fail || flatOn()) return;
-  await fetchArena(level); if (!sagaLoaded.has(level)) return; // without it the match goes on where it is
+  if (level === 'shrine') { if (!makeCourt) { branch = level; await openSundering(level); if (!makeCourt) return; } } // the Descent ends on the Sundering's own lower floor
+  else await fetchArena(level);
+  if (level !== 'shrine' && !sagaLoaded.has(level)) return; // without it the match goes on where it is
   branch = level;
   if (!B3) return;
   B3.arenaMode = null; clearPointers(); B3.cameraChoices?.reset(); syncCameraControls(); // setSceneArena builds the new one on the next drawing
@@ -249,6 +256,7 @@ export function moveSound(kind,delay=0,strength=1){
     air(t0,.05,6000,3000,.7,.07,'highpass');
     if(kind==='lock'){tone(t0+.07,f*1.03,f*1.03,.5,.03,'triangle');air(t0+.04,.45,2600,1800,6,.05);last=t0+.9;}
   }
+  else if(kind==='finish'){tone(t0,88,27,1.15,.5);tone(t0,176,40,.3,.22,'triangle');air(t0,.7,1500,90,.6,.3,'lowpass');last=t0+1.3;}
   else if(kind==='heavy'){tone(t0,120,42,.4,.34);air(t0,.16,900,180,.8,.18,'lowpass');last=t0+.5;}
   end(last);
 }
@@ -263,10 +271,12 @@ function contactSound(e,critical=false,source=null){
   else if (e.t === 'die') { if (!say(f,'death')) sfx('ko', .35); }
   else if (e.t === 'dmg') {
     const spell=e.how==='ab',big=critical || e.n >= (f?.unit?.maxhp || Infinity) / 8;
-    // A spell has already sounded its landing (onCast), so only its victim answers here. Poison and light make no blow.
+    // A spell has already sounded its landing (onCast), so only its victim answers here. Poison and light make no blow,
+    // so nothing thuds: poison bites every second or so, and in a poisoned crowd that was a steady drumming.
     const struck=source && !spell && say(source,'strike',{gain:critical?1.25:big?1.1:.85});
     if (e.how!=='poison') say(f,'hit',{gain:big?1.15:.8});
-    if (!struck && !(spell && source && hasVoice(source.cid))) sfx(pick3(spell || e.n >= 120 ? 'punch' : 'thud'), spell || e.n >= 120 ? .3 : big ? .2 : .14);
+    const blow=e.how!=='poison' && e.how!=='light';
+    if (blow && !struck && !(spell && source && hasVoice(source.cid))) sfx(pick3(spell || e.n >= 120 ? 'punch' : 'thud'), spell || e.n >= 120 ? .3 : big ? .2 : .14);
     if (big) moveSound('heavy', 0, spell || e.n >= 120 ? 1 : .8);
   }
 }
@@ -295,6 +305,14 @@ async function initialiseBoard() {
       contactSound(event,critical,source);
       if(event.t==='die')b.arena?.knockout?.(b.byUid(event.u)?.g.position); // Saga II's gallery stands
     };
+    // A finishing move brings its film's own sound, over one deep blow. Until that is decoded, the creature's spell stands in.
+    b.onReel=voices.film;
+    b.onFinisher=(part,a,v,at)=>{
+      if(part==='over')return voices.stopFilm();
+      if(skip||!b3on)return;
+      if(part==='sound' && !voices.playFilm(a.cid,at))say(a,'cast',{contact:(HIT-at.at)/at.rate,speed:1,gain:1.2});
+      else if(part==='land')moveSound('finish',0,.6);
+    };
     b.onMove=(kind,f,delay)=>{if(!skip&&b3on)moveSound(kind,delay)};
     b.perspectiveCamera = b.C;
     b.placementCamera = new OrthographicCamera(-4, 4, 4, -4, b.C.near, b.C.far);
@@ -302,6 +320,7 @@ async function initialiseBoard() {
     const onTick = b.onTick;
     b.onTick = dt => {
       onTick?.call(b,dt);
+      b.marks?.tick(dt*(b.battle?Math.min(4,b.playbackRate||1):1),b.still);
       const choices = b.cameraChoices;
       // Ease out with takeoff. Nocturne also follows the landing back to
       // planning, while Classic keeps its existing victory close-up.
@@ -351,7 +370,7 @@ async function initialiseBoard() {
       if (r.width && r.height) b.resize(r.width, r.height);
     };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
-    $('b3skip').onclick = () => { skip = true; voices.hush(); };
+    $('b3skip').onclick = () => { skip = true; voices.hush(); b.finishers.cancel(); };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
     // these pages keep their own nine-place bench, so the Bestiary's eight-place 3D bench is left out
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
@@ -728,6 +747,20 @@ export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
   voices.ready(list.map(u=>u.cid)); b.seat(counsel); b.seatRival?.(null); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
+// A boss match's marked floor (js/boss-marks.js): {plan, taken, dark}, or null for a floor with nothing coming.
+export function bossFloor(what) {
+  const b = B3; if (!b) return null;
+  if (what && !b.marks) { b.marks = makeMarks(b); b.S.add(b.marks.root); }
+  if (!b.marks) return null;
+  b.marks.visible(!!what); if (what) { b.marks.clear(); b.marks.set(what.plan, what.taken, what.dark); }
+  return b.marks;
+}
+// It comes up through the floor, or sinks back.
+export function bossRises() {
+  const f = B3?.figs.get('boss'); if (!f || B3.still) return;
+  f.leap = {from: f.g.position.clone(), t: 0, T: 1.5, h: 0, drop: -4.2}; B3.jolt = Math.max(B3.jolt || 0, .2); moveSound('heavy', .1, 1.6); moveSound('heavy', .9, 1.3);
+}
+export function bossBlow(hits) { if (!B3) return; if (!B3.still) B3.shake = Math.max(B3.shake || 0, hits ? .5 : .28); moveSound('heavy', 0, 1.5); moveSound('dodge', 0, 1.6); sfx(pick3('whoosh'), .5); }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
 export function guideTiles(hi) {
@@ -795,6 +828,8 @@ export function enter3d(uid, tries = 24) {
   for (const [col, size, late] of [['#fff2cf', .8, 0], ['#ffd588', 1.3, .18], ['#9edaff', 1.9, .4]]) B3.ringFx(f, col, size, late);
   B3.battleLight?.add('field', 'coronation', f.g.position, 1.7, 0xffe1a0, 1.3, f);
 }
+// your philosopher casts because the boon has just done something, not only by the clock (counsel-cards.js)
+export function counselMoment() { if (b3on && B3?.battle && !B3.still) B3.observe?.cast?.(B3.clock.elapsedTime); }
 export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; } // works from any camera view (Will, Dec 18)
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
@@ -811,7 +846,7 @@ export async function scene(region, list, drift = .3) {
 export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
-  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, shade: u.shadow, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
+  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, shade: u.shadow, big: u.big, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;
@@ -826,11 +861,14 @@ export async function play3d(B, o, done) {
   $('h3t').textContent = o.foe || '';
   let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false, score = ''; // a beat to look at both sides before the first blow
   sfx('horn', .45);
+  b.noFinishers = !!o.auto;
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
     b.playbackRate=aerialOpening && hold>0 ? 1 : spd();
+    // A finishing move holds the fight between two steps. The one that ends the round is waited for before the result.
+    if(!skip && b.finishers.on){requestAnimationFrame(frame);return}
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
     if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
@@ -859,6 +897,7 @@ export async function play3d(B, o, done) {
       }
       else if (!b.arena?.nocturne) contactSound(e);
     }
+    o.onEvents?.(ev, B);
     b.events(ev);
     if(delayed)for(const [actor,event] of delayed){
       const cue=actor.air?.strike;
@@ -871,7 +910,7 @@ export async function play3d(B, o, done) {
       score = a + '/' + n;
       $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     }
-    if (B.over) {
+    if (B.over && (skip || !(b.finishers.on || b.finishers.coming))) {
       b.watch?.stop();
       b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];

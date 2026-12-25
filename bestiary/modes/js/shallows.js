@@ -5,6 +5,7 @@ import {REGIONS, regionOf} from '../../js/regions.js';
 import {portrait} from './portraits.js';
 import {RELICS} from './agora/layers.js';
 import * as S from './shallows-setup.js';
+import {record} from './agora/descent.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -19,6 +20,7 @@ function save() {
   try { localStorage.setItem(KEY, q); } catch { /* the address still carries it */ }
   history.replaceState(null, '', '?' + q);
 }
+const canPlay = c => S.championsOf(setup).includes(c), isOpen = r => r.unlocked || setup.all;
 const press = on => ` aria-pressed="${on}"`;
 const PICKS = {mythic: ['relics', RELICS], monumental: ['wonders', S.OPEN_WONDERS]};
 
@@ -45,28 +47,50 @@ function drawLayers() {
 }
 function drawChampions() {
   const R = REGIONS.find(r => r.id === region), list = CREATURES.filter(c => regionOf(c) === region);
-  $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.CHAMPIONS.length}`;
-  $('tabs').innerHTML = REGIONS.map(r => `<button type="button" data-region="${r.id}"${press(r.id === region)}>${r.unlocked ? '' : '<span aria-label="Locked">🔒</span> '}${esc(r.short)}</button>`).join('');
-  let h = R.unlocked ? '<div class="all"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'
+  countChampions();
+  $('cheat').setAttribute('aria-checked', setup.all);
+  $('tabs').innerHTML = REGIONS.map(r => `<button type="button" data-region="${r.id}"${press(r.id === region)}>${isOpen(r) ? '' : '<span aria-label="Locked">🔒</span> '}${esc(r.short)}</button>`).join('');
+  let h = isOpen(R) ? '<div class="all">' + (setup.all ? '<button type="button" data-only="' + region + '">Only these</button>' : '') + '<button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'
     : `<p class="note">${esc(R.name)} is locked for now.</p>`;
   const tiers = [[1], [2], [3], [4], [5], [6, 7, 8, 9, 10]];
   for (const costs of tiers) {
     const row = list.filter(c => costs.includes(c.cost)).sort((a, b) => a.cost - b.cost); if (!row.length) continue;
     h += `<h3>${costs[0] > 5 ? 'Dragons <small>hatch from quests</small>' : costs[0] + ' gold'}</h3><div class="champs">` + row.map(c => {
-      const can = S.playable(c), on = can && !setup.champions.has(c.id);
+      const can = canPlay(c), on = can && !setup.champions.has(c.id);
       return `<button type="button" data-champ="${c.id}"${can ? press(on) : ' disabled'}><span class="face">${portrait(c)}</span><b>${esc(c.name)}</b>
-        <small>${can || !R.unlocked ? esc(REALMS[c.realm].name) : 'Not ready yet'}</small></button>`;
+        <small>${can || !isOpen(R) ? esc(REALMS[c.realm].name) : 'Not ready yet'}</small></button>`;
     }).join('') + '</div>';
   }
   $('champs').innerHTML = h;
 }
+// How the match's controls look (js/ui-style.js); this page follows it too.
+function drawLook() {
+  const {STYLES, current} = window.uiStyle, s = STYLES.find(s => s.id === current), b = $('look');
+  b.querySelector('img').src = `../art/ui/styles/${s.id}-pick.webp`; b.querySelector('b').textContent = s.name; b.querySelector('small').textContent = s.note;
+}
+$('look').onclick = () => window.uiStyle.open();
+addEventListener('ui-style', drawLook); drawLook();
+
+// Socrates the coach (agora/coach.js). The switch is remembered for every mode; his own match is always the same one,
+// which tools/test-coach.mjs plays to the end to be sure he still wins it.
+const COACH = 'agora-coach';
+const coached = () => { try { return localStorage.getItem(COACH) === '1'; } catch { return false; } };
+function drawCoach() { $('coach').setAttribute('aria-checked', coached()); }
+$('coach').onclick = () => { try { coached() ? localStorage.removeItem(COACH) : localStorage.setItem(COACH, '1'); } catch { /* the match's own Menu has him too */ } drawCoach(); };
+$('coachPlay').href = 'agora.html?mode=shallows&' + S.COACH_MATCH;
 function drawFooter() {
   const wrong = S.problem(setup), mode = S.modeOf(setup.layers);
   $('play').disabled = !!wrong;
   $('summary').classList.toggle('wrong', !!wrong);
   $('summary').textContent = wrong || `${S.arenaOf(setup.arena).name} · ${mode ? mode.name : 'Your own mix'} · ${setup.rivals} rivals`;
 }
-function draw() { drawArenas(); drawModes(); drawLayers(); drawChampions(); drawFooter(); }
+// The Descent is one tap away and keeps only the champions picked here: it brings its own arenas and rules.
+function drawDescent() {
+  const {best} = record(), few = S.chosen(setup, 'champions').length < S.championsOf(setup).length;
+  $('descent').href = 'agora.html?mode=descent&' + S.toQuery(setup);
+  $('deepest').textContent = (best ? `Your deepest: ${best}. ` : 'One fight after another, and no finish. ') + (few || setup.all ? 'Uses the champions picked below.' : best ? 'There is more.' : '');
+}
+function draw() { drawDescent(); drawArenas(); drawModes(); drawLayers(); drawChampions(); drawCoach(); drawFooter(); }
 
 const flip = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
 document.querySelector('main').addEventListener('click', e => {
@@ -81,13 +105,16 @@ document.querySelector('main').addEventListener('click', e => {
     case 'region': region = value; drawChampions(); break;
     // Repaint one tile, not the whole grid: the portraits would blink.
     case 'champ': flip(setup.champions, value); b.setAttribute('aria-pressed', !setup.champions.has(value)); countChampions(); break;
-    case 'all': setup.champions = new Set(value === '1' ? [] : S.CHAMPIONS.filter(c => regionOf(c) === region).map(c => c.id)); drawChampions(); break;
+    case 'all': setup.champions = new Set(value === '1' ? [] : S.championsOf(setup).filter(c => regionOf(c) === region).map(c => c.id)); drawChampions(); break;
+    case 'only': setup.champions = new Set(S.championsOf(setup).filter(c => regionOf(c) !== region).map(c => c.id)); drawChampions(); break;
+    // Going back through the address drops anyone the smaller list no longer holds.
+    case 'cheat': setup = S.fromQuery(S.toQuery({...setup, all: !setup.all})); drawChampions(); break;
   }
-  save(); drawFooter();
+  save(); drawFooter(); drawDescent();
   // the tapped button was redrawn: keep the keyboard where it was
   if (!b.isConnected) document.querySelector(`[data-${attr}="${value}"]`)?.focus({preventScroll: true});
 });
-function countChampions() { $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.CHAMPIONS.length}`; }
+function countChampions() { $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.championsOf(setup).length}`; }
 $('layers').addEventListener('toggle', e => { const k = e.target.dataset?.kind; if (k) e.target.open ? opened.add(k) : opened.delete(k); }, true);
 $('play').onclick = () => { if (!S.problem(setup)) { save(); location.assign('agora.html?mode=shallows&' + S.toQuery(setup)); } };
 draw();

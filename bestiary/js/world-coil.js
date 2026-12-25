@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {JOINED} from './joined-parts.js';
 const {sin,cos,PI,pow}=Math, tau=2*PI;
 const vec=(...a)=>new T.Vector3(...a);
 const sat=x=>Math.max(0,Math.min(x,1));
@@ -37,6 +38,7 @@ function jaws(f,root,dispose,lite){
  let scute,skel,hinge,socket,muzzle=.782;
  f.body.traverse(src=>{
    if(!src.isSkinnedMesh||!src.geometry.index)return;
+   if(src.name===JOINED)return; // the same pieces again, drawn as one (joined-parts.js)
    if(!src.material.emissive)return; // the board's shadow solid (detail.js) is no part of the face
    if(src.material.name.includes("custom_scutes"))scute=src.material;
    const {bones,boneInverses}=src.skeleton, h=bones.findIndex(x=>x.name==='head'),j=bones.findIndex(x=>x.name==='jaw');

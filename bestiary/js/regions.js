@@ -1,11 +1,12 @@
 // Which regions a player may use. The one shared place for this: the Bestiary
 // and the Shallows both read it, so opening a region is a one-word change here.
-import {MODES,REALMS,CREATURES} from './data.js';
+import {MODES,REALMS,CREATURES,byId} from './data.js';
 
 export const UNLOCKED = new Set(['mideast']);
 
 const short = {mideast:'Middle East', europe:'Europe', africa:'Africa', asia:'Asia'};
 export const regionOf = creature => REALMS[creature.realm].region;
+export const homeOf = id => byId[id] ? regionOf(byId[id]) : 'europe';
 export const isUnlocked = creature => UNLOCKED.has(regionOf(creature));
 
 // Every region that has creatures, the open ones first. `name` is the full

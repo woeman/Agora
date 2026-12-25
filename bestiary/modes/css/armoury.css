@@ -368,3 +368,8 @@ html[data-nocturne] {
 }
 @media(min-width:761px){#box .armoury .arm-all{display:none}}
 .part-card .pc-what .pc-at {font:500 12px/1 Inter,system-ui,sans-serif;opacity:.75}
+/* the joke entry under a creature's real myth (js/waffle.js) */
+.champion-panel .waffle{margin:12px 0 10px;padding:12px 14px;text-align:left;border:1px solid #c9a86955;border-radius:4px;background:#0000003d}
+.champion-panel .waffle small{display:block;color:#c9a869;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.03em}
+.champion-panel .waffle b{display:block;margin:4px 0 5px;color:#f3e2b6;font:600 17px/1.2 Georgia,serif}
+.champion-panel .waffle p{margin:0;color:#e4dccb;font:16px/1.45 Georgia,serif}
