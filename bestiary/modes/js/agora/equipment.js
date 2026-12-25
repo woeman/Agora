@@ -17,7 +17,7 @@ export function icon(id) {
   const y=Math.floor(i/4)*100/(sheet<3?2:3);
   return '<span class="relic-art" data-sheet="'+sheet+'" style="background-position:'+((i%4)*100/3)+'% '+y+'%" aria-hidden="true"></span>';
 }
-export const bonuses=id=>itemStats(id).replace('starting power','starting mana').replace('power damage','magic damage');
+export const bonuses=id=>itemStats(id);
 export const catalogue=Object.keys(ITEMS).sort((a,b)=>itemName(a).localeCompare(itemName(b),'en'));
 const fields={
   Attack:['atk','dmg','crit','as','splash'],
