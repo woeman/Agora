@@ -16,7 +16,7 @@
 // =====================================================================
 import {byId, isSkyborne} from './data.js';
 
-const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
+const cheb = (a, b) => { const d = Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)), w = (a.big || 0) + (b.big || 0); return w ? Math.max(0, d - w) : d; }; // to a boss's edge (sim.js)
 
 // One line per champion whose movement isn't obvious from its kinds. Everyone else: winged → flier, otherwise ground.
 export const MOVES = {
@@ -40,7 +40,7 @@ export const STEP_CELL = .3, HOP_TIME = .6;
 export const leapTime = cells => Math.max(HOP_TIME, .3 + .1 * cells);
 
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side && !v.hidden);
-const here = u => ({c: u.c, r: u.r}); // champions advance, so "closest" is measured from where they stand now
+const here = u => ({c: u.c, r: u.r, big: u.big}); // champions advance, so "closest" is measured from where they stand now
 // rows counted from the enemy's own edge: 0 is the row nearest their back wall
 const depth = v => v.side === 'A' ? 7 - v.r : v.r;
 function closest(u, list) {

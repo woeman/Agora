@@ -1,0 +1,33 @@
+/* A Saga boss (js/agora/boss-view.js): its three bars across the top of the court, and the sheet that explains its attacks. */
+#boss{position:fixed;z-index:7;left:50%;top:var(--under,62px);translate:-50% 0;box-sizing:border-box;width:min(560px,calc(100% - 20px));min-height:44px;padding:6px 12px 7px;
+  display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;text-align:left;color:#f3e6c4;background:linear-gradient(#0a0c14e6,#05070cd9);border:1px solid #b08a4a88;border-radius:5px;cursor:pointer;
+  font:500 14px/1.2 Georgia,serif;text-shadow:0 1px 2px #000;touch-action:manipulation}
+#boss[hidden]{display:none}
+#boss .boss-name{display:flex;gap:8px;align-items:baseline;min-width:0;white-space:nowrap}
+#boss .boss-name b{font:600 18px/1.1 Cinzel,Georgia,serif;letter-spacing:.05em}
+#boss .boss-name i{overflow:hidden;text-overflow:ellipsis;color:#cdbb90;font:italic 600 15px/1.1 'Cormorant Garamond',Georgia,serif}
+#boss .boss-bars{grid-column:1/-1;grid-row:2;display:flex;gap:4px;height:9px}
+#boss u{position:relative;overflow:hidden;background:#000a;border:1px solid #c8a56a66;border-radius:2px;text-decoration:none}
+#boss s{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(#ff8b6a,#c4261a 60%,#7d120e)}
+#boss[data-boss=tiamat] s{background:linear-gradient(#8fe9ff,#1f86b8 60%,#0d4668)}
+#boss[data-boss=apep] s{background:linear-gradient(#ffd27a,#c9571c 60%,#6d210c)}
+#boss .boss-next{justify-self:end;overflow:hidden;white-space:nowrap;color:#e9dcbb;font:600 14px/1.1 system-ui,sans-serif}
+#boss .boss-next em,.boss-attacks li>b{display:inline-grid;place-items:center;min-width:18px;height:18px;margin:0 1px 0 5px;color:#fff;background:#a8281a;border-radius:3px;font:700 13px/1 Cinzel,Georgia,serif}
+#boss.coming .boss-next strong{color:#ffb08a}
+#boss .boss-next em.light{color:#2a1804;background:#eec067}
+.boss-attacks{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none;text-align:left}
+.boss-attacks li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;background:#0004;border:1px solid #c9a86944;border-radius:4px;font-size:16px;line-height:1.25}
+.boss-attacks li>b{min-width:26px;height:26px;margin:0;font-size:17px}
+.boss-attacks li.light>b{color:#2a1804;background:#eec067}
+.boss-attacks em{white-space:nowrap;color:#9fd8a8;font:600 14px/1.2 system-ui,sans-serif}
+.boss-attacks em.hit{color:#ff9d84}
+body.boss-match .tag.giant{display:none!important}
+body.boss-match:has(#arena3d.on) #boss{z-index:22;top:calc(10px + env(safe-area-inset-top))}
+/* one opponent, whose health is the bar: no table of rivals */
+body.boss-match :is(#lobby,[data-scout]){display:none!important}
+body.boss-match .hud3{display:none}
+#boss .boss-next small{display:none;font:inherit}
+#boss .boss-name{overflow:hidden}#boss .boss-name b{flex:none}
+@media (max-width:560px){#boss:has(.boss-next em:nth-of-type(3)) .boss-name i{display:none}#boss:has(.boss-next em:nth-of-type(4)) .boss-next :is(span,small){display:revert}#boss:has(.boss-next em:nth-of-type(4)) .boss-next span{display:none}#boss .boss-next{font-size:13px}#boss .boss-name b{font-size:16px}}
+body:has(#tale.on) #boss,body:has(#modal.show) #boss{visibility:hidden}
+@media (max-width:400px){#boss:has(.boss-next em:nth-of-type(3)) .boss-next small{display:revert}#boss:has(.boss-next em:nth-of-type(3)) .boss-next span{display:none}}

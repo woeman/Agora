@@ -97,10 +97,10 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
   const lastReport=latest===0?G.report:G.olderReports?.[latest-1];
   return `<section class="chronicle">
     <div class="chron-head">
-      <div><div class="chron-kicker">${sample?'Exhibition · simulated match':attention} ${G.descent?'':'· '+G.players.length+' keepers'}</div>
+      <div><div class="chron-kicker">${G.boss?'Boss match':(sample?'Exhibition · simulated match':attention)+(G.descent?'':' · '+G.players.length+' keepers')}</div>
         <h2>${escape(title)}</h2>
         <p>${s.victories} won · ${s.losses} lost${s.draws?' · '+s.draws+' drawn':''} · Best streak ${s.longest}</p>
-        <p>${G.descent?'':G.players[0].pvpWins+' rival '+(G.players[0].pvpWins===1?'win':'wins')+' · '}Level ${G.players[0].lvl} · ${G.descent?'':'Round '}${escape(history.at(-1).r)}</p>
+        <p>${G.boss?G.boss.phase+' of '+G.boss.bars.length+' bars broken':G.descent?'':G.players[0].pvpWins+' rival '+(G.players[0].pvpWins===1?'win':'wins')}${G.descent?'':' · '}Level ${G.players[0].lvl} · ${G.descent?'':'Round '}${escape(history.at(-1).r)}</p>
         ${traits.length?'<p>'+traits.map(escape).join(' · ')+'</p>':''}
         ${record?'<p class="chron-record">'+escape(record)+'</p>':''}
       </div>

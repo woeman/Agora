@@ -234,6 +234,6 @@ for (const e of S.ENCOUNTERS) {
   if (!e.mode) { assert(!S.playable(e.n, [e.n - 1]), 'an encounter that is not built never opens'); continue; }
   assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-7]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line);
 }
-assert(view.includes('/^saga[2-7]$/'));
+assert(view.includes('/^(saga[2-7]|boss-\\w+)$/'));
 assert.deepEqual(S.SAGA_REGIONS.map(r => S.inRegion(r.id).length), [6, 6]);
 console.log('saga progress ok');
