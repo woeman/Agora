@@ -42,12 +42,13 @@ const sagaLoaded = new Map();
 // Saga's custom GLB arenas keep the same rule.
 export const fixedCamera = () => (branch==='shrine' || !!SAGA_ARENAS[branch]) && B3?.arenaTheme==='sundering';
 export async function openSundering(level) {
-  branch=level;
+  const was=branch; branch=level;
   if (SAGA_ARENAS[level]) {
     if (!sagaLoaded.has(level) && !b3fail) {
       try { const m=await import(SAGA_ARENAS[level].path); await m.prepare('../'); sagaLoaded.set(level, m); }
       catch(error) { console.warn('Could not load ' + SAGA_ARENAS[level].label, error); }
     }
+    if (B3 && was && was!==level) { B3.arenaMode=null; B3.cameraChoices?.reset(); syncCameraControls(); } // starting again from another arena
     return;
   }
   if (branch && !makeCourt && !b3fail) {
@@ -64,7 +65,9 @@ export async function fetchArena(level) {
 }
 export async function changeArena(level) {
   if (branch === level || b3fail || flatOn()) return;
-  await fetchArena(level); if (!sagaLoaded.has(level)) return; // without it the match goes on where it is
+  if (level === 'shrine') { if (!makeCourt) { branch = level; await openSundering(level); if (!makeCourt) return; } } // the Descent ends on the Sundering's own lower floor
+  else await fetchArena(level);
+  if (level !== 'shrine' && !sagaLoaded.has(level)) return; // without it the match goes on where it is
   branch = level;
   if (!B3) return;
   B3.arenaMode = null; clearPointers(); B3.cameraChoices?.reset(); syncCameraControls(); // setSceneArena builds the new one on the next drawing

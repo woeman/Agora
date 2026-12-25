@@ -10,7 +10,6 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
-<link rel="preload" href="art/gallery-hall.jpg" as="image" fetchpriority="high">
 <link rel="stylesheet" href="css/portraits.css">
 <link rel="stylesheet" href="css/attributes.css">
 <script type="importmap">{"imports": {"three": "./js/vendor/three.module.min.js", "three/addons/": "./js/vendor/addons/"}}</script>
@@ -55,6 +54,7 @@
   </section>
   <section class="exhibit" aria-label="Model viewer">
     <div id="gStage">
+      <canvas id="gHall" aria-hidden="true"></canvas>
       <div id="poster" aria-hidden="true"></div>
       <div class="framing"><canvas id="gGl" aria-label="Drag to rotate the model"></canvas></div>
       <div class="legend">

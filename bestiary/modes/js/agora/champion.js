@@ -131,7 +131,7 @@ export function pinnedBar(u,tray,{actual=u.star,sell=0,carried=''}={}){
       ${championFace(u)}<span><b>${escape(d.name)} <i>${'★'.repeat(actual)}</i></b><small>${REALMS[d.realm].name} · ${ROLES[d.role].name}${worn?' · '+worn+'/3 items':''}</small></span></button>
     <div class="selection-actions">
       <button class="btn" type="button" data-a="details" aria-haspopup="dialog">Stats</button>
-      ${carried?'<small class="veteran">Carried · '+carried+'</small>':`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${escape(d.name)} for ${sell} gold">Sell <b>+${sell}</b><i class="coin" aria-hidden="true"></i></button>`}
+      ${carried?'<small class="veteran">Carried · '+carried+'</small>':`<button class="btn sell-now" type="button" data-a="sell" title="Sell (E) · or drag it onto the shop" aria-label="Sell ${escape(d.name)} for ${sell} gold">${sell?'Sell':'Let go'} <b${sell?'':' hidden'}>+${sell}</b><i class="coin" aria-hidden="true"></i></button>`}
       <button type="button" class="dismiss" data-a="dismiss" aria-label="Unpin">×</button>
     </div>
     <div class="pin-items"><span class="pin-label">Suggested <button type="button" data-gear="" class="pin-armoury">Armoury ›</button></span>${picks}</div>
