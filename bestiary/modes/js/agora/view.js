@@ -1214,7 +1214,7 @@ function wondersModal() {
       const by = W.by != null ? (W.by === me.id ? 'Yours' : 'Built by ' + G.players[W.by].name) : '';
       h += `<div class="wonder ${W.by != null ? 'built' : ''} ${W.by === me.id ? 'mine' : ''}"><div class="dn"><b>${esc(w.name)}</b> <small>${mine}/${w.cost} ${gate ? 'bricks' : 'stone'}${top ? ` · a rival has ${top}` : ''}</small><span>${esc(w.txt)}</span>
         <div class="bar"><i style="width:${Math.min(100, mine / w.cost * 100)}%"></i><u style="left:${Math.min(100, top / w.cost * 100)}%"></u></div>${by ? `<small>${esc(by)}</small>` : ''}</div>
-        ${gate && W.by == null && w !== now ? '<div><small>Waits its turn</small></div>' : W.by == null ? `<div><button class="btn" data-w="${w.id}" data-n="2" ${R.spendable(G) < 2 ? 'disabled' : ''}>Lay 2 ⛁2</button><br><button class="btn" data-w="${w.id}" data-n="5" ${R.spendable(G) < 5 ? 'disabled' : ''}>Lay 5 ⛁5</button></div>` : ''}</div>`;
+        ${gate && W.by == null && w !== now ? '<div><small>Waits its turn</small></div>' : W.by == null ? `<div>${[2, 5].map(k => Math.min(k, w.cost - mine)).filter((k, i, all) => all.indexOf(k) === i).map(k => `<button class="btn" data-w="${w.id}" data-n="${k}" ${R.spendable(G) < k ? 'disabled' : ''}>${k === w.cost - mine ? 'Finish it' : 'Lay ' + k} ⛁${k}</button>`).join('<br>')}</div>` : ''}</div>`;
     }
     const held = Math.min(me.gold, R.upkeepOf(G));
     h += `</div><p class="fine">You have ${R.spendable(G)} gold to spend${held ? `, and ${held} held for upkeep` : ''}.</p><div class="row"><button class="btn pri" data-a="close">Done</button></div>`;
@@ -1285,10 +1285,9 @@ function menu() {
     if(a==='chronicle')return showChronicle();
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'how') { close(); return howToFor(null); }
-    if (a === 'again') { close(); return restart(); }
-    if (a === 'change') { close(); return leaveGame(); }
-    if (a === 'setup' && G.setup.shallows) { close(); return leaveGame('../../index.html'); }
-    if (a === 'setup') { close(); leaveGame(); return; }
+    if (a === 'again') { close(); return askLeave(restart, 'Start again?', 'Start again'); }
+    if (a === 'change') { close(); return askLeave(() => leaveGame()); }
+    if (a === 'setup') { close(); return askLeave(() => G.setup.shallows ? leaveGame('../../index.html') : leaveGame()); }
     close();
   };
 }
@@ -1336,11 +1335,16 @@ function showChronicle(state={}){
 // the corner link sits a thumb away from the game, and a match in progress is never saved
 document.querySelector('.top .back').addEventListener('click', e => {
   if (!G || G.over || G.round < 2 || G.setup.lesson || previewOnly || e.ctrlKey || e.metaKey) return;
-  e.preventDefault(); if (busy) return location.assign(e.currentTarget.href);
-  const to = e.currentTarget.href;
-  modal('<h2>Leave this match?</h2><p>A match in progress isn’t saved. You are at ' + R.label(G) + '.</p><div class="row"><button class="btn pri" data-done>Keep playing</button><button class="btn" data-leave>Leave</button></div>', false);
-  $('box').onclick = e => { if (e.target.closest('[data-leave]')) location.assign(to); else if (e.target.closest('[data-done]')) { close(); if (G.pending.length) next(); } };
+  e.preventDefault(); const to = e.currentTarget.href;
+  if (busy) return location.assign(to);
+  askLeave(() => location.assign(to));
 });
+// anything that throws the match away asks once, unless there is nothing to lose yet
+function askLeave(go, title = 'Leave this match?', yes = 'Leave') {
+  if (G.over || G.round < 2 || G.setup.lesson || previewOnly) return go();
+  modal('<h2>' + title + '</h2><p>A match in progress isn’t saved. You are at ' + R.label(G) + '.</p><div class="row"><button class="btn pri" data-done>Keep playing</button><button class="btn" data-leave>' + yes + '</button></div>', false);
+  $('box').onclick = e => { if (e.target.closest('[data-leave]')) { close(); go(); } else if (e.target.closest('[data-done]')) { close(); if (G.pending.length) next(); } };
+}
 function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(location.search)) : '../../index.html'){
   location.assign(to);
   G=null;
@@ -1398,7 +1402,7 @@ function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
   if (!G.over.won) return {title: R.inFinale(G) ? 'Lost in Act ' + ACTS[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inFinale(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
-  if (!next) return {title: 'The water is gone', record: 'The Saga is finished. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : G.setup.trial ? '' : ' You carried no one, and the gate opened anyway.')};
+  if (!next) return {title: 'The water is gone', record: 'The Saga is finished. ' + kept + (G.travels?.cid ? ' You asked what you would carry. Here is your answer.' : G.setup.trial ? '' : ' You carried no one, and the gate opened anyway.')};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
@@ -1891,6 +1895,7 @@ document.addEventListener('keydown', e => {
   if (toggleHud && isNocturne() && planReady() && !$('expand').hidden && !drag) {
     e.preventDefault(); bareCourt(true); return;
   }
+  if (e.key === 'Escape' && shutLog()) return;
   if (e.key === 'Escape') { returnToBoard(); sel = null; inspecting = false; render(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#bench .u,#bench .slot.drop')) {e.preventDefault();return e.target.click()}
   if(!cameraLooking() && sel?.type==='unit' && !e.target.closest('button,summary,a')) {
@@ -1909,6 +1914,9 @@ document.addEventListener('keydown', e => {
 });
 
 // ------------------------------------------------------------------ start
+// the match log is a plain <details>: Escape or a tap anywhere else folds it away again
+function shutLog() { const d = document.querySelector('#game .logbox[open]'); if (d) d.open = false; return !!d; }
+addEventListener('pointerdown', e => { if (!e.target.closest('.logbox')) shutLog(); }, true);
 window.agoraMusicToggle = () => toggleMusic(); // the tiny corner button (music-chip.js)
 const qm = Q.get('mode'), ql = Q.get('layers'), qr = Q.get('region');
 if (qm === 'lesson') lesson();

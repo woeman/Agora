@@ -146,7 +146,7 @@ export const LAYER_TIPS = {
 
 // the same cards where Saga plays a layer by its own rules
 export const SAGA_TIPS = {
-  mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top. Tap it to choose who carries it.'},
+  mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top, or behind the +number there if the strip is full. Tap it to read it and see who carries it.'},
   political: {icon: '🏛', title: 'The law', text: 'It binds everyone until the senate sits again, twice a stage. Tap it at the top to read it.'},
   sea: {icon: '🌊', title: 'The sea is in', text: 'Your creatures lose health every second of a fight. Tap the gate at the top and lay bricks, a gold each. Finish it first and the sea stops at your side.'},
   monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},
