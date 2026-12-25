@@ -9,6 +9,7 @@ import {previewFormation} from './sim.js';
 import {ability,attributes} from './attributes.js';
 import {reducedMotion} from './display.js';
 import {rankForm} from './rank-forms.js';
+import {backdrop} from './backdrop.js';
 import {painting} from '../modes/js/portraits.js';
 import {bindShopArtFallback} from '../modes/js/shop-art.js';
 bindShopArtFallback();
@@ -24,6 +25,8 @@ const cheat=fullRoster||(()=>{try{return localStorage.getItem(CHEAT)==='1'}catch
 const creatures=everyone.filter(c=>(cheat||isUnlocked(c)) && (RIGGED.has(c.id)||MODELLED.has(c.id)));
 const tones=['','#becaca','#75d69c','#7bbef8','#e1a4fa','#ffd475'];
 const motion=import('./showcase.js').then(({showcase})=>showcase($('gGl'),progress)).catch(()=>null);
+const hall=backdrop($('gStage'),$('gHall'));
+hall.show('europe');
 let viewer,request,active,playing=false,star=1,held=null;
 const initialStar=Number(new URLSearchParams(location.search).get('star'));
 if([1,2,3].includes(initialStar))star=initialStar;

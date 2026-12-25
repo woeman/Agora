@@ -152,10 +152,14 @@ h1::after{transform:scaleX(-1)}
 
 /* Leave the middle of the hall unpainted by controls. */
 .exhibit{isolation:isolate;position:relative;border-inline:1px solid #ae895378;background:#080f13}
-#gStage{position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;background:
+/* The painting twice: still, as a background, and moving, on #gHall (js/backdrop.js). --hall-fit tells the second how the first is laid out. */
+#gStage{--hall-fit:fill;position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;
+  background:var(--hall,none) center / 100% 100% no-repeat,#162531}
+#gStage::before{content:"";position:absolute;inset:0;pointer-events:none;background:
   linear-gradient(#04080c90,transparent 29%,transparent 77%,#02080eb5),
-  radial-gradient(ellipse at center,transparent 35%,#04122038 75%,#02060985),
-  url("../art/gallery-hall.jpg") center / 100% 100% no-repeat,#162531}
+  radial-gradient(ellipse at center,transparent 35%,#04122038 75%,#02060985)}
+#gHall{position:absolute;inset:0;z-index:-1;width:100%;height:100%;opacity:0;transition:opacity .4s}
+#gHall.live{opacity:1}
 #gStage::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 30px #03060999;pointer-events:none}
 .framing{position:absolute;inset:clamp(38px,6vh,54px) 0 0}
 #gGl,#poster{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -350,7 +354,7 @@ body:has(#comparison[open]){overflow:hidden}
   .all .tier h3::after{display:block}
   .gi .gn{font-size:15px}
   .gi .art{aspect-ratio:1.31}
-  #gStage{background-size:auto,auto,cover}
+  #gStage{--hall-fit:cover;background-size:cover}
   #gStage::after{box-shadow:inset 0 0 12px #03060977}
   #clips{padding:7px 12px}
   #clips select{height:44px;font-size:16px}
@@ -428,7 +432,7 @@ body:has(#comparison[open]){overflow:hidden}
 @media(max-height:520px){
   .compare-menu{position:static}
   #gInfo{min-height:0}
-  #gStage{background-size:auto,auto,cover}
+  #gStage{--hall-fit:cover;background-size:cover}
   #clips{padding-left:max(24px,env(safe-area-inset-left))}
   #gMain{grid-template-rows:auto auto}
   body:not(.focused) .exhibit{height:clamp(300px,calc(100dvh - 55px),480px)}
@@ -442,7 +446,7 @@ body:has(#comparison[open]){overflow:hidden}
 .focused{height:100dvh;overflow:hidden}
 .focused #gMain{display:flex;flex-direction:row}
 .focused .exhibit{flex:1;width:100%;border:0}
-.focused #gStage{height:auto;flex:1;background-size:auto,auto,cover}
+.focused #gStage{height:auto;flex:1;--hall-fit:cover;background-size:cover}
 .focused .library,.focused #gInfo,.focused #gTop nav,.focused #gTop .gilt{display:none}
 .focused #gTop{display:flex;justify-content:center}
 .focused h1{min-height:36px;font-size:clamp(18px,2.3vw,25px);letter-spacing:.08em}
