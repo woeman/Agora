@@ -192,6 +192,7 @@ export function filmSet(set) {
       R.render(board.S, board.C);
     }
     return {
+      film: true, // a picture on a relief: it only looks right from about where it was painted
       A: set.A, root, nocturne: true, paint,
       update(t) {
         stir.value *= Math.exp(-Math.max(0, Math.min(.1, t - last)) * .9); if (stir.value < .01) stir.value = 0; const was = last; last = t;

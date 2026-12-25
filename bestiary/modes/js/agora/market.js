@@ -15,7 +15,8 @@ export function heap(n) {
     }
     row--; y++;
   }
-  return `<svg class="heap" viewBox="0 0 100 60" aria-hidden="true"><defs><radialGradient id="nugget" cx=".36" cy=".26" r=".85"><stop offset="0" stop-color="#fff1b8"/><stop offset=".32" stop-color="#e9b84a"/><stop offset=".75" stop-color="#8f5a14"/><stop offset="1" stop-color="#4a2a08"/></radialGradient></defs><ellipse cx="50" cy="54" rx="${Math.min(46, 14 + count * 1.8)}" ry="4.6" fill="#0007"/>${out.join('')}</svg>`;
+  const top = Math.round(50 - y * 7.4 - 2);
+  return `<svg class="heap" viewBox="0 ${top} 100 ${60 - top}" aria-hidden="true"><defs><radialGradient id="nugget" cx=".36" cy=".26" r=".85"><stop offset="0" stop-color="#fff1b8"/><stop offset=".32" stop-color="#e9b84a"/><stop offset=".75" stop-color="#8f5a14"/><stop offset="1" stop-color="#4a2a08"/></radialGradient></defs><ellipse cx="50" cy="54" rx="${Math.min(46, 14 + count * 1.8)}" ry="4.6" fill="#0007"/>${out.join('')}</svg>`;
 }
 
 const row = html => `<div class="row">${html}</div>`;
@@ -24,7 +25,7 @@ const others = n => n === 0 ? 'Nobody else is looking' : n === 1 ? 'One rival is
 // draft: {i, gold}, the mat you are standing at and what you are about to put down
 export function matScreen(G, q, draft, {esc, painting, starsOf, icon, itemName, itemTxt}) {
   const me = R.you(G), purse = R.spendable(G);
-  const goods = (cid, star) => `<span class="goods">${painting(byId[cid])}${star ? `<em>${star}</em>` : ''}</span>`;
+  const goods = (cid, star) => `<span class="goods"><span class="face">${painting(byId[cid])}</span>${star ? `<em>${star}</em>` : ''}</span>`;
   if (q.step === 'leave') {
     const all = [...me.board, ...me.bench].filter(R.canLeave);
     return `<div class="market"><h2>${esc(q.title)}</h2><p>${all.length ? 'Leave a creature on your mat. Each rival puts gold beside it, and you may still take it back.' : 'You have nothing you could leave on your mat.'}</p>
@@ -35,7 +36,7 @@ export function matScreen(G, q, draft, {esc, painting, starsOf, icon, itemName, 
     const u = [...me.board, ...me.bench].find(x => x.uid === q.uid), d = byId[u.cid], top = Math.max(0, ...q.options.map(o => o.gold));
     return `<div class="market"><h2>Gold beside ${esc(d.name)}</h2><p>${q.options.length ? `Take one pile, and ${esc(d.name)} goes with whoever left it. The shop would give ${R.sellValue(G, u)}.` : 'They looked at it for some time, and left.'}</p>
       <div class="your-mat">${goods(u.cid, starsOf(u))}</div>
-      <div class="piles">${q.options.map((o, i) => `<button class="pile${o.gold === top ? ' top' : ''}" data-pile="${i}" aria-label="Take ${o.gold} gold from ${esc(G.players[o.from].name)}">${heap(o.gold)}<b>${o.gold} gold</b><small>${esc(G.players[o.from].name)}</small>${o.third ? `<i>It would be their third</i>` : ''}</button>`).join('')}</div>
+      <div class="piles">${q.options.map((o, i) => `<button class="pile${o.gold === top ? ' most' : ''}" data-pile="${i}" aria-label="Take ${o.gold} gold from ${esc(G.players[o.from].name)}">${heap(o.gold)}<b>${o.gold} gold</b><small>${esc(G.players[o.from].name)}</small>${o.third ? `<i>It would be their third</i>` : ''}</button>`).join('')}</div>
       ${row(`<button class="btn${q.options.length ? '' : ' pri'}" data-pile="keep">Take ${esc(d.name)} back</button>`)}</div>`;
   }
   const put = q.put, at = put ? put.i : draft.i, o = q.mats[at], low = put ? put.gold + 1 : 1, room = o && R.hasRoom(me, o.cid);
