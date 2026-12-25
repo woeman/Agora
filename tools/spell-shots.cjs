@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent
       const tip=()=>{B.wand.wand.updateWorldMatrix(true,true);return B.wand.wand.localToWorld(q.set(0,.22,0))};
       tip();B.C.position.set(q.x+.55,q.y+.25,q.z+1.25);B.C.lookAt(q);snap();
       const f=[...B.figs.values()][0],wide=()=>{B.C.position.set(-1.8,3.6,8.2);B.C.lookAt(-1.9,1.1,.9)},
-        near=()=>{const o=f.g.position;B.C.position.set(o.x+.5,2.3,o.z+5);B.C.lookAt(o.x,.95,o.z)};
+        near=()=>{const o=f.g.position;B.C.position.set(o.x+.5,3.4,o.z+6.6);B.C.lookAt(o.x,1.45,o.z)};
       B.wand.cast(B.clock.elapsedTime,f);let t=0;
       for(const stop of times){while(t<stop-1e-6){lab.step(1000/60,false);t+=1/60}stop<1.4?wide():near();snap()}
       B.C.position.copy(keep[0]);B.C.quaternion.copy(keep[1]);return out;

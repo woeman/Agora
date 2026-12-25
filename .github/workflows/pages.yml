@@ -49,6 +49,7 @@ jobs:
       - run: node tools/test-coach.mjs
       - run: node tools/test-descent.mjs
       - run: node tools/test-counsel-seat.mjs
+      - run: node tools/test-oratory.mjs
       - run: node tools/test-counsel-ledger.mjs
       - run: node tools/test-detail.mjs
       - run: node tools/test-steady.mjs
