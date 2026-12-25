@@ -15,6 +15,7 @@ import {wingImpact} from './bright-wings.js';
 // effect infers damage from distance, performs a roll, or moves a game unit.
 import {Vector3} from 'three';
 import {byId} from './data.js';
+import {begins,lands,falls,give,signatureOf} from './signatures.js';
 import {cueGate} from './sun-gate.js';
 
 // Colour, path of the cast, residue, and seconds to the first contact.
@@ -98,7 +99,7 @@ export function playNocturne(B,list,choose,play){
           const d=direction(source,f);
           f.recoil=d;
           f.knock=f.knockT=crit?.34:.27;
-          f.recoilStrength=crit?.146:spell?.092:.065;
+          f.recoilStrength=(crit?.146:spell?.092:.065)*give(f);
           if(heavy(f,e.n,crit)){stagger(f);weigh(B,f);}else if(!poison)flinch(f);
           if(crit)critFlash(B,f);
           play(f,f.acts?.hit2&&((f.reacts=(f.reacts||0)+1)%2===0)?'hit2':'hit');
@@ -108,7 +109,8 @@ export function playNocturne(B,list,choose,play){
           p.addScaledVector(d,-Math.min(.32,.225*f.size));
           const col=crit?ivory:e.how==='light'?sea:spell||info.ranged?colour(source):amber;
           // The silver reflection on the target already marks Bright Wings.
-          if(!(spell && source?.cid==='peri' && source.combat))fx?.add('impact',crit?'critical':spell?'spell':'hit',p,crit?.65:.53,col,
+          const signed=lands(B,source,f,p,{spell,crit,power:e.n/(f.unit?.maxhp||800),heading});
+          if((!signed||crit) && !(spell && source?.cid==='peri' && source.combat))fx?.add('impact',crit?'critical':spell?'spell':'hit',p,crit?.65:.53,col,
             crit?1.16:spell?.98:Math.min(.9,.59+e.n/820),null,null,heading);
         }
         if(poison)put('poison',.51,mint,.43);
@@ -117,11 +119,11 @@ export function playNocturne(B,list,choose,play){
         break;
       }
       case 'die':
-        weigh(B,f,true);
+        weigh(B,f,true,!signatureOf(f)?.death);
         if(canMove)play(f,f.acts?.death?'death':'hit');
         else {f.g.visible=false;f.fade=0}
         f.dead=true;f.deadT=f.bite=f.lunge=0;f.rankAura?.dispose();f.rankAura=null;fell(B,f);
-        put('fall',1.16,amber,Math.min(1.17,f.size));break;
+        if(!falls(B,f))put('fall',1.16,amber,Math.min(1.17,f.size));break;
       case 'miss':case 'dodge': B.num(f,e.t,'mi');break;
       case 'rise': put('rise',1,ivory,1);B.num(f,e.weigh?'Weighed and returned':'Rises','cast');break;
       case 'block': put('block',.46,sea,.85);B.num(f,'Blocked','mi');break;
@@ -286,7 +288,10 @@ export function playNocturne(B,list,choose,play){
     if(e.t==='cast'||e.t==='atk'){
       let end=i+1;
       while(end<list.length&&!start(list[end]))end++;
-      current=action(e,list.slice(i+1,end));continue;
+      current=action(e,list.slice(i+1,end));
+      // the creature's own way of moving, laid over its clip; it never changes when the blow lands
+      if(current && !(e.ruby))begins(B,current.a,{contact:current.lag||(e.t==='cast'?spells[current.a.cid]?.[3]:0),cast:e.t==='cast',target:current.v,ranged:e.ranged});
+      continue;
     }
     // Stomp damage is emitted at the footfall, already on the simulation clock.
     if(e.t==='stomp'){

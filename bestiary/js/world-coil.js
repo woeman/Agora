@@ -37,6 +37,7 @@ function jaws(f,root,dispose,lite){
  let scute,skel,hinge,socket,muzzle=.782;
  f.body.traverse(src=>{
    if(!src.isSkinnedMesh||!src.geometry.index)return;
+   if(!src.material.emissive)return; // the board's shadow solid (detail.js) is no part of the face
    if(src.material.name.includes("custom_scutes"))scute=src.material;
    const {bones,boneInverses}=src.skeleton, h=bones.findIndex(x=>x.name==='head'),j=bones.findIndex(x=>x.name==='jaw');
    if(h<0||j<0)return;
