@@ -44,7 +44,7 @@ export const BASICS = [
 ];
 // the same basics on one page, for the bigger modes
 const BASICS_SHORT = {icon: '📖', title: 'The basics',
-  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['⛁', 'Sell', 'a creature: tap it, then Sell. Or drag it onto the shop, or press E.'], ['◈', 'Traits', 'shows bonuses for shared realms, kinds and roles. Tap an emblem for details.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
+  list: [['🛒', 'Buy', 'creatures in the shop. They wait on your bench.'], ['♟', 'Place', 'them on the floor: tap one, then a square. Your level is how many fit.'], ['★', 'Three alike', 'merge into a stronger star.'], ['⛁', 'Sell', 'a creature: tap it, then Sell. Or drag it onto the shop.'], ['◈', 'Traits', 'shows bonuses for shared realms, kinds and roles. Tap an emblem for details.'], ['⚔', 'Fight', 'when ready. Losing costs health; the last one standing wins.']],
 };
 
 // ------------------------------------------------------------------ a page for each layer
@@ -98,7 +98,7 @@ export const SAGA_PAGES = {
     {icon: '🌊', title: 'The tide', text: 'The water rises every stage, and one square of your floor is flooded.',
     list: [['🐟', 'Sea creatures', 'fight harder on it. Everyone else wades.'], ['⬆', 'High tide', 'from stage 3 makes Marid and Bahamut stronger.']]}],
   2: [{icon: '⚡', title: 'One god', text: 'Marduk or Ishtar, chosen before the first fight and kept all match. Your rivals choose too. Mesopotamian creatures gain most from either.'}],
-  3: [{icon: '📜', title: 'The Tablet of Destinies', text: 'There is only one, and a rival finds it first. While you hold it, your Mesopotamian creatures’ power fills 40% faster and everyone else’s 15%.',
+  3: [{icon: '📜', title: 'The Tablet of Destinies', text: 'There is only one, and a rival finds it first. While you hold it, your Mesopotamian creatures’ power fills 40% faster and the rest of yours 15% faster.',
     after: 'Beat whoever holds it and it is yours. Lose, and it is theirs.'},
     {icon: '🏺', title: 'Relics', text: 'Every carousel also offers a relic, and at 3-2 the vault offers a trade.', list: [['👆', 'Tap a relic', 'at the top to choose who carries it.'], ['♥', 'The trade', 'costs health, and leaves a scar on your champion.']]}],
   4: [{icon: '🏛', title: 'The senate', text: 'Hammurabi or Cyrus speaks for you. The senate sits twice a stage, and one of the three laws always comes from Hammurabi’s Code.',

@@ -139,7 +139,8 @@ export function priceOf(G, cid) {
   if (G.law && G.law.id === 'scales' && d.cost >= 4 && !d.dragon) p -= 1;
   return Math.max(1, p);
 }
-export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : byId[u.cid].cost; return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
+// never more than the shop asks today, or a law that lowers prices would pay for buying and selling the same creature
+export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : Math.min(byId[u.cid].cost, priceOf(G, u.cid)); return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
 export const rollCost = (G, p) => p.freeRolls > 0 ? 0 : G.law && G.law.id === 'conscription' ? 1 : ROLL;
 function marketTick(G) {
   for (const c of roster) { const n = left(G.pool, c.id); if (G.market.last[c.id] === n) G.market.idle[c.id] = (G.market.idle[c.id] || 0) + 1; else G.market.idle[c.id] = 0; G.market.last[c.id] = n; }
@@ -409,7 +410,8 @@ export function answer(G, choice) {
       if (benchFull(me)) { me.gold += byId[o.cid].cost; give(G.pool, o.cid, 1, byId[o.cid].cost); } else { me.bench.push(unit(G, o.cid, 1)); merge(G, me, o.cid); }
       me.tray.push(o.item); q.options.splice(choice, 1); finishCarousel(G, q.options); break;
     }
-    case 'statesman': me.statesman = choice; say(G, `${L.STATESMAN_BY[choice].name} takes your seat in the senate.`); break;
+    case 'statesman': if (choice === me.statesman) { say(G, `${L.STATESMAN_BY[choice].name} keeps your seat in the senate.`); break; }
+      me.statesman = choice; me.smUsed = -9; say(G, `${L.STATESMAN_BY[choice].name} takes your seat in the senate.`); break;
     case 'senate': senateClose(G, choice); break;
   }
   G.pending.shift(); return true;
@@ -472,7 +474,7 @@ function senateOpen(G) {
 // the votes a keeper has before buying any
 export const votesOf = (G, p = you(G)) => 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + (finale(G) && G.tablet === p.id ? L.FINALE.vote : 0);
 export const voteCost = G => you(G).statesman === 'cyrus' ? 1 : 2;
-export const moveReady = G => you(G).statesman && G.round - you(G).smUsed >= 8;
+export const moveReady = G => !!you(G).statesman && (you(G).smUsed < 0 || roundAt(G, you(G).smUsed).stage !== stageOf(G)); // once a stage
 // choice: {law: index | null, buy: 0..3, bribe: bool, move: bool, pick: lawId (Cleopatra)}
 function senateClose(G, choice) {
   const S = G.senate, me = you(G), tally = S.laws.map(() => 0), backers = S.laws.map(() => []);
@@ -484,7 +486,7 @@ function senateClose(G, choice) {
     lawIdx = choice.bribe && S.bribe ? S.bribe.law : choice.law;
     if (choice.bribe && S.bribe) { me.gold += S.bribe.gold; const b = G.players[S.bribe.from]; b.gold = Math.max(0, b.gold - S.bribe.gold); say(G, `You took ${S.bribe.gold} gold from ${b.name} for your vote.`); }
     const buy = Math.max(0, Math.min(3, choice.buy || 0)), cost = buy * voteCost(G);
-    const bought = me.gold >= cost ? buy : 0; me.gold -= bought * voteCost(G); me.spent += bought * voteCost(G);
+    const bought = spendable(G) >= cost ? buy : 0; me.gold -= bought * voteCost(G); me.spent += bought * voteCost(G);
     if (move === 'pericles') mult = 3;
     if (move === 'cicero') { keepOld = true; me.gold += 3; }
     if (move === 'solon') cancel = true;
@@ -547,7 +549,7 @@ function focusWonder(G, p) { const open = regionWonders(G).filter(w => G.wonders
 function lay(G, p, wid, n, free) {
   if (!wid) { p.gold += Math.ceil(n / 3); return false; }
   const W = G.wonders[wid], def = L.WONDER_BY[wid]; if (W.by != null || (L.GATE.includes(def) && openCourse(G) !== def)) return false;
-  if (!free) { if (p.gold < n) return false; p.gold -= n; p.spent += n; }
+  if (!free) { if (spendable(G, p) < n) return false; p.gold -= n; p.spent += n; }
   W.prog[p.id] = (W.prog[p.id] || 0) + n;
   if (W.prog[p.id] >= def.cost) {
     W.by = p.id; (G.built = G.built || []).push(wid); say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
@@ -824,7 +826,7 @@ export function finishFight(G) {
   res.hatched = done;
   // the statesman's quest
   if (G.on.political && me.statesman && L.STATESMAN_BY[me.statesman].tier === 1 && me.pvpWins >= L.STATESMAN_QUEST && !me.greatOffered) {
-    me.greatOffered = true; G.pending.push({kind: 'statesman', options: shuffle(G.R, L.STATESMEN.filter(s => s.tier === 2)).slice(0, 2).map(s => s.id), title: 'A greater statesman answers your call'});
+    me.greatOffered = true; G.pending.push({kind: 'statesman', options: [...shuffle(G.R, L.STATESMEN.filter(s => s.tier === 2)).slice(0, 2).map(s => s.id), me.statesman], title: 'A greater statesman answers your call'});
   }
   G.history = G.history || []; G.history.push({r: rd.label, won, lost, dmg: res.dmg, opp: F.opp});
   G.fight = null;
@@ -899,7 +901,7 @@ function endRound(G, results) {
   if (!rivals(G).length) { me.out = 1; G.over = {place: 1, won: true}; say(G, 'You are the last keeper standing.'); return; }
   // income, experience and the rivals' turn at the shop
   for (const p of alive(G)) {
-    const parts = incomeOf(G, p, results[p.id] === 'won' || p.last === 'won');
+    const parts = incomeOf(G, p, roundAt(G).kind !== 'carousel' && (results[p.id] === 'won' || p.last === 'won')); // no fight, no win to pay
     if (G.setup.relaxed && p === me) parts.push(['Practice', 2]);
     const gold = parts.reduce((s, x) => s + x[1], 0); p.gold += gold; if (p === me) G.lastIncome = parts;
     addXP(p, (G.setup.quick ? 4 : 2) + (has(G, p, 'nalanda') ? 2 : 0) + (has(G, p, 'ziggurat') ? 2 : 0) + (has(G, p, 'library') && !G.on.scholarly ? 2 : 0)

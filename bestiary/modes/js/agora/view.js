@@ -67,9 +67,10 @@ const drawn = t => ({...t, svg: emblemArt(EMOJI[t.icon]), list: t.list?.map(([i,
 const sagaTip = k => k === 'monumental' && R.inFinale(G) ? 'saga-sea' : G?.setup.saga && SAGA_TIPS[k] ? 'saga-' + k : k; // Saga plays some layers by rules of its own
 function tipOnce(k) { const id = 'tip-' + sagaTip(k), t = sagaTip(k) !== k ? SAGA_TIPS[sagaTip(k).slice(5)] : LAYER_TIPS[k]; if (!tipOK() || T.seen(id) || !t) return; T.tip(id, {kicker: 'New', ...drawn(t)}); }
 const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political'}; // the carousel explains itself in its own pick
-let tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
+let tipWait = 0, tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
 function tipsNow() { // what the floor shows right now that the player has never been told about
   if (!tipOK() || R.openingCounsel(G)) return;
+  clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
   if (tipRound !== G.round) { const k = ['water', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
@@ -301,10 +302,13 @@ function layout() {
 }
 // Inspect the live formation with absolutely no HUD. A transparent button
 // captures the return tap, so it cannot move a selected piece underneath.
+const BARE_KEY = 'agora-bare-seen';
 function bareCourt(on) {
   dismissReadout();
   const back = $('restoreHud'), battle = $('arena3d').classList.contains('on');
   back.hidden = !on;
+  // Until the player has once brought the controls back in a fight, say that a tap does it.
+  back.classList.toggle('cue', on && battle && !localStorage.getItem(BARE_KEY));
   document.body.classList.toggle('bare-court',on);
   if (on) {
     if (!battle) guideTiles(null);
@@ -315,7 +319,10 @@ function bareCourt(on) {
     $(battle ? 'b3speed' : 'expand').focus({preventScroll:true});
   }
 }
-$('restoreHud').onclick = () => bareCourt(false);
+$('restoreHud').onclick = () => {
+  if ($('arena3d').classList.contains('on')) try { localStorage.setItem(BARE_KEY, '1'); } catch {}
+  bareCourt(false);
+};
 $('gl3').addEventListener('click', () => {
   if (isNocturne() && $('arena3d').classList.contains('on')) bareCourt(true);
 });
@@ -387,7 +394,7 @@ function drawStrip() {
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
-  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
+  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
   if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(shortName(G.players[G.tablet]))}</b></button>`; }
   if (R.inFinale(G) && sagaGate() && !R.openCourse(G)) { const by = G.wonders[L.LAST_GATE.id].by; h += `<button class="chipx gate${by === me.id ? ' mine' : ''}" data-k="gate" title="The Ishtar Gate" aria-label="The Ishtar Gate: ${by === me.id ? 'yours' : esc(G.players[by].name) + '’s'}">${GATE_IC}<b>${by === me.id ? 'Yours' : esc(shortName(G.players[by]))}</b></button>`; }
@@ -464,6 +471,7 @@ function relicSheet(id) {
   const all = [...me.board, ...me.bench];
   modal(`<h2>${RELIC_IC[id]} ${esc(r.name)}</h2><p>${esc(r.txt)}</p>${['draupnir', 'sampo', 'pandora', 'tripod'].includes(id) ? '<p class="fine">It works for you whoever carries it.</p>' : `<p class="fine">Who carries it?</p><div class="relic-row">${all.map(u =>
     `<button type="button" data-uid="${u.uid}" aria-pressed="${held.uid === u.uid}"><span class="chron-face">${portrait(byId[u.cid], undefined, u.star)}</span><b>${esc(byId[u.cid].name)}</b><small>${starsOf(u)}${me.bench.includes(u) ? ' · bench' : ''}</small></button>`).join('')}</div>`}
+    <p class="fine">${me.bench.some(u => u.uid === held.uid) && !['draupnir', 'sampo', 'pandora', 'tripod'].includes(id) ? 'Its carrier is on the bench. A relic only works in the fight.' : ''}</p>
     <div class="row"><button class="btn pri" data-done>Done</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-uid]'); if (b) { change(() => R.equipRelic(G, id, +b.dataset.uid)); render(); return relicSheet(id); }
@@ -867,7 +875,7 @@ function drawShop() {
     // Will (Dec 18): an offer always shows the champion's own one-star painting, so it is recognisable; the ★★ and
     // ★★★ art appears only on the champion once it has actually been promoted. The tag still says it would upgrade.
     const rank = promotionStar(owned,cid,isNocturne());
-    const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
+    const tr = rank>1 ? '→ '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
     const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && purse < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,1) : shopPainting(d,undefined,1)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
@@ -1146,7 +1154,7 @@ function senateModal(q) {
     let h = `<div class="senate"><h2>The senate meets</h2><p>Every keeper votes on one law. ${R.inFinale(G) && R.roundAt(G).step === 3 ? 'This one stands to the end.' : 'It stands until the next sitting.'}${G.law && G.setup.saga ? ` In force now: ${esc(R.lawName(G.law).name)}.` : ''} You have ${votes} vote${votes > 1 ? 's' : ''}${sm ? `, with ${esc(sm.name)}` : ''}.${holds ? G.tablet === me.id ? ' The Tablet casts one of them.' : ` ${esc(G.players[G.tablet].name)} has 2: the Tablet votes too.` : ''} The rivals vote for what suits their boards.</p>
       <div class="choices">${q.options.map((x, i) => { const n = R.lawName(x); return `<button class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic${code(x.id) ? ' code' : ''}">${emblemArt(code(x.id) ? 'hammurabi' : 'law')}</span><div><b>${esc(n.name)}</b>${code(x.id) ? `<i>The Code of Hammurabi, law ${code(x.id).no}</i>` : ''}<span>${esc(n.txt)}</span></div></button>`; }).join('')}</div>`;
     if (q.bribe) { const b = G.players[q.bribe.from], n = R.lawName(q.options[q.bribe.law]); h += `<div class="bribe">${esc(b.name)} offers you <b>${q.bribe.gold} gold</b> to vote for <b>${esc(n.name)}</b>. <button class="btn" data-a="bribe">Take the gold and vote</button></div>`; }
-    h += `<div class="vote">Buy votes (⛁${vc} each): <button class="btn" data-a="minus">−</button><b>${buy}</b><button class="btn" data-a="plus">+</button></div>`;
+    h += `<div class="vote">Buy votes (⛁${vc} each): <button class="btn" data-a="minus">−</button><b>${buy}</b><button class="btn" data-a="plus" ${buy < 3 && (buy + 1) * vc <= R.spendable(G) ? '' : 'disabled'}>+</button></div>`;
     if (sm) h += `<div class="vote"><label><input type="checkbox" id="smMove" ${ready ? '' : 'disabled'}> ${esc(sm.move)}: ${esc(sm.moveTxt)} ${ready ? '' : '(used this stage)'}</label></div>`;
     if (sm && sm.id === 'cleopatra' && ready) h += `<div class="vote">Her alliance names: <select id="cleo">${R.lawBook(G).filter(l => !l.who).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>`;
     h += `<div class="row"><button class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast your vote</button><button class="btn" data-a="abstain">Abstain</button></div></div>`;
@@ -1157,7 +1165,7 @@ function senateModal(q) {
     const l = e.target.closest('[data-law]'); if (l) { pick = +l.dataset.law; return draw(); }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'minus') { buy = Math.max(0, buy - 1); return draw(); }
-    if (a === 'plus') { if ((buy + 1) * R.voteCost(G) <= me.gold && buy < 3) buy++; return draw(); }
+    if (a === 'plus') { if ((buy + 1) * R.voteCost(G) <= R.spendable(G) && buy < 3) buy++; return draw(); }
     const move = !!($('smMove') && $('smMove').checked), cleo = $('cleo') && $('cleo').value;
     if (a === 'vote' || a === 'bribe' || a === 'abstain') {
       R.answer(G, a === 'abstain' ? {law: null, move} : {law: pick, buy, bribe: a === 'bribe', move, pick: move && cleo ? cleo : null});
@@ -1650,7 +1658,7 @@ function recap(at=0,back=null) {
   const opponent=r.opponent===null?'Wild creatures':G.players[r.opponent]?.name;
   const select=recent.length>1?'<select aria-label="Select battle" data-round>'+
     recent.map((entry,i)=>`<option value="${i}" ${i===at?'selected':''}>${esc(entry.label)} · ${esc(entry.result)}</option>`).join('')+'</select>':'';
-  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(back?'Chronicle':G.over?'Results':'Back')+'</button></div>'+
+  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(!back&&G.over?'Results':'Back')+'</button></div>'+
     '<h2>'+esc(r.label)+' · '+esc(r.result)+'</h2><p>'+(opponent?esc(opponent)+' · ':'')+(r.loss?r.loss+' health lost.':'No health lost.')+
     '</p>'+(!back&&isNocturne()&&G.history?.length?'<button class="btn rank-compare" data-story>Match chronicle (C)</button>':'')+tableOf(r),false);
   const selector=$('box').querySelector('[data-round]');
@@ -1840,7 +1848,7 @@ document.addEventListener('keydown', e => {
   if (toggleHud && isNocturne() && $('arena3d').classList.contains('on') && !document.querySelector('dialog[open]')) {
     e.preventDefault(); bareCourt(true); return;
   }
-  if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
+  if(e.key==='Escape' && $('modal').classList.contains('show')) { const out=$('box').querySelector('[data-done]')||$('box').querySelector('[data-a=close]'); if(out){ out.click(); return; } }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
   if (toggleHud && isNocturne() && planReady() && !$('expand').hidden && !drag) {
     e.preventDefault(); bareCourt(true); return;

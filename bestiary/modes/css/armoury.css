@@ -364,3 +364,4 @@ html[data-nocturne] {
   .arm-all{align-self:flex-start;padding:6px 10px;border:1px solid #8aa6d64d;border-radius:4px;background:#122544;color:#cfe0ff;font:600 13px var(--ui)}
 }
 @media(min-width:761px){#box .armoury .arm-all{display:none}}
+.part-card .pc-what .pc-at {font:500 12px/1 Inter,system-ui,sans-serif;opacity:.75}

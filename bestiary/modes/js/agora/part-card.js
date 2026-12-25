@@ -17,7 +17,7 @@ export function partCard(p,index,rows=3){
     return `<button type="button" class="pc-row" data-use="${i}" data-kind="${o.kind}"
       aria-label="${VERB[o.kind]}: ${name}, ${made}. ${line}">
       <span class="pc-face">${painting(d,undefined,o.u.star)}</span>
-      <span class="pc-what"><b>${name}${o.fit===2?' <em>Great fit</em>':''}</b><span class="pc-sum">${art}</span>
+      <span class="pc-what"><b>${name}${p.bench.includes(o.u)?' <small class="pc-at">bench</small>':''}${o.fit===2?' <em>Great fit</em>':''}</b><span class="pc-sum">${art}</span>
       <small><strong>${made}</strong> · ${line}</small></span>
       <span class="pc-do">${VERB[o.kind]}</span></button>`;
   };
