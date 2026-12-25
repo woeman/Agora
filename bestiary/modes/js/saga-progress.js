@@ -41,7 +41,7 @@ export function wins() {
 // Settle a win, or change who travels on from it. Returns true once it is really on this device.
 export function win(n, traveller) {
   const from = {...load().from}; if (traveller) from[n] = traveller;
-  return store({won: [...new Set([...wins(), n])].sort((a, b) => a - b), from});
+  return store({...load(), won: [...new Set([...wins(), n])].sort((a, b) => a - b), from});
 }
 // who comes into encounter n: {cid, star, scars, by}, {alone: true}, or null when nothing was ever chosen
 export function arriving(n) {
@@ -54,6 +54,9 @@ export function leftBehind(n) {
   for (let k = n - 2; k > 0; k--) { const t = from[k]; if (typeof t?.cid === 'string' && t.scars > 0 && !seen.has(t.cid)) { seen.add(t.cid); out.push({cid: t.cid, scars: Math.floor(t.scars)}); } }
   return out;
 }
+// the scenes before a match (js/agora/saga-story.js) play once; the map's "The story so far" tells them again
+export function told() { const {told} = load(); return Array.isArray(told) ? told : []; }
+export function tell(n) { return store({...load(), told: [...new Set([...told(), n])]}); }
 export function reset() { try { localStorage.removeItem(KEY); } catch {} }
 
 export const unlocked = (n, won = wins()) => n === 1 || won.includes(n - 1);

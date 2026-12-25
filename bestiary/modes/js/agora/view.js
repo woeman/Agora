@@ -8,6 +8,7 @@ import {depth, cuts} from './sundering-state.js';
 import {openSundering, crossSundering, fetchArena, changeArena, seaLevel} from './fight3d.js';
 import * as L from './layers.js';
 import * as Saga from '../saga-progress.js';
+import {scene as tale, sceneHtml} from './saga-story.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
 import {traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
 import {icon,usesFor,bestForge,applyUse,effect} from './equipment.js';
@@ -34,6 +35,7 @@ import {watchBattle} from './watch.js';
 import './tutorial.js';
 import './parl-howto.js';
 import {emblemArt, EMOJI} from './emblems.js';
+import {fillWaffle} from '../../../js/waffle.js';
 import {howTo, LAYER_TIPS, SAGA_TIPS, FIRST_STEPS, ORACLE_PAGES} from './howto.js';
 
 const $ = id => document.getElementById(id);
@@ -203,11 +205,12 @@ function begin(opts = {}) {
     }
     if(G.over){G.sample=true;render()}
   }
-  if (R.inFinale(G)) crossAct(opening).then(() => next());
-  else if(initialDepth && !flatOn()) {
+  const story = tellStory(opening), dealt = G;
+  if (R.inFinale(G)) { busy = true; story.then(() => G === dealt && crossAct(opening).then(() => next())); }
+  else if(initialDepth && (!flatOn() || G.setup.saga)) {
     busy=true;
     const game=G;
-    opening.then(()=>{
+    story.then(()=>{
       if(G!==game)return;
       busy=false;next();
     });
@@ -215,6 +218,35 @@ function begin(opts = {}) {
   if (guided && TUT) { guided = false; setTimeout(guide, 500); }
   news = travelNews();
   tellNews();
+}
+// The Saga's story (saga-story.js): the scene before a match, told once, while its arena is built behind it. A trial link
+// tells it every time; &story=0 leaves it out. The first encounter's swim up into the court comes first, and is not covered.
+const heard = new Set(), noStory = Q.get('story') === '0';
+async function tellStory(opening) {
+  if (!G.setup.saga || auto || previewOnly || noStory) return opening;
+  const game = G, e = sagaHere(), s = tale(e.n, 'before'), first = e.n === 1;
+  if (!s || heard.has(e.n) || !G.setup.trial && Saga.told().includes(e.n)) return opening;
+  if (first) {
+    await opening; if (G !== game) return;
+    if (!flatOn()) { await board3d(); if (G !== game) return; }
+    busy = false; render(); busy = true; // the court stands before the scene is read over it
+    const root = document.documentElement.dataset;
+    for (let i = 0; i < 80 && (root.ascending || root.arriving); i++) await new Promise(done => setTimeout(done, 200));
+    if (G !== game) return;
+  }
+  const el = $('tale') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'tale'}));
+  const row = e.num === 'Finale' ? Saga.inRegion(Saga.regionOf(e)).slice(0, 5) : [e];
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', e.name);
+  el.innerHTML = `<div class="tale-in"><div class="tale-lamps" aria-hidden="true">${row.map(x => `<img src="../art/saga/lamp-${x.n}.webp" alt="">`).join('')}</div>
+    <small>${esc(e.num)}</small><h2>${esc(e.name)}</h2>${sceneHtml(e.n, 'before')}<button type="button" class="begin">Begin</button></div>`;
+  el.className = 'on' + (first ? ' open' : '') + (Saga.regionOf(e) === 'africa' ? ' africa' : '');
+  const go = el.querySelector('button'); el.onkeydown = k => k.stopPropagation(); // the match's own keys wait
+  go.focus({preventScroll: true});
+  await new Promise(done => { go.onclick = done; });
+  heard.add(e.n); if (!G.setup.trial) Saga.tell(e.n);
+  go.disabled = true; go.textContent = 'Opening…';
+  await opening;
+  el.className = el.className.replace('on', 'off'); setTimeout(() => { if (el.classList.contains('off')) el.remove(); }, 700);
 }
 let news = ''; // what this Saga match brings, said once the opening choice is out of the way
 function travelNews() {
@@ -1431,7 +1463,7 @@ function gameOver(returning=false) {
     if(!returning&&!G.sample)sfx(o.won?'levelup':'wrong',.4);
     const record=previewOnly?'Unsaved preview':(newBest?'New personal best · ':first?'First game · ':'')+
       r.played+' played · '+r.firsts+' won · Best '+ordinal(r.best);
-    if(G.setup.saga)return showChronicle({...sagaEnding(),saga:true,traits:syn.map(k=>TRAITS[k].name)});
+    if(G.setup.saga)return showChronicle({...sagaEnding(),saga:true,story:G.over.won?sceneHtml(sagaHere().n,'after'):'',traits:syn.map(k=>TRAITS[k].name)});
     return showChronicle({title:o.won?'First place':ordinal(o.place)+' place',record,sample:G.sample,traits:syn.map(k=>TRAITS[k].name)});
   }
   const best = me.board.slice().sort((a, b) => b.star - a.star || byId[b.cid].cost - byId[a.cid].cost)[0];
@@ -1930,6 +1962,8 @@ document.addEventListener('keydown', e => {
 });
 
 // ------------------------------------------------------------------ start
+// a creature's joke entry is fetched when its myth is first opened (toggle doesn't bubble, so it is caught on the way down)
+addEventListener('toggle', e => { const box = e.target.open && e.target.querySelector?.('[data-waffle]'); if (box && !box.firstChild) fillWaffle(box, box.dataset.waffle); }, true);
 // the match log is a plain <details>: Escape or a tap anywhere else folds it away again
 function shutLog() { const d = document.querySelector('#game .logbox[open]'); if (d) d.open = false; return !!d; }
 addEventListener('pointerdown', e => { if (!e.target.closest('.logbox')) shutLog(); }, true);
