@@ -131,7 +131,7 @@ export const africa={
     const run=u=>d>0?u:1-u,lip=(u,f)=>at.y+f*(.05+open*(.45+.75*run(u)))+.035*sin(u*17+f);
     for(const f of [-1,1]){
       s.fill(-W*1.05,W*1.05,20,u=>lip(u,f),()=>f*1.9,f>0?0x5a8a48:0x7a9a58,f>0?0x0c2214:0x08180e,a);
-      for(let r=0;r<3;r++)for(let i=0;i<n;i++){const u=(i+.5+(r%2)*.5)/n,x=(u*2-1)*W,y=lip(u,f)+f*(.2+.19*r);s.shape('shell',x,y,W/n*.85,{tall:f*.8,top:f>0?0x3a6a38:0x54743c,low:0x0e2614,a:a*.9})}   // his hide
+      for(let r=0;r<(s.lite?2:3);r++)for(let i=0;i<n;i++){const u=(i+.5+(r%2)*.5)/n,x=(u*2-1)*W,y=lip(u,f)+f*(.2+.19*r);s.shape('shell',x,y,W/n*.85,{tall:f*.8,top:f>0?0x3a6a38:0x54743c,low:0x0e2614,a:a*.9})}   // his hide
       for(let i=0;i<n;i++){const u=(i+(f>0?.5:1))/n,x=(u*2-1)*W,h=(.17+.12*rnd(i+f))*(i%3?1:1.45);s.line(x,lip(u,f)+f*.03,x,lip(u,f)-f*h,.05*max(R,.8),.002,0xf4e6c4,a);s.line(x-.012,lip(u,f),x,lip(u,f)-f*h*.9,.008,.002,0xffffff,a*.7,true)}
       s.path(u=>[-W+u*2*W,lip(u,f)],18,.014,0xd0f090,.9*a,true);
     }

@@ -59,7 +59,7 @@ export function createStage(){
   s.lamp=(x,y,r,col,a)=>tile(x,y,r,r,col,a,GLEAM,true);
   s.ring=(x,y,r,col,a)=>tile(x,y,r,r,col,a,RING,true,s.t);
   s.seal=(x,y,r,col,a,turn=0)=>tile(x,y,r,r,col,a,SEAL,true,s.t,turn);
-  s.mist=(x,y,rx,ry,col,a,t=s.t)=>tile(x,y,rx,ry,col,a,MIST,false,t);
+  s.mist=(x,y,rx,ry,col,a,t=s.t)=>{const k=min(1,s.W/.85);tile(x,y,rx*k,ry*k,col,a,MIST,false,t)};   // smaller on an upright phone
   // From one point to another, w0 wide at the start and w1 at the end (half widths).
   s.line=(x0,y0,x1,y1,w0,w1,col,a,bright=false,k=bright?GLOW:FLAT)=>{
     const d=hypot(x1-x0,y1-y0);if(d<1e-5||a*s.veil<.004)return;
