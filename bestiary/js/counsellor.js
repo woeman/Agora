@@ -5,98 +5,6 @@ import {arm} from './wand.js';
 import {welded} from './welded.js';
 import {wear,shed} from './detail.js';
 
-// The imported idle is a combat stance. Pose the upper body from rest,
-// leaving the hips, robe and feet planted. All angles are relative to bind.
-// With a lectern (`desk`, two points in the model's own space) the free hand rests on the open book, and the gestures are
-// made above it.
-export function observe(model, id, desk) {
-  const v=new T.Vector3(), q=new T.Quaternion(), world=new T.Quaternion();
-  const bones={}, from=new T.Vector3();
-  model.traverse(b=>{ if(b.isBone) bones[b.name]={b,rest:b.quaternion.clone()}; });
-  const thoughtful=['socrates','aristotle','descartes','hobbes'].includes(id);
-  const raised=['confucius','plato','diogenes'].includes(id)?'Left':'Right';
-  const phase=id.charCodeAt(1)*.66;
-  function aim(key,end,x,y,z){
-    const b=bones[key]?.b, child=bones[end]?.b;
-    if(!b||!child) return;
-    b.parent.getWorldQuaternion(world).invert();
-    model.getWorldQuaternion(q);
-    const to=v.set(x,y,z).normalize().applyQuaternion(q).applyQuaternion(world);
-    from.copy(child.position).normalize().applyQuaternion(b.quaternion);
-    b.quaternion.premultiply(q.setFromUnitVectors(from,to));
-  }
-  // Put a hand on a point: the elbow bends down and outward as far as the two bones need.
-  const shoulder=new T.Vector3(), elbow=new T.Vector3(), wrist=new T.Vector3(), goal=new T.Vector3(), along=new T.Vector3(), out=new T.Vector3();
-  function rest(side,s,at,lift){
-    const a=bones[side+'Arm']?.b,b=bones[side+'ForeArm']?.b,c=bones[side+'Hand']?.b;
-    if(!a||!b||!c)return;
-    model.updateWorldMatrix(true,false);a.updateWorldMatrix(true,true);
-    for(const [o,p] of [[a,shoulder],[b,elbow],[c,wrist]])model.worldToLocal(o.getWorldPosition(p));
-    const upper=shoulder.distanceTo(elbow),fore=elbow.distanceTo(wrist);
-    along.copy(goal.copy(at).setY(at.y+lift)).sub(shoulder);
-    const far=Math.min(along.length(),(upper+fore)*.995),k=(upper*upper-fore*fore+far*far)/(2*far);
-    along.normalize();out.set(s*.75,-1,-.25);out.addScaledVector(along,-out.dot(along)).normalize();
-    const bend=Math.sqrt(Math.max(0,upper*upper-k*k));
-    aim(side+'Arm',side+'ForeArm',along.x*k+out.x*bend,along.y*k+out.y*bend,along.z*k+out.z*bend);
-    elbow.copy(shoulder).addScaledVector(along,k).addScaledVector(out,bend);
-    goal.copy(shoulder).addScaledVector(along,far).sub(elbow);
-    b.parent.updateWorldMatrix(true,false);
-    aim(side+'ForeArm',side+'Hand',goal.x,goal.y,goal.z);
-    // the fingers run down the hand's own y: lay them up the slope of the page
-    c.parent.updateWorldMatrix(true,false);c.parent.getWorldQuaternion(world).invert();model.getWorldQuaternion(q);
-    from.set(0,1,0).applyQuaternion(c.quaternion);
-    c.quaternion.premultiply(q.setFromUnitVectors(from,v.set(-s*.25,.44,.86).normalize().applyQuaternion(q).applyQuaternion(world)));
-    c.rotateY(s*1.3); // palm down
-  }
-  const joints=['LeftArm','RightArm','RightForeArm','LeftForeArm','Spine','Head','LeftHand','RightHand'];
-  let cue='', start=0;
-  const tempo={socrates:.49,aristotle:.56,descartes:.43,hobbes:.47,plato:.63,
-    diogenes:.7,nietzsche:.54,confucius:.42}[id] || .5;
-  function pose(t) {
-    const slow=Math.sin(t*.71+phase), look=Math.sin(t*.39+phase);
-    const pause=(.5+.5*Math.cos(t*.61+phase))**4;
-    // The end of a fight is held, not nodded at (Will, Dec 18): the winner's philosopher throws its chin and its hand
-    // up and gloats, the loser's slumps and hangs its head, for a few seconds.
-    const held=cue==='win'||cue==='loss', elapsed=t-start, p=Math.min(1,Math.max(0,elapsed/(cue==='choose'?2.4:held?3.4:1.62)));
-    const beat=!cue?0:held?Math.min(1,p*6)*Math.min(1,(1-p)*3.5):Math.sin(Math.PI*p)**2, bow=cue==='loss'?beat:0, gloat=cue==='win'?beat:0;
-    const nod=cue==='upgrade'?beat*(.55-.45*Math.cos(p*4*Math.PI)):cue==='win'?beat*.25*(.5-.5*Math.cos(p*6*Math.PI)):0;
-    // Long intervals of observation, then an unhurried, open-handed aside.
-    const wave=(.5+.5*Math.cos(t*tempo+phase))**5;
-    const sweep=wave*(thoughtful?.7:.94)*(1-beat)+(cue==='loss'?0:beat*.96);
-    for(const key of joints) if(bones[key])bones[key].b.quaternion.copy(bones[key].rest);
-    const spine=bones.Spine?.b, head=bones.Head?.b;
-    if(spine){
-      spine.rotateX(.045+.018*slow+.34*bow-.13*gloat-.047*sweep);
-      spine.rotateZ(.032+.023*look);
-      spine.rotateY(.055*look+.083*sweep);
-    }
-    if(head){
-      head.rotateY(.09+.24*look+.17*sweep);
-      head.rotateX(.14+.105*pause+.024*slow+.23*nod+.38*bow-.32*gloat-.1*sweep);
-      head.rotateZ(-.055+.055*slow-.08*bow+.12*gloat);
-    }
-    for(const side of ['Left','Right']){
-      const s=side==='Left'?1:-1, wide=id==='confucius'?.44:.21;
-      if(side===raised){
-        // Keep the elbow outside the sleeve as the forearm unfolds.
-        aim(side+'Arm',side+'ForeArm',s*(wide+.19*sweep),-.68-.3*bow+.95*gloat,(thoughtful?.82:.48)+.13*sweep);
-        // over a lectern the hand talks in the open, clear of the face; without one it is drawn in to the chest
-        aim(side+'ForeArm',side+'Hand',s*((desk?.02:-.76)+.06*slow+(desk?.3:.84)*sweep),
-          (thoughtful?.86+.18*pause:.32+.22*pause)*(1-.79*sweep)+.7*gloat,(desk?.62:.16)+.065*look+(desk?.46:.92)*sweep);
-        bones[side+'Hand']?.b.rotateY(s*(.08+.44*sweep));
-        bones[side+'Hand']?.b.rotateX(-.09*sweep);
-      }else if(desk){
-        rest(side,s,desk[side],.012*slow+.03*gloat);
-      }else{
-        aim(side+'Arm',side+'ForeArm',s*(wide+.025*slow-.08*bow),-1,.035+.12*bow);
-        aim(side+'ForeArm',side+'Hand',s*.055,-1,.24+.04*slow+.16*sweep);
-      }
-    }
-  }
-  pose.react=(event,t)=>{cue=event; start=t};
-  return pose;
-}
-
 // Worn stone, worked out here rather than fetched: soft blotches, a fine grain and a few pits. Every podium shares it.
 let grain;
 function stoneGrain(){
@@ -242,7 +150,8 @@ function seatIn(world,h,id,rival) {
   h.terrace.visible=true;
   h.settle(world.still?0:world.clock?.elapsedTime||0);
   lightSeat(world,h,rival);
-  world.loadModel('ph-'+id,m=>{
+  world.loadModel('ph-'+id,async m=>{
+    const {orator}=await import('./oratory.js'); // with its recordings, only once somebody is seated
     if(h.observerId!==id)return;
     const guest=skinClone(m.scene);
     guest.traverse(o=>{if(o.isMesh)o.castShadow=true});
@@ -252,13 +161,16 @@ function seatIn(world,h,id,rival) {
     // the book's two pages, seen from inside the model
     const [x,y,z]=LECTERN.book,page=side=>guest.worldToLocal(h.guest.parent.localToWorld(new T.Vector3(side*x,y,z)));
     h.terrace.updateWorldMatrix(true,true);
-    const pose=observe(guest,id,{Left:page(1),Right:page(-1)});
+    const pose=orator(guest,id,{Left:page(1),Right:page(-1)},()=>!!world.battle&&!world.battle.over);
+    if(!pose)return;
     h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
-    const wand=h.wand;
-    if(wand)wand.gesture=t=>pose.react('cast',t); // the hand sweeps out as the spell leaves
+    const wand=h.wand,to=new T.Vector3();
+    if(wand)wand.gesture=(t,f)=>{ // the whole arm goes out as the spell leaves, towards whoever it is for
+      guest.worldToLocal(f.g.getWorldPosition(to));pose.react('cast',t,Math.atan2(to.x,to.z));
+    };
     h.observe=t=>{pose(t);h.settle(t);lightSeat(world,h,rival);wand?.tick(t);};
     h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(event,t);};
-    h.observe.cast=t=>wand?.due(t);
+    h.observe.cast=t=>wand?.due(t);h.observe.pose=pose;
     const t=world.still?0:world.clock?.elapsedTime||0;
     h.observe(t); if(!world.still) h.observe.react('choose',t);
   });

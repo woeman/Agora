@@ -1,3 +1,4 @@
+import {closeHand} from './grip.js';
 import {healingFeather} from './healing-feather.js';
 import {mountRuby,fireRuby} from './ruby-lance.js';
 import {skyFire} from './sky-fire.js';
@@ -768,6 +769,7 @@ export class Board {
         }else{
           if(form)finishRank(sc,form);
           if (id === 'girtablilu') sunMetal(sc, fallback ? 1 : f.star);
+          if (id.startsWith('ph-')) closeHand(sc, id.slice(3)); // round the wand
           const box = new THREE.Box3().setFromObject(sc), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
           // Upright champions stand 1.15 tall. Long, low beasts (rhinos, serpents, great birds) were held to the same
           // box and came out small; they may now stretch to 1.7 along the floor before their height is capped.
