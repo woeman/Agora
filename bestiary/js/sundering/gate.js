@@ -67,8 +67,8 @@ export function createGate(renderer,q){
   if(still)wake.clear();else wake.step(dt,pointer,aspect);
   f.fall=settings.fall||0;plunge(f);
   settings.lens?.(cam);
-  for(let update of ticks)update(f);
   saint.position.set(11.21+.16*phone,7.42,-11.35);saint.rotation.y=-.331;
+  for(let update of ticks)update(f);
   saint.scale.setScalar(5.22-phone*.781);
   arc.scale.y=1.+.397*phone;arc.position.y=-.274-2.239*phone;
   arc.scale.x=1.+.074*phone;
