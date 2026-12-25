@@ -6,7 +6,7 @@
 //
 // When: every three-star creature gets one a fight, never two within a few seconds. With one foe left standing it is kept
 // for the blow that ends the round. A tap cuts it short. With reduced motion, or a skipped fight, there are none.
-import {Vector3,TextureLoader,SRGBColorSpace,LinearFilter} from 'three';
+import {Vector3,VideoTexture,TextureLoader,SRGBColorSpace,LinearFilter} from 'three';
 import {byId} from './data.js';
 import {begins,signatureOf} from './signatures.js';
 import {createFilm} from './finishers/film.js';
@@ -35,8 +35,17 @@ export function createFinishers(board){
   function prepare(cid){
     const r=reelOf(cid);if(!r||reels.has(cid))return reels.get(cid);
     const reel={...r,ready:false,texture:null};reels.set(cid,reel);
-    film??=createFilm(board.S);
-    new TextureLoader().load((board.base||'')+r.file,t=>{t.colorSpace=SRGBColorSpace;t.generateMipmaps=false;t.minFilter=LinearFilter;reel.texture=t;board.R.initTexture?.(t);reel.ready=true},undefined,()=>reels.delete(cid));
+    if(!film){film=createFilm(board.S);board.warm?.(film.mesh)}
+    const path=(board.base||'')+r.file,good=t=>{
+      t.colorSpace=SRGBColorSpace;t.generateMipmaps=false;t.minFilter=LinearFilter;reel.texture=t;
+      board.R.initTexture?.(t);reel.ready=true;
+    };
+    if(r.film){
+      const v=reel.video=document.createElement('video');
+      Object.assign(v,{muted:true,playsInline:true,preload:'auto',src:path});v.setAttribute('playsinline','');
+      v.addEventListener('canplaythrough',()=>reel.ready||good(new VideoTexture(v)),{once:true});
+      v.addEventListener('error',()=>reels.delete(cid),{once:true});v.load();
+    }else new TextureLoader().load(path,good,undefined,()=>reels.delete(cid));
     return reel;
   }
 
@@ -71,6 +80,7 @@ export function createFinishers(board){
     begins(board,a,{contact:HIT,cast:true,target:v,quiet:true});
     stage.seed=(Number(a.unit?.uid)||1)*3.7;
     title(a,art);
+    const v0=reels.get(a.cid)?.video;if(v0){v0.currentTime=0;v0.playbackRate=on.rate;v0.play().catch(()=>{})}
     board.onFinisher?.('begin',a,v,HIT/on.rate);
     return true;
   }

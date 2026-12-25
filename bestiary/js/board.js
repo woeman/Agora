@@ -864,6 +864,7 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    if (f.star === 3) this.finishers?.prepare(f.cid); // its finishing move's picture, fetched long before it can be earned
     land(f);
     f.skyFire?.dispose(); f.skyFire=null;
     f.jinn?.dispose(); f.jinn=null;

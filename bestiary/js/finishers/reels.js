@@ -1,7 +1,37 @@
-// The picture each finishing move is made of. focus is the part of it that must stay in view when the frame is another shape.
-const reel=(id,x=.5,y=.5)=>({file:`art/paintings/${id}-3.jpg`,focus:[x,y],film:false});
+// The picture each finishing move is made of. The two numbers are the part that must stay in view when the screen is
+// another shape: across from the left, then up from the bottom. A film (an .mp4 whose blow falls at HIT) goes before a painting.
+const painting=(id,x,y,star=3)=>({file:`art/paintings/${id}-${star}.jpg`,focus:[x,y],film:false});
 const reels={
-  roc:reel('roc',.5,.52),ifrit:reel('ifrit',.5,.66),apep:reel('apep',.58,.7),djinn:reel('djinn',.5,.62),ghoul:reel('ghoul',.5,.55),
-  tiamat:reel('tiamat',.5,.68),whitediv:reel('whitediv',.5,.8),jormungandr:reel('jormungandr',.5,.62),zahhak:reel('zahhak',.5,.66),kraken:reel('kraken',.55,.6),
+  roc:painting('roc',.5,.52),
+  ifrit:painting('ifrit',.5,.66),
+  apep:painting('apep',.58,.7),
+  djinn:painting('djinn',.5,.62),
+  ghoul:painting('ghoul',.5,.55),
+  tiamat:painting('tiamat',.5,.68),
+  whitediv:painting('whitediv',.5,.8),
+  jormungandr:painting('jormungandr',.5,.62),
+  zahhak:painting('zahhak',.5,.66),
+  kraken:painting('kraken',.55,.6),
+  anzu:painting('anzu',.35,.7),
+  bahamut:painting('bahamut',.5,.72),
+  fafnir:painting('fafnir',.5,.6),
+  falak:painting('falak',.5,.62),
+  garuda:painting('garuda',.48,.68),
+  girtablilu:painting('girtablilu',.5,.6),
+  huma:painting('huma',.48,.72),
+  humbaba:painting('humbaba',.5,.62),
+  karkadann:painting('karkadann',.38,.55),
+  kusarikku:painting('kusarikku',.66,.68),
+  lamassu:painting('lamassu',.55,.6),
+  manticore:painting('manticore',.42,.46),
+  marid:painting('marid',.5,.68),
+  mushussu:painting('mushussu',.42,.75),
+  nasnas:painting('nasnas',.36,.8),
+  pazuzu:painting('pazuzu',.62,.66),
+  peri:painting('peri',.55,.76),
+  simurgh:painting('simurgh',.4,.6),
+  draugr:painting('draugr',.4,.66,1),
+  fenrir:painting('fenrir',.28,.5,1),
+  sphinx:painting('sphinx',.5,.55,1),
 };
 export const reelOf=id=>reels[id];

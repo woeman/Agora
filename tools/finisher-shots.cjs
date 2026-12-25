@@ -38,7 +38,7 @@ const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent
       for(const stop of times){const n=Math.max(1,Math.round((stop-t)*60));for(let i=1;i<=n;i++)lab.step(1000/60,false);t+=n/60;B.paintFrame();list.push(document.getElementById('cv').toDataURL('image/jpeg',.88))}
       F[cid]=keep;return list;
     },[u,id,TIMES]);
-    if(urls.length<2){console.log(id,urls);continue}
+    if(!urls[0].startsWith('data:')){console.log(id,urls[0]);continue}
     rows.push({id,urls});
   }
   const sheet=await br.newPage({viewport:{width:W*TIMES.length*(PHONE&&BY>1?1:1),height:H*BY}});
