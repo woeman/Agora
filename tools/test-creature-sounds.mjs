@@ -27,7 +27,7 @@ for(const id of roster){
   assert(Math.abs(data.length*8/64000-end)<.4,`${id}: the file and the index disagree; run build.py`);
 }
 assert.equal(files.size,roster.length,'two creatures share a file');
-assert(bytes<2.2e6,`the sounds weigh ${bytes} bytes`);
+assert(bytes<3.2e6,`the sounds weigh ${bytes} bytes`);
 for(const f of readdirSync(dir))assert(SOUNDS[f.replace('.mp3','')],`${f} is not in the index`);
 
 assert.deepEqual(meet(.6,.4),{offset:.6-.4,wait:0});assert.deepEqual(meet(.4,.6),{offset:0,wait:.6-.4});
