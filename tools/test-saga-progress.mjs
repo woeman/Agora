@@ -208,7 +208,7 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   // a rival moves along its rows onto what it owns
   const moved = R.onFields(G, {fields: [{c: 6, r: 4}]}, [spec('ammit', 3, 3), spec('sasabonsam', 3, 0)]); assert.deepEqual(moved.map(u => [u.c, u.r]), [[6, 3], [3, 0]]);
   // whole matches: nobody holds more than the most, no square twice, and the harvest is said
-  for (const seed of [1, 2, 3]) {
+  for (const seed of [1, 2, 3, 6, 12, 20]) {
     const H = land({seed}); play(H, g => { for (const p of g.players) { const f = p.fields || []; assert(f.length <= L.FIELD.max && new Set(f.map(x => x.c + ',' + x.r)).size === f.length && f.every(x => x.r >= 4 && x.r < 8 && x.c >= 0 && x.c < 7)); } return false; });
     assert(H.log.some(x => /Harvest/.test(x.s))); assert(H.over);
   }

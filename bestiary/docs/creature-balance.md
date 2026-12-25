@@ -35,6 +35,37 @@ Measured again the same day, after the Kraken began to drag, Fafnir to push and 
 | Apep | 9 | 75% | 71% | - | - |
 | Tiamat | 10 | 78% | 74% | - | - |
 
+## Africa, and four later Norse and Celtic arrivals (second pass, the same day)
+
+Africa's creatures are measured inside Africa's own shop (`--region africa`), as a match there plays; the other four against every region. 1,500 fights each, margin about 2.6 points. Anansi, the Jackal Warden, the Draugr and the Banshee kept their numbers.
+
+| creature | cost | swap before | swap after |
+|---|---|---|---|
+| Mummy | 1 | 39% | 46% |
+| Anansi | 1 | 61% | 59% |
+| Ìjàpá | 1 | 66% | 61% |
+| Ammit | 2 | 37% | 47% |
+| Jackal Warden | 2 | 53% | 48% |
+| Kholumolumo | 2 | 60% | 58% |
+| Sphinx | 3 | 35% | 43% |
+| Bennu | 3 | 53% | 54% |
+| Ninki Nanka | 3 | 64% | 61% |
+| Hai-uri | 3 | 66% | 59% |
+| Giant Scarab | 4 | 67% | 56% |
+| Sasabonsam | 4 | 45% | 55% |
+| Great Crocodile of Sobek | 5 | 65% | 53% |
+| Buffalo of Do | 5 | 80% | 62% |
+| Grootslang | 5 | 20% | 55% |
+| Apep | 9 | 33% | 68% |
+| Draugr | 1 | 52% | 52% |
+| Sleipnir | 2 | 61% | 55% |
+| Banshee | 2 | 52% | 51% |
+| Fenrir | 4 | 75% | 59% |
+
+The Sphinx stays a little weak at home and a little strong (about 63%) against the world: numbers alone cannot move one without the other.
+
+The Black Land (encounter 7, a champion at two stars, 400 bot matches): won 27% before and 26% after.
+
 Repeat with `node tools/balance-creatures.mjs --jobs 4 --fights 2400`; try numbers with `--tune '{"ghoul":{"p":180}}'` (also in playtest-saga.mjs).
 
 Known gap: poison and Pazuzu's wind give their owner no credit in the fight stats.
