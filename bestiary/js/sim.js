@@ -202,10 +202,21 @@ function dragBeside(B, u, v) {
 // A champion moved against its will: a sortie or a bound under way ends, and it looks for a foe again.
 function displaced(v) { v.out = null; v.leapT = 0; v.target = null; }
 
+// What a philosopher's gift did (modes/js/agora/counsel-ledger.js puts `gift` on a unit). These only count: no roll, stat
+// or blow changes. `credit` is keyed by philosopher; `drag` is the share of a blow that armour lets through.
+const credit = (u, id, n) => { if (n > 0) { const c = u.credit ??= {}; c[id] = (c[id] || 0) + n; } };
+const drag = arm => 100 / (100 + Math.max(0, arm));
+function fill(u, x) {
+  const was = u.mana; u.mana = Math.min(u.maxMana, u.mana + x);
+  const g = u.gift?.mana; if (g) credit(u, g.id, (u.mana - was) * (1 - 1 / g.m));
+}
+
 function damage(B, src, tgt, amt, how, manaShare = 1) {
   if (!tgt.alive) return 0;
   if (how === 'atk') {
-    if (tgt.dodge && B.R() < tgt.dodge) {
+    const roll = tgt.dodge ? B.R() : 1;
+    if (roll < tgt.dodge) {
+      if (tgt.gift?.dodge && roll >= tgt.dodge - tgt.gift.dodge.v) { credit(tgt, tgt.gift.dodge.id, 1); }
       emit(B, {t: 'dodge', u: tgt.uid});
       // Cynics (Diogenes' counsel) dodge, then jeer: the attacker can't look away for a moment.
       if (tgt.jeer && src && src.alive && src.side !== tgt.side && !(src.tauntT > 0)) { src.taunt = tgt; src.tauntT = 1.5; emit(B, {t: 'taunt', u: tgt.uid, a: src.uid}); }
@@ -215,18 +226,21 @@ function damage(B, src, tgt, amt, how, manaShare = 1) {
   }
   let n = amt * (src ? src.dmgMul * (src.weakT > 0 ? 1 - src.weak : 1) : 1);
   // Stoics (Marcus Aurelius' or Epictetus' counsel) raise a guard: a share of blows glance off for 40%.
-  if (how === 'atk' && tgt.guard && B.R() < tgt.guard) { n *= .4; emit(B, {t: 'guard', u: tgt.uid}); }
+  if (how === 'atk' && tgt.guard && B.R() < tgt.guard) { if (tgt.gift?.guard) credit(tgt, tgt.gift.guard, n * .6 * drag(tgt.arm)); n *= .4; emit(B, {t: 'guard', u: tgt.uid}); }
   // an Assassin's first blow after its leap always crits (the ambush); other crits are a roll
   if (src && (how === 'atk' || how === 'ab') && (src.sure || (src.crit && B.R() < src.crit))) { src.sure = false; n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
   if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
-  const raw = n;
+  const raw = n, gift = tgt.gift;
+  if (gift?.power && how === 'ab') credit(tgt, gift.power.id, raw * (1 / gift.power.m - 1) * drag(tgt.arm));
+  if (gift?.arm && how !== 'poison') credit(tgt, gift.arm.id, raw * (drag(tgt.arm - gift.arm.v) - drag(tgt.arm)));
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
   n = Math.max(1, Math.round(n)); tgt.blocked = (tgt.blocked || 0) + Math.max(0, Math.round(raw) - n);
-  if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
+  if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); if (gift?.shield) { const g = Math.min(gift.shield.left, tgt.shield, s); gift.shield.left -= g; credit(tgt, gift.shield.id, g); } tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
   // Diogenes shrugs: once a fight, a heavy blow (an eighth of its health or more) simply doesn't matter to it.
-  if (tgt.shrug && n >= tgt.maxhp * .125 && src) { tgt.shrug = 0; emit(B, {t: 'shrug', u: tgt.uid}); return 0; }
+  if (tgt.shrug && n >= tgt.maxhp * .125 && src) { tgt.shrug = 0; credit(tgt, 'diogenes', 1); emit(B, {t: 'shrug', u: tgt.uid}); return 0; }
+  if (how === 'poison') tgt.burned = (tgt.burned || 0) + n;
   tgt.hp -= n; if (src) src.dealt = (src.dealt || 0) + n; tgt.taken = (tgt.taken || 0) + n; emit(B, {t: 'dmg', u: tgt.uid, n, how});
-  if (how === 'atk' || how === 'ab') tgt.mana = Math.min(tgt.maxMana, tgt.mana + 4 * manaShare * tgt.manaMul);
+  if (how === 'atk' || how === 'ab') fill(tgt, 4 * manaShare * tgt.manaMul);
   if (src) {
     const stat=how==='atk'?'basicDamage':how==='ab'?'powerDamage':'otherDamage';
     src[stat]=(src[stat]||0)+n;
@@ -352,7 +366,7 @@ function cast(B, u, t) {
   }
   B.stunMul = 1;
   const S = B.side[u.side];
-  if (S.story) A.filter(v => v !== u && v.d.realm === 'west').forEach(v => v.mana = Math.min(v.maxMana, v.mana + S.story * v.manaMul));
+  if (S.story) A.filter(v => v !== u && v.d.realm === 'west').forEach(v => fill(v, S.story * v.manaMul));
 }
 
 function step(B, dt) {
@@ -372,7 +386,7 @@ function step(B, dt) {
     u.buffs = u.buffs.filter(b => (b.t -= dt) > 0);
     if (u.tauntT > 0) u.tauntT -= dt; if (u.missT > 0) u.missT -= dt; if (u.weakT > 0) u.weakT -= dt;
     if (u.poison.length) { let n = 0; u.poison = u.poison.filter(p => { n += p.dps * dt; return (p.t -= dt) > 0; }); u.pAcc = (u.pAcc || 0) + n; if (u.pAcc >= 20 || !u.poison.length) { const k = Math.round(u.pAcc); u.pAcc = 0; if (k) damage(B, null, u, k, 'poison'); if (!u.alive) continue; } }
-    if (u.regen && u.hp < u.maxhp) { u.rAcc = (u.rAcc || 0) + u.maxhp * u.regen * dt; if (u.rAcc >= 25) { heal(B, u, u.rAcc); u.rAcc = 0; } }
+    if (u.regen && u.hp < u.maxhp) { u.rAcc = (u.rAcc || 0) + u.maxhp * u.regen * dt; if (u.rAcc >= 25) { const was = u.hp; heal(B, u, u.rAcc); if (u.gift?.regen) credit(u, u.gift.regen.id, (u.hp - was) * u.gift.regen.share); u.rAcc = 0; } }
     if (u.stun > 0) { u.stun -= dt; continue; }
     if (u.hoardFire) continue;
     if (B.formation) { formationAct(B, u, dt); continue; }
@@ -406,7 +420,7 @@ function strike(B, u, t, extra = {}) {
   } else if (u.groundAttacksDue > 0) u.groundAttacksDue--;
   emit(B, {t: 'atk', a: u.uid, b: victim.uid, ranged: !!ruby || (!clash && u.range > 1), ...(ruby ? {ruby:true} : {}), ...(clash ? {clash: true} : {}), ...extra});
   const n = damage(B, u, victim, u.atk * u.atkMul, 'atk');
-  u.mana = Math.min(u.maxMana, u.mana + 10 * u.manaMul);
+  fill(u, 10 * u.manaMul);
   if (n && u.steal) heal(B, u, n * u.steal);
   if (n && u.splash) { const s = foes(B, u).find(v => v !== victim && cheb(v, victim) === 1); if (s) damage(B, u, s, u.atk * u.atkMul * u.splash, 'splash'); }
   if (n && u.venom) poison(victim, u.venom, 3, u);

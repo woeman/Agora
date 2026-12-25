@@ -19,6 +19,7 @@ import {randomComponent, giveItem, isComp, randomItem} from '../../../js/items.j
 import {makeEggs, questsAfter, dragonSlot, hatched} from '../../../js/dragons.js';
 import * as L from './layers.js';
 import * as D from './descent.js';
+import {lend} from './counsel-ledger.js';
 
 export const BENCH = 9, SHOP = 5, ROLL = 2, XPBUY = 4;
 export const REGIONS = ['mideast', 'europe', 'africa', 'asia'];
@@ -719,28 +720,28 @@ export function applyLayers(G, B, side, p, specs) {
   for (const id of G.on.scholarly ? p.counsel : []) {
     const c = L.COUNSEL_BY[id], big = c.fit(units, ctx);
     switch (id) {
-      case 'heraclitus': mine.forEach(u => u.venom = Math.max(u.venom, big ? 36 : 12)); break;
-      case 'suntzu': mine.filter(u => u.r === front).forEach(u => { u.cd = 0; u.asMul *= 1.15; u.tzu = 5; if (big) u.dmgMul *= 1.25; }); break;
-      case 'diogenes': { const m = big ? 1 + .15 * Math.min(4, ctx.empty) : 1.04; mine.forEach(u => { hpMul(u, m); u.atkMul *= m; u.dodge += .08; u.jeer = 1; u.shrug = 1; }); break; }
-      case 'marcus': mine.forEach(u => { u.arm += 12; u.guard = Math.max(u.guard || 0, .22); }); if (big) X.marcus = 1; break;
-      case 'epictetus': mine.forEach(u => { u.abTaken *= .92; u.guard = Math.max(u.guard || 0, .22); }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = 1); break;
-      case 'plato': { mine.forEach(u => hpMul(u, 1.06)); if (big) { const n = {}; for (const s of units) n[byId[s.cid].realm] = (n[byId[s.cid].realm] || 0) + 1; const [rl, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; mine.filter(u => u.d.realm === rl).forEach(u => { hpMul(u, 1 + .08 * (k - 1)); u.dmgMul *= 1 + .08 * (k - 1); }); } break; }
-      case 'laozi': mine.forEach(u => u.regen += big ? .03 : .01); break;
+      case 'heraclitus': { const v = big ? 36 : 12; mine.forEach(u => { lend(u, id, {venom: Math.max(0, v - u.venom) / v}); u.venom = Math.max(u.venom, v); }); break; }
+      case 'suntzu': mine.filter(u => u.r === front).forEach(u => { u.cd = 0; u.asMul *= 1.15; u.tzu = 5; if (big) u.dmgMul *= 1.25; lend(u, id, {opening: 1.15, dmg: big ? 1.25 : 1}); }); break;
+      case 'diogenes': { const m = big ? 1 + .15 * Math.min(4, ctx.empty) : 1.04; mine.forEach(u => { const was = u.maxhp; hpMul(u, m); u.atkMul *= m; u.dodge += .08; u.jeer = 1; u.shrug = 1; lend(u, id, {dodge: .08, hp: u.maxhp - was, blow: m}); }); break; }
+      case 'marcus': mine.forEach(u => { u.arm += 12; u.guard = Math.max(u.guard || 0, .22); lend(u, id, {arm: 12, guard: 1}); }); if (big) X.marcus = 1; break;
+      case 'epictetus': mine.forEach(u => { u.abTaken *= .92; u.guard = Math.max(u.guard || 0, .22); lend(u, id, {power: .92, guard: 1}); }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = 1); break;
+      case 'plato': { const was = new Map(mine.map(u => [u, u.maxhp])); mine.forEach(u => hpMul(u, 1.06)); if (big) { const n = {}; for (const s of units) n[byId[s.cid].realm] = (n[byId[s.cid].realm] || 0) + 1; const [rl, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; mine.filter(u => u.d.realm === rl).forEach(u => { hpMul(u, 1 + .08 * (k - 1)); u.dmgMul *= 1 + .08 * (k - 1); lend(u, id, {dmg: 1 + .08 * (k - 1)}); }); } mine.forEach(u => lend(u, id, {hp: u.maxhp - was.get(u)})); break; }
+      case 'laozi': mine.forEach(u => { const v = big ? .03 : .01; u.regen += v; lend(u, id, {regen: v / u.regen}); }); break;
       case 'socrates': foes.forEach(u => u.mana = 0); mine.forEach(u => u.question = 1); if (big) foes.filter(u => u.r === foeFront).forEach(u => u.stun = Math.max(u.stun, 1.5)); break;
-      case 'aristotle': mine.forEach(u => { u.asMul *= big ? 1.15 : 1.05; if (big) { hpMul(u, 1.15); u.atkMul *= 1.15; } }); break;
-      case 'hobbes': { const top = mine.slice().sort((a, b) => b.d.cost - a.d.cost || b.star - a.star)[0]; if (top) { hpMul(top, big ? 1.6 : 1.2); if (big) { top.dmgMul *= 1.25; mine.forEach(u => { if (u !== top) u.arm += 10; }); } } break; }
-      case 'nietzsche': X.nietzsche = 1; if (big) mine.filter(u => u.star >= 2).forEach(u => u.dmgMul *= 1.25); break;
-      case 'descartes': S.weigh = (S.weigh || 0) + (big ? 2 : 1); break;
-      case 'confucius': mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) { u.arm += big ? 25 : 8; if (big) u.dmgMul *= 1.1; } }); break;
+      case 'aristotle': mine.forEach(u => { const was = u.maxhp; u.asMul *= big ? 1.15 : 1.05; if (big) { hpMul(u, 1.15); u.atkMul *= 1.15; } lend(u, id, {hp: u.maxhp - was, blow: big ? 1.15 * 1.15 : 1.05}); }); break;
+      case 'hobbes': { const top = mine.slice().sort((a, b) => b.d.cost - a.d.cost || b.star - a.star)[0]; if (top) { const was = top.maxhp; hpMul(top, big ? 1.6 : 1.2); lend(top, id, {hp: top.maxhp - was, dmg: big ? 1.25 : 1}); if (big) { top.dmgMul *= 1.25; mine.forEach(u => { if (u !== top) u.arm += 10; }); } } break; }
+      case 'nietzsche': X.nietzsche = 1; if (big) mine.filter(u => u.star >= 2).forEach(u => { u.dmgMul *= 1.25; lend(u, id, {dmg: 1.25}); }); break;
+      case 'descartes': S.weighOwn = S.weigh || 0; S.weigh = S.weighOwn + (big ? 2 : 1); break;
+      case 'confucius': mine.forEach(u => { if (mine.some(v => v !== u && cheb(u, v) === 1)) { u.arm += big ? 25 : 8; if (big) u.dmgMul *= 1.1; lend(u, id, {arm: big ? 25 : 8, dmg: big ? 1.1 : 1}); } }); break;
       case 'epicurus': if (big) S.healMul = (S.healMul || 1) * 1.3; break;
       // Saga, Encounter 1
-      case 'ibnsina': mine.forEach(u => { u.shield += Math.round(u.maxhp * (big ? .25 : .08)); if (big && u.d.kinds[0] === 'guardian') u.abTaken *= .85; }); break;
-      case 'alfarabi': mine.forEach(u => { const city = big && mine.some(v => v !== u && cheb(u, v) === 1); u.manaMul *= city ? 1.25 : 1.1; if (city) u.asMul *= 1.12; }); break;
-      case 'alghazali': mine.forEach(u => { u.dodge += big ? .12 : .06; }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = Math.max(u.revive, .7)); break;
+      case 'ibnsina': mine.forEach(u => { const own = Math.round(u.maxhp * (big ? .25 : .08)), calm = big && u.d.kinds[0] === 'guardian'; u.shield += own; if (calm) u.abTaken *= .85; lend(u, id, {shield: own, power: calm ? .85 : 1}); }); break;
+      case 'alfarabi': mine.forEach(u => { const city = big && mine.some(v => v !== u && cheb(u, v) === 1); u.manaMul *= city ? 1.25 : 1.1; if (city) u.asMul *= 1.12; lend(u, id, {mana: city ? 1.25 : 1.1}); }); break;
+      case 'alghazali': mine.forEach(u => { u.dodge += big ? .12 : .06; lend(u, id, {dodge: big ? .12 : .06}); }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = Math.max(u.revive, .7)); break;
       // Saga, Africa
-      case 'ibnkhaldun': { const m = big ? alive(G).some(x => x.hp > p.hp) ? 1.12 : 1.06 : 1.04; mine.filter(u => mine.some(v => v !== u && cheb(u, v) === 1)).forEach(u => { hpMul(u, m); u.dmgMul *= m; }); break; }
-      case 'amo': mine.forEach(u => { u.unfeeling = big ? .5 : .85; if (big) u.abTaken *= .88; }); break;
-      case 'hypatia': for (const u of L.inLine(mine)) { u.dmgMul *= big ? 1.15 : 1.05; if (big) u.arm += 15; u.lined = 1; } break;
+      case 'ibnkhaldun': { const m = big ? alive(G).some(x => x.hp > p.hp) ? 1.12 : 1.06 : 1.04; mine.filter(u => mine.some(v => v !== u && cheb(u, v) === 1)).forEach(u => { const was = u.maxhp; hpMul(u, m); u.dmgMul *= m; lend(u, id, {hp: u.maxhp - was, dmg: m}); }); break; }
+      case 'amo': mine.forEach(u => { u.unfeeling = big ? .5 : .85; if (big) u.abTaken *= .88; lend(u, id, {power: big ? .88 : 1}); }); break;
+      case 'hypatia': for (const u of L.inLine(mine)) { u.dmgMul *= big ? 1.15 : 1.05; if (big) u.arm += 15; u.lined = 1; lend(u, id, {arm: big ? 15 : 0, dmg: big ? 1.15 : 1.05}); } break;
     }
   }
   // Water (Saga): high tide wakes Marid and Bahamut; the flooded square slows the dry-footed and suits sea creatures
@@ -829,17 +830,17 @@ function hookStep(B) {
       if (X.bless === 'zeus') { X.zeusT -= dt; if (X.zeusT <= 0) { X.zeusT += 3; const v = foes.sort((a, b) => b.hp - a.hp)[0]; if (v) hit(v, 110 + 35 * X.blessN, '#ffe680'); } }
       if (X.bless === 'ra' && B.t < 5 + X.blessN) for (const u of mine) { u.raAcc = (u.raAcc || 0) + u.maxhp * .04 * dt; if (u.raAcc >= 20) { heal(u, u.raAcc); u.raAcc = 0; } }
       if (X.sea) for (const u of mine) if (!L.SEA.has(u.cid)) { u.sea = (u.sea || 0) + u.maxhp * L.FINALE.sea * dt; if (B.t >= (u.seaAt || 1)) { u.seaAt = (u.seaAt || 1) + 1; const n = Math.min(u.hp - 1, Math.round(u.sea)); u.sea = 0; if (n > 0) { u.hp -= n; u.taken = (u.taken || 0) + n; u.drowned = (u.drowned || 0) + n; } } } // it wears them down, but never strikes the last blow
-      if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; } }
-      if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.dmgMul *= 1.15; }
+      if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; if (u.gift?.arm?.id === 'marcus') u.gift.arm.v += add; } }
+      if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.nzFrom = u.dealt || 0; u.dmgMul *= 1.15; }
     }
     D.tickRelics(B, dt);
     for (const u of B.units) {
-      if (u.tzu > 0) { u.tzu -= dt; if (u.tzu <= 0) u.asMul /= 1.15; }
+      if (u.tzu > 0) { u.tzu -= dt; if (u.tzu <= 0) { u.asMul /= 1.15; u.opened = u.basicDamage || 0; } }
       if (u.gyges > 0) { u.gyges -= dt; if (u.gyges <= 0) u.hidden = false; }
     }
     step0(dt);
     // Amo: a stun wears off sooner on his side
-    for (const u of B.units) if (u.unfeeling) { const was = u.stunWas || 0; if (u.stun > was) u.stun = was + (u.stun - was) * u.unfeeling; u.stunWas = u.stun; }
+    for (const u of B.units) if (u.unfeeling) { const was = u.stunWas || 0; if (u.stun > was) { u.unfelt = (u.unfelt || 0) + (u.stun - was) * (1 - u.unfeeling); u.stun = was + (u.stun - was) * u.unfeeling; } u.stunWas = u.stun; }
     // An Eye for an Eye (Saga IV): the one who struck it down pays, though never with its life
     for (const v of B.units) {
       if (v.alive || v.eyeSeen || !B.side[v.side].lx?.eye) continue; v.eyeSeen = true;
@@ -884,6 +885,8 @@ export function startFight(G) {
   G.fightNo++;
   const B = makeBattle(G, me, mine, opp, theirs, G.seed + G.round * 7919);
   G.fight = {B, opp: opp && opp.id, kind: rd.kind};
+  // The same fight, same rolls, with your counsel sent home: counsel-ledger.js plays it out of sight to say what they changed.
+  if (G.on.scholarly && me.counsel.length) G.fight.sendHome = () => makeBattle(G, {...me, counsel: []}, mine, opp, theirs, G.seed + G.round * 7919);
   return G.fight;
 }
 // what a lost fight costs once the law has had its say

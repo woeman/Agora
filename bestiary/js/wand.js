@@ -122,6 +122,8 @@ export function arm(world,h,model,id,side){
       busy=t+LIFE;flare=t;self.gesture?.(t);
       return true;
     },
+    // a cast that has been earned: sooner than the clock would have it, but never over the last one
+    due(t){if(t>busy&&self.cast(t))next=t+6+3*Math.random();},
     react(event,t){
       if(world.still||!world.battleLight)return;
       tip.getWorldPosition(me.tip);flare=t;

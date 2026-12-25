@@ -8,6 +8,7 @@ import {depth, cuts} from './sundering-state.js';
 import {openSundering, crossSundering, fetchArena, changeArena, seaLevel} from './fight3d.js';
 import * as L from './layers.js';
 import * as D from './descent.js';
+import {counselHall, counselMini, openPlaque, counselReport} from './counsel-cards.js';
 import * as Saga from '../saga-progress.js';
 import {scene as tale, sceneHtml} from './saga-story.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED, LVL_ODDS} from '../../../js/data.js';
@@ -18,7 +19,7 @@ import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
-import {floodTiles, fieldTiles} from './fight3d.js';
+import {floodTiles, fieldTiles, counselMoment} from './fight3d.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, enter3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
@@ -113,7 +114,6 @@ function token(u, side, extra = '') {
 const pic = (src, fallback) => src ? `<span class="pic"><img src="${src}" alt=""></span>` : `<span class="pic">${esc(fallback)}</span>`;
 // a counsellor's head: its own art, or a shared one (Saga's Ibn Sina wears the main game's Avicenna)
 const headSrc = id => { const c = L.COUNSEL_BY[id], h = c?.head || id; return HEADS.has(h) ? '../../art/h/' + h + '.webp' : null; };
-const counselPic = c => pic(headSrc(c.id), initials(c.name));
 
 // ================================================================== the setup screen
 import {RIGGED} from '../../../js/roster.js';
@@ -379,13 +379,10 @@ function drawCouncil() {
   if (box.hidden) { box.innerHTML = ''; return; }
   const me = R.you(G), active = watching(me), c = L.COUNSEL_BY[active];
   const expandedBonus = box.dataset.counsel === active && box.querySelector('.counsel-more')?.open;
-  const portraits = G.pending[0].options.map(id => {
-    const opt = L.COUNSEL_BY[id];
-    return `<button type="button" data-preview="${id}" title="${esc(opt.name)}" aria-label="Preview ${esc(opt.name)}" aria-pressed="${id === active}">${counselPic(opt)}</button>`;
-  }).join('');
+  const portraits = G.pending[0].options.map(id => counselMini(id, id === active)).join('');
   const fits = c.fit(me.board,R.ctxOf(G,me));
   box.innerHTML = `<h3>Choose counsel</h3><div class="faces">${portraits}</div>
-    <div class="teaching" aria-live="polite"><b>${esc(c.name)}</b>
+    <div class="teaching" aria-live="polite"><b>${esc(c.name)}</b><button type="button" class="counsel-look" data-look>Full picture</button>
       <p>${esc(c.base)}</p><details class="counsel-more" ${expandedBonus ? 'open' : ''}><summary>Full bonus</summary><p class="${fits ? 'fits' : ''}">${esc(c.big)}</p></details></div>
     <button type="button" class="btn" data-invite>Invite ${esc(c.name)}</button>`;
   box.dataset.counsel = active;
@@ -397,7 +394,8 @@ $('council').onclick = e => {
     preview = pick.dataset.preview;
     drawCouncil(); drawFloor();
     $('council').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
-  } else if (e.target.closest('[data-invite]')) {
+  } else if (e.target.closest('[data-look]')) next(true);
+  else if (e.target.closest('[data-invite]')) {
     const id = watching(R.you(G));
     change(() => R.answer(G,id));
     render();
@@ -1196,18 +1194,24 @@ function drawLog() { $('log').innerHTML = G.log.slice().reverse().map(l => `<p><
 // ================================================================== picks (blessing, counsel, relic, tile, carousel, statesman, senate)
 function modal(html, wide = true) { dismissReadout(); hideTip(); $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); $('box').scrollTop=0; $('box').querySelector('[data-done]')?.focus({preventScroll:true}); if (G?.pending.length) coach?.refresh(true); }
 function close() { $('modal').classList.remove('show'); }
+const shownHall = new WeakSet();
 function next(forceChoice = false) {
   if (!G) return;
   if (G.over) return gameOver();
   const q = G.pending[0]; if (!q) { close(); render(); tellNews(); if (auto) setTimeout(autoStep, 250); return; }
   if (auto) { R.autoTurn(G); return next(); }
-  if (!forceChoice && R.openingCounsel(G)) { close(); render(); return; }
+  if (!forceChoice && R.openingCounsel(G)) {
+    close(); render();
+    // the cards come out by themselves once; after that they are a tap away on the board
+    if (!shownHall.has(G) && !guided && !coach?.on) { shownHall.add(G); const game = G; setTimeout(() => { if (G === game && !busy && R.openingCounsel(G) && !$('modal').classList.contains('show')) next(true); }, 700); }
+    return;
+  }
   const me = R.you(G), ctx = R.ctxOf(G, me);
   const card = (i, picHtml, title, sub, body, extra = '') => `<button class="choice" data-i="${i}">${picHtml}<div><b>${esc(title)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}<span>${body}</span>${extra}</div></button>`;
   let h = `<h2>${esc(q.title)}</h2>`;
   switch (q.kind) {
     case 'blessing': h += `<p>One god of the ancient world watches over you to the end.${R.inFinale(G) ? ' The Other You takes whichever you turn down.' : ''}</p><div class="choices">${q.options.map(id => { const b = L.BLESSING_BY[id]; return card(id, `<span class="pic" style="border-color:${b.col}">${GOD_IC[id]}</span>`, b.name, b.pantheon, esc(b.txt)); }).join('')}</div>`; break;
-    case 'counsel': h += `<p>Choose a philosopher to watch from the terrace. Their advice helps the whole team. Match their teaching for a stronger effect.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
+    case 'counsel': h = counselHall(q.title, q.options, id => L.COUNSEL_BY[id].fit(me.board, ctx), R.openingCounsel(G)); break;
     case 'relic': h += `<p>A relic of the myths. It stays with one creature, and you can move it between fights.</p><div class="choices">${q.options.map(id => { const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt)); }).join('')}</div>`; break;
     case 'bargain': { const k = me.carry && byId[me.carry.cid].name;
       h += `<p>Something in the vault will part with a relic for ${L.BARGAIN.hp} health${k ? `, and a scar on ${esc(k)}` : ''}. It is not saying what it does with them.</p><div class="choices">${q.options.map(id => { if (id === 'refuse') return card(id, '<span class="pic">' + emblemArt('refuse') + '</span>', 'Walk away', '', 'Keep your health. You have ' + me.hp + '.'); const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt), `<span class="bigx price">−${L.BARGAIN.hp} health${k ? ' · +1 scar' : ''}</span>`); }).join('')}</div>`; break; }
@@ -1222,7 +1226,8 @@ function next(forceChoice = false) {
   }
   modal(h);
   $('box').onclick = e => {
-    const b = e.target.closest('[data-i]'); if (!b) return; const v = b.dataset.i, choice = q.kind === 'tile' || q.kind === 'carousel' ? +v : v;
+    if (e.target.closest('[data-later]')) return close();
+    const b = e.target.closest('[data-i]') || e.target.closest('.sage')?.querySelector('[data-i]'); if (!b) return; const v = b.dataset.i, choice = q.kind === 'tile' || q.kind === 'carousel' ? +v : v;
     if (R.openingCounsel(G)) {
       change(() => R.answer(G,choice));
       return next();
@@ -1679,15 +1684,20 @@ async function armyBack() {
   if (planReady()) return;
   await scene(G.region || G.home, R.you(G).board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})), .26);
 }
+let counselTold = null; // what your philosophers did in the fight just finished, for its report
 async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
   const rivalCounsel = G.on.scholarly && opp ? (opp.observer || opp.counsel?.at(-1) || null) : null;
-  if (rivalCounsel && L.COUNSEL_BY[rivalCounsel]) toast(`Rival counsel: ${L.COUNSEL_BY[rivalCounsel].name} · ${L.COUNSEL_BY[rivalCounsel].base}`, 3600);
+  const me = R.you(G), F = G.fight, lead = me.observer || me.counsel.at(-1), mine = G.on.scholarly && !G.setup.lesson ? [...me.counsel.filter(id => id !== lead), ...(lead ? [lead] : [])] : [];
+  mine.fits = new Set(mine.filter(id => L.COUNSEL_BY[id].fit(me.board, R.ctxOf(G, me))));
+  const plaque = !auto && F && (mine.length || rivalCounsel) ? openPlaque(F, {mine, theirs: rivalCounsel, moment: counselMoment}) : null;
+  const finish = done; done = () => { counselTold = plaque?.end() || null; finish(); };
   const ok = await play3d(B, {watchBattle, rivalCounsel, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : G.descent ? groupName() : 'Wild creatures', foeShort: opp ? shortName(opp) : G.descent ? 'below' : 'wild', auto,
     speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); },
     banner: (title, line) => {
       if (!$('restoreHud').hidden) bareCourt(false);
       banner(title,line);
+      plaque?.end();
     }}, () => {
       if (!$('restoreHud').hidden) bareCourt(false);
       done();
@@ -1780,6 +1790,7 @@ function arrangeLesson(reverse) {
 function recordBattle(B,res,label,opening){
   if(G.report)G.olderReports=[G.report,...(G.olderReports||[])].slice(0,2);
   G.report=report(B,res,label,opening);
+  if(counselTold){G.report.counsel=counselTold;counselTold=null}
   if(isNocturne()&&!G.setup.lesson)logBattle(G,G.report);
 }
 function report(B, res, label, opening) {
@@ -1788,7 +1799,7 @@ function report(B, res, label, opening) {
   return {team, rival, label, opening, opponent:res.opp, duration:B.t, gold:income+(res.gold||0), loot:res.loot||[], result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
 }
 function tableOf(r) {
-  return battleStory(r)+comparisonReport(r)+breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
+  return counselReport(r)+battleStory(r)+comparisonReport(r)+breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
 }
 function battleStory(r) {
   if(!r.duration || !r.team.length) return '';

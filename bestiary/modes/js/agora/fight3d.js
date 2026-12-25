@@ -797,6 +797,8 @@ export function enter3d(uid, tries = 24) {
   for (const [col, size, late] of [['#fff2cf', .8, 0], ['#ffd588', 1.3, .18], ['#9edaff', 1.9, .4]]) B3.ringFx(f, col, size, late);
   B3.battleLight?.add('field', 'coronation', f.g.position, 1.7, 0xffe1a0, 1.3, f);
 }
+// your philosopher casts because the boon has just done something, not only by the clock (counsel-cards.js)
+export function counselMoment() { if (b3on && B3?.battle && !B3.still) B3.observe?.cast?.(B3.clock.elapsedTime); }
 export function pick3d(x, y) { return planHost && B3 ? B3.pick(x, y) : null; } // works from any camera view (Will, Dec 18)
 
 // a quiet scene behind the page: a region, some figures on the floor, the view swaying round them
