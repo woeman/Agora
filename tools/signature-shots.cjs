@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Contact sheets of the creatures' own moves (bestiary/js/signatures.js), for checking them by eye.
-//   node tools/signature-shots.cjs karkadann [ghoul] [star=1] [out=/tmp/out] [rows=strike,cast,hit,death] [foe=humbaba]
+//   node tools/signature-shots.cjs karkadann [ghoul] [star=1] [range=2] [view=front|side] [out=/tmp/out] [rows=strike,cast,hit,death] [foe=humbaba]
 // One JPEG per creature: a row per move, frames left to right. The number is seconds from the start of the move.
 // In "hit" and "death" the creature named is the one struck, seen on the far square.
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -24,8 +24,8 @@ const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent
       await pg.goto(`http://localhost:${srv.address().port}/tools/signature-lab.html`);
       await pg.waitForFunction('window.labReady',null,{timeout:15000,polling:50});
       const struck=row==='hit'||row==='death',foe=A.foe||(id==='ghoul'?'humbaba':'ghoul');
-      const range=await pg.evaluate(async([id,struck])=>struck?1:Math.min(3,(await import('/bestiary/js/data.js')).byId[id].range||1),[id,struck]);
-      const u=await pg.evaluate(([a,b,o])=>lab.start(a,b,o),[struck?foe:id,struck?id:foe,{star:struck?1:STAR,range}]);
+      const range=await pg.evaluate(async([id,struck,far])=>struck?1:far||Math.min(3,(await import('/bestiary/js/data.js')).byId[id].range||1),[id,struck,+A.range||0]);
+      const u=await pg.evaluate(([a,b,o])=>lab.start(a,b,o),[struck?foe:id,struck?id:foe,{star:struck?1:STAR,foeStar:struck?STAR:1,range}]);
       await pg.waitForFunction(()=>{lab.step(1,false);return lab.ready()},null,{timeout:30000,polling:80}).catch(async()=>console.log(id,row,'still loading',await pg.evaluate(()=>lab.busy())));
       lap('loaded');
       // fliers are already up; drawn once so that the shaders exist
@@ -41,6 +41,12 @@ const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent
       lap('settled');let t=0;
       for(const stop of TIMES[row]){
         await pg.evaluate(n=>{for(let i=1;i<=n;i++)lab.step(1000/60,i===n)},Math.max(1,Math.round((stop-t)*60)));t=stop;
+        if(!struck)await pg.evaluate(([u,view])=>{ // keep a flying attacker in the picture
+          const f=B.byUid(u.A),v=B.byUid(u.V),q=new lab.T.Vector3();if(!f.air)return;
+          f.body.getWorldPosition(q);q.y+=.4;q.lerp(v.g.position,.35);
+          const [x,y,z]=view==='front'?[0,5,5]:view==='side'?[4.5,1,0]:[4.6,3,3.2];
+          B.C.position.set(q.x+x,q.y+y,q.z+z);B.C.lookAt(q);
+        },[u,A.view]);
         frames.push({row,t:stop,url:await pg.evaluate(()=>{B.paintFrame();return document.getElementById('cv').toDataURL('image/jpeg',.86)})});
       }
       lap('shot');await pg.close();return frames;

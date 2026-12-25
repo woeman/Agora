@@ -39,7 +39,7 @@ import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
 import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
-import {straighten,perform,resetSignature} from './signatures.js';
+import {straighten,perform,settle,resetSignature} from './signatures.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
@@ -1595,10 +1595,10 @@ export class Board {
         if (w.userData.t >= w.userData.life || f.dead) { f.g.remove(w); w.geometry.dispose(); w.material.dispose(); f.weakM = null; } }
       if (f.an) aim(f, T, dt, this.still);
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
-      straighten(f); // before anything else puts its own joints back
       restoreWings(f);
       f.tide?.restore();
-      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.performance?.restoreAim?.(); f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.performance?.restoreAim?.(); straighten(f); f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if (f.act || f.hurt || f.fall) perform(this, f, dt); // its own bends, before the effects that hang on its joints
       if((f.performance || f.combat) && f.acts && !this.still && f.g.visible){
         const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
         if(take){
@@ -1624,7 +1624,7 @@ export class Board {
         f.body.rotation.x = b * .5; f.body.rotation.z = b * .38 * (f.slump || 0);
         const s = t < .45 ? 0 : sm(Math.min(1, (t - .45) / .55)); f.g.position.y = -b * .14 * (f.size || 1) - s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
         f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else { f.g.position.y = 0; if (f.cheer) cheerFrame(f, dt); }
-      if (f.act || f.hurt || f.fall) perform(this, f, dt);
+      if (f.lay) settle(f); // ... and the weight of the whole body, after everything that places it
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         fillBar(f, 0, u.hp / u.maxhp, dt); fillBar(f, 1, u.mana / u.maxMana, dt);

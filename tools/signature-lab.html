@@ -10,14 +10,14 @@ window.requestAnimationFrame=f=>{window.__tick=f;return 1};
 const T=await import('three');
 const {Board}=await import('../bestiary/js/board.js');
 const {createBattle}=await import('../bestiary/js/sim.js');
-window.lab={T,async start(a,b,{star=1,w=360,h=330,range=0}={}){
+window.lab={T,async start(a,b,{star=1,w=360,h=330,range=0,foeStar=1}={}){
   const cv=document.getElementById('cv'),B=window.B=new Board(cv,document.getElementById('ov'),{base:'../bestiary/',deferArena:true});
   B.setArena('lab',null,()=>({nocturne:true,root:new T.Group(),update(){},level:'court',
     A:{fog:[0x10141f,18,60],hemi:[0xd6e4ff,0x2a2a3c,1.5],sun:[0xfff0d6,2.6,-4,10,6],exposure:1.05,dais:0x27304a},
     tileColors:[0x4c5f86,0x42537a,0x5a5478,0x4f4a6c]}));
   B.R.setPixelRatio(1);B.pace=()=>{};B.resize(w,h);
   const apart=range||1;
-  this.battle=createBattle([{cid:a,c:3,r:4,star,items:[]}],[{cid:b,c:3,r:4-apart,star:1,items:[]}],5,{formation:true});
+  this.battle=createBattle([{cid:a,c:3,r:4,star,items:[]}],[{cid:b,c:3,r:4-apart,star:foeStar,items:[]}],5,{formation:true});
   const list=()=>this.battle.units.map(u=>({key:'b'+u.uid,cid:u.cid,star:u.star,side:u.side,zone:'board',unit:u,r:u.r,c:u.c}));
   B.sync(list(),this.battle);
   const [A,V]=this.battle.units;A.target=V;V.target=A;

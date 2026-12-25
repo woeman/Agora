@@ -470,16 +470,17 @@ export function nocturneEffects(scene,lite){
   // the same two meshes as everything above, so it costs a few quads and never a new material.
   const brush={gleam,floor,dash,curve,sparks,haze,cracks,lamp,glow,smoke,right,up,view,rand,ease,clamp,lite,pearl,X,Y,Z,
     a:new V(),b:new V(),c:new V(),d:new V()};
-  function sign(draw,f,{at,life,heading=0,crit=false,power=0,col=gold,contact=0,follow=false,target=null,blow=0}){
+  function sign(draw,f,{at,life,heading=0,crit=false,power=0,col=gold,contact=0,follow=false,target=null,blow=0,falling=null}){
     add('sign','sign',at||anchor(f,point),life,col,1,follow?f:null,target,heading);
     const e=cues.at(-1);
-    e.draw=draw;e.crit=crit;e.hard=power;e.contact=contact;e.follow=follow;e.size=f.size||1;e.star=f.star||1;e.actor=f;e.blow=blow;
+    e.draw=draw;e.crit=crit;e.hard=power;e.contact=contact;e.follow=follow;e.size=f.size||1;e.star=f.star||1;e.actor=f;e.blow=blow;e.falling=falling;
   }
   // The hellmouth under a fallen champion.
   function gate(f,life){add('impact','fall',point.copy(f.g.position).setY(.3),life,gold,Math.min(1.17,f.size||1))}
   function tick(dt){
     for(let i=cues.length-1;i>=0;i--){
-      const e=cues[i];e.age+=dt;
+      const e=cues[i];
+      if(e.falling&&e.falling===e.actor.fall)e.age=e.falling.t;else e.age+=dt; // a death's drawing keeps time with its body
       if(e.age>=e.life){cues.splice(i,1);continue}
       if(e.source?.g.visible&&e.source.g.position.y>=0){
         if(e.style==='passage'){

@@ -6,7 +6,7 @@ import {prismWake} from './prism-wake.js';
 import {orbit,flights} from './sky-paths.js';
 import {byId,isSkyborne} from './data.js';
 import {moveOf} from './formation.js';
-import {fallTime,straighten} from './signatures.js';
+import {fallTime} from './signatures.js';
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{const k=clamp(x);return k*k*(3-2*k)};
@@ -115,7 +115,7 @@ export function restoreWings(f){
 }
 export function land(f){
   if(!f.air)return;
-  straighten(f);restoreWings(f);
+  restoreWings(f);
   f.body.rotation.order=f.air.homeOrder;
   f.air=null;
   f.body.position.set(0,.1,0);
