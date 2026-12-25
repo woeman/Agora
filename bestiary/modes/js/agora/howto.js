@@ -106,7 +106,7 @@ export const SAGA_PAGES = {
   5: [{icon: '🧱', title: 'The Ishtar Gate', text: 'It rises in three courses: lions, bulls, dragons. Whoever finishes a course keeps its power for the match.',
     list: [['🧱', 'Bricks', 'cost a gold each. Tap the gate chip at the top.'], ['🦁', 'Mesopotamian creatures', 'on your floor each lay one free, every round.'], ['↩', 'Beaten to it?', 'You get half your bricks back as gold.']]}],
   6: [{icon: '📖', title: 'Five acts, one match', text: 'Each act brings an encounter back, and its rule stays to the end.',
-    list: [['🌊', 'I', 'The tide, and one philosopher.'], ['⚡', 'II', 'A god. Your champion may come in.'], ['📜', 'III', 'The Tablet of Destinies, and a relic.'], ['🏛', 'IV', 'Two votes. Whoever holds the Tablet has one extra.'], ['🧱', 'V', 'The gate, and the sea.']]},
+    list: [['🌊', 'I', 'The tide, and one philosopher.'], ['⚡', 'II', 'A god. Your champion may come in; by Act III it comes regardless.'], ['📜', 'III', 'The Tablet of Destinies, and a relic.'], ['🏛', 'IV', 'The senate sits twice. Whoever holds the Tablet has an extra vote.'], ['🧱', 'V', 'The gate, and the sea.']]},
     {icon: '🌊', title: 'The sea', text: 'In Act V your creatures lose health every second of a fight. Finish the gate first and the sea stops at your side of the floor.',
     list: [['🧱', 'Bricks', 'cost a gold each. Save some for Act V.'], ['🐟', 'Sea creatures', 'don’t mind.']]},
     {icon: '☠', title: 'The Other You', text: 'One rival took every choice you turned down, and brings your own champion’s shadow. You can’t be rid of them until everyone else is out.',

@@ -205,7 +205,7 @@ export const isCarried = u => u.scars > 0;
 function enter(G, p) {
   const k = p.carry; if (!k || p.entered || !k.now && !(finale(G) && stageOf(G) >= L.FINALE.door) && (stageOf(G) < entryStage(G) || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
   const d = byId[k.cid], w = d.dragon ? 2 : 1, floor = !p.bot && places(p) + w <= p.lvl && !(d.dragon && p.board.some(x => byId[x.cid].dragon));
-  if (!p.bot && !floor && benchFull(p)) return false; // nowhere to stand yet: it tries again next round
+  if (!p.bot && !floor && benchFull(p)) { p.shutOut = G.round; say(G, `${d.name} is at the door, but your bench is full.`); return false; } // it tries again next round
   const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars}, k.star > 3 && {plat: true}, k.nemesis && {nemesis: true}, k.shadow && {shadow: true});
   take(G.pool, k.cid, STAR_COPIES[star]);
   if (p.bot) p.roster.push(u);
@@ -553,7 +553,7 @@ function lay(G, p, wid, n, free) {
   W.prog[p.id] = (W.prog[p.id] || 0) + n;
   if (W.prog[p.id] >= def.cost) {
     W.by = p.id; (G.built = G.built || []).push(wid); say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
-    for (const [id, v] of Object.entries(W.prog)) if (+id !== p.id) { G.players[id].gold += Math.floor(v / 2); }
+    for (const [id, v] of Object.entries(W.prog)) if (+id !== p.id) { const back = Math.floor(v / 2); G.players[id].gold += back; if (G.players[id] === you(G) && back) { say(G, `Your ${v} ${L.GATE.includes(def) || finale(G) ? 'bricks' : 'stone'} came back as ${back} gold.`); G.refund = back; } }
     if (wid === 'library' && p === you(G) && G.on.scholarly) offerCounsel(G, true);
   }
   return true;
@@ -738,7 +738,7 @@ function hookStep(B) {
       const mine = B.units.filter(u => u.alive && u.side === side), foes = B.units.filter(u => u.alive && u.side !== side);
       if (X.bless === 'zeus') { X.zeusT -= dt; if (X.zeusT <= 0) { X.zeusT += 3; const v = foes.sort((a, b) => b.hp - a.hp)[0]; if (v) hit(v, 110 + 35 * X.blessN, '#ffe680'); } }
       if (X.bless === 'ra' && B.t < 5 + X.blessN) for (const u of mine) { u.raAcc = (u.raAcc || 0) + u.maxhp * .04 * dt; if (u.raAcc >= 20) { heal(u, u.raAcc); u.raAcc = 0; } }
-      if (X.sea) for (const u of mine) if (!L.SEA.has(u.cid)) { u.sea = (u.sea || 0) + u.maxhp * L.FINALE.sea * dt; if (B.t >= (u.seaAt || 1)) { u.seaAt = (u.seaAt || 1) + 1; const n = Math.min(u.hp - 1, Math.round(u.sea)); u.sea = 0; if (n > 0) u.hp -= n; } } // it wears them down, but never strikes the last blow
+      if (X.sea) for (const u of mine) if (!L.SEA.has(u.cid)) { u.sea = (u.sea || 0) + u.maxhp * L.FINALE.sea * dt; if (B.t >= (u.seaAt || 1)) { u.seaAt = (u.seaAt || 1) + 1; const n = Math.min(u.hp - 1, Math.round(u.sea)); u.sea = 0; if (n > 0) { u.hp -= n; u.taken = (u.taken || 0) + n; u.drowned = (u.drowned || 0) + n; } } } // it wears them down, but never strikes the last blow
       if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; } }
       if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.dmgMul *= 1.15; }
     }

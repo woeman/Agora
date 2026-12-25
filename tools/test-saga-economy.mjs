@@ -22,4 +22,14 @@ for(const law of [{id:'patron',who:byId.marid.realm},{id:'scales'}]){
 // a round without a fight pays no win
 {const G=court();let days=0;for(let i=0;i<40&&!G.over;i++){R.autoTurn(G);const calm=R.roundAt(G).kind==='carousel';if(R.startFight(G))R.finishFight(G);
   if(calm&&G.lastIncome){days++;assert(!G.lastIncome.some(([k])=>k==='Win'),'no win paid on a day without a fight')}}assert(days>0)}
+// a carried champion kept out by a full bench says so, and comes in once there is room
+{const G=R.newGame({layers:['divine'],region:'mideast',quick:true,saga:true,sagaMap:2,seed:7,carry:{cid:'lamassu',star:2,scars:1,by:'ibnsina'}}),me=R.you(G);
+ for(let i=0;i<30&&R.stageOf(G)<3;i++){me.hp=60;R.autoTurn(G);
+  if(R.roundAt(G,G.round+1).stage===3){me.lvl=3;me.xp=0;me.board=['mushussu','kusarikku','girtablilu'].map((cid,c)=>({uid:900+c,cid,star:1,items:[],c,r:4}));me.bench=Array.from({length:R.BENCH},(_,i)=>({uid:920+i,cid:['peri','nasnas','ghoul','huma'][i%4],star:1,items:[]}))}
+  if(R.startFight(G))R.finishFight(G)}
+ if(R.places(me)>=me.lvl){assert(!me.entered);assert.equal(me.shutOut,G.round)}
+ me.bench.length=4;for(let i=0;i<4&&!me.entered;i++){me.hp=60;G.pending=[];if(R.startFight(G))R.finishFight(G)}assert(me.entered,'it comes in once there is room')}
+// the sea's bite shows up in the report
+{const G=R.newGame({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sagaMap:6,seed:7}),B=(()=>{for(let i=0;i<60;i++){for(const p of G.players)p.hp=90;R.autoTurn(G);if(G.act===5&&R.atSea(G,R.you(G))){const F=R.startFight(G);if(F)return F.B;continue}if(R.startFight(G))R.finishFight(G)}})();
+ assert(B,'reached the sea');while(!B.over)B.step(.1);assert(B.units.some(u=>u.side==='A'&&u.drowned>0&&u.taken>=u.drowned))}
 console.log('saga economy ok');

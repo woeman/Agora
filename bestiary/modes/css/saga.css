@@ -93,5 +93,17 @@
 .sentinel.shade :is(img,svg){filter:grayscale(1) brightness(.42) contrast(1.25) sepia(.5) hue-rotate(140deg) saturate(1.6)}
 @media(max-width:820px) and (orientation:portrait){body.finale #strip .chipx:not(.round,.gate) b{display:none}body.finale #strip .chipx.gate b{display:inline}}
 body:has(#act.on) .at-tip{visibility:hidden}
-@media(max-width:820px) and (orientation:portrait){body.finale .top .back{width:1.1em;overflow:hidden;white-space:nowrap}}
+@media(max-width:820px) and (orientation:portrait){body.finale .top .back :is(.back-of,.back-to){display:none}}
 #box .travel-row button{scroll-margin-bottom:96px}
+
+/* the strip's chips when there are more than fit: words go first, then the rest wait behind "+2" (view.js fitStrip) */
+#strip .chipx[hidden]{display:none}
+#strip.tight .chipx:not(.round,.gate) b{display:none}
+#strip .chipx.more{padding-inline:7px;color:#ffe3ad;font-weight:700}
+#box .in-force{display:grid;gap:6px;margin:4px 0 12px}
+#box .in-force button{display:flex;align-items:center;gap:12px;min-height:48px;padding:7px 12px;border:1px solid #af997966;border-radius:8px;background:#0a162bb0;color:#f3e4cf;text-align:left;cursor:pointer}
+#box .in-force button :is(img,svg,.chron-face){flex:none;width:30px;height:30px;border-radius:50%;object-fit:cover}
+#box .in-force small{display:block;margin-top:2px;color:#b9cbe0;font-size:13px}
+#strip .waits{position:relative}
+#strip .waits::after{content:"";position:absolute;inset:-7px -3px}
+@media(max-height:520px){.top .back .back-of{display:none}.top .back{white-space:nowrap}html[data-nocturne] #game #shopbar .btn:not(.fight){letter-spacing:-.02em;padding-inline:0}}

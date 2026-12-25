@@ -341,7 +341,7 @@ export const SENATE_STEPS = {4: [1, 4]}, SAGA_STATESMEN = ['hammurabi', 'cyrus']
 // Encounter 5 · Monumental. Mesopotamian creatures on your floor lay a brick each, every round. The carousel's day is a building day.
 export const MASON = 'mesopotamia';
 export const LABOUR = [
-  {id: 'bricks', name: 'Lay bricks', n: 7, txt: '7 bricks on the course now rising.'},
+  {id: 'bricks', name: 'Lay bricks', n: 7, txt: '7 bricks on the gate, at once.'},
   {id: 'wages', name: 'Take wages', n: 6, txt: '6 gold.'},
   {id: 'tools', name: 'Borrow tools', n: 2, txt: 'Two item parts. No one asks for them back.'},
 ];

@@ -146,6 +146,7 @@ html[data-nocturne] body.court:has(#arena3d.planning) #game #tray:has(.arm-toggl
   .arm-count button{min-height:32px;padding-inline:6px;color:#f1d59e}
   .relic-grid,.arm-details{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a28a62 #050c18}
   .relic-grid{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));align-content:start;gap:11px 5px;padding:10px 4px 10px 0}
+  .relic-grid:has(.recipe-chart){display:block}
   .relic-tile{padding:5px 3px 6px;border:1px solid transparent;border-radius:4px}
   .relic-tile .relic-art{width:min(100%,88px);transition:filter .16s,box-shadow .16s}
   .relic-tile b{font:600 13px/1.17 Georgia,serif;color:#f5ebd9;text-wrap:balance}
