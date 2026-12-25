@@ -103,7 +103,7 @@ export function createFinishers(board){
   }
   function draw(smoke,glow,camera){
     const s=stage,{a,v,art}=on;
-    s.open(camera,smoke,glow);
+    s.open(camera,smoke,glow,board.R?.domElement?.height);
     s.find(view.copy(a.g.position).setY(.6*a.size),camera,s.from);
     s.find(view.copy(v.g.position).setY(.45*v.size),camera,s.at);
     s.t=on.t;s.p=clamp(on.t/HIT);s.q=clamp((on.t-HIT)/(END-HIT));s.lite=!!board.lite;s.col=on.col;

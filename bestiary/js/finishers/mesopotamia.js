@@ -8,10 +8,10 @@ export const mesopotamia={
   anzu:{title:'Set in Stone',dusk:0x140c06,draw(s){
     const {p,q,W,R,at}=s,open=out(p*1.6),beat=.12*sin(p*9)*(1-p);
     for(const f of [-1,1]){
-      s.shape('wing',f*W*(1.25-.55*open),.28,max(1,W*.8),{flip:-f,turn:f*(.5-.55*open+beat),top:0x8a5c2c,low:0x1c0f08,rim:0xffc970,edge:.014,shine:.8});
+      s.shape('wing',at.x*.5+f*.1,.12,1.35*max(.9,W*.78),{flip:f,turn:f*(.75-.6*open+beat),top:0x7a4c22,low:0x140a06,rim:0xffc970,edge:.014,shine:.8});
       for(let i=0;i<3;i++)s.path(u=>[f*(W*(1.1-u*1.5)),-.55+.3*i+.12*sin(u*5+p*6+i)],10,u=>.05*sin(u*PI),0xc8a878,.25*open*(1-q),true);
     }
-    const y=lerp(1.9,at.y+.18,slam(p,3)),size=.62*R,tilt=.16*(1-slam(p,3));
+    const y=lerp(1.5,at.y+.1,slam(p,2.4)),size=.72*R,tilt=.2*(1-slam(p,2.4));
     s.shape('tablet',at.x,y,size,{turn:tilt,top:0xc79a62,low:0x6b4524,rim:0xffe2a0,edge:.012,a:1-ease(q*1.6-.3)});
     // its writing: wedges, row by row
     for(let r=0;r<6;r++)for(let c=0;c<5;c++){
@@ -70,12 +70,12 @@ export const mesopotamia={
       const x=f*W*(1.35-.6*rise);
       s.shape('wing',x+f*.1,.1,max(.8,W*.55),{flip:f,turn:f*.35,top:0xd8bf94,low:0x4c3826,rim:0xffe2ac,edge:.009,a:1-q});
       s.box(x,-.35,.2*max(.8,W*.6),.75,0x7a6248,1-q);
-      s.shape('mask',x-f*.05,.42,.27*max(.9,W*.6),{tall:1.15,top:0xe0c8a0,low:0x6a5038,rim:0xffe2ac,edge:.007,a:1-q});
+      s.shape('mask',x-f*.05,.42,.27*max(.9,W*.6),{tall:1.15,top:0xc8aa80,low:0x3a281a,rim:0xffe2ac,edge:.007,a:1-q});
       s.box(x-f*.05,.72,.2*max(.9,W*.6),.09,0xcaa870,1-q);
       for(let i=0;i<4;i++)s.box(x-f*.05,.18-i*.07,.17*max(.9,W*.6),.012,0x3a281a,1-q);           // the beard, in ranks
       for(const e of [-1,1])s.lamp(x-f*.05+e*.09,.46,.09,0x7ad8ff,rise*(1-q));
     }
-    const y=lerp(2.05,at.y*.4,slam(p,5)),a=1-ease(q*1.7-.4);
+    const y=lerp(1.75,at.y*.4,slam(p,2.8)),a=1-ease(q*1.7-.4);
     for(let i=-3;i<=3;i++){
       const x=at.x+i*.2*R;s.line(x,y+1.1,x,y-.62,.028,.028,0x3c3024,a);s.line(x,y-.6,x,y-.86,.04,.002,0xe8c890,a);s.line(x-.02,y+1.1,x-.02,y-.62,.004,.004,0xffe6b8,a*.8,true);
     }
@@ -100,16 +100,16 @@ export const mesopotamia={
   }},
   // Four wings, one wind, and everything you stood on goes up it.
   pazuzu:{title:'Ill Wind',dusk:0x0e0a04,draw(s){
-    const {p,q,W,R,at}=s,k=out(p*1.3),a=1-q;
-    for(const f of [-1,1])for(let i=0;i<2;i++)
-      s.shape('batwing',at.x*.4+f*.14,.38-.45*i,(1.15-.25*i)*max(.8,W*.7)*k,{flip:f,turn:f*(.25-.55*i+.1*sin(s.t*11+i)),top:0x6a5630,low:0x120c06,rim:0xe8c070,edge:.009,a:a*.95});
-    const lift=slam(p,2);
-    for(let i=0;i<(s.lite?9:16);i++){                                            // the funnel, ring over ring
-      const v=i/(s.lite?9:16),wide=(.06+.62*v*v)*R*(.5+.5*k)*(1+q),y=at.y-.35+1.5*v,sway=.1*sin(s.t*7+v*5)*v;
-      s.path(u=>{const b=u*PI*1.25+s.t*(11-5*v)+i*1.7;return [at.x+sway+cos(b)*wide,y+sin(b)*wide*.22]},9,u=>.035*sin(u*PI)*(.6+v),i%3?0xd8b878:0x8a7040,a*(.45+.5*lift),i%3>0);
+    const {p,q,W,R,at}=s,k=out(p*1.3),a=1-q,lift=ease(p),n=s.lite?10:17,wide=.62*max(R,W*.55);
+    for(const f of [-1,1])for(let i=0;i<2;i++)                                   // four wings, behind it all
+      s.shape('batwing',at.x*.5+f*.1,.3-.5*i,(1.3-.3*i)*max(.85,W*.85)*k,{flip:f,turn:f*(.3-.6*i+.1*sin(s.t*11+i)),top:0x54421f,low:0x0c0804,rim:0xb8903c,edge:.007,a:a*.9});
+    for(let i=0;i<n;i++){                                                       // the funnel, band over band
+      const v=i/(n-1),r=(.05+.95*v**1.5)*wide*(.35+.65*lift)*(1+q),y=at.y-.45+1.35*v,x=at.x+.14*sin(s.t*7+v*5)*v,h=.055*(.7+v);
+      s.path(u=>{const b=PI+u*PI;return [x+cos(b)*r,y+sin(b)*r*.2]},9,h,mix(0x4a3818,0xb09050,(sin(s.t*16+i*1.9)+1)/2),a*.93*min(1,p*4),false,mix(0x2a1e0c,0xd8b878,(sin(s.t*16+i*1.9+2)+1)/2));
+      if(i%2)s.path(u=>{const b=u*PI*1.1+s.t*(12-5*v)+i*1.7;return [x+cos(b)*r,y+sin(b)*r*.2]},8,.012,0xffe0a0,a*.7*lift,true);
     }
-    for(let i=0;i<14;i++){const v=(p*1.4+rnd(i))%1,b=i*2.4+s.t*9,r=(.1+.6*v*v)*R;s.line(at.x+cos(b)*r,at.y-.3+1.5*v,at.x+cos(b)*r+.05,at.y-.27+1.5*v+.03*sin(b),.018,.008,i%2?0x4a3820:0xa88c58,a*k)}
-    s.mist(at.x,at.y-.3,.8*R,.24,0xb89868,.6*k*a);
+    for(let i=0;i<16;i++){const v=(p*1.4+rnd(i))%1,b=i*2.4+s.t*9,r=(.12+.95*v**1.5)*wide;s.box(at.x+cos(b)*r,at.y-.45+1.35*v,.03,.018,i%2?0x2a1e0c:0xd0b070,a*k,b*2)}
+    s.mist(at.x,at.y-.4,.6*R,.2,0xb89868,.7*k*a);
     s.bits(at.x,at.y,s.t-HIT,3,18,1.6,.04,0xa88c58,0x4a3820,1,-.4,.8);
   }},
   // The salt sea stands up, heads and all, and then the picture is split into sky and earth.
@@ -124,8 +124,7 @@ export const mesopotamia={
       s.lamp(hx+(hx<at.x?.08:-.08)*R,hy+.05*R,.08,0xffc860,k*(1-q*2));
     }
     for(let j=0;j<3;j++){
-      const n=s.lite?10:18,c=[0x0b3a66,0x0a2c52,0x061a36][j];
-      for(let i=0;i<n;i++){const x0=-W+i/n*2*W,x1=x0+2*W/n,y=(crest(x0,j)+crest(x1,j))/2;s.box((x0+x1)/2,(y-1.2)/2,W/n*1.02,max(0,(y+1.2)/2),c,.9*(1-q))}
+      s.fill(-W*1.05,W*1.05,20,u=>max(-1.2,crest(-W+u*2*W,j)),()=>-1.2,[0x1a6a92,0x11486e,0x0b3052][j],0x030c1e,.94*(1-q));
       s.path(u=>{const x=-W+u*2*W;return [x,crest(x,j)]},18,.022,0xa8f4ff,(.9-.25*j)*(1-q),true);
     }
     // Marduk's cut: a line of light, and the two halves draw apart

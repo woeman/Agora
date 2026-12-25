@@ -8,9 +8,9 @@ export const persia={
     const {p,q,W,R,at}=s,over=lerp(-W*1.9,W*1.9,ease(p*.9)),flap=.35*sin(s.t*8);
     for(const f of [-1,1])s.shape('wing',over,.35,1.05*max(.8,W*.6),{flip:f,turn:f*(.1+flap),top:0x2c1848,low:0x0a0414,rim:0xc890ff,edge:.012,a:.95});
     s.shape('leaf',over,.2,.5,{turn:.2,top:0x3a2060,low:0x120822,rim:0xc890ff,edge:.009});
-    const g=slam(p,4),y=lerp(1.7,at.y+.22,g),size=.55*R,a=1-ease(q*1.8-.5);
+    const g=slam(p,2.6),y=lerp(1.5,at.y+.14,g),size=.62*R,a=1-ease(q*1.8-.5);
     for(let i=0;i<5;i++)s.line(at.x+(i-2)*.16*R,1.2,at.x+(i-2)*.1*R,at.y-.2,.09,.05,0xffd66a,.22*seg(p,.2,.6)*(1-q),true);
-    s.shape('crown',at.x,y,size,{turn:.25*(1-g)*sin(p*7),top:0xfff0a0,low:0xb8741c,rim:0xffffff,edge:.01,a});
+    s.shape('crown',at.x,y,size,{turn:.25*(1-g)*sin(p*7),top:0xf0c860,low:0x7a4410,rim:0xfff0b0,edge:.01,a});
     s.box(at.x,y-.5*size,.84*size,.1*size,0xe8a83a,a);
     for(let i=-2;i<=2;i++){s.shape('gem',at.x+i*.33*size,y-.5*size,.07*size,{top:i%2?0xff4a6a:0x8a5aff,low:0x3a1050,a});s.lamp(at.x+i*.33*size,y-.5*size,.1*size,i%2?0xff6a8a:0xb08aff,a)}
     for(const [x,z] of [[-.95,.5],[-.3,.75],[.3,.75],[.95,.5]])s.lamp(at.x+x*size,y+z*size,.17*size,0xfff4c0,a*1.2);
@@ -18,36 +18,35 @@ export const persia={
   }},
   // The whole of the argument, in one point.
   karkadann:{title:'The Point, at Last',dusk:0x100a05,draw(s){
-    const {p,q,W,R,at}=s,d=s.dir,g=slam(p,5),b=-d*(PI/2-.42),far=lerp(2.6,.72,g)-.2*out(q*4);
-    const cx=at.x-d*cos(.42)*far*1,cy=at.y-sin(.42)*far,size=1.15,a=1-ease(q*1.9-.5),wide=1.35;
-    // dust of the charge
-    for(let i=0;i<(s.lite?5:9);i++){const v=(p*1.7+i/9)%1;s.mist(lerp(-d*W,at.x,v),-.75+.12*rnd(i),.26,.18,0xb89a70,.45*(1-v)*(1-q))}
-    s.line(cx-d*cos(.42)*2.2,cy-sin(.42)*2.2,cx-d*cos(.42)*1.0,cy-sin(.42)*1.0,.75,.28,0x3a2a1e,a);
-    const c=Math.cos(b),n=Math.sin(b);
-    s.line(cx-d*cos(.42)*1.05,cy-sin(.42)*1.05,cx+d*cos(.42)*size,cy+sin(.42)*size,.24*wide,.004,0xe8cf9c,a);
-    s.line(cx-d*cos(.42)*1.05-n*0,cy-sin(.42)*1.05-.1,cx+d*cos(.42)*size,cy+sin(.42)*size,.12*wide,.002,0x8a6844,a*.8);
-    for(let i=0;i<9;i++){const v=i/9,x=lerp(cx-d*cos(.42)*1.0,cx+d*cos(.42)*size,v),y=lerp(cy-sin(.42)*1.0,cy+sin(.42)*size,v),h=.25*wide*(1-v);s.line(x-sin(.42)*-d*h-.05*d,y+cos(.42)*h,x+sin(.42)*-d*h+.07*d,y-cos(.42)*h,.018*(1.2-v),.018*(1.2-v),0x5a3c22,a)}
-    s.line(cx,cy+.1,cx+d*cos(.42)*size,cy+sin(.42)*size,.02,.03,0xfff4cc,a,true);
-    s.lamp(cx+d*cos(.42)*size,cy+sin(.42)*size,.3+.5*q,0xffe8a8,seg(p,.5,1)*(1-q));
-    const out2=out(q*3);s.line(at.x,at.y,at.x+d*2.4*out2,at.y+1.07*out2,.09*(1-q),.003,0xffe0a0,1-q,true);
+    const {p,q,W,R,at}=s,d=s.dir,rise=.42,g=slam(p,2.6),c=cos(rise)*d,n=sin(rise),a=1-ease(q*1.9-.5),long=W*1.1+1.2;
+    const back=lerp(W*.7+.12,0,g)-.22*out(q*4),tx=at.x-c*back,ty=at.y-n*back;      // where the tip is
+    const on=(u,v)=>[tx-c*u*long+n*v*d,ty-n*u*long-c*v*d],wide=u=>.34*u**.85*max(R,.75);
+    for(let i=0;i<(s.lite?5:9);i++){const v=(p*1.7+i/9)%1;s.mist(lerp(-d*W,at.x,v),-.78+.12*rnd(i),.26,.18,0xb89a70,.45*(1-v)*(1-q))}
+    for(let i=0;i<14;i++){                                                          // turned like a drill, band by band
+      const u=i/14,v=(i+1)/14,[x0,y0]=on(u,0),[x1,y1]=on(v,0);
+      s.line(x0,y0,x1,y1,wide(u),wide(v),mix(0xf0d8a4,0x4a3018,u*1.15),a);
+      const [ax,ay]=on(u,-wide(u)*.98),[bx,by]=on(v+.025,wide(v)*.98);s.line(ax,ay,bx,by,.006+.03*u,.004+.02*u,0x2c1a0c,a);
+    }
+    {const [x0,y0]=on(0,0),[x1,y1]=on(1,wide(1)*.55);s.line(x0,y0,x1,y1,.006,.05,0xffe8b0,.9*a,true)}
+    s.lamp(tx,ty,.3+.5*q,0xffe8a8,seg(p,.3,1)*(1-q));
+    const far=out(q*3);s.line(at.x,at.y,at.x+c*2.6*far,at.y+n*2.6*far,.09*(1-q),.003,0xffe0a0,(q>0)*(1-q),true);
     s.cracks(at.x,at.y,q*2.4,11,1.5,0xffd080,1-q,7);
   }},
   // Three rows of teeth, and every spine in its tail.
   manticore:{title:'Pointed Remarks',dusk:0x140404,draw(s){
-    const {p,q,W,R,at}=s,n=s.lite?18:30;
-    for(let r=0;r<3;r++){                                                          // the smile
-      const k=out(seg(p,r*.08,.35+r*.08)),grin=1-ease(seg(p,.8,1)),teeth=s.lite?9:13;
-      for(let i=0;i<teeth;i++){
-        const u=(i+.5)/teeth*2-1,x=u*W*(1.05-.16*r),bow=.2*u*u,h=(.24-.04*r)*(1-.35*abs(u));
-        s.line(x,1.02-.17*r-.02,x,1.02-.17*r-h*k-bow*.2,W/teeth*.85,.003,mix(0xfff2dc,0xa88a72,r/2.4),k*(1-q));
-        s.line(x,-1.02+.17*r,x,-1.02+.17*r+h*k+bow*.2,W/teeth*.85,.003,mix(0xfff2dc,0xa88a72,r/2.4),k*(1-q)*(grin*.3+.7));
+    const {p,q,W,R,at}=s,n=s.lite?18:30,a=1-ease(q*1.5-.2);
+    for(let r=2;r>=0;r--){                                                          // the smile, three rows deep
+      const k=out(seg(p,(2-r)*.1,.35+(2-r)*.1)),shut=.16*slam(seg(p,.7,1),3)*(1-q),teeth=(s.lite?9:13)-r;
+      const edge=(u,f)=>f*(1.18-.13*(2-r)-.16*k-shut+.2*(u*2-1)**2);
+      for(const f of [-1,1]){
+        for(let i=0;i<teeth;i++){const u=(i+.5)/teeth,x=(u*2-1)*W*1.04,y=edge(u,f);s.line(x,y+f*.03,x*.97,y-f*(.25-.03*r)*(1-.3*abs(u*2-1)),W/teeth*.8,.002,mix(0xffeccc,0x5a3a2c,(2-r)/2.6),k*a)}
+        s.fill(-W*1.05,W*1.05,14,u=>edge(u,f)+f*.0,()=>f*1.3,mix(0xa02020,0x3a0808,(2-r)/2.6),0x120203,k*a);
       }
-      s.box(0,1.08-.17*r+.02,W*1.1,.055,0x7a1418,k*(1-q));s.box(0,-1.08+.17*r-.02,W*1.1,.055,0x7a1418,k*(1-q));
     }
     for(let i=0;i<n;i++){
-      const b=PI*(.12+.76*rnd(i*3)),go=slam(seg(p,.25+.35*rnd(i),.62+.38*rnd(i)),2),ox=(rnd(i+9)-.5)*.5*R,oy=(rnd(i+4)-.5)*.34;
-      const r=lerp(2.2,0,go),x=at.x+ox+cos(b)*r,y=at.y+oy+sin(b)*r,l=.34*R;if(go<=0)continue;
-      s.line(x+cos(b)*l,y+sin(b)*l,x,y,.028*R,.003,0x5a1210,1-q);s.line(x+cos(b)*l*1.1,y+sin(b)*l*1.1,x,y,.012,.004,0xff8a5a,1-q,true);
+      const b=PI*(.12+.76*rnd(i*3)),go=slam(seg(p,.2+.35*rnd(i),.62+.38*rnd(i)),2),ox=(rnd(i+9)-.5)*.5*R,oy=(rnd(i+4)-.5)*.34;
+      const r=lerp(2.2,0,go),x=at.x+ox+cos(b)*r,y=at.y+oy+sin(b)*r,l=.38*R;if(go<=0)continue;
+      s.line(x+cos(b)*l,y+sin(b)*l,x,y,.03*R,.003,0x3a0c0a,1-q);s.line(x+cos(b)*l*1.1,y+sin(b)*l*1.1,x,y,.012,.004,0xff8a5a,1-q,true);
       if(go<1)s.line(x+cos(b)*l,y+sin(b)*l,x+cos(b)*(l+.7),y+sin(b)*(l+.7),.02,.002,0xff5a3a,.6,true);
     }
     s.sparks(at.x,at.y,s.t-HIT,5,34,1.8,0xff7a4a);
@@ -77,7 +76,7 @@ export const persia={
       const ex=at.x*.3+sin(b)*l*1.03,ey=-1.05+cos(b)*l*1.2;
       s.round(ex,ey,.085,0xf0b040,k*(1-q*1.3));s.round(ex,ey,.052,0x14506a,k*(1-q*1.3));s.lamp(ex,ey,.1,0x9affea,k*(1-q));
     }
-    const g=slam(p,5),sway=(1-g)*.5*sin(p*8),y=lerp(1.75,at.y+.62*R,g),a=1-ease(q*1.7-.5);  // drifts, drifts, and lands like a cathedral
+    const g=slam(p,3),sway=(1-g)*.6*sin(p*9),y=lerp(1.5,at.y+.45*R,g),a=1-ease(q*1.7-.5);  // drifts, drifts, and lands like a cathedral
     s.shape('feather',at.x+sway*.6,y,.8*R,{turn:PI+sway,top:0xffd070,low:0xc85a20,rim:0xfff4c0,edge:.012,a});
     s.line(at.x+sway*.6-sin(sway)*.7*R*-1,y+.75*R,at.x+sway*.6,y-.8*R,.016,.003,0xfff8dc,a);
     s.lamp(at.x+sway*.6,y,1.1*R,0xffb040,.35*a);
@@ -106,14 +105,12 @@ export const persia={
     for(let i=0;i<5;i++)s.line(at.x*.3-.1+i*.05,-.1+rnd(i)*.03,at.x*.3-.2+i*.1,.5+.3*rnd(i+2),.03,.06,0x6a6480,.18*k*(1-q),true);
     for(const f of [-1,1]){
       const hx=lerp(f*W*.72,at.x+f*.3*R,g),hy=lerp(.52,at.y+.1*f,g),coil=u=>[lerp(f*W*1.25,hx,u)+f*.2*sin(u*PI*2+s.t*4)*(1-u*u),lerp(-1.15,hy,u)+.34*sin(u*PI)*(f>0?1:.8)];
-      s.path(coil,20,u=>(.19-.07*u)*R*k,0x2a4a2c,a,false,0x7ac870);
-      for(let i=2;i<14;i++){const [x,y]=coil(i/14);s.round(x,y,(.075-.03*i/14)*R,0x142816,a*.8)}
-      s.shape('snake',hx+f*.02,hy,.46*R*k,{flip:-f,turn:f*(.15-.35*g),top:0x8ad87c,low:0x18341c,rim:0xc8ffb0,edge:.01,a});
+      s.path(coil,20,u=>(.19-.07*u)*R*k,0x122616,a,false,0x4c8a4a);
+      for(let i=2;i<14;i++){const [x,y]=coil(i/14);s.shape('gem',x,y,(.1-.04*i/14)*R,{top:0x142816,a:a*.8})}
+      s.shape('snake',hx+f*.02,hy,.46*R*k,{flip:-f,turn:f*(.15-.35*g),top:0x5a9a54,low:0x0e2412,rim:0xb8ffa0,edge:.01,a});
       const [ex,ey]=s.on(.28,.22,hx+f*.02,hy,.46*R,f*(.15-.35*g),-f);s.lamp(ex,ey,.12*R,0xff5030,1.3*a);
       const fl=sin(s.t*30)*.03;s.line(hx-f*.26*R,hy-.06,hx-f*.5*R,hy-.08+fl,.008,.003,0xff4a5a,a*(1-g));
     }
-    // the chains of Damavand
-    for(let i=0;i<9;i++){const u=i/8*2-1,x=u*W,y=.86-.16*(1-u*u);s.ring(x,y,.08,0xb8a8e0,.7*k*(1-q))}
     s.sparks(at.x,at.y,s.t-HIT,7,30,1.7,0x9fe9a9);
   }}
 };

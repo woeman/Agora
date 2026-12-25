@@ -7,7 +7,7 @@ import {shapeOf} from './shapes.js';
 
 export const HIT=.95,END=1.8;            // seconds: the blow lands, the picture is given back
 const NEAR=2;                            // how far in front of the camera the sheet hangs
-const GLOW=0,GLEAM=1,MIST=2,SEAL=4,RING=7,DARK=12,ROUND=13,FLAT=14;
+const GLOW=0,GLEAM=1,MIST=2,SEAL=4,RING=7,DARK=12,ROUND=13,FLAT=14;       // the brushes in nocturne-effects.js
 const {sin,cos,PI,min,max,hypot,floor}=Math;
 
 export const clamp=x=>x<0?0:x>1?1:x;
@@ -26,7 +26,7 @@ export const mix=(a,b,t)=>{
 export function createStage(){
   const right=new Vector3(),up=new Vector3(),middle=new Vector3(),spot=new Vector3(),w=new Vector3(),z=new Vector3(),p=new Vector3(),q=new Vector3(),X=new Vector3(),Y=new Vector3();
   const at=new Float32Array(12);
-  let smoke=null,glow=null,px=[],py=[];
+  let smoke=null,glow=null,grain=1,px=[],py=[];
   // t seconds since it began; p 0 to 1 up to the blow; q 0 to 1 after it
   const s={W:1,R:1,t:0,p:0,q:0,lite:false,col:0,at:{x:0,y:0},from:{x:0,y:0},dir:1,veil:1};
   const place=(v,x,y)=>v.copy(middle).addScaledVector(right,x).addScaledVector(up,y);
@@ -38,8 +38,9 @@ export function createStage(){
     layer(bright).tile(place(p,x,y),turn?X:right,turn?Y:up,rx,ry,col,a*s.veil,k,t);
   };
 
-  s.open=(camera,s0,g0)=>{
-    smoke=s0;glow=g0;
+  // tall: the height of the drawing in pixels, which sets how fine the engraving is
+  s.open=(camera,s0,g0,tall=900)=>{
+    smoke=s0;glow=g0;grain=Math.max(.45,tall/900);
     const e=camera.matrixWorld,h=NEAR*Math.tan((camera.fov||38)*PI/360)/(camera.zoom||1);
     right.setFromMatrixColumn(e,0).multiplyScalar(h);up.setFromMatrixColumn(e,1).multiplyScalar(h);
     middle.setFromMatrixPosition(e).addScaledVector(z.setFromMatrixColumn(e,2),-NEAR);
@@ -53,8 +54,8 @@ export function createStage(){
   // ---- brushes. `bright` adds light; without it the paint covers what is under it.
   s.wash=(col,a,bright=false)=>tile(0,0,s.W*1.15,1.15,col,a,FLAT,bright);
   s.dark=(x,y,col,a)=>{const r=(hypot(s.W,1)+.8)*1.5;tile(x,y,r,r,col,a,DARK,false)};
-  s.box=(x,y,rx,ry,col,a,turn=0,bright=false)=>tile(x,y,rx,ry,col,a,FLAT,bright,0,turn);
-  s.round=(x,y,r,col,a,bright=false,ry=r)=>tile(x,y,r,ry,col,a,ROUND,bright);
+  s.box=(x,y,rx,ry,col,a,turn=0,bright=false)=>tile(x,y,rx,ry,col,a,FLAT,bright,bright?0:grain,turn);
+  s.round=(x,y,r,col,a,bright=false,ry=r)=>tile(x,y,r,ry,col,a,ROUND,bright,bright?0:grain);
   s.lamp=(x,y,r,col,a)=>tile(x,y,r,r,col,a,GLEAM,true);
   s.ring=(x,y,r,col,a)=>tile(x,y,r,r,col,a,RING,true,s.t);
   s.seal=(x,y,r,col,a,turn=0)=>tile(x,y,r,r,col,a,SEAL,true,s.t,turn);
@@ -79,9 +80,19 @@ export function createStage(){
         put(0,lx,ly);put(1,ax,ay);put(2,bx,by);put(3,rx,ry);
         const c0=low===col?col:mix(col,low,(i-1)/n),c1=low===col?col:mix(col,low,i/n);
         // Glow across the curve reads its place from the corner numbers: along, then across.
-        layer(bright).corners(at,c0,c1,c1,c0,a*s.veil,bright?GLOW:FLAT);
+        layer(bright).corners(at,c0,c1,c1,c0,a*s.veil,bright?GLOW:FLAT,bright?0:grain);
       }
       lx=ax;ly=ay;rx=bx;ry=by;
+    }
+  };
+  // Everything between two curves that share their x: water, gums, eyelids. a(u) and b(u) give y as u runs along x0 to x1.
+  s.fill=(x0,x1,n,ya,yb,ca,cb,a)=>{
+    if(a*s.veil<.004)return;
+    if(s.lite)n=Math.ceil(n*.6);
+    for(let i=0;i<n;i++){
+      const u=i/n,v=(i+1)/n,xa=x0+(x1-x0)*u,xb=x0+(x1-x0)*v;
+      put(0,xa,yb(u));put(1,xb,yb(v));put(2,xb,ya(v));put(3,xa,ya(u));
+      smoke.corners(at,cb,cb,ca,ca,a*s.veil,FLAT,grain);
     }
   };
   // A cut-out from shapes.js. top and low colour it from its highest point to its lowest; rim lights its edge.
@@ -92,7 +103,7 @@ export function createStage(){
     const tint=i=>top===low?top:mix(low,top,(S.points[i].y-S.low)/span);
     for(const f of S.faces){
       put(0,px[f[0]],py[f[0]]);put(1,px[f[1]],py[f[1]]);put(2,px[f[2]],py[f[2]]);put(3,px[f[2]],py[f[2]]);
-      const c2=tint(f[2]);layer(bright).corners(at,tint(f[0]),tint(f[1]),c2,c2,a*s.veil,FLAT);
+      const c2=tint(f[2]);layer(bright).corners(at,tint(f[0]),tint(f[1]),c2,c2,a*s.veil,FLAT,bright?0:grain);
     }
     if(rim)for(let i=0;i<n;i++){
       const j=(i+1)%n;
@@ -101,12 +112,17 @@ export function createStage(){
   };
   // Where a point of a cut-out has ended up, for eyes, teeth and the like.
   s.on=(gx,gy,x,y,size,turn=0,flip=1)=>{const c=cos(turn),d=sin(turn),a=gx*flip*size,b=gy*size;return [x+a*c-b*d,y+a*d+b*c]};
+  const ray=(x0,y0,x1,y1,wide,col,a)=>{       // widens, and fades to nothing
+    const d=hypot(x1-x0,y1-y0);if(d<1e-5||a*s.veil<.004)return;const nx=-(y1-y0)/d,ny=(x1-x0)/d;
+    w.copy(right).multiplyScalar(nx*wide*.12).addScaledVector(up,ny*wide*.12);z.copy(right).multiplyScalar(nx*wide).addScaledVector(up,ny*wide);
+    glow.strip(place(p,x0,y0),w,place(q,x1,y1),z,col,a*s.veil,0,FLAT,0);
+  };
   // Blades of light from a point.
   s.rays=(x,y,n,r0,r1,wide,col,a,turn=0)=>{
     if(s.lite)n=Math.ceil(n*.65);
     for(let i=0;i<n;i++){
       const b=turn+i/n*TAU+rnd(i+n)*.18,l=r1*(.65+.35*rnd(i*3+n));
-      s.line(x+cos(b)*r0,y+sin(b)*r0,x+cos(b)*l,y+sin(b)*l,.004,wide,col,a*.5,true,FLAT);
+      ray(x+cos(b)*r0,y+sin(b)*r0,x+cos(b)*l,y+sin(b)*l,wide,col,a*.7);
     }
   };
   // Lines rushing in towards a point, or out from it.
@@ -148,8 +164,9 @@ export function createStage(){
   s.burst=(x,y,col,power=1)=>{
     const u=s.t-HIT;if(u<0||u>.6)return;const k=u/.6,f=1-k;
     s.lamp(x,y,(.5+.5*k)*power*1.3,col,f*f*1.1);s.lamp(x,y,.3*power*(1+k),0xfff6e4,clamp(1-u*5));
-    s.ring(x,y,(.15+1.3*out(k))*power,col,f*.9);
-    s.rays(x,y,14,.1+.5*k,(.5+.9*out(k*1.4))*power,.03*f,col,f*f);
+    const r=(.12+1.5*out(k))*power;
+    s.path(v=>[x+cos(v*TAU)*r,y+sin(v*TAU)*r],48,.035*f+.004,col,f*.8,true);
+    s.rays(x,y,14,.1+.5*k,(.6+1.1*out(k*1.4))*power,.04*f,col,f*f);
     s.sparks(x,y,u,s.seed,26,1.5*power,col);
   };
   return s;

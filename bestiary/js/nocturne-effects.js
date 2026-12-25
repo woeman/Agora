@@ -97,9 +97,18 @@ const fragmentShader=`
       // Irregular scorched footprints, with a clear, dark centre.
       a*=(1.-smoothstep(.58,.98,r+.125*(vapour(7.*p+t)-.8)));
     }else if(k>11.5){
-      // A finishing move's cut-outs (finishers/stage.js): 14 flat, 13 a hard round, 12 the dark that closes round a pair.
+      // A finishing move's cut-outs (finishers/stage.js): 15 engraved, 14 flat, 13 a
+      // hard round, 12 the dark that closes round a pair.
       if(k<12.5)a*=smoothstep(.05,.34,r);
       else if(k<13.5)a*=1.-smoothstep(1.-max(.004,fwidth(r)*1.5),1.,r);
+      if(t>0.){
+        // Cut like an old plate: lines that thicken as the colour darkens. t is the size of a pixel, so they never crawl.
+        vec2 g=gl_FragCoord.xy/t;
+        float l=dot(c,vec3(.3,.59,.11));
+        float cut=sin(g.x*.72+g.y*.9+2.4*sin(g.y*.031+g.x*.013));
+        c*=mix(.42,1.,smoothstep(-.3,.5,cut+l*4.2-.75));
+        c*=.93+.16*rnd(floor(g*.8));
+      }
     }else{
       // Pigmented ridges and a paired row of suckers on a twisting arm.
       float rough=noise(p*vec2(47.,5.));
