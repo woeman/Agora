@@ -31,7 +31,7 @@ const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent
     const urls=await pg.evaluate(async([u,id,times])=>{
       const F=(await import('/bestiary/js/finishers.js')).finishers,a=B.byUid(u.A),v=B.byUid(u.V),cid=a.cid,keep=F[cid];
       F[cid]={...F[id],col:(await import('/bestiary/js/signatures.js')).signatureOf({cid:id})?.col};B.battle.t=(B.battle.t||0)+20;v.unit.slainBy=u.A;
-      B.finishers.cancel();B.battle={...B.battle};          // a new fight, so that the same creature may go again
+      B.finishers.cancel();B.battle={...B.battle,over:true};v.unit.alive=false;   // the last blow of a new fight, which always earns one
       const job=B.finishers.plan(v);if(!job)return ['no plan'];
       B.finishers.begin(job,()=>{},null);
       const list=[];let t=0;
