@@ -603,7 +603,7 @@ export class Board {
       for(const old of this.figs.values()){land(old);old.tide?.cancel();old.eclipse?.cancel();old.voidFx?.cancel();old.seaFx?.cancel()}
       this.battleLight?.reset();
       this.pendingFX = [];
-      this.shake = 0;
+      this.shake = 0; this.pull = null; // the lean towards the last blow ends with its fight
       for (const e of this.fx) this.release(e);
       this.fx.length=0;
     }
@@ -1765,7 +1765,7 @@ export class Board {
       finally{fog.near=near;fog.far=far}
     }else this.R.render(this.S,this.C);
     holdShaders(this.R, this.C, this.S);
-    } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } if (pulled) { this.C.position.sub(this._pull); this.C.updateMatrixWorld(); } }
+    } finally { if (jolt) { this.C.position.sub(shift); this.C.updateMatrixWorld(); } pulled?.(); }
     for (const f of this.figs.values()) {
       airPoint(f,v,tagHeight(f,f.air?.94:1.25)).project(this.C);
       const x = (v.x + 1) / 2 * rect.width, y = (1 - v.y) / 2 * rect.height;

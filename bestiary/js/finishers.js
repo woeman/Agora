@@ -9,6 +9,7 @@
 // film that has not arrived yet is never waited for: its victim falls the ordinary way.
 import {Vector3,VideoTexture,LinearFilter,NoColorSpace} from 'three';
 import {byId} from './data.js';
+import {leanIn} from './readability.js';
 import {begins,signatureOf} from './signatures.js';
 import {createFilm,LAYER} from './finishers/film.js';
 import {finishers} from './finishers/reels.js';
@@ -162,11 +163,8 @@ export function createFinishers(board){
   // The camera leans in for as long as it lasts. Returns the way back, so that no camera mode is ever moved.
   function closer(){
     if(!on || !board.C?.isPerspectiveCamera)return null;
-    const C=board.C,k=ease(on.t/.3)*(1-ease((on.t-END+.4)/.4));
-    mid.copy(on.a.g.position).lerp(on.v.g.position,.6).setY(.5);
-    lean.copy(mid).sub(C.position).multiplyScalar(.15*k);
-    C.position.add(lean);C.updateMatrixWorld();
-    return ()=>{C.position.sub(lean);C.updateMatrixWorld()};
+    const k=ease(on.t/.3)*(1-ease((on.t-END+.4)/.4));
+    return leanIn(board,mid.copy(on.a.g.position).lerp(on.v.g.position,.6).setY(.5),.15*k,lean);
   }
   function draw(glow,camera){
     const s=stage,{a,v}=on;
