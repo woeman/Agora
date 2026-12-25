@@ -168,8 +168,8 @@ function prime() {
     if(!courtAudio&&active()&&mix.court)balance();
   } catch { /* browser policy */ }
 }
-window.addEventListener('pointerdown',prime);
-window.addEventListener('keydown',prime);
+// Android only counts a touch as a gesture once the finger lifts.
+for(const gesture of ['pointerdown','pointerup','click','keydown'])window.addEventListener(gesture,prime);
 function accent(kind) {
   const ctx=instrument;
   if (!effects() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
