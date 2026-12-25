@@ -39,7 +39,7 @@ export function draw(G) {
   const b = Boss.bossOf(G), P = Boss.phaseOf(G), html = `<span class="boss-name"><b>${esc(nameOf(G))}</b><i>${esc(P.name)}</i></span><span class="boss-bars">${G.boss.bars.map((n, i) => `<u style="flex:${n}"><s></s></u>`).join('')}</span><span class="boss-next"></span>`;
   el.hidden = false; el.dataset.boss = b.id; if (drawn !== html) { el.innerHTML = drawn = html; el.shown = []; }
   el.setAttribute('aria-label', `${nameOf(G)}, ${P.name}: ${Boss.health(G)}% health left. Its attacks`);
-  place(); bars(G, G.boss.left);
+  requestAnimationFrame(place); bars(G, G.boss.left); // next frame: the tray is drawn after this
   next(meeting(G) ? plan(G).map(m => `<em>${m.n}</em> ${esc(m.name)}`).join(' ') : R.roundAt(G).kind === 'carousel' ? 'It rests. So does the carousel, eventually.' : `It arrives in ${3 - G.round} ${G.round === 2 ? 'round' : 'rounds'}`);
 }
 // Under whatever the header and the tools take up at this size; in a fight, when those are gone, boss.css puts it at the top.

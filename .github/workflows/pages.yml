@@ -42,6 +42,7 @@ jobs:
       - run: node tools/test-saga-film.mjs
       - run: node tools/test-saga-progress.mjs
       - run: node tools/test-saga-story.mjs
+      - run: node tools/test-boss.mjs
       - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
       - run: node tools/test-counsel-seat.mjs

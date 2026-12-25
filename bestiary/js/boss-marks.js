@@ -50,11 +50,11 @@ const BLOW_VERTEX = `uniform vec4 box;uniform float k,how,hour;varying vec2 q;va
     q=uv;vec3 p;
     if(how<.5){ // a curling sheet that runs from the far edge to the near one
       float z=mix(box.y-.9,box.y+box.w+1.1,k),lift=sin(3.1416*clamp(k*1.06,0.,1.));up=uv.y;
-      float curl=uv.y*uv.y;p=vec3(box.x+(uv.x-.5)*box.z+box.z*.5,.05+1.25*lift*sin(uv.y*1.9)*(1.+.14*sin(uv.x*17.+hour*7.)),z+curl*.85-(1.-uv.y)*1.5);
+      float curl=uv.y*uv.y;p=vec3(box.x+(uv.x-.5)*box.z+box.z*.5,.05+1.7*lift*sin(uv.y*1.9)*(1.+.14*sin(uv.x*17.+hour*7.)),z+curl*.85-(1.-uv.y)*1.5);
     }else{up=0.;p=vec3(box.x+uv.x*box.z,.075,box.y+(1.-uv.y)*box.w);}
     spot=p.xz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }`;
-const BLOW_FRAGMENT = `uniform vec4 box;uniform vec3 tint;uniform float k,how,hour,show;uniform vec2 heart;varying vec2 q;varying vec2 spot;varying float up;${NOISE}
+const BLOW_FRAGMENT = `uniform vec4 box;uniform vec3 tint;uniform vec2 sun;uniform float k,how,hour,show;uniform vec2 heart;varying vec2 q;varying vec2 spot;varying float up;${NOISE}
   void main(){
     vec4 o;float fade=smoothstep(0.,.10,k)*(1.-smoothstep(.78,1.,k));
     if(how<.5){
@@ -68,7 +68,8 @@ const BLOW_FRAGMENT = `uniform vec4 box;uniform vec3 tint;uniform float k,how,ho
       o=vec4(c,(1.-smoothstep(.86,1.,r))*fade*.94);
     }else if(how<2.5){
       float veil=n(spot*1.4+vec2(hour*1.7,0.))*.55+n(spot*3.7-hour*1.3)*.45,front=smoothstep(-.15,.25,k*2.2-(1.-q.y)-.5*veil);
-      o=vec4(tint*.22*veil+vec3(.004,.002,.012),front*fade*.93);
+      float day=smoothstep(sun.x-.12,sun.x+.12,spot.x)*(1.-smoothstep(sun.y-.12,sun.y+.12,spot.x)); // the light it leaves
+      o=vec4(mix(vec3(.16,.03,.30)*veil+vec3(.004,.002,.012),vec3(1.,.82,.42),day),front*fade*mix(.95,.42,day));
     }else{
       vec2 d=(q-.5)*vec2(1.,box.w/box.z);float r=length(d)*2.,ring=exp(-pow((r-k*1.25)*7.,2.)),crack=smoothstep(.42,.5,n(spot*3.1))-smoothstep(.5,.60,n(spot*3.1));
       o=vec4(mix(tint,vec3(1.,.9,.7),ring),clamp(ring+.7*crack*(1.-k),0.,1.)*fade);
@@ -84,7 +85,7 @@ export function makeMarks(board) {
   g.setAttribute('place', place); g.setAttribute('now', now); g.instanceCount = N;
   const paint = extra => ({transparent: true, depthWrite: false, toneMapped: false, ...extra});
   const marks = new T.Mesh(g, new T.ShaderMaterial(paint({name: 'boss-marks', vertexShader: MARK_VERTEX, fragmentShader: MARK_FRAGMENT, uniforms: {hour, show, nums: {value: nums}}})));
-  const say = {box: {value: new T.Vector4(-3.5, -1.25, 7, 5.5)}, tint: {value: new T.Color(0x58c8ff)}, k: {value: 0}, how: {value: 0}, hour, show: {value: 0}, heart: {value: new T.Vector2()}};
+  const say = {box: {value: new T.Vector4(-3.5, -1.25, 7, 5.5)}, tint: {value: new T.Color(0x58c8ff)}, k: {value: 0}, how: {value: 0}, hour, show: {value: 0}, heart: {value: new T.Vector2()}, sun: {value: new T.Vector2()}};
   const blow = new T.Mesh(new T.PlaneGeometry(1, 1, 24, 14), new T.ShaderMaterial(paint({name: 'boss-blow', side: T.DoubleSide, vertexShader: BLOW_VERTEX, fragmentShader: BLOW_FRAGMENT, uniforms: say})));
   for (const m of [marks, blow]) { m.frustumCulled = false; root.add(m); }
   marks.renderOrder = 0; blow.renderOrder = 3;
@@ -107,6 +108,7 @@ export function makeMarks(board) {
     hit(i, tint) {
       const m = plan[i]; warned = null; if (!m) return;
       const own = m.light ? cells : m.cells, xs = own.map(s => at(s.c, s.r)[0]), zs = own.map(s => at(s.c, s.r)[1]); if (!xs.length) return;
+      if (m.light) { const day = m.cells.map(s => at(s.c, s.r)[0]); say.sun.value.set(Math.min(...day) - .5, Math.max(...day) + .5); }
       const x0 = Math.min(...xs) - .5, z0 = Math.min(...zs) - .5, w = Math.max(...xs) + .5 - x0, d = Math.max(...zs) + .5 - z0;
       say.box.value.set(x0, z0, w, d); say.heart.value.set(x0 + w / 2, z0 + d / 2); say.tint.value.set(tint); say.how.value = HOW[m.id] ?? 3;
       strike = {t: 0, life: say.how.value === 0 ? .95 : .85}; say.show.value = 1;

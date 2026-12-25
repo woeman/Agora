@@ -15,6 +15,6 @@
     },
   };
   const page = location.pathname.split('/').pop(), mode = new URLSearchParams(location.search).get('mode') || '';
-  const saga = /^saga(\.html)?$/.test(page) || /^agora(\.html)?$/.test(page) && mode.startsWith('saga');
+  const saga = /^saga(\.html)?$/.test(page) || /^agora(\.html)?$/.test(page) && /^(saga|boss-)/.test(mode);
   if (saga && !open()) location.replace('../../index.html?saga=locked');
 })();
