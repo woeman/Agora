@@ -17,287 +17,320 @@ export const PLAIN=[0xbfe0ff,0xffffff,0xbfe0ff];
 // When the spell leaves the wand, when it arrives, and when the last of it is gone (seconds).
 export const LEAVES=.7,LANDS=1.4,LIFE=3.1;
 
-const p=new V(),q=new V(),r=new V(),w=new V(),m=new V();
-const SOFT={line:.85,path:.8};
-// An even stroke: tinted ink under the light, so that it still shows against pale sandstone.
+const p=new V(),q=new V(),r=new V(),w=new V(),m=new V(),h=new V();
+
+// ---- What the spells are made of: light, fire, smoke and lightning. No outlines and no props (Will, Dec 25: "less
+// cartoony, more epic").
+const NIGHT=0x0a0812;
+// a beam: a thin hot core in a wide fall of light, over a breath of shadow that lets it show on pale stone
 function line(b,from,to,width,col,a){
-  w.subVectors(to,from).cross(b.view).normalize().multiplyScalar(width*1.7);
-  b.smoke.strip(from,w,to,w,col,a*SOFT.line,a*SOFT.line);
-  w.multiplyScalar(1/1.7);b.glow.strip(from,w,to,w,col,a,a);
+  w.subVectors(to,from).cross(b.view).normalize().multiplyScalar(width*3);
+  b.smoke.strip(from,w,to,w,NIGHT,a*.16,a*.16);b.glow.strip(from,w,to,w,col,a,a);
 }
-function path(b,f,width,col,a,n=18){
-  b.curve(f,width*1.7,col,a*SOFT.path,n,0,0,b.smoke);b.curve(f,width,col,a,n);
-}
-// a point on the picture plane, or on a level circle, around c
+function path(b,f,width,col,a,n=18){b.curve(f,width*2.6,col,a,n);}
 const flat=(b,o,c,x,y)=>o.copy(c).addScaledVector(b.right,x).addScaledVector(b.up,y);
 const round=(o,c,rad,ang,y=0)=>o.set(c.x+rad*cos(ang),c.y+y,c.z+rad*sin(ang));
-// edges between corners, each growing from its first end
-function wire(b,corners,edges,grow,width,col,a){
-  if(grow<=0)return;
-  for(const [i,j] of edges)line(b,corners[i],r.lerpVectors(corners[i],corners[j],Math.min(1,grow)),width,col,a);
+const few=(b,n)=>b.lite?Math.ceil(n*.5):n;
+// a column of light from the floor
+function pillar(b,foot,tall,wide,col,core,a){
+  p.copy(foot).setY(.04);q.copy(foot).setY(tall);
+  w.copy(b.right).multiplyScalar(wide);b.smoke.strip(p,w,q,w,NIGHT,.3*a,0);b.glow.strip(p,w,q,w,col,.85*a,0);
+  w.multiplyScalar(.34);b.glow.strip(p,w,q,w,core,a,0);
 }
+// tongues of flame winding up round a champion, drawn in towards the top
+function fire(b,foot,rad,tall,n,colours,a,t,s,turn=1.5,width=.3){
+  n=few(b,n);
+  for(let i=0;i<n;i++){
+    const g=i*tau/n+t*turn+s,high=tall*(.7+.45*b.rand(s+i));
+    b.curve((o,u)=>round(o,foot,rad*(1-.42*u),g+1.25*u*Math.sign(turn)+.12*sin(u*6+t*5+i),.03+high*u),
+      width*(.8+.4*b.rand(s+i+7)),colours[i%colours.length],a,8,6,t*1.1+i*.7);
+  }
+}
+// slow cloud turning about a point
+function cloud(b,c,rad,n,col,a,t,s,flatness=.45,puff=.62){
+  n=few(b,n);
+  for(let i=0;i<n;i++){
+    const g=i*2.4+t*.7,far=rad*(.35+.65*b.rand(s+i)),z=.85+.3*b.rand(s+i+5);
+    round(h,c,far,g,(b.rand(s+i+9)-.5)*rad*flatness);
+    b.smoke.tile(h,b.right,b.up,rad*puff*z,rad*puff*.8*z,col,a,2,s*.13+i+t*.45);
+  }
+}
+// lightning along any course; it strikes, gutters and strikes again
+function bolt(b,course,width,col,a,t,s,jag=.13,n=20){
+  const beat=Math.floor(t*14),live=.55+.45*b.rand(beat+s);
+  for(let j=0;j<(b.lite?1:2);j++)b.curve((o,u)=>{course(o,u);const k=jag*(j?1.9:1)*sin(u*PI)**.4;
+    o.addScaledVector(b.right,(b.rand(s+j*7+u*53+beat)-.5)*k).addScaledVector(b.up,(b.rand(s+j*7+u*91+beat+3)-.5)*k);},
+    width*(j?1.3:3),j?col:0xffffff,a*live*(j?.8:1),n);
+  b.curve(course,width*7,col,a*live*.55,Math.ceil(n*.5));
+}
+// embers or motes carried upwards
+function rise(b,foot,rad,tall,n,colours,a,t,s,size=.06){
+  n=few(b,n);
+  for(let i=0;i<n;i++){
+    const u=(b.rand(s+i)+t*(.35+.35*b.rand(s+i+3)))%1,g=i*2.4+t*1.1+u*2;
+    round(p,foot,rad*(.3+.7*b.rand(s+i+11)),g,.05+tall*u);
+    b.gleam(p,size*(.6+.9*b.rand(s+i+21)),colours[i%colours.length],a*sin(u*PI)*1.3);
+  }
+}
+// an engraved seal hung upright behind the champion, turning
+function halo(b,c,rad,col,a,turn,kind=4,t=0){
+  const x=cos(turn),y=sin(turn);
+  q.copy(b.right).multiplyScalar(x).addScaledVector(b.up,y);r.copy(b.right).multiplyScalar(-y).addScaledVector(b.up,x);
+  p.copy(c).addScaledVector(b.view,-.35);
+  b.glow.tile(p,q,r,rad,rad,col,a,kind,t);b.glow.tile(p,q,r,rad*1.15,rad*1.15,col,a*.35,1);
+}
+// shafts of light falling from one point, fanned over the floor
+function shafts(b,from,foot,spread,n,wide,col,a,t,s){
+  for(let i=0;i<n;i++){
+    const x=(i-(n-1)/2)/Math.max(1,(n-1)/2);
+    m.copy(foot).addScaledVector(b.right,x*spread).setY(.03);h.copy(from).addScaledVector(b.right,x*spread*.22);
+    w.subVectors(m,h).cross(b.view).normalize().multiplyScalar(wide*(.8+.35*sin(t*1.7+i*2.3+s)));
+    b.glow.strip(h,w,m,w,col,a*(.55+.3*sin(t*2.3+i*1.9)),a*.5);
+  }
+}
+
 const corners=n=>Array.from({length:n},()=>new V());
-
 const OCTA=corners(6),OCTA_EDGES=[[0,1],[1,2],[2,3],[3,0],[4,0],[4,1],[4,2],[4,3],[5,0],[5,1],[5,2],[5,3]];
-const CUBE=corners(8),CUBE_EDGES=[[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]];
-const HEAD=corners(4),SQUARE=corners(4),SQUARE_EDGES=[[0,1],[1,2],[2,3],[3,0]];
 const DIPPER=[[-.78,.1],[-.5,.24],[-.24,.2],[.02,.1],[.1,-.13],[.46,-.12],[.5,.14]];
-const DIPPER_EDGES=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]],STARS=corners(7);
+const STARS=corners(7);
 
-function question(b,at,size,draw,col,a,lean){
-  const c=cos(lean),s=sin(lean),put=(o,x,y)=>flat(b,o,at,size*(x*c-y*s),size*(x*s+y*c));
-  path(b,(o,u)=>{
-    const v=u*draw;
-    if(v<.74){const g=PI-v/.74*1.5*PI;put(o,.27*cos(g),.27*sin(g)+.12);}
-    else put(o,0,-.15-.24*(v-.74)/.26);
-  },.05*size,col,a,34);
-  if(draw>.95)b.gleam(put(q,0,-.56),.17*size,col,1.5*a);
-}
-
-// The picture each spell opens into. c: colours; at: {mid, foot, head, size} of the one it reaches; k: 0 to 1; a: how
-// strongly it shows; t: seconds since it opened; s: a seed.
+// What each spell opens into. c: colours; at: {mid, foot, head, size} of the one it reaches; k: 0 to 1; a: how strongly
+// it shows; t: seconds since it opened; s: a seed.
 export const SPELLS={
-  // The question. Answer it and there are two more.
+  // A storm that asks a question. The lightning is in the shape of one.
   socrates(b,c,at,k,a,t,s){
-    const {head,size}=at,up=.1*b.ease(k*2);
-    question(b,p.copy(head).setY(head.y+up+.42*size),size*1.05,b.ease(k*3),c[0],a,.08*sin(t*3));
-    for(const i of [-1,1]){
-      const v=b.ease((k-.3-.08*i)*3.4);
-      if(v>0)question(b,flat(b,m,head,i*.56*size,(.06+.1*v)*size),size*.5,v,c[i<0?2:0],a*v,-i*.3);
-    }
-    b.floor(at.foot,.85*size,c[0],.5*a,4,t*.4);
+    const {foot,head,size}=at,hook=(o,u)=>{
+      if(u<.7){const g=PI-u/.7*1.5*PI;flat(b,o,head,.52*size*cos(g),.52*size*sin(g)+1.35*size);}
+      else flat(b,o,head,0,(.83-(u-.7)/.3*1.05)*size);
+    };
+    cloud(b,m.copy(head).setY(head.y+1.5*size).clone(),1.05*size,9,0x1a2c5c,.8*a,t,s,.4);
+    bolt(b,hook,.034*size,c[0],a*(k<.72?1:.4),t,s,.14*size,26);
+    b.gleam(flat(b,p,head,0,-.3*size),.5*size,c[0],a*(.7+.3*sin(t*31)));
+    fire(b,foot,.72*size,1.15*size,6,[c[0],0x8fc0ff],.8*a,t,s);
+    b.floor(foot,1.25*size,c[0],.7*a,4,t*.4);rise(b,foot,.9*size,2*size,12,[c[1],c[0]],a,t,s);
   },
-  // The Form, turning slowly, and on the floor the shadow the rest of us are allowed to see.
-  plato(b,c,at,k,a,t){
-    const {mid,foot,size}=at,R=.92*size,H=1.05*size,y=mid.y+.06*sin(t*2);
-    for(let i=0;i<4;i++)OCTA[i].set(mid.x+R*cos(t*.9+i*PI/2),y,mid.z+R*sin(t*.9+i*PI/2));
-    OCTA[4].set(mid.x,y+H,mid.z);OCTA[5].set(mid.x,Math.max(.08,y-H),mid.z);
-    wire(b,OCTA,OCTA_EDGES,b.ease(k*2.6),.03*size,c[0],a);
-    for(let i=0;i<6;i++)b.gleam(OCTA[i],.15*size,c[2],a);
-    b.floor(foot,.95*size,0x160a24,.75*a,8,t*.2,b.smoke);
-    for(let i=0;i<4;i++){p.copy(OCTA[i]).setY(.08);q.copy(OCTA[(i+1)%4]).setY(.08);b.dash(p,q,.03,c[0],.4*a);}
+  // The cave, then the sun outside it, and the Form turning in its light.
+  plato(b,c,at,k,a,t,s){
+    const {mid,foot,head,size}=at,dawn=b.ease(k*2.6),y=head.y+.75*size;
+    cloud(b,mid,1.35*size,11,0x1c0d30,.85*a,t,s,.9);
+    m.copy(head).setY(y);const sun=m.clone();
+    shafts(b,sun,foot,1.25*size,b.lite?4:7,.26*size,c[2],.55*a*dawn,t,s);
+    halo(b,sun,1.05*size*dawn,c[0],.75*a,t*.35);
+    b.gleam(sun,1.1*size*dawn,c[2],.5*a);
+    for(let i=0;i<4;i++)round(OCTA[i],sun,.5*size*dawn,t*.9+i*PI/2);
+    OCTA[4].copy(sun).setY(y+.62*size*dawn);OCTA[5].copy(sun).setY(y-.62*size*dawn);
+    for(const [i,j] of OCTA_EDGES)line(b,OCTA[i],OCTA[j],.018*size,c[1],.75*a);
+    for(let i=0;i<6;i++)b.gleam(OCTA[i],.2*size,c[1],a);
+    b.floor(foot,1.3*size,c[0],.8*a,4,-t*.3);rise(b,foot,size,1.9*size,10,[c[2],c[0]],a,t,s);
   },
-  // Too much comes down, too little comes up, and they agree in the middle. Then laurels.
+  // Too much comes down, too little comes up, and where they meet everything grows.
   aristotle(b,c,at,k,a,t,s){
-    const {mid,foot,size}=at,meet=b.ease(k*2.4),R=.72*size;
+    const {mid,foot,size}=at,meet=b.ease(k*2.6),bloom=b.ease((k-.3)*3);
     for(const i of [-1,1]){
-      const y=(1-meet)*i*.85*size;
-      path(b,(o,u)=>{round(o,mid,R,u*tau+i*t,y);o.y=Math.max(.08,o.y);},.045*size,i>0?c[2]:c[0],a,26);
+      p.copy(mid);p.y=Math.max(.09,mid.y+i*(1-meet)*1.5*size);const R=1.05*size;
+      b.glow.tile(p,b.X,b.Z,R,R,i>0?c[2]:c[0],a,4,t*i*.8);b.glow.tile(p,b.X,b.Z,R,R,i>0?c[2]:c[0],.5*a,1);
     }
-    const flash=meet>.98?Math.max(0,1-(k-.42)*4):0;
-    if(flash>0)b.gleam(mid,1.1*size,c[1],flash*a);
-    for(let i=0;i<(b.lite?7:14);i++){
-      const v=b.clamp(k*1.5-.3-.02*i),g=i*2.4+t*1.3;
-      if(v<=0)continue;
-      round(p,mid,R*(1+.25*v),g,.1*sin(i*3)*size);round(q,mid,R*(1.1+.25*v),g+.2,.1*sin(i*3)*size+.13*size);
-      leaf(b,p,q,.11*size,i%3?c[0]:c[2],a*Math.min(1,v*3));
+    const flash=Math.max(0,1-Math.abs(k-.36)*7);if(flash>0)b.gleam(mid,2*size,c[1],flash*a);
+    pillar(b,foot,3*size,.55*size,c[0],c[1],a*bloom*(1-k*.5));
+    for(let i=0,n=few(b,30);i<n;i++){
+      const u=(b.rand(s+i)+t*.5)%1,g=i*2.4+t*2.6+u*3,R=(.55+.55*b.rand(s+i+4))*size;
+      round(p,foot,R,g,.1+2.1*u*size);round(q,foot,R,g+.17,.16+2.1*u*size);leaf(b,p,q,.07*size,i%4?c[0]:c[2],a*bloom*sin(u*PI)**.5);
     }
-    b.floor(foot,.8*size,c[2],.45*a,4,t*.3);
+    fire(b,foot,.8*size,1.1*size,4,[c[0],c[2]],.45*a*bloom,t,s);
   },
-  // He asked for one thing: to stop standing in the daylight. It comes down in a shaft, with the dust in it.
+  // He asked for one thing: to stop standing in the daylight.
   diogenes(b,c,at,k,a,t,s){
     const {mid,foot,head,size}=at,open=b.ease(k*3);
-    p.set(mid.x-.5*size,mid.y+2.9*size,mid.z-.3*size);q.copy(foot).setY(.05);
-    for(let i=-2;i<=2;i++){ // five even rays, fanned: one widening strip would crease
-      m.copy(q).addScaledVector(b.right,i*.24*size*open);r.copy(p).addScaledVector(b.right,i*.09*size);
-      w.subVectors(m,r).cross(b.view).normalize().multiplyScalar((.34+.05*sin(t*2+i*2))*size*open);
-      b.smoke.strip(r,w,m,w,0xffd98a,.05*a,.26*a);b.glow.strip(r,w,m,w,c[0],.08*a,.34*a);
-    }
-    b.floor(foot,1.15*size*open,c[0],.8*a,1);b.floor(foot,.95*size*open,c[1],.4*a,7,t*.3);
-    for(let i=0;i<(b.lite?8:18);i++){
-      const u=(b.rand(s+i)+t*.13)%1,g=i*2.4+t*.4;
-      round(m,foot,(.2+.55*u)*size*b.rand(s+i+40),g,(1-u)*2*size+.1);
-      b.gleam(m,.06*size,i%4?c[1]:c[2],a*sin(u*PI)*1.2);
-    }
+    const sun=new V().copy(head).addScaledVector(b.right,-.7*size).setY(head.y+2.1*size);
+    cloud(b,sun,1.1*size,6,0x4a3216,.55*a,t,s,.35);
+    b.gleam(sun,1.5*size*open,c[0],a);b.gleam(sun,.6*size*open,c[1],a*1.2);
+    shafts(b,sun,foot,1.2*size*open,b.lite?5:9,.3*size,c[0],.62*a,t,s);
+    b.floor(foot,1.5*size*open,c[0],.9*a,1);b.floor(foot,1.15*size*open,c[1],.45*a,7,t*.3);
+    b.gleam(mid,1.1*size*open,c[0],.4*a);
+    rise(b,foot,1.05*size,2.3*size,26,[c[1],c[0],c[1],c[2]],a*.9,t*.45,s,.05);
   },
-  // Heaven is round, earth is square, and everyone is in the right place under the blossom.
+  // The gate opens, everyone is in their right place, and the blossom comes through.
   confucius(b,c,at,k,a,t,s){
-    const {mid,foot,size}=at,grow=b.ease(k*2.5),R=.95*size;
-    m.copy(foot).setY(.085);
-    path(b,(o,u)=>round(o,m,R,u*tau*grow-PI/2),.045*size,c[0],a,30);
-    for(let i=0;i<4;i++)round(SQUARE[i],m,R*.96,i*PI/2+PI/4);
-    wire(b,SQUARE,SQUARE_EDGES,b.ease(k*3-.5),.036*size,c[1],a);
-    for(let i=0;i<(b.lite?10:22);i++){
-      const u=(b.rand(s+i)*.6+t*.42)%1,g=i*2.4+t*1.1+u*2,far=(.35+.65*b.rand(s+i+9))*size;
-      round(p,foot,far,g,(1.75-1.7*u)*size+.1);
-      const spin=t*4+i;q.copy(p);q.x+=.13*size*cos(spin);q.y+=.07*size*sin(spin*1.3);q.z+=.13*size*sin(spin);
-      leaf(b,p,q,.12*size,i%4?c[2]:0xffd9e4,a*sin(u*PI)**.5);
+    const {foot,size}=at,grow=b.ease(k*2.8);
+    for(const j of b.lite?[0]:[-1,1,0]){
+      const tall=(j?.95:1.45)*size*grow;
+      p.copy(foot).addScaledVector(b.right,j*1.05*size).addScaledVector(b.view,-.45);p.y=tall+.04;
+      b.glow.tile(p,b.right,b.Y,(j?.55:.85)*size,tall,j?c[0]:c[2],a*(j?.7:1),3,t*2);
+    }
+    cloud(b,m.copy(foot).setY(.35).clone(),1.2*size,7,0x4a1016,.6*a,t,s,.2);
+    b.floor(foot,1.3*size,c[0],.9*a,4,t*.35);b.floor(foot,1.5*size,c[0],.5*a,1);
+    fire(b,foot,.95*size,.8*size,5,[c[0],0xffb060],.6*a,t,s,-1.3);
+    for(let i=0,n=few(b,30);i<n;i++){
+      const u=(b.rand(s+i)*.8+t*.5)%1,g=i*2.4+t*1.9+u*2.4,far=(.35+.85*b.rand(s+i+9))*size;
+      round(p,foot,far,g,(2.3-2.25*u)*size+.08);
+      const spin=t*5+i;q.set(p.x+.09*size*cos(spin),p.y+.06*size*sin(spin*1.3),p.z+.09*size*sin(spin));
+      leaf(b,p,q,.055*size,i%3?c[2]:0xffd9e4,a*sin(u*PI)**.5);
     }
   },
-  // Three axes, one box, and a point he is certain of.
-  descartes(b,c,at,k,a,t){
-    const {mid,foot,size}=at,R=.62*size,low=Math.max(.09,mid.y-R),turn=.5+.15*sin(t*.8),far=1.75*b.ease(k*3);
-    for(let i=0;i<8;i++){
-      const x=(i&1?1:-1)*R,z=(i&2?1:-1)*R;
-      CUBE[i].set(mid.x+x*cos(turn)-z*sin(turn),low+(i&4?2*R:0),mid.z+x*sin(turn)+z*cos(turn));
+  // Something vast and dark deceives him about everything. One point of light it cannot touch.
+  descartes(b,c,at,k,a,t,s){
+    const {mid,foot,head,size}=at,sure=b.ease((k-.16)*4),dark=1-.6*sure;
+    cloud(b,m.copy(head).setY(head.y+.5*size).clone(),1.35*size,12,0x0c1222,a*dark,t,s,.95);
+    for(const i of [-1,1])b.gleam(flat(b,p,head,i*.3*size,.95*size),.24*size,0xff5a3c,a*(1-sure));
+    for(let i=0;i<3;i++){ // the three axes, as beams through the point
+      const g=t*.25+i*2*PI/3;
+      if(i<2){round(p,mid,-2.1*size*sure,g*1);round(q,mid,2.1*size*sure,g*1);p.y=q.y=.09;}else{p.copy(foot).setY(.05);q.copy(foot).setY(3.2*size*sure);}
+      line(b,p,q,.055*size,i===2?c[1]:c[0],a*sure);
     }
-    wire(b,CUBE,CUBE_EDGES,b.ease(k*3-.7),.026*size,c[0],a);
-    for(const i of [1,2,4]){ // the axes run out along the box's own edges from its first corner
-      p.copy(CUBE[0]);q.lerpVectors(CUBE[0],CUBE[i],far);line(b,p,q,.034*size,c[2],a);b.gleam(q,.16*size,c[2],a);
-    }
-    q.lerpVectors(CUBE[7],mid,.25+.1*sin(t*2));
-    const sure=b.ease(k*4-1.6);
-    b.gleam(q,.3*size*sure,c[1],a*1.3);
-    for(const i of [3,5,6])b.dash(q,p.lerpVectors(q,CUBE[i],sure),.016*size,c[1],.7*a);
+    halo(b,mid,1.3*size*sure,c[0],.7*a,t*.3);b.floor(foot,1.35*size*sure,c[0],a,4,-t*.4);
+    b.gleam(mid,(1.2+.15*sin(t*9))*size*sure,c[0],.6*a);b.gleam(mid,.45*size*sure,0xffffff,a);
+    if(sure>.5)for(let j=0;j<few(b,3);j++){const g=j*2.1+Math.floor(t*5);bolt(b,(o,u)=>round(o,mid,1.25*size*u,g+.4*u,(.5-j*.4)*u*size),.016*size,c[0],.8*a,t,s+j,.2*size,9);}
+    rise(b,foot,size,2*size,10,[c[1],c[2]],a*sure,t,s);
   },
-  // Everyone agrees to be frightened of the same hat.
+  // Leviathan gets up out of the dark, crowned, and everyone agrees to behave.
   hobbes(b,c,at,k,a,t,s){
-    const {head,foot,size}=at,drop=b.ease(k*2.8),R=.4*size;
-    m.copy(head);m.y+=(.95-.8*drop)*size;
-    path(b,(o,u)=>round(o,m,R,u*tau+t*.5),.05*size,c[0],a,22);
-    path(b,(o,u)=>round(o,m,R,u*tau+t*.5,.09*size),.03*size,c[0],a,22);
-    for(let i=0;i<8;i++){
-      const g=i*tau/8+t*.5,tall=(i%2?.24:.4)*size;
-      round(p,m,R,g-.2,.09*size);round(q,m,R*1.12,g,.09*size+tall);line(b,p,q,.026*size,c[0],a);
-      round(p,m,R,g+.2,.09*size);line(b,p,q,.026*size,c[0],a);
-      b.gleam(q,.12*size,i%2?c[1]:c[2],a*1.2);
+    const {head,foot,size}=at,up=b.ease(k*2.2),top=.4*size+1.45*size*up;
+    b.floor(foot,1.5*size*up,0x05070b,a,8,t*.2,b.smoke);
+    for(let i=0,n=few(b,16);i<n;i++){
+      const v=i/(n-1),g=i*2.4+t*.9;round(p,foot,(.75-.3*v)*size,g,.15+top*v);
+      b.smoke.tile(p,b.right,b.up,(.72-.12*v)*size,(.62-.1*v)*size,i%3?0x1b2532:0x435670,a,2,s+i+t*.5);
     }
-    const set=b.clamp((k-.34)*4);
-    b.floor(foot,1.05*size*b.ease(set),0x0b0f16,.8*a,8,t*.2,b.smoke);
-    b.floor(foot,1.1*size*b.ease(set),c[2],.8*a*set,7,t*.5);
-    b.haze(foot,b.clamp(k*1.1),s,.95*size,0x5d6b78,.5*a,7);
+    const brow=new V().copy(foot).setY(top+.12*size);
+    for(const i of [-1,1]){flat(b,p,brow,i*.2*size,-.12*size);b.gleam(p,.26*size,c[2],a*b.ease(k*5-1));b.gleam(p,.08*size,0xffe0c0,1.3*a*b.ease(k*5-1));}
+    for(let i=0;i<9;i++){ // the crown: blades of cold light
+      const g=i*tau/9+t*.3,tall=(i%2?.4:.62)*size*b.ease(k*4-.8);
+      round(p,brow,.42*size,g,.12*size);round(q,brow,.52*size,g,.12*size+tall);
+      w.subVectors(q,p).cross(b.view).normalize().multiplyScalar(.085*size);r.copy(w).multiplyScalar(.15);
+      b.glow.strip(p,w,q,r,c[0],a,.9*a);
+    }
+    for(let j=0;j<few(b,3);j++){const g=j*2.1+Math.floor(t*4)*1.7;bolt(b,(o,u)=>round(o,foot,(.25+.75*u)*size,g+u*.8,top*(1-u)+.06),.022*size,c[0],a,t,s+j,.3*size,12);}
+    b.floor(foot,1.45*size,c[2],.55*a,7,t*.5);
   },
-  // The starry heavens above, the moral law within, and a perfectly straight line between them.
-  kant(b,c,at,k,a,t){
-    const {mid,head,size}=at;
+  // The starry heavens above, the moral law within.
+  kant(b,c,at,k,a,t,s){
+    const {mid,head,foot,size}=at,sky=new V().copy(head).setY(head.y+1.35*size),night=b.ease(k*3);
+    cloud(b,sky,1.7*size,13,0x10143a,.9*a*night,t*.5,s,.42);
+    for(let i=0,n=few(b,34);i<n;i++){
+      const x=(b.rand(s+i)*2-1)*1.6,y=(b.rand(s+i+50)*2-1)*.62;
+      flat(b,p,sky,x*size,(y+.18*x)*size);b.gleam(p,(.04+.09*b.rand(s+i+90)**3)*size,i%5?0xcfd8ff:c[2],a*night*(.55+.45*sin(t*7+i*2)));
+    }
     for(let i=0;i<7;i++){
-      flat(b,STARS[i],head,DIPPER[i][0]*1.25*size,DIPPER[i][1]*1.2*size+.52*size);
-      const v=b.ease(k*7-i*.45);
-      b.gleam(STARS[i],(.2+.05*sin(t*5+i*2))*size*v,c[1],a*1.3);
-      flat(b,p,STARS[i],0,.13*size*v);flat(b,q,STARS[i],0,-.13*size*v);b.dash(p,q,.014*size,c[0],a);
-      flat(b,p,STARS[i],.13*size*v,0);flat(b,q,STARS[i],-.13*size*v,0);b.dash(p,q,.014*size,c[0],a);
+      flat(b,STARS[i],sky,DIPPER[i][0]*1.6*size,DIPPER[i][1]*1.5*size);const v=b.ease(k*6-i*.3);
+      b.gleam(STARS[i],.34*size*v,c[0],a);b.gleam(STARS[i],.13*size*v,0xffffff,a*1.3);
     }
-    DIPPER_EDGES.forEach(([i,j],n)=>{const v=b.ease(k*7-n*.45-.4);if(v>0)line(b,STARS[i],r.lerpVectors(STARS[i],STARS[j],v),.017*size,c[0],.8*a);});
-    const law=b.ease(k*3-1.3);
+    const law=b.ease(k*3-.9);
     if(law>0){
-      p.copy(STARS[3]);q.lerpVectors(p,mid,law);line(b,p,q,.024*size,c[2],a);
-      b.gleam(mid,(.55+.12*sin(t*6))*size*law,c[0],a);b.floor(at.foot,.85*size*law,c[0],.6*a,4,0);
+      shafts(b,sky,foot,.5*size,3,.3*size,c[0],.6*a*law,t,s);
+      p.copy(sky);q.lerpVectors(sky,h.copy(foot).setY(.05),law);line(b,p,q,.075*size,c[1],a);
+      b.gleam(mid,(1+.15*sin(t*6))*size*law,c[0],a);b.floor(foot,1.3*size*law,c[0],a,4,0);b.floor(foot,1.5*size*law,c[0],.6*a,1);
     }
   },
-  // He philosophises with a hammer. The champion is the anvil, and rings like it. What follows, follows forever.
+  // The sun falls out of the sky like a hammer. What follows, follows forever.
   nietzsche(b,c,at,k,a,t,s){
-    const {head,foot,mid,size}=at,blow=.24,fall=k<blow?(k/blow)**3:1,back=k<blow?0:.35*b.ease((k-blow)*3);
-    const lean=1.35*(1-fall)+back,L=1.05*size;
-    // the hand end of the handle stays put; the head swings down onto the champion's
-    flat(b,p,head,.95*size,.2*size);
-    const g=PI-lean;q.copy(p).addScaledVector(b.right,L*cos(g)).addScaledVector(b.up,L*sin(g));
-    const fade=a*(1-b.ease((k-.5)*3));
-    if(fade>.01){
-      line(b,p,q,.07*size,0xb06f38,fade);
-      const nx=-sin(g),ny=cos(g);
-      flat(b,m,q,nx*.24*size,ny*.24*size);const far=flat(b,r,q,-nx*.24*size,-ny*.24*size);
-      w.subVectors(far,m).cross(b.view).normalize().multiplyScalar(.24*size);
-      for(let i=0;i<3;i++)b.smoke.strip(m,w,far,w,0x3b3842,fade,fade);
-      w.multiplyScalar(.5);
-      HEAD[0].copy(m).add(w);HEAD[1].copy(far).add(w);HEAD[2].copy(far).sub(w);HEAD[3].copy(m).sub(w);
-      for(let i=0;i<4;i++)line(b,HEAD[i],HEAD[(i+1)%4],.035*size,c[2],fade);
+    const {head,foot,mid,size}=at,blow=.2,fall=k<blow?(k/blow)**2.4:1,hot=[0xff7a26,c[0],c[2]];
+    if(k<blow){
+      const sun=new V().copy(head).addScaledVector(b.right,1.3*size*(1-fall));sun.y+=2.4*size*(1-fall);
+      const back=new V().copy(sun).addScaledVector(b.right,.75*size);back.y+=1.5*size;
+      b.gleam(sun,1.3*size,0xff5a1e,a);b.gleam(sun,.6*size,c[1],1.3*a);
+      for(let j=0;j<few(b,4);j++)b.curve((o,u)=>{o.lerpVectors(back,sun,u);o.addScaledVector(b.right,.16*(j-1.5)*(1-u)*size);},.42*size,hot[j%3],a,7,6,t*3+j);
+      b.lamp(sun,0xff7a26,1.2);return;
     }
-    if(k>blow){
-      const u=(k-blow)/(1-blow);
-      b.gleam(p.copy(head).setY(head.y+.05),1.2*size,c[1],Math.max(0,1-u*5));
-      b.sparks(p,b.clamp(u*1.1),s,c[2],1.2*size,b.lite?12:26);
-      b.cracks(foot,b.clamp(u),s,.95*size,c[0],6);
-      for(const i of [0,1])path(b,(o,v)=>round(o,mid,.82*size,t*4.4+i*PI+v*2.6,.12*size*sin(t*4.4+v*2.6)),.055*size*(1-.3*i),i?c[2]:c[0],a*Math.min(1,u*4),18);
-    }
+    const u=(k-blow)/(1-blow),burst=Math.max(0,1-u*4);
+    if(burst>0){b.gleam(mid,3.1*size,0xff6a22,burst);b.gleam(mid,1.4*size,c[1],burst*1.3);}
+    b.floor(foot,1.45*size*b.ease(u*6),0x120404,.95*a,8,t*.1,b.smoke);
+    b.floor(foot,(.5+2.2*b.ease(u*1.6))*size,0xff7a2a,(1-u)*1.1,7,t);
+    b.cracks(foot,b.clamp(u*.8),s,1.7*size,0xff6a22,b.lite?5:8);
+    b.sparks(mid,b.clamp(u*1.1),s,c[2],1.7*size,b.lite?14:34);
+    for(const i of [-1,1])fire(b,foot,(i>0?.72:1.1)*size,(i>0?1.7:.95)*size,6,hot,a,t,s+i,i*2.6,.36*size); // two wheels of fire, against each other
+    cloud(b,m.copy(head).setY(head.y+.9*size).clone(),.95*size,6,0x2a1412,.6*a*b.ease(u*3),t,s,.5);
+    b.lamp(mid,0xff7a26,1.1*(1-u));
   },
-  // The man floating in empty air, still sure that he is. An astrolabe keeps the time for him.
+  // The man floating in empty air, still sure that he is.
   ibnsina(b,c,at,k,a,t,s){
-    const {mid,foot,size}=at,open=b.ease(k*2.6),R=.86*size*open;
-    for(let i=0;i<3;i++){
-      const tip=[.25,1.15,-1.05][i],turn=t*(.8-.35*i)+i*2,ring=(o,ang)=>{
-        const x=cos(ang),y=sin(ang)*sin(tip),z=sin(ang)*cos(tip),R1=R*(1-.1*i);
-        o.set(mid.x+R1*(x*cos(turn)-z*sin(turn)),Math.max(.07,mid.y+R1*y),mid.z+R1*(x*sin(turn)+z*cos(turn)));
-      };
-      path(b,(o,u)=>ring(o,u*tau),.034*size,c[i===1?2:0],a,30);
-      for(let j=0;j<(b.lite?2:4);j++){ring(p,j*tau/4+t);b.gleam(p,.17*size,c[1],a);}
-    }
-    b.floor(foot,.95*size,c[2],.6*a,4,t*.3);
-    for(let i=0;i<(b.lite?5:10);i++){
-      const u=(b.rand(s+i)+t*.45)%1;round(p,foot,.45*size,i*2.4+t,.1+1.7*u*size);
-      b.gleam(p,.075*size,i%2?c[1]:c[2],a*sin(u*PI));
-    }
+    const {foot,head,size}=at,open=b.ease(k*2.4),S=.95*size,man=new V().copy(head).setY(head.y+(.1+.42*open)*size+.05*sin(t*2)*size);
+    const behind=new V().copy(man).setY(man.y+.25*S);
+    halo(b,behind,1.12*size*open,c[2],.85*a,t*.3);
+    const limb=(x0,y0,x1,y1,x2,y2,wide)=>{ // light, not a drawing: each limb a soft stroke over a softer one
+      for(let j=0;j<2;j++)b.curve((o,u)=>{const v=1-u;flat(b,o,man,S*(v*v*x0+2*u*v*x1+u*u*x2),S*(v*v*y0+2*u*v*y1+u*u*y2));},wide*S*(j?1:2.4),j?0xbcd0ff:c[0],a*open*(j?.6:.5),9);
+    };
+    limb(0,-.1,0,.3,0,.72,.17);const lift=.1*sin(t*1.7);
+    for(const i of [-1,1]){limb(i*.02,.62,i*.34,.6,i*.62,.78+lift,.07);limb(i*.04,.02,i*.13,-.3,i*.1,-.75,.085);}
+    flat(b,p,man,0,.93*S);b.gleam(p,.26*S,c[0],.9*a*open);b.gleam(p,.13*S,0xdfe8ff,.9*a*open);
+    flat(b,p,man,0,.42*S);b.gleam(p,.2*S,c[2],1.2*a*open*(.7+.3*sin(t*6)));b.gleam(p,.8*S,c[0],.22*a*open);
+    b.floor(foot,1.3*size,c[2],.9*a,4,-t*.3);pillar(b,foot,1.5*size,.5*size,c[0],c[1],.35*a);
+    rise(b,foot,.95*size,2.4*size,16,[c[1],c[2],c[0]],a,t,s);
   },
-  // He wrote the great book of music. The ideal city turns out to be in tune.
+  // The ideal city turns out to be in tune: every wave of it can be seen.
   alfarabi(b,c,at,k,a,t,s){
-    const {mid,foot,size}=at,open=b.ease(k*2.4),turn=t*1.2;
-    const stave=(o,i,u)=>round(o,mid,.84*size,turn+u*4.6*open,(.13*(i-2)+.13*sin(u*7+t*3))*size);
-    for(let i=0;i<5;i++)path(b,(o,u)=>stave(o,i,u),.018*size,i%2?c[1]:c[0],a,24);
-    for(let i=0;i<(b.lite?4:7);i++){
-      const v=b.ease(k*6-.5*i);if(v<=0)continue;
-      stave(p,i*3%5,.08+.13*i);p.y+=.05*size*sin(t*6+i);
-      note(b,p,size*v,i%3?c[2]:c[0],a);
+    const {mid,foot,size}=at;
+    for(let i=0,n=few(b,6);i<n;i++){ // chords going up through the air
+      const u=(i/n+t*.5)%1,R=(.65+1.05*u)*size;p.copy(foot).setY(.1+2.3*u*size);
+      b.glow.tile(p,b.X,b.Z,R,R,i%2?c[0]:c[2],a*sin(u*PI)*.5,7,t+i);
     }
-    b.floor(foot,.9*size,c[0],.6*a,4,t*.4);
+    for(let i=0;i<5;i++)b.curve((o,u)=>round(o,mid,(.95+.12*sin(u*9+t*4+i))*size,t*1.5+u*5+i*.12,(.2*(i-2)+.3*sin(u*6+t*3+i*.35))*size),(i%2?.04:.08)*size,i%2?c[1]:c[0],.5*a,24);
+    halo(b,m.copy(mid).setY(mid.y+.6*size).clone(),1.35*size*b.ease(k*3),c[0],.38*a,t*.25);
+    b.gleam(mid,1.2*size,c[0],.22*a*(.75+.25*sin(t*12)));b.floor(foot,1.4*size,c[0],.65*a,4,t*.4);
+    fire(b,foot,.85*size,1.4*size,4,[c[0],c[2]],.4*a,t,s,2);rise(b,foot,size,2.3*size,14,[c[1],c[0],c[2]],a,t,s);
   },
   // The cotton touches the flame. The cotton burns. He would like you to notice that these are two separate events.
   alghazali(b,c,at,k,a,t,s){
-    const {mid,foot,head,size}=at,grow=b.ease(k*2.4);
-    m.copy(foot).setY(.085);
-    for(const h of [0,1]){for(let i=0;i<4;i++)round(SQUARE[i],m,.98*size,i*PI/2+h*PI/4+t*.25);wire(b,SQUARE,SQUARE_EDGES,grow,.036*size,h?c[1]:c[0],a);}
-    for(let i=0;i<(b.lite?5:9);i++){
-      const g=i*tau/9+t*.25,tall=(.75+.35*b.rand(s+i))*size*grow;
-      b.curve((o,u)=>{round(o,foot,(.74-.2*u)*size,g+.25*sin(u*4+t*3+i),.08+tall*u);},.17*size,i%3?c[0]:c[2],.85*a,9,6,t*.6+i);
-    }
-    p.copy(head);p.y+=(.26+.07*sin(t*2))*size;
-    for(let i=0;i<7;i++){round(q,p,.17*size,i*2.4,.13*size*sin(i*3));for(let j=0;j<2;j++)b.smoke.tile(q,b.right,b.up,.24*size,.23*size,0xf4ead8,a,1);}
-    b.gleam(p,.5*size,c[0],.35*a);
+    const {mid,foot,head,size}=at,grow=b.ease(k*2.6);
+    cloud(b,m.copy(head).setY(head.y+.7*size).clone(),1.05*size,7,0x2a1712,.7*a,t,s,.6);
+    fire(b,foot,1.05*size,1.5*size*grow,b.lite?8:9,[0xff8a34,c[0],0xffb85a],a,t,s,1.7,.36*size);
+    fire(b,foot,.55*size,2.3*size*grow,4,[c[2],0xe8f6ff],.75*a,t,s+3,-1.4,.24*size); // a cool flame inside that burns nothing
+    b.floor(foot,1.45*size,0xff7a30,.8*a,1);b.floor(foot,1.35*size*grow,c[2],.8*a,4,t*.25);
+    b.gleam(mid,.95*size,c[2],.45*a);rise(b,foot,1.05*size,2.6*size,18,[0xffc27a,0xff8a34,c[2]],a,t*1.4,s);
   },
   // for a thinker whose own hasn't been drawn yet
-  plain(b,c,at,k,a,t){
-    b.floor(at.foot,.95*at.size,c[0],a,4,t*.4);b.gleam(at.mid,.8*at.size,c[0],.6*a);
+  plain(b,c,at,k,a,t,s){
+    pillar(b,at.foot,2.6*at.size,.5*at.size,c[0],c[1],a);b.floor(at.foot,1.25*at.size,c[0],a,4,t*.4);
+    b.gleam(at.mid,at.size,c[0],.6*a);rise(b,at.foot,at.size,2*at.size,14,[c[1],c[0]],a,t,s);
   }
 };
-// a soft-edged leaf or petal, lying from one point to the other
+// a small bright leaf or petal, lying from one point to the other
 const lie=new V(),wide=new V();
 function leaf(b,from,to,width,col,a){
   lie.subVectors(to,from);const half=lie.length()*.8;lie.normalize();wide.crossVectors(lie,b.view).normalize();
   w.copy(from).lerp(to,.5);
-  for(let i=0;i<2;i++)b.smoke.tile(w,lie,wide,half,width,col,a,1);
-  b.glow.tile(w,lie,wide,half,width,col,.6*a,1);
-}
-function note(b,at,size,col,a){
-  b.smoke.tile(at,b.right,b.up,.1*size,.08*size,col,a,1);b.gleam(at,.14*size,col,1.3*a);
-  flat(b,q,at,.055*size,.02*size);flat(b,r,at,.055*size,.3*size);line(b,q,r,.016*size,col,a);
-  flat(b,q,at,.16*size,.2*size);line(b,r,q,.024*size,col,a);
+  b.smoke.tile(w,lie,wide,half,width,col,a,1);b.glow.tile(w,lie,wide,half,width,col,.8*a,1);
 }
 
-// The light drawn in to the tip, then the comet with two threads wound round it.
+// The air drawn in to the tip: smoke and sparks winding inwards, a ring closing, the light growing until it has to go.
 function gather(b,c,tip,u,s){
-  const n=b.lite?5:10;
-  b.gleam(tip,.1+.3*u*u,c[0],.9*u);b.gleam(tip,.05+.1*u,c[1],u);
-  for(let i=0;i<n;i++){
-    const v=(u*1.4+b.rand(s+i)*.8)%1,g=i*2.4+u*5,far=.5*(1-v);
-    flat(b,p,tip,far*cos(g),far*sin(g));flat(b,q,tip,far*.72*cos(g+.25),far*.72*sin(g+.25));
-    b.dash(p,q,.012,c[i%3?0:2],u*v);
+  for(let i=0,n=few(b,5);i<n;i++){const g=i*1.26+u*4,far=.42*(1-u)+.08;flat(b,p,tip,far*cos(g),far*sin(g));b.smoke.tile(p,b.right,b.up,.26,.22,c[0],.4*u*(1-u*.5),2,s+i+u);}
+  for(let i=0,n=few(b,16);i<n;i++){
+    const v=(u*1.5+b.rand(s+i))%1,g=i*2.4+v*3.4+s,far=(.35+.5*b.rand(s+i+8))*(1-v)**1.4;
+    flat(b,p,tip,far*cos(g),far*sin(g));flat(b,q,tip,far*.8*cos(g+.3),far*.8*sin(g+.3));
+    b.dash(p,q,.02,c[i%3?0:2],1.2*u*v);
   }
+  const ring=.75*(1-u)+.12;b.glow.tile(tip,b.right,b.up,ring,ring,c[0],.9*u,7,u*3);
+  b.gleam(tip,.16+.62*u*u,c[0],u);b.gleam(tip,.06+.2*u*u,0xffffff,1.2*u);b.lamp(tip,c[0],.9*u);
 }
 const from=new V(),to=new V(),side=new V();
 function arc(o,u){o.lerpVectors(from,to,u);o.y+=sin(u*PI)*(.55+.13*from.distanceTo(to));return o;}
-function fly(b,c,u,t){
-  const tail=Math.max(0,u-.34);
+// a comet: burning, smoking and shedding sparks
+function fly(b,c,u,t,s){
+  const tail=Math.max(0,u-.42),grown=Math.min(1,u*5); // no wider than it is long as it leaves
   side.subVectors(to,from).cross(b.Y).normalize();
-  for(let j=0;j<3;j++)path(b,(o,v)=>{
-    const z=tail+(u-tail)*v;arc(o,z);
-    if(!j)return;
-    const g=z*17+j*PI-t*4,wide=.15*sin(v*PI);o.addScaledVector(side,wide*cos(g));o.y+=wide*sin(g);
-  },j?.026:.07,c[j],j?.9:1,16);
-  arc(p,u);b.gleam(p,.36,c[0],1);b.gleam(p,.15,c[1],1.2);b.lamp(p,c[0],.55);
+  for(let i=0,n=few(b,7);i<n;i++){const z=tail+(u-tail)*i/n;arc(p,z);const d=.12+.2*(1-i/n);b.smoke.tile(p,b.right,b.up,d*1.5,d*1.2,c[0],.42*(i+1)/n,2,s+i+t*2);}
+  for(let j=0;j<few(b,4);j++)b.curve((o,v)=>{
+    const z=tail+(u-tail)*v;arc(o,z);const g=z*11+j*tau/4-t*7,far=.14*sin(v*PI);o.addScaledVector(side,far*cos(g));o.y+=far*sin(g);
+  },.3*grown,j%2?c[2]:c[0],.95*grown,9,6,t*3+j);
+  path(b,(o,v)=>arc(o,tail+(u-tail)*v),.075*grown,c[1],1,12);
+  for(let i=0,n=few(b,12);i<n;i++){const z=u-.4*b.rand(s+i),drop=(u-z)*2.2;if(z<0)continue;arc(p,z);p.y-=drop*drop*.5;p.addScaledVector(side,(b.rand(s+i+5)-.5)*drop*.8);b.gleam(p,.06*(1-drop*.8),c[i%2?1:2],1-drop);}
+  arc(p,u);b.gleam(p,.72,c[0],1);b.gleam(p,.26,0xffffff,1.3);b.lamp(p,c[0],.9);
 }
 
 // The whole cast, as one mark for the shared brush. e.actor is the caster (wand.js): its tip, spell and colours.
 export function drawCast(b,e){
   const me=e.actor,c=me.colours,age=e.age;
   if(age<LEAVES){gather(b,c,me.tip,age/LEAVES,e.seed);e.from.copy(me.tip);return;}
+  if(age<LEAVES+.1)e.from.copy(me.tip); // it is still on the wand as the arm comes over
   from.copy(e.from);to.copy(e.to);
-  if(age<LANDS){const u=(age-LEAVES)/(LANDS-LEAVES);fly(b,c,u*u*(1.6-.6*u),age);return;}
+  if(age<LANDS){const u=(age-LEAVES)/(LANDS-LEAVES);fly(b,c,u*u*(1.6-.6*u),age,e.seed);return;}
   open(b,e,age-LANDS,LIFE-LANDS,e.to,e.target.size||1,e.target.air?0:null);
 }
 // The same picture over the philosopher's own wand: a choice made, a champion promoted, a fight won.
 export function drawFlourish(b,e){
   const me=e.actor,up=b.ease(e.age*2);
-  to.copy(me.tip);to.y+=.2+.35*up;
+  to.copy(me.seat);to.y+=.8+.25*up; // about him, on his podium
   b.gleam(me.tip,.22,me.colours[0],1-e.age/e.life);
-  open(b,e,e.age,e.life,to,.62);
+  open(b,e,e.age,e.life,to,.8,me.seat.y);
 }
 // A lost fight: the wand coughs.
 export function drawFizzle(b,e){
@@ -305,11 +338,18 @@ export function drawFizzle(b,e){
   b.haze(me.tip,t,e.seed,.5,0x5a5560,.6,6);b.sparks(me.tip,t,e.seed,me.colours[0],.4,8);
 }
 const place={mid:new V(),foot:new V(),head:new V(),size:1};
-function open(b,e,t,life,at,size){
+function open(b,e,t,life,at,size,ground=0){
   const k=b.clamp(t/life),a=b.ease(k*7)*(1-b.ease((k-.74)/.26));
   place.size=Math.min(1.25,Math.max(.6,size));
-  place.mid.copy(at);place.foot.copy(at).setY(0);place.head.copy(at);place.head.y+=.72*place.size;
-  const burst=1-k*6;
-  if(burst>0)b.gleam(at,.95*place.size,e.actor.colours[0],burst);
-  (SPELLS[e.actor.id]||SPELLS.plain)(b,e.actor.colours,place,k,a,t,e.seed);
+  place.mid.copy(at);place.foot.copy(at).setY(ground);place.head.copy(at);place.head.y+=.72*place.size;
+  const c=e.actor.colours,burst=1-k*5,{mid,foot}=place;
+  if(burst>0){ // it lands: a flash, a ring racing out over the floor, dust, sparks and a column of light
+    b.gleam(at,2.1*place.size,c[0],burst);b.gleam(at,.9*place.size,0xffffff,burst*burst);b.lamp(mid,c[0],1.1*burst);
+  }
+  if(k<.42){
+    const u=k/.42;
+    b.floor(foot,(.4+2*b.ease(u))*place.size,c[0],1.1*(1-u),7,t*2);b.haze(foot,u,e.seed,.9*place.size,0x6a6470,.4,5);
+    b.sparks(mid,u,e.seed,c[2],1.3*place.size,b.lite?8:18);pillar(b,foot,3.4*place.size,(.75-.45*u)*place.size,c[0],c[1],(1-u)*.9);
+  }
+  (SPELLS[e.actor.id]||SPELLS.plain)(b,c,place,k,a,t,e.seed);
 }
