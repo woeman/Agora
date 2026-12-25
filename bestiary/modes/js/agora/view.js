@@ -16,7 +16,7 @@ import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
-import {floodTiles} from './fight3d.js';
+import {floodTiles, fieldTiles} from './fight3d.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, enter3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
@@ -73,7 +73,7 @@ function tipsNow() { // what the floor shows right now that the player has never
   clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
-  if (tipRound !== G.round) { const k = ['water', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
+  if (tipRound !== G.round) { const k = ['water', 'fields', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
   if ([...me.board, ...me.bench].some(u => u.star >= 2)) tipOnce('star');
@@ -184,7 +184,7 @@ function begin(opts = {}) {
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
   $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
-  if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.innerHTML = '<span>‹<span class="back-of"> Saga</span><span class="back-to"> map</span></span>'; }
+  if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = sagaMap(); back.innerHTML = '<span>‹<span class="back-of"> Saga</span><span class="back-to"> map</span></span>'; }
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   tideDrawn = null;
   $('sub').textContent = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
@@ -398,6 +398,7 @@ function drawStrip() {
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
+  if (G.on.fields) { const n = (me.fields || []).length; h += `<button class="chipx field" data-k="fields" title="Your fields" aria-label="You hold ${n} field${n === 1 ? '' : 's'}">${emblemArt('field')} <b>${n ? `${n} field${n === 1 ? '' : 's'}` : 'No fields'}</b></button>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
   if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(shortName(G.players[G.tablet]))}</b></button>`; }
   if (R.inFinale(G) && sagaGate() && !R.openCourse(G)) { const by = G.wonders[L.LAST_GATE.id].by; h += `<button class="chipx gate${by === me.id ? ' mine' : ''}" data-k="gate" title="The Ishtar Gate" aria-label="The Ishtar Gate: ${by === me.id ? 'yours' : esc(G.players[by].name) + '’s'}">${GATE_IC}<b>${by === me.id ? 'Yours' : esc(shortName(G.players[by]))}</b></button>`; }
@@ -457,7 +458,15 @@ function stripChip(k) {
   else if (k === 'waits') toast(`${byId[me.carry.cid].name} ${stars(me.carry.star)} is waiting outside. ${me.shutOut === G.round ? 'Your bench is full: free a space and it comes in next round.' : needs(me.carry)}${L.UPKEEP[me.carry.star] ? ` Then ${L.UPKEEP[me.carry.star]} gold a round.` : ''}`, 6000);
   else if (k === 'round') toast(roundTip(), 4500);
   else if (k === 'tide') toast(tideTip(), 6500);
+  else if (k === 'fields') toast(fieldTip(), 7500);
 }
+// Saga's fields: what one does, who has them, when they pay
+function fieldTip() {
+  const n = p => (p.fields || []).length, top = R.rivals(G).sort((a, b) => n(b) - n(a))[0];
+  return `Whoever starts a fight on a field gains ${Math.round((L.FIELD.hp - 1) * 100)}% health. Win, and your best survivor’s square becomes one, or you take the loser’s newest. Each pays ${L.FIELD.pay} gold on the carousel’s day. You can hold ${L.FIELD.max}.` + (top && n(top) ? ` ${top.name} has ${n(top)}.` : '');
+}
+// yours, and while a fight is on, your opponent's across the line
+const fields = opp => G.on.fields ? [...R.you(G).fields || [], ...(opp?.fields || []).map(f => ({c: f.c, r: ROWS - 1 - f.r}))].map(f => ({...f, open: !(G.fight?.B.units || R.you(G).board).some(u => u.c === f.c && u.r === f.r)})) : [];
 // Saga's water: a few words, then the numbers
 function tideTip() {
   const st = R.stageOf(G), lv = L.tideOf(st), high = lv >= L.TIDE_HIGH;
@@ -602,6 +611,7 @@ function drawFloor() {
   f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
   for (const t of floods()) if (t.r >= HALF) h += `<div class="flood" title="Flooded" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  for (const t of fields()) h += `<div class="field-sq" title="Your field" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
   const guide=tileGuide(selU);
   if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
@@ -623,7 +633,7 @@ function drawFloor3d(me, f, selU) {
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote);
-  floodTiles(floods());
+  floodTiles(floods()); fieldTiles(fields());
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})),
     sel?.type==='item' ? itemGuide(sel.idx) : tileGuide(selU), false, watching(me))?.trackPromotions(me);
   // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
@@ -1342,7 +1352,7 @@ document.querySelector('.top .back').addEventListener('click', e => {
   modal('<h2>Leave this match?</h2><p>A match in progress isn’t saved. You are at ' + R.label(G) + '.</p><div class="row"><button class="btn pri" data-done>Keep playing</button><button class="btn" data-leave>Leave</button></div>', false);
   $('box').onclick = e => { if (e.target.closest('[data-leave]')) location.assign(to); else if (e.target.closest('[data-done]')) { close(); if (G.pending.length) next(); } };
 });
-function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(location.search)) : '../../index.html'){
+function leaveGame(to = G.setup.saga ? sagaMap() : G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(location.search)) : '../../index.html'){
   location.assign(to);
   G=null;
   useMatchArena(null);
@@ -1352,6 +1362,7 @@ function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallow
 }
 // Saga: which encounter this is, and what its results screen offers. The win itself is kept as soon as it is settled.
 const sagaHere = () => Saga.encounter(G.setup.sagaMap || 1);
+const sagaMap = (e = sagaHere()) => 'saga.html?region=' + Saga.regionOf(e);
 function keepSagaWin() {
   if (!G.setup.saga || G.setup.trial || !G.over?.won || G.sagaKept != null) return;
   G.travellers = travellers();
@@ -1374,10 +1385,10 @@ function travellers() {
 function travelChoice() {
   if (!G.travellers || !G.sagaKept) return '';
   const now = G.travels, name = now?.cid && byId[now.cid].name;
-  return `<section class="travel"><h3>${Saga.encounter(sagaHere().n + 1) ? 'Who travels on with you?' : 'Who walks through the gate with you?'}</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
+  return `<section class="travel"><h3>${R.inFinale(G) ? 'Who walks through the gate with you?' : 'Who travels on with you?'}</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
     `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"${t.star > 3 ? ' class="plat"' : ''}><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
-    <p aria-live="polite">${name && !Saga.encounter(sagaHere().n + 1) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : Saga.encounter(sagaHere().n + 1) ? `You go alone, with ${L.SAGA_ALONE} less health.` : 'You walk through alone.'}</p></section>`;
+    <p aria-live="polite">${name && R.inFinale(G) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : !R.inFinale(G) ? `You go alone, with ${L.SAGA_ALONE} less health.` : 'You walk through alone.'}</p></section>`;
 }
 // the one thing most worth changing next time, read off the match that was just lost
 function postMortem() {
@@ -1399,7 +1410,7 @@ function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
   if (!G.over.won) return {title: R.inFinale(G) ? 'Lost in Act ' + ACTS[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inFinale(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
-  if (!next) return {title: 'The water is gone', record: 'The Saga is finished. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : G.setup.trial ? '' : ' You carried no one, and the gate opened anyway.')};
+  if (R.inFinale(G)) return {title: 'The water is gone', next: G.sagaKept && next?.mode ? next : null, record: 'The first journey is over. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : G.setup.trial ? '' : ' You carried no one, and the gate opened anyway.') + (next?.mode ? ' Beyond it is wet black mud, and it already has owners.' : '')};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
@@ -1448,6 +1459,7 @@ function fight() {
   const opening=openingOf(F.B);
   soundPhase('combat');
   if (R.inFinale(G)) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, opp && R.atSea(G, opp) ? 1 : 0);
+  if (G.on.fields) fieldTiles(fields(opp));
   busy = true; drawLobby(); play(F.B, async () => {
     const before = depth(G);
     const res = R.finishFight(G);
@@ -1479,6 +1491,8 @@ function fight() {
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.report.gold) parts.push('+' + G.report.gold + ' gold');
       if (res.tablet && !G.over) parts.push(res.tablet === 'won' ? 'You take the Tablet of Destinies' : 'The Tablet of Destinies is taken from you');
+      if (res.field && !G.over) parts.push(res.field.from != null ? 'You take their newest field' : 'You win a field');
+      if (res.fieldLost?.from === 0 && !G.over) parts.push('They take your newest field');
       if (!G.over || !before) toast(parts.join(' · '), 3200);
       if (res.lost && !G.over) setTimeout(() => tipOnce('loss'), 3400);
       if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
@@ -1918,13 +1932,13 @@ else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:
 // Saga (js/saga-progress.js), reached from saga.html. Encounter 1: Water, on The Sundering.
 else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sundering:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
-// Encounters 2 to 5 and the finale, each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
-else if (/^saga[2-6]$/.test(qm)) {
+// Encounters 2 to 5, the finale, and Africa's (7 on), each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
+else if (/^saga[2-7]$/.test(qm)) {
   const here = Saga.ENCOUNTERS.find(e => e.mode === qm);
   // ?champion=peri&stars=4 tries a carried champion out: nothing is saved. &wait=1 makes it earn its entrance.
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 3)), scars: 1, by: Q.get('by') || 'ibnsina', now: Q.get('wait') !== '1'} : undefined;
-  if (!previewOnly && !auto && !trial && !Saga.playable(here.n)) location.replace('saga.html');
-  else begin({layers:here.layers,region:'mideast',quick:true,saga:true,sagaMap:here.n,trial,
+  if (!previewOnly && !auto && !trial && !Saga.playable(here.n)) location.replace(sagaMap(here));
+  else begin({layers:here.layers,region:Saga.regionOf(here),quick:true,saga:true,sagaMap:here.n,trial,
     seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 }
 else if (PREVIEW_ARENAS[qm]) begin({layers: ql != null ? ql.split(',').filter(x => L.LAYER[x]) : [], region: 'mideast', quick: true, previewArena: qm,

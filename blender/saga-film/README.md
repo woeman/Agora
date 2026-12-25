@@ -13,6 +13,8 @@ behind what stands in front of them and cast live shadows on the floor, and the 
 | `grade.py` | Haze, painted sky, glow and film colour |
 | `bake.py` | The finished pictures, the "what may move" masks and the relief, into `bestiary/saga/film/` |
 | `patch.py` | Lays a re-rendered part over a finished frame, so a small change does not cost a whole render |
+| `barley.py` | The barley that grows on won ground in the Black Land, as one picture with see-through edges |
+| `lanterns.py` | The five lanterns on the African Saga map, `bestiary/art/saga/lamp-7.webp` to `lamp-11.webp` |
 | `grades.json` | The grade each arena shipped with |
 
 The game side is `bestiary/js/saga/film.js`; each arena's module there holds only its light for the champions, its fires and

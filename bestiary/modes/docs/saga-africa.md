@@ -16,7 +16,7 @@ As before: four keepers, one new rule per match, all of them in the finale.
 
 ### I. The Black Land (Elephantine, Aswan)
 - **Rule:** Survive a win, and the square you started on becomes your field.
-- **What changes:** Anyone who starts on a field gains 8% health. You weigh a better formation against ground already won.
+- **What changes:** Anyone who starts on a field gains 20% health. You weigh a better formation against ground already won.
 - **Contest:** Lose, and your newest field becomes the winner's, on the same square of their floor.
 - **Code:** Reuses the one-square effect of `floodTile`, and the starting squares fights already record (`hc`, `hr`). New: saving and drawing fields, and rivals who place for them.
 - **Hook:** "The river moved the fences. Everyone remembers them differently."

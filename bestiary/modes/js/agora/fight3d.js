@@ -70,6 +70,9 @@ export async function changeArena(level) {
 }
 let sea = [0, 0];
 export function seaLevel(mine, theirs) { sea = [mine, theirs]; B3?.arena?.sea?.(...sea); }
+let crops = [];
+// the Black Land: [{c, r, open}] for every square that is a field, on either half
+export function fieldTiles(list) { if (list.length === crops.length && list.every((f, i) => f.c === crops[i].c && f.r === crops[i].r && !!f.open === !!crops[i].open)) return; crops = list.map(f => ({c: f.c, r: f.r, open: !!f.open})); B3?.arena?.fields?.(crops); }
 export async function crossSundering(sequence, next, auto=false) {
   const arena=B3?.arenaTheme==='sundering' ? B3.arena : null;
   if (arena && !auto && !b3fail && !B3.still && !reducedMotion()) {
@@ -100,7 +103,7 @@ function setSceneArena(board, region, phase) {
   if (build) {
     const was = board.arena;
     board.setArena(region, theme, b=>build(b,branch,effects));
-    if (board.arena !== was) board.arena.sea?.(...sea);
+    if (board.arena !== was) { board.arena.sea?.(...sea); board.arena.fields?.(crops); }
   } else {
     board.setArena(region, theme);
     board.nocturne?.(isNocturne());

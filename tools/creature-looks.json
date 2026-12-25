@@ -48,5 +48,20 @@
  },
  "grootslang": {
   "look": "The Grootslang of the Richtersveld caves: the massive head, ears and curved tusks of an old elephant, set on a gigantic serpent body with no legs. Thick grey wrinkled hide turns gradually into slate-blue overlapping scales, with rough uncut diamonds grown into the skin along the brow and spine. The front third of the body rises upright like a cobra, trunk hanging in a relaxed curve clear of the chest, and the rest lies in one wide open S-curve on the ground, no coil touching another."
+ },
+ "ph-ibnkhaldun": {
+  "person": true,
+  "pose": "a-pose",
+  "look": "Ibn Khaldun, fourteenth-century Tunisian historian, judge and statesman, aged about fifty-five: a North African man with olive-brown skin, a keen, weary, amused look, short well-kept grey beard. A neat white Maghrebi turban wound over a low red cap, one end hanging behind. A long cream wool djellaba under an open deep green burnous cloak with fine braided trim, both reaching the ankles, wide sleeves, a plain leather belt, soft yellow leather babouche shoes."
+ },
+ "ph-amo": {
+  "person": true,
+  "pose": "a-pose",
+  "look": "Anton Wilhelm Amo, eighteenth-century philosopher from Axim in present-day Ghana who taught at German universities, aged about thirty-five: a West African man with deep brown skin, strong handsome features, calm, exact, unimpressed gaze, clean-shaven. His own dark hair drawn back under a modest powdered grey academic wig of the 1730s. A dark plum German scholar's frock coat to the knee with brass buttons, open black academic gown over it, embroidered waistcoat, white linen cravat, black breeches, white stockings, buckled leather shoes."
+ },
+ "ph-hypatia": {
+  "person": true,
+  "pose": "a-pose",
+  "look": "Hypatia of Alexandria, mathematician, astronomer and Platonist teacher around the year 400, aged about forty-five: a Greek Egyptian woman with light brown skin, a clear, level, commanding gaze, a few lines at the eyes, dark hair threaded with grey, drawn back and pinned up simply with a narrow plain band. She wears a philosopher's cloak, the tribon: a heavy off-white wool himation draped over one shoulder across a long ankle-length Roman-Egyptian linen tunic with narrow deep blue woven clavi bands, sleeves to the wrist, leather sandals. Fully and modestly dressed, scholarly, no jewellery beyond a small bronze pin."
  }
 }

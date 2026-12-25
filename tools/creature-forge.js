@@ -5,6 +5,7 @@
 //   node tools/creature-forge.js concept sphinx,jackal
 //   node tools/creature-forge.js model sphinx
 //   node tools/creature-forge.js spent
+// A philosopher (`person` in creature-looks.json) goes the same way; the skeleton for those is tools/rig-counsel.mjs.
 // Work is kept in OUT, one folder a creature. A stage that has succeeded is never paid for twice: rename its key in
 // state.json to try again. No API key is read here: the environment's proxy adds it. Credits: concept 9, model 35.
 // Node's own fetch skips the proxy, and so the key, unless this is set before it starts.
@@ -17,6 +18,9 @@ const LOOKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'creature-looks.js
 const STYLE = 'Museum-quality creature design for a premium dark fantasy game: believable anatomy and weight, fine skin, scale, fur and metalwork detail, strong readable silhouette, restrained rich colours. Realistic, never cartoonish or plastic. '
   + 'One single creature, whole body in frame with nothing cropped, three-quarter front view at eye level, neutral standing pose, limbs clearly apart from the body and from each other, feet flat on the same level. '
   + 'Even soft studio light, no cast shadow, plain light grey background. No text, no base, no scenery, no smoke or glow effects.';
+const PERSON = 'Museum-quality historical character design for a premium game: a believable, dignified real human being with natural proportions, fine skin, cloth and embroidery detail. Realistic, never cartoonish or plastic. '
+  + 'One person, whole body in frame from head to shoes, seen straight from the front at eye level, standing upright and symmetrical, both arms hanging straight down and slightly away from the body in a relaxed A-pose, empty open hands, feet flat and slightly apart. '
+  + 'Even soft studio light, no cast shadow, plain light grey background. No text, no props, no base, no scenery.';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function api(method, p, body) {
   for (let i = 0; ; i++) {
@@ -51,7 +55,7 @@ const STAGES = {
     // `from`: change an earlier concept (a file in the creature's own folder) instead of starting from its card art
     const art = look.from ? path.join(OUT, id, look.from) : path.join(ROOT, 'bestiary/art', id + '.webp'), ref = fs.existsSync(art) && !look.fresh;
     const t = await stage(id, 'concept', ref ? 'image-to-image' : 'text-to-image', () => ({ai_model: 'nano-banana-pro', aspect_ratio: '1:1',
-      prompt: look.from ? look.look : (ref ? 'Keep the creature in this painting recognisable: the same species, colours and regalia. Redesign it as follows. ' : '') + look.look + ' ' + STYLE,
+      prompt: look.from ? look.look : (ref ? 'Keep the creature in this painting recognisable: the same species, colours and regalia. Redesign it as follows. ' : '') + look.look + ' ' + (look.person ? PERSON : STYLE),
       ...(ref && {reference_image_urls: ['data:image/' + path.extname(art).slice(1) + ';base64,' + fs.readFileSync(art).toString('base64')]})}));
     await download(t.image_urls[0], path.join(OUT, id, 'concept.png'));
   },
