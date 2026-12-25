@@ -19,7 +19,7 @@ assert.equal(S.current().n, 3);
 const again = await import('../bestiary/modes/js/saga-progress.js?reload');
 assert.deepEqual(again.wins(), [1, 2], 'progress is there on the next visit');
 S.reset(); assert.deepEqual(S.wins(), []);
-for (const bad of ['', '{', 'null', '[]', '{"won":3}', '{"won":["x",9,null]}']) { store.set(S.KEY, bad); assert.deepEqual(S.wins(), [], bad); assert(S.playable(1)); }
+for (const bad of ['', '{', 'null', '[]', '{"won":3}', '{"won":["x",99,null]}']) { store.set(S.KEY, bad); assert.deepEqual(S.wins(), [], bad); assert(S.playable(1)); }
 // who travels on: kept per encounter, changeable, and safe against an older or damaged save
 S.reset(); S.win(1); assert.equal(S.arriving(2), null, 'a win with nobody chosen brings nobody, without a penalty');
 S.win(1, {cid: 'peri', scars: 1}); assert.deepEqual(S.arriving(2), {cid: 'peri', star: 1, scars: 1, by: 'ibnsina'}, 'a save from before stars were kept'); assert.equal(S.arriving(1), null);
@@ -179,12 +179,61 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   const G = R.newGame({layers: ['mythic', 'political', 'monumental'], region: 'mideast', quick: true, seed: 3}); assert(!R.regionWonders(G).some(w => L.GATE.includes(w))); assert(!R.lawBook(G).some(l => L.CODE_LAWS.includes(l))); play(G); assert.equal(G.tablet, undefined);
 }
 
+// Africa: the finale's champion walks in, and won ground is kept, fought over and harvested
+{
+  store.set(S.KEY, JSON.stringify({won: [1, 2, 3, 4, 5, 6], from: {6: {cid: 'roc', star: 2, scars: 2, by: 'ibnsina'}}}));
+  assert.equal(S.current().n, 7); assert(S.playable(7) && !S.playable(8)); assert.equal(S.arriving(7).cid, 'roc');
+  const land = extra => R.newGame({layers: S.encounter(7).layers, region: 'africa', quick: true, saga: true, sagaMap: 7, seed: 4, ...extra});
+  const G = land({carry: S.arriving(7)}), me = R.you(G), foe = G.players[1];
+  assert(G.pending[0].options.every(id => L.AFRICA_COUNSEL.some(c => c.id === id)), 'Africa has its own counsel');
+  assert(Object.values(L.HUNTERS.africa).flat().includes(G.players.find(p => p.carry.nemesis).carry.cid), 'and its own hunters');
+  assert(R.shopList(G).every(c => ['nile', 'west', 'central', 'south'].includes(c.realm)));
+  const spec = (cid, c, r, star = 3) => ({cid, star, c, r, items: []});
+  const fight = (A, B) => { G.pending = []; G.fight = {B: R.makeBattle(G, me, A, foe, B, 7), opp: 1, kind: 'pvp'}; for (const p of G.players) p.hp = 60; };
+  const strong = [spec('grootslang', 2, 4)], weak = [spec('jackal', 3, 3, 1)];
+  me.board = [{uid: 5000, ...strong[0]}]; me.fields = []; foe.fields = [];
+  while (R.roundAt(G).kind !== 'pvp') { G.pending = []; for (const p of G.players) p.hp = 60; if (R.startFight(G)) R.finishFight(G); }
+  me.fields = []; foe.fields = []; me.board = [{uid: 5000, ...strong[0]}];
+  fight(strong, weak); let res = R.finishFight(G); assert(res.won); assert.deepEqual(res.field, {c: 2, r: 4, from: null}, 'the best survivor’s own square');
+  assert(L.hasField(me, 2, 4));
+  me.fields = [{c: 2, r: 4}]; foe.fields = [{c: 0, r: 5}, {c: 6, r: 7}, {c: 2, r: 4}]; fight(strong, weak); res = R.finishFight(G);
+  assert.equal(res.field.from, 1); assert.deepEqual(me.fields, [{c: 2, r: 4}, {c: 6, r: 7}], 'the newest they have that you don’t');
+  me.fields = [{c: 1, r: 4}, {c: 5, r: 6}]; foe.fields = []; fight([spec('jackal', 3, 4, 1)], [spec('grootslang', 3, 3)]); res = R.finishFight(G);
+  assert(res.lost); assert.deepEqual(res.fieldLost, {c: 5, r: 6, from: 0}); assert(!L.hasField(me, 5, 6));
+  me.fields = Array.from({length: L.FIELD.max}, (_, i) => ({c: i, r: 7})); foe.fields = []; fight(strong, weak); R.finishFight(G);
+  assert.equal(me.fields.length, L.FIELD.max); assert(!L.hasField(me, 0, 7), 'the oldest goes back to grass');
+  // standing on one: the same square on either side of the floor
+  const hp = (fields, side) => { const p = {...foe, counsel: [], relics: [], fields, carry: null}, s = [spec('ammit', 1, side === 'A' ? 5 : 2)], o = [spec('jackal', 3, side === 'A' ? 0 : 7)]; const B = side === 'A' ? R.makeBattle(G, p, s, null, o, 3) : R.makeBattle(G, null, o, p, s, 3); return B.units.find(u => u.side === side).maxhp; };
+  for (const side of ['A', 'B']) assert.equal(hp([{c: 1, r: 5}], side), Math.round(hp([], side) * L.FIELD.hp));
+  // a rival moves along its rows onto what it owns
+  const moved = R.onFields(G, {fields: [{c: 6, r: 4}]}, [spec('ammit', 3, 3), spec('sasabonsam', 3, 0)]); assert.deepEqual(moved.map(u => [u.c, u.r]), [[6, 3], [3, 0]]);
+  // whole matches: nobody holds more than the most, no square twice, and the harvest is said
+  for (const seed of [1, 2, 3]) {
+    const H = land({seed}); play(H, g => { for (const p of g.players) { const f = p.fields || []; assert(f.length <= L.FIELD.max && new Set(f.map(x => x.c + ',' + x.r)).size === f.length && f.every(x => x.r >= 4 && x.r < 8 && x.c >= 0 && x.c < 7)); } return false; });
+    assert(H.log.some(x => /Harvest/.test(x.s))); assert(H.over);
+  }
+  const Q = land({}); play(Q, g => g.round > 5); Q.pending = []; const back = R.restore(R.snapshot(Q)); assert.deepEqual(back.players.map(p => p.fields), JSON.parse(JSON.stringify(Q.players.map(p => p.fields ?? null))).map(f => f ?? undefined));
+  // the three philosophers
+  const line = L.inLine([{c: 1, r: 4}, {c: 2, r: 5}, {c: 3, r: 6}, {c: 6, r: 4}, {c: 5, r: 4}]); assert.equal(line.size, 3, 'a diagonal of three, and not the pair');
+  const with_ = (id, A) => R.makeBattle(G, {...foe, counsel: [id], relics: [], fields: [], carry: null, hp: 1}, A, null, weak, 3).units.filter(u => u.side === 'A');
+  assert.equal(with_('hypatia', [spec('sphinx', 1, 4), spec('ammit', 2, 4), spec('sobek', 3, 4)])[0].lined, 1);
+  const beasts = with_('ibnkhaldun', [spec('ammit', 1, 4), spec('buffalo', 2, 4)]), one = with_('hypatia', [spec('ammit', 1, 4), spec('buffalo', 2, 4)]); assert(beasts[0].maxhp > one[0].maxhp);
+  const calm = R.makeBattle(G, {...foe, counsel: ['amo'], relics: [], fields: [], carry: null}, [spec('ammit', 1, 4)], null, weak, 3), u = calm.units[0]; calm.step(.05); u.stun = 0; u.stunWas = 0;
+  const step = calm.step; u.stun = 2; step(.05); assert(u.stun < 1.8, 'a stun is shorter');
+}
+
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
 assert.equal(S.win(1), false);
 
 // every built encounter is a mode the match page knows, and every encounter has a lamp
 const view = readFileSync(new URL('../bestiary/modes/js/agora/view.js', import.meta.url), 'utf8'), map = readFileSync(new URL('../bestiary/modes/saga.html', import.meta.url), 'utf8');
-for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-6]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line); }
-assert(view.includes('/^saga[2-6]$/'));
+for (const e of S.ENCOUNTERS) {
+  assert(e.name && e.num && S.SAGA_REGIONS.some(r => r.id === S.regionOf(e)));
+  if (S.regionOf(e) === 'mideast') assert(map.includes(`data-n="${e.n}"`)); // the other regions' lamps are drawn by the page from this list
+  if (!e.mode) { assert(!S.playable(e.n, [e.n - 1]), 'an encounter that is not built never opens'); continue; }
+  assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-7]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line);
+}
+assert(view.includes('/^saga[2-7]$/'));
+assert.deepEqual(S.SAGA_REGIONS.map(r => S.inRegion(r.id).length), [6, 6]);
 console.log('saga progress ok');

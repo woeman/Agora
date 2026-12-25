@@ -632,7 +632,7 @@ export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region
 // (the Node tests run the whole roster, so every creature's rules stay checked)
 import {fullRoster} from './edition.js';
 export const MESHY_ONLY = !fullRoster && !(typeof process !== 'undefined' && process.versions && process.versions.node);
-export const MODELLED = new Set(['anzu', 'apep', 'bahamut', 'banshee', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'huma', 'humbaba', 'ifrit', 'jormungandr', 'karkadann', 'kraken', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mushussu', 'nasnas', 'pazuzu', 'peri', 'roc', 'shahmaran', 'simurgh', 'sleipnir', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
+export const MODELLED = new Set(['ammit', 'anansi', 'anzu', 'apep', 'bahamut', 'banshee', 'bennu', 'buffalo', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'grootslang', 'hai-uri', 'huma', 'humbaba', 'ifrit', 'ijapa', 'jackal', 'jormungandr', 'karkadann', 'kholumolumo', 'kraken', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mummy', 'mushussu', 'nasnas', 'ninki', 'pazuzu', 'peri', 'roc', 'sasabonsam', 'scarab', 'shahmaran', 'simurgh', 'sleipnir', 'sobek', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
 import {RIGGED} from './roster.js';
 export const playable = c => !MESHY_ONLY || RIGGED.has(c.id);
 export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === mode && playable(c));

@@ -1,0 +1,67 @@
+{
+ "sphinx": {
+  "look": "The Sphinx of the Nile: a powerful adult lion's body with real muscle, tawny short fur, scars and worn paws, and the solemn face of an ancient Egyptian ruler with kohl-lined eyes. Striped blue and gold nemes headdress with a rearing cobra, broad jewelled collar of lapis, carnelian and gold, gold bands on the forelegs. Faint cracks of weathered limestone run through the fur on its shoulders and haunches, as if it has only just stopped being a statue."
+ },
+ "jackal": {
+  "look": "A jackal-headed tomb warden standing on two legs: tall, lean, dark-skinned and athletic, with short black fur, tall ears, a long muzzle and amber eyes. Striped nemes cloth, layered lapis and carnelian collar, fine gold armbands, pleated linen kilt with a jewelled apron and a leather belt, sandals. His right hand holds a tall staff upright, well away from the body; the left arm hangs clear of the body.",
+  "pose": "a-pose"
+ },
+ "sobek": {
+  "look": "A colossal sacred Nile crocodile on four heavy legs, belly held clear of the ground, jaws half open with worn uneven teeth, wet dark olive armoured scales, pale throat, high ridged back, a long thick tail stretched out behind and low. Aged gold and lapis collar, gold bands on the legs, and a small red sun disc between two horns set on its brow. Ancient, heavy and dangerous, never cute."
+ },
+ "mummy": {
+  "look": "An ancient royal mummy standing upright: tall and gaunt, wrapped in layered, frayed, resin-stained linen with dark dry skin showing through the gaps, one eye uncovered and faintly alive. Tarnished gold and lapis winged scarab on the chest, a cracked gilded collar, a jewelled belt with a hanging linen apron. Arms held slightly away from the body with open bandaged hands, legs apart. Dignified and unsettling, never comic.",
+  "pose": "a-pose"
+ },
+ "ammit": {
+  "look": "Ammit, Devourer of the Dead: the long scarred head of a Nile crocodile, the maned forequarters and clawed forelegs of a lion, the massive grey-brown hindquarters of a hippopotamus, the three joined so convincingly it could be a real animal. Coarse dark russet mane, heavy lapis and gold collar, gold bands on the forelegs. Four strong legs planted apart, belly clear of the ground, mouth slightly open."
+ },
+ "bennu": {
+  "look": "The Bennu, sacred heron of the sunrise: a tall elegant heron, ash-grey and white plumage with deep blue and gold flight feathers, long sharp bill, two long dark crest plumes swept back, fierce amber eye. A small red sun disc in a gold mount on its brow, a fine lapis collar. Both wings half open and lifted clear of the body so every feather layer shows, two long legs apart with wide feet flat on the ground."
+ },
+ "scarab": {
+  "look": "A giant sacred scarab beetle of the Nile standing on six strong jointed legs, body raised clear of the ground: a real dung beetle's anatomy with toothed forelegs and a horned, ridged head plate, deep blue-green iridescent shell scratched with age, inlaid along the edges with gold, lapis and carnelian. Held upright between its two forelegs and resting on the ground in front, a heavy beaten-gold sun disc. Each leg clearly separate.",
+  "fresh": true
+ },
+ "anansi": {
+  "look": "Anansi of the Akan stories, entirely a spider: as large as a hound, with a real spider's anatomy, eight long jointed bristled legs spread wide and clearly separate and feet on the ground, dark brown and russet body with fine gold banding, eight intelligent amber eyes in a wise, knowing arrangement, and long silver bristles beneath them like an old storyteller's beard. No human parts. A mantle of woven orange, gold, green and black strip cloth lies across his back, with small cast brass gold-weights hanging from its edge. Sly, dignified, realistic."
+ },
+ "ijapa": {
+  "look": "Ìjàpá, the tortoise of Yoruba folktales: an old, stout tortoise standing upright on two thick scaly hind legs, a high domed shell on his back visibly cracked and mended with lines of dark resin, wrinkled neck, heavy beak and narrow scheming eyes. Indigo-dyed cloth wrapped at the waist, a string of coral beads, a gnarled wooden walking staff planted upright in one hand, held away from the body; the other arm clear of the body. A real animal's skin and proportions, not a cartoon."
+ },
+ "ninki": {
+  "look": "Ninki Nanka, dragon of the Gambia river swamps: a long, heavy serpentine body with four short strong legs, crocodile-like dark green and mud-brown scales, a long horse-like head with a ragged crest of spines, pale poisonous yellow-green throat, small mirror-bright scales on the brow. Wet, with strands of river weed caught on its back. Long neck raised, long tail stretched behind, legs apart, belly clear of the ground."
+ },
+ "sasabonsam": {
+  "look": "Sasabonsam, the forest hunter of Akan tales: a tall, lean, long-limbed creature standing on two legs, reddish-brown skin over hard muscle, coarse dark hair down the shoulders and back, bloodshot eyes, iron teeth, and iron hooks in place of feet. Very large leathery bat wings half open, spread clear of the body, torn at the edges. Long arms held away from the sides with hooked fingers open. Frightening and believable.",
+  "pose": "a-pose"
+ },
+ "buffalo": {
+  "look": "Exactly one animal with exactly one head: a gigantic lone African buffalo cow, the Buffalo of Do from the Epic of Sundiata, seen from the front left with her body turned to the side. Black-brown hide with old healed spear scars, one pair of enormous sweeping horns meeting in a thick boss, bound with leather, cowrie shells and small gold charms. A band of indigo cloth and cowries round her neck. Strikingly intelligent, furious eyes. Four powerful legs planted apart, head level, tail hanging. Nothing behind her."
+ },
+ "kholumolumo": {
+  "look": "Kholumolumo, the swallowing monster of Sotho tales: an enormous four-legged beast like a mountain given legs, high humped back, vast heavy belly just clear of the ground, thick folded grey-brown hide crusted with dried mud, boulders, lichen and dry highveld grass. A low, broad, menacing head with an immense closed jaw, heavy lips and a few worn tusks, small deep-set black eyes. Short pillar legs planted apart, short tail. Ancient, solemn and geological, with the gravity of a real wild animal. No metal, no smile."
+ },
+ "hai-uri": {
+  "from": "concept-fourth.png",
+  "look": "Edit this image. Amputate the leg on the RIGHT side of the picture completely: remove that thigh, knee, shin and clawed foot, and show plain light grey background there. The hip on that side ends in a short rounded stump of dark bark and twisted roots just under the hide wrap, continuing the bark that runs down the ribs. The creature now has exactly ONE leg, the one on the left of the picture; stand that leg vertically under the middle of the body so it balances, knee slightly bent, clawed foot flat on the ground. Also cover the eye and ear on the right side of the picture with the same dark bark and root ridge, so only one eye is left. Keep everything else exactly the same: cracked grey clay skin, striped mane, one long clawed arm, hyena pelt, hide wrap, light, background. Whole body in frame."
+ },
+ "grootslang": {
+  "look": "The Grootslang of the Richtersveld caves: the massive head, ears and curved tusks of an old elephant, set on a gigantic serpent body with no legs. Thick grey wrinkled hide turns gradually into slate-blue overlapping scales, with rough uncut diamonds grown into the skin along the brow and spine. The front third of the body rises upright like a cobra, trunk hanging in a relaxed curve clear of the chest, and the rest lies in one wide open S-curve on the ground, no coil touching another."
+ },
+ "ph-ibnkhaldun": {
+  "person": true,
+  "pose": "a-pose",
+  "look": "Ibn Khaldun, fourteenth-century Tunisian historian, judge and statesman, aged about fifty-five: a North African man with olive-brown skin, a keen, weary, amused look, short well-kept grey beard. A neat white Maghrebi turban wound over a low red cap, one end hanging behind. A long cream wool djellaba under an open deep green burnous cloak with fine braided trim, both reaching the ankles, wide sleeves, a plain leather belt, soft yellow leather babouche shoes."
+ },
+ "ph-amo": {
+  "person": true,
+  "pose": "a-pose",
+  "look": "Anton Wilhelm Amo, eighteenth-century philosopher from Axim in present-day Ghana who taught at German universities, aged about thirty-five: a West African man with deep brown skin, strong handsome features, calm, exact, unimpressed gaze, clean-shaven. His own dark hair drawn back under a modest powdered grey academic wig of the 1730s. A dark plum German scholar's frock coat to the knee with brass buttons, open black academic gown over it, embroidered waistcoat, white linen cravat, black breeches, white stockings, buckled leather shoes."
+ },
+ "ph-hypatia": {
+  "person": true,
+  "pose": "a-pose",
+  "look": "Hypatia of Alexandria, mathematician, astronomer and Platonist teacher around the year 400, aged about forty-five: a Greek Egyptian woman with light brown skin, a clear, level, commanding gaze, a few lines at the eyes, dark hair threaded with grey, drawn back and pinned up simply with a narrow plain band. She wears a philosopher's cloak, the tribon: a heavy off-white wool himation draped over one shoulder across a long ankle-length Roman-Egyptian linen tunic with narrow deep blue woven clavi bands, sleeves to the wrist, leather sandals. Fully and modestly dressed, scholarly, no jewellery beyond a small bronze pin."
+ }
+}
