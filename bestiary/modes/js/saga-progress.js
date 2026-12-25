@@ -16,6 +16,11 @@ export const ENCOUNTERS = [
   {n: 11, num: 'V', name: 'The Sealed Door', region: 'africa'},
   {n: 12, num: 'Finale', name: 'The Horizon', region: 'africa'}, // no mode yet: not built (docs/saga-africa.md)
 ];
+// One giant for each region (js/agora/boss.js), a match of its own beside the numbered ones: nothing after it waits on it.
+export const BOSSES = [
+  {n: 101, num: 'Boss', name: 'Tiamat', mode: 'boss-tiamat', boss: 'tiamat', layers: ['scholarly'], arena: 'salt-sea', line: 'The first sea. Stand where the water isn’t.'},
+  {n: 102, num: 'Boss', name: 'Apep', region: 'africa', mode: 'boss-apep', boss: 'apep', layers: ['scholarly'], arena: 'black-night', line: 'It eats the sun. Stand in the light.'},
+];
 // Numbers run on through the regions, so the champion who leaves the Confluence walks into Africa. An encounter without a
 // region is in the Middle East.
 export const SAGA_REGIONS = [
@@ -24,8 +29,8 @@ export const SAGA_REGIONS = [
 ];
 export const regionOf = e => e?.region || 'mideast';
 export const inRegion = id => ENCOUNTERS.filter(e => regionOf(e) === id);
-export const encounter = n => ENCOUNTERS.find(e => e.n === n);
-export const title = e => e.num + ' · ' + e.name;
+export const encounter = n => [...ENCOUNTERS, ...BOSSES].find(e => e.n === n);
+export const title = e => e.boss ? e.name : e.num + ' · ' + e.name;
 export const href = e => 'agora.html?mode=' + e.mode;
 
 // {won: [1], from: {1: {cid, star, scars, by}}}: `from` holds who left each encounter, or {alone: true}. Kept per encounter, so
@@ -36,16 +41,18 @@ function load() {
 function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } }
 export function wins() {
   const {won} = load();
-  return Array.isArray(won) ? ENCOUNTERS.map(e => e.n).filter(n => won.includes(n)) : [];
+  return Array.isArray(won) ? [...ENCOUNTERS, ...BOSSES].map(e => e.n).filter(n => won.includes(n)) : [];
 }
 // Settle a win, or change who travels on from it. Returns true once it is really on this device.
 export function win(n, traveller) {
   const from = {...load().from}; if (traveller) from[n] = traveller;
   return store({...load(), won: [...new Set([...wins(), n])].sort((a, b) => a - b), from});
 }
+// the encounter that opens n. A boss waits on the last one built in its region, so it moves back as the region grows.
+export const before = n => { const b = BOSSES.find(e => e.n === n); return b ? inRegion(regionOf(b)).findLast(e => e.mode).n : n - 1; };
 // who comes into encounter n: {cid, star, scars, by}, {alone: true}, or null when nothing was ever chosen
 export function arriving(n) {
-  const t = load().from?.[n - 1];
+  const t = load().from?.[before(n)];
   return t?.alone ? {alone: true} : typeof t?.cid === 'string' && t.scars > 0 ? {cid: t.cid, star: [2, 3, 4].includes(t.star) ? t.star : 1, scars: Math.floor(t.scars), by: t.by || 'ibnsina'} : null;
 }
 // the finale: champions who walked out of an earlier encounter and were then left behind, newest first
@@ -59,7 +66,7 @@ export function told() { const {told} = load(); return Array.isArray(told) ? tol
 export function tell(n) { return store({...load(), told: [...new Set([...told(), n])]}); }
 export function reset() { try { localStorage.removeItem(KEY); } catch {} }
 
-export const unlocked = (n, won = wins()) => n === 1 || won.includes(n - 1);
+export const unlocked = (n, won = wins()) => n === 1 || won.includes(before(n)) || BOSSES.some(e => e.n === n) && won.includes(n); // a boss once beaten stays open
 export const playable = (n, won = wins()) => !!encounter(n)?.mode && unlocked(n, won);
 // where the journey stands: the first encounter not yet won, whether or not it is built
 export const current = (won = wins()) => ENCOUNTERS.find(e => !won.includes(e.n)) || null;

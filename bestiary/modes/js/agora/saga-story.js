@@ -147,6 +147,30 @@ export const STORY = {
         'Kept: what walked beside the champion of its own accord. Everything that needed a fence, a price, a wall or a lid has gone back to the sand, or to the neighbours.',
         'The Office finds that this was obvious. The Office finds that it always is, afterwards, and that there is a fee.',
         'I am resigning as Surveyor. I gave the last of the rope to the champion, who seems to like the taste. I’m told that in the east they need somebody to count the smoke.']}}},
+  // The bosses (saga-progress.js BOSSES): beside the road, not on it.
+  101: {
+    before: {say: 'Before there was a sky there was Tiamat, who was the sea. She has noticed that people have been building on her. She would like a word, and the word is several metres high.',
+      long: {title: 'Notice of prior ownership', text: [
+        'Received: one complaint from the sea, concerning everything.',
+        'The complainant says she was here first. The Office checked. She was here before “first”.',
+        'She has brought her children, who have too many legs, and in one case somebody else’s.',
+        'Advice to staff: the waves come in the order she announced them. Please stand where the water is not. This has been the whole of our policy since the flood, and it is still not widely followed.']}},
+    after: {say: 'The sea lies down. An old poem says the world was made out of what was left of her. The Under-Scribe looks at the world, then at the mess, and writes: “Consistent.”',
+      long: {title: 'Notice of prior ownership, withdrawn', text: [
+        'The complaint has been closed, as the complainant is now geography.',
+        'According to the poem, half of her became the sky, to keep the water up. Staff are reminded not to lean on it.',
+        'Lost to the sea today: nothing. Lost by the sea: the sea. I had to rule a new column.']}}},
+  102: {
+    before: {say: 'Each night the sun crosses the dark in a boat, and each night a serpent tries to eat it. Tonight the serpent got a mouthful. What light is left is on your floor. Stand in it.',
+      long: {title: 'Boundary dispute: day and night', text: [
+        'The boundary between day and night was surveyed at dusk. It has since been swallowed.',
+        'The serpent’s claim is simple: everything, in one piece. The Office admires the paperwork, which is a single circle.',
+        'The boat is still moving, so the light moves too. The Surveyor asks that nobody argue with the light about where it ought to be. Several philosophers have. We are holding their sandals.']}},
+    after: {say: 'The serpent coughs, and it is morning. It will try again tonight. It has tried every night since the first one, says the Surveyor, which is more than can be said for the Office.',
+      long: {title: 'Boundary dispute, adjourned until this evening', text: [
+        'Recovered from the serpent: one sun, warm, slightly chewed.',
+        'The file cannot be closed. It has been opened every night for as long as there have been nights, and stamped every morning by somebody very tired.',
+        'I asked the boatman if he minded. He said that somebody has to win every single time, and that it might as well be before breakfast.']}}},
 };
 export const scene = (n, when) => STORY[n]?.[when] || null;
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');

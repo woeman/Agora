@@ -18,6 +18,7 @@ import {RIVALS} from '../../../js/lines.js';
 import {randomComponent, giveItem, isComp, randomItem} from '../../../js/items.js';
 import {makeEggs, questsAfter, dragonSlot, hatched} from '../../../js/dragons.js';
 import * as L from './layers.js';
+import * as Boss from './boss.js';
 import * as D from './descent.js';
 import {lend} from './counsel-ledger.js';
 
@@ -52,7 +53,7 @@ export const eggList = (G, region = G.region) => (G.setup.shallows?.all ? roster
 const saga = (G, n) => !!G.setup.saga && G.setup.sagaMap === n;
 const finale = G => saga(G, 6); // Saga's last match: the five encounters again, an act each (layers.js FINALE)
 export const inFinale = finale;
-export const roundAt = (G, i = G.round) => G.descent ? {stage: 1 + D.bandAt(G.descent.depth), step: G.descent.depth, kind: 'pve', label: 'Depth ' + G.descent.depth} : finale(G) ? L.finaleRound(i) : roundOf(i);
+export const roundAt = (G, i = G.round) => G.boss ? Boss.bossRound(i) : G.descent ? {stage: 1 + D.bandAt(G.descent.depth), step: G.descent.depth, kind: 'pve', label: 'Depth ' + G.descent.depth} : finale(G) ? L.finaleRound(i) : roundOf(i);
 export const entryStage = G => finale(G) ? L.FINALE.entry : L.ENTRY_STAGE;
 const relicList = G => L.RELICS.filter(r => allowed(G, 'relics')(r) && !(G.setup.saga && L.SAGA_NO_RELIC.includes(r.id)));
 export const fullCopies = cid => COPIES[byId[cid].cost];
@@ -64,14 +65,16 @@ export function newGame(setup) {
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
-  const startHp = setup.descent ? D.RULES.lamps : setup.saga ? setup.sagaMap === 6 ? L.FINALE.hp : L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
+  const startHp = setup.boss ? Boss.HP : setup.descent ? D.RULES.lamps : setup.saga ? setup.sagaMap === 6 ? L.FINALE.hp : L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
-    law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp};
+    law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp, ...setup.boss && {boss: Boss.begin(setup.boss, setup.carry?.star)}};
   G.eggs = makeEggs2(G, home);
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);
   G.players = [player(G, 0, setup.name || 'You', '', false)];
   if (setup.descent) return goDown(G);
-  for (let i = 1; i < (setup.quick ? 4 : PLAYERS); i++) {
+  if (G.boss) { // a boss match (boss.js): you and it, and nobody else. Its seat keeps score; it never shops.
+    const b = Boss.bossOf(G); G.players.push(Object.assign(player(G, 1, byId[b.cid].name, b.title, true), {boss: true, hp: 100, lines: []}));
+  } else for (let i = 1; i < (setup.quick ? 4 : PLAYERS); i++) {
     const w = RIVALS[order[(i - 1) % RIVALS.length]], p = player(G, i, w.name, w.title, true);
     p.style = w.style; p.lines = w.lines || []; p.kind = w.kind || pick(R, kinds); p.realm = homeRealm(G, w.home);
     G.players.push(p);
@@ -80,7 +83,7 @@ export function newGame(setup) {
   // Saga: the champion you carried here waits outside (enter, below). Coming alone costs health instead (layers.js).
   const carried = setup.saga && setup.carry && roster.some(c => c.id === setup.carry.cid) ? setup.carry : null;
   if (setup.saga && setup.alone) you(G).hp -= L.SAGA_ALONE;
-  G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
+  G.foes = setup.saga && !G.boss && L.SAGA_FOES[setup.sagaMap || 1] || null;
   if (finale(G)) Object.assign(G.players[1], {name: 'The Other You', short: 'Other you', title: 'who chose the opposite, every time', other: true, lines: []});
   if (carried) {
     const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
@@ -101,6 +104,7 @@ export function newGame(setup) {
   }
   // everyone starts with one one-cost creature and one item component
   for (const p of G.players) {
+    if (p.boss) continue;
     const list = shopList(G), low = Math.min(...list.map(c => c.cost)), ones = list.filter(c => c.cost === low), cid = pick(R, ones).id;
     if (take(pool, cid)) { const u = unit(G, cid, 1); if (p.bot) p.roster.push(u); else { p.bench.push(u); } }
     if (!p.bot || G.foes) p.tray.push(randomComponent(R));
@@ -380,14 +384,14 @@ export function startRound(G) {
     const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
     const order = alive(G).map(p => ({p, tie: R()})).sort((a, b) => a.p.hp - b.p.hp || a.tie - b.tie).map(x => x.p);
     const before = order.slice(0, order.indexOf(me) < 0 ? order.length : order.indexOf(me));
-    for (const p of before) if (p.bot) botCarousel(G, p, offer);
-    G.carouselAfter = me.hp > 0 ? order.slice(order.indexOf(me) + 1).filter(p => p.bot) : [];
+    for (const p of before) if (p.bot && !p.boss) botCarousel(G, p, offer);
+    G.carouselAfter = me.hp > 0 ? order.slice(order.indexOf(me) + 1).filter(p => p.bot && !p.boss) : [];
     if (me.hp > 0 && offer.length) G.pending.push({kind: 'carousel', options: offer, title: 'The carousel'});
     else finishCarousel(G, offer);
     G.carouselOffer = offer;
     if (G.on.mythic && (saga(G, 3) || finale(G) || [2, 4, 6].includes(st))) offerRelics(G);
   }
-  for (const p of alive(G)) { if (!(p === me && me.lock && me.shop.length)) fillShop(G, p); }
+  for (const p of alive(G)) { if (!p.boss && !(p === me && me.lock && me.shop.length)) fillShop(G, p); }
   me.lock = false;
   me.freeRolls = me.relics.some(r => r.id === 'tripod') ? 1 : 0;
   me.spentLast = me.spent; me.spent = 0;
@@ -399,7 +403,7 @@ function offerCounsel(G, extra) {
   const pool = counselPool(G), me = you(G), taken = new Set(me.counsel), opts = shuffle(G.R, pool.filter(c => !taken.has(c.id))).slice(0, 3).map(c => c.id);
   if (!opts.length) return;
   G.pending.push({kind: 'counsel', options: opts, title: extra ? 'The Library: one more philosopher' : 'Choose your counsel'});
-  if (!extra) for (const p of rivals(G)) { const o = shuffle(G.R, pool.filter(c => !p.counsel.includes(c.id))).slice(0, 3); if (!o.length) continue; const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
+  if (!extra) for (const p of rivals(G)) { if (p.boss) continue; const o = shuffle(G.R, pool.filter(c => !p.counsel.includes(c.id))).slice(0, 3); if (!o.length) continue; const fit = o.find(c => c.fit(botArmyUnits(p), ctxOf(G, p))); p.counsel.push((fit || o[0]).id); }
 }
 function offerRelics(G) {
   const me = you(G), opts = shuffle(G.R, relicList(G).filter(r => !me.relics.some(x => x.id === r.id))).slice(0, 3).map(r => r.id);
@@ -855,11 +859,11 @@ function hookStep(B) {
   };
 }
 export function makeBattle(G, aP, aSpecs, bP, bSpecs, seed) {
-  const B = createBattle(aSpecs, bSpecs, seed, {formation: true}); // formation fights (js/formation.js)
+  const haunted = !!bP?.boss, B = createBattle(aSpecs, bSpecs, seed, {formation: true, boss: haunted && Boss.BIG}); // formation fights (js/formation.js)
   if (G.descent) D.meetGroup(G, B);
-  applyLayers(G, B, 'A', aP, aSpecs); applyLayers(G, B, 'B', bP, bSpecs);
+  applyLayers(G, B, 'A', aP, aSpecs); applyLayers(G, B, 'B', haunted ? null : bP, bSpecs);
   for (const u of B.units) u.mana = Math.min(u.mana, u.maxMana);
-  hookStep(B); return B;
+  hookStep(B); return haunted ? Boss.haunt(G, B, aSpecs) : B;
 }
 function runOut(B) { let n = 0; while (!B.over && n++ < 2000) B.step(.05); if (!B.over) { B.over = true; B.winner = 'draw'; } return B; }
 
@@ -876,6 +880,7 @@ export function startFight(G) {
   let opp = null, theirs;
   if (G.descent) theirs = D.groupOf(G).army;
   else if (rd.kind === 'pve') theirs = wildArmy(G);
+  else if (G.boss) { opp = G.players[1]; theirs = Boss.armyFor(G); }
   else {
     const live = rivals(G), recent = me.recent || [];
     let opts = live.filter(p => !recent.includes(p.id)); if (!opts.length) opts = live;
@@ -906,6 +911,14 @@ export function finishFight(G) {
     if (lost) res.dmg = loseHp(me, Math.max(1, damageFor(Math.max(st, 2), surv('B')) - 2));
     const n = won ? (st === 1 ? 1 : 2 + Math.floor(st / 2)) : 1; for (let i = 0; i < n; i++) { const it = randomComponent(G.R); me.tray.push(it); res.loot.push(it); }
     if (won && st >= 2) { me.gold += 2; res.gold = 2; }
+  } else if (F.kind === 'boss') {
+    const it = G.players[1], phase = Boss.phaseOf(G).name; res.boss = Boss.settle(G, F.B); it.hp = Boss.health(G);
+    if (res.boss.dmg) res.dmg = loseHp(me, res.boss.dmg);
+    if (res.boss.broke) {
+      me.pvpWins++; me.streak = Math.max(1, me.streak + 1); me.gold += Boss.SPOILS.gold; res.gold = Boss.SPOILS.gold;
+      for (let i = 0; i < Boss.SPOILS.parts; i++) { const x = randomComponent(G.R); me.tray.push(x); res.loot.push(x); }
+      say(G, res.boss.slain ? `${it.name} is dead.` : `${phase} is broken. ${it.name} has ${it.hp}% left.`);
+    } else { me.streak = Math.min(-1, me.streak - 1); say(G, `You take ${res.boss.took}% off ${it.name}. ${it.hp}% left.`); }
   } else {
     const opp = G.players[F.opp];
     if (won) { opp.hp -= damageFor(st, surv('A')); me.streak = Math.max(1, me.streak + 1); opp.streak = Math.min(-1, opp.streak - 1); me.pvpWins++; opp.last = 'lost'; }
@@ -922,20 +935,21 @@ export function finishFight(G) {
   me.fish = 0;
   // dragons' quests
   const counts = traitCounts(specsOf(me.board)), tiers = {}; for (const k of Object.keys(counts)) tiers[k] = counts[k];
-  const done = questsAfter(G.eggs, {rival: F.kind === 'pvp', won, lost, counts: tiers, hp: me.hp, flawless: won && surv('A').length === F.B.units.filter(u => u.side === 'A').length, gold: me.gold, units: owned(me), floor: me.board});
+  const done = questsAfter(G.eggs, {rival: F.kind !== 'pve', won, lost, counts: tiers, hp: me.hp, flawless: won && surv('A').length === F.B.units.filter(u => u.side === 'A').length, gold: me.gold, units: owned(me), floor: me.board});
   for (const id of done) say(G, `${byId[id].name}’s egg hatches. From level 7 it can turn up in your shop.`);
   res.hatched = done;
   // the statesman's quest
   if (G.on.political && me.statesman && L.STATESMAN_BY[me.statesman].tier === 1 && me.pvpWins >= L.STATESMAN_QUEST && !me.greatOffered) {
     me.greatOffered = true; G.pending.push({kind: 'statesman', options: [...shuffle(G.R, L.STATESMEN.filter(s => s.tier === 2)).slice(0, 2).map(s => s.id), me.statesman], title: 'A greater statesman answers your call'});
   }
-  G.history = G.history || []; G.history.push({r: rd.label, won, lost, dmg: res.dmg, opp: F.opp});
+  G.history = G.history || []; G.history.push({r: rd.label, won, lost, dmg: res.dmg, opp: F.opp, ...res.boss && {caught: res.boss.caught}});
   G.fight = null;
   endRound(G, {[me.id]: won ? 'won' : 'lost'});
   return res;
 }
 
 function botFights(G) {
+  if (G.boss) return;
   const rd = roundAt(G), st = rd.stage; if (rd.kind === 'carousel') return;
   const me = you(G), live = rivals(G).filter(p => !(G.fightLog && G.fightLog.includes(p.id)));
   const lastOpp = me.hp > 0 && G.history && G.history.length ? G.history[G.history.length - 1].opp : null;
@@ -1000,7 +1014,7 @@ function endRound(G, results) {
   }
   // playtests (tools/playtest-agora.mjs) set setup.untilLast to let the rivals play on after you fall
   if (me.hp <= 0 && !(G.setup.untilLast && rivals(G).length > 1)) { if (G.setup.untilLast) for (const p of rivals(G)) p.out = 1; G.over = {place: me.out, won: me.out === 1}; return; }
-  if (!rivals(G).length) { me.out = 1; G.over = {place: 1, won: true}; say(G, 'You are the last keeper standing.'); return; }
+  if (!rivals(G).length) { me.out = 1; G.over = {place: 1, won: true}; say(G, G.boss ? 'It is over, and you are still here.' : 'You are the last keeper standing.'); return; }
   // income, experience and the rivals' turn at the shop
   for (const p of alive(G)) {
     const parts = incomeOf(G, p, roundAt(G).kind !== 'carousel' && (results[p.id] === 'won' || p.last === 'won')); // no fight, no win to pay
@@ -1012,7 +1026,7 @@ function endRound(G, results) {
   }
   if (G.law && sits(G, roundAt(G, G.round + 1))) { G.law.stages--; if (G.law.stages <= 0) G.lawPrev = G.law; }
   if (G.foes && roundAt(G).kind === 'pve') for (const p of rivals(G)) for (let n = G.foes.drops; n >= 1 || n > 0 && G.R() < n; n--) p.tray.push(randomComponent(G.R));
-  for (const p of rivals(G)) botTurn(G, p, st);
+  for (const p of rivals(G)) if (!p.boss) botTurn(G, p, st);
   G.round++;
   G.entrances = []; for (const p of alive(G)) enter(G, p);
   startRound(G);
@@ -1109,7 +1123,7 @@ export function snapshot(G) {
 export function restore(data) {
   const {v, cursor, game: G} = JSON.parse(data);
   if (v !== 1 || !Number.isInteger(cursor) || !Array.isArray(G?.players) ||
-      !(G.descent ? [1] : [4, PLAYERS]).includes(G.players.length) || !G.setup || G.fight ||
+      !(G.descent ? [1] : G.boss ? [2] : [4, PLAYERS]).includes(G.players.length) || !G.setup || G.fight ||
       G.over || (G.pending.length && !openingCounsel(G)) || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
   if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster].some(u=>!RIGGED.has(u.cid)) ||
       p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id) && !L.COUNSEL_BY[id]?.saga)))

@@ -12,7 +12,7 @@ const side = C => C.aspect >= 1 ? 'desk' : 'phone';
 
 const VERTEX = `uniform mat4 lens; varying vec4 at; varying vec3 spot;
   void main(){ vec4 w=modelMatrix*vec4(position,1.); spot=w.xyz; at=lens*w; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uniform vec3 crowd[4]; varying vec4 at; varying vec3 spot;
+const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uniform vec3 crowd[4],tint; varying vec4 at; varying vec3 spot;
   void main(){
     vec2 uv=at.xy/at.w*.5+.5; vec3 move=texture2D(live,uv).rgb;
     vec2 p=spot.xz;
@@ -30,7 +30,7 @@ const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uni
     c*=1.+move.r*fire*beat;
     float glint=sin(p.x*23.+wave.x*2.+hour*1.7)*sin(p.y*31.+wave.y*2.-hour*2.3);
     c*=1.+move.g*(.10*wave.x*wave.y*.4+.38*smoothstep(-15.,-9.,spot.z)*smoothstep(.92,1.,glint));
-    gl_FragColor=vec4(c,1.);
+    gl_FragColor=vec4(c*mix(tint,vec3(1.),step(.5,move.r)*.6),1.); // lamps keep most of their own light under a tint
     #include <colorspace_fragment>
   }`;
 
@@ -94,6 +94,7 @@ function texture(img, colour) {
 // set: {id, name, A (the light on the champions), fires: [[x, y, z, height], ...], fire: how much firelight flickers,
 //       shade: [colour, opacity] of the champions' shadows, motes: {n, low, size, tone} dust in the air,
 //       close: how much nearer a wide screen looks than the picture was taken from,
+//       tint: [r, g, b] to see the same picture by another light,
 //       crowd: where the people are, as two boxes [low, high, low, high]; they stir at a knockout and at the result}
 export function filmSet(set) {
   let base = '../', meta = null, bin = null; const reels = {}; // the loaded pictures, kept for a rematch
@@ -139,7 +140,7 @@ export function filmSet(set) {
       if (!got) { reel(which).catch(e => console.warn('Could not load the view', e)); return null; }
       if (shots[which]) return shots[which];
       const material = new T.ShaderMaterial({name: 'saga-film', vertexShader: VERTEX, fragmentShader: FRAGMENT, side: T.DoubleSide, toneMapped: false,
-        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, fire: {value: set.fire ?? .22}, crowd: {value: (set.crowd || [[9, 9, 9], [0, 0, 0], [9, 9, 9], [0, 0, 0]]).map(p => new T.Vector3(...p))}}});
+        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, fire: {value: set.fire ?? .22}, tint: {value: new T.Vector3(...(set.tint || [1, 1, 1]))}, crowd: {value: (set.crowd || [[9, 9, 9], [0, 0, 0], [9, 9, 9], [0, 0, 0]]).map(p => new T.Vector3(...p))}}});
       const mesh = new T.Mesh(relief(meta[which]), material); mesh.frustumCulled = false; mesh.name = 'film ' + which; root.add(mesh);
       R.initTexture?.(material.uniforms.film.value); R.initTexture?.(material.uniforms.live.value);
       return shots[which] = mesh;
