@@ -142,6 +142,7 @@ export const LAYER_TIPS = {
   carousel: {icon: '🎠', title: 'The carousel', text: 'No fight this round. Take one creature and the item it carries. The lowest health picks first.'},
   items: {icon: '🗡', title: 'Items', text: 'Tap a part to see who wants it. Two parts on one champion forge a full item. Gold glow: ready to forge.'},
   pair: {icon: '★', title: 'Nearly a star', text: 'A gold-edged card in the shop would make your third copy. Three alike merge into a stronger two-star.'},
+  giant: {icon: '⚔', title: 'The marked floor', text: 'The numbers are its attacks, in order. Red squares are struck, gold ones are safe. Move your creatures out of the way, then tap its health bar to see who is still caught.'},
   star: {icon: '★★', title: 'A two-star', text: 'Three copies merged into one stronger creature. Three two-stars make a three-star.'},
   level: {icon: '⬆', title: 'A new place', text: 'You levelled up and can field one more creature. Fill the empty square before you fight.'},
   loss: {icon: '♥', title: 'A loss', text: 'You lose health for each enemy still standing. Losses in a row pay streak gold, so a bad start can pay for a big turn later.'},

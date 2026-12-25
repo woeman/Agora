@@ -14,7 +14,7 @@
 #boss .boss-next{justify-self:end;overflow:hidden;white-space:nowrap;color:#e9dcbb;font:600 14px/1.1 system-ui,sans-serif}
 #boss .boss-next em,.boss-attacks li>b{display:inline-grid;place-items:center;min-width:18px;height:18px;margin:0 1px 0 5px;color:#fff;background:#a8281a;border-radius:3px;font:700 13px/1 Cinzel,Georgia,serif}
 #boss.coming .boss-next strong{color:#ffb08a}
-#boss[data-boss=apep] .boss-next em{color:#2a1804;background:#eec067}
+#boss .boss-next em.light{color:#2a1804;background:#eec067}
 .boss-attacks{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none;text-align:left}
 .boss-attacks li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;background:#0004;border:1px solid #c9a86944;border-radius:4px;font-size:16px;line-height:1.25}
 .boss-attacks li>b{min-width:26px;height:26px;margin:0;font-size:17px}
@@ -26,6 +26,8 @@ body.boss-match:has(#arena3d.on) #boss{z-index:22;top:calc(10px + env(safe-area-
 /* one opponent, whose health is the bar: no table of rivals */
 body.boss-match :is(#lobby,[data-scout]){display:none!important}
 body.boss-match .hud3{display:none}
+#boss .boss-next small{display:none;font:inherit}
 #boss .boss-name{overflow:hidden}#boss .boss-name b{flex:none}
-@media (max-width:560px){#boss:has(.boss-next em:nth-of-type(3)) .boss-name i{display:none}#boss .boss-next{font-size:13px}#boss .boss-name b{font-size:16px}}
+@media (max-width:560px){#boss:has(.boss-next em:nth-of-type(3)) .boss-name i{display:none}#boss:has(.boss-next em:nth-of-type(4)) .boss-next :is(span,small){display:revert}#boss:has(.boss-next em:nth-of-type(4)) .boss-next span{display:none}#boss .boss-next{font-size:13px}#boss .boss-name b{font-size:16px}}
 body:has(#tale.on) #boss,body:has(#modal.show) #boss{visibility:hidden}
+@media (max-width:400px){#boss:has(.boss-next em:nth-of-type(3)) .boss-next small{display:revert}#boss:has(.boss-next em:nth-of-type(3)) .boss-next span{display:none}}

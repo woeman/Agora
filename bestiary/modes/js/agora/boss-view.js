@@ -7,6 +7,7 @@ import {byId} from '../../../js/data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 export const nameOf = G => byId[Boss.bossOf(G).cid].name;
 export const meeting = G => !!G?.boss && !G.over && R.roundAt(G).kind === 'boss';
+const badge = m => `<em${m.light ? ' class="light"' : ''}>${m.n}</em>`; // gold: the squares that carry it are safe
 const placed = G => R.you(G).board.map(u => ({c: u.c, r: u.r}));
 export const plan = G => Boss.attacks(G, placed(G));
 
@@ -40,7 +41,7 @@ export function draw(G) {
   el.hidden = false; el.dataset.boss = b.id; if (drawn !== html) { el.innerHTML = drawn = html; el.shown = []; }
   el.setAttribute('aria-label', `${nameOf(G)}, ${P.name}: ${Boss.health(G)}% health left. Its attacks`);
   requestAnimationFrame(place); bars(G, G.boss.left); // next frame: the tray is drawn after this
-  next(meeting(G) ? plan(G).map(m => `<em>${m.n}</em> ${esc(m.name)}`).join(' ') : R.roundAt(G).kind === 'carousel' ? 'It rests. So does the carousel, eventually.' : `It arrives in ${3 - G.round} ${G.round === 2 ? 'round' : 'rounds'}`);
+  next(meeting(G) ? '<small>Attacks</small>' + plan(G).map(m => `${badge(m)} <span>${esc(m.name)}</span>`).join(' ') : R.roundAt(G).kind === 'carousel' ? 'It rests. So does the carousel, eventually.' : `It arrives in ${3 - G.round} ${G.round === 2 ? 'round' : 'rounds'}`);
 }
 // Under whatever the header and the tools take up at this size; in a fight, when those are gone, boss.css puts it at the top.
 function place() {
@@ -59,11 +60,11 @@ export const onTap = fn => addEventListener('click', e => { if (e.target.closest
 export function follow(G, B, ev, marks, act) {
   if (!B.boss || !el) return;
   const b = Boss.bossOf(G), plan = B.boss.plan, u = B.units.find(u => u.uid === B.boss.uid);
-  const show = i => { marks?.set(plan, B.units.filter(v => v.alive && !v.big), !!b.dark, i); next(`Next: <em>${plan[i].n}</em> ${esc(plan[i].name)}`); };
+  const show = i => { marks?.set(plan, B.units.filter(v => v.alive && !v.big), !!b.dark, i); next(`Next: ${badge(plan[i])} ${esc(plan[i].name)}`); };
   bars(G, u.hp);
   if (!B.boss.shown) { B.boss.shown = true; marks?.clear(); show(0); }
   for (const e of ev) {
-    if (e.t === 'omen') { marks?.warn(e.i, e.lag); act.warn(plan[e.i]); el.classList.add('coming'); next(`<em>${plan[e.i].n}</em> <strong>${esc(plan[e.i].name)}!</strong>`); }
+    if (e.t === 'omen') { marks?.warn(e.i, e.lag); act.warn(plan[e.i]); el.classList.add('coming'); next(`${badge(plan[e.i])} <strong>${esc(plan[e.i].name)}!</strong>`); }
     else if (e.t === 'smite') { show((e.i + 1) % plan.length); marks?.hit(e.i, b.color); el.classList.remove('coming'); act.hit(plan[e.i], e.hits.length); }
     else if (['move', 'hop', 'jump', 'die', 'push', 'shove', 'pulled'].includes(e.t)) marks?.occupy(B.units.filter(v => v.alive && !v.big));
   }
