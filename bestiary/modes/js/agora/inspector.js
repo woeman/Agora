@@ -36,7 +36,7 @@ export function spending(G,cost) {
   const p=R.you(G), held=R.upkeepOf(G), gold=p.gold-cost;
   if (gold<held) return 'Need '+(held-gold)+' more gold'+(held?' · '+held+' held for upkeep':'');
   const lost=interest(G,p)-interest(G,{...p,gold});
-  return gold+' left'+(lost?' · −'+lost+' interest':'');
+  return 'Leaves you '+gold+' gold'+(lost?' · −'+lost+' interest':'');
 }
 export function ledger(G) {
   const p=R.you(G), rd=R.roundAt(G), base=interest(G,p);

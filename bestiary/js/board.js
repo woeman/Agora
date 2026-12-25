@@ -39,6 +39,7 @@ import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
 import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
+import {straighten,perform,settle,resetSignature} from './signatures.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
 import {startUnmask, cancelUnmask, tickAlgol, paintUnmask, trackAlgol} from './algol.js';
@@ -611,7 +612,7 @@ export class Board {
       }
       if (battle && f.inBattle && f.unit === u.unit && f.dead) continue;
       f.slot = u.zone === 'bench' ? {zone: 'bench', i: u.i} : {zone: 'board', c: u.c, r: u.r};
-      f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
+      f.to = u.zone === 'bench' ? benchPos(u.i) : cellPos(u.c, u.r); if (!battle || f.unit !== u.unit) resetSignature(f); f.unit = u.unit || null; f.dead = false; f.g.visible = true; f.fade = 1;
       if (!f.rankAura && u.star > 1) this.rankPodium(f); // power returns after a combat death/reset
       // Face the player in formation view. Combat turns the same model toward its target.
       if (!battle || f.yaw == null || !f.inBattle) {
@@ -1596,7 +1597,8 @@ export class Board {
       if (f.ink) { const p = Math.sin(T * 1.1 + String(f.key).length) * .5 + .5; f.ink.scale.setScalar((f.dead ? 1.25 : 1) * (.92 + .16 * p)); f.ink.material.opacity = f.fade === undefined ? .5 : .5 * f.fade; }
       restoreWings(f);
       f.tide?.restore();
-      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.performance?.restoreAim?.(); f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if (f.mixer && !this.still) { if (f.to) { f.dtLast = dt; walkClip(f); } f.performance?.restoreAim?.(); straighten(f); f.mixer.update(dt); if (f.look) lookTick(f, dt, this, T); if (f.reach) { const tg = f.reach.tgt; if (stepReach(f, dt) && tg) { this.shake = .28; this.ringFx(tg, '#9fe8ff', 1.1); this.ringFx(tg, '#ffffff', .7, .05); } } }
+      if (f.act || f.hurt || f.fall) perform(this, f, dt); // its own bends, before the effects that hang on its joints
       if((f.performance || f.combat) && f.acts && !this.still && f.g.visible){
         const take=f.active || (f.walking && f.acts.walk) || f.acts.idle;
         if(take){
@@ -1615,12 +1617,14 @@ export class Board {
       if(f.air || (u && this.battle && airborne(f)))fly(this,f,dt);
       if(f.skyFire && f.g.visible)f.skyFire.update(this.still?0:dt);
       if(f.jinn && !this.still && f.g.visible)f.jinn.update(dt);
-      if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
+      if (f.dead && f.fall) f.deadT = f.fall.t; // its own death: signatures.js, below
+      else if (f.dead) { // the gates of hell open under it and it drops through, upright, then they close (Will, Dec 13)
         // First it buckles (knees go, it pitches over to one side) so the blow reads as fatal; then it drops through.
         f.deadT = (f.deadT || 0) + dt * (this.slowMo > 0 ? .6 : 1); const t = f.deadT, b = f.slump ? sm(Math.min(1, t / .42)) : 0;
         f.body.rotation.x = b * .5; f.body.rotation.z = b * .38 * (f.slump || 0);
         const s = t < .45 ? 0 : sm(Math.min(1, (t - .45) / .55)); f.g.position.y = -b * .14 * (f.size || 1) - s * s * 1.7 * (f.size || 1); f.fade = 1 - s;
         f.body.rotation.y = s * 1.2; if (t > 1) f.g.visible = false; } else { f.g.position.y = 0; if (f.cheer) cheerFrame(f, dt); }
+      if (f.lay) settle(f); // ... and the weight of the whole body, after everything that places it
       if (u && this.battle) {
         if (u.alive && !f.dead) f.g.visible = true;
         fillBar(f, 0, u.hp / u.maxhp, dt); fillBar(f, 1, u.mana / u.maxMana, dt);

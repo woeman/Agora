@@ -96,7 +96,7 @@ export function openArmoury({G,modal,box,back,unit,id,change,complete,equip}){
     <div class="arm-split">
       <section class="arm-library">
         <div class="arm-filters">
-          <input type="search" data-search aria-label="Search items, effects and ingredients" placeholder="Search by name, effect or ingredient" autocomplete="off">
+          <input type="search" data-search aria-label="Search items, effects and ingredients" placeholder="Search items or effects" autocomplete="off">
           <select data-filter aria-label="Filter items">${sections.map(k=>'<option value="'+k+'"'+(k===state.filter?' selected':'')+'>'+(k==='Build'?'Suggested for '+esc(byId[unit.cid].name):k==='All'?'All items':k)+'</option>').join('')}</select>
         </div>
         <button class="arm-chart-toggle" data-chart aria-pressed="false">▦ Recipe chart · every pair at a glance</button>

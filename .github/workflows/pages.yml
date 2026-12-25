@@ -30,11 +30,13 @@ jobs:
       - run: node tools/test-flier-hits.mjs
       - run: node tools/test-flier-aim.mjs
       - run: node tools/test-footwork.mjs
+      - run: node tools/test-signatures.mjs
       - run: node tools/test-sapphire-arena.mjs
       - run: node tools/test-sapphire-landscape.mjs
       - run: node tools/test-camera-views.mjs
       - run: node tools/test-rank-podium.mjs
       - run: node tools/test-saga-match.mjs
+      - run: node tools/test-saga-economy.mjs
       - run: node tools/test-saga-film.mjs
       - run: node tools/test-saga-progress.mjs
       - run: node tools/test-item-uses.mjs

@@ -5,6 +5,7 @@
 //  - a melee fighter holding beside its foe circles it slowly between swings instead of standing still.
 // True fliers keep their own flight; a champion that is stunned, walking, leaping or striking does not circle.
 import {byId} from './data.js';
+import {give} from './signatures.js';
 import {airborne,airGap} from './winged-flight.js';
 import {moveOf} from './formation.js';
 
@@ -22,7 +23,7 @@ export function heavy(f,n,crit){
 }
 export function stagger(f){
   if(!f||f.dead||f.air)return;
-  f.reel={t:0,T:.62};
+  f.reel={t:0,T:.62,k:give(f)}; // the heavy ones hardly shift
 }
 
 // Called once a frame after the board has placed the body over its cell. cy and sy are the cosine and sine of the
@@ -43,7 +44,7 @@ export function footwork(board,f,dt,cy,sy,T){
     const r=f.reel;r.t+=dt;
     if(r.t>=r.T)f.reel=null;
     else{
-      const p=r.t/r.T,k=p<.22?sm(p/.22):1-sm((p-.22)/.78);
+      const p=r.t/r.T,k=(p<.22?sm(p/.22):1-sm((p-.22)/.78))*(r.k??1);
       b.position.z-=.3*s*k;b.rotation.x-=.16*k;              // knocked back a step, then it finds its feet again
     }
   }
@@ -75,10 +76,11 @@ export function footwork(board,f,dt,cy,sy,T){
 
 // Weight on the big hits (Will, Dec 18): a critical or heavy blow, or a killing one, freezes the picture for a few
 // hundredths of a second, jolts the camera a touch and throws a splash ring out across the floor where it lands.
-export function impact(board,f,kill=false){
+export function impact(board,f,kill=false,rings=true){
   if(!board||board.still||!f)return;
   board.hitStop=Math.max(board.hitStop||0,kill?.11:.07);
   board.jolt=Math.max(board.jolt||0,kill?.26:.17);
+  if(!rings)return; // a creature with its own death shows that instead
   board.ringFx?.(f,'#eaf6ff',kill?1.25:.9);
   board.ringFx?.(f,'#7fd3ff',kill?.85:.6,.05);
 }
