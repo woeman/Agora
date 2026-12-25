@@ -1,6 +1,8 @@
 // Hoard Fire must resolve identically in watched matches and fast simulations.
 import assert from 'node:assert/strict';
 import {createBattle} from '../bestiary/js/sim.js';
+import {byId} from '../bestiary/js/data.js';
+const P=byId.fafnir.ab.p; // read, not pinned: balance passes change it
 
 const unit=(c,r,cid='ifrit')=>({c,r,cid,star:1});
 function fight(enemies,caster=unit(3,4,'fafnir')){
@@ -38,12 +40,12 @@ for(const step of [.025,.05,.1,.2]){
   assert.equal(events.filter(e=>e.t==='push').length,1);
   assert.deepEqual([near.c,near.r],[3,2]);
   for(const v of [near,edge]){
-    assert.deepEqual(events.filter(e=>e.t==='dmg'&&e.u===v.uid).map(e=>e.n),[65,65,130]);
+    assert.deepEqual(events.filter(e=>e.t==='dmg'&&e.u===v.uid).map(e=>e.n),[P/4,P/4,P/2]);
     assert.equal(v.mana,4);
   }
   assert.equal(far.hp,far.maxhp);
-  assert.equal(f.healed,130);
-  assert.equal(f.powerDamage,520);
+  assert.equal(f.healed,P/2);
+  assert.equal(f.powerDamage,P*2);
   assert(!f.hoardFire);
 }
 // No free tile past the edge. A blocked shove still stuns once.

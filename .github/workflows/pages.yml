@@ -30,6 +30,7 @@ jobs:
       - run: node tools/test-flier-hits.mjs
       - run: node tools/test-flier-aim.mjs
       - run: node tools/test-footwork.mjs
+      - run: node tools/test-moved-foes.mjs
       - run: node tools/test-signatures.mjs
       - run: node tools/test-sapphire-arena.mjs
       - run: node tools/test-sapphire-landscape.mjs
