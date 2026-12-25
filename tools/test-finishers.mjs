@@ -97,12 +97,13 @@ for(const id in finishers)check(RIGGED.has?.(id)??[...RIGGED].includes(id),`${id
   assert.equal(fin.plan(w),null,'not straight after another');
   B.t=6;run(fin.plan(w));
   B.t=20;v.unit.slainBy=1;assert.equal(fin.plan(v),null,'once a fight each');
+  w.unit.alive=false;v.unit.slainBy=3;assert.equal(fin.plan(v),null,'and kept back when one foe is left');v.unit.slainBy=1;
   B.over=true;v.unit.alive=w.unit.alive=false;assert(fin.plan(v)?.last,'but the blow that ends it always gets one');
-  board.clock.elapsedTime+=4;assert.equal(fin.coming,false,'a blow that never lands is forgotten');
+  fin.tick(4);assert.equal(fin.coming,false,'a blow that never lands is forgotten');
   board.still=true;assert.equal(fin.plan(v),null,'none with reduced motion');board.still=false;
   board.noFinishers=true;assert.equal(fin.plan(v),null,'none in a fight nobody is watching');board.noFinishers=false;
-  let fell=0;fin.begin(fin.plan(v),()=>fell++);fin.cancel();assert.equal(fell,1,'skipping never loses a death');assert(!fin.on);
-  fell=0;fin.begin(fin.plan(v),()=>fell++);fin.end();fin.tick(1);assert.equal(fell,1,'nor does a tap');
+  B.t=25;let fell=0;fin.begin(fin.plan(v),()=>fell++);fin.cancel();assert.equal(fell,1,'skipping never loses a death');assert(!fin.on);
+  B.t=30;fell=0;fin.begin(fin.plan(v),()=>fell++);fin.end();fin.tick(1);assert.equal(fell,1,'nor does a tap');
 }
 assert(HIT<END && END<=2,'over in two seconds');
 if(wrong.length){console.error([...new Set(wrong)].join('\n'));process.exit(1)}

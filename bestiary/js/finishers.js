@@ -4,8 +4,8 @@
 // All of it is drawing. The battle is only held between two of its steps, never read back or changed, so every fight ends
 // exactly as it would have. js/finishers/*.js hold the pictures, one per creature; stage.js is what they are drawn with.
 //
-// When: every three-star creature gets one a fight, never two within a few seconds, and the blow that ends the round
-// always gets one. A tap cuts it short. With reduced motion, or a skipped fight, there are none.
+// When: every three-star creature gets one a fight, never two within a few seconds. With one foe left standing it is kept
+// for the blow that ends the round. A tap cuts it short. With reduced motion, or a skipped fight, there are none.
 import {Vector3} from 'three';
 import {byId} from './data.js';
 import {begins,signatureOf} from './signatures.js';
@@ -25,7 +25,7 @@ const PATIENCE=3;          // a blow that was promised and never landed is forgo
 export function createFinishers(board){
   const stage=createStage(),mid=new Vector3(),lean=new Vector3(),view=new Vector3();
   let on=null,due=null,battle=null,spent=new Set(),lastAt=-99,count=0,card=null;
-  const now=()=>board.clock.elapsedTime;
+  let time=0;const now=()=>time;      // the board's own time: a blow lands by it, however slow the device
 
   // A champion is about to fall. Is it a three-star's doing, and is this the moment for it?
   function plan(f){
@@ -34,8 +34,8 @@ export function createFinishers(board){
     if(!B || board.still || board.noFinishers || on || coming() || !board.battleLight || !u || u.slainBy==null)return null;
     const a=board.byUid(u.slainBy);
     if(!a || a.star!==3 || a.dead || a===f || !finishers[a.cid])return null;
-    const last=B.over && !B.units.some(x=>x.alive && x.side===f.side);
-    if(!last && (spent.has(u.slainBy) || count>=MOST || B.t-lastAt<APART))return null;
+    const left=B.units.reduce((n,x)=>n+(x.alive && x.side===f.side?1:0),0),last=B.over && !left;
+    if(last?B.t-lastAt<2:left<2 || spent.has(u.slainBy) || count>=MOST || B.t-lastAt<APART)return null;
     spent.add(u.slainBy);lastAt=B.t;count++;
     return due={a,v:f,last,until:now()+PATIENCE};
   }
@@ -82,6 +82,7 @@ export function createFinishers(board){
   }
   // Called at the head of every frame. Returns how fast the rest of the world may move, or null to leave it alone.
   function tick(dt){
+    time+=dt;
     if(!on)return null;
     if(board.battle!==battle){on=null;show(false);return null}
     on.dt=dt*on.rate;on.t+=on.dt;
@@ -109,13 +110,14 @@ export function createFinishers(board){
     s.t=on.t;s.p=clamp(on.t/HIT);s.q=clamp((on.t-HIT)/(END-HIT));s.lite=!!board.lite;s.col=on.col;
     s.dir=s.at.x-s.from.x<-.02?-1:1;
     s.veil=ease(on.t/.13)*(1-ease((on.t-END+.42)/.42));
+    s.wash(art.dusk??0x05040c,.52*(1-.35*s.q));      // a sunlit court has to go down before any light shows on it
     s.dark((s.at.x+s.from.x)/2,(s.at.y+s.from.y)/2,art.dusk??0x05040c,.86);
     s.rush(s.at.x,s.at.y,16,s.p,on.col,.5*(1-s.q*3));
     try{art.draw(s)}
     catch(error){console.warn('Finishing move',a.cid,error);on.art={...art,draw(){}}}
     s.burst(s.at.x,s.at.y,on.col);
     const flash=on.t-HIT;
-    if(flash>=0 && flash<.16)s.wash(mix2(on.col),.3*(1-flash/.16),true);   // one soft flash, never a strobe
+    if(flash>=0 && flash<.16)s.wash(mix2(on.col),.2*(1-flash/.16),true);   // one soft flash, never a strobe
   }
   const mix2=c=>((c>>16)+255>>1)<<16|((c>>8&255)+255>>1)<<8|(c&255)+255>>1;
 

@@ -11,5 +11,5 @@
 .finisher.on p{opacity:1;transform:none}
 .finisher small{display:block;font:600 clamp(12px,3.2vmin,20px) 'Cinzel',serif;letter-spacing:.14em;color:#f0e6d0;text-shadow:0 1px 3px #000,0 0 8px #000}
 .finisher b{display:block;font:900 clamp(27px,8.4vmin,74px)/1.04 'Cinzel',serif;letter-spacing:.01em;color:#fff6e2;text-shadow:0 2px 0 #000,0 0 18px var(--glow,#f0d48a),0 0 4px #000}
-.finishing #ov3,.finishing .hud3{opacity:0}
-#ov3,.hud3{transition:opacity .18s linear}
+.finishing #ov3,.finishing .hud3,#arena3d.finishing ~ .meter,.finishing .meter{opacity:0}
+#ov3,.hud3,.meter{transition:opacity .18s linear}

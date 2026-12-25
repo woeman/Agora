@@ -163,7 +163,7 @@ export function createStage(){
   // What every blow has in common: one short flare and a ring, in the creature's colour.
   s.burst=(x,y,col,power=1)=>{
     const u=s.t-HIT;if(u<0||u>.6)return;const k=u/.6,f=1-k;
-    s.lamp(x,y,(.5+.5*k)*power*1.3,col,f*f*1.1);s.lamp(x,y,.3*power*(1+k),0xfff6e4,clamp(1-u*5));
+    s.lamp(x,y,(.45+.45*k)*power*1.15,col,f*f*.8);s.lamp(x,y,.24*power*(1+k),0xfff6e4,.85*clamp(1-u*6));
     const r=(.12+1.5*out(k))*power;
     s.path(v=>[x+cos(v*TAU)*r,y+sin(v*TAU)*r],48,.035*f+.004,col,f*.8,true);
     s.rays(x,y,14,.1+.5*k,(.6+1.1*out(k*1.4))*power,.04*f,col,f*f);
