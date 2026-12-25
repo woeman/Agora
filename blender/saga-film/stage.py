@@ -438,11 +438,11 @@ def lamp(at, power, colour=(1., .50, .17), radius=.08, group='fire'):
 
 
 # ------------------------------------------------------------------ plants and props
-def palm_kit(seed=1, fronds=46, detail=1.):
+def palm_kit(seed=1, fronds=46, detail=1., greens=((.075, .125, .032), (.20, .245, .085))):
     """One date palm crown and trunk section, to be instanced. Returns (crown, trunk maker)."""
     R = rng(seed)
     k = Nodes('frond'); isl = k.geo.outputs['Random Per Island']
-    col = k.mix(isl, (.075, .125, .032), (.20, .245, .085)); col = k.mix(k.math('MULTIPLY', k.attr('old'), .85), col, (.36, .25, .11))
+    col = k.mix(isl, *greens); col = k.mix(k.math('MULTIPLY', k.attr('old'), .85), col, (.36, .25, .11))
     b = k.principled(**{'Base Color': col, 'Roughness': .5, 'Specular IOR Level': .35}); t = k.n('BsdfTranslucent'); k.link(k.mix(.5, col, (.30, .36, .06)), t.inputs[0])
     m = k.n('MixShader'); m.inputs[0].default_value = .3; k.t.links.new(b.outputs[0], m.inputs[1]); k.t.links.new(t.outputs[0], m.inputs[2])
     leaf = k.finish(m)

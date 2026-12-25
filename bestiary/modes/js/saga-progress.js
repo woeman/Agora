@@ -9,7 +9,21 @@ export const ENCOUNTERS = [
   {n: 4, num: 'IV', name: 'The Sun Court', mode: 'saga4', layers: ['political'], arena: 'sun-court', line: 'The law is whatever passes.'},
   {n: 5, num: 'V', name: 'The Ishtar Gate', mode: 'saga5', layers: ['monumental'], arena: 'ishtar-gate', line: 'Build it, or watch it built.'},
   {n: 6, num: 'Finale', name: 'The Confluence', mode: 'saga6', layers: ['scholarly', 'water'], line: 'Five acts. Every rule comes back, and stays.'}, // its other layers join act by act (layers.js FINALE_LAYERS)
+  {n: 7, num: 'I', name: 'The Black Land', region: 'africa', mode: 'saga7', layers: ['scholarly', 'fields'], arena: 'black-land', line: 'Win ground. Keep it.'},
+  {n: 8, num: 'II', name: 'The Salt Road', region: 'africa'},
+  {n: 9, num: 'III', name: 'The Last Pool', region: 'africa'},
+  {n: 10, num: 'IV', name: 'The House of Stone', region: 'africa'},
+  {n: 11, num: 'V', name: 'The Sealed Door', region: 'africa'},
+  {n: 12, num: 'Finale', name: 'The Horizon', region: 'africa'}, // no mode yet: not built (docs/saga-africa.md)
 ];
+// Numbers run on through the regions, so the champion who leaves the Confluence walks into Africa. An encounter without a
+// region is in the Middle East.
+export const SAGA_REGIONS = [
+  {id: 'mideast', name: 'The Middle East', ask: 'What do you carry when the water takes everything else?'},
+  {id: 'africa', name: 'Africa', ask: 'What do you keep when everyone can reach it?'},
+];
+export const regionOf = e => e?.region || 'mideast';
+export const inRegion = id => ENCOUNTERS.filter(e => regionOf(e) === id);
 export const encounter = n => ENCOUNTERS.find(e => e.n === n);
 export const title = e => e.num + ' · ' + e.name;
 export const href = e => 'agora.html?mode=' + e.mode;

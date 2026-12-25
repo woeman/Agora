@@ -1,4 +1,4 @@
-// node tools/playtest-saga.mjs [--games 60] [--map 1..6] [--layer 1|0] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--tune '{"simurgh":{"atkMul":0.8}}']
+// node tools/playtest-saga.mjs [--games 60] [--map 1..7] [--layer 1|0] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--tune '{"simurgh":{"atkMul":0.8}}']
 // How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
 // This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
 // rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
@@ -7,7 +7,7 @@ import {byId, TRAITS, traitsOf} from '../bestiary/js/data.js';
 import {traitCounts, tierOf} from '../bestiary/js/sim.js';
 import {placeArmy, flip, roundOf} from '../bestiary/js/lobby.js';
 import {STAR_COPIES} from '../bestiary/js/pool.js';
-import {encounter} from '../bestiary/modes/js/saga-progress.js';
+import {encounter, regionOf} from '../bestiary/modes/js/saga-progress.js';
 import * as L from '../bestiary/modes/js/agora/layers.js';
 import * as R from '../bestiary/modes/js/agora/rules.js';
 import {applyTune} from './creature-tune.mjs';
@@ -54,7 +54,7 @@ function turn(G) {
   if ((MAP === 5 || MAP === 6 && st === 5) && LAYER) for (let w; (w = R.openCourse(G)) && R.spendable(G) >= (MAP === 6 ? 2 : Math.max(floor, 10) + 2) && R.layStone(G, w.id, 2););
   for (let i = 0; i < 8 && me.gold - 2 >= floor && (st >= 3 || low); i++) { R.roll(G); shop(); }
   // field the team, tanks in front and archers behind, exactly as rivals do
-  const all = own(), pick = team(all, me.lvl), spots = flip(placeArmy(pick.map(u => ({cid: u.cid, uid: u.uid}))));
+  const all = own(), pick = team(all, me.lvl), placed = placeArmy(pick.map(u => ({cid: u.cid, star: u.star, uid: u.uid}))), spots = flip(LAYER ? R.onFields(G, me, placed) : placed);
   for (const u of all) { delete u.c; delete u.r; }
   me.board = pick; me.bench = all.filter(u => !pick.includes(u)).slice(0, R.BENCH);
   for (const s of spots) Object.assign(pick.find(u => u.uid === s.uid), {c: s.c, r: s.r});
@@ -64,14 +64,16 @@ const BY = process.argv.includes('--by') && process.argv[process.argv.indexOf('-
 let rivalSeats = 0;
 const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf('--cid') + 1];
 const acts = [0, 0, 0, 0, 0, 0], gate = [0, 0, 0], gateWon = [0, 0, 0]; let duel = 0, duelLen = 0; // the finale only
+let held = 0, theirsHeld = 0; // the Black Land: fields when the match ends
 let won = 0, place = 0, rounds = 0, hp = 0;
-const shopping = R.regionPool('mideast').filter(c => c.cost === COST);
+const REGION = regionOf(encounter(MAP)), shopping = R.regionPool(REGION).filter(c => c.cost === COST);
 for (let g = 0; g < GAMES; g++) {
-  const G = R.newGame({layers: encounter(MAP).layers, region: 'mideast', quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
+  const G = R.newGame({layers: encounter(MAP).layers, region: REGION, quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
     seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(3, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
   for (let i = 0; i < 80 && !G.over; i++) { turn(G); if (R.startFight(G)) R.finishFight(G); }
   if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }
   if (MAP === 6) { const by = G.wonders['gate-last'].by; acts[R.stageOf(G)]++; duel += G.lastStand ? 1 : 0; duelLen += G.lastStand ? G.round - G.lastStand : 0; gate[by == null ? 2 : by ? 1 : 0]++; gateWon[by == null ? 2 : by ? 1 : 0] += !!G.over?.won; }
+  if (G.on.fields) { held += (R.you(G).fields || []).length; theirsHeld += Math.max(...G.players.slice(1).map(p => (p.fields || []).length)); }
   won += !!G.over?.won; place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;
 }
 
@@ -79,3 +81,4 @@ const mid = a => { const s = a.slice().sort((x, y) => x - y), r = s[s.length >> 
 if (entered.length || rivalSeats) console.log(`  yours entered in ${Math.round(100 * entered.length / GAMES)}% of matches, half of them by ${mid(entered)}; rivals' in ${Math.round(100 * theirs.length / rivalSeats)}%, by ${mid(theirs)}`);
 console.log(`map ${MAP}, ${STAR && MAP > 1 ? `${CID || 'a ' + COST + '-cost'} at ${STAR} star` : 'no champion'}, ${ITEMS ? 'items used' : 'items ignored'}: wins ${Math.round(100 * won / GAMES)}% of ${GAMES}, average place ${(place / GAMES).toFixed(2)}, ${(rounds / GAMES).toFixed(1)} rounds, ${(hp / GAMES).toFixed(0)} health left`);
 if (MAP === 6) console.log(`  ended in act I to V: ${acts.slice(1).join(' ')} · last duel in ${duel}, about ${(duelLen / (duel || 1)).toFixed(1)} rounds · gate yours ${gate[0]} (won ${gateWon[0]}), a rival's ${gate[1]} (won ${gateWon[1]}), nobody's ${gate[2]} (won ${gateWon[2]})`);
+if (MAP === 7) console.log(`  fields at the end: yours ${(held / GAMES).toFixed(1)}, the best rival's ${(theirsHeld / GAMES).toFixed(1)}`);

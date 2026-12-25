@@ -34,6 +34,7 @@ const SAGA_ARENAS = {
   'buried-treasury': {path: '../../../js/saga/buried-treasury.js', label: 'the Buried Treasury'},
   'sun-court':       {path: '../../../js/saga/sun-court.js',       label: 'the Sun Court'},
   'ishtar-gate':     {path: '../../../js/saga/ishtar-gate.js',     label: 'the Ishtar Gate'},
+  'black-land':      {path: '../../../js/saga/black-land.js',      label: 'the Black Land'},
 };
 const sagaLoaded = new Map();
 // The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
@@ -70,6 +71,9 @@ export async function changeArena(level) {
 }
 let sea = [0, 0];
 export function seaLevel(mine, theirs) { sea = [mine, theirs]; B3?.arena?.sea?.(...sea); }
+let crops = [];
+// the Black Land: [{c, r, open}] for every square that is a field, on either half
+export function fieldTiles(list) { if (list.length === crops.length && list.every((f, i) => f.c === crops[i].c && f.r === crops[i].r && !!f.open === !!crops[i].open)) return; crops = list.map(f => ({c: f.c, r: f.r, open: !!f.open})); B3?.arena?.fields?.(crops); }
 export async function crossSundering(sequence, next, auto=false) {
   const arena=B3?.arenaTheme==='sundering' ? B3.arena : null;
   if (arena && !auto && !b3fail && !B3.still && !reducedMotion()) {
@@ -100,7 +104,7 @@ function setSceneArena(board, region, phase) {
   if (build) {
     const was = board.arena;
     board.setArena(region, theme, b=>build(b,branch,effects));
-    if (board.arena !== was) board.arena.sea?.(...sea);
+    if (board.arena !== was) { board.arena.sea?.(...sea); board.arena.fields?.(crops); }
   } else {
     board.setArena(region, theme);
     board.nocturne?.(isNocturne());
