@@ -5,7 +5,9 @@ import * as S from '../bestiary/modes/js/shallows-setup.js';
 import * as R from '../bestiary/modes/js/agora/rules.js';
 import {depth, cuts} from '../bestiary/modes/js/agora/sundering-state.js';
 import {byId, REALMS} from '../bestiary/js/data.js';
+import {RIGGED} from '../bestiary/js/roster.js';
 import {existsSync} from 'node:fs';
+const RIGGED_CREATURES = new Set([...RIGGED].filter(id => byId[id] && !id.startsWith('ph-')));
 
 assert.equal(S.ARENAS.map(a => a.name).join(), 'Sapphire Realm,The Sundering,Sundering Depths,Drowned Shrine,Buried Treasury,Sun Court,Ishtar Gate,The Black Land');
 for (const a of S.ARENAS) assert(existsSync(new URL(`../bestiary/art/arena/pick-${a.id}.webp`, import.meta.url)), a.id);
@@ -56,6 +58,19 @@ const shop = S.CHAMPIONS.filter(c => !c.dragon).sort((a, b) => a.cost - b.cost),
 for (const keep of [shop.slice(0, 8), shop.slice(-8)]) for (const rivals of [3, 7]) for (const seed of [4, 5]) {
   const x = S.fresh(); x.rivals = rivals; x.layers = all.slice(); x.champions = new Set(S.CHAMPIONS.filter(c => !keep.includes(c)).map(c => c.id));
   x.relics = new Set(['pandora', 'mjolnir', 'eye']); x.wonders = new Set(S.OPEN_WONDERS.slice(1).map(w => w.id));
+  assert.equal(S.problem(x), null); match(x, seed);
+}
+// test mode: every creature with a model, its own switch in the address, and whole matches from any region alone
+const cheat = S.fresh(); cheat.all = true; cheat.champions = new Set(['mummy']);
+assert.deepEqual(S.fromQuery(S.toQuery(cheat)), cheat);
+assert.equal(S.fromQuery('no-champions=mummy').champions.size, 0, 'a locked creature is not in a normal setup');
+assert(!S.matchOptions('').shallows.champions.some(id => REALMS[byId[id].realm].region !== 'mideast'), 'off unless switched on');
+assert.deepEqual(new Set(S.matchOptions('all=1').shallows.champions), RIGGED_CREATURES);
+assert.deepEqual(Object.keys(R.newGame({...S.matchOptions('all=1'), seed: 1}).eggs).sort(), S.EVERYONE.filter(c => c.dragon).map(c => c.id).sort());
+for (const m of S.MODES) for (const rivals of [3, 7]) for (const only of [null, 'africa', 'locked']) for (const seed of [7, 8, 9]) {
+  const x = S.fresh(); x.all = true; x.rivals = rivals; x.layers = m.layers.slice();
+  const region = c => REALMS[c.realm].region;
+  if (only) x.champions = new Set(S.EVERYONE.filter(c => only === 'africa' ? region(c) !== only : region(c) === 'mideast').map(c => c.id));
   assert.equal(S.problem(x), null); match(x, seed);
 }
 // the Sundering falls once; its Depths start at the bottom and never fall; the others have no Sundering at all
