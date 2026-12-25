@@ -45,6 +45,7 @@ jobs:
       - run: node tools/test-boss.mjs
       - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
+      - run: node tools/test-descent.mjs
       - run: node tools/test-counsel-seat.mjs
       - run: node tools/test-detail.mjs
       - run: node tools/test-steady.mjs

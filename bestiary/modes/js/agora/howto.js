@@ -169,6 +169,15 @@ export const FIRST_STEPS = [
 ];
 
 // ------------------------------------------------------------------ the Oracle
+export const DESCENT_PAGES = [
+  {img: C('sphinx'), title: 'Down, and no finish', text: 'Every depth is one fight. Win and you go one deeper. Your score is how far you got. There is no bottom to reach, so nobody can say you missed it.'},
+  {icon: '🛒', title: 'Picks, not gold', text: 'Any card costs one pick, whatever it is. You get two picks after every fight, and a free roll at every depth.',
+    list: [['★', 'Three alike', 'still make a stronger one.'], ['⬆', 'Your floor', 'grows by a place every second depth.']]},
+  {img: C('mummy'), title: 'Three lamps', text: 'Lose a fight and a lamp goes out. You stay where you are, against the same group, with two more picks. When the last lamp goes, so do you.'},
+  {icon: '🏺', title: 'Strange relics', text: 'Every win offers three. Each works for the whole team for the rest of the run, and they pile up.'},
+  {icon: '🧭', title: 'Look before you go', text: 'Tap Below to see who is waiting, how they stand, and whether there is a house rule.',
+    after: 'Every fifth depth ends at a landing: light a lamp, take supplies, or raid the armoury.'},
+];
 export const ORACLE_PAGES = [
   {icon: '🔮', title: 'One puzzle a day', text: 'Every day the Oracle sets one fixed enemy board. It is the same for everyone, and the fight always goes the same way.'},
   {icon: '📜', title: 'Read the board', text: 'At the top: today’s board, its twist (a rule for this fight only), your purse and how many places you have.',
