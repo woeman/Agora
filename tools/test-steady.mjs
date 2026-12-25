@@ -135,4 +135,36 @@ assert(slow.now<=1.5 && slow.now>=1,'a slow graphics card gets fewer pixels, got
 const capped=run(()=>1/30,50);
 assert.equal(capped.now,2,'when fewer pixels do not help, the detail comes back');
 assert(capped.seen.length<=3,'and it does not keep trying: '+capped.seen);
+// pieces that differ only in a few numbers are drawn as one, and come apart again when one of them is changed otherwise
+{
+  const {join,part,gather,JOINED}=await import('../bestiary/js/joined-parts.js');
+  const root=new T.Group(),bone=new T.Bone(),skeleton=new T.Skeleton([bone]);root.add(bone);
+  const skin=(name,x,more={})=>{
+    const g=new T.BoxGeometry(1,1,1).translate(x,0,0),n=g.attributes.position.count;g.clearGroups();
+    g.setAttribute('skinIndex',new T.BufferAttribute(new Uint8Array(n*4),4));
+    g.setAttribute('skinWeight',new T.BufferAttribute(new Float32Array(n*4).fill(1),4));
+    const m=new T.SkinnedMesh(g,new T.MeshStandardMaterial({name,...more}));root.add(m);m.bind(skeleton,new T.Matrix4());return m;
+  };
+  const gold=skin('gold',0,{color:0xff0000,metalness:.9}),silk=skin('silk',2,{color:0x00ff00,roughness:.3}),mist=skin('mist',4,{transparent:true}),
+    flame=skin('flame',6);
+  flame.material.onBeforeCompile=s=>{s.uniforms.uOwn={value:0};s.fragmentShader='uniform float uOwn;\n'+s.fragmentShader};
+  root.updateMatrixWorld(true);
+  const f={cid:'test',star:1},m={clips:[]};
+  join(f,root,m);
+  assert.equal(f.joined.length,1);
+  const [{mesh,data,parts}]=f.joined,eye=new T.Layers();
+  assert.equal(mesh.name,JOINED);assert.deepEqual(parts.map(p=>p.mesh),[gold,silk]);
+  assert.equal(mesh.geometry.index.count,gold.geometry.index.count*2);
+  assert.equal(mesh.geometry.attributes.position.getX(24),silk.geometry.attributes.position.getX(0));
+  assert.deepEqual([gold,silk,mist,flame,mesh].map(o=>o.layers.test(eye)),[false,false,true,true,true]);
+  assert.deepEqual([...data.a.slice(0,8)],[1,0,0,1,0,1,0,Math.fround(.3)]);
+  const text={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader};
+  mesh.material.onBeforeCompile(text);
+  assert(!/uniform (vec3 diffuse|vec3 emissive|float roughness|float metalness);/.test(text.fragmentShader),'the table takes the place of the settings');
+  silk.material.emissive.set(0xffffff);silk.material.emissiveIntensity=2;gather([f]);
+  assert.deepEqual([...data.b.slice(4,8)],[2,2,2,0],'a spell that lights up one piece still shows');
+  silk.visible=false;gather([f]);assert(!mesh.visible && gold.layers.test(eye),'a hidden piece must not be drawn with the rest');
+  silk.visible=true;gather([f]);assert(mesh.visible && !gold.layers.test(eye));
+  part(f);assert(!mesh.parent && gold.layers.test(eye) && silk.layers.test(eye));
+}
 console.log('OK: plinths, podiums and water together, resolution steady');

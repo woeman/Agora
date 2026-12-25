@@ -3,6 +3,7 @@
 // memory in the models (measured Dec 25). Here every picture is known by a fingerprint of its bytes, so the board
 // decodes it once and keeps one copy on the graphics card, whichever models use it.
 import * as T from 'three';
+import {freeJoined} from './joined-parts.js';
 
 // Everything about a texture that changes how it is read. Two that agree on all of it can be one texture.
 const READ=['wrapS','wrapT','magFilter','minFilter','anisotropy','colorSpace','channel','flipY','generateMipmaps',
@@ -92,5 +93,6 @@ export function retire(board,now=performance.now()){
   m.kit.release();
   for(const list of m.detail?.levels.values()||[])for(const g of list)g.dispose();
   m.detail?.shade?.geometry.dispose();
+  freeJoined(m);
   return oldest;
 }

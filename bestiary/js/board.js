@@ -33,6 +33,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {seat, seatRival, counselLamps} from './counsellor.js';
 import {courtSolid} from './court-solid.js';
 import {plinth, createPlinths, createSquares} from './plinths.js';
+import {join, part, gather as gatherJoined, disguise} from './joined-parts.js';
 import {lighten, wear, shed, chooseDetail, shadowSolids} from './detail.js';
 import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
@@ -547,6 +548,7 @@ export class Board {
     }
     if (this.figs.size && !this.plinths) this.plinths = createPlinths(this);
     this.plinths?.gather(this.figs.values());
+    gatherJoined(this.figs.values());
     this.rankTrim?.gather(this.figs.values(), camera);
   }
   *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) { yield h.sitter; if (h.desk) yield h.desk; } }
@@ -697,7 +699,7 @@ export class Board {
     land(f); f.skyFire?.dispose(); f.jinn?.dispose(); f.tide?.dispose(); f.eclipse?.dispose(); f.voidFx?.dispose(); f.seaFx?.dispose();
     if(f.unmasked)cancelUnmask(this,f);
     if(f.cid==='nasnas')releaseNasnas(f);
-    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); shed(f);
+    f.combat?.dispose();f.performance?.dispose(); f.coating?.dispose(); f.platinum?.dispose(); part(f); shed(f);
     removeFourthAura(f); f.rankAura?.dispose();
     // The carved top and painted band share the court's glyph materials, and every plinth the same shapes.
     for(const child of f.plinth||[]){
@@ -796,7 +798,7 @@ export class Board {
         const built = Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal), this.R.compileAsync && lighten(wrap, m.casts, id.startsWith('ph-')).catch(() => null)]);
         // then a dress rehearsal out of sight, so its first real entrance doesn't stall the picture (backstage.js)
         if (this.R.compileAsync) built.then(([,, detail]) => { ready(detail);
-          return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho});
+          return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho, echo: !!f.nasEcho});
         }).then(show);
         else built.then(() => { ready(null); show(); });
       }, () => {
@@ -838,7 +840,8 @@ export class Board {
     // as a champion's can be when you sell it or the round moves on. A material that is gone has nothing left to wait for.
     if (!this.R.compile || !this.R.properties) return Promise.race([this.R.compileAsync(obj, this.C, this.S).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
     return new Promise(done => {
-      const waiting = [...this.R.compile(obj, this.C, this.S)], until = performance.now() + 4000;
+      const bare = disguise(obj), waiting = [...this.R.compile(obj, this.C, this.S)], until = performance.now() + 4000;
+      bare();
       const look = () => waiting.every(m => this.R.properties.get(m).currentProgram?.isReady() ?? true) || performance.now() > until ? done() : setTimeout(look, 10);
       setTimeout(look, 0);
     });
@@ -884,7 +887,7 @@ export class Board {
       o.receiveShadow = true;
     } });
     f.body.add(s); f.an = null;
-    shed(f); wear(f, s, m.detail);
+    part(f); shed(f); wear(f, s, m.detail);
     // A failed rank request can still resolve to the skinned one-star model.
     const seaRig=form?.id==='tiamat' && (custom || f.modelKey==='tiamat');
     if (SLITHER.has(f.cid) && !seaRig && !(custom && (f.cid==='jormungandr'||f.cid==='apep'||f.cid==='falak'))) animate(f, s, f.cid, null, true); // only serpents still ripple; everything else moves as one solid piece
@@ -936,6 +939,7 @@ export class Board {
       f.ink = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshBasicMaterial({color: 0x07020d, transparent: true, opacity: .5, depthWrite: false}));
       f.ink.rotation.x = -Math.PI / 2; f.ink.position.y = .015; f.ink.renderOrder = -1; f.g.add(f.ink);
     }
+    if(!this.wholeParts)join(f,s,m); // last, when every effect has dressed the pieces
     if(f.reveal)this.promote(f);
     this.rankPodium(f); // retire the placeholder's rank resources on model replacement
   }
