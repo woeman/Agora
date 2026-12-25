@@ -45,7 +45,8 @@ export const regionDragons = region => roster.filter(c => REALMS[c.realm] && REA
 // setup.shallows and keeps its region's full lists.
 const allowed = (G, kind) => G.setup.shallows ? c => G.setup.shallows[kind].includes(c.id) : () => true;
 export const shopList = G => G.setup.shallows ? roster.filter(c => !c.dragon && allowed(G, 'champions')(c)) : regionPool(G.region);
-export const eggList = (G, region = G.region) => regionDragons(region).filter(allowed(G, 'champions'));
+// Its test mode opens every region at once, dragons included.
+export const eggList = (G, region = G.region) => (G.setup.shallows?.all ? roster.filter(c => c.dragon) : regionDragons(region)).filter(allowed(G, 'champions'));
 const saga = (G, n) => !!G.setup.saga && G.setup.sagaMap === n;
 const finale = G => saga(G, 6); // Saga's last match: the five encounters again, an act each (layers.js FINALE)
 export const inFinale = finale;
@@ -471,7 +472,7 @@ function openPandora(G, p, r) {
 }
 
 // ------------------------------------------------------------------ the senate (Political)
-function lawCopy(G, l) { const x = {id: l.id}; if (l.who === 'kind') x.who = pick(G.R, Object.keys(KINDS)); if (l.who === 'realm') x.who = pick(G.R, Object.keys(REALMS).filter(k => REALMS[k].region === G.region && (!G.setup.shallows || shopList(G).some(c => c.realm === k)))); return x; }
+function lawCopy(G, l) { const x = {id: l.id}; if (l.who === 'kind') x.who = pick(G.R, Object.keys(KINDS)); if (l.who === 'realm') x.who = pick(G.R, Object.keys(REALMS).filter(k => G.setup.shallows ? shopList(G).some(c => c.realm === k) : REALMS[k].region === G.region)); return x; }
 export function lawName(x) { const l = L.LAW_BY[x.id]; const w = x.who ? (KINDS[x.who] ? KINDS[x.who].name + 's' : L.realmName(x.who)) : ''; return {name: l.name.replace('{who}', w), txt: l.txt.replace('{who}', w)}; }
 function botLawScore(G, p, x) {
   const units = botArmyUnits(p), my = id => units.filter(u => byId[u.cid].kinds[0] === id).length, rl = id => units.filter(u => byId[u.cid].realm === id).length;

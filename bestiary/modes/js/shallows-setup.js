@@ -26,19 +26,23 @@ export const MODES = PRESETS.filter(p => p.layers).map(p => ({...p, layers: p.la
 
 export const playable = c => isUnlocked(c) && RIGGED.has(c.id);
 export const CHAMPIONS = CREATURES.filter(playable);
+// Test mode (setup.all): every creature with a working model, whatever its region. It opens nothing outside the Shallows.
+export const EVERYONE = CREATURES.filter(c => RIGGED.has(c.id));
+export const championsOf = setup => setup.all ? EVERYONE : CHAMPIONS;
 export const OPEN_WONDERS = WONDERS.filter(w => UNLOCKED.has(w.region));
 export const MIN = {champions: 8, relics: 3, wonders: 1};
 
 const key = list => [...list].sort().join();
 export const modeOf = layers => MODES.find(m => key(m.layers) === key(layers)) || null;
 
-// arena, layers (on), rivals (3 or 7), and three sets of ids left out
-export const fresh = () => ({arena: ARENAS[0].id, layers: ['scholarly'], rivals: 3,
+// arena, layers (on), rivals (3 or 7), test mode, and three sets of ids left out
+export const fresh = () => ({arena: ARENAS[0].id, layers: ['scholarly'], rivals: 3, all: false,
   champions: new Set(), relics: new Set(), wonders: new Set()});
-const OPTIONS = {champions: CHAMPIONS, relics: RELICS, wonders: OPEN_WONDERS};
-export const chosen = (setup, kind) => OPTIONS[kind].filter(o => !setup[kind].has(o.id)).map(o => o.id);
+const KINDS = ['champions', 'relics', 'wonders'];
+const optionsOf = (setup, kind) => kind === 'champions' ? championsOf(setup) : kind === 'relics' ? RELICS : OPEN_WONDERS;
+export const chosen = (setup, kind) => optionsOf(setup, kind).filter(o => !setup[kind].has(o.id)).map(o => o.id);
 // Dragons only hatch from quests, so they can't fill a shop and don't count towards the eight.
-const enough = (setup, kind) => (kind === 'champions' ? CHAMPIONS.filter(c => !c.dragon && !setup.champions.has(c.id)).length
+const enough = (setup, kind) => (kind === 'champions' ? championsOf(setup).filter(c => !c.dragon && !setup.champions.has(c.id)).length
   : chosen(setup, kind).length) >= MIN[kind];
 
 // why this match can't start yet, or null
@@ -51,7 +55,8 @@ export function problem(setup) {
 
 export function toQuery(setup) {
   const q = new URLSearchParams({arena: setup.arena, layers: setup.layers.join(), rivals: setup.rivals});
-  for (const kind of Object.keys(OPTIONS)) if (setup[kind].size) q.set('no-' + kind, [...setup[kind]].join());
+  if (setup.all) q.set('all', 1);
+  for (const kind of KINDS) if (setup[kind].size) q.set('no-' + kind, [...setup[kind]].join());
   return q.toString();
 }
 // Anything unknown, locked or too small to play is dropped, so an old or hand-typed address still starts a match.
@@ -60,13 +65,14 @@ export function fromQuery(search) {
   setup.arena = arenaOf(q.get('arena')).id;
   if (q.has('layers')) setup.layers = SHALLOWS_LAYERS.map(l => l.id).filter(id => layerOpen(id) && list('layers').includes(id));
   if (q.get('rivals') === '7') setup.rivals = 7;
-  for (const kind of Object.keys(OPTIONS)) setup[kind] = new Set(OPTIONS[kind].map(o => o.id).filter(id => list('no-' + kind).includes(id)));
+  setup.all = q.get('all') === '1';
+  for (const kind of KINDS) setup[kind] = new Set(optionsOf(setup, kind).map(o => o.id).filter(id => list('no-' + kind).includes(id)));
   return setup;
 }
 // the options for a match (rules.js newGame through view.js begin)
 export function matchOptions(search) {
   const setup = fromQuery(search);
-  for (const kind of Object.keys(OPTIONS)) if (!enough(setup, kind)) setup[kind].clear();
+  for (const kind of KINDS) if (!enough(setup, kind)) setup[kind].clear();
   return {layers: setup.layers, region: 'mideast', quick: setup.rivals === 3, prototypeGame: true,
-    shallows: {arena: setup.arena, champions: chosen(setup, 'champions'), relics: chosen(setup, 'relics'), wonders: chosen(setup, 'wonders')}};
+    shallows: {arena: setup.arena, all: setup.all, champions: chosen(setup, 'champions'), relics: chosen(setup, 'relics'), wonders: chosen(setup, 'wonders')}};
 }

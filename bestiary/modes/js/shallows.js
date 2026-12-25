@@ -19,6 +19,7 @@ function save() {
   try { localStorage.setItem(KEY, q); } catch { /* the address still carries it */ }
   history.replaceState(null, '', '?' + q);
 }
+const canPlay = c => S.championsOf(setup).includes(c), isOpen = r => r.unlocked || setup.all;
 const press = on => ` aria-pressed="${on}"`;
 const PICKS = {mythic: ['relics', RELICS], monumental: ['wonders', S.OPEN_WONDERS]};
 
@@ -45,17 +46,18 @@ function drawLayers() {
 }
 function drawChampions() {
   const R = REGIONS.find(r => r.id === region), list = CREATURES.filter(c => regionOf(c) === region);
-  $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.CHAMPIONS.length}`;
-  $('tabs').innerHTML = REGIONS.map(r => `<button type="button" data-region="${r.id}"${press(r.id === region)}>${r.unlocked ? '' : '<span aria-label="Locked">🔒</span> '}${esc(r.short)}</button>`).join('');
-  let h = R.unlocked ? '<div class="all"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'
+  countChampions();
+  $('cheat').setAttribute('aria-checked', setup.all);
+  $('tabs').innerHTML = REGIONS.map(r => `<button type="button" data-region="${r.id}"${press(r.id === region)}>${isOpen(r) ? '' : '<span aria-label="Locked">🔒</span> '}${esc(r.short)}</button>`).join('');
+  let h = isOpen(R) ? '<div class="all">' + (setup.all ? '<button type="button" data-only="' + region + '">Only these</button>' : '') + '<button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'
     : `<p class="note">${esc(R.name)} is locked for now.</p>`;
   const tiers = [[1], [2], [3], [4], [5], [6, 7, 8, 9, 10]];
   for (const costs of tiers) {
     const row = list.filter(c => costs.includes(c.cost)).sort((a, b) => a.cost - b.cost); if (!row.length) continue;
     h += `<h3>${costs[0] > 5 ? 'Dragons <small>hatch from quests</small>' : costs[0] + ' gold'}</h3><div class="champs">` + row.map(c => {
-      const can = S.playable(c), on = can && !setup.champions.has(c.id);
+      const can = canPlay(c), on = can && !setup.champions.has(c.id);
       return `<button type="button" data-champ="${c.id}"${can ? press(on) : ' disabled'}><span class="face">${portrait(c)}</span><b>${esc(c.name)}</b>
-        <small>${can || !R.unlocked ? esc(REALMS[c.realm].name) : 'Not ready yet'}</small></button>`;
+        <small>${can || !isOpen(R) ? esc(REALMS[c.realm].name) : 'Not ready yet'}</small></button>`;
     }).join('') + '</div>';
   }
   $('champs').innerHTML = h;
@@ -81,13 +83,16 @@ document.querySelector('main').addEventListener('click', e => {
     case 'region': region = value; drawChampions(); break;
     // Repaint one tile, not the whole grid: the portraits would blink.
     case 'champ': flip(setup.champions, value); b.setAttribute('aria-pressed', !setup.champions.has(value)); countChampions(); break;
-    case 'all': setup.champions = new Set(value === '1' ? [] : S.CHAMPIONS.filter(c => regionOf(c) === region).map(c => c.id)); drawChampions(); break;
+    case 'all': setup.champions = new Set(value === '1' ? [] : S.championsOf(setup).filter(c => regionOf(c) === region).map(c => c.id)); drawChampions(); break;
+    case 'only': setup.champions = new Set(S.championsOf(setup).filter(c => regionOf(c) !== region).map(c => c.id)); drawChampions(); break;
+    // Going back through the address drops anyone the smaller list no longer holds.
+    case 'cheat': setup = S.fromQuery(S.toQuery({...setup, all: !setup.all})); drawChampions(); break;
   }
   save(); drawFooter();
   // the tapped button was redrawn: keep the keyboard where it was
   if (!b.isConnected) document.querySelector(`[data-${attr}="${value}"]`)?.focus({preventScroll: true});
 });
-function countChampions() { $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.CHAMPIONS.length}`; }
+function countChampions() { $('champCount').textContent = `${S.chosen(setup, 'champions').length} of ${S.championsOf(setup).length}`; }
 $('layers').addEventListener('toggle', e => { const k = e.target.dataset?.kind; if (k) e.target.open ? opened.add(k) : opened.delete(k); }, true);
 $('play').onclick = () => { if (!S.problem(setup)) { save(); location.assign('agora.html?mode=shallows&' + S.toQuery(setup)); } };
 draw();
