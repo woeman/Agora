@@ -18,8 +18,10 @@ import {entries} from './mesopotamia.js';
 const $=id=>document.getElementById(id);
 const everyone=[...CREATURES].sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));
 // An open region shows its models. A locked one shows only the paintings.
-// The unlisted ?roster=full link opens every model, for development.
-const creatures=everyone.filter(c=>(fullRoster||isUnlocked(c)) && (RIGGED.has(c.id)||MODELLED.has(c.id)));
+// Test mode opens every model: the switch under the shelf, remembered on this device, or the unlisted ?roster=full link.
+const CHEAT='agora-bestiary-test';
+const cheat=fullRoster||(()=>{try{return localStorage.getItem(CHEAT)==='1'}catch{return false}})();
+const creatures=everyone.filter(c=>(cheat||isUnlocked(c)) && (RIGGED.has(c.id)||MODELLED.has(c.id)));
 const tones=['','#becaca','#75d69c','#7bbef8','#e1a4fa','#ffd475'];
 const motion=import('./showcase.js').then(({showcase})=>showcase($('gGl'),progress)).catch(()=>null);
 let viewer,request,active,playing=false,star=1,held=null;
@@ -305,6 +307,7 @@ function tile(d){
   const face=(open)=>`<span class="art">${painting(d,'art/',open?rankForm(d.id,star)?.star:1)}</span><span class="gn">${d.name}</span><span class="cost">${d.cost}</span>`;
   return opened(d)
     ? `<button class="gi" type="button" data-id="${d.id}" ${tone}>${face(true)}</button>`
+    : isOpen(regionOf(d)) ? `<div class="gi locked" role="img" aria-label="${d.name}, ${d.cost} gold, no 3D model yet" ${tone}>${face(false)}<span class="bar">No model yet</span></div>`
     : `<div class="gi locked" role="img" aria-label="${d.name}, ${d.cost} gold, locked" ${tone}>${face(false)}<span class="bar">${lock}</span></div>`;
 }
 function enter(id,pick){
@@ -396,6 +399,16 @@ for(const t of tiers){
   };
   $('gTiers').append(b);
 }
+$('gCheat').setAttribute('aria-checked',String(cheat));
+$('gCheat').onclick=()=>{
+  try{cheat?localStorage.removeItem(CHEAT):localStorage.setItem(CHEAT,'1')}catch{/* the address below still opens them */}
+  // Which models are open is settled once, as the page loads, so load it again.
+  const url=new URL(location.href);
+  url.searchParams.delete('roster');
+  if(!cheat)try{if(localStorage.getItem(CHEAT)!=='1')throw 0}catch{url.searchParams.set('roster','full')}
+  history.replaceState(null,'',url);
+  location.reload();
+};
 $('gRealm').onchange=$('search').oninput=()=>filter();
 $('gPrev').onclick=()=>step(-1);$('gNext').onclick=()=>step(1);
 window.addEventListener('keydown',e=>{
