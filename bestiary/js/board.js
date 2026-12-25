@@ -69,6 +69,7 @@ import {divBattleClips} from './div-violet.js';
 import {finishRank,rankMetal,rankPerformance} from './nocturne-finish.js';
 import {platinum} from './saga/platinum.js';
 import {prepareModel, placeFirstBlood, skinClone, CLIP_SWAP} from './pose.js';
+import {sharePictures, retire} from './shared-pictures.js';
 import {paving, guardianGate} from './court.js';
 // Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
 const figureSize=(id,star)=>.84+Math.min(10,byId[id].cost)*.08+(star-1)*.12;
@@ -384,7 +385,7 @@ export class Board {
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
     this.S.onBeforeRender = (_, __, camera) => this.stage(camera);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
-    this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
+    this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = sharePictures(new GLTFLoader()); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.onLand = f => dust(this, f); // a flier touching down to strike kicks up dust
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor();
@@ -703,6 +704,7 @@ export class Board {
       if(!Object.values(this.gly||{}).includes(child.material))child.material.dispose();
     }
     if (f.stand) f.stand.material.dispose();
+    f.g.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); // each copy has its own bones on the graphics card
     this.homeMark(f, null); this.S.remove(f.g); f.el.remove();
   }
   trackPromotions(me){
@@ -731,6 +733,7 @@ export class Board {
     if (!m) {
       m = this.models[key] = {state: 'loading', wait: []};
       this.queueLoad(m, modelFile(key), !!f.preload, gl => {
+        m.kit = gl.kit; // what to free when nobody needs this model any more (shared-pictures.js)
         const sc = prepareModel(id, gl, form);
         if(form?.id==='jormungandr')this.R.localClippingEnabled=true;
         if(form?.finish?.jinn){
@@ -803,6 +806,7 @@ export class Board {
         m.wait = [];
       });
     }
+    m.wanted = performance.now();
     if (m.state === 'none' && key !== id) return this.model(id, f, true);
     if (f.podium) { if (m.state === 'loading') m.wait.push(f); else if(m.state==='ok') f.podium(m); return; }
     if (m.state === 'ok') this.swap(f); else if (m.state === 'loading') m.wait.push(f);
@@ -850,6 +854,7 @@ export class Board {
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
   preload(list) {
     for (const {cid, star} of list) if (byId[cid]) this.model(cid, {star, night: !!this.arena?.nocturne, preload: true, podium: () => {}});
+    retire(this);
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
