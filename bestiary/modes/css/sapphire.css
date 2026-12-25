@@ -411,10 +411,10 @@ body.court:has(#game:not([hidden])) #strip .chipx,#game .logbox {border-color:#8
   .battle-camera {left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));transform:none}
 }
 @media(max-width:767px) {
-  body.court:has(#arena3d.on) .meter ol {max-height:min(54dvh,calc(100dvh - 320px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+  body.court:has(#arena3d.on) .meter .meter-sides {max-height:min(54dvh,calc(100dvh - 320px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
 }
 @media(max-width:767px) and (max-height:460px) {
-  body.court:has(#arena3d.on) .meter ol {max-height:calc(100dvh - 240px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  body.court:has(#arena3d.on) .meter .meter-sides {max-height:calc(100dvh - 240px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
 @media(max-width:360px) {
   .camera-look .btn,.battle-camera .btn {padding-inline:8px}

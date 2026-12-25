@@ -8,7 +8,7 @@ import {cardCatalogue, painting, portrait} from '../bestiary/modes/js/portraits.
 assert.equal(byId.girtablilu.name, 'Girtablilu');
 assert.match(portrait(byId.ifrit), /art\/paintings\/ifrit-1\.jpg/);
 assert.match(portrait(byId.medusa), /art\/portraits\/medusa\.webp/);
-import {fightRows} from '../bestiary/js/fight-stats.js';
+import {fightRows, compareSides} from '../bestiary/js/fight-stats.js';
 import {RIGGED} from '../bestiary/js/roster.js';
 import {rankForm} from '../bestiary/js/rank-forms.js';
 import {nocturneOffer} from '../bestiary/modes/js/agora/nocturne.js';
@@ -48,6 +48,13 @@ assert.deepEqual(fightRows(battle).map(u=>[u.uid,u.dealt,u.dps]),[[1,20,10],[2,1
 assert.equal(fightRows(battle,'B')[0].shielded,90);
 assert.equal(JSON.stringify(battle),before);
 assert.equal(fightRows({...battle,t:0})[0].dps,0);
+// The meter sets both armies against one scale; before any blow the bar stands at half.
+const versus = compareSides(battle);
+assert.deepEqual([versus.a,versus.b],['A','B'].map(s=>fightRows(battle,s).reduce((n,u)=>n+u.dealt,0)));
+assert.equal(versus.share,versus.a/(versus.a+versus.b));
+assert.equal(versus.max,Math.max(...[...versus.mine,...versus.theirs].map(u=>u.dealt)));
+assert.equal(compareSides({t:0,units:[]}).share,.5);
+assert.equal(JSON.stringify(battle),before);
 
 if (!fullRoster) for (const region of ['mideast','europe','africa','asia']) {
   const g = R.newGame({region,layers:['scholarly'],quick:true,prototypeGame:true,seed:123});
