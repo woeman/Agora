@@ -19,6 +19,8 @@
 <link rel="stylesheet" href="bestiary/css/stone.css">
 <link rel="stylesheet" href="bestiary/css/arrival.css">
 <link rel="stylesheet" href="bestiary/css/procession.css">
+<link rel="stylesheet" href="bestiary/css/ui-style.css">
+<script src="bestiary/js/ui-style.js" data-picker-only></script>
 <script>
   // Keep existing links to the separate Parliament game working.
   if (new URLSearchParams(location.search).get('form') === 'parliament')
@@ -116,6 +118,7 @@
   <form method="dialog">
     <h2 id="settings-name">Game settings</h2>
     <label>Arena for other modes <select id="arena"><option value="sapphire-nocturne">Sapphire Nocturne</option><option value="sundering">The Sundering</option></select></label>
+    <label>UI style <button type="button" class="stone" id="look" aria-haspopup="dialog"></button></label>
     <label>Battle speed <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
     <label>3D detail <select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option></select></label>
     <label>Reduce motion <input type="checkbox" id="calm"></label>

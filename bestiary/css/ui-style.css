@@ -1,0 +1,30 @@
+/* The style picker, and the few places where a painted style is laid out differently from Sapphire.
+   Colours and pictures are changed by js/ui-style.js. */
+#uiStyles{width:min(1000px,calc(100vw - 20px));max-width:none;max-height:min(86dvh,860px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;
+  color:#ece7dd;background:#17181af7;border:1px solid #8c867a;border-radius:6px;box-shadow:inset 0 0 0 3px #0c0d0e,0 18px 60px #000c;font:15px/1.3 Georgia,serif;
+  scrollbar-width:thin;scrollbar-color:#8c867a #17181a}
+#uiStyles::backdrop{background:#0006}
+#uiStyles header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:none;margin:0;padding:8px 14px;background:#17181a;border-bottom:1px solid #8c867a66}
+#uiStyles h2{margin:0;font:600 20px/1.2 Cinzel,Georgia,serif;letter-spacing:.05em;color:#f1ebdd}
+#uiStyles button{color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#uiStyles [data-shut]{min-height:44px;padding:0 20px;font:600 15px Cinzel,Georgia,serif;background:#2b2c2f;border:1px solid #a49d8e;border-radius:4px}
+.ui-styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding:12px}
+#uiStyles [data-ui-pick]{display:block;padding:0 0 9px;text-align:center;background:#202124;border:1px solid #56534c;border-radius:5px;overflow:hidden}
+#uiStyles [data-ui-pick] img{display:block;width:100%;height:auto;margin:0 0 7px}
+#uiStyles [data-ui-pick] b{display:block;font:600 15px/1.2 Cinzel,Georgia,serif}
+#uiStyles [data-ui-pick] small{display:block;margin-top:2px;padding:0 6px;font:italic 14px/1.25 Georgia,serif;color:#b9b2a4}
+#uiStyles [aria-pressed=true]{border-color:#f0dca8;box-shadow:0 0 0 2px #f0dca8}
+#uiStyles [aria-pressed=true] b::before{content:"✓ ";color:#f0dca8}
+#uiStyles button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(hover:hover){#uiStyles [data-ui-pick]:hover{border-color:#c9c1b0;filter:brightness(1.12)}}
+@media(max-width:560px){.ui-styles{grid-template-columns:1fr 1fr;gap:8px;padding:8px}#uiStyles [data-ui-pick] b{font-size:13px}#uiStyles [data-ui-pick] small{font-size:12.5px}}
+
+/* Each painted button already has its own colour. */
+html[data-ui-style] body .btn,html[data-ui-style] body #game #shopbar .btn{--regalia-hue:0deg!important}
+/* The whole Fight plaque, jewel and guardians included. */
+html[data-ui-style] body.court:has(#arena3d.planning) #game #shopbar button.btn[data-a=fight]{background-size:483.2% 775%!important;background-position:81.62% 74.07%!important}
+html[data-ui-style] body.court:has(#arena3d.planning) #game #shopbar button.btn[data-a=fight]{padding-top:.42em!important}
+/* Painted buttons fill their own shape; no texture shows past their notched corners. */
+html[data-ui-style] body .btn::before{background:none!important}
+#settings #look{flex:none;min-height:40px;padding:6px 12px;font-size:13px}
+#settings label:has(#look){white-space:nowrap}

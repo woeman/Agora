@@ -1349,7 +1349,7 @@ function menu() {
   // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
   const arena = G.descent ? D.BANDS[D.bandAt(G.descent.depth)].name + ', depth ' + G.descent.depth + '.' : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
   modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => esc(l.name)).join(', ') : ''}</p>
-    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button>${G.setup.lesson||!coach?.knows?'':`<button class="btn" data-a="coach" aria-pressed="${coach.on}">Socrates: ${coach.on?'on':'off'}</button>`}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? `<button class="btn" data-a="change">${G.descent ? 'The Shallows' : 'Change match'}</button>` : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
+    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button>${G.setup.lesson||!coach?.knows?'':`<button class="btn" data-a="coach" aria-pressed="${coach.on}">Socrates: ${coach.on?'on':'off'}</button>`}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="look">UI style: ${esc(uiStyle.name)}</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? `<button class="btn" data-a="change">${G.descent ? 'The Shallows' : 'Change match'}</button>` : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
     <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
   for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
     setSoundLevel(slider.dataset.mix,Number(slider.value));
@@ -1359,6 +1359,7 @@ function menu() {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if(a==='chronicle')return showChronicle();
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
+    if (a === 'look') { close(); return uiStyle.open(); }
     if (a === 'how') { close(); return howToFor(null); }
     if (a === 'coach') { close(); return coach.set(!coach.on); }
     if (a === 'again') { close(); return askLeave(restart, 'Start again?', 'Start again'); }
