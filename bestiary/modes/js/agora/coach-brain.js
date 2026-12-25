@@ -83,10 +83,15 @@ const tough = u => { const d = byId[u.cid]; return (d.kinds[0] === 'guardian' ? 
 // a few sensible ways to stand the same team: across the middle, gathered on one side, or with the archers in a corner
 function formations(G, team) {
   const list = team.slice().sort((a, b) => tough(b) - tough(a)).map(u => ({cid: u.cid, star: u.star, uid: u.uid}));
-  const base = flip(R.onGround(G, R.you(G), placeArmy(list)));
+  const base = flip(R.onGround(G, R.you(G), placeArmy(list))), top = R.frontRow(G);
+  // the Horizon: the front row steps up to the line, or back from it
+  if (top !== HALF) for (const s of base.filter(s => s.r === HALF && (top > HALF || byId[s.cid].range < 2))) {
+    const free = (c, r) => !R.solidAt(G, R.you(G), c, r) && !base.some(x => x !== s && x.c === c && x.r === r);
+    find: for (let r = top; r < ROWS; r++) for (const c of [...Array(COLS).keys()].sort((a, b) => Math.abs(a - s.c) - Math.abs(b - s.c))) if (free(c, r)) { s.c = c; s.r = r; break find; }
+  }
   const shifted = by => { // whole rows slid sideways as far as they go
     const out = base.map(s => ({...s}));
-    for (let r = HALF; r < ROWS; r++) {
+    for (let r = top; r < ROWS; r++) {
       const row = out.filter(s => s.r === r).sort((a, b) => a.c - b.c);
       if (by(r) < 0) row.forEach((s, i) => { s.c = i; }); else if (by(r) > 0) row.forEach((s, i) => { s.c = COLS - row.length + i; });
     }
@@ -326,7 +331,7 @@ function stand(G, spots) {
 }
 function freeSquare(G, me, s) {
   if (!me.board.some(u => u.c === s.c && u.r === s.r)) return s;
-  for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!R.solidAt(G, me, c, r) && !me.board.some(u => u.c === c && u.r === r)) return {c, r};
+  for (let r = R.frontRow(G); r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!R.solidAt(G, me, c, r) && !me.board.some(u => u.c === c && u.r === r)) return {c, r};
   return null;
 }
 // for the tests: think to the end at once

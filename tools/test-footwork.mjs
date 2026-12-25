@@ -24,7 +24,7 @@ const {Board}=await import('../bestiary/js/board.js');
 const {createBattle}=await import('../bestiary/js/sim.js');
 const {nocturneEffects}=await import('../bestiary/js/nocturne-effects.js');
 const {airPoint}=await import('../bestiary/js/winged-flight.js');
-const {showTarget,finale}=await import('../bestiary/js/readability.js');
+const {showTarget,finale,leanIn,pullIn}=await import('../bestiary/js/readability.js');
 const loader=new GLTFLoader(),pending=[];
 for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   const name=arena.nocturne?'Nocturne':'Classic';
@@ -115,6 +115,20 @@ for(const arena of [{nocturne:true,update(){}},{update(){}}]){
   Board.prototype.num.call(b,f,'dodge','mi');Board.prototype.num.call(b,f,'−150','');
   assert.equal(kids.length,3);assert.deepEqual(b.fx.map(x=>x.slot),[0,1,2],'labels did not stack');
   assert(kids[2].className.includes('big'),'a heavy hit was not drawn large');
+}
+// The lean towards the last blow. On a film set the camera must not move at all (that tears the picture): the lens closes in.
+{
+  const C=new T.PerspectiveCamera(38,1.6,.1,400);C.position.set(0,9.32,15.54);C.lookAt(0,3.65,-2.8);C.zoom=.67;C.updateProjectionMatrix();C.updateMatrixWorld();
+  const at=new T.Vector3(1.5,.4,-2),far=new T.Vector3(3,.4,-2),see=p=>p.clone().project(C),home=C.position.clone(),lens=C.projectionMatrix.clone(),a=see(at),b=see(far);
+  let back=leanIn({C,arena:{film:true}},at,.2,new T.Vector3());
+  assert.deepEqual(C.position,home,'the camera stays where the picture was painted');
+  assert.ok(see(at).distanceTo(a)<1e-6,'the blow stays where it is on the screen');
+  assert.ok(Math.abs((see(far).x-see(at).x)/(b.x-a.x)-1.25)<1e-6,'and everything grows around it');
+  back();assert.deepEqual(C.projectionMatrix,lens,'and the lens goes back');
+  back=leanIn({C,arena:{}},at,.2,new T.Vector3());assert.ok(C.position.distanceTo(home)>1,'a built court is still walked into');
+  back();assert.ok(C.position.distanceTo(home)<1e-9);
+  const board={C,arena:{film:true},pull:{t:0,T:2.2,at}};assert.equal(typeof pullIn(board,1.1,new T.Vector3()),'function');
+  C.projectionMatrix.copy(lens);assert.equal(pullIn(board,1.2,new T.Vector3()),null);assert.equal(board.pull,null,'and it ends');
 }
 console.log('Footwork: dodges sidestep, heavy blows stagger, melee circles, deaths buckle, numbers stack, wind-ups, target lines, flinches and the finale.');
 process.exit(0);

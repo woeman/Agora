@@ -329,6 +329,36 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   for (let seed = 1; seed < 6; seed++) { const M = play(dig({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined}), g => { assert(g.players.every(p => !p.tomb || p.tomb.u.star < 3 && !p.tomb.u.scars && p.tomb.left > 0 && p.tomb.left <= 2)); }); }
 }
 
+// The Horizon: the five encounters again, an act each, an heir who is left everything, and a line that moves
+{
+  const night = extra => R.newGame({layers: S.encounter(12).layers, region: 'africa', quick: true, saga: true, sagaMap: 12, seed: 6, ...extra}), G = night(), me = R.you(G), heir = G.players.find(p => p.other);
+  const unit = (uid, cid, star = 1, more = {}) => ({uid, cid, star, items: [], ...more}), spec = (cid, star, c, r) => ({cid, star, c, r, uid0: c * 10 + r, items: []}), bare = p => ({...p, counsel: [], relics: [], carry: null});
+  assert.equal(heir.name, 'The Heir'); assert(G.on.fields && !G.on.mats && !G.on.oasis && !G.on.walls && !G.on.tomb && !G.on.line);
+  // an act a stage; nothing that arrives ever leaves
+  const act = n => { G.round = n === 1 ? 1 : 4 + (n - 2) * 5; G.pending = []; R.startRound(G); G.pending = []; }, keys = ['fields', 'mats', 'oasis', 'walls', 'tomb'];
+  me.fields = [{c: 3, r: 4}, {c: 1, r: 5}]; me.board = [{...unit(9000, 'sphinx'), c: 3, r: 4}, {...unit(9001, 'jackal'), c: 0, r: 7}];
+  for (let n = 2; n <= 5; n++) { act(n); assert.equal(G.act, n); assert(keys.every((k, i) => !!G.on[k] === i < n), 'act ' + n); }
+  assert(me.board.every(u => !R.solidAt(G, me, u.c, u.r)) && !me.fields.some(f => f.c === 3 && f.r === 4), 'the pool took a field and its creature stepped aside'); assert(G.on.line && R.lineOf(G) === 0);
+  // the heir: what you sell, and the double of whoever you bury once the door is shut
+  for (const p of G.players) p.tomb = null; heir.roster = []; me.bench = [unit(9010, 'ammit', 2), unit(9011, 'mummy', 2)]; assert(R.sell(G, 9010)); assert.deepEqual(heir.roster.map(u => [u.cid, u.star]), [['ammit', 2]]);
+  assert(R.bury(G, 9011)); assert.equal(me.tomb.left, L.HORIZON.fights); G.round = 20; G.pending = []; R.startFight(G); assert(heir.roster.some(u => u.cid === 'mummy' && u.star === 2) && me.tomb.double); G.fight = null; me.tomb = null;
+  // the line: a win puts your front row on their ground, a loss puts theirs on yours, and never by more than a row
+  const settle = (A, B) => { G.pending = []; G.round = 20; for (const p of G.players) { p.hp = 60; p.tomb = null; } G.fight = {B: R.makeBattle(G, bare(me), A, bare(heir), B, 7), opp: heir.id, kind: 'pvp'}; const res = R.finishFight(G); G.pending = []; return res; };
+  const strong = [spec('grootslang', 3, 2, 5), spec('sphinx', 3, 1, 5)], weak = [spec('jackal', 1, 2, 2)], beaten = [spec('jackal', 1, 2, 5)], victor = strong.map(u => ({...u, r: 2}));
+  me.board = [{...unit(9020, 'sphinx'), c: 2, r: 4}]; me.walls = []; assert(R.placementAt(G, 9020, 2, 3).reason);
+  assert.equal(settle(strong, weak).line, 1); assert.equal(R.frontRow(G), 3); assert(!R.placementAt(G, 9020, 2, 3).reason && R.placementAt(G, 9020, 3, 3).reason, 'their ground, but not their water'); assert.equal(settle(strong, weak).line, 0, 'a row is all');
+  const ahead = R.makeBattle(G, bare(me), [spec('sphinx', 1, 2, 3)], bare(heir), weak, 7).units.find(u => u.side === 'A'), level = R.makeBattle(G, bare(me), [spec('sphinx', 1, 2, 4)], bare(heir), weak, 7).units.find(u => u.side === 'A'); assert(Math.abs(ahead.dmgMul / level.dmgMul - 1 - L.HORIZON.held) < 1e-9, 'won ground hits harder');
+  assert(R.place(G, 9020, 2, 3)); assert.equal(settle(beaten, victor).line, -1); assert(me.board[0].r >= 4); me.walls = [{c: 0, r: 4}, {c: 6, r: 6}]; me.stones = 0; assert.equal(settle(beaten, victor).line, -1); assert.equal(R.frontRow(G), 5);
+  assert(me.board[0].r >= 5 && !me.walls.length && me.stones === 1, 'nobody is left behind, the newest wall is pulled down and the one on lost ground comes back as a stone'); assert.match(R.placementAt(G, 9020, 2, 4).reason, /They hold/); me.stones = 1; assert.match(R.wallReason(G, me, 5, 4), /They hold/);
+  assert.equal(R.lineOf(R.restore(R.snapshot(G))), -1, 'kept in a snapshot');
+  // whole matches: everyone stands where they may, the heir is the last to fall, and the same seed is the same night
+  for (let seed = 1; seed < 6; seed++) {
+    const setup = {seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined};
+    const M = play(night(setup), g => { assert(g.players.find(p => p.other).out ? g.over || R.rivals(g).length === 0 : true, 'the heir outlasts the rest'); assert(R.you(g).board.every(u => u.r >= R.frontRow(g))); assert(Math.abs(R.lineOf(g)) <= 1); });
+    assert(M.over && M.players.some(p => p.name === 'The Heir'));
+  }
+}
+
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
 assert.equal(S.win(1), false);

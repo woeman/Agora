@@ -129,12 +129,28 @@ export function cheerFrame(f, dt) {
   if (n >= c.n) { f.cheer = null; return; }
   f.g.position.y += Math.sin(Math.PI * (k - n)) * .24 * (f.size || 1);
 }
-// Offset the camera towards the last blow for this frame's render; returns the offset to take off afterwards.
-export function pullIn(board, dt, shift) {
-  const P = board.pull; if (!P || board.still) return false;
-  P.t += dt; if (P.t >= P.T) { board.pull = null; return false; }
-  const e = Math.sin(Math.PI * Math.min(1, P.t / P.T)) ** .6, d = shift.copy(P.at).setY(.4).sub(board.C.position);
-  shift.copy(d).multiplyScalar(.2 * e);
-  board.C.position.add(shift); board.C.updateMatrixWorld();
-  return true;
+// Bring a point nearer for this frame's render: k is how much of the way to go. Returns the way back.
+// A film set (js/saga/film.js) is a picture that only looks right from where it was painted, so there the lens closes in
+// on the point and the camera stays put; moving it would tear the picture along every edge.
+const leanAt = new THREE.Vector3();
+export function leanIn(board, at, k, shift) {
+  const C = board.C;
+  if (board.arena?.film) {
+    const was = C.projectionMatrix.clone();
+    leanAt.copy(at).project(C);
+    const m = C.projectionMatrix.elements, s = 1 / (1 - k), x = (1 - s) * leanAt.x, y = (1 - s) * leanAt.y;
+    for (let i = 0; i < 16; i += 4) { m[i] = m[i] * s + m[i + 3] * x; m[i + 1] = m[i + 1] * s + m[i + 3] * y; }
+    C.projectionMatrixInverse.copy(C.projectionMatrix).invert();
+    return () => { C.projectionMatrix.copy(was); C.projectionMatrixInverse.copy(was).invert(); };
+  }
+  shift.copy(at).sub(C.position).multiplyScalar(k);
+  C.position.add(shift); C.updateMatrixWorld();
+  return () => { C.position.sub(shift); C.updateMatrixWorld(); };
 }
+// Close in on the last blow for this frame's render; returns the way back, or null when there is nothing to do.
+export function pullIn(board, dt, shift) {
+  const P = board.pull; if (!P || board.still) return null;
+  P.t += dt; if (P.t >= P.T) { board.pull = null; return null; }
+  return leanIn(board, blow.copy(P.at).setY(.4), .2 * Math.sin(Math.PI * Math.min(1, P.t / P.T)) ** .6, shift);
+}
+const blow = new THREE.Vector3();

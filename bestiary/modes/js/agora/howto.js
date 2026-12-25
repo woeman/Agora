@@ -131,6 +131,12 @@ export const SAGA_PAGES = {
     list: [['💧', 'At the water', 'are the ten squares round it, five on your side.'], ['♥', 'More of you there', 'and your whole side heals 3% a second.'], ['=', 'Level', 'and nobody heals. That is called a principle.']]},
     {img: C('ammit'), title: 'Who gets to drink', text: 'It is counted all through the fight. Knock one drinker down and the healing can change sides.',
     after: 'Archers hold their squares, so one at the water keeps drinking. It is also the first thing anyone hits.'}],
+  12: [{img: C('sphinx'), title: 'One night, five acts', text: 'Each act brings an old rule back, and every rule stays: fields, the silent trade, the pool, walls, then the tomb.',
+    list: [['🎠', 'Trading day', 'comes once an act, in place of the carousel.'], ['🧱', 'Two stones', 'in Act IV, and two more in Act V.'], ['⚱', 'The tomb', 'takes one fight here, not two.']]},
+    {img: C('scarab'), title: 'The line', text: 'In Act V the middle of the floor moves. Beat a rival and you take a row of their ground. Lose and they take one of yours.',
+    after: 'Whoever starts on won ground hits a fifth harder. Nobody gets more than one row.'},
+    {img: C('jackal'), title: 'The Heir', text: 'One rival is left whatever you let go: a copy of every field you lose, every creature you sell, and a double of whoever you bury.',
+    after: 'The Heir can’t be knocked out while the others stand, and gets up once more for the last duel. Think before you sell.'}],
 };
 // the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
 export function howTo(layers, preset, {playing = false, saga = 0} = {}) {
@@ -172,7 +178,8 @@ export const SAGA_TIPS = {
   fields: {icon: '🌾', title: 'Ground you can keep', text: 'Win a fight and your best survivor’s square turns to barley. Start creatures on it: they gain a fifth more health. Tap the barley at the top to see who holds what.'},
   mats: {icon: '⛁', title: 'Trading days', text: 'The mats come out twice a stage. The counter at the top says when. Keep something you can spare, and some gold.'},
   walls: {icon: '🧱', title: 'A wall to lay', text: 'Tap “Lay a wall”, then a lit square. Put it right in front of a creature that shoots: it takes a third less there and hits a quarter harder. A wall stays where you lay it.'},
-  tomb: {icon: '⚱', title: 'An empty tomb', text: 'Tap “Bury a creature” and choose one you can spare for two fights. It comes back a star higher. Lose to a rival first, and they rob it.'},
+  line: {icon: '🌅', title: 'The line moves', text: 'Win and you take a row of their ground, and place on five rows. Lose and they take one of yours. Tap the line at the top to read it.'},
+  tomb: {icon: '⚱', title: 'An empty tomb', text: 'Tap “Bury a creature” and choose one you can spare for a fight or two. It comes back a star higher. Lose to a rival first, and they rob it.'},
   oasis: {icon: '💧', title: 'The water', text: 'The damp squares round the pool count. In a fight, the side with more creatures on them heals. Bring one or two forward, but not everyone.'},
   sea: {icon: '🌊', title: 'The sea is in', text: 'Your creatures lose health every second of a fight. Tap the gate at the top and lay bricks, a gold each. Finish it first and the sea stops at your side.'},
   monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},

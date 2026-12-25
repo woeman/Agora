@@ -9,8 +9,8 @@ import {words, verdict} from '../bestiary/modes/js/agora/coach-words.js';
 import {matchOptions, COACH_MATCH} from '../bestiary/modes/js/shallows-setup.js';
 
 const look = G => JSON.stringify({G, r: G.R.state()});
-function play(query, seed, check) {
-  const G = R.newGame({...matchOptions(query), seed}), memo = newMemo(), told = {}; let moves = 0;
+function play(query, seed, check, extra) {
+  const G = R.newGame({...matchOptions(query), ...extra, seed}), memo = newMemo(), told = {}; let moves = 0;
   while (!G.over) {
     assert.ok(moves++ < 1500, 'the match never ends');
     const before = check && look(G), m = planNow(G, memo);
@@ -31,6 +31,7 @@ assert.ok(G.over.won, `Socrates lost the match he promises to win (place ${G.ove
 play('layers=divine,mythic,political,terrestrial,mercantile,monumental,caravans&rivals=3', 31, true);
 play('layers=scholarly,walls&rivals=3', 9, true); play('layers=scholarly,oasis&rivals=3', 10, true); play('layers=scholarly,tomb&rivals=3', 11, true); // walls to lay, water to share
 play('layers=scholarly,mats&rivals=3', 8, true); // the silent trade, offer by offer
+for (const seed of [12, 13]) play('', seed, true, {layers: ['scholarly', 'fields'], region: 'africa', saga: true, sagaMap: 12}); // the Horizon: all of it, and a front row that moves
 for (const p of [.95, .8, .55, .3, .1]) for (const r of ['won', 'lost', 'draw']) assert.ok(verdict(p, r));
 console.log(`Socrates wins his own match in ${G.round} rounds and ${moves} moves, ${R.you(G).hp} health left`);
 

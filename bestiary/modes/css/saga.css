@@ -229,6 +229,11 @@ html[data-arena-theme] .descent #strip .round::before{content:none!important}
 #floor .lay-wall[aria-pressed=true]{border-color:#4fc2ff;color:#dff3ff}
 #floor .lay-wall:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (orientation:portrait){#floor .lay-wall{bottom:auto;top:44%}}
+/* the finale offers both at once: side by side, or one above the other on a tall screen. Its front row can also stand further up. */
+#floor:has([data-lay]) [data-tomb]{transform:translateX(5px)}
+#floor:has([data-tomb]) [data-lay]{transform:translateX(calc(-100% - 5px))}
+@media (min-height:600px) and (orientation:landscape){body:has([data-k=line]) #floor .lay-wall{bottom:auto;top:53%}}
+@media (orientation:portrait){#floor:has([data-tomb]) [data-lay]{transform:translateX(-50%)}#floor:has([data-lay]) [data-tomb]{transform:translateX(-50%);margin-top:-54px}}
 /* the Sealed Door (js/agora/tomb.js): the hole in the floor, its place on the bench, and the neighbours' */
 .chipx.tomb{display:inline-flex;align-items:center;gap:5px;color:#ead9bd;border-color:#8d7a5c;cursor:pointer}
 .chipx.tomb.high{border-color:#f0cf8f;box-shadow:0 0 10px #d9a85a80}
@@ -244,3 +249,8 @@ html[data-arena-theme] .descent #strip .round::before{content:none!important}
 #bench .slot.buried>button{position:relative;display:block;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer;overflow:hidden}
 #bench .slot.buried :is(img,canvas,svg){width:100%;height:100%;object-fit:cover;filter:grayscale(.85) sepia(.35) brightness(.5)}
 #bench .slot.buried b{position:absolute;inset:0;display:grid;place-items:center;font:700 22px/1 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;color:#ffe3ad;text-shadow:0 0 6px #000,0 1px 3px #000}
+
+/* the Horizon: the line across the middle */
+.chipx.line{display:inline-flex;align-items:center;gap:5px;color:#ffe9c4;border-color:#c79a55;cursor:pointer}
+.chipx.line.mine{border-color:#ffc65c;box-shadow:0 0 10px #ffb03a80}
+.chipx.line.lost{color:#ffd0c0;border-color:#e0603c}

@@ -359,7 +359,7 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}, 9: {drops: 1.5, nemeses: 1}, 10: {drops: 1.25, nemeses: 1}, 11: {drops: 1.5, nemeses: 1}};
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 12: {drops: .5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}, 9: {drops: 1.5, nemeses: 1}, 10: {drops: 1.25, nemeses: 1}, 11: {drops: 1.5, nemeses: 1}};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -417,6 +417,16 @@ export const LABOUR = [
 //   vote      extra votes for whoever holds the Tablet
 export const FINALE = {hp: 100, entry: 2, door: 3, last: 40, sea: .045, vote: 1};
 export const FINALE_LAYERS = [['scholarly', 'water'], ['divine'], ['mythic'], ['political'], ['monumental']]; // what each act adds
+// Africa's finale, the Horizon: the same five short stages, and its own five encounters coming back an act each:
+//   I fields and one philosopher · II the silent trade, on the carousel's day · III the pool · IV walls · V the tomb, and the line
+// The last rival, the Heir, gets a copy of every field you lose, every creature you sell, and the double of whoever you bury.
+// The line: from Act V the middle of the floor moves. Win and your front row is one row further on, on ground that was theirs;
+// lose and it is one row back. Never more than one row either way.
+//   stones  walls each keeper gets at the start of Acts IV and V
+//   fights  how many the tomb takes here
+//   held    how much harder a creature hits from a square on the row its side has won
+export const HORIZON = {hp: 100, last: 30, stones: 2, fights: 1, held: .2, will: true};
+export const HORIZON_LAYERS = [['scholarly', 'fields'], ['mats'], ['oasis'], ['walls'], ['tomb', 'line']];
 export function finaleRound(i) {
   if (i <= 3) return {stage: 1, step: i, kind: 'pve', label: '1-' + i};
   const k = i - 4, stage = Math.min(5, 2 + Math.floor(k / 5)), step = 1 + k - (stage - 2) * 5; // Act V runs until someone wins

@@ -4,7 +4,7 @@ import {TRAITS,byId} from '../../../js/data.js';
 import {COLS,HALF,ROWS,tierOf,traitCounts} from '../../../js/sim.js';
 import {emblem} from '../../../js/synergies.js';
 
-export const squareName=(c,r)=>String.fromCharCode(65+c)+(r-HALF+1);
+export const squareName=(c,r,top=HALF)=>String.fromCharCode(65+c)+(r-top+1);
 export function tierChanges(before,after) {
   const start=traitCounts(before), end=traitCounts(after);
   const changes=[];
@@ -29,21 +29,21 @@ export function previewMove(G,uid,c,r){
 function openSquares(G,ideal) {
   const p=R.you(G);
   const empty=[];
-  for(let r=HALF;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  for(let r=R.frontRow(G);r<ROWS;r++)for(let c=0;c<COLS;c++){
     if(R.solidAt(G,p,c,r) || p.board.some(x=>x.r===r && x.c===c))continue;
     empty.push({c,r,score:Math.abs(ideal-r)*COLS+Math.abs((COLS-1)/2-c)});
   }
   return empty.sort((a,b)=>a.score-b.score);
 }
 export function canField(G,u) {
-  const cell=openSquares(G,HALF)[0];
+  const cell=openSquares(G,R.frontRow(G))[0];
   return !!cell && !R.placementAt(G,u.uid,cell.c,cell.r).reason;
 }
 // Ask the same rule as a real placement about dragon slots and capacity.
 export function destinations(G,uid){
   const p=R.you(G), u=p.bench.find(u=>u.uid===uid);
   if(!u)return [];
-  const range=byId[u.cid].range, ideal=range>=3?ROWS-1:range===2?ROWS-2:HALF;
+  const range=byId[u.cid].range, ideal=range>=3?ROWS-1:range===2?ROWS-2:R.frontRow(G);
   const first=openSquares(G,ideal)[0];
   return [first,...p.board].filter(Boolean).map(({c,r})=>({c,r,...previewMove(G,uid,c,r)}));
 }
@@ -69,7 +69,7 @@ export function moveOptions(G,uid){
       const occupant=there || p.board.find(x=>x.r===r && x.c===c);
       const label=occupant?'Swap with '+byId[occupant.cid].name+' '+'★'.repeat(occupant.star):'Empty square';
       return `<button type="button" data-move="${c},${r}" ${reason?'disabled':''}>
-        <strong>${squareName(c,r)} · ${label}</strong>
+        <strong>${squareName(c,r,R.frontRow(G))} · ${label}</strong>
         ${reason?'<span>'+reason+'</span>':changeList(changes)}</button>`;
     }).join('')}</section>`;
 }

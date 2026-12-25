@@ -11,7 +11,7 @@ from stage_cams import CAMERAS
 
 FLOOR = .036
 FAR = 72.
-LEVEL = {'black-land': (5.56, 6.05, .018), 'house-of-stone': (5.40, 6.15, .018), 'salt-road': (5.45, 6.0, .018), 'last-pool': (5.56, 6.05, .018), 'sealed-door': (5.30, 5.85, .018)}   # half width, half length and height of a floor of earth and worn brick, not slabs
+LEVEL = {'black-land': (5.56, 6.05, .018), 'house-of-stone': (5.40, 6.15, .018), 'salt-road': (5.45, 6.0, .018), 'last-pool': (5.56, 6.05, .018), 'sealed-door': (5.30, 5.85, .018)} | {'horizon' + a: (5.30, 5.85, .018) for a in ('', '-2', '-3', '-4', '-5')}   # half width, half length and height of a floor of earth and worn brick, not slabs
 
 def relief(z, cam, cols, target):
     """Depth map (distance along the view axis) to a triangle mesh in game coordinates, torn where one thing stands before another."""

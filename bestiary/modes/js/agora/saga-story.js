@@ -140,9 +140,9 @@ export const STORY = {
     before: {say: 'The last keeper holds all that you gave up: the field, the thing you sold, the thing you buried. It is on the far side of a line in the sand. The Surveyor drew the line. Push it.',
       long: {title: 'Final survey: the horizon', text: [
         'Claims received for the horizon: sixty-one. Each claimant was invited to walk over and stand on it. We have not heard back.',
-        'One king solved this by building his own, out of stone, and naming it the Horizon. It is the big one on the left. The Office has no form for that, and has stopped looking for one.',
+        'One king solved this by building his own, out of stone, and naming it the Horizon. It is the big one on the right. The Office has no form for that, and has stopped looking for one.',
         'I have now measured everything between the sea and here. It all belongs to somebody, and it always moves. I have about a metre of rope left. I have drawn a line with it. Please be careful. It is my best line.']}},
-    after: {say: 'The sun comes up between the pyramids. All that you can see is yours, says the Surveyor, handing you the bill. You keep walking. In the east, something is on fire.',
+    after: {say: 'The sun comes up, and the pyramids turn gold from the top down. All that you can see is yours, says the Surveyor, handing you the bill. You keep walking. In the east, something is on fire.',
       long: {title: 'Office of Boundaries, closing entry', text: [
         'Kept: what walked beside the champion of its own accord. Everything that needed a fence, a price, a wall or a lid has gone back to the sand, or to the neighbours.',
         'The Office finds that this was obvious. The Office finds that it always is, afterwards, and that there is a fee.',

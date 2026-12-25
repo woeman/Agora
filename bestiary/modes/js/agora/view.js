@@ -5,7 +5,7 @@
 // =====================================================================
 import * as R from './rules.js';
 import {depth, cuts} from './sundering-state.js';
-import {openSundering, crossSundering, fetchArena, changeArena, seaLevel, bossFloor, bossRises, bossBlow} from './fight3d.js';
+import {openSundering, crossSundering, fetchArena, changeArena, seaLevel, lineAt, bossFloor, bossRises, bossBlow} from './fight3d.js';
 import * as Giant from './boss-view.js';
 import * as L from './layers.js';
 import * as Boss from './boss.js';
@@ -83,7 +83,7 @@ function tipsNow() { // what the floor shows right now that the player has never
   clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
-  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'oasis', 'walls', 'tomb', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
+  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'oasis', 'walls', 'line', 'tomb', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (Giant.meeting(G) && !T.seen('tip-giant')) return tipOnce('giant');
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
@@ -159,12 +159,19 @@ const PREVIEW_ARENAS = {
   'last-pool':       {name: 'The Last Pool'},
   'house-of-stone':  {name: 'The House of Stone'},
   'sealed-door':     {name: 'The Sealed Door'},
+  'horizon':         {name: 'The Horizon'},
+  'horizon-2':       {name: 'The Horizon'},
+  'horizon-3':       {name: 'The Horizon'},
+  'horizon-4':       {name: 'The Horizon'},
+  'horizon-5':       {name: 'The Horizon'},
   'salt-sea':        {name: 'The Salt Sea'},
   'black-night':     {name: 'The Black Land by Night'},
 };
-const sagaPreview = g => [D.arenaFor(g), R.inFinale(g) && ACT_ARENAS[g.act - 1], g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
+const sagaPreview = g => [D.arenaFor(g), R.inActs(g) && actArenas(g)[g.act - 1], g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
 // the finale plays each act on its encounter's own arena
 const ACT_ARENAS = ['gate', 'sanctuary', 'buried-treasury', 'sun-court', 'ishtar-gate'];
+// Africa's stays at Giza while the night passes: one place, five hours
+const HOURS = ['horizon', 'horizon-2', 'horizon-3', 'horizon-4', 'horizon-5'], actArenas = g => R.inHorizon(g) ? HOURS : ACT_ARENAS;
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
@@ -223,7 +230,7 @@ function begin(opts = {}) {
   }
   const story = tellStory(opening), dealt = G;
   if (G.descent) crossBand(opening).then(() => { if (G === dealt) next(); });
-  else if (R.inFinale(G)) { busy = true; story.then(() => G === dealt && crossAct(opening).then(() => next())); }
+  else if (R.inActs(G)) { busy = true; story.then(() => G === dealt && crossAct(opening).then(() => next())); }
   else if(initialDepth && (!flatOn() || G.setup.saga)) {
     busy=true;
     const game=G;
@@ -272,14 +279,14 @@ function travelNews() {
   if (R.inFinale(G)) return `${byId[k.cid].name} waits outside. ${needs(k)} So does its shadow, for the Other You.`;
   return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} brings its nemesis: ${byId[hunter.carry.cid].name}.` : ''}`;
 }
-const needs = k => k.now ? '' : `It enters from ${R.entryStage(G)}-1, once you ${L.ENTRY[k.by].ask}${R.inFinale(G) ? `, or at ${L.FINALE.door}-1 regardless` : ''}.`;
+const needs = k => k.now ? '' : `It enters from ${R.entryStage(G)}-1, once you ${L.ENTRY[k.by].ask}${R.inActs(G) ? `, or at ${L.FINALE.door}-1 regardless` : ''}.`;
 const soonToast = s => { const game = G; setTimeout(() => { if (G === game && !busy) toast(s, 7000); }, auto ? 0 : 1500); };
 // Said whenever the board is yours again: first the news, then whoever has just walked in.
 function tellNews() {
   tellRisen();
   if (!G || G.pending.length || busy || G.over) return;
   if (G.setup.saga && G.round === 1 && !G.opened) { // the encounter's name and one line, then what this match brings
-    G.opened = true; if (!R.inFinale(G)) banner(sagaHere().name, sagaHere().line); if (news) { const n = news, game = G; news = ''; setTimeout(() => { if (G === game && !busy) toast(n, 7000); }, auto ? 0 : 2600); }
+    G.opened = true; if (!R.inActs(G)) banner(sagaHere().name, sagaHere().line); if (news) { const n = news, game = G; news = ''; setTimeout(() => { if (G === game && !busy) toast(n, 7000); }, auto ? 0 : 2600); }
     if (!G.entrances?.length) return;
   }
   const come = G.entrances || []; G.entrances = [];
@@ -423,7 +430,7 @@ function drawStats() {
 }
 const shortName = p => p.short || p.name.split(' ')[0];
 function drawLobby() {
-  if (isNocturne() && !G.setup.sundering && !R.inFinale(G) && !inShrine(G) && !sagaPreview(G) && !reducedMotion()) mountFalls();
+  if (isNocturne() && !G.setup.sundering && !R.inActs(G) && !inShrine(G) && !sagaPreview(G) && !reducedMotion()) mountFalls();
   if (G.descent) return drawBelow();
   const fighting = G.fight && G.fight.opp;
   const sorted=G.players.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id);
@@ -448,6 +455,7 @@ function drawStrip() {
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.walls) { const n = me.stones || 0, up = (me.walls || []).length; h += `<button class="chipx walls${n ? ' high' : ''}" data-k="walls" title="Your walls" aria-label="${up} standing, ${n} to lay">${emblemArt('wall')} <b>${n || up}</b> <i>${n ? 'to lay' : up === 1 ? 'wall' : 'walls'}</i></button>`; }
   if (G.on.tomb) { const t = me.tomb; h += `<button class="chipx tomb${t ? '' : ' high'}" data-k="tomb" title="Your tomb" aria-label="${t ? `${esc(byId[t.u.cid].name)} is in your tomb for ${fightsLeft(t.left)}` : 'Your tomb is empty'}">${emblemArt('tomb')} <b>${t ? t.left : 'Empty'}</b> <i>${t ? t.left === 1 ? 'fight to go' : 'fights to go' : 'tomb'}</i></button>`; }
+  if (G.on.line) { const n = R.lineOf(G); h += `<button class="chipx line${n > 0 ? ' mine' : n < 0 ? ' lost' : ''}" data-k="line" title="The line" aria-label="The line: ${n > 0 ? 'you hold a row of theirs' : n < 0 ? 'they hold a row of yours' : 'in the middle'}">${emblemArt('horizon')} <b>${n > 0 ? '+1 row' : n < 0 ? '−1 row' : 'Level'}</b></button>`; }
   if (G.on.oasis) { const n = me.board.filter(u => L.isBank(u.c, u.r)).length; h += `<button class="chipx tide" data-k="oasis" title="The pool" aria-label="${n} of yours at the water">${emblemArt('pool')} <b>${n}</b> <i>at the water</i></button>`; }
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
@@ -465,10 +473,10 @@ function drawStrip() {
   }
   if (G.descent) h += descentChips();
   if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="${esc(byId[me.carry.cid].name)} waits outside" aria-label="${esc(byId[me.carry.cid].name)} waits outside"><span class="chron-face">${portrait(byId[me.carry.cid], undefined, Math.min(3, me.carry.star))}</span><b>${esc(byId[me.carry.cid].name)} waits</b></button>`;
-  document.body.classList.toggle('finale', R.inFinale(G));
+  document.body.classList.toggle('finale', R.inActs(G));
   $('strip').innerHTML = h; Giant.draw(G);
-  if (R.inFinale(G)) { // five rules' worth of chips: what this act turns on comes straight after the round
-    const first = [['tide'], ['waits', 'bless'], ['tablet'], ['law', 'tablet'], ['gate', 'tide', 'tablet']][G.act - 1], round = $('strip').firstElementChild;
+  if (R.inActs(G)) { // five rules' worth of chips: what this act turns on comes straight after the round
+    const first = (R.inHorizon(G) ? [['fields'], ['mats', 'waits'], ['oasis'], ['walls', 'fields'], ['line', 'tomb', 'walls']] : [['tide'], ['waits', 'bless'], ['tablet'], ['law', 'tablet'], ['gate', 'tide', 'tablet']])[G.act - 1], round = $('strip').firstElementChild;
     for (const k of first.reverse()) { const c = $('strip').querySelector(`[data-k="${k}"]`); if (c) round.after(c); }
   }
   fitStrip();
@@ -519,6 +527,7 @@ function stripChip(k) {
   else if (k === 'fields') toast(fieldTip(), 7500);
   else if (k === 'walls') { if (R.you(G).stones > 0 && !busy) wallInHand(); else toast(wallTip(), 7500); }
   else if (k === 'tomb') { if (busy) return; tombModal(); }
+  else if (k === 'line') toast(lineTip(), 8000);
   else if (k === 'oasis') toast(`Every second of a fight, the side with more creatures on the damp squares heals ${Math.round(L.POOL.heal * 100)}% of its health. Level, and nobody does. Each stage your rivals get thirstier.`, 7500);
   else if (k === 'mats') toast('Twice a stage. Leave a creature on your mat and rivals put gold beside it. Then put gold beside something of theirs. In the middle of a stage every mat has an item part on it too.', 7500);
 }
@@ -526,7 +535,7 @@ function stripChip(k) {
 const wallTip = () => `Behind a wall of yours, right in front of it, a creature takes ${Math.round(L.WALLS.cover.less * 100)}% less and hits ${Math.round(L.WALLS.cover.more * 100)}% harder. You get one each stage, and one from every rival you beat who has any. Lose to a rival and yours goes to them.`;
 const walls = opp => G.on.walls ? [...R.you(G).walls || [], ...(opp?.walls || []).map(w => ({c: w.c, r: ROWS - 1 - w.r}))] : [];
 function wallInHand() { sel = sel?.type === 'wall' ? null : {type: 'wall'}; render(); }
-const wallGuide = ({zone, c, r}) => zone === 'board' && r >= HALF && !R.wallReason(G, R.you(G), c, r) ? 'ok' : '';
+const wallGuide = ({zone, c, r}) => zone === 'board' && r >= top0() && !R.wallReason(G, R.you(G), c, r) ? 'ok' : '';
 function layAt(c, r) {
   const why = R.wallReason(G, R.you(G), c, r); if (why) return toast(why);
   change(() => R.layWall(G, c, r)); sfx(pick3('thud'), .5); sel = null; render();
@@ -562,6 +571,11 @@ function tellRisen() {
 function fieldTip() {
   const n = p => (p.fields || []).length, top = R.rivals(G).sort((a, b) => n(b) - n(a))[0];
   return `Whoever starts a fight on a field gains ${Math.round((L.FIELD.hp - 1) * 100)}% health. Win, and your best survivor’s square becomes one, or you take the loser’s newest. Each pays ${L.FIELD.pay} gold on the carousel’s day. You can hold ${L.FIELD.max}.` + (top && n(top) ? ` ${top.name} has ${n(top)}.` : '');
+}
+function lineTip() {
+  const n = R.lineOf(G), more = Math.round(L.HORIZON.held * 100);
+  return (n > 0 ? 'You hold a row of their ground, so you place on five rows and they have three.' : n < 0 ? 'They hold a row of yours, so you place on three rows and they have five.' : 'The line is in the middle.')
+    + ` Beat a rival and it moves a row their way; lose and it moves a row yours, never more than one. Whoever starts on won ground hits ${more}% harder.`;
 }
 // yours, and while a fight is on, your opponent's across the line
 const fields = opp => G.on.fields ? [...R.you(G).fields || [], ...(opp?.fields || []).map(f => ({c: f.c, r: ROWS - 1 - f.r}))].map(f => ({...f, open: !(G.fight?.B.units || R.you(G).board).some(u => u.c === f.c && u.r === f.r)})) : [];
@@ -653,12 +667,12 @@ $('sky').onclick = () => { if (G && G.on.monumental && !busy) wondersModal(); };
 
 // ------------------------------------------------------------------ the floor in the shop
 // While shopping only your half shows, under a thin strip for the far side; the fight opens the whole floor.
-const TOP = 24;
+const TOP = 24, top0 = () => G ? R.frontRow(G) : HALF; // the first row that is yours to stand on
 // A combat token is exactly one cell wide and tall. Relative translations
 // keep it on the same square through rotation, even with the clock stopped.
 function fightPosition(c, r) { return `translate(${c * 100}%,${r * 100}%)`; }
 function cellXY(c, r, shop) {
-  return shop ? `transform:translate(${c * CS}px,${TOP + (r - HALF) * CS}px)` : 'transform:' + fightPosition(c, r);
+  return shop ? `transform:translate(${c * CS}px,${TOP + (r - top0()) * CS}px)` : 'transform:' + fightPosition(c, r);
 }
 let cursor=null;
 function tileGuide(uid,target=null) {
@@ -673,14 +687,14 @@ function tileGuide(uid,target=null) {
     }
     if(u.c===c && u.r===r) return 'sel';
     const reach=centre && Math.max(Math.abs(r-centre.r),Math.abs(c-centre.c))<=range;
-    if(r<HALF) return reach?'reach':'';
+    if(r<R.frontRow(G)) return reach?'reach':'';
     const move=R.placementAt(G,uid,c,r);
     return move.reason?'':move.there?'swap':reach?'reach':'ok';
   };
 }
 function previewTile(target) {
   if(sel?.type!=='unit' || busy || !G) return;
-  if(target && (target.r<HALF || target.r>=ROWS || target.c<0 || target.c>=COLS)) target=null;
+  if(target && (target.r<R.frontRow(G) || target.r>=ROWS || target.c<0 || target.c>=COLS)) target=null;
   if(cursor?.r===target?.r && cursor?.c===target?.c) return;
   cursor=target;
   const hi=tileGuide(sel.uid,target);
@@ -691,8 +705,8 @@ function previewTile(target) {
   if(!target){hint.textContent='';return}
   const {c,r}=target, {there,reason,changes}=previewMove(G,sel.uid,c,r);
   const u=[...R.you(G).board,...R.you(G).bench].find(u=>u.uid===sel.uid);
-  const row=r===HALF?'Front':r===ROWS-1?'Back':'Middle';
-  hint.textContent=reason || `${String.fromCharCode(65+c)}${r-HALF+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}${changes.length?' · '+describeChanges(changes):''}`;
+  const row=r===R.frontRow(G)?'Front':r===ROWS-1?'Back':'Middle';
+  hint.textContent=reason || `${String.fromCharCode(65+c)}${r-R.frontRow(G)+1} · ${row} · ${there?'Swap with '+byId[there.cid].name:'Range '+byId[u.cid].range}${changes.length?' · '+describeChanges(changes):''}`;
 }
 function tileAt(el,x,y) {
   if(!el?.closest('#floor')) return null;
@@ -707,15 +721,15 @@ function drawFloor() {
   const me = R.you(G), f = $('floor'), selU = sel && sel.type === 'unit' ? sel.uid : null;
   if (planReady()) return drawFloor3d(me, f, selU);
   f.classList.remove('in3d'); if (f.querySelector('#gl3') || $('arena3d').classList.contains('planning')) show3d(null);
-  f.classList.add('shopping'); f.style.height = (TOP + HALF * CS + 2) + 'px';
+  f.classList.add('shopping'); f.style.height = (TOP + (ROWS - top0()) * CS + 2) + 'px';
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
-  for (const t of floods()) if (t.r >= HALF) h += `<div class="flood" title="Flooded" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
-  for (const t of fields()) h += `<div class="field-sq" title="Your field" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
-  if (G.on.oasis) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const wet = R.solidAt(G, me, c, r); if (wet || L.isBank(c, r)) h += `<div class="${wet ? 'pool-sq' : 'bank-sq'}" title="${wet ? 'The pool' : 'At the water'}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`; }
-  for (const w of walls()) h += `<div class="wall-sq" title="Your wall" style="left:${w.c * CS}px;top:${TOP + (w.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
-  if (sel?.type === 'wall') for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${wallGuide({zone: 'board', c, r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
+  for (const t of floods()) if (t.r >= top0()) h += `<div class="flood" title="Flooded" style="left:${t.c * CS}px;top:${TOP + (t.r - top0()) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  for (const t of fields().filter(t => t.r >= top0())) h += `<div class="field-sq" title="Your field" style="left:${t.c * CS}px;top:${TOP + (t.r - top0()) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  if (G.on.oasis) for (let r = top0(); r < ROWS; r++) for (let c = 0; c < COLS; c++) { const wet = R.solidAt(G, me, c, r); if (wet || L.isBank(c, r)) h += `<div class="${wet ? 'pool-sq' : 'bank-sq'}" title="${wet ? 'The pool' : 'At the water'}" style="left:${c * CS}px;top:${TOP + (r - top0()) * CS}px;width:${CS}px;height:${CS}px"></div>`; }
+  for (const w of walls().filter(w => w.r >= top0())) h += `<div class="wall-sq" title="Your wall" style="left:${w.c * CS}px;top:${TOP + (w.r - top0()) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  if (sel?.type === 'wall') for (let r = top0(); r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${wallGuide({zone: 'board', c, r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - top0()) * CS}px"></div>`;
   const guide=tileGuide(selU);
-  if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
+  if (selU != null) for (let r = top0(); r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - top0()) * CS}px"></div>`;
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
   for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : fit ? 'fit-' + fit(u) : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
@@ -735,7 +749,7 @@ function drawFloor3d(me, f, selU) {
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote+wallButton()+tombButton());
-  floodTiles(floods()); fieldTiles(fields()); wallTiles(walls(), true); shoreAt(G.on.oasis ? L.isBank : null);
+  floodTiles(floods()); fieldTiles(fields()); wallTiles(walls(), true); shoreAt(G.on.oasis ? L.isBank : null); lineAt(G.on.line ? R.lineOf(G) : null);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})).concat(Giant.seated(G)),
     sel?.type==='item' ? itemGuide(sel.idx) : sel?.type==='wall' ? wallGuide : tileGuide(selU), false, watching(me))?.trackPromotions(me);
   if (G.boss) {
@@ -750,11 +764,11 @@ function drawFloor3d(me, f, selU) {
 function tap3d(e) {
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
   if (!s || s.zone !== 'board') return;
-  if (sel?.type === 'wall') return s.r < HALF ? (sel = null, render()) : layAt(s.c, s.r);
-  if (!sel && s.r >= HALF && R.hasWall(me, s.c, s.r)) return toast(wallTip(), 7500);
+  if (sel?.type === 'wall') return s.r < top0() ? (sel = null, render()) : layAt(s.c, s.r);
+  if (!sel && s.r >= top0() && R.hasWall(me, s.c, s.r)) return toast(wallTip(), 7500);
   const u = me.board.find(x => x.c === s.c && x.r === s.r);
   if (u) return destination(u);
-  if (s.r < HALF) { if (sel) { sel = null; render(); } return; }
+  if (s.r < R.frontRow(G)) { if (sel) { sel = null; render(); } return; }
   if (sel && sel.type === 'unit') placeAt(sel.uid, s.c, s.r); else if (sel) { sel = null; render(); }
 }
 function destination(u) {
@@ -1544,14 +1558,15 @@ function travellers() {
 function travelChoice() {
   if (!G.travellers || !G.sagaKept || G.boss) return ''; // nobody travels on from a boss: the road goes on without it
   const now = G.travels, name = now?.cid && byId[now.cid].name;
-  return `<section class="travel"><h3>${R.inFinale(G) ? 'Who walks through the gate with you?' : 'Who travels on with you?'}</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
+  return `<section class="travel"><h3>${R.inFinale(G) ? 'Who walks through the gate with you?' : R.inHorizon(G) ? 'Who watches the sun come up with you?' : 'Who travels on with you?'}</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
     `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"${t.star > 3 ? ' class="plat"' : ''}><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
     <button type="button" data-travel="" aria-pressed="${!name}"><i aria-hidden="true">—</i><b>No one</b></button></div>
-    <p aria-live="polite">${name && R.inFinale(G) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : !R.inFinale(G) ? `You go alone, with ${L.SAGA_ALONE} less health.` : 'You walk through alone.'}</p></section>`;
+    <p aria-live="polite">${name && R.inFinale(G) ? `<b>${esc(name)}</b> walks through the gate beside you. ${scarLine(now.scars)}` : name && R.inHorizon(G) ? `<b>${esc(name)}</b> sits down beside you in the sand. ${scarLine(now.scars)}` : name ? `<b>${esc(name)}</b> ${now.star > 3 ? 'is platinum. It ' : ''}joins you partway through the next match, stars and all, without its items. ${scarLine(now.scars)}${L.UPKEEP[now.star] ? ` Once in, it costs ${L.UPKEEP[now.star]} gold a round.` : ''}` : R.inHorizon(G) ? 'You watch it on your own.' : !R.inFinale(G) ? `You go alone, with ${L.SAGA_ALONE} less health.` : 'You walk through alone.'}</p></section>`;
 }
 // the one thing most worth changing next time, read off the match that was just lost
 function postMortem() {
   const me = R.you(G), k = me.carry, empty = me.lvl - R.places(me), rest = me.tray.length;
+  if (R.inHorizon(G) && G.act === 5 && R.lineOf(G) < 0) return 'They held a row of your floor at the end. One win takes it back, so spend for the round after a loss.';
   if (k && !me.entered) return `${byId[k.cid].name} never got in. To open the door: ${L.ENTRY[k.by].ask}.`;
   if (R.inFinale(G) && G.act === 5 && G.wonders[L.LAST_GATE.id].by !== me.id) return G.wonders[L.LAST_GATE.id].by == null ? 'The gate was never finished, and the sea fought every round. Bring gold to Act V and lay bricks first.' : `${G.players[G.wonders[L.LAST_GATE.id].by].name} finished the gate, so you fought in the sea. Bring gold to Act V and lay bricks first.`;
   if (empty > 0 && me.bench.length) return `${empty === 1 ? 'A place' : empty + ' places'} on your floor stood empty while your bench watched.`;
@@ -1568,9 +1583,10 @@ function postMortem() {
 function sagaEnding() {
   if (G.boss) return Giant.ending(G, G.setup.trial, G.sagaKept);
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
-  if (!G.over.won) return {title: R.inFinale(G) ? 'Lost in Act ' + ACTS[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inFinale(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
+  if (!G.over.won) return {title: R.inActs(G) ? 'Lost in Act ' + actsHere().of[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inActs(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
   if (R.inFinale(G)) return {title: 'The water is gone', next: G.sagaKept && next?.mode ? next : null, record: 'The first journey is over. ' + kept + (G.travels?.cid ? ' You asked what you would carry. Here is your answer.' : G.setup.trial ? '' : ' You carried no one, and the gate opened anyway.') + (next?.mode ? ' Beyond it is wet black mud, and it already has owners.' : '')};
+  if (R.inHorizon(G)) return {title: 'The sun is up', next: G.sagaKept && next?.mode ? next : null, record: 'The second journey is over. ' + kept + ' The horizon has been informed that it was never the owner.'};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
@@ -1622,7 +1638,7 @@ function fight() {
   soundPhase('combat');
   if (R.inFinale(G)) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, opp && R.atSea(G, opp) ? 1 : 0);
   if (G.on.fields) fieldTiles(fields(opp));
-  if (G.on.walls) wallTiles(walls(opp));
+  if (G.on.walls) wallTiles(walls(opp).filter(w => !(opp && R.lineOf(G) > 0 && w.r === HALF - 1))); // they lose a wall with the ground it stood on
   busy = true; drawLobby(); play(F.B, async () => {
     const before = depth(G);
     const res = R.finishFight(G);
@@ -1644,7 +1660,7 @@ function fight() {
       document.documentElement.dataset.sundering=G.over?'ended':'shrine';
       if(!G.setup.saga)$('sub').textContent='Sundering Depths';
     }
-    if (!G.over && R.inFinale(G) && G.act !== actShown) await crossAct();
+    if (!G.over && R.inActs(G) && G.act !== actShown) await crossAct();
     if (!G.over && G.descent && D.arenaFor(G) !== bandShown) await crossBand();
     busy = false;
     if (res) {
@@ -1664,6 +1680,7 @@ function fight() {
       if (res.robbery && !G.over) parts.push(`They break into your tomb. ${byId[res.robbery.cid].name} is back early, no grander`);
       if (res.field && !G.over) parts.push(res.field.from != null ? 'You take their newest field' : 'You win a field');
       if (res.fieldLost?.from === 0 && !G.over) parts.push('They take your newest field');
+      if (res.line && !G.over) parts.push(res.line > 0 ? 'The line moves their way' : 'The line moves yours');
       if (!G.over || !before) toast(parts.join(' · '), 3200);
       if (res.lost && !G.over) setTimeout(() => tipOnce('loss'), 3400);
       if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
@@ -1672,6 +1689,14 @@ function fight() {
   });
 }
 // The finale: a curtain between acts. It names the act and its rule while the next arena is built behind it.
+const actsHere = () => R.inHorizon(G) ? {name: 'The Horizon', of: Saga.inRegion('africa').slice(0, 5), lines: HOUR_LINES} : {name: 'The Confluence', of: ACTS, lines: ACT_LINES};
+const HOUR_LINES = [
+  'Midnight at Giza. Win ground, and keep it.',
+  'The mats come out in the dark. Whatever you sell, the Heir gets.',
+  'The pool rises through the floor. It has no manners about fields.',
+  'Two stones each. Build something you can see over.',
+  'Sunrise. The tomb is open, and the line in the middle moves.',
+];
 const ACTS = Saga.ENCOUNTERS.slice(0, 5), ACT_LINES = [
   'The water rises again. So does the advice.',
   'Choose a god. Your champion wants in, and so does its shadow.',
@@ -1681,22 +1706,22 @@ const ACTS = Saga.ENCOUNTERS.slice(0, 5), ACT_LINES = [
 ];
 let actShown = 0;
 async function crossAct(opening) {
-  const game = G, act = G.act, e = ACTS[act - 1]; actShown = act; busy = true;
+  const game = G, act = G.act, here = actsHere(), e = here.of[act - 1], arenas = actArenas(G); actShown = act; busy = true;
   const el = $('act') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'act'}));
-  el.innerHTML = `<div class="act-in" role="status">${act === 1 ? '<em>The Confluence</em>' : ''}<div class="act-lamps" aria-hidden="true">${ACTS.map(x => `<img src="../art/saga/lamp-${x.n}.webp" alt="" class="${x.n < act ? 'lit' : x.n === act ? 'lit now' : ''}">`).join('')}</div>
-    <small>Act ${e.num}</small><h2>${esc(e.name)}</h2><p>${esc(ACT_LINES[act - 1])}</p></div>`;
+  el.innerHTML = `<div class="act-in" role="status">${act === 1 ? `<em>${here.name}</em>` : ''}<div class="act-lamps" aria-hidden="true">${here.of.map((x, i) => `<img src="../art/saga/lamp-${x.n}.webp" alt="" class="${i + 1 < act ? 'lit' : i + 1 === act ? 'lit now' : ''}">`).join('')}</div>
+    <small>Act ${e.num}</small><h2>${esc(e.name)}</h2><p>${esc(here.lines[act - 1])}</p></div>`;
   el.className = ''; void el.offsetWidth; el.className = 'on';
   const wait = ms => new Promise(done => setTimeout(done, auto ? 0 : ms));
   const read = Promise.race([wait(reducedMotion() ? 2600 : 3600), new Promise(done => { el.onclick = done; })]);
   await wait(reducedMotion() ? 0 : 450); // the curtain is fully drawn before anything behind it moves
-  if (opening) await opening; else await changeArena(ACT_ARENAS[act - 1]);
+  if (opening) await opening; else await changeArena(arenas[act - 1]);
   if (G !== game) { el.className = ''; return; }
-  document.documentElement.dataset.sundering = ACT_ARENAS[act - 1];
+  document.documentElement.dataset.sundering = arenas[act - 1];
   sel = null; render();
   await Promise.all([read, wait(300)]);
   el.className = 'off'; el.onclick = null;
   if (G !== game) return;
-  busy = false; fetchArena(ACT_ARENAS[act]); // the next act's arena comes down the line while this one is played
+  busy = false; fetchArena(arenas[act]); // the next act's arena comes down the line while this one is played
 }
 // ------------------------------------------------------------------ the Endless Descent (descent.js)
 const cost = n => G?.descent ? n + (n === 1 ? ' pick' : ' picks') : n + ' gold';
@@ -1774,9 +1799,9 @@ function descentOver(returning) {
 }
 // only two keepers left: you, and the one who chose otherwise
 function tellLast() {
-  if (!R.inFinale(G) || !G.lastStand || G.lastSaid || G.over) return; G.lastSaid = true;
+  if (!R.inActs(G) || !G.lastStand || G.lastSaid || G.over) return; G.lastSaid = true;
   const o = G.players.find(p => p.other), game = G;
-  setTimeout(() => { if (G === game) { banner('The Other You', `rises with ${o.hp} health. Only you two are left.`); sfx('levelup', .5); } }, auto ? 0 : 900);
+  setTimeout(() => { if (G === game) { banner(o.name, `rises with ${o.hp} health. Only you two are left.`); sfx('levelup', .5); } }, auto ? 0 : 900);
 }
 // a course of the Ishtar Gate has just been finished, by anyone
 function tellBuilt() {
@@ -2119,7 +2144,7 @@ function endDrag(e) {
     else if (el?.closest('#floor')) {
       const t = pick3d(e.clientX,e.clientY) || el.closest('.cell')?.dataset ||
         R.you(G).board.find(u => u.uid === +el.closest('.u')?.dataset.uid);
-      if (t && +t.r >= HALF && (!t.zone || t.zone === 'board')) return placeAt(d.uid,+t.c,+t.r);
+      if (t && +t.r >= R.frontRow(G) && (!t.zone || t.zone === 'board')) return placeAt(d.uid,+t.c,+t.r);
     }
   }
   sel = null; render();
@@ -2169,8 +2194,8 @@ document.addEventListener('keydown', e => {
     const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
     if(dir) {
       e.preventDefault();
-      const at=cursor || R.you(G).board.find(x=>x.uid===sel.uid) || {c:3,r:HALF};
-      previewTile({c:Math.max(0,Math.min(COLS-1,at.c+dir[0])),r:Math.max(HALF,Math.min(ROWS-1,at.r+dir[1]))});
+      const at=cursor || R.you(G).board.find(x=>x.uid===sel.uid) || {c:3,r:R.frontRow(G)};
+      previewTile({c:Math.max(0,Math.min(COLS-1,at.c+dir[0])),r:Math.max(R.frontRow(G),Math.min(ROWS-1,at.r+dir[1]))});
       return;
     }
     if(cursor && e.key==='Enter'){e.preventDefault(); return placeAt(sel.uid,cursor.c,cursor.r)}

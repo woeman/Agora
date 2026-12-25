@@ -10,8 +10,10 @@ CAMERAS = {           # look and pitch as in each arena's cameraPose(); ty = tan
     'house-of-stone':  {'desk': ((0, 2.55, -2.45), .41, 19.0, 1.166, .53), 'phone': ((0, 1.75, -2.5), .49, 18.8, .560, .747)},
     'last-pool':       {'desk': ((0, 3.0, -2.6), .40, 19.2, 1.22, .565), 'phone': ((0, 2.5, -2.8), .45, 19.2, .592, .790)},
     'sealed-door':     {'desk': ((0, 3.0, -2.6), .40, 19.2, 1.22, .565), 'phone': ((0, 2.5, -2.8), .45, 19.2, .592, .790)},
+    'horizon':         {'desk': ((0, 3.65, -2.8), .30, 19.2, 1.22, .565), 'phone': ((0, 3.3, -2.8), .345, 19.2, .592, .790)},
     'salt-road':       {'desk': ((0, 2.55, -2.45), .41, 19.0, 1.166, .53), 'phone': ((0, 1.75, -2.5), .49, 18.8, .560, .747)},
 }
+for _act in range(2, 6): CAMERAS[f'horizon-{_act}'] = CAMERAS['horizon']  # one place, five hours of the same night
 
 
 def value_noise(x, y, z=None, seed=0):
