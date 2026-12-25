@@ -13,6 +13,8 @@ function unpack(a,count,arrays,into,step,at,size=a.size){
 const tight=(index,count)=>count<65536?new Uint16Array(index):index;
 
 // Every triangle list keeps the shape within `error` (in the model's own size), minding the normals, paint and texture.
+// `seams`: never join triangles across a cut in the texture. A philosopher's skin is hundreds of small patches, pale face
+// beside dark robe, and joining them drew pale slivers down the cloth (Dec 25).
 function lighter(mesh,arrays,errors){
   const {count}=mesh,P=new Float32Array(count*3);
   unpack(mesh.position,count,arrays,P,3,0);
@@ -24,7 +26,7 @@ function lighter(mesh,arrays,errors){
   let last=full.length;
   return errors.map(error=>{
     if(!span)return null;
-    const goal=Math.min(1,error/span),flags=['Prune','Permissive'];
+    const goal=Math.min(1,error/span),flags=mesh.seams?['Prune']:['Prune','Permissive'];
     const [index]=step?S.simplifyWithAttributes(full,P,3,A,step,W,null,0,goal,flags):S.simplify(full,P,3,0,goal,flags);
     // A mesh that is all fine detail can vanish: keep it whole. A list that saves little isn't worth its memory.
     if(!index.length || index.length>last*.85)return null;
