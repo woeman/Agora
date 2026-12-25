@@ -234,15 +234,16 @@ import {ITEMS} from '../bestiary/js/items.js';
       if(RIGGED.has(d.id))assert.doesNotMatch(html,/class="crest"/,d.id);
     }
   }
+  const power=id=>CREATURES.find(c=>c.id===id).ab.p; // read, not pinned: balance passes change these
   assert.equal(highlights(preview('girtablilu')).magic,0);
   assert.match(highlights(preview('girtablilu',2)).special,/352 shield/);
-  assert.equal(highlights(preview('humbaba')).magic,200);
-  assert.equal(highlights(preview('humbaba',1,['rod+rod'])).magic,340);
+  assert.equal(highlights(preview('humbaba')).magic,power('humbaba'));
+  assert.equal(highlights(preview('humbaba',1,['rod+rod'])).magic,Math.round(power('humbaba')*1.7));
   const plague=preview('pazuzu',1,['rod+rod']);
-  assert.match(highlights(plague).special,/110 per second.*440 each/);
+  assert.match(highlights(plague).special,new RegExp(power('pazuzu')+' per second.*'+power('pazuzu')*4+' each'));
   assert.equal(highlights(plague).magic,0);
   assert(suggestedItems(plague).every(item=>!item.id.includes('rod')));
-  assert.equal(highlights(preview('peri')).magic,140);
+  assert.equal(highlights(preview('peri')).magic,power('peri'));
   const ready=suggestedItems(preview('pazuzu',1,['tear']),['tear']);
   assert(ready.find(o=>o.id==='tear+tear').ready);
   assert(!ready.find(o=>o.id==='bow+tear').ready);

@@ -363,7 +363,7 @@ export const CREATURES = [
     look: ['#3a4aa0', '#ffb040'], meshy: 'a towering spirit of blue smoke and flame rising from a brass lamp, muscular upper body, glowing eyes'},
   {id: 'bahamut', name: 'Bahamut', cost: 4, realm: 'arabia', kinds: ['guardian', 'beast'], range: 1, vellum: 'arabian',
     myth: 'In Arabian cosmology, the vast fish beneath the world: it carries a bull, which carries a ruby, which carries an angel, who holds up the earth.',
-    ab: {name: 'Holds Up the World', type: 'stomp', p: 240, r: 1, shieldAllies: 200, txt: 'Heaves for {p} on adjacent foes and shields nearby allies for 200. Every third basic attack can fire Ruby Lance at a flier, Mušḫuššu or Manticore within 3 tiles.'},
+    ab: {name: 'Holds Up the World', type: 'stomp', p: 240, r: 1, shieldAllies: 200, txt: 'Heaves for {p} on adjacent foes and shields nearby allies for 130, more at each star. Every third basic attack can fire Ruby Lance at a flier, Mušḫuššu or Manticore within 3 tiles.'},
     look: ['#2a4a6a', '#c0d8f0'], meshy: 'a colossal ancient fish swimming in a dark sea, a bull standing on its back, glowing ruby, cosmic scale'},
   {id: 'roc', name: 'Roc', cost: 5, realm: 'arabia', kinds: ['winged', 'beast'], range: 1, vellum: 'arabian',
     myth: 'A bird so huge it hunts elephants and blots out the sun. Sinbad tied himself to its leg to escape a desert island.',
@@ -596,16 +596,18 @@ for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATU
 // Will (Dec 12): Anzu, the winged lion-eagle, is Mesopotamia's five; the Lamassu steps down to two. Abilities follow the new cost.
 { const a = CREATURES.find(x => x.id === 'anzu'); a.ab = {...a.ab, p: 320, stun: 1.5};
   const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
-// Playtests (Dec 24): the Simurgh healed so much, from out of reach, that she won about 73% of second Saga matches at two and three
-// stars where the others won 25 to 46%. Her feather now heals 200, not 280, and her own blows land 25% softer.
-{ const s = CREATURES.find(x => x.id === 'simurgh'); s.ab = {...s.ab, p: 200}; s.atkMul = .75; }
-// The same playtests, carried in at three stars: Anzu won 80%, the Manticore 12% and Nasnas 13%, the rest mostly 27 to 60%. Now about 60, 31 and 25%.
-{ const tune = (id, p, o) => { const c = CREATURES.find(x => x.id === id); Object.assign(c, o); if (p) c.ab = {...c.ab, p}; };
-  tune('anzu', 250, {atkMul: .85}); tune('manticore', 200, {hpMul: 1.2}); tune('nasnas', 0, {hpMul: 1.15, atkMul: 1.1}); }
-// Playtests (tools/playtest-agora.mjs, Dec 19): set against two five-gold creatures in the same two places, Fafnir won 39%,
-// Apep 46% and Tiamat 84% (Zahhak 53% after the Persia trim). A hatched dragon should repay its quest without deciding the game alone: about 60 to 75%.
-{ const tune = (id, o) => Object.assign(CREATURES.find(x => x.id === id), o);
-  tune('fafnir', {hpMul: 1.25, atkMul: 1.2}); tune('apep', {hpMul: 1.25, atkMul: 1.1}); tune('tiamat', {hpMul: .85}); tune('zahhak', {hpMul: 1.1}); }
+// Balance pass (Dec 25, tools/balance-creatures.mjs): each creature swapped for another of the same cost in identical teams, and carried
+// into a Saga match at three stars. Before, swap wins ran from 39% (Algol) to 71% (the Manticore) and Saga wins from 18% (Algol) to 59% (the
+// Djinn). Now they sit at about 48 to 64% and 21 to 46%. Dragons, which cost a quest, win about 68 to 74% against two five-golds. The Manticore stays
+// good in a pack and poor as a lone champion: no number moves one without the other. p is the power at one star; hpMul and atkMul scale its cost's stats.
+for (const [id, p, hpMul, atkMul, ab] of [
+  ['ghoul', 180, 1.25, 1.25], ['peri', 140, .92, 1], ['nasnas', .55, 1.05, 1],
+  ['kusarikku', 190, 1.1, 1], ['lamassu', 190, .93, 1], ['huma', .3, .92, 1], ['ifrit', 135, 1, 1.05, {poison: 30}],
+  ['humbaba', 180, .92, .92], ['manticore', 200, 1.15, .65], ['djinn', 130, 1, .9], ['marid', 120, 1, 1.1],
+  ['pazuzu', 80, .95, 1], ['whitediv', 200, 1, .7], ['bahamut', 200, 1, .85, {shieldAllies: 130}],
+  ['anzu', 230, 1, .75, {stun: .8}], ['simurgh', 155, 1, .62], ['roc', 340, .9, .95], ['jormungandr', 235, .93, 1], ['garuda', 270, .97, 1],
+  ['zahhak', 325, 1.1, 1], ['fafnir', 260, 1.1, 1], ['falak', 360, .97, 1], ['apep', 170, 1.08, 1], ['tiamat', 350, .75, 1],
+]) { const c = CREATURES.find(x => x.id === id); Object.assign(c, {hpMul, atkMul}); c.ab = {...c.ab, p, ...ab}; }
 
 export const byId = Object.fromEntries(CREATURES.map(c => [c.id, c]));
 
