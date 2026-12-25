@@ -6,10 +6,12 @@
 //
 // When: every three-star creature gets one a fight, never two within a few seconds. With one foe left standing it is kept
 // for the blow that ends the round. A tap cuts it short. With reduced motion, or a skipped fight, there are none.
-import {Vector3} from 'three';
+import {Vector3,TextureLoader,SRGBColorSpace,LinearFilter} from 'three';
 import {byId} from './data.js';
 import {begins,signatureOf} from './signatures.js';
-import {createStage,HIT,END,clamp,ease} from './finishers/stage.js';
+import {createFilm} from './finishers/film.js';
+import {reelOf} from './finishers/reels.js';
+import {createStage,HIT,END,clamp,ease,rnd,TAU} from './finishers/stage.js';
 import {mesopotamia} from './finishers/mesopotamia.js';
 import {persia} from './finishers/persia.js';
 import {arabia} from './finishers/arabia.js';
@@ -24,8 +26,19 @@ const PATIENCE=3;          // a blow that was promised and never landed is forgo
 
 export function createFinishers(board){
   const stage=createStage(),mid=new Vector3(),lean=new Vector3(),view=new Vector3();
+  const reels=new Map();
+  let film=null;
   let on=null,due=null,battle=null,spent=new Set(),lastAt=-99,count=0,card=null;
   let time=0;const now=()=>time;      // the board's own time: a blow lands by it, however slow the device
+
+  // Pictures are fetched when a three-star creature takes the floor, long before it can kill anything.
+  function prepare(cid){
+    const r=reelOf(cid);if(!r||reels.has(cid))return reels.get(cid);
+    const reel={...r,ready:false,texture:null};reels.set(cid,reel);
+    film??=createFilm(board.S);
+    new TextureLoader().load((board.base||'')+r.file,t=>{t.colorSpace=SRGBColorSpace;t.generateMipmaps=false;t.minFilter=LinearFilter;reel.texture=t;board.R.initTexture?.(t);reel.ready=true},undefined,()=>reels.delete(cid));
+    return reel;
+  }
 
   // A champion is about to fall. Is it a three-star's doing, and is this the moment for it?
   function plan(f){
@@ -78,13 +91,13 @@ export function createFinishers(board){
     if(!on)return;
     if(!on.hit)land();
     on=null;board.hitStop=board.slowMo=0;
-    show(false);
+    film?.hide();show(false);
   }
   // Called at the head of every frame. Returns how fast the rest of the world may move, or null to leave it alone.
   function tick(dt){
     time+=dt;
     if(!on)return null;
-    if(board.battle!==battle){on=null;show(false);return null}
+    if(board.battle!==battle){on=null;film?.hide();show(false);return null}
     on.dt=dt*on.rate;on.t+=on.dt;
     if(!on.hit && on.t>=HIT)land();
     if(on.t>=END){end();return null}
@@ -110,6 +123,12 @@ export function createFinishers(board){
     s.t=on.t;s.p=clamp(on.t/HIT);s.q=clamp((on.t-HIT)/(END-HIT));s.lite=!!board.lite;s.col=on.col;
     s.dir=s.at.x-s.from.x<-.02?-1:1;
     s.veil=ease(on.t/.13)*(1-ease((on.t-END+.42)/.42));
+    const reel=reels.get(self.showAs||a.cid);
+    if(reel?.ready){
+      film.show(s,reel,on.col);
+      embers(s,on.col);
+      return;
+    }
     s.wash(art.dusk??0x05040c,.52*(1-.35*s.q));      // a sunlit court has to go down before any light shows on it
     s.dark((s.at.x+s.from.x)/2,(s.at.y+s.from.y)/2,art.dusk??0x05040c,.86);
     s.rush(s.at.x,s.at.y,16,s.p,on.col,.5*(1-s.q*3));
@@ -118,6 +137,21 @@ export function createFinishers(board){
     s.burst(s.at.x,s.at.y,on.col);
     const flash=on.t-HIT;
     if(flash>=0 && flash<.16)s.wash(mix2(on.col),.2*(1-flash/.16),true);   // one soft flash, never a strobe
+  }
+  // Sparks torn off the burning edge, and thrown from the blow.
+  function embers(s,col){
+    const n=s.lite?26:54;
+    for(let i=0;i<n;i++){
+      const life=.7+.9*rnd(i+3),t=(s.t*.9+rnd(i*3.3)*life)%life,k=t/life,x0=(rnd(i*7.7)*2-1)*s.W*1.1,y0=-1.15+rnd(i*5.9)*1.1;
+      const x=x0+Math.sin(t*5+i)*.05+t*.22*s.dir,y=y0+t*(.7+.9*rnd(i)),z=.004+.008*rnd(i*2.1);
+      s.line(x,y,x-.03*s.dir*rnd(i),y-.02-.05*rnd(i*9),z,.001,col,.9*Math.sin(k*3.14)*ease(s.t/.4),true);
+    }
+    const u=s.t-HIT;
+    if(u>0&&u<.7)for(let i=0;i<n;i++){
+      const b=rnd(i*4.4)*TAU,v=(.5+2.2*rnd(i*6.1))*(1-Math.exp(-u*4)),l=.05+.16*rnd(i)*Math.exp(-u*4);
+      const x=s.at.x+Math.cos(b)*v,y=s.at.y+Math.sin(b)*v-u*u*.6;
+      s.line(x-Math.cos(b)*l,y-Math.sin(b)*l,x,y,.001,.009,col,1-u/.7,true);
+    }
   }
   const mix2=c=>((c>>16)+255>>1)<<16|((c>>8&255)+255>>1)<<8|(c&255)+255>>1;
 
@@ -143,10 +177,11 @@ export function createFinishers(board){
     card.classList.toggle('on',yes);
     card.parentNode?.classList.toggle('finishing',yes);
   }
-  return {plan,begin,holds,tick,clock,closer,end,
+  const self={plan,prepare,begin,holds,tick,clock,closer,end,
     draw:(...x)=>on && draw(...x),
-    cancel(){due=null;if(on){const falls=on.hit?[]:on.falls;on=null;show(false);for(const fall of falls)fall()}},
+    cancel(){due=null;if(on){const falls=on.hit?[]:on.falls;on=null;film?.hide();show(false);for(const fall of falls)fall()}},
     get on(){return !!on},
     get age(){return on?.t??0},
     get coming(){return coming()}};
+  return self;
 }
