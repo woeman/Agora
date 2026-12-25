@@ -1,0 +1,98 @@
+/* The philosophers' cards (js/agora/counsel-cards.js): full-length paintings, never cropped (Will, Dec 25), and the plaque
+   that counts their work in a fight. Moving parts animate transform and opacity only. */
+:is(.sage-art,.entrance,.deed,#council .faces button) img{display:block;aspect-ratio:2/3;object-fit:contain}
+
+/* ------------------------------------------------------------ choosing */
+html #modal:has(.sages){padding:0;background:radial-gradient(ellipse at 50% 20%,#1b2742e6,#04070ff5 75%)}
+html #box:has(.sages){width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;overflow:auto}
+#box:has(.sages)::before,#box:has(.sages)::after{display:none}
+.sages{box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:clamp(4px,1vh,14px);
+  padding:calc(12px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
+.sages header{position:relative;text-align:center;padding:0 16px}
+#box .sages h2{margin:0;font:600 clamp(28px,4.4vh,46px)/1.05 'Cormorant Garamond',Georgia,serif;color:#ffe2a9;text-align:center}
+#box .sages header button{min-height:40px;padding:4px 12px;border:0;background:none;font:600 14px var(--ui);color:#ffd98a;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sage-row{display:grid;grid-template-columns:repeat(3,minmax(0,calc(46vh * 2 / 3 + 64px)));justify-content:center;gap:clamp(12px,2vw,34px);padding:4px 20px}
+.sage{display:flex;flex-direction:column;border:1px solid #8c7447;border-radius:10px;overflow:clip;cursor:pointer;color:#f3e4cf;text-align:center;
+  background:linear-gradient(#131c31,#0a1020);box-shadow:0 14px 40px #000a;transition:transform .22s ease-out}
+.sage.fits{border-color:#ffd98a;box-shadow:0 0 0 1px #ffd98a,0 14px 44px #000a,0 0 34px #ffbf5c40}
+.sage-art{background:#05080f}
+.sage-art img{width:auto;height:auto;max-width:100%;max-height:47vh;margin:auto}
+.sage-words{flex:1;padding:10px 14px 4px}
+#box .sage h3{margin:0;font:600 27px/1 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
+.sage-words i{font:italic 15px/1.2 Georgia,serif;color:#b9c6dc}
+.sage-gift{display:flex;align-items:center;justify-content:center;gap:9px;margin:7px 0 4px;text-align:left}
+.sage-gift strong{font:700 34px/1 'Cinzel',Georgia,serif;color:#fff0c8;white-space:nowrap}
+.sage-gift small{max-width:11em;font:600 13px/1.2 var(--ui);color:#ffd98a}
+.sage-words p{margin:4px 0;font:500 13px/1.36 var(--ui);color:#d5ddeb}
+.sage-words .sage-more{color:#a9b6cc}
+.sage.fits .sage-more{color:#a6f0b0}
+#box .sage .btn{position:sticky!important;bottom:calc(10px + env(safe-area-inset-bottom));margin:6px 12px 12px;min-height:46px;font-size:15px}
+@media (hover:hover){.sage:hover{transform:translateY(-5px)}}
+@media (max-width:760px){
+  /* one whole card at a time, the next one peeking in */
+  .sage-row{display:flex;justify-content:flex-start;overflow-x:auto;overflow-y:clip;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;gap:12px;
+    padding:4px calc(50% - min(39vw,31vh)) 8px;scrollbar-width:none}
+  .sage-row::-webkit-scrollbar{display:none}
+  .sage{flex:none;width:min(78vw,60vh);scroll-snap-align:center}
+  .sage-art img{width:auto;height:auto;max-width:100%;max-height:48dvh;margin:auto}
+}
+@media (max-height:520px){
+  .sages{justify-content:flex-start}
+  .sages header{display:flex;align-items:center;justify-content:center;gap:14px}
+  .sage-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;padding:0 14px}
+  .sage{width:auto}
+  .sage-art img{max-height:none}
+}
+
+/* the small cards on the board while you are still deciding */
+#game #council .faces{display:flex;justify-content:center;gap:6px;padding:2px}
+#game #council .faces button,html[data-arena-theme] #game #council .faces button{flex:none;width:auto;height:auto;min-width:44px;min-height:0;padding:0;border-radius:6px;overflow:hidden;background:#05080f}
+#game #council .faces button::after{border-radius:6px}
+#game #council .faces img{width:clamp(56px,6vw,92px)!important;height:auto!important;aspect-ratio:2/3;transform:none;border-radius:5px}
+#council .counsel-look{margin-left:8px;min-height:32px;padding:2px 8px;border:0;background:none;font:600 13px var(--ui);color:#ffd98a;text-decoration:underline;cursor:pointer}
+
+/* ------------------------------------------------------------ in a fight */
+#counsel3{position:fixed;inset:0;z-index:41;pointer-events:none;overflow:hidden;color:#f3e4cf}
+.entrance{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:14px;
+  animation:counselIn 2.1s cubic-bezier(.2,.9,.3,1) forwards}
+.entrance img{width:auto;height:min(58dvh,560px);max-width:62vw;border:1px solid #d8b36c;border-radius:10px;box-shadow:0 18px 60px #000c}
+.entrance>div{padding-bottom:12px;text-shadow:0 2px 10px #000,0 0 3px #000}
+.entrance h3{margin:0;font:600 clamp(30px,5vw,54px)/1 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
+.entrance .sage-gift{justify-content:flex-start}
+.entrance .sage-gift strong{font-size:clamp(38px,6vw,64px)}
+.entrance .sage-gift small{font-size:clamp(14px,1.6vw,18px);color:#fff}
+@media (max-width:760px){.entrance{flex-direction:column-reverse;align-items:flex-start;gap:4px}.entrance img{height:min(52dvh,87vw);max-width:none}.entrance>div{padding:0}}
+body:has(#counsel3>.entrance) #restoreHud.cue::after{display:none}
+@keyframes counselIn{0%{opacity:0;transform:translateX(-14%) scale(.94)}16%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(12%) scale(.6)}}
+.deed{position:absolute;left:calc(10px + env(safe-area-inset-left));display:flex;align-items:center;gap:10px;max-width:min(350px,64vw);padding:5px 14px 5px 5px;
+  border:1px solid #b8975a;border-radius:9px;background:#0a1122d9;box-shadow:0 6px 22px #000a}
+.deed.ours{bottom:calc(12px + env(safe-area-inset-bottom));animation:deedIn .4s 1.75s both}
+.deed.theirs{top:calc(58px + env(safe-area-inset-top));border-color:#a95560;animation:deedIn .4s 1.75s both}
+.deed.ours:first-child,.still .deed{animation-delay:0s}
+@keyframes deedIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.deed img{flex:none;width:auto;height:clamp(84px,13dvh,132px);border-radius:6px}
+.deed.theirs img{height:clamp(60px,8dvh,84px)}
+.deed ul{list-style:none;margin:0;padding:0;min-width:0}
+.deed li{display:grid;grid-template-columns:auto 1fr;column-gap:7px;align-items:baseline}
+.deed li+li{margin-top:5px;padding-top:4px;border-top:1px solid #ffffff1f}
+.deed span{grid-column:1/-1;font:600 15px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
+.deed.theirs span{color:#ffb7be}
+.deed b{font:700 26px/1.05 'Cinzel',Georgia,serif;color:#fff;font-variant-numeric:tabular-nums;transform-origin:0 70%}
+.deed li+li b,.deed.theirs b{font-size:18px}
+.deed small{font:600 13px/1.15 var(--ui);color:#d5ddeb}
+.deed em{grid-column:1/-1;font:600 12px/1.2 var(--ui);color:#a6f0b0}
+.deed em:empty{display:none}
+.deed b.up{animation:deedUp .38s ease-out}
+@keyframes deedUp{0%{transform:scale(1.35)}100%{transform:none}}
+.deed p{position:absolute;left:0;bottom:calc(100% + 8px);width:max-content;max-width:min(400px,86vw);margin:0;padding:9px 14px;border:1px solid #ffd98a;border-radius:9px;
+  background:#0a1122f2;font:600 19px/1.2 'Cormorant Garamond',Georgia,serif;color:#ffe2a9;animation:deedIn .4s both}
+#counsel3.leaving{opacity:0;transition:opacity .45s}
+#counsel3.still *{animation-name:none!important}
+#counsel3.still .entrance{display:none}
+
+@media (max-width:760px){.deed.ours{bottom:calc(9% + 58px + env(safe-area-inset-bottom))}} /* clear of the line that says a tap brings the controls back */
+
+/* ------------------------------------------------------------ in the battle report */
+.counsel-story .deed-line{display:flex;align-items:center;gap:12px;justify-content:flex-start}
+.counsel-story img{flex:none;width:54px;height:81px;border-radius:5px}
+.counsel-story p{margin:8px 0 0}
