@@ -12,7 +12,7 @@ import {RIGGED} from '../../../js/roster.js';
 // =====================================================================
 import {CREATURES, REALMS, KINDS, TRAITS, byId, MAXLVL, XPNEED, LVL_ODDS, placesOf, traitsOf} from '../../../js/data.js';
 import {COPIES, STAR_COPIES, left, take, give} from '../../../js/pool.js';
-import {createBattle, rng, traitCounts, tierOf, COLS, ROWS, HALF} from '../../../js/sim.js';
+import {createBattle, rng, traitCounts, tierOf, COLS, ROWS, HALF, squareKey, walks} from '../../../js/sim.js';
 import {roundOf, damageFor, STAGE_DMG, placeArmy, flip, START_HP, PLAYERS} from '../../../js/lobby.js';
 import {RIVALS} from '../../../js/lines.js';
 import {randomComponent, giveItem, isComp, randomItem} from '../../../js/items.js';
@@ -280,12 +280,22 @@ function addXP(p, n) { p.xp += n; while (p.lvl < MAXLVL && p.xp >= XPNEED[p.lvl]
 export function buyXP(G, p = you(G)) { if (G.descent || spendable(G, p) < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
 export function toggleLock(G) { you(G).lock = !you(G).lock; }
 
+// Squares nobody can stand on, seen from p's own side of the floor (theirs is rows HALF and up). The fight goes round them.
+export const solidAt = (G, p, c, r) => !!G.on.oasis && L.POOL.at.some(w => w.c === c && w.r === r) || !!G.on.walls && hasWall(p, c, r);
+export const hasWall = (p, c, r) => !!p?.walls?.some(w => w.c === c && w.r === r);
+const solidSquares = (G, aP, bP) => {
+  const set = new Set();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (r >= HALF ? solidAt(G, aP, c, r) : solidAt(G, bP, c, ROWS - 1 - r)) set.add(squareKey(c, r));
+  return set;
+};
+
 // ------------------------------------------------------------------ your floor: rows HALF..ROWS-1
 export const places = p => placesOf(p.board);
 // Read the same placement constraints for the preview and the committed move.
 export function placementAt(G, uid, c, r) {
   const p=you(G), u=owned(p).find(x=>x.uid===uid);
   if (!u || !Number.isInteger(c) || !Number.isInteger(r) || r<HALF || r>=ROWS || c<0 || c>=COLS) return {reason:'Choose your half of the board.'};
+  if (solidAt(G, p, c, r)) return {reason: hasWall(p, c, r) ? 'There is a wall on it.' : 'That is water. Nobody stands in it.'};
   const there=p.board.find(x=>x.c===c && x.r===r && x!==u);
   if (p.bench.includes(u)) {
     const dragon=byId[u.cid].dragon;
@@ -324,7 +334,7 @@ function stand(G, p, u) {
   const field = G.on.fields && (p.fields || []).find(f => f.r === r0 && !p.board.some(x => x.c === f.c && x.r === f.r));
   if (field) return place(G, u.uid, field.c, field.r);
   for (const r of [r0, ...[HALF, HALF + 1, HALF + 2, HALF + 3].filter(r => r !== r0)])
-    for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!p.board.some(x => x.c === c && x.r === r)) return place(G, u.uid, c, r);
+    for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!solidAt(G, p, c, r) && !p.board.some(x => x.c === c && x.r === r)) return place(G, u.uid, c, r);
 }
 export function giveItemTo(G, trayIdx, uid) {
   const p = you(G), it = p.tray[trayIdx], u = owned(p).find(x => x.uid === uid); if (!it || !u) return false;
@@ -373,6 +383,7 @@ export function startRound(G) {
   if ((saga(G, 4) || finale(G) && st === 4) && rd.kind === 'carousel') { for (const p of alive(G)) p.tray.push(randomComponent(R)); say(G, 'The senate takes the carousel’s day, and pays every keeper an item part.'); }
   if (saga(G, 5) || finale(G) && st === 5) masons(G);
   if (G.on.fields && rd.kind === 'carousel') harvest(G);
+  if (G.on.walls && (G.round === L.WALLS.first || st > 1 && st !== G.quarried)) { G.quarried = st; quarry(G); }
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
   // the dice
@@ -450,15 +461,69 @@ function harvest(G) {
   const n = (you(G).fields || []).length * L.FIELD.pay;
   say(G, n ? `Harvest: your fields pay ${n} gold.` : 'Harvest: you have no fields. Everyone else is having a lovely day.');
 }
-// a rival farms too: it moves its creatures along their own rows, front row first, onto its fields
-export function onFields(G, p, army) {
-  if (!G.on.fields || !p?.fields?.length) return army;
-  for (const f of p.fields) {
+// a rival uses the ground too: it moves its creatures along their own rows, front row first, onto its fields or to the water
+export function onGround(G, p, army) {
+  if (G.on.oasis || G.on.walls) offSolid(G, p, army);
+  const good = G.on.fields ? p?.fields || [] : G.on.oasis ? BANK : G.on.walls ? shelters(G, p) : [], has = (c, r) => good.some(f => f.c === c && f.r === r);
+  for (const f of good) {
     const r = ROWS - 1 - f.r; if (army.some(u => u.c === f.c && u.r === r)) continue;
-    const u = army.filter(u => u.r === r && !L.hasField(p, u.c, f.r)).sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0];
+    const u = army.filter(u => u.r === r && !has(u.c, f.r)).sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0];
     if (u) u.c = f.c;
   }
+  // and the thirst grows: each stage one more leaves the back rows to drink
+  if (G.on.oasis && p?.bot) for (const u of army.filter(u => !has(u.c, ROWS - 1 - u.r)).sort((a, b) => a.r - b.r).slice(0, L.POOL.thirst[Math.min(stageOf(G), L.POOL.thirst.length) - 1])) {
+    const f = L.POOL.shore.find(f => !army.some(x => x.c === f.c && x.r === ROWS - 1 - f.r)); if (f) { u.c = f.c; u.r = ROWS - 1 - f.r; }
+  }
   return army;
+}
+// the squares right behind a keeper's own walls
+export const shelters = (G, p) => (p?.walls || []).map(w => ({c: w.c, r: w.r + 1})).filter(s => s.r < ROWS && !solidAt(G, p, s.c, s.r));
+const BANK = []; for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (L.isBank(c, r)) BANK.push({c, r});
+// An army is arranged without knowing the ground: whoever landed on a solid square takes the nearest open one, its own row first.
+function offSolid(G, p, army) {
+  for (const u of army) {
+    if (!solidAt(G, p, u.c, ROWS - 1 - u.r)) continue;
+    let best = null, bd = Infinity;
+    for (let r = 0; r < HALF; r++) for (let c = 0; c < COLS; c++) {
+      if (solidAt(G, p, c, ROWS - 1 - r) || army.some(x => x.c === c && x.r === r)) continue;
+      const d = Math.abs(r - u.r) * COLS + Math.abs(c - u.c); if (d < bd) { bd = d; best = {c, r}; }
+    }
+    Object.assign(u, best);
+  }
+  return army;
+}
+// The House of Stone. Why a wall can't go there, or null if it can: every square left must still be reachable on foot from
+// every other, whatever the opponent has built.
+export function wallReason(G, p, c, r) {
+  if (!G.on.walls || !(p.stones > 0)) return 'You have no wall to lay.';
+  if (!(c >= 0 && c < COLS && r >= HALF && r < ROWS)) return 'Lay it on your half.';
+  if (solidAt(G, p, c, r)) return hasWall(p, c, r) ? 'There is a wall here already.' : 'Nobody can build on water.';
+  if (p.board.some(u => u.c === c && u.r === r)) return 'Somebody is standing here.';
+  if ((p.walls || []).length >= L.WALLS.most) return `${L.WALLS.most} walls are the most that can stand.`;
+  const shut = new Set(); let front = r === HALF ? 1 : 0, open = null, n = 0;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (y < HALF || x === c && y === r || solidAt(G, p, x, y)) { shut.add(squareKey(x, y)); if (y === HALF && !(x === c && y === r)) front++; } else { n++; open = [x, y]; }
+  }
+  if (front > L.WALLS.front) return 'That would close the front row. There is no gate.';
+  return walks(shut, ...open).size < n ? 'That would wall somebody in. There is no gate.' : null;
+}
+export function layWall(G, c, r, p = you(G)) {
+  if (wallReason(G, p, c, r)) return false;
+  p.stones--; (p.walls = p.walls || []).push({c, r}); return true;
+}
+// a new stage: a wall for everyone. The rivals lay theirs at once
+function quarry(G) { for (const p of alive(G)) p.stones = (p.stones || 0) + 1; for (const p of rivals(G)) build(G, p); }
+function build(G, p) {
+  const plan = L.WALL_PLANS[p.id % L.WALL_PLANS.length];
+  while (p.stones > 0) { const at = plan.find(([c, r]) => !wallReason(G, p, c, r)); if (!at) return; layWall(G, ...at, p); }
+}
+// beaten: the newest wall comes down and the winner carries the stones off
+function pullDown(G, winner, loser) {
+  const w = loser?.walls?.pop(); if (!w) return null;
+  winner.stones = (winner.stones || 0) + 1;
+  if (winner === you(G)) say(G, `You pull down a wall of ${loser.name}’s, and keep the stones.`); else if (loser === you(G)) say(G, `${winner.name} pulls down your newest wall, and keeps the stones.`);
+  if (winner.bot) build(G, winner);
+  return w;
 }
 // Saga V: Mesopotamian creatures lay a brick each, every round, and the carousel's day is spent on the works.
 export const masonsOf = p => (p.bot ? botArmyUnits(p) : p.board).filter(u => byId[u.cid].realm === L.MASON).length;
@@ -762,7 +827,7 @@ function botWants(p, cid) {
   return traitsOf(d).some(k => { const n = counts[k] || 0, next = TRAITS[k] && TRAITS[k].th.find(t => t > n); return next && n > 0 && next - n <= (d.dragon && k === d.realm ? 3 : 1) + 1; });
 }
 const specsOf = list => list.map(u => ({cid: u.cid, star: u.star, c: u.c, r: u.r, items: u.items, uid0: u.uid}));
-export function armyOf(G, p) { return p.bot ? onFields(G, p, placeArmy(specsOf(botArmyUnits(p)))) : specsOf(p.board); }
+export function armyOf(G, p) { return p.bot ? onGround(G, p, placeArmy(specsOf(botArmyUnits(p)))) : specsOf(p.board); }
 function wildArmy(G) {
   const {stage, step} = roundAt(G), R = rng(G.seed + G.round * 104729), pool = shopList(G);
   const n = stage === 1 ? 1 + step : Math.min(9, 3 + stage), maxCost = Math.min(5, stage), star = stage >= 5 ? 2 : 1;
@@ -770,7 +835,7 @@ function wildArmy(G) {
   if (!opts.length) opts = pool; // only a Shallows roster can leave a cost empty
   // Saga's water: shrine guardians surface in the rain. Same count, costs and stars; most of them are Guardians.
   const guards = G.on.water ? opts.filter(c => c.kinds[0] === 'guardian') : [];
-  return placeArmy(Array.from({length: n}, () => ({cid: pick(R, guards.length && R() < .7 ? guards : opts).id, star: stage >= 6 && R() < .3 ? 3 : star})));
+  return offSolid(G, null, placeArmy(Array.from({length: n}, () => ({cid: pick(R, guards.length && R() < .7 ? guards : opts).id, star: stage >= 6 && R() < .3 ? 3 : star}))));
 }
 export function ctxOf(G, p) {
   const units = p.bot ? botArmyUnits(p) : p.board;
@@ -898,6 +963,15 @@ export function applyLayers(G, B, side, p, specs) {
 }
 
 // what the layers do while a fight runs (wraps B.step)
+// The pool: who has more at the water is counted all the time, and once a second that side heals. Level, and nobody does.
+function drink(B, heal, dt) {
+  const w = B.water; w.n = {A: 0, B: 0};
+  for (const u of B.units) if (u.alive && L.isBank(u.c, u.r)) w.n[u.side]++;
+  w.side = w.n.A === w.n.B ? null : w.n.A > w.n.B ? 'A' : 'B';
+  if (w.side) w.held[w.side] += dt;
+  if (B.t < w.next) return; w.next += 1;
+  for (const u of B.units) if (u.alive && u.side === w.side) { const was = u.hp; heal(u, u.maxhp * L.POOL.heal); w.healed[u.side] += u.hp - was; }
+}
 function hookStep(B) {
   const step0 = B.step;
   const hit = (v, n, col) => {
@@ -918,6 +992,7 @@ function hookStep(B) {
       if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; if (u.gift?.arm?.id === 'marcus') u.gift.arm.v += add; } }
       if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.nzFrom = u.dealt || 0; u.dmgMul *= 1.15; }
     }
+    if (B.water) drink(B, heal, dt);
     D.tickRelics(B, dt);
     for (const u of B.units) {
       if (u.tzu > 0) { u.tzu -= dt; if (u.tzu <= 0) { u.asMul /= 1.15; u.opened = u.basicDamage || 0; } }
@@ -940,10 +1015,11 @@ function hookStep(B) {
   };
 }
 export function makeBattle(G, aP, aSpecs, bP, bSpecs, seed) {
-  const haunted = !!bP?.boss, B = createBattle(aSpecs, bSpecs, seed, {formation: true, boss: haunted && Boss.BIG}); // formation fights (js/formation.js)
+  const haunted = !!bP?.boss, B = createBattle(aSpecs, bSpecs, seed, {formation: true, boss: haunted && Boss.BIG, solid: solidSquares(G, aP, bP), cover: G.on.walls && L.WALLS.cover}); // formation fights (js/formation.js)
   if (G.descent) D.meetGroup(G, B);
   applyLayers(G, B, 'A', aP, aSpecs); applyLayers(G, B, 'B', haunted ? null : bP, bSpecs);
   for (const u of B.units) u.mana = Math.min(u.mana, u.maxMana);
+  if (G.on.oasis) B.water = {side: null, n: {A: 0, B: 0}, healed: {A: 0, B: 0}, held: {A: 0, B: 0}, next: 1};
   hookStep(B); return haunted ? Boss.haunt(G, B, aSpecs) : B;
 }
 function runOut(B) { let n = 0; while (!B.over && n++ < 2000) B.step(.05); if (!B.over) { B.over = true; B.winner = 'draw'; } return B; }
@@ -1007,6 +1083,7 @@ export function finishFight(G) {
     else { res.dmg = loseHp(me, STAGE_DMG[Math.min(st, 7)]); opp.hp -= STAGE_DMG[Math.min(st, 7)]; }
   }
   if (F.kind === 'pvp' && (won || lost)) { const o = G.players[F.opp]; if (takeTablet(G, won ? me : o, won ? o : me)) res.tablet = won ? 'won' : 'lost'; }
+  if (G.on.walls && F.kind === 'pvp') { const o = G.players[F.opp]; if (won) res.wall = pullDown(G, me, o); else if (lost) res.wallLost = pullDown(G, o, me); }
   if (G.on.fields && won) res.field = winField(G, me, F.kind === 'pvp' ? G.players[F.opp] : null, F.B, 'A');
   else if (G.on.fields && lost && F.kind === 'pvp') res.fieldLost = winField(G, G.players[F.opp], me, F.B, 'B');
   me.last = won ? 'won' : lost ? 'lost' : 'draw';
@@ -1046,6 +1123,7 @@ function botFights(G) {
     else if (F.winner === 'B') { a.hp -= law(damageFor(st, sb)); b.streak = Math.max(1, b.streak + 1); a.streak = Math.min(-1, a.streak - 1); b.pvpWins++; }
     else { a.hp -= STAGE_DMG[Math.min(st, 7)]; b.hp -= STAGE_DMG[Math.min(st, 7)]; }
     if (F.winner === 'A') takeTablet(G, a, b); else if (F.winner === 'B') takeTablet(G, b, a);
+    if (G.on.walls && F.winner !== 'draw') F.winner === 'A' ? pullDown(G, a, b) : pullDown(G, b, a);
     if (G.on.fields && F.winner !== 'draw') F.winner === 'A' ? winField(G, a, b, F, 'A') : winField(G, b, a, F, 'B');
   }
 }
@@ -1164,7 +1242,7 @@ export function field(G, p = you(G)) {
   const all = [...p.board, ...p.bench], team = botArmyUnits({...p, realm: null, kind: null}, all);
   for (const u of all) { delete u.c; delete u.r; }
   p.board = team; p.bench = all.filter(u => !team.includes(u));
-  for (const s of flip(placeArmy(specsOf(team)))) Object.assign(team.find(u => u.uid === s.uid0), {c: s.c, r: s.r});
+  for (const s of flip(offSolid(G, p, placeArmy(specsOf(team))))) Object.assign(team.find(u => u.uid === s.uid0), {c: s.c, r: s.r});
 }
 export function autoTurn(G) {
   if (G.descent) return autoDepth(G);

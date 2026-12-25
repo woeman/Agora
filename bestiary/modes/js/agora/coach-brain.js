@@ -83,7 +83,7 @@ const tough = u => { const d = byId[u.cid]; return (d.kinds[0] === 'guardian' ? 
 // a few sensible ways to stand the same team: across the middle, gathered on one side, or with the archers in a corner
 function formations(G, team) {
   const list = team.slice().sort((a, b) => tough(b) - tough(a)).map(u => ({cid: u.cid, star: u.star, uid: u.uid}));
-  const base = flip(R.onFields(G, R.you(G), placeArmy(list)));
+  const base = flip(R.onGround(G, R.you(G), placeArmy(list)));
   const shifted = by => { // whole rows slid sideways as far as they go
     const out = base.map(s => ({...s}));
     for (let r = HALF; r < ROWS; r++) {
@@ -261,6 +261,12 @@ export function* plan(G, memo) {
       return {do: 'stand', key: 'stand', spots: T.spots.map(({uid, c, r}) => ({uid, c, r})), why: {k: fresh.length ? 'field' : 'shape', p: T.p, was: T.was, n: T.n, cids: fresh.map(u => u.cid)}};
     }
   }
+  // a wall goes in front of whoever shoots, the best of them first
+  if (G.on.walls && me.stones > 0 && can('wall')) {
+    const shooter = me.board.filter(u => byId[u.cid].range >= 3 && !R.wallReason(G, me, u.c, u.r - 1)).sort((a, b) => worth(b) - worth(a))[0];
+    const at = shooter ? {c: shooter.c, r: shooter.r - 1} : (([c, r]) => ({c, r}))(L.WALL_PLANS[0].find(([c, r]) => !R.wallReason(G, me, c, r)) || []);
+    if (at.r) return {do: 'wall', key: 'wall', ...at, why: {k: 'wall', cid: shooter?.cid || null}};
+  }
   // then hand out what is in the tray
   if (me.tray.length) {
     let best = null;
@@ -290,6 +296,7 @@ export function perform(G, memo, m) {
     case 'lay': memo.stones++; return R.layStone(G, m.wid, 2);
     case 'item': { const use = usesFor(me, m.index).find(x => x.u.uid === m.uid); return !!use && me.tray[m.index] === m.item && applyUse(G, m.index, use); }
     case 'stand': return stand(G, m.spots);
+    case 'wall': return R.layWall(G, m.c, m.r);
     case 'fight': return true;
   }
   return false;
@@ -303,7 +310,7 @@ function stand(G, spots) {
     if (!me.bench.some(u => u.uid === s.uid)) continue;
     const out = leaver(); if (out && R.place(G, s.uid, out.c, out.r)) continue; // straight across
     for (;;) { // a dragon may need two to step down before it fits
-      const at = freeSquare(me, s); if (at && R.place(G, s.uid, at.c, at.r)) break;
+      const at = freeSquare(G, me, s); if (at && R.place(G, s.uid, at.c, at.r)) break;
       const u = leaver(); if (!u || !R.toBench(G, u.uid)) break;
     }
   }
@@ -311,9 +318,9 @@ function stand(G, spots) {
   for (const s of spots) if (me.board.some(u => u.uid === s.uid)) R.place(G, s.uid, s.c, s.r);
   return spots.every(s => me.board.some(u => u.uid === s.uid && u.c === s.c && u.r === s.r));
 }
-function freeSquare(me, s) {
+function freeSquare(G, me, s) {
   if (!me.board.some(u => u.c === s.c && u.r === s.r)) return s;
-  for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!me.board.some(u => u.c === c && u.r === r)) return {c, r};
+  for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!R.solidAt(G, me, c, r) && !me.board.some(u => u.c === c && u.r === r)) return {c, r};
   return null;
 }
 // for the tests: think to the end at once

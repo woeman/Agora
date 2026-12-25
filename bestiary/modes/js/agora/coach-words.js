@@ -25,6 +25,7 @@ const QUIPS = {
   spare: ['A spare. Even I have a second toga.', 'Take it. Regret is cheaper than you think.'],
   xp: ['Another level, another place, another victim for conversation.', 'Grow. It’s what I tell the young, and look how that ended.', 'More room on the floor. Less room for excuses.'],
   room: ['Your bench is full. So is my patience.', 'We must let it go. I’ll be brave for both of us.', 'It taught us so much. Mainly that it was bad.'],
+  wall: ['Behind a wall, everyone is brave. I’ve seen it.', 'I prefer an open door. But I’m not being shot at.', 'No mortar. Nothing holds it up but weight and stubbornness. I sympathise.'],
   lay: ['Stone outlasts opinion. I resent that.', 'Build. History forgets the talkers. Mostly.'],
   free: ['It’s free. Even I can’t argue with free.'],
   rich: ['You have spare gold. Ask the shop a better question.', 'I dislike all five. Ask again.', 'The unexamined shop is not worth keeping.'],
@@ -65,6 +66,7 @@ const WAFFLE = {
   sell: ['Can we sell what we never truly owned? Yes. Two gold.'],
   roll: ['You cannot step into the same shop twice. A different Greek said something similar about a river. He had less to spend.'],
   lay: ['If every stone is replaced, is it still the same wonder? The builders asked me to stop asking.'],
+  wall: ['Does the wall keep them out, or keep us in? I asked the wall. We got on well. It lets you finish.'],
   stand: ['What is a front line, but a back line that has been turned round? I put this to a general. He left.', 'I imagined every fight before it happened. It was exhausting. I had to lie down before saying so.'],
   item: ['Does the sword make the warrior, or the warrior the sword? Neither. A smith does. Terrible conversation, very useful man.'],
   fight: ['Violence settles nothing, except who won, which is what we wanted to know.', 'I counted the victories one by one. Some of the losses too, for flavour.'],
@@ -90,6 +92,7 @@ function reasons(m, G) {
       : w.k === 'desperate' ? `With ${me.hp} health left, a stronger team now is worth more than interest later.`
         : `Nothing left in the shop helps enough. I keep ${w.keep} gold back, because every ten you hold pays one more each round, up to five.`;
     case 'lay': return `${L.WONDER_BY[m.wid].name} needs ${w.left} more. Its gift goes to whoever finishes it, and to nobody else.`;
+    case 'wall': return w.cid ? `Right behind a wall, ${name(w.cid)} takes a third less and hits a quarter harder, and it won’t walk away from it.` : 'Walkers must go round it. Whoever shoots can stand behind it later.';
     case 'stand': return (w.k === 'field' ? `${list(w.cids.map(name))} should be fighting, not watching. ` : '') +
       (w.p == null ? 'Tough ones in front, long reach behind.' : `I tried several line-ups against every rival you could meet next. This one won ${pct(w.p)} of ${w.n} imagined fights${w.was != null && w.was < w.p ? `. Yours won ${pct(w.was)}` : ''}.`);
     case 'item': return w.k === 'forge' ? `This makes ${itemName(m.use.id)}: ${itemTxt(m.use.id)}.${w.fit ? ` It suits how ${name(m.cid)} fights.` : ''}`
@@ -126,6 +129,7 @@ function heads(m, G) {
     case 'sell': return `Sell ${name(m.cid)} for ${m.gold}`;
     case 'roll': return m.cost ? `Roll the shop for ${m.cost}` : 'Take the free roll';
     case 'lay': return `Lay 2 stone on ${L.WONDER_BY[m.wid].name}`;
+    case 'wall': return w.cid ? `Lay a wall in front of ${name(w.cid)}` : `Lay a wall on ${String.fromCharCode(65 + m.c)}${m.r - 3}`;
     case 'stand': return w.k === 'field' ? `Field ${w.cids.length > 2 ? 'your best team' : list(w.cids.map(name))}` : 'Rearrange the team';
     case 'item': return w.k === 'forge' ? `Forge ${itemName(m.use.id)} on ${name(m.cid)}` : `Give ${itemName(m.item)} to ${name(m.cid)}`;
     case 'fight': return w.k === 'rest' ? 'On to the next round' : w.k === 'pvp' && w.p != null ? `Fight. We win ${pct(w.p)} of the time` : 'Fight';

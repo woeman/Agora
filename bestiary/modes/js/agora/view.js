@@ -21,7 +21,8 @@ import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
-import {floodTiles, fieldTiles, counselMoment} from './fight3d.js';
+import {floodTiles, fieldTiles, wallTiles, shoreAt, counselMoment} from './fight3d.js';
+import {openTally} from './waterside.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, enter3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
@@ -81,7 +82,7 @@ function tipsNow() { // what the floor shows right now that the player has never
   clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
-  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
+  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'oasis', 'walls', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (Giant.meeting(G) && !T.seen('tip-giant')) return tipOnce('giant');
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
@@ -442,6 +443,8 @@ function drawStrip() {
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">${emblemArt('compass')} ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
+  if (G.on.walls) { const n = me.stones || 0, up = (me.walls || []).length; h += `<button class="chipx walls${n ? ' high' : ''}" data-k="walls" title="Your walls" aria-label="${up} standing, ${n} to lay">${emblemArt('wall')} <b>${n || up}</b> <i>${n ? 'to lay' : up === 1 ? 'wall' : 'walls'}</i></button>`; }
+  if (G.on.oasis) { const n = me.board.filter(u => L.isBank(u.c, u.r)).length; h += `<button class="chipx tide" data-k="oasis" title="The pool" aria-label="${n} of yours at the water">${emblemArt('pool')} <b>${n}</b> <i>at the water</i></button>`; }
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
   if (G.on.fields) { const n = (me.fields || []).length; h += `<button class="chipx field" data-k="fields" title="Your fields" aria-label="You hold ${n} field${n === 1 ? '' : 's'}">${emblemArt('field')} <b>${n ? `${n} field${n === 1 ? '' : 's'}` : 'No fields'}</b></button>`; }
@@ -510,8 +513,20 @@ function stripChip(k) {
   else if (k === 'round') toast(roundTip(), 4500);
   else if (k === 'tide') toast(tideTip(), 6500);
   else if (k === 'fields') toast(fieldTip(), 7500);
+  else if (k === 'walls') { if (R.you(G).stones > 0 && !busy) wallInHand(); else toast(wallTip(), 7500); }
+  else if (k === 'oasis') toast(`Every second of a fight, the side with more creatures on the damp squares heals ${Math.round(L.POOL.heal * 100)}% of its health. Level, and nobody does. Each stage your rivals get thirstier.`, 7500);
   else if (k === 'mats') toast('Twice a stage. Leave a creature on your mat and rivals put gold beside it. Then put gold beside something of theirs. In the middle of a stage every mat has an item part on it too.', 7500);
 }
+// Saga's walls: what one does, and laying one
+const wallTip = () => `Behind a wall of yours, right in front of it, a creature takes ${Math.round(L.WALLS.cover.less * 100)}% less and hits ${Math.round(L.WALLS.cover.more * 100)}% harder. You get one each stage, and one from every rival you beat who has any. Lose to a rival and yours goes to them.`;
+const walls = opp => G.on.walls ? [...R.you(G).walls || [], ...(opp?.walls || []).map(w => ({c: w.c, r: ROWS - 1 - w.r}))] : [];
+function wallInHand() { sel = sel?.type === 'wall' ? null : {type: 'wall'}; render(); }
+const wallGuide = ({zone, c, r}) => zone === 'board' && r >= HALF && !R.wallReason(G, R.you(G), c, r) ? 'ok' : '';
+function layAt(c, r) {
+  const why = R.wallReason(G, R.you(G), c, r); if (why) return toast(why);
+  change(() => R.layWall(G, c, r)); sfx(pick3('thud'), .5); sel = null; render();
+}
+const wallButton = () => { const n = G.on.walls && R.you(G).stones || 0; return n && !G.pending.length ? `<button type="button" class="lay-wall" data-lay aria-pressed="${sel?.type === 'wall'}">${emblemArt('wall')}<span>${sel?.type === 'wall' ? 'Tap a lit square' : n > 1 ? `Lay a wall · ${n}` : 'Lay a wall'}</span></button>` : ''; };
 // Saga's fields: what one does, who has them, when they pay
 function fieldTip() {
   const n = p => (p.fields || []).length, top = R.rivals(G).sort((a, b) => n(b) - n(a))[0];
@@ -665,6 +680,9 @@ function drawFloor() {
   let h = `<div class="mid" style="top:${TOP - 2}px"></div>`;
   for (const t of floods()) if (t.r >= HALF) h += `<div class="flood" title="Flooded" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
   for (const t of fields()) h += `<div class="field-sq" title="Your field" style="left:${t.c * CS}px;top:${TOP + (t.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  if (G.on.oasis) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const wet = R.solidAt(G, me, c, r); if (wet || L.isBank(c, r)) h += `<div class="${wet ? 'pool-sq' : 'bank-sq'}" title="${wet ? 'The pool' : 'At the water'}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`; }
+  for (const w of walls()) h += `<div class="wall-sq" title="Your wall" style="left:${w.c * CS}px;top:${TOP + (w.r - HALF) * CS}px;width:${CS}px;height:${CS}px"></div>`;
+  if (sel?.type === 'wall') for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${wallGuide({zone: 'board', c, r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
   const guide=tileGuide(selU);
   if (selU != null) for (let r = HALF; r < ROWS; r++) for (let c = 0; c < COLS; c++) h += `<div class="cell drop" data-mark="${guide({zone:'board',c,r})}" data-c="${c}" data-r="${r}" style="left:${c * CS}px;top:${TOP + (r - HALF) * CS}px"></div>`;
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
@@ -673,7 +691,7 @@ function drawFloor() {
   const rd = R.roundAt(G);
   h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : G.descent ? 'Below: ' + esc(groupName()) : rd.kind === 'pve' ? 'Next: wild creatures' : G.boss ? Giant.caption(G) : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
-  f.innerHTML = h+aimNote;
+  f.innerHTML = h+aimNote+wallButton();
 }
 // In Nocturne the floor is a full-screen hit surface over the combat canvas.
 const courtHit = el => el.id === 'gl3' || (isNocturne() && planReady() && el === $('floor'));
@@ -685,10 +703,10 @@ function drawFloor3d(me, f, selU) {
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
-  f.insertAdjacentHTML('beforeend', h+aimNote);
-  floodTiles(floods()); fieldTiles(fields());
+  f.insertAdjacentHTML('beforeend', h+aimNote+wallButton());
+  floodTiles(floods()); fieldTiles(fields()); wallTiles(walls(), true); shoreAt(G.on.oasis ? L.isBank : null);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})).concat(Giant.seated(G)),
-    sel?.type==='item' ? itemGuide(sel.idx) : tileGuide(selU), false, watching(me))?.trackPromotions(me);
+    sel?.type==='item' ? itemGuide(sel.idx) : sel?.type==='wall' ? wallGuide : tileGuide(selU), false, watching(me))?.trackPromotions(me);
   if (G.boss) {
     bossFloor(Giant.floor(G));
     if (Giant.meeting(G) && G.boss.risen !== G.round) { G.boss.risen = G.round; bossRises(); }
@@ -701,6 +719,8 @@ function drawFloor3d(me, f, selU) {
 function tap3d(e) {
   const s = pick3d(e.clientX, e.clientY), me = R.you(G);
   if (!s || s.zone !== 'board') return;
+  if (sel?.type === 'wall') return s.r < HALF ? (sel = null, render()) : layAt(s.c, s.r);
+  if (!sel && s.r >= HALF && R.hasWall(me, s.c, s.r)) return toast(wallTip(), 7500);
   const u = me.board.find(x => x.c === s.c && x.r === s.r);
   if (u) return destination(u);
   if (s.r < HALF) { if (sel) { sel = null; render(); } return; }
@@ -721,8 +741,10 @@ function placeAt(uid, c, r) {
 }
 $('floor').onclick = e => {
   if (busy || !G || e.target.closest('[data-camera-action]')) return;
+  if (e.target.closest('[data-lay]')) return wallInHand();
   if (courtHit(e.target)) return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
+  if (cell && sel?.type === 'wall') return layAt(+cell.dataset.c, +cell.dataset.r);
   if (tok) return destination(R.you(G).board.find(u => u.uid === +tok.dataset.uid));
   if (cell && sel && sel.type === 'unit') placeAt(sel.uid, +cell.dataset.c, +cell.dataset.r);
 };
@@ -1564,6 +1586,7 @@ function fight() {
   soundPhase('combat');
   if (R.inFinale(G)) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, opp && R.atSea(G, opp) ? 1 : 0);
   if (G.on.fields) fieldTiles(fields(opp));
+  if (G.on.walls) wallTiles(walls(opp));
   busy = true; drawLobby(); play(F.B, async () => {
     const before = depth(G);
     const res = R.finishFight(G);
@@ -1599,6 +1622,8 @@ function fight() {
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.report.gold && !G.descent) parts.push('+' + G.report.gold + ' gold');
       if (res.tablet && !G.over) parts.push(res.tablet === 'won' ? 'You take the Tablet of Destinies' : 'The Tablet of Destinies is taken from you');
+      if (res.wall && !G.over) parts.push('You pull down a wall of theirs, and keep the stones');
+      if (res.wallLost && !G.over) parts.push('They pull down your newest wall');
       if (res.field && !G.over) parts.push(res.field.from != null ? 'You take their newest field' : 'You win a field');
       if (res.fieldLost?.from === 0 && !G.over) parts.push('They take your newest field');
       if (!G.over || !before) toast(parts.join(' · '), 3200);
@@ -1737,7 +1762,8 @@ async function play(B, done) {
   const me = R.you(G), F = G.fight, lead = me.observer || me.counsel.at(-1), mine = G.on.scholarly && !G.setup.lesson ? [...me.counsel.filter(id => id !== lead), ...(lead ? [lead] : [])] : [];
   mine.fits = new Set(mine.filter(id => L.COUNSEL_BY[id].fit(me.board, R.ctxOf(G, me))));
   const plaque = !auto && F && (mine.length || rivalCounsel) ? openPlaque(F, {mine, theirs: rivalCounsel, moment: counselMoment}) : null;
-  const finish = done; done = () => { counselTold = plaque?.end() || null; finish(); };
+  const dry = B.water && !auto ? openTally(B) : null;
+  const finish = done; done = () => { dry?.(); counselTold = plaque?.end() || null; finish(); };
   const ok = await play3d(B, {watchBattle, rivalCounsel, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : G.descent ? groupName() : 'Wild creatures', foeShort: opp ? shortName(opp) : G.descent ? 'below' : 'wild', auto,
     speed: () => speed, onEvents: G.boss && ((ev, B) => Giant.follow(G, B, ev, window.__b3?.marks, {warn() {}, hit: (m, n) => bossBlow(n)})), setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); },
     banner: (title, line) => {
@@ -1762,6 +1788,7 @@ function playFlat(B, done) {
   const f = $('floor'), els = {};
   f.classList.remove('shopping'); f.style.height = '';
   let h = '<div class="mid"></div>';
+  for (const k of B.solid || []) h += `<div class="${G.on.walls ? 'wall-sq' : 'pool-sq'}" style="left:${k % COLS * CS}px;top:${Math.floor(k / COLS) * CS}px;width:${CS}px;height:${CS}px"></div>`;
   for (const u of B.units) {
     const side = u.side === 'A' ? 'A' : G.fight.kind === 'pve' ? 'B wild' : 'B';
     h += token({uid: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, items: []}, side, 'fighting').replace('class="u', `style="${cellXY(u.c, u.r)}" class="u`).replace('</div><div class="st">', '</div><div class="bars"><div class="hp"><i></i></div><div class="mp"><i></i></div></div><div class="st">');
@@ -1842,7 +1869,7 @@ function recordBattle(B,res,label,opening){
 function report(B, res, label, opening) {
   const team = fightRows(B), rival = fightRows(B,'B');
   const income=G.over?0:(G.lastIncome||[]).reduce((n,part)=>n+part[1],0);
-  return {team, rival, label, opening, opponent:res.opp, duration:B.t, gold:income+(res.gold||0), loot:res.loot||[], result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
+  return {team, rival, label, opening, opponent:res.opp, duration:B.t, water:B.water && {A:Math.round(B.water.healed.A), B:Math.round(B.water.healed.B)}, gold:income+(res.gold||0), loot:res.loot||[], result: res.won ? 'Victory' : res.lost ? 'Defeat' : 'Draw', loss: res.dmg || 0};
 }
 function tableOf(r) {
   return counselReport(r)+battleStory(r)+comparisonReport(r)+breakdown(r.team) + (r.rival?.length ? '<details class="rival-report"><summary>Opponent’s numbers</summary>' + breakdown(r.rival) + '</details>' : '');
@@ -1855,6 +1882,7 @@ function battleStory(r) {
   const story=fallen?esc(byId[fallen.cid].name)+' fell first on your side at '+fallen.fellAt.toFixed(1)+'s. '+
     (fallen.casts?'':byId[fallen.cid].range>1?'Try covering them with a front-line guardian.':'A shield may buy time for a first cast.'):'Your whole formation survived.';
   return `<section class="ledger battle-story"><b>${r.duration.toFixed(1)} seconds · ${defence} blocked</b>
+    ${r.water?'<div><span>The water healed you</span><b>'+r.water.A+'</b></div><div><span>and them</span><b>'+r.water.B+'</b></div>':''}
     ${total?'<div><span>'+esc(byId[lead.cid].name)+'</span><b>'+Math.round(100*lead.dealt/total)+'% of damage</b></div>':''}
     <p>${story}</p>${r.gold?'<small>Income and loot · +'+r.gold+' gold</small>':''}
     ${r.loot.map(itemLine).join('')}</section>`;
@@ -1912,6 +1940,7 @@ function recap(at=0,back=null) {
   };
 }
 function advice(p) {
+  if (sel?.type === 'wall') return 'Tap a lit square to lay the wall. It stays where you put it.';
   if (sel?.type === 'item' || sel?.type === 'relic') return 'Choose a creature to equip it. Tap the item again to cancel.';
   if (sel) {
     const u = [...p.board, ...p.bench].find(x => x.uid === sel.uid);

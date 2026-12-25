@@ -217,8 +217,8 @@ export function filmSet(set) {
         crops.set(list, first || board.still);
       },
       // the House of Stone: the squares with a wall on them, laid and pulled down the same way
-      walls(list) {
-        const first = !built; built = true;
+      walls(list, at = false) {
+        const first = !built || at; built = true;
         if (!laid) { if (!list.length) return; laid = makeWalls(board, hour); root.add(laid.root); }
         laid.set(list, first || board.still);
       },

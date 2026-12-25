@@ -51,7 +51,7 @@ function makeUnit(spec, side, uid = UID++) {
 
 export function createBattle(aSpecs, bSpecs, seed = 1, opts = {}) {
   const R = rng(seed);
-  const B = {t: 0, units: [], events: [], over: false, winner: null, R, side: {A: {}, B: {}}, formation: !!opts.formation};
+  const B = {t: 0, units: [], events: [], over: false, winner: null, R, side: {A: {}, B: {}}, formation: !!opts.formation, solid: opts.solid?.size ? opts.solid : null, cover: opts.cover || null};
   for (const s of aSpecs) B.units.push(makeUnit(s, 'A'));
   for (const s of bSpecs) B.units.push(makeUnit(s, 'B'));
   if (opts.boss) B.units.find(u => u.side === 'B').big = opts.boss; // the first of side B is the boss; it stands on (2 × boss + 1)² squares
@@ -65,7 +65,9 @@ export function createBattle(aSpecs, bSpecs, seed = 1, opts = {}) {
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side);
 const friends = (B, u) => B.units.filter(v => v.alive && v.side === u.side);
 const at = (B, c, r) => B.units.find(v => v.alive && (v.big ? Math.max(Math.abs(v.c - c), Math.abs(v.r - r)) <= v.big : v.c === c && v.r === r));
-const free = (B, c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !at(B, c, r);
+// B.solid: squares nobody can stand on (Saga's Last Pool and House of Stone), as squareKey numbers. Shots and wings cross them.
+export const squareKey = (c, r) => r * COLS + c;
+const free = (B, c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !B.solid?.has(squareKey(c, r)) && !at(B, c, r);
 const emit = (B, e) => { B.events.push(e); if (B.events.length > 4000) B.events.splice(0, 1000); };
 
 function applySynergies(B, side) {
@@ -174,10 +176,35 @@ function basicTarget(B, u, normal) {
 // move one square toward a target, onto the free square that brings us closest. B.shun (a boss match): of two squares just
 // as good, the one its marks don't reach
 function stepToward(B, u, t) {
+  if (B.solid) return stepAround(B, u, t);
   let best = null, bd = cheb(u, t) + .5;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
     if (!dc && !dr) continue; const c = u.c + dc, r = u.r + dr; if (!free(B, c, r)) continue;
     const d = cheb({c, r}, t) + (Math.abs(c - t.c) + Math.abs(r - t.r)) * .01 + (B.shun?.(u, c, r) ? .005 : 0);
+    if (d < bd) { bd = d; best = [c, r]; }
+  }
+  if (best) { u.c = best[0]; u.r = best[1]; emit(B, {t: 'move', u: u.uid}); }
+}
+// Every square's walk to (c, r) round the solid ones, in steps; the corners of a solid square can't be cut. Who stands
+// where is left out: creatures move, stones don't. Squares with no way there are missing.
+const AROUND = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const clear = (solid, c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !solid.has(squareKey(c, r));
+const canStep = (solid, c, r, dc, dr) => clear(solid, c + dc, r + dr) && (!dc || !dr || clear(solid, c + dc, r) && clear(solid, c, r + dr));
+export function walks(solid, c, r) {
+  const far = new Map([[squareKey(c, r), 0]]), next = [[c, r]];
+  for (const [x, y] of next) for (const [dc, dr] of AROUND) {
+    const k = squareKey(x + dc, y + dr); if (!canStep(solid, x, y, dc, dr) || far.has(k)) continue;
+    far.set(k, far.get(squareKey(x, y)) + 1); next.push([x + dc, y + dr]);
+  }
+  return far;
+}
+// the same step where the ground has solid squares in it: along the shortest way round
+function stepAround(B, u, t) {
+  const far = walks(B.solid, t.c, t.r), here = far.get(squareKey(u.c, u.r)); if (here == null) return;
+  let best = null, bd = here + .5;
+  for (const [dc, dr] of AROUND) {
+    const c = u.c + dc, r = u.r + dr; if (!canStep(B.solid, u.c, u.r, dc, dr) || !free(B, c, r)) continue;
+    const d = far.get(squareKey(c, r)) + (Math.abs(c - t.c) + Math.abs(r - t.r)) * .01;
     if (d < bd) { bd = d; best = [c, r]; }
   }
   if (best) { u.c = best[0]; u.r = best[1]; emit(B, {t: 'move', u: u.uid}); }
@@ -215,6 +242,9 @@ function fill(u, x) {
   const g = u.gift?.mana; if (g) credit(u, g.id, (u.mana - was) * (1 - 1 / g.m));
 }
 
+// B.cover (Saga's House of Stone): behind a wall of your own, right in front of you, a creature takes `less` of every blow and
+// deals `more` with its own
+export const inCover = (B, u) => { const r = u.r + (u.side === 'A' ? -1 : 1); return (u.side === 'A') === (r >= HALF) && !!B.solid?.has(squareKey(u.c, r)); };
 function damage(B, src, tgt, amt, how, manaShare = 1) {
   if (!tgt.alive) return 0;
   if (how === 'atk') {
@@ -234,10 +264,12 @@ function damage(B, src, tgt, amt, how, manaShare = 1) {
   // an Assassin's first blow after its leap always crits (the ambush); other crits are a roll
   if (src && (how === 'atk' || how === 'ab') && (src.sure || (src.crit && B.R() < src.crit))) { src.sure = false; n *= 2; emit(B, {t: 'crit', u: tgt.uid}); }
   if (how === 'ab') n *= (src ? src.abMul : 1) * tgt.abTaken;
+  if (B.cover && src && inCover(B, src)) n *= 1 + B.cover.more;
   const raw = n, gift = tgt.gift;
   if (gift?.power && how === 'ab') credit(tgt, gift.power.id, raw * (1 / gift.power.m - 1) * drag(tgt.arm));
   if (gift?.arm && how !== 'poison') credit(tgt, gift.arm.id, raw * (drag(tgt.arm - gift.arm.v) - drag(tgt.arm)));
   if (how !== 'poison') n *= 100 / (100 + Math.max(0, tgt.arm));
+  if (B.cover && src && inCover(B, tgt)) { const s = n * B.cover.less; n -= s; tgt.covered = (tgt.covered || 0) + s; }
   n = Math.max(1, Math.round(n)); tgt.blocked = (tgt.blocked || 0) + Math.max(0, Math.round(raw) - n);
   if (tgt.shield > 0) { const s = Math.min(tgt.shield, n); if (gift?.shield) { const g = Math.min(gift.shield.left, tgt.shield, s); gift.shield.left -= g; credit(tgt, gift.shield.id, g); } tgt.shield -= s; n -= s; tgt.blocked += s; if (!n) { emit(B, {t: 'block', u: tgt.uid}); return 0; } }
   // Diogenes shrugs: once a fight, a heavy blow (an eighth of its health or more) simply doesn't matter to it.

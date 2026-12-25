@@ -119,6 +119,14 @@ export const SAGA_PAGES = {
     list: [['⛁', 'Take a pile', 'and the creature joins whoever left it.'], ['↩', 'Take it back', 'and nobody mentions it again.'], ['★', 'Careful', 'a rival with two alike pays most for the third.']]},
     {img: C('anansi'), title: 'Their mats', text: 'Put gold beside something of theirs. If it’s enough, they take all of it. If not, you may add to it once.',
     list: [['⛁', 'The usual price', 'is on every mat. What they’ll take is up to 2 less or 1 more.'], ['👁', 'Rivals looking', 'may be quicker while your first pile lies there.'], ['🗡', 'Mid-stage', 'every mat has an item part on it.']]}],
+  10: [{img: C('sphinx'), title: 'The walls', text: 'Each stage gives you one wall. Lay it on an empty square of yours, where it stays. Walkers go round it. Shots, leaps and wings go over.',
+    list: [['🧱', 'Behind a wall', 'a creature takes a third less, and hits a quarter harder.'], ['🏹', 'Best for', 'creatures that stay put. A walker walks out from behind it.'], ['6', 'Six', 'is the most you can have standing.']]},
+    {img: C('kholumolumo'), title: 'Take theirs', text: 'Beat a rival and their newest wall comes down. You keep the stones, and lay them where you like.',
+    after: 'Lose, and they do the same to yours. You can never wall anyone in. There is no gate, but there is always a gap.'}],
+  9: [{img: C('grootslang'), title: 'The pool', text: 'The pool fills the middle of the floor. Nobody can stand in it, and everybody walks round it.',
+    list: [['💧', 'At the water', 'are the ten squares round it, five on your side.'], ['♥', 'More of you there', 'and your whole side heals 3% a second.'], ['=', 'Level', 'and nobody heals. That is called a principle.']]},
+    {img: C('ammit'), title: 'Who gets to drink', text: 'It is counted all through the fight. Knock one drinker down and the healing can change sides.',
+    after: 'Archers hold their squares, so one at the water keeps drinking. It is also the first thing anyone hits.'}],
 };
 // the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
 export function howTo(layers, preset, {playing = false, saga = 0} = {}) {
@@ -159,6 +167,8 @@ export const SAGA_TIPS = {
   political: {icon: '🏛', title: 'The law', text: 'It binds everyone until the senate sits again, twice a stage. Tap it at the top to read it.'},
   fields: {icon: '🌾', title: 'Ground you can keep', text: 'Win a fight and your best survivor’s square turns to barley. Start creatures on it: they gain a fifth more health. Tap the barley at the top to see who holds what.'},
   mats: {icon: '⛁', title: 'Trading days', text: 'The mats come out twice a stage. The counter at the top says when. Keep something you can spare, and some gold.'},
+  walls: {icon: '🧱', title: 'A wall to lay', text: 'Tap “Lay a wall”, then a lit square. Put it right in front of a creature that shoots: it takes a third less there and hits a quarter harder. A wall stays where you lay it.'},
+  oasis: {icon: '💧', title: 'The water', text: 'The damp squares round the pool count. In a fight, the side with more creatures on them heals. Bring one or two forward, but not everyone.'},
   sea: {icon: '🌊', title: 'The sea is in', text: 'Your creatures lose health every second of a fight. Tap the gate at the top and lay bricks, a gold each. Finish it first and the sea stops at your side.'},
   monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},
 };

@@ -36,6 +36,10 @@ export const LAYERS = [
     txt: 'Win a fight and the square your best survivor started on becomes your field. Whoever starts a fight on a field is tougher, and every field pays gold at harvest. Beat a keeper who has fields and you take their newest instead.'},
   {id: 'mats',       name: 'Mats',        icon: '⛁', line: 'The silent trade',
     txt: 'Twice a stage the keepers trade without a word. Leave a creature on your mat and each rival puts gold beside it: take a pile or take the creature back. Then put gold beside something of theirs.'},
+  {id: 'oasis',      name: 'The pool',    icon: '💧', line: 'Drink more than they do',
+    txt: 'A pool fills the middle of the floor and nobody can stand in it. Every second of a fight, the side with more creatures at the water heals, all of it. Knock a drinker down and the water changes sides.'},
+  {id: 'walls',      name: 'Walls',       icon: '🧱', line: 'Lay a wall, and stand behind it',
+    txt: 'Each stage gives you a wall to lay on an empty square of your floor. Whoever walks must go round it. Shots, leaps and wings go over. Beat a keeper who has walls and their newest comes down, and its stones are yours.'},
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
@@ -353,7 +357,7 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}};
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}, 9: {drops: 1.5, nemeses: 1}, 10: {drops: 1.25, nemeses: 1}};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -449,5 +453,27 @@ export const hasField = (p, c, r) => !!p.fields?.some(f => f.c === c && f.r === 
 //   snatch  the chance, for each rival who also wants it, that your goods are gone while your first pile lies there
 export const MATS = {steps: [1, 4], laden: 4, costs: {2: [1, 2, 3, 3], 3: [2, 3, 4, 4], 4: [3, 4, 4, 5]}, part: 2, want: [.9, 1.3, 1.7, 2.2], under: 2, play: 4, snatch: .2};
 export const marketStep = (step, stage) => stage >= 2 && MATS.steps.includes(step);
+
+// ------------------------------------------------------------------ The pool (Saga, Africa act: the Last Pool)
+// Squares are written from your side of the floor. The pool lies across the middle, so it looks the same from theirs.
+//   heal   what the side with more creatures at the water gets back each second, as a share of full health
+//   thirst how many a rival brings to the water from its back rows, by stage; shore: the squares they take, safest first
+export const POOL = {at: [{c: 3, r: 3}, {c: 3, r: 4}], heal: .03, thirst: [0, 1, 1, 2], shore: [{c: 3, r: 5}, {c: 2, r: 5}, {c: 4, r: 5}, {c: 2, r: 4}, {c: 4, r: 4}]};
+export const isBank = (c, r) => POOL.at.some(w => Math.max(Math.abs(w.c - c), Math.abs(w.r - r)) === 1) && !POOL.at.some(w => w.c === c && w.r === r);
+
+// ------------------------------------------------------------------ Walls (Saga, Africa act: the House of Stone)
+// p.walls: the squares, oldest first, from their keeper's side of the floor; p.stones: walls in hand, not laid yet.
+//   first  the round the first stone comes on; after that, one at the start of every stage
+//   most   walls one keeper may have standing
+//   front  of the front row's seven squares, how many may be shut. Three of yours and three of theirs always leave a gap
+//          that lines up, so no two floors can seal each other
+//   cover  what a creature with one of its keeper's walls right in front of it is spared of every blow, and adds to its own
+export const WALLS = {first: 2, most: 6, front: 3, cover: {less: 1 / 3, more: .25}};
+// how rivals build, best square first
+export const WALL_PLANS = [
+  [[3, 6], [2, 6], [4, 6], [1, 6], [5, 6], [3, 4], [1, 4], [5, 4]],
+  [[2, 6], [4, 6], [3, 6], [3, 4], [5, 6], [1, 6], [1, 4], [5, 4]],
+  [[4, 6], [3, 6], [2, 4], [2, 6], [4, 4], [1, 6], [5, 6], [6, 6]],
+];
 
 export const realmName = k => (REALMS[k] || {}).name || k;

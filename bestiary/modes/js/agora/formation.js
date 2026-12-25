@@ -26,16 +26,17 @@ export function previewMove(G,uid,c,r){
 }
 
 // Prefer the middle of the creature’s natural row.
-function openSquares(p,ideal) {
+function openSquares(G,ideal) {
+  const p=R.you(G);
   const empty=[];
   for(let r=HALF;r<ROWS;r++)for(let c=0;c<COLS;c++){
-    if(p.board.some(x=>x.r===r && x.c===c))continue;
+    if(R.solidAt(G,p,c,r) || p.board.some(x=>x.r===r && x.c===c))continue;
     empty.push({c,r,score:Math.abs(ideal-r)*COLS+Math.abs((COLS-1)/2-c)});
   }
   return empty.sort((a,b)=>a.score-b.score);
 }
 export function canField(G,u) {
-  const cell=openSquares(R.you(G),HALF)[0];
+  const cell=openSquares(G,HALF)[0];
   return !!cell && !R.placementAt(G,u.uid,cell.c,cell.r).reason;
 }
 // Ask the same rule as a real placement about dragon slots and capacity.
@@ -43,7 +44,7 @@ export function destinations(G,uid){
   const p=R.you(G), u=p.bench.find(u=>u.uid===uid);
   if(!u)return [];
   const range=byId[u.cid].range, ideal=range>=3?ROWS-1:range===2?ROWS-2:HALF;
-  const first=openSquares(p,ideal)[0];
+  const first=openSquares(G,ideal)[0];
   return [first,...p.board].filter(Boolean).map(({c,r})=>({c,r,...previewMove(G,uid,c,r)}));
 }
 
