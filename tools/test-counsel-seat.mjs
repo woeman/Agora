@@ -23,6 +23,10 @@ for(const [theme,level] of [['sundering','gate'],['sundering','shrine'],['sunder
     const bubble=h.terrace.getObjectByName('Air bubble'),podium=h.terrace.children[0],deep=level==='shrine';
     for(const t of [3,9,40]){h.settle(t);assert.equal(!!bubble?.visible,deep);assert.equal(podium.visible,!deep);}
     if(level==='gate'){h.settle(5,true);assert(bubble.visible&&!podium.visible,'afloat once the court has fallen');h.settle(6);assert(podium.visible);}
+    // the lectern stands in front of him, on the podium's level or afloat with him, never left behind on the podium
+    const lectern=h.terrace.getObjectByName('Lectern'),place=lectern.getWorldPosition(new T.Vector3()),man=h.guest.getWorldPosition(new T.Vector3());
+    assert(lectern.parent===h.guest.parent&&lectern.parent.visible,'one lectern, kept with its philosopher');
+    assert(place.z>man.z&&Math.abs(place.x)<Math.abs(man.x)&&Math.abs(place.x)>3.5,'between him and the board, off its squares');
     let beads=0;h.terrace.traverse(o=>{beads+=!!o.isInstancedMesh});assert.equal(beads,0,'no stream of bubbles');
   }
   seatRival(board,null);assert.equal(lights(board.S),2);assert.equal(lamps[1].intensity,0);assert(lamps[0].intensity>0);
