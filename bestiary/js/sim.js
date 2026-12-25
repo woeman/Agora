@@ -187,6 +187,21 @@ function landBeside(B, u, t, far) {
   u.c = opts[0][0]; u.r = opts[0][1]; emit(B, {t: 'jump', u: u.uid}); return true;
 }
 
+// Hauls v to the free square beside u nearest to where it stood. Unlike the caster's own jumps (landBeside), this moves
+// the target for good in formation fights too: what it was doing stops, and it fights on from where it lands.
+function dragBeside(B, u, v) {
+  if (cheb(u, v) <= 1) return false;
+  let best = null, bd = Infinity;
+  for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+    const c = u.c + dc, r = u.r + dr; if (!free(B, c, r)) continue;
+    const d = cheb({c, r}, v) + .01 * (Math.abs(c - v.c) + Math.abs(r - v.r)); if (d < bd) { bd = d; best = [c, r]; }
+  }
+  if (!best) return false;
+  v.c = best[0]; v.r = best[1]; displaced(v); return true;
+}
+// A champion moved against its will: a sortie or a bound under way ends, and it looks for a foe again.
+function displaced(v) { v.out = null; v.leapT = 0; v.target = null; }
+
 function damage(B, src, tgt, amt, how, manaShare = 1) {
   if (!tgt.alive) return 0;
   if (how === 'atk') {
@@ -230,6 +245,9 @@ function kill(B, u, src) {
   u.fellAt=B.t; u.slainBy=src && src.side!==u.side ? src.uid : null;
   if (src && src.side!==u.side) src.finishes=(src.finishes||0)+1;
   u.alive = false; u.hp = 0; emit(B, {t: 'die', u: u.uid});
+  // the Manticore eats what it kills: health back, and it hits harder for the rest of the fight
+  const eat = src && src.alive && src.side !== u.side && src.d.feast;
+  if (eat) { src.feasts = (src.feasts || 0) + 1; src.dmgMul *= 1 + eat.dmg; emit(B, {t: 'feast', u: src.uid, b: u.uid, n: src.feasts}); heal(B, src, src.maxhp * eat.heal); }
 }
 const stun = (B, u, s) => { s *= B.stunMul || 1; if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
 const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); };
@@ -238,13 +256,12 @@ const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); 
 // and the double slam share one cast's power and mana gain for those struck.
 const footfalls = [[.4, .25], [1.2, .25], [2, .5]];
 function pushBack(B, u, v) {
-  if (B.formation) return;
   const dc = v.c - u.c, dr = v.r - u.r;
   // Try straight out, then the two nearest outward directions. Reserve each
   // landing immediately so simultaneous stomps cannot stack units on a cell.
   for (const [x, y] of [[dc, dr], [Math.sign(dc - dr), Math.sign(dr + dc)], [Math.sign(dc + dr), Math.sign(dr - dc)]]) {
     if (!free(B, v.c + x, v.r + y)) continue;
-    v.c += x; v.r += y;
+    v.c += x; v.r += y; if (B.formation) displaced(v);
     emit(B, {t: 'push', a: u.uid, u: v.uid});
     break;
   }
@@ -306,7 +323,7 @@ function cast(B, u, t) {
       if (a.heal) heal(B, u, got * a.heal);
       break;
     }
-    case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; const sc = f.c, sr = f.r; landBeside(B, f, u); if (f.c !== sc || f.r !== sr) emit(B, {t: 'pulled', u: f.uid, a: u.uid}); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
+    case 'pull': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; if (dragBeside(B, u, f)) emit(B, {t: 'pulled', u: f.uid, a: u.uid}); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
     case 'haste': A.forEach(v => v.buffs.push({as: a.p, t: a.dur})); break;
     case 'frenzy': u.buffs.push({as: a.p, t: a.dur}); break;
     case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r, all: near(u, a.r).map(v => v.uid)}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
@@ -342,7 +359,7 @@ function step(B, dt) {
   if (B.over) return;
   // the Kraken's arms: at the bell it drags the farthest rival into reach and holds it a moment (Will, Dec 13)
   if (B.t === 0) for (const u of B.units) if (u.d.grab && u.alive) { const E = foes(B, u).filter(v => !v.hidden); const f = E.length ? E.reduce((m, v) => cheb(v, u) > cheb(m, u) ? v : m) : null;
-    if (f && cheb(f, u) > u.range) { landBeside(B, f, u); emit(B, {t: 'grab', a: u.uid, b: f.uid}); B.stunMul = 1; stun(B, f, u.d.grab); u.target = f; } }
+    if (f && cheb(f, u) > u.range) { if (dragBeside(B, u, f)) emit(B, {t: 'grab', a: u.uid, b: f.uid}); B.stunMul = 1; stun(B, f, u.d.grab); u.target = f; } }
   if (B.t === 0 && !B.formation) for (const u of B.units) if (u.flyIn) { const E = foes(B, u); const back = E.length ? E.reduce((m, v) => (u.side === 'A' ? v.r < m.r : v.r > m.r) ? v : m) : null; if (back) landBeside(B, u, back, true); }
   B.t += dt;
   for (const side of ['A', 'B']) {

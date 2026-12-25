@@ -144,6 +144,7 @@ export function playNocturne(B,list,choose,play){
         f.dead=true;f.deadT=f.bite=f.lunge=0;f.rankAura?.dispose();f.rankAura=null;fell(B,f);
         if(!falls(B,f))put('fall',1.16,amber,Math.min(1.17,f.size));break;
       case 'miss':case 'dodge': B.num(f,e.t,'mi');break;
+      case 'feast': B.num(f,'Man-eater ×'+e.n,'cast');break;
       case 'rise': put('rise',1,ivory,1);B.num(f,e.weigh?'Weighed and returned':'Rises','cast');break;
       case 'block': put('block',.46,sea,.85);B.num(f,'Blocked','mi');break;
       case 'shield': put('ward',.74,ivory,.86);break;
@@ -345,7 +346,7 @@ export function playNocturne(B,list,choose,play){
     }
     if(e.t==='crit'){crit=f;continue}
     if(e.t==='scream'&&!B.still)f.scream=.7;
-    if(!['dmg','block','miss','dodge','die','rise','shield','heal','spawn'].includes(e.t))continue;
+    if(!['dmg','block','miss','dodge','die','rise','shield','heal','spawn','feast'].includes(e.t))continue;
     const follow=(e.t==='die'||e.t==='rise')&&last?.f===f;
     const linked=current&&e.how!=='poison'&&e.how!=='light'&&(
       (current.cast&&(e.how==='ab'||!e.how))||(!current.cast&&
