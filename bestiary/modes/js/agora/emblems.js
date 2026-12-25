@@ -41,6 +41,7 @@ const P = {
   // the Last Pool: a drop over still water
   pool: 'M12 2.5c3 3.6 4.4 5.9 4.4 8a4.4 4.4 0 0 1-8.8 0c0-2.1 1.4-4.4 4.4-8ZM2 18c2.5-1.8 5 1.8 7.5 0s5 1.8 7.5 0 3.7.6 5 .3M5 21.6c2.3-1.3 4.6 1.3 7 0s4.7 1.3 7 0',
   // the House of Stone: a course of dry stone, with the marks of a chevron
+  tomb: 'M3.5 21V6.5C3.5 5 6 3 12 3s8.5 2 8.5 3.500V21M2 21h20M8 21V9.500h8V21M12 9.500V21M10.300 15.300h3.400M12 13.700a1.600 1.600 0 1 0 .01 0Z',
   wall: 'M2.5 20.5h19M3.5 20.5v-4.6h5.6v4.6M9.1 20.5v-4.6h6v4.6M15.1 20.5v-4.6h5.4v4.6M5.6 15.9v-4.5h6.2v4.5M11.8 15.9v-4.5h6.6v4.5M3.5 15.9h17M5.6 11.4h12.8M6.5 7.6 9.2 4.4l2.8 3.2 2.8-3.2 2.7 3.2',
   bow: 'M6 3c9 1 14 6 15 15M6 3l15 15M3 21 14.5 9.5M11 9l4-.5-.5 4M3 21l1-4M3 21l4-1',
   // the senate, the works and the vault
@@ -91,4 +92,4 @@ const P = {
 export const emblemArt = (id, cls = '') => P[id] ? `<svg class="emb${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[id]}"/></svg>` : '';
 export const EMBLEMS = Object.keys(P);
 // the emoji the rule cards (howto.js) and layers (layers.js) are written with, and the emblem each one stands for
-export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools', '💧': 'pool', '🏹': 'bow'};
+export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools', '💧': 'pool', '🏹': 'bow', '⚱': 'tomb'};

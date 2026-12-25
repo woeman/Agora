@@ -305,6 +305,30 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   for (let seed = 1; seed < 6; seed++) play(land({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined}));
 }
 
+// The Sealed Door: one creature under the floor for two fights, back a star higher, unless its keeper is beaten first
+{
+  const dig = extra => R.newGame({layers: S.encounter(11).layers, region: 'africa', quick: true, saga: true, sagaMap: 11, seed: 6, ...extra}), G = dig(), me = R.you(G), foe = G.players[1];
+  const unit = (uid, cid, star = 1, more = {}) => ({uid, cid, star, items: [], ...more}), spec = (cid, star, c, r) => ({cid, star, c, r, uid0: c * 10 + r, items: []}), bare = p => ({...p, counsel: [], relics: [], carry: null});
+  G.pending = []; me.board = [{...unit(8000, 'sphinx'), c: 2, r: 5}]; me.bench = [unit(8001, 'jackal', 3), unit(8002, 'ammit', 2, {scars: 1}), unit(8003, 'mummy', 1, {items: ['mail']})];
+  assert(R.tombReason(G, me, 8001) && R.tombReason(G, me, 8002) && R.tombReason(G, me, 1) && !R.bury(G, 8001) && !me.tomb, 'not three stars, not the champion');
+  assert(R.bury(G, 8000)); assert(!me.board.length && me.tomb.left === 2 && me.tomb.u.c === undefined && R.seated(me) === 4 && R.tombReason(G, me, 8003), 'one at a time, and its seat is kept');
+  const saved = R.restore(R.snapshot(G)); assert.equal(R.you(saved).tomb.u.cid, 'sphinx'); assert(R.digUp(G) && !me.tomb && me.bench.some(u => u.uid === 8000 && u.star === 1), 'wet plaster comes off');
+  // the bench never overflows
+  me.bench = Array.from({length: 9}, (_, i) => unit(8100 + i, 'anansi', 2)); me.board = [{...unit(8000, 'sphinx'), c: 2, r: 5}]; assert.match(R.tombReason(G, me, 8000), /bench/); assert(R.bury(G, 8100)); me.gold = 50; me.shop = ['bennu']; assert(!R.buy(G, 0), 'the ninth seat is taken');
+  // two fights, not two rounds: a day without a fight doesn't count. Then a star, and its items with it
+  const settle = (A, B, round) => { G.round = round; G.pending = []; for (const p of G.players) p.hp = 60; G.fight = {B: R.makeBattle(G, bare(me), A, bare(foe), B, 7), opp: 1, kind: 'pvp'}; const res = R.finishFight(G); G.pending = []; return res; };
+  const strong = [spec('grootslang', 3, 3, 5), spec('sphinx', 3, 2, 5)], weak = [spec('jackal', 1, 3, 2)], lie = (p, u) => { p.tomb = {u, left: 2, round: 0}; };
+  for (const p of G.players) p.tomb = null; me.board = []; me.bench = []; lie(me, unit(8200, 'mummy', 2, {items: ['mail']}));
+  settle(strong, weak, 5); assert.equal(me.tomb.left, 1); const day = R.roundAt(G).kind; if (day === 'carousel') { G.pending = []; R.startFight(G); assert.equal(me.tomb.left, 1, 'the carousel is not a fight'); }
+  G.risen = []; settle(strong, weak, 9); assert(!me.tomb); const back = me.bench.find(u => u.uid === 8200); assert.deepEqual([back.star, back.items], [3, ['mail']]); assert.deepEqual(G.risen, [{cid: 'mummy', star: 3}]);
+  // beaten: they break in. It comes back as it was, and they have its price; wild creatures take nothing
+  me.bench = []; lie(me, unit(8300, 'mummy', 2)); const price = R.lootOf(G, me); assert(price > 0);
+  const lost = settle([spec('jackal', 1, 3, 5)], strong.map(u => ({...u, r: 2})), 9); assert.deepEqual(lost.robbery, {cid: 'mummy', gold: price}); assert(!me.tomb && me.bench.find(u => u.uid === 8300).star === 2);
+  foe.roster = foe.roster.slice(0, 3); lie(foe, unit(8400, 'sobek', 1)); const theirs = R.lootOf(G, foe), won = settle(strong, weak, 9); assert.deepEqual(won.robbed, {cid: 'sobek', gold: theirs}); assert(foe.roster.some(u => u.uid === 8400 && u.star === 1) || foe.tomb);
+  me.bench = []; lie(me, unit(8500, 'mummy')); G.round = 9; G.pending = []; G.fight = {B: R.makeBattle(G, bare(me), [spec('jackal', 1, 3, 5)], null, strong.map(u => ({...u, r: 2})), 7), opp: null, kind: 'pve'}; assert(R.finishFight(G).lost && me.tomb.left === 1, 'the wild don’t rob');
+  for (let seed = 1; seed < 6; seed++) { const M = play(dig({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined}), g => { assert(g.players.every(p => !p.tomb || p.tomb.u.star < 3 && !p.tomb.u.scars && p.tomb.left > 0 && p.tomb.left <= 2)); }); }
+}
+
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
 assert.equal(S.win(1), false);

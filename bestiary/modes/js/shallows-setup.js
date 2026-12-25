@@ -19,6 +19,7 @@ export const ARENAS = [
   {id: 'salt-road', name: 'The Salt Road', line: 'Noon between walls of cut salt'},
   {id: 'last-pool', name: 'The Last Pool', line: 'The only water in the Sahara, and everyone knows'},
   {id: 'house-of-stone', name: 'The House of Stone', line: 'Late sun inside Great Zimbabwe'},
+  {id: 'sealed-door', name: 'The Sealed Door', line: 'Dusk in the court of a painted tomb, Luxor'},
 ];
 export const arenaOf = id => ARENAS.find(a => a.id === id) || ARENAS[0];
 

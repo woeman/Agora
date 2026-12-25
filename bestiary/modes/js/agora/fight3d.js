@@ -41,6 +41,7 @@ const SAGA_ARENAS = {
   'salt-road':       {path: '../../../js/saga/salt-road.js',       label: 'the Salt Road'},
   'last-pool':       {path: '../../../js/saga/last-pool.js',       label: 'the Last Pool'},
   'house-of-stone':  {path: '../../../js/saga/house-of-stone.js',  label: 'the House of Stone'},
+  'sealed-door':     {path: '../../../js/saga/sealed-door.js',     label: 'the Sealed Door'},
   'salt-sea':        {path: '../../../js/saga/salt-sea.js',        label: 'the salt sea'},      // the bosses' two (boss.js)
   'black-night':     {path: '../../../js/saga/black-night.js',     label: 'the Black Land by night'},
 };

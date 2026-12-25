@@ -23,6 +23,7 @@ import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {floodTiles, fieldTiles, wallTiles, shoreAt, counselMoment} from './fight3d.js';
 import {openTally} from './waterside.js';
+import {tombScreen, buriable, fightsLeft} from './tomb.js';
 import {playFor, toggleMusic, musicOn, sfx, pick3, play3d, scene, show3d, enter3d, flatOn, board3d, planReady, plan3d, pick3d, celebrate, guideTiles, cameraLooking, cameraViewLabel, cycleCameraView, returnToBoard, cameraKey, setGrabTest, fixedCamera} from './fight3d.js';
 import {arenaOf, matchOptions, toQuery, fromQuery} from '../shallows-setup.js';
 import {SUNDERING, isNocturne, applyArenaPresentation, arenaChoice, arenaName, useMatchArena} from '../arena-theme.js';
@@ -82,7 +83,7 @@ function tipsNow() { // what the floor shows right now that the player has never
   clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
-  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'oasis', 'walls', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
+  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'oasis', 'walls', 'tomb', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (Giant.meeting(G) && !T.seen('tip-giant')) return tipOnce('giant');
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
@@ -157,6 +158,7 @@ const PREVIEW_ARENAS = {
   'salt-road':       {name: 'The Salt Road'},
   'last-pool':       {name: 'The Last Pool'},
   'house-of-stone':  {name: 'The House of Stone'},
+  'sealed-door':     {name: 'The Sealed Door'},
   'salt-sea':        {name: 'The Salt Sea'},
   'black-night':     {name: 'The Black Land by Night'},
 };
@@ -274,6 +276,7 @@ const needs = k => k.now ? '' : `It enters from ${R.entryStage(G)}-1, once you $
 const soonToast = s => { const game = G; setTimeout(() => { if (G === game && !busy) toast(s, 7000); }, auto ? 0 : 1500); };
 // Said whenever the board is yours again: first the news, then whoever has just walked in.
 function tellNews() {
+  tellRisen();
   if (!G || G.pending.length || busy || G.over) return;
   if (G.setup.saga && G.round === 1 && !G.opened) { // the encounter's name and one line, then what this match brings
     G.opened = true; if (!R.inFinale(G)) banner(sagaHere().name, sagaHere().line); if (news) { const n = news, game = G; news = ''; setTimeout(() => { if (G === game && !busy) toast(n, 7000); }, auto ? 0 : 2600); }
@@ -444,6 +447,7 @@ function drawStrip() {
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.walls) { const n = me.stones || 0, up = (me.walls || []).length; h += `<button class="chipx walls${n ? ' high' : ''}" data-k="walls" title="Your walls" aria-label="${up} standing, ${n} to lay">${emblemArt('wall')} <b>${n || up}</b> <i>${n ? 'to lay' : up === 1 ? 'wall' : 'walls'}</i></button>`; }
+  if (G.on.tomb) { const t = me.tomb; h += `<button class="chipx tomb${t ? '' : ' high'}" data-k="tomb" title="Your tomb" aria-label="${t ? `${esc(byId[t.u.cid].name)} is in your tomb for ${fightsLeft(t.left)}` : 'Your tomb is empty'}">${emblemArt('tomb')} <b>${t ? t.left : 'Empty'}</b> <i>${t ? t.left === 1 ? 'fight to go' : 'fights to go' : 'tomb'}</i></button>`; }
   if (G.on.oasis) { const n = me.board.filter(u => L.isBank(u.c, u.r)).length; h += `<button class="chipx tide" data-k="oasis" title="The pool" aria-label="${n} of yours at the water">${emblemArt('pool')} <b>${n}</b> <i>at the water</i></button>`; }
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
@@ -514,6 +518,7 @@ function stripChip(k) {
   else if (k === 'tide') toast(tideTip(), 6500);
   else if (k === 'fields') toast(fieldTip(), 7500);
   else if (k === 'walls') { if (R.you(G).stones > 0 && !busy) wallInHand(); else toast(wallTip(), 7500); }
+  else if (k === 'tomb') { if (busy) return; tombModal(); }
   else if (k === 'oasis') toast(`Every second of a fight, the side with more creatures on the damp squares heals ${Math.round(L.POOL.heal * 100)}% of its health. Level, and nobody does. Each stage your rivals get thirstier.`, 7500);
   else if (k === 'mats') toast('Twice a stage. Leave a creature on your mat and rivals put gold beside it. Then put gold beside something of theirs. In the middle of a stage every mat has an item part on it too.', 7500);
 }
@@ -527,6 +532,32 @@ function layAt(c, r) {
   change(() => R.layWall(G, c, r)); sfx(pick3('thud'), .5); sel = null; render();
 }
 const wallButton = () => { const n = G.on.walls && R.you(G).stones || 0; return n && !G.pending.length ? `<button type="button" class="lay-wall" data-lay aria-pressed="${sel?.type === 'wall'}">${emblemArt('wall')}<span>${sel?.type === 'wall' ? 'Tap a lit square' : n > 1 ? `Lay a wall · ${n}` : 'Lay a wall'}</span></button>` : ''; };
+// Saga's tomb: who goes in, and until when
+let tombPassed = 0;
+function tombModal() {
+  let picked = sel?.type === 'unit' ? sel.uid : null; sel = null;
+  const draw = () => { const at = $('box').scrollTop; modal(tombScreen(G, picked, {esc, painting, starsOf})); $('box').scrollTop = at; };
+  draw();
+  $('box').onclick = e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.body) { picked = picked === +b.dataset.body ? null : +b.dataset.body; draw(); return $('box').querySelector(`[data-body="${b.dataset.body}"]`)?.focus({preventScroll: true}); }
+    if ('seal' in b.dataset) return seal(picked);
+    if ('dig' in b.dataset) { change(() => R.digUp(G)); sfx(pick3('thud'), .4); toast('Back out it comes, looking well rested.', 2600); }
+    else if (!R.you(G).tomb) tombPassed = G.round;
+    close(); render();
+  };
+}
+function seal(uid) {
+  const why = R.tombReason(G, R.you(G), uid); if (why) return toast(why);
+  const u = [...R.you(G).board, ...R.you(G).bench].find(x => x.uid === uid); change(() => R.bury(G, uid));
+  close(); sel = null; sfx(pick3('thud'), .6); toast(`${byId[u.cid].name} goes in. The door is sealed for ${L.TOMB.fights} fights.`, 3200); render();
+}
+const tombButton = () => G.on.tomb && !R.you(G).tomb && !G.pending.length && tombPassed !== G.round && buriable(G).length ? `<button type="button" class="lay-wall" data-tomb>${emblemArt('tomb')}<span>Bury a creature</span></button>` : '';
+// whoever came out of the ground this round
+function tellRisen() {
+  const up = G.risen?.[0]; if (!up || busy || G.pending.length || G.over) return; G.risen = [];
+  const game = G; setTimeout(() => { if (G !== game || busy) return; banner(`${byId[up.cid].name} ${stars(up.star)}`, 'is back, and grander'); sfx('levelup', .5); }, auto ? 0 : 1500);
+}
 // Saga's fields: what one does, who has them, when they pay
 function fieldTip() {
   const n = p => (p.fields || []).length, top = R.rivals(G).sort((a, b) => n(b) - n(a))[0];
@@ -691,7 +722,7 @@ function drawFloor() {
   const rd = R.roundAt(G);
   h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : G.descent ? 'Below: ' + esc(groupName()) : rd.kind === 'pve' ? 'Next: wild creatures' : G.boss ? Giant.caption(G) : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
-  f.innerHTML = h+aimNote+wallButton();
+  f.innerHTML = h+aimNote+wallButton()+tombButton();
 }
 // In Nocturne the floor is a full-screen hit surface over the combat canvas.
 const courtHit = el => el.id === 'gl3' || (isNocturne() && planReady() && el === $('floor'));
@@ -703,7 +734,7 @@ function drawFloor3d(me, f, selU) {
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
-  f.insertAdjacentHTML('beforeend', h+aimNote+wallButton());
+  f.insertAdjacentHTML('beforeend', h+aimNote+wallButton()+tombButton());
   floodTiles(floods()); fieldTiles(fields()); wallTiles(walls(), true); shoreAt(G.on.oasis ? L.isBank : null);
   plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})).concat(Giant.seated(G)),
     sel?.type==='item' ? itemGuide(sel.idx) : sel?.type==='wall' ? wallGuide : tileGuide(selU), false, watching(me))?.trackPromotions(me);
@@ -742,6 +773,7 @@ function placeAt(uid, c, r) {
 $('floor').onclick = e => {
   if (busy || !G || e.target.closest('[data-camera-action]')) return;
   if (e.target.closest('[data-lay]')) return wallInHand();
+  if (e.target.closest('[data-tomb]')) return tombModal();
   if (courtHit(e.target)) return tap3d(e);
   const tok = e.target.closest('.u'), cell = e.target.closest('.cell');
   if (cell && sel?.type === 'wall') return layAt(+cell.dataset.c, +cell.dataset.r);
@@ -764,11 +796,12 @@ function drawBench() {
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
   for (let i = 0; i < R.BENCH; i++) { const u = me.bench[i]; h += `<div class="slot ${!u && onBoard ? 'drop' : ''}${u && fit ? ' fit-' + fit(u) : ''}" data-i="${i}" ${!u && onBoard ? 'role="button" tabindex="0" aria-label="Move selected creature to reserves"' : ''}>${u ? token(u, '', u.uid === selU ? 'sel' : '') : isNocturne() ? sockets(i) : ''}</div>`; }
   $('bench').innerHTML = h;
-  $('bench').dataset.count = `${me.bench.length}/${R.BENCH}`;
+  if (me.tomb) { const s = $('bench').lastElementChild, d = byId[me.tomb.u.cid]; s.className = 'slot buried'; s.removeAttribute('role'); s.removeAttribute('tabindex'); s.innerHTML = `<button type="button" data-tomb aria-label="${esc(d.name)} is in your tomb">${portrait(d, undefined, me.tomb.u.star)}<b>${me.tomb.left}</b></button>`; }
+  $('bench').dataset.count = `${R.seated(me)}/${R.BENCH}`;
   $('bench').setAttribute('aria-label', `Reserves, ${me.bench.length} of ${R.BENCH} occupied. Swipe sideways for more reserves.`);
 }
 $('bench').onclick = e => {
-  if (busy || !G) return; const tok = e.target.closest('.u'); if (tok) return tapUnit(+tok.dataset.uid);
+  if (busy || !G) return; if (e.target.closest('[data-tomb]')) return tombModal(); const tok = e.target.closest('.u'); if (tok) return tapUnit(+tok.dataset.uid);
   const s = e.target.closest('.slot.drop'); if (s && sel) { change(() => R.toBench(G, sel.uid)); sel = null; render(); }
 };
 // Items (Will, Dec 18: too much clicking): tap an item then a champion, or drag the item onto it, and it is equipped
@@ -1023,7 +1056,7 @@ $('shop').onclick = e => {
 function recruit(index, cid) {
   const me = R.you(G);
   const was=new Map([...me.bench,...me.board].map(u=>[u.uid,u.star]));
-  if (!change(() => R.buy(G, index))) { sfx('wrong', .35); toast(me.bench.length >= R.BENCH ? 'Your bench is full. Sell one first.' : G.descent ? 'No picks left for that. Fight on.' : 'Not enough gold.'); return; }
+  if (!change(() => R.buy(G, index))) { sfx('wrong', .35); toast(R.seated(me) >= R.BENCH ? me.tomb ? 'Your bench is full: one place is kept for whoever is in the tomb.' : 'Your bench is full. Sell one first.' : G.descent ? 'No picks left for that. Fight on.' : 'Not enough gold.'); return; }
   sfx('buy', .45); if (G.setup.lesson) { arrangeLesson(false); return; }
   const promoted=[...me.bench,...me.board].find(u=>u.cid===cid && u.star>(was.get(u.uid)||1));
   render();
@@ -1059,7 +1092,7 @@ function inspectOffer(index,level=1) {
   const night=isNocturne();
   const copies = [...me.bench,...me.board].filter(x => x.cid === cid && x.star === 1).length;
   const rank=promotionStar([...me.bench,...me.board],cid,night);
-  const blocked=me.bench.length>=R.BENCH && copies<2;
+  const blocked=R.seated(me)>=R.BENCH && copies<2;
   const siblings=available.length>1;
   const step=dir=>inspectOffer(available[(available.indexOf(index)+dir+available.length)%available.length]);
   modal(`<section class="shop-look">
@@ -1146,6 +1179,7 @@ function showUnitDetails(uid,level) {
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
     <div class="row">${u.scars ? '' : `<button class="btn" data-a="sell">${G.descent ? 'Let go' : `Sell for ⛁${R.sellValue(G, u)}`}</button>`}
     ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
+    ${G.on.tomb && planReady() && !R.tombReason(G, me, u.uid) ? '<button class="btn" data-a="bury">Bury it</button>' : ''}
     ${galleryLink(d,u.star)}
     ${relics.map(r => r.uid === u.uid ? '' : `<button class="btn" data-a="relic" data-id="${r.id}">Give ${RELIC_IC[r.id]}</button>`).join('')}</div></section>`, false);
   $('box').onclick = e => {
@@ -1169,6 +1203,7 @@ function unitAction(a, uid, relicId) {
   if (a === 'details') return showUnitDetails(uid);
   if (a === 'moves') return fieldChoices(uid);
   if (a === 'dismiss') sel = null;
+  if (a === 'bury') { sel = {type: 'unit', uid}; return tombModal(); }
   if (a === 'sell' && R.isCarried(u)) toast(byId[u.cid].name + ' travels with you. You can part between matches, not now.');
   else if (a === 'sell') { const v = R.sellValue(G, u); change(() => R.sell(G, uid)); sfx('coin', .5); toast(G.descent ? `${byId[u.cid].name} goes back up${v ? `, and leaves you ${cost(v)}` : ''}.` : `Sold for ${v} gold.`, 1400); sel = null; }
   if (a === 'bench') { if (!change(() => R.toBench(G, uid))) toast('Your bench is full.'); sel = null; }
@@ -1374,6 +1409,7 @@ function showPlayer(p) {
   if (G.on.political && p.statesman) bits.push(`${L.STATESMAN_BY[p.statesman].name}`);
   if (p.other && !G.lastStand) bits.push('Can’t be knocked out until everyone else is');
   if (G.tablet === p.id) bits.push('Holds the Tablet of Destinies');
+  if (p.tomb) bits.push(`In the tomb: ${byId[p.tomb.u.cid].name} ${stars(p.tomb.u.star)}, worth ${R.lootOf(G, p)} gold to whoever beats ${p.bot ? 'them' : 'you'}`);
   if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => L.RELIC_BY[r.id].name).join(', '));
   if (G.on.monumental) { const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', ')); }
   if (bits.length) h += `<p>${bits.map(esc).join(' · ')}</p>`;
@@ -1624,6 +1660,8 @@ function fight() {
       if (res.tablet && !G.over) parts.push(res.tablet === 'won' ? 'You take the Tablet of Destinies' : 'The Tablet of Destinies is taken from you');
       if (res.wall && !G.over) parts.push('You pull down a wall of theirs, and keep the stones');
       if (res.wallLost && !G.over) parts.push('They pull down your newest wall');
+      if (res.robbed && !G.over) parts.push(`You break into their tomb: +${res.robbed.gold} gold`);
+      if (res.robbery && !G.over) parts.push(`They break into your tomb. ${byId[res.robbery.cid].name} is back early, no grander`);
       if (res.field && !G.over) parts.push(res.field.from != null ? 'You take their newest field' : 'You win a field');
       if (res.fieldLost?.from === 0 && !G.over) parts.push('They take your newest field');
       if (!G.over || !before) toast(parts.join(' · '), 3200);

@@ -214,7 +214,8 @@ function fillShop(G, p) {
   for (let i = 0; i < SHOP; i++) { const dr = eggs.length ? dragonSlot(G.pool, eggs, Math.min(MAXLVL, p.lvl), G.R) : null; p.shop.push(dr || drawCard(G, drawCost(G, p.lvl))); }
 }
 const owned = p => [...p.board, ...p.bench, ...p.roster];
-const benchFull = p => p.bench.length >= BENCH;
+export const seated = p => p.bench.length + (p.tomb ? 1 : 0); // whoever is buried keeps a place to come back to
+const benchFull = p => seated(p) >= BENCH;
 // three alike make one a star higher; items move to it (extras go to the tray)
 function merge(G, p, cid) {
   for (let again = true; again;) {
@@ -384,6 +385,7 @@ export function startRound(G) {
   if (saga(G, 5) || finale(G) && st === 5) masons(G);
   if (G.on.fields && rd.kind === 'carousel') harvest(G);
   if (G.on.walls && (G.round === L.WALLS.first || st > 1 && st !== G.quarried)) { G.quarried = st; quarry(G); }
+  if (G.on.tomb) unseal(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
   // the dice
@@ -583,6 +585,50 @@ function botCarousel(G, p, offer) {
 }
 // ------------------------------------------------------------------ the silent trade (Saga, the Salt Road; layers.js MATS)
 // One pick in three steps: 'leave' (put a creature on your mat), 'offers' (their gold beside it), 'mats' (your gold beside theirs).
+// The Sealed Door. Why this one can't be buried, or null if it can.
+export function tombReason(G, p, uid) {
+  const u = owned(p).find(x => x.uid === uid);
+  if (!G.on.tomb || !u) return 'There is nobody to bury.';
+  if (p.tomb) return 'Your tomb is taken.';
+  if (isCarried(u)) return 'Your champion has been through enough.';
+  if (byId[u.cid].dragon) return 'Nobody digs a tomb that size.';
+  if (u.star >= L.TOMB.top) return `${'★'.repeat(u.star)} is as grand as it gets.`;
+  return p.bench.length - (p.bench.includes(u) ? 1 : 0) >= BENCH ? 'Your bench is full. Leave it a place to come back to.' : null;
+}
+export function bury(G, uid, p = you(G)) {
+  if (tombReason(G, p, uid)) return false;
+  const u = owned(p).find(x => x.uid === uid); remove(p, u); delete u.c; delete u.r;
+  p.tomb = {u, left: L.TOMB.fights, round: G.round}; return true;
+}
+// changed your mind: the plaster is still wet until the round's fight
+export const wet = (G, p = you(G)) => !!p.tomb && p.tomb.round === G.round;
+export function digUp(G, p = you(G)) { if (!wet(G, p)) return false; comeBack(p); return true; }
+function comeBack(p) { const {u} = p.tomb; p.tomb = null; (p.bot ? p.roster : p.bench).push(u); return u; }
+// what a robber gets, and what it would fetch in the shop: its price
+export const lootOf = (G, p) => p.tomb ? sellValue(G, p.tomb.u) : 0;
+// a new round: whoever has lain through its fights comes back a star higher
+function unseal(G) {
+  for (const p of alive(G)) {
+    if (!p.tomb || p.tomb.left > 0) continue;
+    const u = comeBack(p); u.star++; const {cid, star} = u;
+    if (p === you(G)) { (G.risen = G.risen || []).push({cid, star}); say(G, `The door opens. ${byId[cid].name} is back, at ${'★'.repeat(star)}.`); }
+    merge(G, p, cid);
+  }
+}
+// beaten with somebody in the tomb: the winner breaks in
+function rob(G, winner, loser) {
+  if (!loser?.tomb) return null;
+  const gold = lootOf(G, loser), {cid} = comeBack(loser); winner.gold += gold; merge(G, loser, cid);
+  if (winner === you(G)) say(G, `You break into ${loser.name}’s tomb and leave with ${gold} gold.`); else if (loser === you(G)) say(G, `${winner.name} breaks into your tomb. ${byId[cid].name} is back too early, and they have ${gold} gold.`);
+  return {cid, gold};
+}
+// a rival buries somebody it can nearly do without: the first on its bench, or the last on the floor
+function digFor(G, p) {
+  if (p.tomb || G.R() >= L.TOMB.bots) return;
+  const field = botArmyUnits(p), rest = p.roster.filter(u => !field.includes(u)), worth = u => byId[u.cid].cost * STAR_COPIES[u.star];
+  const u = [...rest, ...field.slice().sort((a, b) => worth(a) - worth(b)).slice(0, L.TOMB.spare)].filter(u => !tombReason(G, p, u.uid)).sort((a, b) => worth(b) - worth(a) || a.uid - b.uid)[0];
+  if (u) bury(G, u.uid, p);
+}
 export const marketDay = (G, rd = roundAt(G)) => !!G.on.mats && L.marketStep(rd.step, rd.stage);
 export const nextMarket = G => { for (let i = G.round + 1; i < G.round + 12; i++) if (marketDay(G, roundAt(G, i))) return i - G.round; return null; };
 export const canLeave = u => !isCarried(u);
@@ -1084,6 +1130,7 @@ export function finishFight(G) {
   }
   if (F.kind === 'pvp' && (won || lost)) { const o = G.players[F.opp]; if (takeTablet(G, won ? me : o, won ? o : me)) res.tablet = won ? 'won' : 'lost'; }
   if (G.on.walls && F.kind === 'pvp') { const o = G.players[F.opp]; if (won) res.wall = pullDown(G, me, o); else if (lost) res.wallLost = pullDown(G, o, me); }
+  if (G.on.tomb && F.kind === 'pvp') { const o = G.players[F.opp]; if (won) res.robbed = rob(G, me, o); else if (lost) res.robbery = rob(G, o, me); }
   if (G.on.fields && won) res.field = winField(G, me, F.kind === 'pvp' ? G.players[F.opp] : null, F.B, 'A');
   else if (G.on.fields && lost && F.kind === 'pvp') res.fieldLost = winField(G, G.players[F.opp], me, F.B, 'B');
   me.last = won ? 'won' : lost ? 'lost' : 'draw';
@@ -1124,6 +1171,7 @@ function botFights(G) {
     else { a.hp -= STAGE_DMG[Math.min(st, 7)]; b.hp -= STAGE_DMG[Math.min(st, 7)]; }
     if (F.winner === 'A') takeTablet(G, a, b); else if (F.winner === 'B') takeTablet(G, b, a);
     if (G.on.walls && F.winner !== 'draw') F.winner === 'A' ? pullDown(G, a, b) : pullDown(G, b, a);
+    if (G.on.tomb && F.winner !== 'draw') F.winner === 'A' ? rob(G, a, b) : rob(G, b, a);
     if (G.on.fields && F.winner !== 'draw') F.winner === 'A' ? winField(G, a, b, F, 'A') : winField(G, b, a, F, 'B');
   }
 }
@@ -1161,12 +1209,14 @@ function endRound(G, results) {
     if (other.hp <= 0 && !G.lastStand && rivals(G).some(p => p !== other)) other.hp = 1;
     if (!G.lastStand && me.hp > 0 && !rivals(G).some(p => p !== other)) { G.lastStand = G.round; other.hp = Math.max(other.hp, L.FINALE.last); say(G, `Only you two are left. ${other.name} rises with ${other.hp} health.`); }
   }
+  if (G.on.tomb && roundAt(G).kind !== 'carousel') for (const p of G.players) if (p.tomb) p.tomb.left--;
   // knock-outs: their creatures go back to the pool
   let order = G.players.filter(p => !p.out).length;
   // Lowest HP goes out first. Resolve simultaneous ties in seat order.
   const fallen = G.players.filter(p => p.hp <= 0 && !p.out).sort((a,b) => a.hp - b.hp || b.id - a.id);
   for (const p of fallen) {
     p.out = order--; p.hp = 0;
+    if (p.tomb) comeBack(p);
     for (const u of [...p.roster, ...p.board, ...p.bench]) give(G.pool, u.cid, STAR_COPIES[u.star], byId[u.cid].cost);
     p.roster = []; if (G.tablet === p.id) { const heir = shuffle(G.R, alive(G))[0]; G.tablet = heir ? heir.id : null; } // the Tablet never leaves the game with its keeper
     if (p.bot) returnShop(G, p); say(G, p === me ? 'You are out.' : `${p.name} is out.`);
@@ -1221,6 +1271,7 @@ function botTurn(G, p, st) {
   const value = u => byId[u.cid].cost * STAR_COPIES[u.star] + (byId[u.cid].realm === p.realm || byId[u.cid].kinds[0] === p.kind ? 1.5 : 0);
   while (p.roster.length > p.lvl + 4) { const w = p.roster.filter(u => !isCarried(u)).sort((a, b) => value(a) - value(b))[0]; sell(G, w.uid, p); }
   arm(G, p);
+  if (G.on.tomb) digFor(G, p);
 }
 
 // ------------------------------------------------------------------ playing yourself, for tests and ?auto=1
@@ -1285,7 +1336,7 @@ export function restore(data) {
   if (v !== 1 || !Number.isInteger(cursor) || !Array.isArray(G?.players) ||
       !(G.descent ? [1] : G.boss ? [2] : [4, PLAYERS]).includes(G.players.length) || !G.setup || G.fight ||
       G.over || (G.pending.length && !openingCounsel(G)) || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
-  if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster].some(u=>!RIGGED.has(u.cid)) ||
+  if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster,...p.tomb ? [p.tomb.u] : []].some(u=>!RIGGED.has(u.cid)) ||
       p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id) && !L.COUNSEL_BY[id]?.saga)))
     throw Error('Saved formation contains an unavailable rig');
   G.R = rng(cursor);
