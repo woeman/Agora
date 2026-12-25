@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {STAR_COPIES} from '../bestiary/js/pool.js';
+import {COLS, ROWS, HALF, squareKey, walks, inCover} from '../bestiary/js/sim.js';
+import {placeArmy, flip} from '../bestiary/js/lobby.js';
 const store = new Map();
 globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k)};
 const S = await import('../bestiary/modes/js/saga-progress.js');
@@ -207,7 +209,7 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   const hp = (fields, side) => { const p = {...foe, counsel: [], relics: [], fields, carry: null}, s = [spec('ammit', 1, side === 'A' ? 5 : 2)], o = [spec('jackal', 3, side === 'A' ? 0 : 7)]; const B = side === 'A' ? R.makeBattle(G, p, s, null, o, 3) : R.makeBattle(G, null, o, p, s, 3); return B.units.find(u => u.side === side).maxhp; };
   for (const side of ['A', 'B']) assert.equal(hp([{c: 1, r: 5}], side), Math.round(hp([], side) * L.FIELD.hp));
   // a rival moves along its rows onto what it owns
-  const moved = R.onFields(G, {fields: [{c: 6, r: 4}]}, [spec('ammit', 3, 3), spec('sasabonsam', 3, 0)]); assert.deepEqual(moved.map(u => [u.c, u.r]), [[6, 3], [3, 0]]);
+  const moved = R.onGround(G, {fields: [{c: 6, r: 4}]}, [spec('ammit', 3, 3), spec('sasabonsam', 3, 0)]); assert.deepEqual(moved.map(u => [u.c, u.r]), [[6, 3], [3, 0]]);
   // whole matches: nobody holds more than the most, no square twice, and the harvest is said
   for (const seed of [1, 2, 3, 6, 12, 20]) {
     const H = land({seed}); play(H, g => { for (const p of g.players) { const f = p.fields || []; assert(f.length <= L.FIELD.max && new Set(f.map(x => x.c + ',' + x.r)).size === f.length && f.every(x => x.r >= 4 && x.r < 8 && x.c >= 0 && x.c < 7)); } return false; });
@@ -250,6 +252,57 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   }
   assert.equal(R.nextMarket(skipTo(road(), '2-1')), 3); assert.equal(R.nextMarket(skipTo(road(), '2-4')), 4);
   for (let seed = 1; seed < 9; seed++) sums(play(road({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined})));
+}
+
+// The Last Pool: nobody stands in it, everyone walks round it, and the side with more at the water heals
+{
+  const land = extra => R.newGame({layers: S.encounter(9).layers, region: 'africa', quick: true, saga: true, sagaMap: 9, seed: 4, ...extra}), G = land(), me = R.you(G), foe = G.players[1];
+  const spec = (cid, star, c, r) => ({cid, star, c, r, uid0: c * 10 + r, items: []}), bare = p => ({...p, counsel: [], relics: [], carry: null}), wet = (c, r) => R.solidAt(G, me, c, r);
+  assert.equal(L.POOL.at.every(w => L.POOL.at.some(x => x.c === w.c && x.r === ROWS - 1 - w.r)), true, 'the pool looks the same from both sides');
+  assert(wet(3, 4) && !wet(2, 4)); let bank = 0; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) bank += L.isBank(c, r); assert.equal(bank, 10);
+  me.lvl = 9; me.board = []; me.bench = ['ammit', 'jackal', 'sobek', 'bennu', 'mummy', 'sphinx'].map((cid, i) => ({uid: 8000 + i, cid, star: 1, items: []}));
+  assert(R.placementAt(G, 8000, 3, 4).reason && !R.place(G, 8000, 3, 4) && R.place(G, 8000, 2, 4)); R.autoPlace(G); assert.equal(me.board.length, 6); assert(me.board.every(u => !wet(u.c, u.r)));
+  for (let n = 1; n < 10; n++) { // a rival's army of any size keeps out of the water and off each other's toes
+    foe.lvl = n; foe.roster = Array.from({length: n}, (_, i) => ({uid: 8100 + i, cid: ['ammit', 'jackal', 'bennu', 'sobek', 'anansi'][i % 5], star: 1, items: []}));
+    for (const round of [1, 30]) { G.round = round; const a = R.armyOf(G, foe); assert.equal(new Set(a.map(u => u.c + ',' + u.r)).size, a.length); assert(a.every(u => u.r >= 0 && u.r < HALF && !wet(u.c, ROWS - 1 - u.r))); }
+  }
+  G.round = 1;
+  // a walker with the pool in its way gets there, dry
+  const B = R.makeBattle(G, bare(me), [spec('ammit', 3, 3, 7)], bare(foe), [spec('mummy', 1, 3, 0)], 5); let met = false;
+  for (let i = 0; i < 900 && !B.over; i++) { B.step(.05); assert(B.units.every(u => !u.alive || !wet(u.c, u.r)), 'dry feet'); met ||= B.units[0].dealt > 0; } assert(met);
+  // two drinkers against one heal, level numbers heal nobody, and it changes sides with the count
+  const W = R.makeBattle(G, bare(me), [spec('bennu', 3, 2, 5), spec('bennu', 3, 4, 5)], bare(foe), [spec('bennu', 3, 2, 2)], 5); for (const u of W.units) { u.stun = 99; u.hp = u.maxhp / 2; }
+  while (W.t < 1.1) W.step(.05); const [a, b, c] = W.units; assert.equal(W.water.side, 'A'); assert(Math.abs(a.hp - a.maxhp * (.5 + L.POOL.heal)) < 2 && b.hp > b.maxhp / 2 && c.hp === c.maxhp / 2);
+  b.alive = false; const was = a.hp; while (W.t < 2.1) W.step(.05); assert.equal(W.water.side, null); assert.equal(a.hp, was); a.alive = false; a.c = 0; b.alive = true; b.c = 0; b.r = 7; W.step(.05); assert.equal(W.water.side, 'B');
+  for (let seed = 1; seed < 6; seed++) play(land({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined}));
+}
+
+// The House of Stone: a wall a stage, round which everyone walks, that shelters whoever stands right behind it
+{
+  const land = extra => R.newGame({layers: S.encounter(10).layers, region: 'africa', quick: true, saga: true, sagaMap: 10, seed: 4, ...extra}), G = land(), me = R.you(G), foe = G.players[1];
+  const spec = (cid, star, c, r) => ({cid, star, c, r, uid0: c * 10 + r, items: []}), bare = (p, walls = []) => ({...p, counsel: [], relics: [], carry: null, walls});
+  const W = list => list.map(([c, r]) => ({c, r}));
+  assert(!me.stones); play(G, g => g.round > 1); assert.equal(me.stones, 1); assert(G.players.slice(1).every(p => p.walls.length === 1 && !p.stones), 'rivals lay theirs at once');
+  G.pending = []; me.board = [{uid: 8000, cid: 'ammit', star: 1, items: [], c: 2, r: 5}]; me.walls = []; me.stones = 9;
+  assert(R.wallReason(G, me, 2, 5) && R.wallReason(G, me, 3, 3) && !R.layWall(G, 2, 5)); assert(R.layWall(G, 3, 6) && R.wallReason(G, me, 3, 6) && R.placementAt(G, 8000, 3, 6).reason && !R.place(G, 8000, 3, 6));
+  me.board = []; me.walls = W([[1, 7], [1, 6]]); assert(!R.wallReason(G, me, 1, 5)); me.walls = W([[1, 7], [1, 6], [1, 5]]); assert.match(R.wallReason(G, me, 0, 4), /gate/); assert(!R.wallReason(G, me, 3, 4) && R.wallReason(G, me, 1, 4), 'no room is ever walled in');
+  me.walls = W([[0, 4], [2, 4], [4, 4]]); assert(R.wallReason(G, me, 6, 4), 'the front row keeps four gaps'); me.walls = W([[0, 5], [2, 5], [4, 5], [6, 5], [1, 7], [3, 7]]); assert(R.wallReason(G, me, 5, 7), 'six at the most');
+  // any two floors that keep the rules can be crossed, and nobody starts on a wall or steps on one
+  const r = (n => () => (n = n * 16807 % 2147483647) / 2147483647)(77);
+  for (let k = 0; k < 60; k++) {
+    for (const p of [me, foe]) { p.walls = []; p.stones = 6; for (let i = 0; i < 60; i++) R.layWall(G, Math.floor(r() * COLS), HALF + Math.floor(r() * HALF), p); }
+    const B = R.makeBattle(G, bare(me, me.walls), flip(R.onGround(G, me, placeArmy(['ammit', 'jackal', 'sphinx', 'bennu'].map(cid => ({cid, star: 2, items: []}))))), bare(foe, foe.walls), R.onGround(G, {...foe, bot: true}, placeArmy(['sobek', 'mummy', 'anansi', 'jackal'].map(cid => ({cid, star: 2, items: []})))), k + 1);
+    assert.equal(B.solid.size, me.walls.length + foe.walls.length); const start = [...Array(ROWS * COLS).keys()].filter(q => !B.solid.has(q)), far = walks(B.solid, start[0] % COLS, Math.floor(start[0] / COLS)); assert.equal(far.size, start.length, 'every square can be reached');
+    for (let i = 0; i < 900 && !B.over; i++) { B.step(.05); assert(B.units.every(u => !u.alive || !B.solid.has(squareKey(u.c, u.r))), 'nobody stands on a wall'); } assert(B.over);
+  }
+  // behind your own wall: a third off, a quarter on. Theirs shelters nobody of yours
+  const hit = (walls, theirs = []) => { const B = R.makeBattle(G, bare(me, W(walls)), [spec('bennu', 2, 3, 7)], bare(foe, W(theirs)), [spec('bennu', 2, 3, 0)], 5); B.units[1].stun = 1e9; let i = 0; while (!B.units[0].dealt && i++ < 200) B.step(.05); return B; };
+  assert(!inCover(hit([]), hit([]).units[0])); const open = hit([]).units[0].dealt, shut = hit([[3, 6]]); assert(inCover(shut, shut.units[0]) && !inCover(shut, shut.units[1])); assert(Math.abs(shut.units[0].dealt / open - 1 - L.WALLS.cover.more) < .06); assert(Math.abs(hit([], [[3, 6]]).units[0].dealt / open - 1 + L.WALLS.cover.less) < .06);
+  // beaten: the newest comes down, and its stones change hands
+  const fight = (A, B) => { G.pending = []; G.fight = {B: R.makeBattle(G, bare(me), A, bare(foe), B, 7), opp: 1, kind: 'pvp'}; for (const p of G.players) p.hp = 60; }, strong = [spec('grootslang', 3, 3, 5), spec('sphinx', 3, 2, 5)], weak = [spec('jackal', 1, 3, 2)];
+  me.walls = W([[1, 6], [2, 6]]); foe.walls = W([[4, 6], [5, 6]]); me.stones = foe.stones = 0; G.round = 8; G.quarried = R.stageOf(G); fight(strong, weak); R.finishFight(G); assert.deepEqual(foe.walls.slice(0, 1), W([[4, 6]])); assert(me.stones >= 1 && me.walls.length === 2);
+  me.stones = 0; const theirs = foe.walls.length; fight([spec('jackal', 1, 3, 5)], strong.map(u => ({...u, r: 2}))); R.finishFight(G); assert.deepEqual(me.walls, W([[1, 6]])); assert(foe.walls.length > 0 && theirs >= 0);
+  for (let seed = 1; seed < 6; seed++) play(land({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined}));
 }
 
 // storage that refuses: the win is reported as not kept

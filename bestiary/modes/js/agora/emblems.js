@@ -38,6 +38,11 @@ const P = {
   field: 'M12 21.5V9M12 9c-2-1.5-2-4.5 0-7 2 2.5 2 5.5 0 7ZM12 13c-2.5.2-4-1.3-4-3.7 2.5 0 4 1.3 4 3.7ZM12 13c2.5.2 4-1.3 4-3.7-2.5 0-4 1.3-4 3.7ZM12 17c-2.5.2-4-1.3-4-3.7 2.5 0 4 1.3 4 3.7ZM12 17c2.5.2 4-1.3 4-3.7-2.5 0-4 1.3-4 3.7ZM4 21.5h16',
   // the Salt Road: a mat, and what has been left beside it
   mat: 'M2.5 20.5 6 13.5h12l3.5 7ZM8.5 13.5l-1.7 7M15.5 13.5l1.7 7M4.4 17h15.2M8 10.5a1.5 1.5 0 1 0 .01 0ZM12 10.5a1.5 1.5 0 1 0 .01 0ZM16 10.5a1.5 1.5 0 1 0 .01 0ZM10 7a1.5 1.5 0 1 0 .01 0ZM14 7a1.5 1.5 0 1 0 .01 0ZM12 3.5a1.5 1.5 0 1 0 .01 0Z',
+  // the Last Pool: a drop over still water
+  pool: 'M12 2.5c3 3.6 4.4 5.9 4.4 8a4.4 4.4 0 0 1-8.8 0c0-2.1 1.4-4.4 4.4-8ZM2 18c2.5-1.8 5 1.8 7.5 0s5 1.8 7.5 0 3.7.6 5 .3M5 21.6c2.3-1.3 4.6 1.3 7 0s4.7 1.3 7 0',
+  // the House of Stone: a course of dry stone, with the marks of a chevron
+  wall: 'M2.5 20.5h19M3.5 20.5v-4.6h5.6v4.6M9.1 20.5v-4.6h6v4.6M15.1 20.5v-4.6h5.4v4.6M5.6 15.9v-4.5h6.2v4.5M11.8 15.9v-4.5h6.6v4.5M3.5 15.9h17M5.6 11.4h12.8M6.5 7.6 9.2 4.4l2.8 3.2 2.8-3.2 2.7 3.2',
+  bow: 'M6 3c9 1 14 6 15 15M6 3l15 15M3 21 14.5 9.5M11 9l4-.5-.5 4M3 21l1-4M3 21l4-1',
   // the senate, the works and the vault
   law: 'M7 3.5h12v14a3 3 0 0 1-3 3H5a3 3 0 0 0 3-3v-14M5 20.5a3 3 0 0 1-3-3h6M11 8h5M11 11.5h5M11 15h3',
   book: 'M12 6.5C9.5 4.8 6 4.5 3 5v13c3-.5 6.5-.2 9 1.5 2.5-1.7 6-2 9-1.5V5c-3-.5-6.5-.2-9 1.5ZM12 6.5v13',
@@ -86,4 +91,4 @@ const P = {
 export const emblemArt = (id, cls = '') => P[id] ? `<svg class="emb${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[id]}"/></svg>` : '';
 export const EMBLEMS = Object.keys(P);
 // the emoji the rule cards (howto.js) and layers (layers.js) are written with, and the emblem each one stands for
-export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools'};
+export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools', '💧': 'pool', '🏹': 'bow'};

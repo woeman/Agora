@@ -9,6 +9,7 @@ import {createVoices,hasVoice} from '../../../js/creature-voices.js';
 import {HIT} from '../../../js/finishers/stage.js';
 import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
+import {HALF} from '../../../js/sim.js';
 import {startMeter} from '../../../js/fight-stats.js';
 import {byId} from '../../../js/data.js';
 import {showTarget, finale} from '../../../js/readability.js';
@@ -114,7 +115,7 @@ function setSceneArena(board, region, phase) {
   if (build) {
     const was = board.arena;
     board.setArena(region, theme, b=>build(b,branch,effects));
-    if (board.arena !== was) { board.arena.sea?.(...sea); board.arena.fields?.(crops); }
+    if (board.arena !== was) { board.arena.sea?.(...sea); board.arena.fields?.(crops); board.arena.walls?.(laid, true); }
   } else {
     board.setArena(region, theme);
     board.nocturne?.(isNocturne());
@@ -771,10 +772,23 @@ export function guideTiles(hi) {
 let flooded = [];
 const FLOODC = {r: .05, g: .55, b: .85};
 export function floodTiles(list) { flooded = list || []; }
+// the House of Stone: [{c, r}] for every wall, on either half. `quiet` clears the other side's away without a tumble, between fights
+let laid = [];
+export function wallTiles(list, quiet = false) {
+  const same = (a, b) => a.length === b.length && a.every((w, i) => w.c === b[i].c && w.r === b[i].r); if (same(list, laid)) return;
+  const arena = B3?.arena; if (quiet && laid.some(w => w.r < HALF)) arena?.walls?.(laid.filter(w => w.r >= HALF), true);
+  laid = list.map(w => ({c: w.c, r: w.r})); arena?.walls?.(laid);
+}
+// the Last Pool: the squares at the water, damp until a side drinks from them, then lit for that side
+let shore = null, drinking = null;
+const DAMP = {r: .1, g: .5, b: .55}, DRINK = {A: {r: .1, g: .62, b: 1}, B: {r: 1, g: .22, b: .16}}, GLOW = {A: [.02, .2, .36], B: [.36, .05, .03]};
+export function shoreAt(has) { shore = has; }
+export function shoreTiles(side) { if (side === drinking) return; drinking = side; if (B3?.battle) lightTiles(B3, null); }
 const isFlooded = d => flooded.some(f => f.c === d.c && f.r === d.r);
 function lightTiles(b, hi) {
   for (const t of b.tiles) { const h = hi ? hi(t.userData) : '', c = t.material.color; c.copy(t.userData.base);
     if (isFlooded(t.userData) && !h) { c.lerp(FLOODC, .85); t.material.emissive?.setRGB(0, .16, .26); continue; }
+    if (!h && shore?.(t.userData.c, t.userData.r)) { c.lerp(drinking ? DRINK[drinking] : DAMP, .8); t.material.emissive?.setRGB(...drinking ? GLOW[drinking] : [0, .07, .08]); continue; }
     if(h==='target' || h==='swap' || h==='blocked') {
       const active=h==='target', swap=h==='swap';
       c.lerp(active?GOLDC:swap?{r:.55,g:.24,b:1}:{r:.78,g:.1,b:.08},.8);

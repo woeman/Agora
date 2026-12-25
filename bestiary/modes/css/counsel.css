@@ -78,7 +78,8 @@ body:has(#counsel3>.entrance) #restoreHud.cue::after{display:none}
 .deed li{display:grid;grid-template-columns:auto 1fr;column-gap:7px;align-items:baseline}
 .deed li+li{margin-top:5px;padding-top:4px;border-top:1px solid #ffffff1f}
 .deed span{grid-column:1/-1;font:600 15px/1.15 'Cormorant Garamond',Georgia,serif;color:#ffe2a9}
-.deed.theirs span{color:#ffb7be}
+.deed.theirs li{grid-template-columns:auto 1fr}.deed.theirs li b{grid-area:auto}
+.deed.theirs li span{grid-area:auto/1/auto/-1;text-align:left;color:#ffb7be}
 .deed b{font:700 26px/1.05 'Cinzel',Georgia,serif;color:#fff;font-variant-numeric:tabular-nums;transform-origin:0 70%}
 .deed li+li b,.deed.theirs b{font-size:18px}
 .deed small{font:600 13px/1.15 var(--ui);color:#d5ddeb}
