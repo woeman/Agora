@@ -41,6 +41,7 @@ import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
 import {sidestep,stagger,heavy,footwork,impact, fell, stepRate} from './footwork.js';
 import {createFinishers} from './finishers.js';
+import {LAYER as FILM} from './finishers/film.js';
 import {straighten,perform,settle,resetSignature} from './signatures.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
@@ -1729,9 +1730,18 @@ export class Board {
       this.paintBoard(rect,v);
     }finally{back?.()}
   }
+  // A finishing move's film covers the whole frame: draw it and its sparks, and leave the court and its shadows alone.
+  paintFilm() {
+    this.battleLight.paint(this.C,this.finishers);
+    const {layers}=this.C,mask=layers.mask,{shadowMap}=this.R,auto=shadowMap.autoUpdate;
+    layers.set(FILM);shadowMap.autoUpdate=false;
+    try{this.R.render(this.S,this.C)}
+    finally{layers.mask=mask;shadowMap.autoUpdate=auto}
+  }
   paintBoard(rect,v) {
+    if(this.finishers?.covers)return this.paintFilm();
     this.arena?.placeShadows?.(this.figs);
-    this.battleLight?.paint(this.C,this.finishers?.on?this.finishers.draw:null);
+    this.battleLight?.paint(this.C,this.finishers?.on?this.finishers:null);
     chooseDetail(this);
     this.backstage?.tick();
     // On a phone the perimeter view can put the camera more than forty

@@ -6,6 +6,7 @@
 // =====================================================================
 import {readMix,createSoundscape} from './nocturne-sound.js';
 import {createVoices,hasVoice} from '../../../js/creature-voices.js';
+import {HIT} from '../../../js/finishers/stage.js';
 import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
@@ -252,7 +253,6 @@ export function moveSound(kind,delay=0,strength=1){
     air(t0,.05,6000,3000,.7,.07,'highpass');
     if(kind==='lock'){tone(t0+.07,f*1.03,f*1.03,.5,.03,'triangle');air(t0+.04,.45,2600,1800,6,.05);last=t0+.9;}
   }
-  else if(kind==='rise'){air(t0,.92,180,2600,2.2,.13);tone(t0,46,92,.95,.12);last=t0+1;}
   else if(kind==='finish'){tone(t0,88,27,1.15,.5);tone(t0,176,40,.3,.22,'triangle');air(t0,.7,1500,90,.6,.3,'lowpass');last=t0+1.3;}
   else if(kind==='heavy'){tone(t0,120,42,.4,.34);air(t0,.16,900,180,.8,.18,'lowpass');last=t0+.5;}
   end(last);
@@ -302,11 +302,13 @@ async function initialiseBoard() {
       contactSound(event,critical,source);
       if(event.t==='die')b.arena?.knockout?.(b.byUid(event.u)?.g.position); // Saga II's gallery stands
     };
-    // A finishing move: the creature's own spell, wound up to land with it, over one deep blow.
-    b.onFinisher=(part,a,v,contact)=>{
+    // A finishing move brings its film's own sound, over one deep blow. Until that is decoded, the creature's spell stands in.
+    b.onReel=voices.film;
+    b.onFinisher=(part,a,v,at)=>{
+      if(part==='over')return voices.stopFilm();
       if(skip||!b3on)return;
-      if(part==='begin'){say(a,'cast',{contact,speed:1,gain:1.2});moveSound('rise',0,1)}
-      else moveSound('finish',0,1);
+      if(part==='sound' && !voices.playFilm(a.cid,at))say(a,'cast',{contact:(HIT-at.at)/at.rate,speed:1,gain:1.2});
+      else if(part==='land')moveSound('finish',0,.6);
     };
     b.onMove=(kind,f,delay)=>{if(!skip&&b3on)moveSound(kind,delay)};
     b.perspectiveCamera = b.C;

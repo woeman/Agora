@@ -1,6 +1,7 @@
 // Two dynamic meshes for the whole battle. Soft occluding smoke and deep water
 // go first, then light. Geometry is world-sized and depth tested against the court.
 import * as T from 'three';
+import {LAYER as FILM} from './finishers/film.js';
 const V=T.Vector3, tau=2*Math.PI;
 const clamp=t=>Math.min(1,Math.max(0,t));
 const ease=t=>{const x=clamp(t);return x*x*(3-2*x)};
@@ -96,19 +97,6 @@ const fragmentShader=`
     }else if(k<8.5){
       // Irregular scorched footprints, with a clear, dark centre.
       a*=(1.-smoothstep(.58,.98,r+.125*(vapour(7.*p+t)-.8)));
-    }else if(k>11.5){
-      // A finishing move's cut-outs (finishers/stage.js): 15 engraved, 14 flat, 13 a
-      // hard round, 12 the dark that closes round a pair.
-      if(k<12.5)a*=smoothstep(.05,.34,r);
-      else if(k<13.5)a*=1.-smoothstep(1.-max(.004,fwidth(r)*1.5),1.,r);
-      if(t>0.){
-        // Cut like an old plate: lines that thicken as the colour darkens. t is the size of a pixel, so they never crawl.
-        vec2 g=gl_FragCoord.xy/t;
-        float l=dot(c,vec3(.3,.59,.11));
-        float cut=sin(g.x*.72+g.y*.9+2.4*sin(g.y*.031+g.x*.013));
-        c*=mix(.42,1.,smoothstep(-.3,.5,cut+l*4.2-.75));
-        c*=.93+.16*rnd(floor(g*.8));
-      }
     }else{
       // Pigmented ridges and a paired row of suckers on a twisting arm.
       float rough=noise(p*vec2(47.,5.));
@@ -161,13 +149,8 @@ function batch(group,add,limit){
       write(p.x+dx+hx,p.y+dy+hy,p.z+dz+hz,1,1,c,a,k,t);
       write(p.x-dx+hx,p.y-dy+hy,p.z-dz+hz,-1,1,c,a,k,t);
     },
-    // Four corners placed by hand, each with its own colour. Position triples in `at`, in order round the edge.
-    corners(at,c0,c1,c2,c3,a,k,t=0){
-      if(n>=data.length||a<.003)return;
-      write(at[0],at[1],at[2],-1,-1,c0,a,k,t);write(at[3],at[4],at[5],1,-1,c1,a,k,t);
-      write(at[6],at[7],at[8],1,1,c2,a,k,t);write(at[9],at[10],at[11],-1,1,c3,a,k,t);
-    },
-    front(on){mesh.renderOrder=(on?900:0)+(add?10:9)},
+    // A finishing move's sparks (finishers.js) go over its film, and are drawn with it.
+    front(on){mesh.renderOrder=(on?900:0)+(add?10:9);on?mesh.layers.enable(FILM):mesh.layers.disable(FILM)},
     end(){
       mesh.visible=n>0;geo.setDrawRange(0,n/44*6);
       if(n){buffer.clearUpdateRanges();buffer.addUpdateRange(0,n);buffer.needsUpdate=true}
@@ -182,7 +165,7 @@ const pearl=0xfff1ce, sea=0x89e6fb, gold=0xffb354;
 export function nocturneEffects(scene,lite){
   const group=new T.Group();
   group.name='Nocturne · battle light'; scene.add(group);
-  const glow=batch(group,true,lite?1100:3500), smoke=batch(group,false,lite?620:1100);
+  const glow=batch(group,true,lite?1100:3500), smoke=batch(group,false,lite?240:740);
   // Keep the number of lights fixed, so individual impacts cannot force the
   // renderer to recompile all the champion and court shaders.
   const lamps=Array.from({length:lite?1:2},()=>{
@@ -522,23 +505,23 @@ export function nocturneEffects(scene,lite){
     p.y=Math.max(.12,p.y+.39*f.size);
     return p;
   }
-  // `over` draws a finishing move across the whole picture, after everything else.
-  function paint(camera,over=null){
-    if(!cues.length&&!glowMeshActive&&!over)return;
-    glowMeshActive=cues.length>0||!!over;
-    smoke.front(!!over);glow.front(!!over);
+  // `film` is a finishing move that is playing: its sparks come last, and while it covers the frame nothing else is needed.
+  function paint(camera,film=null){
+    if(!cues.length&&!glowMeshActive&&!film)return;
+    glowMeshActive=cues.length>0||!!film;
+    glow.front(!!film);
     camera.updateMatrixWorld();
     right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1);
     view.setFromMatrixColumn(camera.matrixWorld,2);
     for(const l of lamps)l.intensity=0;
-    for(const e of cues){
+    if(!film?.covers)for(const e of cues){
       const t=e.age/e.life;
       if(e.style==='passage')passage(e,t);
       else if(e.style==='impact')impact(e,t);
       else if(e.style==='sign')e.draw(brush,e,t);
       else invocation(e,t);
     }
-    over?.(smoke,glow,camera);
+    film?.draw(glow,camera);
     smoke.end();glow.end();
   }
   function reset(){

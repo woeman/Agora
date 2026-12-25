@@ -4,7 +4,7 @@ import {Group} from 'three';
 import {Board} from './board.js';
 import {createBattle} from './sim.js';
 import {byId} from './data.js';
-import {finishers} from './finishers.js';
+import {finishers,HIT} from './finishers.js';
 import {createVoices} from './creature-voices.js';
 
 const $=id=>document.getElementById(id),show=$('show'),say=$('say');
@@ -14,7 +14,12 @@ board.setArena('preview',null,()=>({nocturne:true,root:new Group(),update(){},le
   tileColors:[0x4c5f86,0x42537a,0x5a5478,0x4f4a6c]}));
 let audio=null;
 const voices=createVoices({context:()=>audio,level:()=>1});
-board.onFinisher=(part,a,v,contact)=>{if(part==='begin')voices.play(a.cid,'cast',{star:3,pan:0,speed:1,contact,gain:1.2});else voices.play(v.cid,'death',{star:1,pan:0,speed:1})};
+board.onReel=voices.film;
+board.onFinisher=(part,a,v,at)=>{
+  if(part==='sound' && !voices.playFilm(a.cid,at))voices.play(a.cid,'cast',{star:3,contact:HIT-at.at,gain:1.2});
+  if(part==='land')voices.play(v.cid,'death');
+  if(part==='over')voices.stopFilm();
+};
 
 function fit(){
   const w=show.clientWidth,h=show.clientHeight;if(!w||!h)return;
@@ -35,7 +40,8 @@ async function play(id){
   board.sync(battle.units.map(u=>({key:'b'+u.uid,cid:u.cid,star:u.star,side:u.side,zone:'board',unit:u,r:u.r,c:u.c})),battle);
   fit();
   const [a,v]=battle.units;a.target=v;v.target=a;v.slainBy=a.uid;
-  const ready=()=>[...board.figs.values()].every(f=>f.acts) && Object.values(board.models).every(m=>m.state!=='loading');
+  const reel=board.finishers.prepare(id);
+  const ready=()=>reel?.ready && [...board.figs.values()].every(f=>f.acts) && Object.values(board.models).every(m=>m.state!=='loading');
   for(const until=performance.now()+30000;!ready() && performance.now()<until;)await new Promise(r=>setTimeout(r,80));
   await new Promise(r=>setTimeout(r,500));
   if(mine!==turn)return;

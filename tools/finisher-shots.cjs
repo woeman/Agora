@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Contact sheets of the three-star finishing moves (bestiary/js/finishers.js), for checking them by eye.
-//   node tools/finisher-shots.cjs [roc ghoul ...] [shape=desk|phone] [lite=1] [by=N per sheet] [out=/tmp/out]
-// A row per creature, frames left to right in seconds; the blow lands at 0.95. One pair of stand-ins plays them all.
+//   node tools/finisher-shots.cjs [roc ghoul ...] [shape=desk|phone] [lite=1] [by=N per sheet] [times=.2,.6] [films=dir] [out=/tmp/out]
+// A row per creature, frames left to right in seconds; the blow lands at 1.2. One pair of stand-ins plays them all.
+// A browser that cannot play H.264 (Playwright's own Chromium) needs films=dir, a folder of the same films as <id>.webm.
 const http=require('http'),fs=require('fs'),path=require('path');
 const {chromium}=require('playwright');
 const ROOT=path.join(__dirname,'..'),args=process.argv.slice(2);
 const A=Object.fromEntries(args.filter(x=>x.includes('=')).map(x=>x.split('='))),names=args.filter(x=>!x.includes('='));
-const OUT=A.out||'/tmp/out',PHONE=A.shape==='phone',[W,H]=PHONE?[230,500]:[448,252],TIMES=(A.times||'.3,.55,.78,.92,1.02,1.3').split(',').map(Number),BY=+(A.by||(PHONE?3:6));
+const OUT=A.out||'/tmp/out',PHONE=A.shape==='phone',[W,H]=PHONE?[230,500]:[448,252],TIMES=(A.times||'.2,.55,.9,1.15,1.25,1.6,2.02').split(',').map(Number),BY=+(A.by||(PHONE?3:6));
 const MT={'.html':'text/html','.js':'text/javascript','.glb':'model/gltf-binary','.webp':'image/webp','.json':'application/json','.wasm':'application/wasm'};
-const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent(q.url.split('?')[0])),(e,b)=>{r.writeHead(e?404:200,{'content-type':MT[path.extname(q.url.split('?')[0])]||'application/octet-stream'});r.end(b)})).listen(0);
+const find=u=>A.films&&u.startsWith('/bestiary/art/finishers/')?path.join(A.films,path.basename(u,'.mp4')+'.webm'):path.join(ROOT,u);
+const srv=http.createServer((q,r)=>fs.readFile(find(decodeURIComponent(q.url.split('?')[0])),(e,b)=>{r.writeHead(e?404:200,{'content-type':MT[path.extname(q.url.split('?')[0])]||'application/octet-stream'});r.end(b)})).listen(0);
 (async()=>{
   fs.mkdirSync(OUT,{recursive:true});
   const br=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -30,13 +32,18 @@ const srv=http.createServer((q,r)=>fs.readFile(path.join(ROOT,decodeURIComponent
   for(const id of names.length?names:ids){
     const urls=await pg.evaluate(async([u,id,times])=>{
       const F=(await import('/bestiary/js/finishers.js')).finishers,a=B.byUid(u.A),v=B.byUid(u.V),cid=a.cid,keep=F[cid];
-      const R=await import('/bestiary/js/finishers/reels.js');const reel=B.finishers.prepare(id);if(reel)for(let i=0;i<100&&!reel.ready;i++)await new Promise(r=>setTimeout(r,50));B.finishers.showAs=id;F[cid]={...F[id],col:(await import('/bestiary/js/signatures.js')).signatureOf({cid:id})?.col};B.battle.t=(B.battle.t||0)+20;v.unit.slainBy=u.A;
+      const get=async id=>{const reel=B.finishers.prepare(id);for(let i=0;i<200&&!reel.ready;i++)await new Promise(r=>setTimeout(r,50));return reel};
+      await get(cid);const reel=await get(id);if(!reel.ready)return ['its film did not load'];
+      reel.video.play=()=>Promise.reject();       // turned by hand here, a frame at a time
+      B.finishers.showAs=id;F[cid]={...F[id],col:F[id].col||(await import('/bestiary/js/signatures.js')).signatureOf({cid:id})?.col};
+      B.battle.t=(B.battle.t||0)+20;v.unit.slainBy=u.A;
       B.finishers.cancel();B.battle={...B.battle,over:true};v.unit.alive=false;   // the last blow of a new fight, which always earns one
       const job=B.finishers.plan(v);if(!job)return ['no plan'];
       B.finishers.begin(job,()=>{},null);
       const list=[];let t=0;
-      for(const stop of times){const n=Math.max(1,Math.round((stop-t)*60));for(let i=1;i<=n;i++)lab.step(1000/60,false);t+=n/60;B.paintFrame();list.push(document.getElementById('cv').toDataURL('image/jpeg',.88))}
-      F[cid]=keep;return list;
+      for(const stop of times){const n=Math.max(1,Math.round((stop-t)*60));for(let i=1;i<=n;i++)lab.step(1000/60,false);t+=n/60;
+        await new Promise(r=>{reel.video.addEventListener('seeked',r,{once:true});reel.video.currentTime=stop});reel.texture.needsUpdate=true;B.paintFrame();list.push(document.getElementById('cv').toDataURL('image/jpeg',.88))}
+      B.finishers.cancel();F[cid]=keep;return list;
     },[u,id,TIMES]);
     if(!urls[0].startsWith('data:')){console.log(id,urls[0]);continue}
     rows.push({id,urls});
