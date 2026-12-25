@@ -42,11 +42,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   background-blend-mode:soft-light;background-clip:text;-webkit-background-clip:text;
   filter:drop-shadow(0 2px 0 #473319) drop-shadow(0 4px 12px #000);
 }
-.procession .subtitle{
-  width:84%;font:500 clamp(12px,calc(var(--w)*.038),17px)/1.3 Cinzel,Georgia,serif;
-  letter-spacing:.28em;color:#dac49e;white-space:nowrap;gap:9px;
-}
-.procession .subtitle::before,.procession .subtitle::after{opacity:.75}
 .procession nav {
   width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(7px,1.36vh,16px) 0;
   margin:clamp(18px,4.3vh,58px) auto 0;padding:0;filter:drop-shadow(0 4px 6px #0009);
@@ -66,10 +61,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   clip-path:var(--rim);background:var(--basalt),var(--tarnish);background-blend-mode:soft-light;
   box-shadow:inset 0 1px #ffeecc66,inset 0 -2px #231b14;
   text-shadow:0 -1px #000,0 1px #000,0 2px 6px #02070b;
-}
-.procession #play{
-  --patina:#314356;--deep:#0c151f;--reflex:#b3d6fd32;
-  --tarnish:linear-gradient(124deg,#403d31,#a59470 16%,#665743 21%,#46483f 43%,#ada179 58%,#665f50 79%,#9b8e6f);
 }
 .procession .tablet::before,.procession .tablet::after{
   content:"";position:absolute;pointer-events:none;clip-path:inherit;z-index:-1;
@@ -96,7 +87,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   position:absolute;height:74%;width:16%;left:6%;top:13%;overflow:visible;
   filter:drop-shadow(0 -1px #010405) drop-shadow(0 1px 1px #050503);
 }
-.procession #play .die{filter:grayscale(.54) drop-shadow(0 1px 1px #020304)}
 .procession .tablet span{
   font:600 clamp(18px,calc(var(--w)*.057),27px)/1.14 Cinzel,Georgia,serif;letter-spacing:.022em;
   color:#f0dfbc;
@@ -105,22 +95,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   font:normal clamp(12px,calc(var(--w)*.039),17px)/1.14 Georgia,serif;
   letter-spacing:.016em;color:#c4c6b4;
 }
-.procession #play small{color:#b4c2cc}
-.procession .inscription,.procession .returning{
-  display:flex;align-items:center;justify-content:center;
-  font:600 clamp(13px,calc(var(--w)*.044),20px)/1.2 Cinzel,Georgia,serif;
-  letter-spacing:.032em;white-space:nowrap;
-  background:linear-gradient(90deg,transparent,#d0b98480,transparent) 0 0/100% 1px no-repeat,
-    linear-gradient(90deg,transparent,#d0b98465,transparent) 0 100%/100% 1px no-repeat,
-    radial-gradient(ellipse at center,#040a0bbf,transparent 72%);
-}
-.procession .returning{grid-column:1/-1;gap:14px}
-.procession .returning small{font:italic 16px Georgia,serif}
-.procession .learn{
-  justify-self:center;grid-column:1/-1;
-  display:inline-flex;align-items:center;font:italic 600 clamp(17px,calc(var(--w)*.048),22px) 'Cormorant Garamond',Georgia,serif;
-  color:#c6bda4;
-}
 @media (hover:hover){
   .procession main a:hover{filter:brightness(1.24);color:#fff2cd}
   .procession .tablet:hover::before{background-position:52% 72%,32% 0,0 0,0 0}
@@ -128,11 +102,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
 .procession main a:active{filter:brightness(.87);transform:translateY(1px)}
 .procession main a:focus-visible{outline:2px solid #f4ddb0;outline-offset:-3px;filter:brightness(1.4)}
 .procession .tablet:focus-visible::after{border:2px solid #ffefc3}
-@media(max-aspect-ratio:1/1), (max-height:490px){
-  .procession .returning{grid-column:auto;gap:1px;flex-direction:column;font-size:13px}
-  .procession .returning small{font-size:13px}
-  .procession .returning:not([hidden]) + .learn{grid-column:auto;padding:3px;font-size:17px}
-}
 @media(max-height:670px){
   .procession main{--w:clamp(266px,29vw,347px)}
   .procession nav{margin-top:15px;row-gap:7px}
@@ -160,7 +129,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   .procession nav{margin-top:9px;row-gap:4px}
 }
 @media(max-aspect-ratio:1/1) and (max-height:635px){
-  .procession .subtitle{display:none}
   .procession main .seal{height:0;overflow:hidden}
   .procession .tablet{--plate:51px;gap:1px}
   .procession nav{margin-top:5px;row-gap:3px}
@@ -176,11 +144,9 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
   .procession .tablet{--plate:54px}
   .procession .tablet span{font-size:16px}
   .procession .tablet small{font-size:12px}
-  .procession .inscription{font-size:12px;letter-spacing:0}
 }
 @media(max-height:376px) and (orientation:landscape){
   .procession .seal{height:0;overflow:hidden}
-  .procession .subtitle{display:none}
   .procession nav{row-gap:3px;margin-top:4px}
   .procession .tablet{--plate:50px}
   .procession .tablet small{line-height:1}
@@ -201,7 +167,6 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
 #sagaDoor input{flex:1;min-width:0;min-height:40px;font-size:17px;color:#ffefcf;background:#0d2535;border:1px solid #b69a65a6;border-radius:6px;padding:5px 9px}
 #sagaDoor label{gap:12px}#sagaDoor p{margin:4px 0 0;min-height:1.4em;color:#ffc9a3;text-align:center}
 #sagaDoor .stone{margin-top:8px}
-.procession #beasts{--patina:#4a3a2c;--deep:#17100c;--reflex:#e8bd8a2e}
 @media(max-height:670px){.procession .tablet{--plate:68px}}
 @media(max-aspect-ratio:1/1){.procession .tablet{--plate:clamp(60px,9svh,86px)}}
 @media(max-height:490px) and (orientation:landscape){
@@ -210,3 +175,30 @@ body.procession:is(.diving,.rising)::before,.procession:is(.diving,.rising) main
 }
 /* The tablets' gold comes from the seal's gradient, which a display:none seal would take with it. */
 @media(max-height:565px) and (orientation:landscape){.procession .seal{display:block;height:0;overflow:hidden}}
+
+/* A quieter column (Will, Dec 25: tidy the title, let the face be the eerie part). One drowned slate for all
+   three tablets, words set beside their medals on one left edge, and gold that only wakes under the hand. */
+.procession .tablet{
+  --patina:#1c3236;--deep:#070f12;--reflex:#8fc3bb1c;
+  --tarnish:linear-gradient(116deg,#2c2a20,#7d6d4a 14%,#443d2b 30%,#2e2c23 48%,#85714c 62%,#3d382a 80%,#6f6041);
+  align-items:flex-start;padding:6px 5% 7px calc(6% + var(--plate)*.86);
+}
+.procession .tablet .die{left:5.5%;width:auto;aspect-ratio:1;height:66%;top:17%;opacity:.86}
+.procession .tablet span{letter-spacing:.045em;color:#e4d6b6}
+.procession .tablet small{color:#9fb0a9}
+.procession .tablet::after{opacity:.5}
+.procession nav{row-gap:clamp(8px,1.5vh,14px)}
+.procession h1{margin-top:.04em}
+@media (hover:hover){.procession .tablet:hover{--reflex:#a1d3bd4d}.procession .tablet:hover .die{opacity:1}}
+/* The arch ends just short of a wide screen's corner; keep that gap in the dark. */
+body.procession::before{
+  background:radial-gradient(circle at 0 0,#010709 0 4vw,transparent 11vw),
+    linear-gradient(90deg,#01090db8,#01090d73 22%,transparent 43%),
+    radial-gradient(ellipse 78% 70% at 62% 42%,transparent 55%,#00080c99);
+}
+@media(max-aspect-ratio:1/1){
+  body.procession::before{background:linear-gradient(transparent 44%,#03101680 59%,#02090be6 92%)}
+}
+@media(max-height:490px) and (orientation:landscape){
+  body.procession::before{background:linear-gradient(90deg,#01090deb,#01090dc7 26%,transparent 47%),radial-gradient(ellipse 78% 80% at 66% 42%,transparent 55%,#00080c80)}
+}
