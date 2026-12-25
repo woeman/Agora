@@ -86,7 +86,7 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
   const history=G.history,r=history[at],s=tally(history);
   const lead=s.roster[0],top=lead&&s.damage>0;
   const form=top&&(nightForm(lead.cid,lead.star)||rankForm(lead.cid,lead.star));
-  const opponent=r.opp==null?'Wild creatures':G.players[r.opp]?.name||'Rival';
+  const opponent=r.opp==null?(G.descent?r.r:'Wild creatures'):G.players[r.opp]?.name||'Rival';
   const attention=G.over?'Final standing':'Match in progress';
   const count=history.length,latest=count-1-at;
   const options=history.map((b,i)=>'<option value="'+i+'" '+(at===i?'selected':'')+'>'+escape(b.r)+' · '+outcome(b)+'</option>').join('');
@@ -97,10 +97,10 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
   const lastReport=latest===0?G.report:G.olderReports?.[latest-1];
   return `<section class="chronicle">
     <div class="chron-head">
-      <div><div class="chron-kicker">${sample?'Exhibition · simulated match':attention} · ${G.players.length} keepers</div>
+      <div><div class="chron-kicker">${sample?'Exhibition · simulated match':attention} ${G.descent?'':'· '+G.players.length+' keepers'}</div>
         <h2>${escape(title)}</h2>
         <p>${s.victories} won · ${s.losses} lost${s.draws?' · '+s.draws+' drawn':''} · Best streak ${s.longest}</p>
-        <p>${G.players[0].pvpWins} rival ${G.players[0].pvpWins===1?'win':'wins'} · Level ${G.players[0].lvl} · Round ${escape(history.at(-1).r)}</p>
+        <p>${G.descent?'':G.players[0].pvpWins+' rival '+(G.players[0].pvpWins===1?'win':'wins')+' · '}Level ${G.players[0].lvl} · ${G.descent?'':'Round '}${escape(history.at(-1).r)}</p>
         ${traits.length?'<p>'+traits.map(escape).join(' · ')+'</p>':''}
         ${record?'<p class="chron-record">'+escape(record)+'</p>':''}
       </div>
@@ -111,17 +111,17 @@ export function chronicle(G,{at=G.history.length-1,metric='dealt',scope='match',
     ${travel}
     <div class="chron-columns">
       <section>
-        <h3>Health by battle</h3>
+        <h3>${G.descent?'Lamps':'Health'} by battle</h3>
         ${trail(G,at)}
         <div class="chron-pick">${select('‹','Previous battle',-1,at===0)}
           <select aria-label="Battle round" data-battle>${options}</select>${select('›','Next battle',1,at===count-1)}</div>
         <div class="chron-versus" aria-live="polite"><b>${escape(opponent)}</b><span>${r.seconds!=null?r.seconds.toFixed(1)+'s':''}</span></div>
-        <p>${r.hp!=null?r.hp+' health left · ':''}${r.dmg?r.dmg+' health lost':'No health lost'}</p>
+        <p>${r.hp!=null?r.hp+(G.descent?' lamps left · ':' health left · '):''}${G.descent?(r.dmg?'A lamp went out':'No lamp lost'):r.dmg?r.dmg+' health lost':'No health lost'}</p>
         ${detail&&detail.dealt?'<p>'+escape(byId[detail.cid].name)+' led with '+number(detail.dealt)+' damage.</p>':''}
         ${lastReport?'<button class="btn chron-open" data-breakdown="'+latest+'">Full battle report ›</button>':''}
       </section>
       <section>
-        <div class="chron-switch">${scopeButton('match','Whole match')}${scopeButton('battle','Round '+escape(r.r))}</div>
+        <div class="chron-switch">${scopeButton('match','Whole match')}${scopeButton('battle',(G.descent?'':'Round ')+escape(r.r))}</div>
         <div class="chron-metrics">${metricButtons}</div>
         ${rows?table(rows,metric):'<p>Champion totals were unavailable for this round.</p>'}
         <p class="chron-key">${metric==='aid'?'Aid includes healing and shields. ':''}${scope==='match'?'Totals combine copies. Stars show the highest rank. '+(s.recorded!==count?s.recorded+' of '+count+' battles recorded.':''):''}</p>

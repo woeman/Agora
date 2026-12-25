@@ -140,3 +140,19 @@ body:has(#tale.open.on) :is(#arena3d,#gl3){visibility:visible}
 @media (max-height:480px){#tale .tale-lamps{display:none}#tale small{margin-top:0}#tale h2{font-size:30px;margin:4px 0 8px}#tale .say{font-size:19px}#tale .begin{margin-top:8px;min-height:44px}}
 @media (prefers-reduced-motion:reduce){#tale.on,#tale.off{animation:none}#tale.off{display:none}}
 body:has(#tale.on) :is(.at-tip,#sagaWater){visibility:hidden}
+
+/* The Endless Descent (js/agora/descent.js) */
+#act .pit{width:clamp(130px,30vh,240px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid #c9a869;-webkit-mask-image:linear-gradient(#000 55%,#0003);mask-image:linear-gradient(#000 55%,#0003)}
+@media (max-height:480px){#act .pit{width:96px}}
+html[data-arena-theme] #game.descent #lobby::before,#game.descent #lobby::before{content:"Below"!important}
+html[data-arena-theme] .descent #strip .round::before{content:none!important}
+#game.descent #lobby .pl.veil{grid-column:1/-1;grid-row:2/-1;font-style:italic}
+.house-rule{padding:8px 12px;border-left:2px solid #c9a869;background:#c9a8691f;text-align:left}
+.strange-list>div{display:flex;gap:12px;align-items:center;text-align:left;padding:8px 4px;border-bottom:1px solid #c9a86933}
+.strange-list>div>span{flex:1;min-width:0}
+.strange-list b,.strange-list small{display:block}
+.strange-list .emb{color:#f0cf86;flex:none;width:32px;height:32px}
+.last-team{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0}
+.last-team>span{width:52px;text-align:center}
+.last-team small{display:block;color:#f0cf86;font-size:11px}
+.res.deep .held{margin-top:14px}
