@@ -120,6 +120,7 @@ body:has(#act.on) .at-tip{visibility:hidden}
 #tale .tale-in{width:min(100%,620px)}
 #tale .tale-lamps{display:flex;justify-content:center;gap:clamp(4px,1.6vw,14px);height:clamp(84px,19vh,190px)}
 #tale .tale-lamps img{height:100%;width:auto;min-width:0}
+#tale .tale-lamps .giant{border:1px solid #c9a86988;border-radius:50%;aspect-ratio:1;object-fit:cover;object-position:50% 20%}
 #tale.open .tale-lamps{display:none}
 #tale small{display:block;margin-top:14px;font:600 clamp(15px,4vw,19px)/1 Cinzel,Georgia,serif;letter-spacing:.14em;color:#c9a869}
 #tale h2{margin:8px 0 12px;font:500 clamp(30px,8.4vw,54px)/1.05 Cinzel,Georgia,serif;color:#f6e6bd;text-shadow:0 2px 8px #000}

@@ -18,8 +18,8 @@ export const ENCOUNTERS = [
 ];
 // One giant for each region (js/agora/boss.js), a match of its own beside the numbered ones: nothing after it waits on it.
 export const BOSSES = [
-  {n: 101, num: 'Boss', name: 'Tiamat', mode: 'boss-tiamat', boss: 'tiamat', layers: ['scholarly'], arena: 'sanctuary', line: 'The first sea. Stand where the water isn’t.'},
-  {n: 102, num: 'Boss', name: 'Apep', region: 'africa', mode: 'boss-apep', boss: 'apep', layers: ['scholarly'], arena: 'black-land', line: 'It eats the sun. Stand in the light.'},
+  {n: 101, num: 'Boss', name: 'Tiamat', mode: 'boss-tiamat', boss: 'tiamat', layers: ['scholarly'], arena: 'salt-sea', line: 'The first sea. Stand where the water isn’t.'},
+  {n: 102, num: 'Boss', name: 'Apep', region: 'africa', mode: 'boss-apep', boss: 'apep', layers: ['scholarly'], arena: 'black-night', line: 'It eats the sun. Stand in the light.'},
 ];
 // Numbers run on through the regions, so the champion who leaves the Confluence walks into Africa. An encounter without a
 // region is in the Middle East.
@@ -49,7 +49,7 @@ export function win(n, traveller) {
   return store({...load(), won: [...new Set([...wins(), n])].sort((a, b) => a - b), from});
 }
 // the encounter that opens n. A boss waits on the last one built in its region, so it moves back as the region grows.
-const before = n => { const b = BOSSES.find(e => e.n === n); return b ? inRegion(regionOf(b)).findLast(e => e.mode).n : n - 1; };
+export const before = n => { const b = BOSSES.find(e => e.n === n); return b ? inRegion(regionOf(b)).findLast(e => e.mode).n : n - 1; };
 // who comes into encounter n: {cid, star, scars, by}, {alone: true}, or null when nothing was ever chosen
 export function arriving(n) {
   const t = load().from?.[before(n)];

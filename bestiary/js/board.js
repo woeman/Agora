@@ -74,6 +74,7 @@ import {sharePictures, retire} from './shared-pictures.js';
 import {paving, guardianGate} from './court.js';
 // Size pass (Will, Dec 18): cost counts for more, so the 4- and 5-cost beasts and the legends tower over the 1-costs.
 const figureSize=(id,star)=>.84+Math.min(10,byId[id].cost)*.08+(star-1)*.12;
+const BOSS_SIZE=2.4; // a Saga boss fills nine squares (modes/js/agora/boss.js)
 function tagHeight(f,fallback){
   const effect=f.seaFx || f.voidFx || f.eclipse || f.tide;
   return effect ? effect.tagHeight/f.size : fallback;
@@ -609,7 +610,7 @@ export class Board {
     for (const u of list) {
       let f = this.figs.get(u.key);
       const echo=u.cid==='nasnas' && !!u.unit?.clone;
-      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || !!f.plat !== !!u.plat || !!f.shade !== !!u.shade || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
+      if (!f || !!f.nasEcho !== echo || f.cid !== u.cid || f.star !== u.star || (f.big || 0) !== (u.big || 0) || !!f.plat !== !!u.plat || !!f.shade !== !!u.shade || f.side !== u.side || f.night !== !!this.arena?.nocturne) { if (f) { this.dropFigure(f); } f = this.figure(u); f.nasEcho=echo; this.figs.set(u.key, f); this.model(u.cid, f); }
       // Warm only the matching echo when its owner actually enters a fight.
       if(battle && u.cid==='nasnas' && !echo && !this.models[nightForm(u.cid,u.star).echoKey]){
         this.model(u.cid,{star:u.star,night:f.night,nasEcho:true,podium:()=>{}});
@@ -648,7 +649,7 @@ export class Board {
     return this.gly = {top: topMat, A: sideMat(0x2d5ea8), B: sideMat(0xa8322a)};
   }
   figure(u) {
-    const d = byId[u.cid], g = new THREE.Group(), size = figureSize(u.cid,u.star);
+    const d = byId[u.cid], g = new THREE.Group(), size = figureSize(u.cid,u.star)*(u.big?BOSS_SIZE:1);
     // an old carved stone plinth (Will: historic, not a glowing portal): the side painted in the team's colour, lapis blue or oxblood red
     const {parts, team} = plinth(this.glyphs(), {side: u.side, cost: eyeColour(d)});
     const body = new THREE.Group(); body.position.y = .1; body.scale.setScalar(size); g.add(body);
@@ -656,10 +657,10 @@ export class Board {
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.add(...parts);
     this.S.add(g);
-    const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them');
+    const el = document.createElement('div'); el.className = 'tag ' + (u.side === 'A' ? 'you' : 'them') + (u.big ? ' giant' : '');
     el.innerHTML = `<div class="st">${'★'.repeat(u.star + (u.plat ? 1 : 0))}</div><div class="hp"><i></i></div><div class="mp"><i></i></div>`;
     this.ov.appendChild(el);
-    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, shade: !!u.shade, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
+    const f = {key: u.key, cid: u.cid, star: u.star, plat: !!u.plat, shade: !!u.shade, big: u.big, side: u.side, g, body, el, size, bob: Math.random() * 6, lunge: 0, knock: 0, fade: 1};
     f.night=!!this.arena?.nocturne;
     // Until its 3D model arrives, the champion stands on its plinth as its painted cut-out, so the board is never empty.
     if (!body.children.length && typeof Image !== 'undefined') try {

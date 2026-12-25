@@ -103,6 +103,7 @@ export function haunt(G, B, army) {
   const P = phaseOf(G), u = B.units.find(u => u.big), plan = attacks(G, army), cycle = P.gap * plan.length;
   Object.assign(u, {boss: true, hp: G.boss.left, maxhp: G.boss.bars[G.boss.phase], atk: P.atk, as: P.as, arm: 25, range: 9, mana: 0, maxMana: 1e9, manaMul: 0, revive: 0, splash: .5, dodge: 0, crit: 0, items: [], cd: 1.5});
   B.boss = {uid: u.uid, plan, next: 0};
+  B.shun = (v, c, r) => v.side === 'A' && struck(plan[B.boss.next % plan.length], {c, r});
   const step = B.step;
   B.step = dt => {
     if (B.over) return;
@@ -110,6 +111,10 @@ export function haunt(G, B, army) {
     const lap = n => Math.floor(n / plan.length) * cycle + plan[n % plan.length].at;
     if (u.alive && !B.over) {
       if ((B.boss.told ?? -1) < B.boss.next && B.t >= lap(B.boss.next) - WARN) { B.boss.told = B.boss.next; B.events.push({t: 'omen', i: B.boss.next % plan.length, lag: WARN}); }
+      if ((B.boss.cast ?? -1) < B.boss.next && B.t >= lap(B.boss.next) - .6) { // its own great gesture, timed to land with the blow
+        const m = plan[(B.boss.cast = B.boss.next) % plan.length], v = B.units.find(v => v.alive && v.side === 'A' && struck(m, v)) || u.target;
+        if (v?.alive) B.events.push({t: 'cast', u: u.uid, name: m.name, target: v.uid});
+      }
       if (B.t >= lap(B.boss.next)) {
         const i = B.boss.next++ % plan.length, m = plan[i], hit = B.units.filter(v => v.alive && v.side === 'A' && struck(m, v));
         B.events.push({t: 'smite', i, hits: hit.map(v => v.uid)});
@@ -127,8 +132,9 @@ export function haunt(G, B, army) {
 export function settle(G, B) {
   const u = B.units.find(u => u.boss), was = health(G);
   G.boss.met++;
-  const broke = !u.alive, standing = B.units.some(v => v.alive && v.side === 'A');
+  let caught = 0; const broke = !u.alive, standing = B.units.some(v => v.alive && v.side === 'A');
   if (broke) { G.boss.phase++; G.boss.left = G.boss.bars[G.boss.phase] ?? 0; }
   else G.boss.left = Math.max(1, Math.round(u.hp));
-  return {broke, slain: broke && G.boss.phase >= G.boss.bars.length, took: was - health(G), caught: B.units.reduce((n, v) => n + (v.caught || 0), 0), dmg: broke ? 0 : toll(G.boss.met, standing)};
+  for (const v of B.units) if (v.side === 'A' && v.caught) caught += v.caught;
+  return {broke, slain: broke && G.boss.phase >= G.boss.bars.length, took: was - health(G), caught, dmg: broke ? 0 : toll(G.boss.met, standing)};
 }

@@ -888,7 +888,7 @@ export function finishFight(G) {
   if (G.on.political && me.statesman && L.STATESMAN_BY[me.statesman].tier === 1 && me.pvpWins >= L.STATESMAN_QUEST && !me.greatOffered) {
     me.greatOffered = true; G.pending.push({kind: 'statesman', options: [...shuffle(G.R, L.STATESMEN.filter(s => s.tier === 2)).slice(0, 2).map(s => s.id), me.statesman], title: 'A greater statesman answers your call'});
   }
-  G.history = G.history || []; G.history.push({r: rd.label, won, lost, dmg: res.dmg, opp: F.opp});
+  G.history = G.history || []; G.history.push({r: rd.label, won, lost, dmg: res.dmg, opp: F.opp, ...res.boss && {caught: res.boss.caught}});
   G.fight = null;
   endRound(G, {[me.id]: won ? 'won' : 'lost'});
   return res;

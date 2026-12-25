@@ -171,12 +171,13 @@ function basicTarget(B, u, normal) {
   return rival || normal;
 }
 
-// move one square toward a target, onto the free square that brings us closest
+// move one square toward a target, onto the free square that brings us closest. B.shun (a boss match): of two squares just
+// as good, the one its marks don't reach
 function stepToward(B, u, t) {
   let best = null, bd = cheb(u, t) + .5;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
     if (!dc && !dr) continue; const c = u.c + dc, r = u.r + dr; if (!free(B, c, r)) continue;
-    const d = cheb({c, r}, t) + (Math.abs(c - t.c) + Math.abs(r - t.r)) * .01;
+    const d = cheb({c, r}, t) + (Math.abs(c - t.c) + Math.abs(r - t.r)) * .01 + (B.shun?.(u, c, r) ? .005 : 0);
     if (d < bd) { bd = d; best = [c, r]; }
   }
   if (best) { u.c = best[0]; u.r = best[1]; emit(B, {t: 'move', u: u.uid}); }
@@ -488,7 +489,7 @@ function hopBeside(B, u, t) {
   let best = null, bd = Infinity; const w = 1 + (t.big || 0);
   for (let dc = -w; dc <= w; dc++) for (let dr = -w; dr <= w; dr++) {
     const c = t.c + dc, r = t.r + dr; if ((!dc && !dr) || !free(B, c, r)) continue;
-    const d = cheb({c, r}, u) + .01 * Math.abs(c - u.c); if (d < bd) { bd = d; best = [c, r]; }
+    const d = cheb({c, r}, u) + .01 * Math.abs(c - u.c) + (B.shun?.(u, c, r) ? .005 : 0); if (d < bd) { bd = d; best = [c, r]; }
   }
   u.hopped = true;
   if (!best) return false;

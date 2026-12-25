@@ -5,8 +5,10 @@
 // =====================================================================
 import * as R from './rules.js';
 import {depth, cuts} from './sundering-state.js';
-import {openSundering, crossSundering, fetchArena, changeArena, seaLevel} from './fight3d.js';
+import {openSundering, crossSundering, fetchArena, changeArena, seaLevel, bossFloor, bossRises, bossBlow} from './fight3d.js';
+import * as Giant from './boss-view.js';
 import * as L from './layers.js';
+import * as Boss from './boss.js';
 import * as Saga from '../saga-progress.js';
 import {scene as tale, sceneHtml} from './saga-story.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
@@ -146,6 +148,8 @@ const PREVIEW_ARENAS = {
   'sun-court':       {name: 'Sun Court'},
   'ishtar-gate':     {name: 'Ishtar Gate'},
   'black-land':      {name: 'The Black Land'},
+  'salt-sea':        {name: 'The Salt Sea'},
+  'black-night':     {name: 'The Black Land by Night'},
 };
 const sagaPreview = g => [R.inFinale(g) && ACT_ARENAS[g.act - 1], g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
 // the finale plays each act on its encounter's own arena
@@ -171,8 +175,9 @@ function begin(opts = {}) {
     return;
   }
   close();
-  const arriving = opts.trial || (opts.saga ? Saga.arriving(opts.sagaMap || 1) : null);
-  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, trial: !!opts.trial, sagaMap: opts.sagaMap, left: opts.sagaMap === 6 && !opts.trial ? Saga.leftBehind(6) : undefined, shallows: opts.shallows, previewArena: opts.previewArena});
+  let arriving = opts.trial || (opts.saga ? Saga.arriving(opts.sagaMap || 1) : null);
+  if (arriving && Saga.encounter(opts.sagaMap)?.boss) arriving = arriving.cid ? {...arriving, now: true} : null; // a boss match is short: your champion is there from the start
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, trial: !!opts.trial, sagaMap: opts.sagaMap, boss: opts.sagaMap && Saga.encounter(opts.sagaMap).boss, left: opts.sagaMap === 6 && !opts.trial ? Saga.leftBehind(6) : undefined, shallows: opts.shallows, previewArena: opts.previewArena});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   // The Shallows names its own arena (js/shallows-setup.js).
   if (!opts.resume && !opts.sagaMap && !opts.previewArena && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
@@ -237,7 +242,7 @@ async function tellStory(opening) {
   const el = $('tale') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'tale'}));
   const row = e.num === 'Finale' ? Saga.inRegion(Saga.regionOf(e)).slice(0, 5) : [e];
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', e.name);
-  el.innerHTML = `<div class="tale-in"><div class="tale-lamps" aria-hidden="true">${row.map(x => `<img src="../art/saga/lamp-${x.n}.webp" alt="">`).join('')}</div>
+  el.innerHTML = `<div class="tale-in"><div class="tale-lamps" aria-hidden="true">${e.boss ? `<img class="giant" src="../art/${e.boss}.webp" alt="">` : row.map(x => `<img src="../art/saga/lamp-${x.n}.webp" alt="">`).join('')}</div>
     <small>${esc(e.num)}</small><h2>${esc(e.name)}</h2>${sceneHtml(e.n, 'before')}<button type="button" class="begin">Begin</button></div>`;
   el.className = 'on' + (first ? ' open' : '') + (Saga.regionOf(e) === 'africa' ? ' africa' : '');
   const go = el.querySelector('button'); el.onkeydown = k => k.stopPropagation(); // the match's own keys wait
@@ -423,7 +428,7 @@ function drawLobby() {
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
 function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">${emblemArt('law')}<b>No law yet</b></span>`; return `<span class="chipx law" data-k="law">${emblemArt('law')}<b>${esc(R.lawName(G.law).name)}</b></span>`; }
 function drawStrip() {
-  const me = R.you(G), rd = R.roundAt(G), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? restDay().name : 'A rival';
+  const me = R.you(G), rd = R.roundAt(G), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? restDay().name : G.boss ? Giant.nameOf(G) : 'A rival';
   let h = `<span class="chipx round" data-k="round" title="${kind}">${rd.label}<span class="encounter"> · ${kind}</span></span>`;
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">${emblemArt('compass')} ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
@@ -443,7 +448,7 @@ function drawStrip() {
   }
   if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="${esc(byId[me.carry.cid].name)} waits outside" aria-label="${esc(byId[me.carry.cid].name)} waits outside"><span class="chron-face">${portrait(byId[me.carry.cid], undefined, Math.min(3, me.carry.star))}</span><b>${esc(byId[me.carry.cid].name)} waits</b></button>`;
   document.body.classList.toggle('finale', R.inFinale(G));
-  $('strip').innerHTML = h;
+  $('strip').innerHTML = h; Giant.draw(G);
   if (R.inFinale(G)) { // five rules' worth of chips: what this act turns on comes straight after the round
     const first = [['tide'], ['waits', 'bless'], ['tablet'], ['law', 'tablet'], ['gate', 'tide', 'tablet']][G.act - 1], round = $('strip').firstElementChild;
     for (const k of first.reverse()) { const c = $('strip').querySelector(`[data-k="${k}"]`); if (c) round.after(c); }
@@ -472,6 +477,7 @@ function inForce() {
     if (e.target.closest('[data-done]')) close();
   };
 }
+Giant.onTap(() => { if (!G?.boss || busy || G.pending.length) return; if (!Giant.meeting(G)) return toast(roundTip(), 4500); modal(Giant.sheet(G), false); $('box').onclick = e => { if (e.target.closest('[data-done]')) close(); }; });
 $('strip').onclick = e => { const b = e.target.closest('[data-k]'); if (b && G) stripChip(b.dataset.k); };
 function stripChip(k) {
   const me = R.you(G);
@@ -524,7 +530,7 @@ function drawWater() {
 const floods = () => G.on.water ? [L.floodTile(G.seed, 'A', COLS, ROWS), L.floodTile(G.seed, 'B', COLS, ROWS)] : [];
 function roundTip() {
   const rd = R.roundAt(G);
-  return rd.kind === 'pve' ? 'Wild creatures this round: win for item components.' : rd.kind === 'carousel' ? restDay().txt : 'This round you face one of your rivals, chosen as the fight opens.';
+  return rd.kind === 'pve' ? 'Wild creatures this round: win for item components.' : rd.kind === 'carousel' ? restDay().txt : G.boss ? `This round ${Giant.nameOf(G)} is waiting. Tap its health bar for what it will do.` : 'This round you face one of your rivals, chosen as the fight opens.';
 }
 
 // mid-stage there is no fight. Usually the carousel turns; Saga IV and V spend the day their own way.
@@ -650,7 +656,7 @@ function drawFloor() {
   for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : fit ? 'fit-' + fit(u) : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
   const rd = R.roundAt(G);
-  h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
+  h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : G.boss ? Giant.caption(G) : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.innerHTML = h+aimNote;
 }
@@ -660,17 +666,21 @@ function drawFloor3d(me, f, selU) {
   f.classList.add('shopping', 'in3d'); f.style.height = Math.round(CS * COLS * .7) + 'px';
   for (const el of [...f.children]) if (el.id !== 'gl3' && el.id !== 'ov3') el.remove();
   const rd = R.roundAt(G), selAt = selU != null ? me.board.find(u => u.uid === selU) : null;
-  let h = `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
+  let h = `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : G.boss ? Giant.caption(G) : 'Next: a rival, chosen as the fight opens'}</span>`;
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.insertAdjacentHTML('beforeend', h+aimNote);
   floodTiles(floods()); fieldTiles(fields());
-  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})),
+  plan3d(f, G.region || G.home, me.board.map(u => ({key: 'my' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: 'A', zone: 'board', c: u.c, r: u.r})).concat(Giant.seated(G)),
     sel?.type==='item' ? itemGuide(sel.idx) : tileGuide(selU), false, watching(me))?.trackPromotions(me);
+  if (G.boss) {
+    bossFloor(Giant.floor(G));
+    if (Giant.meeting(G) && G.boss.risen !== G.round) { G.boss.risen = G.round; bossRises(); }
+  }
   // Warm the models you are likely to see next (bench, shop and every rival's army) while you plan.
   if (planReady()) board3d().then(b => b?.preload?.([...me.bench, ...me.shop.filter(Boolean).map(cid => ({cid: cid.cid || cid, star: 1})),
-    ...G.players.filter(p => p !== me && p.hp > 0).flatMap(p => [...p.board, ...p.roster])]));
+    ...G.boss ? Giant.cast(G) : [], ...G.players.filter(p => p !== me && p.hp > 0).flatMap(p => [...p.board, ...p.roster])]));
 }
 // Any camera view works for placing and tapping champions (Will, Dec 18): the chosen view is kept, never snapped back.
 function tap3d(e) {
@@ -1282,6 +1292,7 @@ function standings(){
 }
 function showPlayer(p) {
   if (busy || !p) return;
+  if (p.boss) { modal(Giant.sheet(G), false); $('box').onclick = e => { if (e.target.closest('[data-done]')) close(); }; return; }
   const army=R.armyOf(G,p);
   const reserves=p.bot?p.roster.filter(u=>!army.some(x=>x.uid0===u.uid)):p.bench;
   let h = `<h2>${esc(p.bot ? p.name : 'You')}</h2>${p.title ? `<p><i>${esc(p.title)}</i></p>` : ''}<p>Health ${Math.max(0, p.hp)} · level ${p.lvl}${p.bot ? ` · ${p.gold} gold` : ''}${p.streak > 1 ? ` · won ${p.streak} in a row` : p.streak < -1 ? ` · lost ${-p.streak} in a row` : ''}</p>`;
@@ -1421,7 +1432,7 @@ function travellers() {
   return Object.values(best).sort((a, b) => b.scars - a.scars || (dealt[b.cid] || 0) - (dealt[a.cid] || 0));
 }
 function travelChoice() {
-  if (!G.travellers || !G.sagaKept) return '';
+  if (!G.travellers || !G.sagaKept || G.boss) return ''; // nobody travels on from a boss: the road goes on without it
   const now = G.travels, name = now?.cid && byId[now.cid].name;
   return `<section class="travel"><h3>${R.inFinale(G) ? 'Who walks through the gate with you?' : 'Who travels on with you?'}</h3><div class="travel-row" role="group" aria-label="Your final team">${G.travellers.map(t =>
     `<button type="button" data-travel="${t.cid}" aria-pressed="${t.cid === now?.cid}"${t.star > 3 ? ' class="plat"' : ''}><span class="chron-face">${portrait(byId[t.cid], undefined, Math.min(3, t.star))}</span><b>${esc(byId[t.cid].name)}</b><small>${stars(t.star)}</small></button>`).join('')}
@@ -1445,6 +1456,7 @@ function postMortem() {
   const r = G.report; return r?.opponent != null ? `${G.players[r.opponent].name} finished it. Scout them under Rivals before the end next time.` : 'It was close enough to try again.';
 }
 function sagaEnding() {
+  if (G.boss) return Giant.ending(G, G.setup.trial, G.sagaKept);
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
   if (!G.over.won) return {title: R.inFinale(G) ? 'Lost in Act ' + ACTS[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inFinale(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
@@ -1493,7 +1505,7 @@ function fight() {
   if (F && R.atSea(G, R.you(G)) && !G.seaSaid) { G.seaSaid = true; toast(`The sea is in: your creatures lose health every second until you hold the gate.`, 5000); }
   if (!F) { banner(rd.label, restDay().name === 'The carousel' ? 'The carousel turns' : 'The day is over'); render(); tellBuilt(); return next(); }
   const opp = F.opp != null ? G.players[F.opp] : null;
-  banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
+  banner(opp ? `${opp.name}` : 'Wild creatures', G.boss && opp ? G.boss.met ? Boss.phaseOf(G).name : Boss.bossOf(G).ask : opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
   const opening=openingOf(F.B);
   soundPhase('combat');
   if (R.inFinale(G)) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, opp && R.atSea(G, opp) ? 1 : 0);
@@ -1525,7 +1537,8 @@ function fight() {
       recordBattle(F.B,res,rd.label,opening);
       if (G.setup.lesson){soundPhase('planning');return lessonResult(reversed)}
       const parts = [];
-      if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
+      if (res.boss) parts.push(Giant.told(G, res));
+      if (res.boss) { if (res.dmg) parts.push(`−${res.dmg} health`); } else if (res.won) parts.push('Victory'); else { const hurt = res.dmg ? `−${res.dmg} health` : 'no health lost'; parts.push(res.lost ? `Defeat: ${hurt}` : `A draw: ${hurt}`); }
       if (res.loot && res.loot.length) parts.push(res.loot.map(itemName).join(', '));
       if (G.report.gold) parts.push('+' + G.report.gold + ' gold');
       if (res.tablet && !G.over) parts.push(res.tablet === 'won' ? 'You take the Tablet of Destinies' : 'The Tablet of Destinies is taken from you');
@@ -1591,7 +1604,7 @@ async function play(B, done) {
   const rivalCounsel = G.on.scholarly && opp ? (opp.observer || opp.counsel?.at(-1) || null) : null;
   if (rivalCounsel && L.COUNSEL_BY[rivalCounsel]) toast(`Rival counsel: ${L.COUNSEL_BY[rivalCounsel].name} · ${L.COUNSEL_BY[rivalCounsel].base}`, 3600);
   const ok = await play3d(B, {watchBattle, rivalCounsel, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? shortName(opp) : 'wild', auto,
-    speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); },
+    speed: () => speed, onEvents: G.boss && ((ev, B) => Giant.follow(G, B, ev, window.__b3?.marks, {warn() {}, hit: (m, n) => bossBlow(n)})), setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); },
     banner: (title, line) => {
       if (!$('restoreHud').hidden) bareCourt(false);
       banner(title,line);
@@ -1977,8 +1990,9 @@ else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:
 else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sundering:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 // Encounters 2 to 5, the finale, and Africa's (7 on), each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
-else if (/^saga[2-7]$/.test(qm)) {
-  const here = Saga.ENCOUNTERS.find(e => e.mode === qm);
+// The bosses (boss.js) open the same way, once their region is walked.
+else if (/^(saga[2-7]|boss-\w+)$/.test(qm) && [...Saga.ENCOUNTERS, ...Saga.BOSSES].some(e => e.mode === qm)) {
+  const here = [...Saga.ENCOUNTERS, ...Saga.BOSSES].find(e => e.mode === qm);
   // ?champion=peri&stars=4 tries a carried champion out: nothing is saved. &wait=1 makes it earn its entrance.
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 3)), scars: 1, by: Q.get('by') || 'ibnsina', now: Q.get('wait') !== '1'} : undefined;
   if (!previewOnly && !auto && !trial && !Saga.playable(here.n)) location.replace(sagaMap(here));

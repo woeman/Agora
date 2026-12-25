@@ -15,6 +15,7 @@ import {isNocturne, applyArenaPresentation} from '../arena-theme.js';
 import {createCameraChoices, matchCameraPose, courtCameraPose, flightCameraPose, adjustOrbit, COURT_VIEWS} from '../../../js/camera-views.js';
 import {flights} from '../../../js/sky-paths.js';
 import {reducedMotion} from '../../../js/display.js';
+import {makeMarks} from '../../../js/boss-marks.js';
 musicBase('../');
 export {playFor, cue, musicOn};
 
@@ -35,6 +36,8 @@ const SAGA_ARENAS = {
   'sun-court':       {path: '../../../js/saga/sun-court.js',       label: 'the Sun Court'},
   'ishtar-gate':     {path: '../../../js/saga/ishtar-gate.js',     label: 'the Ishtar Gate'},
   'black-land':      {path: '../../../js/saga/black-land.js',      label: 'the Black Land'},
+  'salt-sea':        {path: '../../../js/saga/salt-sea.js',        label: 'the salt sea'},      // the bosses' two (boss.js)
+  'black-night':     {path: '../../../js/saga/black-night.js',     label: 'the Black Land by night'},
 };
 const sagaLoaded = new Map();
 // The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
@@ -301,6 +304,7 @@ async function initialiseBoard() {
     const onTick = b.onTick;
     b.onTick = dt => {
       onTick?.call(b,dt);
+      b.marks?.tick(dt*(b.battle?Math.min(4,b.playbackRate||1):1),b.still);
       const choices = b.cameraChoices;
       // Ease out with takeoff. Nocturne also follows the landing back to
       // planning, while Classic keeps its existing victory close-up.
@@ -727,6 +731,20 @@ export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
   voices.ready(list.map(u=>u.cid)); b.seat(counsel); b.seatRival?.(null); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
+// A boss match's marked floor (js/boss-marks.js): {plan, taken, dark}, or null for a floor with nothing coming.
+export function bossFloor(what) {
+  const b = B3; if (!b) return null;
+  if (what && !b.marks) { b.marks = makeMarks(b); b.S.add(b.marks.root); }
+  if (!b.marks) return null;
+  b.marks.visible(!!what); if (what) { b.marks.clear(); b.marks.set(what.plan, what.taken, what.dark); }
+  return b.marks;
+}
+// It comes up through the floor, or sinks back.
+export function bossRises() {
+  const f = B3?.figs.get('boss'); if (!f || B3.still) return;
+  f.leap = {from: f.g.position.clone(), t: 0, T: 1.5, h: 0, drop: -4.2}; B3.jolt = Math.max(B3.jolt || 0, .2); moveSound('heavy', .1, 1.6); moveSound('heavy', .9, 1.3);
+}
+export function bossBlow(hits) { if (!B3) return; if (!B3.still) B3.shake = Math.max(B3.shake || 0, hits ? .5 : .28); moveSound('heavy', 0, 1.5); moveSound('dodge', 0, 1.6); sfx(pick3('whoosh'), .5); }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
 export function guideTiles(hi) {
@@ -810,7 +828,7 @@ export async function scene(region, list, drift = .3) {
 export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
-  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, shade: u.shadow, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
+  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, shade: u.shadow, big: u.big, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;
@@ -858,6 +876,7 @@ export async function play3d(B, o, done) {
       }
       else if (!b.arena?.nocturne) contactSound(e);
     }
+    o.onEvents?.(ev, B);
     b.events(ev);
     if(delayed)for(const [actor,event] of delayed){
       const cue=actor.air?.strike;
