@@ -122,6 +122,9 @@ PLAN, STYLE = SET['plan'], SET.get('style', {})
 def style(k, d): return STYLE.get(k, d)
 OB = load(SRC, SET.get('yaw', 0), SET.get('face', 0)); OB.name = OB.data.name = SET['name']
 REST = coords(OB)
+if SET.get('sculpt'):   # small corrections to the still shape before it is rigged: skin within `radius` of a point is eased along `push`
+    for r_ in SET['sculpt']: k_ = np.clip(1 - np.linalg.norm((REST - V(*r_['at'])) / V(*(r_['radius'] if isinstance(r_['radius'], list) else [r_['radius']] * 3)), axis=1), 0, 1); REST = REST + (k_ * k_ * (3 - 2 * k_))[:, None] * V(*r_['push'])
+    OB.data.vertices.foreach_set('co', REST.ravel()); OB.data.update()
 class Bone:
     def __init__(s, name, parent, head, tail): s.name, s.parent, s.head, s.tail = name, parent, V(*head), V(*tail)
 BONES, ORDER = {}, []
@@ -138,10 +141,11 @@ LEGS, ARMS = {}, {}
 for k, pts in SET.get('legs', {}).items():       # hip, knee, hock, paw, pad for a beast; hip, knee, ankle, ball for a giant
     LEGS[k] = chain(k, CHEST if k.startswith('front') else 'root', pts)
 for k, pts in SET.get('arms', {}).items():       # shoulder, elbow, wrist, fingertips
-    ARMS[k] = chain(k, CHEST, pts)
+    ARMS[k] = chain(k, bone(k + '_collar', CHEST, *SET['collars'][k]) if k in SET.get('collars', {}) else CHEST, pts)   # a collar bone, where given, takes part of a raised arm
 CHAINS = {}                                      # tails, hair, capes and hems: each segment trails the one before it
 for k, c in SET.get('chains', {}).items(): CHAINS[k] = (chain(k, c.get('parent', 'root'), c['points']), c)
 for k, c in SET.get('props', {}).items(): bone(k, c['parent'], *c['points'])  # a rigid thing held or worn: a sword
+import os; _special = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig_plans_special.py'); exec(compile(open(_special).read(), _special, 'exec'))   # insects, serpents and wings: extra bones, weights and plans, sharing everything above
 
 # ------------------------------------------------------------------ skin weights: distance measured through the inside of the body
 def in_region(P, r):
@@ -152,7 +156,7 @@ def in_region(P, r):
         if lim[1] is not None: ok &= P[:, a] <= lim[1]
     for p, n in r.get('planes', []): ok &= (P - V(*p)) @ V(*n) >= 0     # the side the arrow points to
     if 'near' in r: a, b, rad = V(*r['near'][0]), V(*r['near'][1]), r['near'][2]; t = np.clip(((P - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); ok &= np.linalg.norm(P - (a + t[:, None] * (b - a)), axis=1) < rad
-    return ok
+    return ~ok if r.get('outside') else ok
 def skin():
     T, _ = triangles(OB); keyed = np.round(REST, 5); uniq, inv = np.unique(keyed, axis=0, return_inverse=True); inv = inv.ravel()   # texture seams split vertices; twins must share weights
     P = uniq; Tq = inv[T]; h = float((P.max(0) - P.min(0)).max()) / style('voxels', 130); grid, lo = solid(P, Tq, h)
@@ -183,10 +187,13 @@ def skin():
     one = pin >= 0; W[one] = 0; W[one, pin[one]] = 1; fixed = W[one].copy()
     e = np.concatenate([Tq[:, [0, 1]], Tq[:, [1, 2]], Tq[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); N = sparse.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(P),) * 2).tocsr(); N.data[:] = 1
     N = sparse.diags(1 / np.maximum(1, np.asarray(N.sum(1)).ravel())) @ N
+    for r in SET.get('skirts', []):   # a kilt or loincloth: from the belt down it goes over to the thighs, each side to its own leg
+        q = in_region(P, r); sm = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1)); z = P[q, 2]; k = sm((r['top'] - z) / (r['top'] - r['full'])); side = sm((P[q, 1] + r['half']) / (2 * r['half'])); w = np.zeros((int(q.sum()), len(names)))
+        w[:, names.index(r.get('hip', 'spine_01'))] = 1 - k; w[:, names.index('leg_L_01')] = k * side; w[:, names.index('leg_R_01')] = k * (1 - side); a = sm((r['top'] - z) / .06)[:, None]; W[q] = W[q] * (1 - a) + w * a; one = one | q; fixed = W[one].copy()
     for _ in range(style('smooth', 8)): W = .5 * W + .5 * (N @ W); W[one] = fixed
     keep = np.argsort(-W, 1)[:, :4]; M = np.zeros_like(W); np.put_along_axis(M, keep, np.take_along_axis(W, keep, 1), 1); M[M < .01] = 0; W = M / M.sum(1, keepdims=True)
     return names, inv, Tq, P, W, N
-NAMES, TWIN, FACES, UNIQ, UWEIGHT, NEXT = skin()
+NAMES, TWIN, FACES, UNIQ, UWEIGHT, NEXT = (special_skin if PLAN in SPECIAL else skin)()
 MAIN = np.array(NAMES)[UWEIGHT.argmax(1)]
 
 # ------------------------------------------------------------------ posing: a turn for each bone, and feet that go where they are told
@@ -238,26 +245,41 @@ def solve(ps, drop=0., raw=False):
         for n, a in zip(ARMS[k], turns): L[n] = pyr(*a) if len(a) == 3 else L[n]
     for k, fn in ps.chains.items():
         for i, n in enumerate(CHAINS[k][0]): L[n] = pyr(*fn(i, len(CHAINS[k][0])))
+    for n, a in getattr(ps, 'extra', {}).items(): L[n] = L[n] @ (a if isinstance(a, np.ndarray) else pyr(*a))
+    if style('true_gaze', 0):   # with a large gaze: every nod and turn is about the creature's own axes, not about those of the part already turned aside
+        s_ = 0.
+        for n in SPINE + NECK + ['head']:
+            g = sum(math.radians(a[1]) for a in [GAZE.get(n, (0, 0, 0))]); Q = pyr(*(math.radians(c) for c in GAZE.get(n, (0, 0, 0)))); L[n] = yaw(-s_) @ L[n] @ Q.T @ yaw(s_) @ Q; s_ += g
+    for n, a in SET.get('rest_pose', {}).items(): L[n] = L[n] @ pyr(*(math.radians(c) for c in a))   # a standing correction to any bone: a tail let down, a jaw closed
+    for n, a in getattr(ps, 'bones', {}).items(): L[n] = pyr(*a) @ L[n]   # turns a clip asks of single bones
     G, pos, need, miss = {}, {}, 0., 0.
     for n in ORDER:
         b = BONES[n]
+        if n in ARMROOT and ARMROOT[n] in getattr(ps, 'hands', {}): place_hand(ps, ARMROOT[n], G, pos)   # rig-people.py
         if b.parent is None: G[n] = L[n]; pos[n] = b.head + V(*ps.move) - V(0, 0, drop)
         elif n not in G: G[n] = G[b.parent] @ L[n]; pos[n] = pos[b.parent] + G[b.parent] @ (b.head - BONES[b.parent].head)
+        if n in HANGS: G[n] = slerp(G[n], yaw(turn_yaw(G['root'])) @ L[n], HANGS[n] * (1 - getattr(ps, 'rest', 0.)))   # a loose strip hangs straight down whatever the limb does
         if n in LEGROOT:
             leg = LEG[LEGROOT[n]]; f = ps.feet.get(leg.name) or dict(d=(0, 0, 0), pitch=0, fold=0, free=0, at=None); home = leg.home if f['at'] == 'home' else leg.stand
-            up = G[b.parent]; ground = home + V(*f['d']); carried = pos[n] + up @ (home + V(*f['d']) - b.head); pad = ground * (1 - f['free']) + carried * f['free']
+            up = G[b.parent]; ground = home + V(*f['d']); carried = pos[n] + up @ (home + V(*f.get('dc', f['d'])) - b.head); pad = ground * (1 - f['free']) + carried * f['free']
             twist = turn_yaw(up); foot = yaw(twist * f['free']) @ pitch(f['pitch']) @ yaw(leg.toe)
             if f['free'] > 0: foot = slerp(foot, up @ pitch(f['pitch']) @ yaw(leg.toe), f['free'])
+            if f.get('yaw'): foot = yaw(f['yaw']) @ foot   # a foot that turns as it steps round
             ankle = pad + foot @ (leg.J[-2] - leg.pad); gap = np.linalg.norm(ankle - pos[n]) - leg.reach()
             if gap > 0 and f['free'] < .3:   # how far the body must sink for this foot to stay put
                 dx = np.linalg.norm((ankle - pos[n])[:2]); r = leg.reach(); need = max(need, (1 - f['free'] / .3) * ((pos[n][2] - ankle[2]) - math.sqrt(max(1e-6, r * r - min(dx, r * .98) ** 2))))
-            turns, m = leg.solve(pos[n], pad, foot, twist * .6, f['fold']); miss = max(miss, m if f['free'] < .02 and f['d'][2] < .01 * S_ else 0)
+            turns, m = leg.solve(pos[n], pad, foot, twist * .6, f['fold'])
+            if f['free'] > 0 and 'dc' in f:   # a body lying down: the knee folds the way the body faces, not the way the ground does
+                B = slerp(np.eye(3), up, f['free']); turns, m = leg.solve(V(0, 0, 0), B.T @ (pad - pos[n]), B.T @ foot, twist * .6 * (1 - f['free']), f['fold']); turns = [B @ q for q in turns]
+            miss = max(miss, m if f['free'] < .02 and f['d'][2] < .01 * S_ else 0)
             for q, (bn, g) in enumerate(zip(leg.bones, turns)):
                 G[bn] = g
                 if q: pos[bn] = pos[leg.bones[q - 1]] + G[leg.bones[q - 1]] @ (BONES[bn].head - BONES[leg.bones[q - 1]].head)
     if raw: return G, pos, need
     return G, pos, miss
 LEGROOT = {b[0]: k for k, b in LEGS.items()}
+HANGS = {b[0]: c['hang'] for b, c in CHAINS.values() if c.get('hang')}
+ARMROOT = {(k + '_collar' if k in SET.get('collars', {}) else b[0]): k for k, b in ARMS.items()}
 
 # ------------------------------------------------------------------ the clips
 def wave(t, amp, turns=1, lag=.9, up=0, lift=0):   # a swish that travels down a tail, hair or hem: (sideways, up and down, how far it is raised)
@@ -475,7 +497,14 @@ class Float(Biped):
     CLIPS.pop('attack4')
 
 # ------------------------------------------------------------------ bake: the clips frame by frame, with follow-through on every trailing chain
-PLANNER = {'quad': Quad, 'biped': Biped, 'float': Float}[PLAN]()
+PLANS = {'quad': Quad, 'biped': Biped, 'float': Float}
+if PLAN == 'beast':   # four-legged characters with their own gaits, strikes and deaths
+    import os
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig-beast.py')).read(), 'rig-beast.py', 'exec'))
+if PLAN not in PLANS and PLAN not in SPECIAL:   # the two-legged characters keyed by hand: mummy, warden, elder
+    import os
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig-people.py')).read(), 'rig-people.py', 'exec'))
+PLANNER = special_plan() if PLAN in SPECIAL else PLANS[PLAN]()
 def bake(name, fn, secs):
     n = max(6, round(secs * FPS)); loop = name in Quad.LOOPS; poses = [fn(i / n) for i in range(n + 1)]
     # how far the body has to sink for planted feet to reach the floor, smoothed so that it never pops
@@ -494,7 +523,7 @@ def bake(name, fn, secs):
                 for q, b in enumerate(bones):
                     aim = up @ want[i][b]; g = aim if last is None else slerp(last[q], aim, 1 - k); local[i][b] = up.T @ g; up = g; now.append(g)
                 last = now
-    return dict(name=name, n=n, loop=loop, frames=frames, local=local, root=[f[1]['root'] for f in frames], drop=float(drop.max()), miss=worst)
+    return dict(name=name, n=n, loop=loop, frames=frames, local=local, root=[f[1]['root'] for f in frames], drop=float(drop.max()), miss=worst, rest=[getattr(p, 'rest', 0.) for p in poses])
 WANT = {**PLANNER.CLIPS, **{k: tuple(v) for k, v in SET.get('clips', {}).items()}}
 BAKED = [bake(k, getattr(PLANNER, f), s) for k, (f, s) in WANT.items()]
 
@@ -509,9 +538,14 @@ def skinned(c, i):
     for k, b in enumerate(NAMES):
         w = UWEIGHT[:, k]; m = w > 0; out[m] += w[m, None] * ((UNIQ[m] - BONES[b].head) @ G[b].T + pos[b])
     return out
+for c in BAKED:   # a body that falls ("rest" in its pose) is laid on the floor by its real lowest point, frame by frame
+    if max(c['rest']) > 0:
+        body = ~np.isin(MAIN, [b for bones, q in CHAINS.values() if not q.get('solid') for b in bones]); low = np.array([skinned(c, i)[body, 2].min() for i in range(c['n'] + 1)]); low = np.where(low > 0, low * np.array(c['rest']), low); low = ndimage.gaussian_filter1d(low, .7, mode='nearest')
+        for i in range(c['n'] + 1): c['root'][i] = c['root'][i] - V(0, 0, low[i])
 EDGE = np.unique(np.sort(np.concatenate([FACES[:, [0, 1]], FACES[:, [1, 2]], FACES[:, [2, 0]]]), 1), axis=0); LEN = np.linalg.norm(UNIQ[EDGE[:, 0]] - UNIQ[EDGE[:, 1]], axis=1); BIG = LEN > .004 * S_
 # Skin that spans two parts which only touched in the sculpture (a sleeve against a side, a paw against a belly) gets pulled into a web.
 # The influences are blended a little further around every such edge, only there and only as often as it takes.
+if PLAN in SPECIAL: special_settle(BAKED)   # bodies that roll over or lie down stay on the floor
 POSES = [(c, i) for c in BAKED for i in range(0, c['n'] + 1, 4)]
 def strain():
     far = np.zeros(len(EDGE))
@@ -532,6 +566,13 @@ if style('cut', 0):
         import bmesh
         bm = bmesh.new(); bm.from_mesh(OB.data); bm.faces.ensure_lookup_table(); poly = np.array([t.polygon_index for t in OB.data.loop_triangles]); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.unique(poly[gone])], context='FACES_ONLY'); bm.to_mesh(OB.data); bm.free()
         FACES = FACES[~gone]; EDGE = np.unique(np.sort(np.concatenate([FACES[:, [0, 1]], FACES[:, [1, 2]], FACES[:, [2, 0]]]), 1), axis=0); LEN = np.linalg.norm(UNIQ[EDGE[:, 0]] - UNIQ[EDGE[:, 1]], axis=1); BIG = LEN > .004 * S_
+if PLAN == 'beast' and style('mush', 24): mush()   # rig-beast.py
+if PLAN == 'beast':   # a beast that falls is laid on the floor by its own skin, frame by frame, and nothing goes through the floor in any clip
+    for c in BAKED:
+        low = np.array([skinned(c, i)[:, 2].min() for i in range(c['n'] + 1)]); up = -low if c['name'] == 'death' else np.maximum(0, -low - .004 * S_)
+        if c['name'] == 'death': up = ndimage.gaussian_filter1d(up, 1.0, mode='nearest')
+        elif up.max() > 0: up = ndimage.gaussian_filter1d(ndimage.maximum_filter1d(up, 5, mode='wrap' if c['loop'] else 'nearest'), 1.2, mode='wrap' if c['loop'] else 'nearest')
+        c['root'] = [r + V(0, 0, u) for r, u in zip(c['root'], up)]
 WEIGHT = UWEIGHT[TWIN]
 for c in BAKED:
     far, low, wide = 1., 9., 0; spot = None
@@ -548,6 +589,7 @@ arm = bpy.data.armatures.new(SET['name'] + 'Rig'); ao = bpy.data.objects.new(SET
 bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
 for n in ORDER:
     B = BONES[n]; e = arm.edit_bones.new(n); e.head = Vector(S3 @ B.head); e.tail = Vector(S3 @ B.tail); e.roll = 0
+    if n in ROLL: e.align_roll(Vector(S3 @ V(*ROLL[n])))   # a wing's own axes, for the flight strokes the game adds
     if B.parent: e.parent = arm.edit_bones[B.parent]
 bpy.ops.object.mode_set(mode='OBJECT')
 for k, n in enumerate(NAMES):

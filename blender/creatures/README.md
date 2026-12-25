@@ -34,10 +34,30 @@ animated model in `bestiary/models/` by itself, so copying the file there makes 
 - `clips`: swaps a clip or its length, e.g. `"cast": ["howl", 1.4]`. `style`: sizes of movement (`stride`, `rear`, `fall`, `bow`, `gape`...).
 - `style.cut`: takes out triangles that web between two parts when stretched more than this. Good for cloth, bad for bare skin (it leaves holes).
 
+- Four-legged characters with their own gaits, strikes and deaths use `beast`, in `blender/rig-beast.py` (sphinx, ammit, sobek, buffalo, ninki, kholumolumo).
+  Its extra settings: `mouth` parts jaws that were sculpted shut (`throat` hangs a dark gullet behind the lips), `soften` blends a groin or an armpit, `tuck` folds the near legs in a fall.
+- Two-legged characters can have a plan of their own, keyed by hand in `blender/rig-people.py`: `mummy`, `warden` (jackal), `elder` (ijapa).
+  The head of that file explains the keys. They place each hand by where its wrist should be, so an arm may have a fifth joint (fingers) and:
+  `collars` (a collar bone for each arm, which keeps a raised shoulder whole), `staff_tip` (the foot of a held staff).
+- `skirts`: a kilt, handed over to the thighs from `top` down to `full`; `half` is the width of the seam between the legs.
+- In a chain, `hang` (0 to 1) keeps a loose strip pointing down whatever the limb does, and `solid` lets it bear on the floor in a fall. In a
+  region, `"outside": true` turns the box or `near` inside out.
+
+- `blender/rig_plans_special.py` holds three more plans: `insect` (scarab, anansi), `serpent` (grootslang) and `winged` (bennu, sasabonsam;
+  `style.kind` is `heron` or `vampire`). Their skin is shared out by distance through the body, and a second picture, `<bones.png>.weights.png`,
+  shows which bone owns what. Their own settings:
+  - `limbs` (insect): each leg as hip, knee, ankle, tip. `held`: a rigid thing between the front claws; a limb with `hold` follows it.
+    `cases`: cuts out the wing cases and builds the back and the hind wings under them.
+  - `wings`: shoulder, elbow, wrist and on to the tip. `fans`: the fingers or feather groups hanging from a wing bone. `spread`: the degrees each
+    of those bones turns outward to open the wing. Keep the names `wing_L` and `wing_R`: the game adds its flight strokes to them.
+  - `smooth`: long tubes (a serpent's body, a trunk, a neck) that must bend without a crease; `"-tail"` runs a chain backwards.
+  - `radius` and `blend`: how thick a bone is, and how softly it shares skin with its neighbours. In a region, `"only": true` keeps the bones to that box.
+  - `style`: `fall_...` shapes the death, `coil...` and `wave...` the serpent on the ground, `curl...`, `clutch` and `fold_shins` an insect on its back.
+
 ## What a model needs
 
 - Legs apart from each other and from the belly, arms clear of the body, and nothing held across the chest.
 - All feet on the ground, or nearly. A raised or tucked leg can be straightened, but the skin at its top will stretch.
 - A straight body. A head turned up to about 50 degrees can be brought round; a coiled body can't.
 - About 30,000 triangles, one mesh, one material. Under 6 MB.
-- Not covered: wings, snakes, many arms. Those need a new plan in `rig-creature.py`.
+- Not covered: many arms. Those need a new plan. Wings should be sculpted half open: a membrane folded tight stretches when it opens.
