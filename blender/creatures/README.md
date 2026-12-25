@@ -39,6 +39,9 @@ animated model in `bestiary/models/` by itself, so copying the file there makes 
 - Two-legged characters can have a plan of their own, keyed by hand in `blender/rig-people.py`: `mummy`, `warden` (jackal), `elder` (ijapa).
   The head of that file explains the keys. They place each hand by where its wrist should be, so an arm may have a fifth joint (fingers) and:
   `collars` (a collar bone for each arm, which keeps a raised shoulder whole), `staff_tip` (the foot of a held staff).
+- `hop` (hai-uri, in `blender/rig-hop.py`): one leg and one arm. Its extra settings: `parts` names patches of skin by a seed box each, and every point
+  joins the seed it reaches soonest over the surface (a region can then say `"part": "leg"`); `drapes` hands cloth, pelt, stump or hair from bone to bone
+  down its length; `hair` finds hair lying on the back by its colour; `cloth` says where the front and back cloth hang, so that it gives way to the knee and hock.
 - `skirts`: a kilt, handed over to the thighs from `top` down to `full`; `half` is the width of the seam between the legs.
 - In a chain, `hang` (0 to 1) keeps a loose strip pointing down whatever the limb does, and `solid` lets it bear on the floor in a fall. In a
   region, `"outside": true` turns the box or `near` inside out.

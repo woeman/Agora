@@ -143,6 +143,7 @@ const PREVIEW_ARENAS = {
   'buried-treasury': {name: 'Buried Treasury'},
   'sun-court':       {name: 'Sun Court'},
   'ishtar-gate':     {name: 'Ishtar Gate'},
+  'black-land':      {name: 'The Black Land'},
 };
 const sagaPreview = g => [R.inFinale(g) && ACT_ARENAS[g.act - 1], g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
 // the finale plays each act on its encounter's own arena

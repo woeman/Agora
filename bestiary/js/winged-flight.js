@@ -18,7 +18,7 @@ function pushOff(start,end,beat){
   return t<.2 ? t*t/.2 : 1-(1-t)*(1-t)/.8;
 }
 const tau=2*Math.PI;
-const hues={roc:0xff8b25,huma:0xb465ff,simurgh:0x3affe2,anzu:0xffb934,peri:0xffd5ab,pazuzu:0xb4e383,garuda:0xff8a42};
+const hues={roc:0xff8b25,huma:0xb465ff,simurgh:0x3affe2,anzu:0xffb934,peri:0xffd5ab,pazuzu:0xb4e383,garuda:0xff8a42,bennu:0xffb27a,sasabonsam:0xe0644a};
 const origin=new T.Vector3(), aim=new T.Vector3(), over=new T.Vector3();
 export const winged=f=>!!byId[f?.cid]?.kinds.includes('winged');
 
@@ -96,7 +96,16 @@ function ensure(f){
     else if(/^wing_fold(_R)?$/.test(node.name))air.stroke.push({node,s:node.name.endsWith('_R')?-1:1,i:1,base:node.quaternion.clone()});
     else if(node.userData.wingSide)air.stroke.push({node,s:node.userData.wingSide,i:1,base:node.quaternion.clone()});
   });
+  for(const part of air.stroke)part.sweep=upright(f,part.node);
   return air;
+}
+// Some wing joints point along their own Y axis (Bennu, Sasabonsam). A sweep about that axis would wring the wing like
+// a cloth, so those sweep about the body's upright instead. The others keep their own Y, which is upright already.
+function upright(f,node){
+  const next=node.children.find(c=>c.isBone && c.name.startsWith('wing'));
+  if(!next || Math.abs(next.position.y)<.8*next.position.length())return null;
+  return new T.Vector3(0,1,0).applyQuaternion(f.g.getWorldQuaternion(new T.Quaternion()))
+    .applyQuaternion(node.getWorldQuaternion(new T.Quaternion()).invert());
 }
 
 // Restore the mixer pose before applying the next frame. Three.js can omit
@@ -451,7 +460,8 @@ export function fly(board,f,dt){
       sweep+=(.17-.34*down+.26*up-sweep)*launch;
     }
     node.rotateZ(s*power*(open+flap+.2*dive)/i);
-    node.rotateY(s*power*(sweep+.32*dive)/i);
+    const back=s*power*(sweep+.32*dive)/i;
+    if(part.sweep)node.rotateOnAxis(part.sweep,back);else node.rotateY(back);
   }
   if(a.hunts && first>=1.82)huntPose(f,a,phase(.77,1.21,a.age)*(1-anchor),dt);
   a.posed=true;

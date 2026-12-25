@@ -146,6 +146,7 @@ CHAINS = {}                                      # tails, hair, capes and hems: 
 for k, c in SET.get('chains', {}).items(): CHAINS[k] = (chain(k, c.get('parent', 'root'), c['points']), c)
 for k, c in SET.get('props', {}).items(): bone(k, c['parent'], *c['points'])  # a rigid thing held or worn: a sword
 import os; _special = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig_plans_special.py'); exec(compile(open(_special).read(), _special, 'exec'))   # insects, serpents and wings: extra bones, weights and plans, sharing everything above
+def hop_file(stage): p_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig-hop.py'); globals()['HOP_STAGE'] = stage; exec(compile(open(p_).read(), p_, 'exec'), globals())   # one leg, one arm
 
 # ------------------------------------------------------------------ skin weights: distance measured through the inside of the body
 def in_region(P, r):
@@ -156,6 +157,7 @@ def in_region(P, r):
         if lim[1] is not None: ok &= P[:, a] <= lim[1]
     for p, n in r.get('planes', []): ok &= (P - V(*p)) @ V(*n) >= 0     # the side the arrow points to
     if 'near' in r: a, b, rad = V(*r['near'][0]), V(*r['near'][1]), r['near'][2]; t = np.clip(((P - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); ok &= np.linalg.norm(P - (a + t[:, None] * (b - a)), axis=1) < rad
+    if 'part' in r: ok &= part_of(P) == r['part']   # a patch of skin named under "parts" (rig-hop.py)
     return ~ok if r.get('outside') else ok
 def skin():
     T, _ = triangles(OB); keyed = np.round(REST, 5); uniq, inv = np.unique(keyed, axis=0, return_inverse=True); inv = inv.ravel()   # texture seams split vertices; twins must share weights
@@ -193,7 +195,8 @@ def skin():
     for _ in range(style('smooth', 8)): W = .5 * W + .5 * (N @ W); W[one] = fixed
     keep = np.argsort(-W, 1)[:, :4]; M = np.zeros_like(W); np.put_along_axis(M, keep, np.take_along_axis(W, keep, 1), 1); M[M < .01] = 0; W = M / M.sum(1, keepdims=True)
     return names, inv, Tq, P, W, N
-NAMES, TWIN, FACES, UNIQ, UWEIGHT, NEXT = (special_skin if PLAN in SPECIAL else skin)()
+if PLAN == 'hop': hop_file(1)
+NAMES, TWIN, FACES, UNIQ, UWEIGHT, NEXT = (hop_skin if PLAN == 'hop' else special_skin if PLAN in SPECIAL else skin)()
 MAIN = np.array(NAMES)[UWEIGHT.argmax(1)]
 
 # ------------------------------------------------------------------ posing: a turn for each bone, and feet that go where they are told
@@ -498,12 +501,13 @@ class Float(Biped):
 
 # ------------------------------------------------------------------ bake: the clips frame by frame, with follow-through on every trailing chain
 PLANS = {'quad': Quad, 'biped': Biped, 'float': Float}
-if PLAN == 'beast':   # four-legged characters with their own gaits, strikes and deaths
+if PLAN in ('beast', 'hop'):   # four-legged characters with their own gaits, strikes and deaths
     import os
     exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig-beast.py')).read(), 'rig-beast.py', 'exec'))
 if PLAN not in PLANS and PLAN not in SPECIAL:   # the two-legged characters keyed by hand: mummy, warden, elder
     import os
     exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig-people.py')).read(), 'rig-people.py', 'exec'))
+if PLAN == 'hop': hop_file(2)
 PLANNER = special_plan() if PLAN in SPECIAL else PLANS[PLAN]()
 def bake(name, fn, secs):
     n = max(6, round(secs * FPS)); loop = name in Quad.LOOPS; poses = [fn(i / n) for i in range(n + 1)]
@@ -566,8 +570,8 @@ if style('cut', 0):
         import bmesh
         bm = bmesh.new(); bm.from_mesh(OB.data); bm.faces.ensure_lookup_table(); poly = np.array([t.polygon_index for t in OB.data.loop_triangles]); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.unique(poly[gone])], context='FACES_ONLY'); bm.to_mesh(OB.data); bm.free()
         FACES = FACES[~gone]; EDGE = np.unique(np.sort(np.concatenate([FACES[:, [0, 1]], FACES[:, [1, 2]], FACES[:, [2, 0]]]), 1), axis=0); LEN = np.linalg.norm(UNIQ[EDGE[:, 0]] - UNIQ[EDGE[:, 1]], axis=1); BIG = LEN > .004 * S_
-if PLAN == 'beast' and style('mush', 24): mush()   # rig-beast.py
-if PLAN == 'beast':   # a beast that falls is laid on the floor by its own skin, frame by frame, and nothing goes through the floor in any clip
+if PLAN in ('beast', 'hop') and style('mush', 24): mush()   # rig-beast.py
+if PLAN in ('beast', 'hop'):   # a beast that falls is laid on the floor by its own skin, frame by frame, and nothing goes through the floor in any clip
     for c in BAKED:
         low = np.array([skinned(c, i)[:, 2].min() for i in range(c['n'] + 1)]); up = -low if c['name'] == 'death' else np.maximum(0, -low - .004 * S_)
         if c['name'] == 'death': up = ndimage.gaussian_filter1d(up, 1.0, mode='nearest')

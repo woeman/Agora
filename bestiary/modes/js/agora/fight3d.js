@@ -33,6 +33,7 @@ const SAGA_ARENAS = {
   'buried-treasury': {path: '../../../js/saga/buried-treasury.js', label: 'the Buried Treasury'},
   'sun-court':       {path: '../../../js/saga/sun-court.js',       label: 'the Sun Court'},
   'ishtar-gate':     {path: '../../../js/saga/ishtar-gate.js',     label: 'the Ishtar Gate'},
+  'black-land':      {path: '../../../js/saga/black-land.js',      label: 'the Black Land'},
 };
 const sagaLoaded = new Map();
 // The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
