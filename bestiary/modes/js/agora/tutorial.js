@@ -193,7 +193,7 @@ body:has(#modal.show,#arena3d.on) .at-tip{visibility:hidden}
     style(); queue.push([key, card]); if (!tipping) nextTip();
   }
   function nextTip() {
-    if (queue.length && document.querySelector('#modal.show,#arena3d.on')) { tipping = true; setTimeout(nextTip, 500); return; } // never over a choice or a fight
+    if (queue.length && document.querySelector('#modal.show,#arena3d.on,#act.on')) { tipping = true; setTimeout(nextTip, 500); return; } // never over a choice or a fight
     const q = queue.shift(); if (!q) { tipping = false; return; } tipping = true;
     const [key, c] = q; mark(key);
     const t = el('at-tip', `<div class="at-ic">${c.svg || esc(c.icon || '✦')}</div><div><div class="at-n">${esc(c.kicker || 'New')}</div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div><button class="at-b pri at-ok">Got it</button>`);
@@ -204,7 +204,7 @@ body:has(#modal.show,#arena3d.on) .at-tip{visibility:hidden}
     if (top > 0 && top + t.offsetHeight < innerHeight * .62) { t.style.top = top + 8 + 'px'; t.classList.add('up'); }
     requestAnimationFrame(() => t.classList.add('show'));
     const go = () => { clearTimeout(tm); t.classList.remove('show'); setTimeout(() => { t.remove(); nextTip(); }, reduce() ? 0 : 420); };
-    let tm; const wait = ms => { tm = setTimeout(() => document.querySelector('#modal.show,#arena3d.on') ? wait(4000) : go(), ms); }; wait(c.ms || 12000); // hidden during a choice or a fight (CSS), so it waits its turn
+    let tm; const wait = ms => { tm = setTimeout(() => document.querySelector('#modal.show,#arena3d.on,#act.on') ? wait(4000) : go(), ms); }; wait(c.ms || 12000); // hidden during a choice or a fight (CSS), so it waits its turn
     t.querySelector('.at-ok').onclick = go;
   }
   const busy = () => !!(open || coaching);

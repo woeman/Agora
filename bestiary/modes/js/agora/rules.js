@@ -661,7 +661,7 @@ export function applyLayers(G, B, side, p, specs) {
     for (const u of mine) if (u.c === flood.c && u.r === flood.r) { u.flooded = 1; if (L.SEA.has(u.cid)) u.dmgMul *= L.FLOOD_SEA_DMG; else u.asMul *= L.FLOOD_SLOW; }
   }
   // the finale's last act: the sea is in, and only the gate keeps it off a floor
-  if (atSea(G, p)) X.sea = 1;
+  if (atSea(G, p)) { X.sea = 1; mine.forEach((u, i) => { u.seaAt = 1 + i % 5 * .2; }); } // a wave at a time, not everyone at once
   // Divine
   const bl = G.on.divine && p.blessing;
   if (bl) {
@@ -736,7 +736,7 @@ function hookStep(B) {
       const mine = B.units.filter(u => u.alive && u.side === side), foes = B.units.filter(u => u.alive && u.side !== side);
       if (X.bless === 'zeus') { X.zeusT -= dt; if (X.zeusT <= 0) { X.zeusT += 3; const v = foes.sort((a, b) => b.hp - a.hp)[0]; if (v) hit(v, 110 + 35 * X.blessN, '#ffe680'); } }
       if (X.bless === 'ra' && B.t < 5 + X.blessN) for (const u of mine) { u.raAcc = (u.raAcc || 0) + u.maxhp * .04 * dt; if (u.raAcc >= 20) { heal(u, u.raAcc); u.raAcc = 0; } }
-      if (X.sea) for (const u of mine) if (!L.SEA.has(u.cid)) { u.sea = (u.sea || 0) + u.maxhp * L.FINALE.sea * dt; if (B.t >= (u.seaAt || (u.seaAt = 1 + (u.uid % 5) * .2))) { u.seaAt += 1; const n = Math.min(u.hp - 1, Math.round(u.sea)); u.sea = 0; if (n > 0) u.hp -= n; } } // it wears them down, but never strikes the last blow
+      if (X.sea) for (const u of mine) if (!L.SEA.has(u.cid)) { u.sea = (u.sea || 0) + u.maxhp * L.FINALE.sea * dt; if (B.t >= (u.seaAt || 1)) { u.seaAt = (u.seaAt || 1) + 1; const n = Math.min(u.hp - 1, Math.round(u.sea)); u.sea = 0; if (n > 0) u.hp -= n; } } // it wears them down, but never strikes the last blow
       if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; } }
       if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.dmgMul *= 1.15; }
     }
