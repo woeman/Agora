@@ -1,5 +1,6 @@
 // Presentation only. All contact times are seconds on the board clock.
 import * as T from 'three';
+import {JOINED} from './joined-parts.js';
 
 const names = ['attack', 'attack2', 'attack3', 'attack4', 'cast'];
 const contacts = [9, 12, 11, 14, 18].map(frame => frame / 30);
@@ -29,7 +30,7 @@ function contact(f, target, big) {
   let count = 0, best = -Infinity, radius = depth, side = 0, lift = 0;
   target.g.updateMatrixWorld(true);
   target.body.traverse(m => {
-    if (m.isSkinnedMesh && m.visible) {
+    if (m.isSkinnedMesh && m.visible && m.name !== JOINED) {
       parts.push(m);
       count += m.geometry.attributes.position.count;
     }

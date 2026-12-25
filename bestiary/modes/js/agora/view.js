@@ -1037,8 +1037,9 @@ function inspectOffer(index,level=1) {
 
 // ------------------------------------------------------------------ what is selected
 function galleryLink(d,star=1) {
-  const query=rankForm(d.id,star) && star>1 ? '?star='+star : '';
-  return RIGGED.has(d.id) && isUnlocked(d)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html'+query+'#'+d.id+'">View in 3D ↗</a>':'';
+  const cheat=!isUnlocked(d) && G?.setup.shallows?.all; // the Shallows' test mode: the Bestiary's own link that opens every model
+  const query='?'+[cheat && 'roster=full', rankForm(d.id,star) && star>1 && 'star='+star].filter(Boolean).join('&');
+  return RIGGED.has(d.id) && (isUnlocked(d) || cheat)?'<a class="btn view-model" target="_blank" rel="noopener" href="../gallery.html'+query+'#'+d.id+'">View in 3D ↗</a>':'';
 }
 function traitTags(d) {
   return '<div class="bond-tags">'+traitsOf(d).filter(k=>TRAITS[k]).map(k=>

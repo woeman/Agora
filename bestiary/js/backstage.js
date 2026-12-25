@@ -6,6 +6,7 @@
 import * as T from 'three';
 import {skinClone} from './pose.js';
 import {wear,shed,setLevel} from './detail.js';
+import {join,part} from './joined-parts.js';
 
 const WINGS=new T.Vector3(0,-60,60);   // below the floor and behind the seats
 const LAYER=5;                         // only the rehearsal's own camera sees this layer
@@ -36,7 +37,7 @@ export function createBackstage(board){
 
   // Put the champion together. A philosopher, or a model that only appears mid-spell, goes on as it is.
   function dress(job){
-    const {m,key,cid,star,night,whole}=job;
+    const {m,key,cid,star,night,whole,echo}=job;
     let f;
     if(whole){
       f=board.figure({key:'~'+key,cid,star,side:'A',zone:'board',c:0,r:0});
@@ -49,6 +50,7 @@ export function createBackstage(board){
       const g=new T.Group(),body=new T.Group(),copy=skinClone(m.scene);
       copy.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
       g.add(body);body.add(copy);board.S.add(g);f={g,body};wear(f,copy,m.detail);
+      if(echo)join(Object.assign(f,{cid,star,night,nasEcho:true}),copy,m);
     }
     job.f=f;f.g.position.copy(WINGS);
     setLevel(f,2);
@@ -62,7 +64,7 @@ export function createBackstage(board){
   function strike(job){
     const f=job.f;job.f=null;
     if(!f)return;
-    if(job.whole)board.dropFigure(f);else{shed(f);f.g.removeFromParent()}
+    if(job.whole)board.dropFigure(f);else{part(f);shed(f);f.g.removeFromParent()}
     f.g.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()});
   }
   function finish(job){

@@ -41,6 +41,9 @@ summary{min-height:44px;display:flex;align-items:center;color:var(--gold);cursor
 .picks{display:grid;gap:6px}
 .picks button{padding:8px 10px;text-align:left}
 .picks [aria-pressed=false]{opacity:.5}
+.cheat{min-height:44px;margin:0 0 8px;padding:4px 12px;font-size:14px;color:var(--dim);border-style:dashed}
+.cheat[aria-checked=true]{color:#fff3d2;border:1px solid var(--gold);background:#2b2a1acc}
+.cheat[aria-checked=true]::after{content:" · on"}
 .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px}
 .tabs button{min-height:46px;padding:4px;font-size:14px;line-height:1.15}
 .all{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
