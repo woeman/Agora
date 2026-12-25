@@ -63,6 +63,14 @@ function drawChampions() {
   }
   $('champs').innerHTML = h;
 }
+// How the match's controls look (js/ui-style.js); this page follows it too.
+function drawLook() {
+  const {STYLES, current} = window.uiStyle, s = STYLES.find(s => s.id === current), b = $('look');
+  b.querySelector('img').src = `../art/ui/styles/${s.id}-pick.webp`; b.querySelector('b').textContent = s.name; b.querySelector('small').textContent = s.note;
+}
+$('look').onclick = () => window.uiStyle.open();
+addEventListener('ui-style', drawLook); drawLook();
+
 // Socrates the coach (agora/coach.js). The switch is remembered for every mode; his own match is always the same one,
 // which tools/test-coach.mjs plays to the end to be sure he still wins it.
 const COACH = 'agora-coach';

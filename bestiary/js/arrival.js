@@ -35,6 +35,9 @@ window.agoraMusicToggle = () => {
   return read(soundKey) !== 'off';
 };
 el('music').onchange = e => { write(soundKey, e.target.checked ? 'on' : 'off'); syncPreferences(); };
+const nameLook = () => { el('look').textContent = window.uiStyle.name; };
+nameLook(); addEventListener('ui-style', nameLook);
+el('look').onclick = () => window.uiStyle.open();
 el('speed').onchange = e => write('agora-modes-speed', e.target.value);
 el('calm').onchange=e=>{
   write('agora-calm',e.target.checked?'1':'0');
