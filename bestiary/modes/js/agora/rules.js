@@ -334,7 +334,7 @@ export function startRound(G) {
   else if (rd.kind === 'carousel' && !saga(G, 4) && !(finale(G) && st === 4)) {
     const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
     const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
-    const order = alive(G).slice().sort((a, b) => a.hp - b.hp || R() - .5);
+    const order = alive(G).map(p => ({p, tie: R()})).sort((a, b) => a.p.hp - b.p.hp || a.tie - b.tie).map(x => x.p);
     const before = order.slice(0, order.indexOf(me) < 0 ? order.length : order.indexOf(me));
     for (const p of before) if (p.bot) botCarousel(G, p, offer);
     G.carouselAfter = me.hp > 0 ? order.slice(order.indexOf(me) + 1).filter(p => p.bot) : [];
@@ -460,7 +460,8 @@ function finishCarousel(G, offer) {
 function botCarousel(G, p, offer) {
   if (!offer.length) return;
   const score = o => byId[o.cid].cost + (byId[o.cid].realm === p.realm || byId[o.cid].kinds[0] === p.kind ? 3 : 0) + (p.roster.some(u => u.cid === o.cid) ? 2 : 0) + G.R();
-  const o = offer.slice().sort((a, b) => score(b) - score(a))[0]; offer.splice(offer.indexOf(o), 1);
+  // one roll each, not one a comparison: browsers compare in different orders, and a seed must deal the same match in all of them
+  const o = offer.map(o => ({o, s: score(o)})).sort((a, b) => b.s - a.s)[0].o; offer.splice(offer.indexOf(o), 1);
   const u = unit(G, o.cid, 1); u.items = [randomItem(G.R)].slice(0, G.R() < .5 ? 1 : 0); p.roster.push(u); merge(G, p, o.cid);
 }
 function openPandora(G, p, r) {
