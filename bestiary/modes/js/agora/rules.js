@@ -18,6 +18,7 @@ import {RIVALS} from '../../../js/lines.js';
 import {randomComponent, giveItem, isComp, randomItem} from '../../../js/items.js';
 import {makeEggs, questsAfter, dragonSlot, hatched} from '../../../js/dragons.js';
 import * as L from './layers.js';
+import * as D from './descent.js';
 
 export const BENCH = 9, SHOP = 5, ROLL = 2, XPBUY = 4;
 export const REGIONS = ['mideast', 'europe', 'africa', 'asia'];
@@ -50,7 +51,7 @@ export const eggList = (G, region = G.region) => (G.setup.shallows?.all ? roster
 const saga = (G, n) => !!G.setup.saga && G.setup.sagaMap === n;
 const finale = G => saga(G, 6); // Saga's last match: the five encounters again, an act each (layers.js FINALE)
 export const inFinale = finale;
-export const roundAt = (G, i = G.round) => finale(G) ? L.finaleRound(i) : roundOf(i);
+export const roundAt = (G, i = G.round) => G.descent ? {stage: 1 + D.bandAt(G.descent.depth), step: G.descent.depth, kind: 'pve', label: 'Depth ' + G.descent.depth} : finale(G) ? L.finaleRound(i) : roundOf(i);
 export const entryStage = G => finale(G) ? L.FINALE.entry : L.ENTRY_STAGE;
 const relicList = G => L.RELICS.filter(r => allowed(G, 'relics')(r) && !(G.setup.saga && L.SAGA_NO_RELIC.includes(r.id)));
 export const fullCopies = cid => COPIES[byId[cid].cost];
@@ -62,12 +63,13 @@ export function newGame(setup) {
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
-  const startHp = setup.saga ? setup.sagaMap === 6 ? L.FINALE.hp : L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
+  const startHp = setup.descent ? D.RULES.lamps : setup.saga ? setup.sagaMap === 6 ? L.FINALE.hp : L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
     law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp};
   G.eggs = makeEggs2(G, home);
   const order = shuffle(R, RIVALS.map((_, i) => i)), kinds = Object.keys(KINDS);
   G.players = [player(G, 0, setup.name || 'You', '', false)];
+  if (setup.descent) return goDown(G);
   for (let i = 1; i < (setup.quick ? 4 : PLAYERS); i++) {
     const w = RIVALS[order[(i - 1) % RIVALS.length]], p = player(G, i, w.name, w.title, true);
     p.style = w.style; p.lines = w.lines || []; p.kind = w.kind || pick(R, kinds); p.realm = homeRealm(G, w.home);
@@ -107,6 +109,44 @@ export function newGame(setup) {
   startRound(G);
   return G;
 }
+// The Endless Descent (descent.js): no rivals, no gold. One creature and one item part to start with, and your first picks.
+function goDown(G) {
+  const me = you(G), ones = shopList(G).filter(c => c.cost === Math.min(...shopList(G).map(x => x.cost)));
+  G.descent = {depth: 1, relics: [], lost: 0};
+  me.gold = D.RULES.start; me.lvl = D.levelAt(1);
+  const cid = pick(G.R, ones).id; if (take(G.pool, cid)) me.bench.push(unit(G, cid, 1));
+  me.tray.push(randomComponent(G.R));
+  if (G.on.scholarly) offerCounsel(G);
+  dealDepth(G); return G;
+}
+function dealDepth(G) {
+  const me = you(G);
+  me.lvl = D.levelAt(G.descent.depth) + (D.holds(G, 'tenure') ? 1 : 0);
+  if (!(me.lock && me.shop.length)) fillShop(G, me);
+  me.lock = false; me.freeRolls = 1 + (D.holds(G, 'lantern') ? 1 : 0);
+}
+function finishDepth(G, F) {
+  const me = you(G), X = G.descent, won = F.B.winner === 'A', here = X.depth, band = D.bandAt(here), res = {won, lost: !won, dmg: 0, loot: [], kind: 'pve', opp: null, depth: here};
+  me.last = won ? 'won' : 'lost'; me.streak = won ? Math.max(1, me.streak + 1) : Math.min(-1, me.streak - 1);
+  if (!won) {
+    if (D.holds(G, 'recurrence') && X.recurred !== band) { X.recurred = band; res.spared = true; say(G, 'You have lost this fight before. It costs nothing the first time.'); }
+    else { me.hp--; X.lost++; res.dmg = 1; say(G, me.hp > 0 ? `A lamp goes out. ${me.hp} left.` : 'The last lamp goes out.'); }
+  }
+  G.history = G.history || []; G.history.push({r: 'Depth ' + here, won, lost: !won, dmg: res.dmg, opp: null});
+  G.fight = null; G.lastIncome = [];
+  if (me.hp <= 0) { G.over = {place: 1, won: false, depth: here}; return res; }
+  me.gold += res.picks = D.RULES.picks + (D.veiled(G) ? 1 : 0);
+  if (won) {
+    X.depth++; res.loot.push(randomComponent(G.R)); me.tray.push(...res.loot);
+    if (here % D.BAND === 0) {
+      G.pending.push({kind: 'landing', options: D.LANDING.filter(x => x.open(me)).map(x => x.id), title: 'A landing'});
+      const eggs = here >= 10 ? Object.keys(G.eggs).filter(id => !G.eggs[id].done) : [];
+      if (eggs.length) { const id = pick(G.R, eggs); G.eggs[id].done = true; res.hatched = [id]; say(G, `${byId[id].name} has followed you down. It can turn up among your cards.`); }
+    }
+    G.pending.push({kind: 'strange', options: D.offerStrange(G), title: 'A strange relic'});
+  }
+  G.round++; dealDepth(G); return res;
+}
 function makeEggs2(G, region) { const E = {}; for (const d of eggList(G, region)) E[d.id] = {n: 0, done: false}; return E; }
 // a rival's favoured homeland: its own if this region's shop has at least three of its creatures, otherwise one that does
 // (until every region is modelled, most shops lend the Middle East's creatures, so Japan or Olympus would favour nothing)
@@ -132,6 +172,7 @@ const say = (G, s) => { G.log.push({r: label(G), s}); if (G.log.length > 80) G.l
 
 // ------------------------------------------------------------------ prices (Mercantile and the senate's laws)
 export function priceOf(G, cid) {
+  if (G.descent) return byId[cid].dragon ? 2 : 1; // a pick a card, whatever it is
   const d = byId[cid]; let p = d.cost;
   if (G.on.mercantile) p += L.marketDelta(left(G.pool, cid), fullCopies(cid), d.cost, G.market.idle[cid] || 0);
   if (G.law && G.law.id === 'levy' && d.kinds[0] === G.law.who) p += 1;
@@ -141,8 +182,10 @@ export function priceOf(G, cid) {
   return Math.max(1, p);
 }
 // never more than the shop asks today, or a law that lowers prices would pay for buying and selling the same creature
-export function sellValue(G, u) { const p = G.on.mercantile ? priceOf(G, u.cid) : Math.min(byId[u.cid].cost, priceOf(G, u.cid)); return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
-export const rollCost = (G, p) => p.freeRolls > 0 ? 0 : G.law && G.law.id === 'conscription' ? 1 : ROLL;
+export function sellValue(G, u) {
+  if (G.descent) return [0, 0, 1, 4][u.star]; // letting one go frees a place, no more
+  const p = G.on.mercantile ? priceOf(G, u.cid) : Math.min(byId[u.cid].cost, priceOf(G, u.cid)); return p * STAR_COPIES[u.star] - (u.star > 1 ? 1 : 0); }
+export const rollCost = (G, p) => p.freeRolls > 0 ? 0 : G.descent ? 1 : G.law && G.law.id === 'conscription' ? 1 : ROLL;
 function marketTick(G) {
   for (const c of roster) { const n = left(G.pool, c.id); if (G.market.last[c.id] === n) G.market.idle[c.id] = (G.market.idle[c.id] || 0) + 1; else G.market.idle[c.id] = 0; G.market.last[c.id] = n; }
 }
@@ -163,7 +206,7 @@ function returnShop(G, p) { for (const cid of p.shop) if (cid) give(G.pool, cid,
 function fillShop(G, p) {
   returnShop(G, p);
   const eggs = p.bot ? (p.egg ? [p.egg] : []) : hatched(G.eggs);
-  for (let i = 0; i < SHOP; i++) { const dr = eggs.length ? dragonSlot(G.pool, eggs, p.lvl, G.R) : null; p.shop.push(dr || drawCard(G, drawCost(G, p.lvl))); }
+  for (let i = 0; i < SHOP; i++) { const dr = eggs.length ? dragonSlot(G.pool, eggs, Math.min(MAXLVL, p.lvl), G.R) : null; p.shop.push(dr || drawCard(G, drawCost(G, p.lvl))); }
 }
 const owned = p => [...p.board, ...p.bench, ...p.roster];
 const benchFull = p => p.bench.length >= BENCH;
@@ -229,7 +272,7 @@ export function roll(G, p = you(G)) {
   fillShop(G, p); return true;
 }
 function addXP(p, n) { p.xp += n; while (p.lvl < MAXLVL && p.xp >= XPNEED[p.lvl]) { p.xp -= XPNEED[p.lvl]; p.lvl++; } if (p.lvl >= MAXLVL) p.xp = 0; }
-export function buyXP(G, p = you(G)) { if (spendable(G, p) < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
+export function buyXP(G, p = you(G)) { if (G.descent || spendable(G, p) < XPBUY || p.lvl >= MAXLVL) return false; p.gold -= XPBUY; p.spent += XPBUY; addXP(p, 4); return true; }
 export function toggleLock(G) { you(G).lock = !you(G).lock; }
 
 // ------------------------------------------------------------------ your floor: rows HALF..ROWS-1
@@ -450,6 +493,8 @@ export function answer(G, choice) {
     case 'statesman': if (choice === me.statesman) { say(G, `${L.STATESMAN_BY[choice].name} keeps your seat in the senate.`); break; }
       me.statesman = choice; me.smUsed = -9; say(G, `${L.STATESMAN_BY[choice].name} takes your seat in the senate.`); break;
     case 'senate': senateClose(G, choice); break;
+    case 'strange': if (!q.options.includes(choice)) return false; D.takeStrange(G, me, choice); say(G, `You took ${D.RELIC_BY[choice].name}.`); break;
+    case 'landing': if (!q.options.includes(choice)) return false; D.LANDING_BY[choice].take(G, me); say(G, `At the landing: ${D.LANDING_BY[choice].name.toLowerCase()}.`); break;
   }
   G.pending.shift(); return true;
 }
@@ -763,6 +808,7 @@ export function applyLayers(G, B, side, p, specs) {
   if (G.on.political && p.statesman === 'hatshepsut') mine.filter(u => u.d.realm === 'nile').forEach(u => hpMul(u, 1.12));
   // Terrestrial: fish feed the sea creatures
   if (G.on.terrestrial && p.fish) { mine.filter(u => L.SEA.has(u.cid)).forEach(u => hpMul(u, 1 + .1 * p.fish)); }
+  if (G.descent) D.wearRelics(G, B, ctx.empty);
 }
 
 // what the layers do while a fight runs (wraps B.step)
@@ -786,6 +832,7 @@ function hookStep(B) {
       if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; } }
       if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.dmgMul *= 1.15; }
     }
+    D.tickRelics(B, dt);
     for (const u of B.units) {
       if (u.tzu > 0) { u.tzu -= dt; if (u.tzu <= 0) u.asMul /= 1.15; }
       if (u.gyges > 0) { u.gyges -= dt; if (u.gyges <= 0) u.hidden = false; }
@@ -808,6 +855,7 @@ function hookStep(B) {
 }
 export function makeBattle(G, aP, aSpecs, bP, bSpecs, seed) {
   const B = createBattle(aSpecs, bSpecs, seed, {formation: true}); // formation fights (js/formation.js)
+  if (G.descent) D.meetGroup(G, B);
   applyLayers(G, B, 'A', aP, aSpecs); applyLayers(G, B, 'B', bP, bSpecs);
   for (const u of B.units) u.mana = Math.min(u.mana, u.maxMana);
   hookStep(B); return B;
@@ -823,9 +871,10 @@ export function startFight(G) {
   const rd = roundAt(G), me = you(G);
   if (rd.kind === 'carousel') { endRound(G, {}); return null; }
   if (!me.board.length) autoPlace(G);
-  const mine = specsOf(me.board);
+  const mine = G.descent ? D.castShadow(G, specsOf(me.board)) : specsOf(me.board);
   let opp = null, theirs;
-  if (rd.kind === 'pve') theirs = wildArmy(G);
+  if (G.descent) theirs = D.groupOf(G).army;
+  else if (rd.kind === 'pve') theirs = wildArmy(G);
   else {
     const live = rivals(G), recent = me.recent || [];
     let opts = live.filter(p => !recent.includes(p.id)); if (!opts.length) opts = live;
@@ -845,6 +894,7 @@ function lawDamage(G, d) {
 // the rivals fight each other (out of sight), then everyone is paid and shops
 export function finishFight(G) {
   const F = G.fight; if (!F) return null; if (!F.B.over) runOut(F.B);
+  if (G.descent) return finishDepth(G, F);
   const rd = roundAt(G), st = rd.stage, me = you(G), won = F.B.winner === 'A', lost = F.B.winner === 'B';
   const surv = side => F.B.units.filter(u => u.alive && u.side === side);
   const res = {won, lost, dmg: 0, loot: [], kind: F.kind, opp: F.opp};
@@ -998,7 +1048,28 @@ function botTurn(G, p, st) {
 }
 
 // ------------------------------------------------------------------ playing yourself, for tests and ?auto=1
+// a plain player of the Descent: pairs first, then the costliest card, the best team on the floor
+function autoDepth(G) {
+  const me = you(G); while (G.pending.length) answer(G, G.pending[0].options[0]);
+  const own = cid => owned(me).filter(u => u.cid === cid && u.star < 3).length, worth = u => byId[u.cid].cost * STAR_COPIES[u.star];
+  for (let guard = 0; me.gold > 0 && guard++ < 20;) {
+    const i = me.shop.map((cid, i) => [cid ? own(cid) * 4 + byId[cid].cost : -1, i]).sort((a, b) => b[0] - a[0])[0];
+    if (i[0] < 0) { if (!roll(G)) break; continue; }
+    if (benchFull(me)) sell(G, me.bench.slice().sort((a, b) => worth(a) - worth(b))[0].uid);
+    if (!buy(G, i[1])) break;
+  }
+  field(G);
+  for (let i = me.tray.length - 1; i >= 0; i--) { const u = me.board.slice().sort((a, b) => worth(b) - worth(a)).find(x => giveItem(x.items, me.tray[i])); if (u) giveItemTo(G, i, u.uid); }
+}
+// put the best team you own on the floor, tanks in front and archers behind
+export function field(G, p = you(G)) {
+  const all = [...p.board, ...p.bench], team = botArmyUnits({...p, realm: null, kind: null}, all);
+  for (const u of all) { delete u.c; delete u.r; }
+  p.board = team; p.bench = all.filter(u => !team.includes(u));
+  for (const s of flip(placeArmy(specsOf(team)))) Object.assign(team.find(u => u.uid === s.uid0), {c: s.c, r: s.r});
+}
 export function autoTurn(G) {
+  if (G.descent) return autoDepth(G);
   const me = you(G);
   let guard = 0;
   while (G.pending.length && guard++ < 10) {
@@ -1035,7 +1106,7 @@ export function snapshot(G) {
 export function restore(data) {
   const {v, cursor, game: G} = JSON.parse(data);
   if (v !== 1 || !Number.isInteger(cursor) || !Array.isArray(G?.players) ||
-      ![4, PLAYERS].includes(G.players.length) || !G.setup || G.fight ||
+      !(G.descent ? [1] : [4, PLAYERS]).includes(G.players.length) || !G.setup || G.fight ||
       G.over || (G.pending.length && !openingCounsel(G)) || !REGIONS.includes(G.region)) throw Error('Invalid planning save');
   if (!fullRoster && G.players.some(p => [...p.board,...p.bench,...p.roster].some(u=>!RIGGED.has(u.cid)) ||
       p.shop.some(id=>id && !RIGGED.has(id)) || p.counsel.some(id=>!RIGGED.has('ph-'+id) && !L.COUNSEL_BY[id]?.saga)))

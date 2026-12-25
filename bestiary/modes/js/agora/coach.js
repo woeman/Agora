@@ -23,6 +23,7 @@ export function openCoach(page, asked) { // asked: the address's ?coach=
 
   // ---------------------------------------------------------------- thinking, a slice at a time
   const G = () => page.game();
+  const knows = () => !!G() && !G().descent && !G().boss; // the Descent and the bosses have rules he never learnt
   const picking = () => G()?.pending.length && !R.openingCounsel(G());
   const modalOpen = () => document.getElementById('modal').classList.contains('show');
   // somebody else has the floor: a fight, a story, a window he didn't open
@@ -46,7 +47,7 @@ export function openCoach(page, asked) { // asked: the address's ?coach=
   }
   // Called whenever the page redraws. Cheap when nothing has changed.
   function refresh(redrawn) { // redrawn: a pick’s window was rebuilt, and his card went with it
-    if (!on || !G()) { hide(); return; }
+    if (!on || !knows()) { hide(); return; }
     if (game !== G().seed) { game = G().seed; memo = newMemo(); before = ''; sign = ''; forecast = undefined; job++; }
     if (waiting()) { hide(); clearTimeout(timer); timer = setTimeout(refresh, 400); return; }
     const now = state();
@@ -129,10 +130,10 @@ export function openCoach(page, asked) { // asked: the address's ?coach=
     if (on) refresh(); else { hide(); page.toast(FAREWELL); }
   }
   return {
-    refresh, set, get on() { return on; },
+    refresh, set, get on() { return on && knows(); }, get knows() { return knows(); },
     // after a fight: was he right? Said at the top of his next card.
     fought(result) {
-      if (!on) return;
+      if (!on || !knows()) return;
       before = verdict(forecast, result, G().round); forecast = undefined;
       if (G().over) page.toast(ending(G().over.won));
     },

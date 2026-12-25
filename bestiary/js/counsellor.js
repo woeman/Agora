@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {skinClone} from './pose.js';
 import {RIGGED} from './roster.js';
 import {arm} from './wand.js';
+import {welded} from './welded.js';
 import {wear,shed} from './detail.js';
 
 // The imported idle is a combat stance. Pose the upper body from rest,
@@ -95,20 +95,6 @@ export function observe(model, id, desk) {
   }
   pose.react=(event,t)=>{cue=event; start=t};
   return pose;
-}
-
-// Pieces that never move apart are one mesh, their colours painted on: a podium used to take twenty drawing calls and ten
-// more for its shadow, twice over, in every frame (measured Dec 24).
-function welded(pieces,look){
-  const paint=new T.Color(),parts=pieces.map(([shape,color,place])=>{
-    const g=shape.index?shape.toNonIndexed():shape,n=g.attributes.position.count,tint=new Float32Array(n*3);
-    if(place)g.applyMatrix4(place);
-    paint.set(color);for(let i=0;i<n;i++)paint.toArray(tint,i*3);
-    return g.setAttribute('color',new T.BufferAttribute(tint,3));
-  });
-  const geometry=mergeGeometries(parts,false);
-  for(const g of parts)g.dispose();
-  return new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,...look}));
 }
 
 // Worn stone, worked out here rather than fetched: soft blotches, a fine grain and a few pits. Every podium shares it.
@@ -269,8 +255,9 @@ function seatIn(world,h,id,rival) {
     const pose=observe(guest,id,{Left:page(1),Right:page(-1)});
     h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
     const wand=h.wand;
+    if(wand)wand.gesture=t=>pose.react('cast',t); // the hand sweeps out as the spell leaves
     h.observe=t=>{pose(t);h.settle(t);lightSeat(world,h,rival);wand?.tick(t);};
-    h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(t);};
+    h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(event,t);};
     const t=world.still?0:world.clock?.elapsedTime||0;
     h.observe(t); if(!world.still) h.observe.react('choose',t);
   });

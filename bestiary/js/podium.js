@@ -2,7 +2,7 @@ import * as T from 'three';
 
 const TAU = 2 * Math.PI, bays = 12;
 
-function plate(width, height) {
+export function plate(width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -10,7 +10,7 @@ function plate(width, height) {
 }
 
 // Bake the mineral grain and worn gilding once, with the same patina on each visit.
-function patina(ctx) {
+export function patina(ctx) {
   const {width, height} = ctx.canvas;
   const noise = plate(256, 256);
   const pixels = noise.createImageData(256, 256);
@@ -184,7 +184,7 @@ function jewels() {
   return geo;
 }
 
-// A fixed piece of the gallery, shared by all models. Three opaque draws.
+// The first podium, now the European one; the others are in podiums.js. Three opaque draws.
 export function addPodium(scene) {
   const base = new T.Group();
   base.name = 'Astronomical plinth';

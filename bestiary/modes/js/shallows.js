@@ -5,6 +5,7 @@ import {REGIONS, regionOf} from '../../js/regions.js';
 import {portrait} from './portraits.js';
 import {RELICS} from './agora/layers.js';
 import * as S from './shallows-setup.js';
+import {record} from './agora/descent.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -75,7 +76,13 @@ function drawFooter() {
   $('summary').classList.toggle('wrong', !!wrong);
   $('summary').textContent = wrong || `${S.arenaOf(setup.arena).name} · ${mode ? mode.name : 'Your own mix'} · ${setup.rivals} rivals`;
 }
-function draw() { drawArenas(); drawModes(); drawLayers(); drawChampions(); drawCoach(); drawFooter(); }
+// The Descent is one tap away and keeps only the champions picked here: it brings its own arenas and rules.
+function drawDescent() {
+  const {best} = record(), few = S.chosen(setup, 'champions').length < S.championsOf(setup).length;
+  $('descent').href = 'agora.html?mode=descent&' + S.toQuery(setup);
+  $('deepest').textContent = (best ? `Your deepest: ${best}. ` : 'One fight after another, and no finish. ') + (few || setup.all ? 'Uses the champions picked below.' : best ? 'There is more.' : '');
+}
+function draw() { drawDescent(); drawArenas(); drawModes(); drawLayers(); drawChampions(); drawCoach(); drawFooter(); }
 
 const flip = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
 document.querySelector('main').addEventListener('click', e => {
@@ -95,7 +102,7 @@ document.querySelector('main').addEventListener('click', e => {
     // Going back through the address drops anyone the smaller list no longer holds.
     case 'cheat': setup = S.fromQuery(S.toQuery({...setup, all: !setup.all})); drawChampions(); break;
   }
-  save(); drawFooter();
+  save(); drawFooter(); drawDescent();
   // the tapped button was redrawn: keep the keyboard where it was
   if (!b.isConnected) document.querySelector(`[data-${attr}="${value}"]`)?.focus({preventScroll: true});
 });
