@@ -41,6 +41,7 @@ import './parl-howto.js';
 import {emblemArt, EMOJI} from './emblems.js';
 import {fillWaffle} from '../../../js/waffle.js';
 import {openCoach} from './coach.js';
+import {matScreen, firstBid} from './market.js';
 import {howTo, LAYER_TIPS, SAGA_TIPS, FIRST_STEPS, ORACLE_PAGES, DESCENT_PAGES} from './howto.js';
 
 const $ = id => document.getElementById(id);
@@ -80,7 +81,7 @@ function tipsNow() { // what the floor shows right now that the player has never
   clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
-  if (tipRound !== G.round) { const k = ['water', 'fields', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
+  if (tipRound !== G.round) { const k = ['water', 'fields', 'mats', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
   if (Giant.meeting(G) && !T.seen('tip-giant')) return tipOnce('giant');
   if (me.tray.length) tipOnce('items');
   if (me.shop.some(cid => cid && [...me.board, ...me.bench].filter(u => u.cid === cid && u.star === 1).length >= 2)) tipOnce('pair');
@@ -444,6 +445,7 @@ function drawStrip() {
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
   if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
   if (G.on.fields) { const n = (me.fields || []).length; h += `<button class="chipx field" data-k="fields" title="Your fields" aria-label="You hold ${n} field${n === 1 ? '' : 's'}">${emblemArt('field')} <b>${n ? `${n} field${n === 1 ? '' : 's'}` : 'No fields'}</b></button>`; }
+  if (G.on.mats) { const n = R.nextMarket(G); if (n) h += `<button class="chipx market-day" data-k="mats" title="The silent trade" aria-label="The silent trade opens ${n === 1 ? 'next round' : `in ${n} rounds`}">${emblemArt('mat')} <b>${n === 1 ? 'Trade next' : `Trade in ${n}`}</b></button>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
   if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(shortName(G.players[G.tablet]))}</b></button>`; }
   if (R.inFinale(G) && sagaGate() && !R.openCourse(G)) { const by = G.wonders[L.LAST_GATE.id].by; h += `<button class="chipx gate${by === me.id ? ' mine' : ''}" data-k="gate" title="The Ishtar Gate" aria-label="The Ishtar Gate: ${by === me.id ? 'yours' : esc(G.players[by].name) + '’s'}">${GATE_IC}<b>${by === me.id ? 'Yours' : esc(shortName(G.players[by]))}</b></button>`; }
@@ -508,6 +510,7 @@ function stripChip(k) {
   else if (k === 'round') toast(roundTip(), 4500);
   else if (k === 'tide') toast(tideTip(), 6500);
   else if (k === 'fields') toast(fieldTip(), 7500);
+  else if (k === 'mats') toast('Twice a stage. Leave a creature on your mat and rivals put gold beside it. Then put gold beside something of theirs. In the middle of a stage every mat has an item part on it too.', 7500);
 }
 // Saga's fields: what one does, who has them, when they pay
 function fieldTip() {
@@ -547,6 +550,7 @@ function roundTip() {
 // mid-stage there is no fight. Usually the carousel turns; Saga IV and V spend the day their own way.
 const restDay = () => G.setup.saga && (G.setup.sagaMap === 4 || R.inFinale(G) && G.act === 4) ? {name: 'The senate sits', txt: 'The senate sits today instead of the carousel. Every keeper is paid an item part.'}
   : G.setup.saga && (G.setup.sagaMap === 5 || R.inFinale(G) && G.act === 5) ? {name: 'A building day', txt: 'No fight today. Lay bricks, take wages, or borrow tools.'}
+  : G.on.mats ? {name: 'A trading day', txt: 'No fight today. The mats are out, and everything on them comes with an item part.'}
   : {name: 'The carousel', txt: 'The carousel: everyone takes a creature with an item, the lowest health first.'};
 const sagaGate = () => !!G.setup.saga && (G.setup.sagaMap === 5 || R.inFinale(G) && G.act === 5);
 const TABLET_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 3v12l-1 3H6l-1-3V6Z" fill="#2c4f86" stroke="#f3d58c" stroke-width="1.6"/><path d="M8 8h3l1-1M14 8h2M8 12h2l1 1M13 12h3M8 16h4M14 16l2-1" stroke="#f3d58c" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -1235,6 +1239,7 @@ function next(forceChoice = false) {
     case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices two">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `<em class="carries">${icon(o.item)}${esc(itemName(o.item))}</em>${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
+    case 'mat': return marketModal(q);
     case 'strange': h += `<p>${q.options.includes('footnote') ? 'You have nearly everything. The footnotes remain.' : 'It works for the whole team, for the whole run, for reasons nobody will go into.'}</p><div class="choices">${q.options.map(id => { const r = D.RELIC_BY[id]; return card(id, `<span class="pic">${ODD_IC[id]}</span>`, r.name, r.rare ? 'Rare' : '', esc(r.txt)); }).join('')}</div>`; break;
     case 'landing': h += `<p>A flat bit. You have ${lampsLeft()}. Do one thing, then keep going down.</p><div class="choices">${q.options.map(id => { const x = D.LANDING_BY[id]; return card(id, `<span class="pic">${emblemArt(x.icon)}</span>`, x.name, '', esc(x.txt())); }).join('')}</div>`; break;
   }
@@ -1250,6 +1255,29 @@ function next(forceChoice = false) {
   };
 }
 function afterPick(kind) { const k = PICK_TIP[kind]; if (k && !owed.includes(k)) owed.push(k); setTimeout(tipsNow, 450); }
+// the Salt Road: your mat, their gold, their mats (market.js draws each step; every answer is a rule in rules.js)
+function marketModal(q) {
+  const kit = {esc, painting, starsOf, icon, itemName, itemTxt}, draft = {i: null, gold: 0};
+  const stand = i => { draft.i = i; draft.gold = firstBid(G, q, i); };
+  if (q.step === 'mats' && q.put) stand(q.put.i);
+  const draw = () => { const at = $('box').scrollTop; modal(matScreen(G, q, draft, kit)); $('box').scrollTop = at; };
+  const settle = (choice, sound) => {
+    const step = q.step; R.answer(G, choice); if (sound) sfx(sound, .45); drawStrip();
+    if (G.pending[0] === q) { modal(matScreen(G, q, draft, kit)); if (q.put) stand(q.put.i); draw(); return; }
+    const sold = G.lastTrade; if (step === 'mats' && sold) toast(G.log.at(-1).s, 4500);
+    render(); next(); afterPick('mat');
+  };
+  draw();
+  $('box').onclick = e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    if (d.leave) return settle(d.leave === 'none' ? 'none' : +d.leave, d.leave === 'none' ? '' : pick3('thud'));
+    if (d.pile) return settle(d.pile === 'keep' ? 'keep' : +d.pile, d.pile === 'keep' ? '' : 'coin');
+    if (d.mat) { if (!q.put) stand(+d.mat); return draw(); }
+    if (d.by) { draft.gold += +d.by; draw(); return $('box').querySelector(`[data-by="${d.by}"]:not(:disabled)`)?.focus({preventScroll: true}); }
+    if ('put' in d) return settle({i: draft.i, gold: draft.gold}, 'coin');
+    if ('pass' in d) return settle('none');
+  };
+}
 function senateModal(q) {
   const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, code = id => L.CODE_LAWS.find(l => l.id === id), ready = sm && R.moveReady(G);
   let pick = null, buy = 0;
@@ -1528,7 +1556,7 @@ function fight() {
   sel = null;
   const rd = R.roundAt(G), F = R.startFight(G);
   if (F && R.atSea(G, R.you(G)) && !G.seaSaid) { G.seaSaid = true; toast(`The sea is in: your creatures lose health every second until you hold the gate.`, 5000); }
-  if (!F) { banner(rd.label, restDay().name === 'The carousel' ? 'The carousel turns' : 'The day is over'); render(); tellBuilt(); return next(); }
+  if (!F) { banner(rd.label, restDay().name === 'The carousel' ? 'The carousel turns' : G.on.mats ? 'The mats are rolled up' : 'The day is over'); render(); tellBuilt(); return next(); }
   const opp = F.opp != null ? G.players[F.opp] : null;
   if (G.descent) banner(groupName(), rd.label + (rule() && !D.veiled(G) ? ` · ${rule().name}` : ''));
   else banner(opp ? `${opp.name}` : 'Wild creatures', G.boss && opp ? G.boss.met ? Boss.phaseOf(G).name : Boss.bossOf(G).ask : opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
@@ -2122,7 +2150,7 @@ else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',qui
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
 // Encounters 2 to 5, the finale, and Africa's (7 on), each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
 // The bosses (boss.js) open the same way, once their region is walked.
-else if (/^(saga[2-7]|boss-\w+)$/.test(qm) && [...Saga.ENCOUNTERS, ...Saga.BOSSES].some(e => e.mode === qm)) {
+else if (/^(saga([2-9]|1[0-2])|boss-\w+)$/.test(qm) && [...Saga.ENCOUNTERS, ...Saga.BOSSES].some(e => e.mode === qm)) {
   const here = [...Saga.ENCOUNTERS, ...Saga.BOSSES].find(e => e.mode === qm);
   // ?champion=peri&stars=4 tries a carried champion out: nothing is saved. &wait=1 makes it earn its entrance.
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 3)), scars: 1, by: Q.get('by') || 'ibnsina', now: Q.get('wait') !== '1'} : undefined;

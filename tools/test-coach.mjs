@@ -29,6 +29,7 @@ const seed = +new URLSearchParams(COACH_MATCH).get('seed'), {G, moves} = play(CO
 assert.ok(G.over.won, `Socrates lost the match he promises to win (place ${G.over.place}). Pick another seed for COACH_MATCH in shallows-setup.js`);
 // the layers bring their own picks: gods, relics, laws, land. A few rounds of everything, whoever wins.
 play('layers=divine,mythic,political,terrestrial,mercantile,monumental,caravans&rivals=3', 31, true);
+play('layers=scholarly,mats&rivals=3', 8, true); // the silent trade, offer by offer
 for (const p of [.95, .8, .55, .3, .1]) for (const r of ['won', 'lost', 'draw']) assert.ok(verdict(p, r));
 console.log(`Socrates wins his own match in ${G.round} rounds and ${moves} moves, ${R.you(G).hp} health left`);
 

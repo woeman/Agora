@@ -379,6 +379,7 @@ export function startRound(G) {
   if (G.on.terrestrial && G.round > 1) rollDice(G);
   // the carousel (no fight that round)
   if (rd.kind === 'carousel' && (saga(G, 5) || finale(G) && st === 5)) labourDay(G);
+  else if (marketDay(G)) openMarket(G);
   else if (rd.kind === 'carousel' && !saga(G, 4) && !(finale(G) && st === 4)) {
     const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
     const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
@@ -489,6 +490,7 @@ export function answer(G, choice) {
       me.hp -= L.BARGAIN.hp; scar(me); me.relics.push({id: choice, uid: best(me)?.uid ?? null, opens: G.round + 3});
       say(G, `You traded ${L.BARGAIN.hp} health for ${L.RELIC_BY[choice].name}.`); break;
     case 'labour': labour(G, me, choice); say(G, `A building day: ${L.LABOUR.find(x => x.id === choice).txt}`); break;
+    case 'mat': if (!trade(G, q, choice)) return true; break;
     case 'tile': me.tiles.push(q.options[choice]); say(G, `Your home tile: ${L.TERRAIN[q.options[choice].t].name} ${q.options[choice].n}.`); break;
     case 'carousel': {
       const o = q.options[choice]; if (!o) break;
@@ -514,6 +516,85 @@ function botCarousel(G, p, offer) {
   const o = offer.map(o => ({o, s: score(o)})).sort((a, b) => b.s - a.s)[0].o; offer.splice(offer.indexOf(o), 1);
   const u = unit(G, o.cid, 1); u.items = [randomItem(G.R)].slice(0, G.R() < .5 ? 1 : 0); p.roster.push(u); merge(G, p, o.cid);
 }
+// ------------------------------------------------------------------ the silent trade (Saga, the Salt Road; layers.js MATS)
+// One pick in three steps: 'leave' (put a creature on your mat), 'offers' (their gold beside it), 'mats' (your gold beside theirs).
+export const marketDay = (G, rd = roundAt(G)) => !!G.on.mats && L.marketStep(rd.step, rd.stage);
+export const nextMarket = G => { for (let i = G.round + 1; i < G.round + 12; i++) if (marketDay(G, roundAt(G, i))) return i - G.round; return null; };
+export const canLeave = u => !isCarried(u);
+const usualPrice = (G, o) => priceOf(G, o.cid) + (o.item ? L.MATS.part : 0);
+// how badly a rival wants a creature: 0 not at all, 1 it suits them, 2 a second copy, 3 the third
+function longing(p, cid, star = 1) {
+  const same = p.roster.filter(u => u.cid === cid && u.star === star).length; if (star < 3 && same) return same > 1 ? 3 : 2;
+  const d = byId[cid]; return d.realm === p.realm || d.kinds[0] === p.kind || botWants(p, cid) ? 1 : 0;
+}
+function openMarket(G) {
+  const rd = roundAt(G), laden = rd.step === L.MATS.laden, me = you(G), traders = shuffle(G.R, rivals(G));
+  const mats = L.MATS.costs[Math.min(4, rd.stage)].map(c => drawCard(G, c)).filter(Boolean).map((cid, i) => {
+    const o = {cid, from: traders[i]?.id ?? null, item: laden ? randomComponent(G.R) : null};
+    o.usual = usualPrice(G, o); o.ask = Math.max(1, o.usual - L.MATS.under + Math.floor(G.R() * L.MATS.play)); o.eyes = rivals(G).filter(p => p.id !== o.from && longing(p, cid)).length;
+    return o;
+  });
+  const q = {kind: 'mat', step: 'leave', title: 'The silent trade', mats, options: []};
+  if (me.hp > 0) G.pending.push(q); else closeMarket(G, mats);
+}
+// the piles rivals leave beside your creature. What they have is all they can put down.
+function pilesFor(G, u) {
+  return rivals(G).map(p => ({from: p.id, gold: Math.min(spendable(G, p), Math.max(1, Math.round(sellValue(G, u) * L.MATS.want[longing(p, u.cid, u.star)] * (.9 + .2 * G.R())))), third: longing(p, u.cid, u.star) === 3})).filter(o => o.gold > 0);
+}
+function takePile(G, u, o) {
+  const me = you(G), p = G.players[o.from];
+  for (const it of u.items) me.tray.push(...(isComp(it) ? [it] : it.split('+')));
+  for (const r of me.relics) if (r.uid === u.uid) r.uid = null;
+  remove(me, u); const sold = unit(G, u.cid, u.star); p.roster.push(sold); p.gold -= o.gold; me.gold += o.gold; merge(G, p, u.cid);
+  (G.traded = G.traded || []).push({cid: u.cid, star: u.star, to: p.id, gold: o.gold});
+  say(G, `${p.name} took your ${byId[u.cid].name} and left ${o.gold} gold.`);
+}
+// put gold beside a mat. They take all of it if it is enough, however much too much it is. If not, it lies there once
+// more for you to add to, unless somebody else is quicker.
+function putDown(G, q, i, gold) {
+  const o = q.mats[i], me = you(G); gold = Math.floor(gold);
+  if (!o || q.put && q.put.i !== i || !(gold > (q.put?.gold || 0)) || gold > spendable(G) || !hasRoom(me, o.cid)) return false;
+  const name = byId[o.cid].name, whose = o.from == null ? 'The caravan' : G.players[o.from].name;
+  if (gold >= o.ask) {
+    me.gold -= gold; if (o.from != null) G.players[o.from].gold += gold;
+    me.bench.push(unit(G, o.cid, 1)); merge(G, me, o.cid); if (o.item) me.tray.push(o.item);
+    q.mats.splice(i, 1); q.result = {ok: true, cid: o.cid, gold}; say(G, `${whose} took your ${gold} gold and left you ${name}.`); return 'done';
+  }
+  if (q.put) { q.result = {ok: false, cid: o.cid}; say(G, `${whose} would not part with ${name} for ${gold} gold.`); return 'done'; }
+  const rival = G.R() < o.eyes * L.MATS.snatch && rivals(G).filter(p => p.id !== o.from && spendable(G, p) >= o.ask && longing(p, o.cid)).sort((a, b) => longing(b, o.cid) - longing(a, o.cid) || a.id - b.id)[0];
+  if (rival) { q.mats.splice(i, 1); carryOff(G, rival, o); q.result = {ok: false, cid: o.cid, by: rival.id}; say(G, `${rival.name} put down more, and has ${name}.`); return 'done'; }
+  q.put = {i, gold}; return true;
+}
+export const hasRoom = (p, cid) => !benchFull(p) || owned(p).filter(u => u.cid === cid && u.star === 1).length >= 2;
+function carryOff(G, p, o) { // a rival pays and carries it off
+  const pay = Math.min(spendable(G, p), o.ask); p.gold -= pay; if (o.from != null) G.players[o.from].gold += pay;
+  const u = unit(G, o.cid, 1); if (o.item) p.tray.push(o.item); p.roster.push(u); merge(G, p, o.cid); arm(G, p);
+}
+// what is left when you have finished: on the laden day each rival buys one, the least healthy first
+function closeMarket(G, mats) {
+  if (roundAt(G).step === L.MATS.laden) for (const p of rivals(G).filter(p => !p.boss).map(p => ({p, tie: G.R()})).sort((a, b) => a.p.hp - b.p.hp || a.tie - b.tie).map(x => x.p)) {
+    const o = mats.filter(o => o.from !== p.id && spendable(G, p) >= o.ask).map(o => ({o, s: byId[o.cid].cost + 3 * longing(p, o.cid) + G.R()})).sort((a, b) => b.s - a.s)[0]?.o;
+    if (o) { mats.splice(mats.indexOf(o), 1); carryOff(G, p, o); }
+  }
+  for (const o of mats) give(G.pool, o.cid, 1, byId[o.cid].cost); mats.length = 0;
+}
+// choice: 'leave' takes a creature's uid or 'none'; 'offers' a pile's index or 'keep'; 'mats' {i, gold} or 'none'. True when the day is over.
+function trade(G, q, choice) {
+  const me = you(G);
+  if (q.step === 'leave') {
+    if (choice === 'none') { q.step = 'mats'; return false; }
+    const u = owned(me).find(x => x.uid === choice); if (!u || !canLeave(u)) return false;
+    q.uid = u.uid; q.options = pilesFor(G, u); q.step = 'offers'; return false;
+  }
+  if (q.step === 'offers') {
+    const u = owned(me).find(x => x.uid === q.uid), o = q.options[choice];
+    if (u && o) takePile(G, u, o); else if (choice !== 'keep') return false; else if (u) say(G, `You took your ${byId[u.cid].name} back off the mat.`);
+    q.options = []; q.step = 'mats'; return false;
+  }
+  if (choice !== 'none' && putDown(G, q, choice?.i, choice?.gold) !== 'done') return false;
+  G.lastTrade = q.result || null; closeMarket(G, q.mats); return true;
+}
+
 function openPandora(G, p, r) {
   r.opened = true; const x = G.R(), me = p === you(G);
   if (x < .22) { p.hp = Math.max(1, p.hp - 8); if (me) say(G, 'Pandora’s box opens: a curse. You lose 8 health, and hope is left inside.'); }
@@ -1093,6 +1174,7 @@ export function autoTurn(G) {
     const q = G.pending[0];
     if (q.kind === 'senate') answer(G, {law: 0, buy: me.gold > 30 ? 1 : 0, bribe: !!q.bribe && G.R() < .5, move: moveReady(G) && G.R() < .5});
     else if (q.kind === 'tile' || q.kind === 'carousel') answer(G, 0);
+    else if (q.kind === 'mat') answer(G, 'none');
     else if (q.kind === 'bargain') answer(G, me.hp > 35 ? q.options[0] : 'refuse');
     else answer(G, q.options[0]);
   }

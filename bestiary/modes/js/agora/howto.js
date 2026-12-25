@@ -115,6 +115,10 @@ export const SAGA_PAGES = {
     list: [['♥', 'A field', 'feeds whoever starts on it: a fifth more health.'], ['⛁', 'Harvest', 'comes on the carousel’s day. Each field pays gold.'], ['6', 'Six', 'is the most you can hold. Then the oldest goes back to grass.']]},
     {img: C('ammit'), title: 'Keep it', text: 'Lose to a rival and they take your newest field. Beat one who has fields, and you take theirs.',
     after: 'A rival’s best square may be nowhere near where you want to stand. That is farming.'}],
+  8: [{img: C('ninki'), title: 'The silent trade', text: 'Twice a stage the mats come out. Leave a creature on yours, and each rival puts a pile of gold beside it.',
+    list: [['⛁', 'Take a pile', 'and the creature joins whoever left it.'], ['↩', 'Take it back', 'and nobody mentions it again.'], ['★', 'Careful', 'a rival with two alike pays most for the third.']]},
+    {img: C('anansi'), title: 'Their mats', text: 'Put gold beside something of theirs. If it’s enough, they take all of it. If not, you may add to it once.',
+    list: [['⛁', 'The usual price', 'is on every mat. What they’ll take is up to 2 less or 1 more.'], ['👁', 'Rivals looking', 'may be quicker while your first pile lies there.'], ['🗡', 'Mid-stage', 'every mat has an item part on it.']]}],
 };
 // the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
 export function howTo(layers, preset, {playing = false, saga = 0} = {}) {
@@ -154,6 +158,7 @@ export const SAGA_TIPS = {
   mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top, or behind the +number there if the strip is full. Tap it to read it and see who carries it.'},
   political: {icon: '🏛', title: 'The law', text: 'It binds everyone until the senate sits again, twice a stage. Tap it at the top to read it.'},
   fields: {icon: '🌾', title: 'Ground you can keep', text: 'Win a fight and your best survivor’s square turns to barley. Start creatures on it: they gain a fifth more health. Tap the barley at the top to see who holds what.'},
+  mats: {icon: '⛁', title: 'Trading days', text: 'The mats come out twice a stage. The counter at the top says when. Keep something you can spare, and some gold.'},
   sea: {icon: '🌊', title: 'The sea is in', text: 'Your creatures lose health every second of a fight. Tap the gate at the top and lay bricks, a gold each. Finish it first and the sea stops at your side.'},
   monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},
 };

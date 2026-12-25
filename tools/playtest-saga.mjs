@@ -1,4 +1,4 @@
-// node tools/playtest-saga.mjs [--games 60] [--map 1..7] [--layer 1|0] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--tune '{"simurgh":{"atkMul":0.8}}']
+// node tools/playtest-saga.mjs [--games 60] [--map 1..8] [--layer 1|0] [--star 0..4] [--by ibnsina|alghazali|alfarabi] [--cost 3 | --cid peri] [--items 1|0] [--seed 1] [--foes json] [--edge json] [--upkeep 0] [--tune '{"simurgh":{"atkMul":0.8}}']
 // How often a sensible player wins a Saga match. autoTurn (rules.js) is far too weak to judge difficulty by: it wins about 2%.
 // This one plays like a person who knows the game: it buys pairs and synergies, saves for interest, levels on time and
 // rolls when behind. --items 0 leaves every item in the tray, as someone ignoring them would.
@@ -19,6 +19,7 @@ const foes = process.argv.indexOf('--foes'); // try other rivals: --foes '{"drop
 if (foes > 0) L.SAGA_FOES[MAP] = JSON.parse(process.argv[foes + 1]);
 const edge = process.argv.indexOf('--edge'); if (edge > 0) Object.assign(L.EDGE, JSON.parse(process.argv[edge + 1]));
 applyTune();
+const mats = process.argv.indexOf('--mats'); if (mats > 0) Object.assign(L.MATS, JSON.parse(process.argv[mats + 1])); // --mats '{"under":3}'
 if (arg('gate', 0)) L.LAST_GATE.cost = arg('gate', 0);
 const fin = process.argv.indexOf('--finale'); if (fin > 0) Object.assign(L.FINALE, JSON.parse(process.argv[fin + 1])); // --finale '{"last":30}'
 if (!arg('upkeep', 1)) L.UPKEEP.fill(0);
@@ -37,9 +38,25 @@ function team(units, lvl) {
     if (!best) return out; out.push(best); left.splice(left.indexOf(best), 1); used += byId[best.cid].dragon ? 2 : 1;
   }
 }
+// the Salt Road: leave what the team can do without, take a pile that beats selling it, then pay the usual price for something useful
+const trades = {left: 0, sold: 0, over: 0, bids: 0, got: 0};
+function market(G, q) {
+  const me = R.you(G), all = [...me.board, ...me.bench], keep = new Set(team(all, me.lvl));
+  if (!LAYER) return R.answer(G, 'none');
+  if (q.step === 'leave') { const u = all.filter(u => !keep.has(u) && R.canLeave(u)).sort((a, b) => worth(b) - worth(a))[0]; if (u) trades.left++; return R.answer(G, u ? u.uid : 'none'); }
+  if (q.step === 'offers') {
+    const u = all.find(x => x.uid === q.uid), top = q.options.map((o, i) => ({i, ...o})).sort((a, b) => b.gold - a.gold)[0], pair = all.filter(x => x.cid === u.cid && x.star === u.star).length > 1;
+    if (!top || top.gold < R.sellValue(G, u) * (pair ? 1.5 : 1)) return R.answer(G, 'keep'); trades.sold++; trades.over += top.gold - R.sellValue(G, u); return R.answer(G, top.i);
+  }
+  if (q.put) { const o = q.mats[q.put.i]; if (o.usual + 1 > R.spendable(G)) return R.answer(G, 'none'); if (R.answer(G, {i: q.put.i, gold: o.usual + 1}) && G.lastTrade?.ok) trades.got++; if (G.pending[0] === q) R.answer(G, 'none'); return; }
+  const n = traitCounts(team(all, me.lvl)), score = o => byId[o.cid].cost + 4 * all.filter(u => u.cid === o.cid && u.star === 1).length + traitsOf(byId[o.cid]).filter(k => TRAITS[k]?.th.some(t => t === (n[k] || 0) + 1)).length * 2;
+  const best = q.mats.map((o, i) => ({i, o, s: score(o)})).filter(x => x.o.usual <= R.spendable(G) && R.hasRoom(me, x.o.cid) && x.s >= 5).sort((a, b) => b.s - a.s)[0];
+  if (!best) return R.answer(G, 'none');
+  trades.bids++; R.answer(G, {i: best.i, gold: best.o.usual}); if (G.pending[0] !== q && G.lastTrade?.ok) trades.got++;
+}
 function turn(G) {
   const me = R.you(G); let guard = 0;
-  while (G.pending.length && guard++ < 10) { const q = G.pending[0]; R.answer(G, q.kind === 'carousel' ? 0
+  while (G.pending.length && guard++ < 10) { const q = G.pending[0]; if (q.kind === 'mat') { market(G, q); continue; } R.answer(G, q.kind === 'carousel' ? 0
     : q.kind === 'senate' ? (LAYER ? {law: 0, buy: me.gold >= 20 ? 1 : 0, bribe: false, move: R.moveReady(G)} : {law: null})
     : q.kind === 'bargain' ? (LAYER && me.hp > 30 ? q.options[0] : 'refuse') : q.kind === 'labour' && !LAYER ? 'wages' : q.options[0]); }
   const st = R.stageOf(G), own = () => [...me.board, ...me.bench], low = me.hp < 25;
@@ -82,3 +99,4 @@ if (entered.length || rivalSeats) console.log(`  yours entered in ${Math.round(1
 console.log(`map ${MAP}, ${STAR && MAP > 1 ? `${CID || 'a ' + COST + '-cost'} at ${STAR} star` : 'no champion'}, ${ITEMS ? 'items used' : 'items ignored'}: wins ${Math.round(100 * won / GAMES)}% of ${GAMES}, average place ${(place / GAMES).toFixed(2)}, ${(rounds / GAMES).toFixed(1)} rounds, ${(hp / GAMES).toFixed(0)} health left`);
 if (MAP === 6) console.log(`  ended in act I to V: ${acts.slice(1).join(' ')} · last duel in ${duel}, about ${(duelLen / (duel || 1)).toFixed(1)} rounds · gate yours ${gate[0]} (won ${gateWon[0]}), a rival's ${gate[1]} (won ${gateWon[1]}), nobody's ${gate[2]} (won ${gateWon[2]})`);
 if (MAP === 7) console.log(`  fields at the end: yours ${(held / GAMES).toFixed(1)}, the best rival's ${(theirsHeld / GAMES).toFixed(1)}`);
+if (MAP === 8) console.log(`  a match: ${(trades.left / GAMES).toFixed(1)} left on the mat, ${(trades.sold / GAMES).toFixed(1)} sold for ${(trades.over / (trades.sold || 1)).toFixed(1)} over the shop's price; ${(trades.bids / GAMES).toFixed(1)} bids, ${(trades.got / GAMES).toFixed(1)} bought`);
