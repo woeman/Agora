@@ -282,7 +282,8 @@ function cast(B, u, t) {
   B.stunMul = u.stunMul; const SH = B.side[u.side].healMul || 1; // Juggernauts' stuns and Mystics' shields
   const near = (x, r) => E.filter(v => cheb(v, x) <= r);
   switch (u.clone ? 'strike' : a.type) {
-    case 'strike': damage(B, u, t, P || 160 * STAR.ab[u.star], 'ab'); stun(B, t, a.stun); break;
+    case 'strike': damage(B, u, t, (!u.clone && P) || 160 * STAR.ab[u.star], 'ab'); // a clone's own p is its share of health, not a blow
+      stun(B, t, a.stun); break;
     case 'charge': landBeside(B, u, t); damage(B, u, t, P, 'ab'); stun(B, t, a.stun); if (a.cleanse) u.poison = []; break;
     case 'leap': { const f = E.filter(v => !v.hidden).sort((x, y) => cheb(y, u) - cheb(x, u))[0] || t; landBeside(B, u, f, true); u.target = f; damage(B, u, f, P, 'ab'); stun(B, f, a.stun); break; }
     case 'multi': case 'hydra': {
@@ -310,7 +311,7 @@ function cast(B, u, t) {
     case 'frenzy': u.buffs.push({as: a.p, t: a.dur}); break;
     case 'scream': emit(B, {t: 'scream', u: u.uid, r: a.r, all: near(u, a.r).map(v => v.uid)}); near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); v.weak = a.weak; v.weakT = 3; }); break;
     case 'stomp': near(u, a.r).forEach(v => { damage(B, u, v, P, 'ab'); if (a.taunt) { v.taunt = u; v.tauntT = a.taunt; } });
-      if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star]; u.shielded = (u.shielded || 0) + a.shieldAllies * STAR.ab[u.star]; emit(B, {t: 'shield', u: v.uid}); }); break;
+      if (a.shieldAllies) A.filter(v => cheb(v, u) <= 2).forEach(v => { v.shield += a.shieldAllies * STAR.ab[u.star] * SH; u.shielded = (u.shielded || 0) + a.shieldAllies * STAR.ab[u.star] * SH; emit(B, {t: 'shield', u: v.uid}); }); break;
     case 'taunt': u.shield += P * SH; u.shielded = (u.shielded || 0) + P * SH; emit(B, {t: 'shield', u: u.uid}); near(u, a.r).forEach(v => { v.taunt = u; v.tauntT = a.dur; }); break;
     case 'heal': A.slice().sort((x, y) => x.hp / x.maxhp - y.hp / y.maxhp).slice(0, a.n).forEach(v => heal(B, v, P, u)); break;
     case 'silence': damage(B, u, t, P, 'ab'); stun(B, t, a.stun); t.mana = 0; break;

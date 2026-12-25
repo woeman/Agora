@@ -10,6 +10,7 @@ import {STAR_COPIES} from '../bestiary/js/pool.js';
 import {encounter} from '../bestiary/modes/js/saga-progress.js';
 import * as L from '../bestiary/modes/js/agora/layers.js';
 import * as R from '../bestiary/modes/js/agora/rules.js';
+import {applyTune} from './creature-tune.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : +process.argv[i + 1]; };
 const GAMES = arg('games', 60), MAP = arg('map', 2), STAR = arg('star', 1), COST = arg('cost', 3), ITEMS = arg('items', 1), SEED = arg('seed', 1);
 const LAYER = arg('layer', 1); // 0: ignore what the encounter teaches (no trade, no votes bought, no bricks)
@@ -17,7 +18,7 @@ const LAYER = arg('layer', 1); // 0: ignore what the encounter teaches (no trade
 const foes = process.argv.indexOf('--foes'); // try other rivals: --foes '{"drops":2}'
 if (foes > 0) L.SAGA_FOES[MAP] = JSON.parse(process.argv[foes + 1]);
 const edge = process.argv.indexOf('--edge'); if (edge > 0) Object.assign(L.EDGE, JSON.parse(process.argv[edge + 1]));
-const tune = process.argv.indexOf('--tune'); if (tune > 0) for (const [id, o] of Object.entries(JSON.parse(process.argv[tune + 1]))) { if (o.p) byId[id].ab.p = o.p; Object.assign(byId[id], o); }
+applyTune();
 if (arg('gate', 0)) L.LAST_GATE.cost = arg('gate', 0);
 const fin = process.argv.indexOf('--finale'); if (fin > 0) Object.assign(L.FINALE, JSON.parse(process.argv[fin + 1])); // --finale '{"last":30}'
 if (!arg('upkeep', 1)) L.UPKEEP.fill(0);
