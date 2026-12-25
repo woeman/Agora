@@ -5,7 +5,7 @@
 // =====================================================================
 import * as R from './rules.js';
 import {depth, cuts} from './sundering-state.js';
-import {openSundering, crossSundering} from './fight3d.js';
+import {openSundering, crossSundering, fetchArena, changeArena, seaLevel} from './fight3d.js';
 import * as L from './layers.js';
 import * as Saga from '../saga-progress.js';
 import {traitsOf, byId, REALMS, KINDS, ROLES, TRAITS, MAXLVL, XPNEED} from '../../../js/data.js';
@@ -14,7 +14,6 @@ import {icon,usesFor,bestForge,applyUse,effect} from './equipment.js';
 import {crest,openTraits,traitPreview} from './traits.js';
 import {openArmoury} from './armoury.js';
 import {isComp, itemName, itemTxt} from '../../../js/items.js';
-import {roundOf} from '../../../js/lobby.js';
 import {logBattle,chronicle} from './chronicle.js';
 import {soundLevels,setSoundLevel,soundPhase,soundPause,soundResult} from './fight3d.js';
 import {floodTiles} from './fight3d.js';
@@ -65,8 +64,8 @@ if (Q.get('tut') === 'reset') T.reset();
 let guided = false;
 const tipOK = () => TUT && G && !G.setup.lesson && Object.keys(G.on).length && !busy && !T.busy() && !$('modal').classList.contains('show');
 const drawn = t => ({...t, svg: emblemArt(EMOJI[t.icon]), list: t.list?.map(([i, b, r]) => [i, b, r, emblemArt(EMOJI[i])])}); // a card's emoji gives way to its emblem where there is one
-const sagaTip = k => G?.setup.saga && SAGA_TIPS[k] ? 'saga-' + k : k; // Saga plays some layers by rules of its own
-function tipOnce(k) { const id = 'tip-' + sagaTip(k), t = sagaTip(k) !== k ? SAGA_TIPS[k] : LAYER_TIPS[k]; if (!tipOK() || T.seen(id) || !t) return; T.tip(id, {kicker: 'New', ...drawn(t)}); }
+const sagaTip = k => k === 'monumental' && R.inFinale(G) ? 'saga-sea' : G?.setup.saga && SAGA_TIPS[k] ? 'saga-' + k : k; // Saga plays some layers by rules of its own
+function tipOnce(k) { const id = 'tip-' + sagaTip(k), t = sagaTip(k) !== k ? SAGA_TIPS[sagaTip(k).slice(5)] : LAYER_TIPS[k]; if (!tipOK() || T.seen(id) || !t) return; T.tip(id, {kicker: 'New', ...drawn(t)}); }
 const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political'}; // the carousel explains itself in its own pick
 let tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
 function tipsNow() { // what the floor shows right now that the player has never been told about
@@ -137,14 +136,16 @@ const SAVING = Q.get('saves') === '1';
 if (!SAVING) for (const key of new Set([SLOT,'agora-court-v1','agora-court-rigs-v1'])) { try { localStorage.removeItem(key); } catch {} }
 let inspecting = false;
 // ChatGPT's Drowned Shrine (js/saga/sanctuary.js): Saga's second map, and one of the Shallows' arenas
-const inShrine = g => g.setup.sagaMap===2 || g.setup.shallows?.arena==='drowned-shrine';
+const inShrine = g => g.setup.sagaMap===2 || (R.inFinale(g) && g.act===2) || g.setup.shallows?.arena==='drowned-shrine';
 // Saga's arenas III to V: also picked in the Shallows, or opened by their own preview address
 const PREVIEW_ARENAS = {
   'buried-treasury': {name: 'Buried Treasury'},
   'sun-court':       {name: 'Sun Court'},
   'ishtar-gate':     {name: 'Ishtar Gate'},
 };
-const sagaPreview = g => [g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
+const sagaPreview = g => [R.inFinale(g) && ACT_ARENAS[g.act - 1], g.setup.saga && Saga.encounter(g.setup.sagaMap || 1)?.arena, g.setup.previewArena, g.setup.shallows?.arena].find(id => PREVIEW_ARENAS[id]) || null;
+// the finale plays each act on its encounter's own arena
+const ACT_ARENAS = ['gate', 'sanctuary', 'buried-treasury', 'sun-court', 'ishtar-gate'];
 let lastSave, previous = [], saveFailed = false, comparison = null;
 function saved() { if (previewOnly || !SAVING) return null; try { const data = localStorage.getItem(SLOT); return data && R.restore(data); } catch { return null; } }
 function persist() {
@@ -167,12 +168,13 @@ function begin(opts = {}) {
   }
   close();
   const arriving = opts.trial || (opts.saga ? Saga.arriving(opts.sagaMap || 1) : null);
-  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, trial: !!opts.trial, sagaMap: opts.sagaMap, shallows: opts.shallows, previewArena: opts.previewArena});
+  G = opts.resume || R.newGame({carry: arriving?.cid ? arriving : undefined, alone: !!arriving?.alone, layers, region, seed: opts.seed, lesson: !!opts.lesson, quick: !!opts.quick, prototypeGame: !!opts.prototypeGame, relaxed: !!opts.relaxed, saga: !!opts.saga, trial: !!opts.trial, sagaMap: opts.sagaMap, left: opts.sagaMap === 6 && !opts.trial ? Saga.leftBehind(6) : undefined, shallows: opts.shallows, previewArena: opts.previewArena});
   // Every mode, the lesson included, plays on the chosen arena: Sapphire Nocturne or The Sundering.
   // The Shallows names its own arena (js/shallows-setup.js).
   if (!opts.resume && !opts.sagaMap && !opts.previewArena && (opts.shallows ? opts.shallows.arena.startsWith(SUNDERING) : opts.sundering || arenaChoice() === SUNDERING)) G.setup.sundering=true;
   useMatchArena(G);
-  const initialDepth = sagaPreview(G) || (inShrine(G) ? 'sanctuary' : depth(G));
+  const initialDepth = sagaPreview(G) || (inShrine(G) ? 'sanctuary' : R.inFinale(G) ? 'gate' : depth(G));
+  seaLevel(0, 0); actShown = 0;
   const opening=openSundering(initialDepth);
   if(initialDepth) document.documentElement.dataset.sundering=initialDepth;
   else delete document.documentElement.dataset.sundering;
@@ -191,7 +193,7 @@ function begin(opts = {}) {
     // This separate, unsaved example uses the normal bots, combat and rewards.
     for(let i=0;i<100 && !G.over;i++){
       R.autoTurn(G);
-      const label=roundOf(G.round).label,F=R.startFight(G);
+      const label=R.roundAt(G).label,F=R.startFight(G);
       if(!F)continue;
       const opening=openingOf(F.B);
       const result=R.finishFight(G);
@@ -199,7 +201,8 @@ function begin(opts = {}) {
     }
     if(G.over){G.sample=true;render()}
   }
-  if(initialDepth && !flatOn()) {
+  if (R.inFinale(G)) crossAct(opening).then(() => next());
+  else if(initialDepth && !flatOn()) {
     busy=true;
     const game=G;
     opening.then(()=>{
@@ -215,26 +218,27 @@ let news = ''; // what this Saga match brings, said once the opening choice is o
 function travelNews() {
   const k = R.you(G).carry; if (!k || k.now) return G.foes ? 'Rivals wear items here.' : '';
   const hunter = G.players.find(p => p.carry?.nemesis);
+  if (R.inFinale(G)) return `${byId[k.cid].name} waits outside. ${needs(k)} So does its shadow, for the Other You.`;
   return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} brings its nemesis: ${byId[hunter.carry.cid].name}.` : ''}`;
 }
-const needs = k => k.now ? '' : `It enters from ${L.ENTRY_STAGE}-1, once you ${L.ENTRY[k.by].ask}.`;
+const needs = k => k.now ? '' : `It enters from ${R.entryStage(G)}-1, once you ${L.ENTRY[k.by].ask}${R.inFinale(G) ? `, or at ${L.FINALE.door}-1 regardless` : ''}.`;
 // Said whenever the board is yours again: first the news, then whoever has just walked in.
 function tellNews() {
   if (!G || G.pending.length || busy || G.over) return;
   if (G.setup.saga && G.round === 1 && !G.opened) { // the encounter's name and one line, then what this match brings
-    G.opened = true; banner(sagaHere().name, sagaHere().line); if (news) { const n = news, game = G; news = ''; setTimeout(() => { if (G === game && !busy) toast(n, 7000); }, auto ? 0 : 2600); }
+    G.opened = true; if (!R.inFinale(G)) banner(sagaHere().name, sagaHere().line); if (news) { const n = news, game = G; news = ''; setTimeout(() => { if (G === game && !busy) toast(n, 7000); }, auto ? 0 : 2600); }
     if (!G.entrances?.length) return;
   }
   const come = G.entrances || []; G.entrances = [];
   if (!come.length) { if (news) { toast(news, 7000); news = ''; } return; }
   news = '';
   const mine = come.find(e => e.p === 0), theirs = come.filter(e => e.p !== 0), hunter = theirs.find(e => e.nemesis), yours = R.you(G).carry;
-  const line = e => `${G.players[e.p].name} brings in ${byId[e.cid].name} ${stars(e.star)}.`;
+  const line = e => e.shadow ? `The Other You kept a ${byId[e.cid].name} too.` : `${G.players[e.p].name} brings in ${byId[e.cid].name} ${stars(e.star)}${e.left ? ', whom you left behind' : ''}.`;
   // the nemesis is news; the other rivals' champions are only worth saying on a quiet round (the log has them all)
-  const say = (hunter ? line(hunter) : mine ? '' : theirs.map(line).join(' ')) + (hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
+  const say = (hunter ? line(hunter) : mine ? '' : theirs.map(line).join(' ')) + (hunter?.shadow ? (theirs.some(e => e.left) ? ' ' + line(theirs.find(e => e.left)) : '') : hunter && yours ? ` It hunts ${byId[yours.cid].name}. ${L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])]}` : '');
   const game = G, soon = (ms, f) => setTimeout(() => { if (G === game && !busy) f(); }, auto ? 0 : ms);
   soon(1500, () => { // let the last fight's result be read first, and the name be read before the small print
-    const e = mine || hunter; if (e) banner(byId[e.cid].name + ' ' + stars(e.star), mine ? 'has come for you' : 'your nemesis enters');
+    const e = mine || hunter; if (e) banner(byId[e.cid].name + ' ' + stars(e.star), mine ? 'has come for you' : e.shadow ? 'your own shadow enters' : 'your nemesis enters');
     if (mine) enter3d(mine.uid);
     soon(e ? 2400 : 0, () => {
       const cost = mine && R.upkeepOf(G), benched = mine && R.you(G).bench.some(u => u.uid === mine.uid);
@@ -275,7 +279,7 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); drawWater(); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
+function render() { if (!G) return; if (R.inFinale(G) && !busy) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, G.act === 5 ? 1 : 0); if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); drawWater(); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 let preview = null, expanded = false;
 function watching(me) {
   if (R.openingCounsel(G)) {
@@ -358,8 +362,9 @@ function drawStats() {
   const me = R.you(G), need = XPNEED[me.lvl];
   $('stats').innerHTML = `<span>♥ <b>${Math.max(0, me.hp)}</b></span><span>Lv <b>${me.lvl}</b>${me.lvl < MAXLVL ? ` <small>${me.xp}/${need}</small>` : ''}</span>`;
 }
+const shortName = p => p.short || p.name.split(' ')[0];
 function drawLobby() {
-  if (isNocturne() && !G.setup.sundering && !inShrine(G) && !sagaPreview(G) && !reducedMotion()) mountFalls();
+  if (isNocturne() && !G.setup.sundering && !R.inFinale(G) && !inShrine(G) && !sagaPreview(G) && !reducedMotion()) mountFalls();
   const fighting = G.fight && G.fight.opp;
   const sorted=G.players.slice().sort((a,b)=>b.hp-a.hp || a.id-b.id);
   const mine=R.you(G);
@@ -369,23 +374,24 @@ function drawLobby() {
     const label=esc((you?'You':p.name)+', rank '+(i+1)+' of '+sorted.length+', '+hp+' health');
     return `<button class="pl ${you?'me':''} ${hp<=0?'out':''} ${fighting===p.id?'foe':''}" data-pid="${p.id}" data-place="${i+1}"
       aria-label="${label}" title="${label}"${you?' aria-current="true"':''}>
-      ${isNocturne()?standingFace(p):''}<span class="n">${hp}</span><b>${you?'You':esc(p.name.split(' ')[0])}</b>${G.tablet===p.id?`<em class="holds" title="Holds the Tablet of Destinies">${TABLET_IC}</em>`:''}
+      ${isNocturne()?standingFace(p):''}<span class="n">${hp}</span><b>${you?'You':esc(shortName(p))}</b>${G.tablet===p.id?`<em class="holds" title="Holds the Tablet of Destinies">${TABLET_IC}</em>`:''}
       <div class="hpb"><i style="width:${hp/G.startHp*100}%"></i></div></button>`;
   }).join('');
 }
 $('lobby').onclick = e => { const b = e.target.closest('[data-pid]'); if (b) showPlayer(G.players[+b.dataset.pid]); };
 function lawChip() { if (!G.on.political) return ''; if (!G.law) return `<span class="chipx law" data-k="law">${emblemArt('law')}<b>No law yet</b></span>`; return `<span class="chipx law" data-k="law">${emblemArt('law')}<b>${esc(R.lawName(G.law).name)}</b></span>`; }
 function drawStrip() {
-  const me = R.you(G), rd = roundOf(G.round), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? restDay().name : 'A rival';
+  const me = R.you(G), rd = R.roundAt(G), kind = rd.kind === 'pve' ? 'Wild creatures' : rd.kind === 'carousel' ? restDay().name : 'A rival';
   let h = `<span class="chipx round" data-k="round" title="${kind}">${rd.label}<span class="encounter"> · ${kind}</span></span>`;
   if (G.on.odyssey) h += `<span class="chipx" data-k="odyssey">${emblemArt('compass')} ${esc(R.regionName(G.region).replace(/^the /, ''))}</span>`;
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
-  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
+  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
-  if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(G.players[G.tablet].name.split(' ')[0])}</b></button>`; }
-  if (sagaGate()) { const w = R.openCourse(G), W = w && G.wonders[w.id]; h += `<button class="chipx gate" data-k="gate" title="The Ishtar Gate" aria-label="${w ? `${w.name}: ${W.prog[me.id] || 0} of ${w.cost} bricks` : 'The Ishtar Gate is finished'}">${GATE_IC}<b>${w ? `${w.short} ${W.prog[me.id] || 0}/${w.cost}` : 'Finished'}</b></button>`; }
+  if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(shortName(G.players[G.tablet]))}</b></button>`; }
+  if (R.inFinale(G) && sagaGate() && !R.openCourse(G)) { const by = G.wonders[L.LAST_GATE.id].by; h += `<button class="chipx gate${by === me.id ? ' mine' : ''}" data-k="gate" title="The Ishtar Gate" aria-label="The Ishtar Gate: ${by === me.id ? 'yours' : esc(G.players[by].name) + '’s'}">${GATE_IC}<b>${by === me.id ? 'Yours' : esc(shortName(G.players[by]))}</b></button>`; }
+  else if (sagaGate()) { const w = R.openCourse(G), W = w && G.wonders[w.id]; h += `<button class="chipx gate" data-k="gate" title="The Ishtar Gate" aria-label="${w ? `${w.name}: ${W.prog[me.id] || 0} of ${w.cost} bricks` : 'The Ishtar Gate is finished'}">${GATE_IC}<b>${w ? `${w.short} ${W.prog[me.id] || 0}/${w.cost}` : 'Finished'}</b></button>`; }
   if (G.on.mythic) for (const r of me.relics) h += `<span class="chipx" data-k="r:${r.id}">${RELIC_IC[r.id]}</span>`;
   if (G.on.terrestrial) {
     if (G.dice) h += `<span class="chipx" data-k="dice"><span class="die roll">${G.dice[0]}</span><span class="die roll">${G.dice[1]}</span></span>`;
@@ -393,7 +399,12 @@ function drawStrip() {
     if (me.relics.some(r => r.id === 'tripod') && me.tripodStage !== R.stageOf(G)) h += `<span class="chipx" data-k="tripod">${RELIC_IC.tripod} Roll again</span>`;
   }
   if (me.carry && !me.entered) h += `<button class="chipx waits" data-k="waits" title="${esc(byId[me.carry.cid].name)} waits outside" aria-label="${esc(byId[me.carry.cid].name)} waits outside"><span class="chron-face">${portrait(byId[me.carry.cid], undefined, Math.min(3, me.carry.star))}</span><b>${esc(byId[me.carry.cid].name)} waits</b></button>`;
+  document.body.classList.toggle('finale', R.inFinale(G));
   $('strip').innerHTML = h;
+  if (R.inFinale(G)) { // five rules' worth of chips: what this act turns on comes straight after the round
+    const first = [['tide'], ['waits', 'bless'], ['tablet'], ['law', 'tablet'], ['gate', 'tide', 'tablet']][G.act - 1], round = $('strip').firstElementChild;
+    for (const k of first.reverse()) { const c = $('strip').querySelector(`[data-k="${k}"]`); if (c) round.after(c); }
+  }
 }
 $('strip').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || !G) return; const k = b.dataset.k, me = R.you(G);
@@ -415,6 +426,7 @@ $('strip').onclick = e => {
 // Saga's water: a few words, then the numbers
 function tideTip() {
   const st = R.stageOf(G), lv = L.tideOf(st), high = lv >= L.TIDE_HIGH;
+  if (R.inFinale(G) && G.act === 5) return R.atSea(G, R.you(G)) ? `The sea is in. In every fight your creatures lose ${+(100 * L.FINALE.sea).toFixed(1)}% of their health a second; sea creatures don’t mind. Finish the gate and it stops at your side.` : 'Your gate holds. The sea stops in the middle of the floor, and your rivals fight in it.';
   return `The water is ${L.TIDE[lv]}. It rises every stage. ` + (high ? `High tide: Marid and Bahamut gain ${Math.round((L.TIDE_HP - 1) * 100)}% health and ${Math.round((L.TIDE_DMG - 1) * 100)}% damage. ` : `At waist-deep (stage 3) it turns high: Marid and Bahamut grow stronger. `)
     + `The flooded square: sea creatures there hit ${Math.round((L.FLOOD_SEA_DMG - 1) * 100)}% harder; anyone else attacks ${Math.round((1 - L.FLOOD_SLOW) * 100)}% slower.`;
 }
@@ -429,21 +441,21 @@ function drawWater() {
   document.documentElement.dataset.tide = lv;
   w.classList.toggle('raining', !!G.rain && !G.over);
   if (tideDrawn != null && lv > tideDrawn && !reducedMotion()) { w.classList.remove('rising'); void w.offsetWidth; w.classList.add('rising'); }
-  if (tideDrawn != null && lv > tideDrawn) toast(`The tide rises: ${L.TIDE[lv]}.` + (lv === L.TIDE_HIGH ? ' High tide: Marid and Bahamut wake.' : ''), 4000);
+  if (tideDrawn != null && lv > tideDrawn && !R.inFinale(G)) toast(`The tide rises: ${L.TIDE[lv]}.` + (lv === L.TIDE_HIGH ? ' High tide: Marid and Bahamut wake.' : ''), 4000);
   tideDrawn = lv;
 }
 // the flooded square on both floors (yours and, mirrored, the rival's)
 const floods = () => G.on.water ? [L.floodTile(G.seed, 'A', COLS, ROWS), L.floodTile(G.seed, 'B', COLS, ROWS)] : [];
 function roundTip() {
-  const rd = roundOf(G.round);
+  const rd = R.roundAt(G);
   return rd.kind === 'pve' ? 'Wild creatures this round: win for item components.' : rd.kind === 'carousel' ? restDay().txt : 'This round you face one of your rivals, chosen as the fight opens.';
 }
 
 // mid-stage there is no fight. Usually the carousel turns; Saga IV and V spend the day their own way.
-const restDay = () => G.setup.saga && G.setup.sagaMap === 4 ? {name: 'The senate sits', txt: 'The senate sits today instead of the carousel. Every keeper is paid an item part.'}
-  : G.setup.saga && G.setup.sagaMap === 5 ? {name: 'A building day', txt: 'No fight today. Lay bricks, take wages, or borrow tools.'}
+const restDay = () => G.setup.saga && (G.setup.sagaMap === 4 || R.inFinale(G) && G.act === 4) ? {name: 'The senate sits', txt: 'The senate sits today instead of the carousel. Every keeper is paid an item part.'}
+  : G.setup.saga && (G.setup.sagaMap === 5 || R.inFinale(G) && G.act === 5) ? {name: 'A building day', txt: 'No fight today. Lay bricks, take wages, or borrow tools.'}
   : {name: 'The carousel', txt: 'The carousel: everyone takes a creature with an item, the lowest health first.'};
-const sagaGate = () => !!G.setup.saga && G.setup.sagaMap === 5;
+const sagaGate = () => !!G.setup.saga && (G.setup.sagaMap === 5 || R.inFinale(G) && G.act === 5);
 const TABLET_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 3v12l-1 3H6l-1-3V6Z" fill="#2c4f86" stroke="#f3d58c" stroke-width="1.6"/><path d="M8 8h3l1-1M14 8h2M8 12h2l1 1M13 12h3M8 16h4M14 16l2-1" stroke="#f3d58c" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
 const GATE_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7l1-1V4h2v2h1V4h2v3h6V4h2v2h1V4h2v2l1 1v14h-6v-6a3 3 0 0 0-6 0v6Z" fill="#2558a5" stroke="#f3d58c" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 // who holds which relic, and one tap to change it
@@ -559,7 +571,7 @@ function drawFloor() {
   const fit = sel?.type === 'item' ? itemFit(sel.idx) : null;
   for (const u of me.board) h += token(u, 'A', u.uid === selU ? 'sel' : fit ? 'fit-' + fit(u) : '').replace('class="u', `style="${cellXY(u.c, u.r, true)}" class="u`);
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:${TOP + CS * 1.6}px">Tap a creature on your bench, then a square here.</span>`;
-  const rd = roundOf(G.round);
+  const rd = R.roundAt(G);
   h += `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
   h += `<span class="cap">${R.places(me)}/${me.lvl} places</span>`;
   f.innerHTML = h+aimNote;
@@ -569,7 +581,7 @@ const courtHit = el => el.id === 'gl3' || (isNocturne() && planReady() && el ===
 function drawFloor3d(me, f, selU) {
   f.classList.add('shopping', 'in3d'); f.style.height = Math.round(CS * COLS * .7) + 'px';
   for (const el of [...f.children]) if (el.id !== 'gl3' && el.id !== 'ov3') el.remove();
-  const rd = roundOf(G.round), selAt = selU != null ? me.board.find(u => u.uid === selU) : null;
+  const rd = R.roundAt(G), selAt = selU != null ? me.board.find(u => u.uid === selU) : null;
   let h = `<span class="foecap">${rd.kind === 'carousel' ? 'No fight this round' : rd.kind === 'pve' ? 'Next: wild creatures' : 'Next: a rival, chosen as the fight opens'}</span>`;
   if (!me.board.length && me.bench.length && selU == null) h += `<span class="hint" style="top:38%">Tap a creature on your bench, then a square here.</span>`;
   else if (selU != null && !selAt) h += `<span class="hint low">Tap a lit square to place it.</span>`;
@@ -839,7 +851,7 @@ for(const node of [$('floor'),$('bench')])node.addEventListener('contextmenu',e=
 
 // ------------------------------------------------------------------ the shop
 function drawShop() {
-  const me = R.you(G), rd = roundOf(G.round), rc = R.rollCost(G, me), held = R.upkeepOf(G), purse = R.spendable(G);
+  const me = R.you(G), rd = R.roundAt(G), rc = R.rollCost(G, me), held = R.upkeepOf(G), purse = R.spendable(G);
   const next = rd.kind === 'carousel' ? (isNocturne() ? 'Next' : 'Next round ›') : isNocturne() ? 'Fight' : 'Fight ›';
   $('shopbar').innerHTML = `<button class="gold" data-a="economy" aria-label="${me.gold} gold${held ? `, ${held} held for upkeep` : ''}, view income and shop odds" title="Income and shop odds" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b>${me.gold}</b>${held ? `<em>${held} held</em>` : ''}<span>gold ▾</span></button><span class="lv">Lv ${me.lvl}${me.lvl < MAXLVL ? ` · ${me.xp}/${XPNEED[me.lvl]}` : ''}</span>
     <button class="btn" data-a="roll" ${rc && purse < rc ? 'disabled' : ''}>Roll ${rc ? '· ' + rc : 'free'}</button>
@@ -1103,13 +1115,13 @@ function next(forceChoice = false) {
   const card = (i, picHtml, title, sub, body, extra = '') => `<button class="choice" data-i="${i}">${picHtml}<div><b>${esc(title)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}<span>${body}</span>${extra}</div></button>`;
   let h = `<h2>${esc(q.title)}</h2>`;
   switch (q.kind) {
-    case 'blessing': h += `<p>One god of the ancient world watches over you all game.</p><div class="choices">${q.options.map(id => { const b = L.BLESSING_BY[id]; return card(id, `<span class="pic" style="border-color:${b.col}">${GOD_IC[id]}</span>`, b.name, b.pantheon, esc(b.txt)); }).join('')}</div>`; break;
+    case 'blessing': h += `<p>One god of the ancient world watches over you to the end.${R.inFinale(G) ? ' The Other You takes whichever you turn down.' : ''}</p><div class="choices">${q.options.map(id => { const b = L.BLESSING_BY[id]; return card(id, `<span class="pic" style="border-color:${b.col}">${GOD_IC[id]}</span>`, b.name, b.pantheon, esc(b.txt)); }).join('')}</div>`; break;
     case 'counsel': h += `<p>Choose a philosopher to watch from the terrace. Their advice helps the whole team. Match their teaching for a stronger effect.</p><div class="choices">${q.options.map(id => { const c = L.COUNSEL_BY[id], f = c.fit(me.board, ctx); return card(id, counselPic(c), c.name, c.school, esc(c.base), `<span class="bigx ${f ? 'fits' : ''}">${f ? '✦ Your board fits now: ' : 'When it fits: '}${esc(c.big)}</span>`); }).join('')}</div>`; break;
     case 'relic': h += `<p>A relic of the myths. It stays with one creature, and you can move it between fights.</p><div class="choices">${q.options.map(id => { const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt)); }).join('')}</div>`; break;
     case 'bargain': { const k = me.carry && byId[me.carry.cid].name;
       h += `<p>Something in the vault will part with a relic for ${L.BARGAIN.hp} health${k ? `, and a scar on ${esc(k)}` : ''}. It is not saying what it does with them.</p><div class="choices">${q.options.map(id => { if (id === 'refuse') return card(id, '<span class="pic">' + emblemArt('refuse') + '</span>', 'Walk away', '', 'Keep your health. You have ' + me.hp + '.'); const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt), `<span class="bigx price">−${L.BARGAIN.hp} health${k ? ' · +1 scar' : ''}</span>`); }).join('')}</div>`; break; }
     case 'labour': { const w = R.openCourse(G), W = w && G.wonders[w.id], n = R.masonsOf(me);
-      h += `<p>${w ? `<b>${esc(w.name)}</b> are rising: you have ${W.prog[me.id] || 0} of ${w.cost} bricks. ${n ? `${n > 1 ? `Your ${n} Mesopotamian creatures already lay ${n}` : 'Your Mesopotamian creature already lays one'} a round.` : 'Field Mesopotamian creatures and each lays a brick a round.'}` : 'The gate is finished, and everyone still wants paying.'}</p><div class="choices">${q.options.map(id => { const x = L.LABOUR.find(y => y.id === id); return card(id, `<span class="pic">${emblemArt(id)}</span>`, x.name, '', esc(x.txt)); }).join('')}</div>`; break; }
+      h += `<p>${w ? `<b>${esc(w.name)}</b> ${R.inFinale(G) ? 'keeps the sea off whoever finishes it' : 'are rising'}: you have ${W.prog[me.id] || 0} of ${w.cost} bricks. ${n ? `${n > 1 ? `Your ${n} Mesopotamian creatures already lay ${n}` : 'Your Mesopotamian creature already lays one'} a round.` : 'Field Mesopotamian creatures and each lays a brick a round.'}` : 'The gate is finished, and everyone still wants paying.'}</p><div class="choices">${q.options.map(id => { const x = L.LABOUR.find(y => y.id === id); return card(id, `<span class="pic">${emblemArt(id)}</span>`, x.name, '', esc(x.txt)); }).join('')}</div>`; break; }
     case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} times in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
     case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices two">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `<em class="carries">${icon(o.item)}${esc(itemName(o.item))}</em>${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
@@ -1130,8 +1142,8 @@ function senateModal(q) {
   const me = R.you(G), sm = me.statesman ? L.STATESMAN_BY[me.statesman] : null, code = id => L.CODE_LAWS.find(l => l.id === id), ready = sm && R.moveReady(G);
   let pick = null, buy = 0;
   const draw = () => {
-    const votes = 1 + (sm ? sm.votes : 0), vc = R.voteCost(G);
-    let h = `<div class="senate"><h2>The senate meets</h2><p>Every keeper votes on one law. It stands until the next sitting.${G.law && G.setup.saga ? ` In force now: ${esc(R.lawName(G.law).name)}.` : ''} You have ${votes} vote${votes > 1 ? 's' : ''}${sm ? `, with ${esc(sm.name)}` : ''}. The rivals vote for what suits their boards.</p>
+    const votes = R.votesOf(G), holds = R.inFinale(G) && G.tablet != null, vc = R.voteCost(G);
+    let h = `<div class="senate"><h2>The senate meets</h2><p>Every keeper votes on one law. ${R.inFinale(G) && R.roundAt(G).step === 3 ? 'This one stands to the end.' : 'It stands until the next sitting.'}${G.law && G.setup.saga ? ` In force now: ${esc(R.lawName(G.law).name)}.` : ''} You have ${votes} vote${votes > 1 ? 's' : ''}${sm ? `, with ${esc(sm.name)}` : ''}.${holds ? G.tablet === me.id ? ' The Tablet casts one of them.' : ` ${esc(G.players[G.tablet].name)} has 2: the Tablet votes too.` : ''} The rivals vote for what suits their boards.</p>
       <div class="choices">${q.options.map((x, i) => { const n = R.lawName(x); return `<button class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic${code(x.id) ? ' code' : ''}">${emblemArt(code(x.id) ? 'hammurabi' : 'law')}</span><div><b>${esc(n.name)}</b>${code(x.id) ? `<i>The Code of Hammurabi, law ${code(x.id).no}</i>` : ''}<span>${esc(n.txt)}</span></div></button>`; }).join('')}</div>`;
     if (q.bribe) { const b = G.players[q.bribe.from], n = R.lawName(q.options[q.bribe.law]); h += `<div class="bribe">${esc(b.name)} offers you <b>${q.bribe.gold} gold</b> to vote for <b>${esc(n.name)}</b>. <button class="btn" data-a="bribe">Take the gold and vote</button></div>`; }
     h += `<div class="vote">Buy votes (⛁${vc} each): <button class="btn" data-a="minus">−</button><b>${buy}</b><button class="btn" data-a="plus">+</button></div>`;
@@ -1159,7 +1171,8 @@ function wondersModal() {
   const gate = sagaGate();
   const draw = () => {
     const now = gate && R.openCourse(G), n = gate && R.masonsOf(me);
-    let h = gate ? `<h2>The Ishtar Gate</h2><p>Three courses, one after another. Whoever finishes a course keeps its power; the rest get half their bricks back as gold. ${n ? n > 1 ? `Your ${n} Mesopotamian creatures lay ${n} free bricks a round.` : 'Your Mesopotamian creature lays a free brick a round.' : 'Each Mesopotamian creature on your floor lays a free brick every round.'}</p><div class="wlist">`
+    let h = R.inFinale(G) ? `<h2>The Ishtar Gate</h2><p>One gate, one owner. The first keeper to ${L.LAST_GATE.cost} bricks stops the sea at their side; the rest get half their bricks back as gold. ${n ? `Your Mesopotamian creatures lay ${n} free a round.` : 'Each Mesopotamian creature on your floor lays a free brick every round.'}</p><div class="wlist">`
+      : gate ? `<h2>The Ishtar Gate</h2><p>Three courses, one after another. Whoever finishes a course keeps its power; the rest get half their bricks back as gold. ${n ? n > 1 ? `Your ${n} Mesopotamian creatures lay ${n} free bricks a round.` : 'Your Mesopotamian creature lays a free brick a round.' : 'Each Mesopotamian creature on your floor lays a free brick every round.'}</p><div class="wlist">`
       : `<h2>Wonders of ${esc(R.regionName(G.region))}</h2><p>Lay stone with gold, a little each round. The first to finish a wonder keeps it; the others get half their stone back as gold.</p><div class="wlist">`;
     for (const w of ws) {
       const W = G.wonders[w.id], mine = W.prog[me.id] || 0, top = Math.max(0, ...Object.entries(W.prog).filter(([k]) => +k !== me.id).map(([, v]) => v));
@@ -1195,6 +1208,7 @@ function showPlayer(p) {
   if (G.on.divine && p.blessing) bits.push(`${L.BLESSING_BY[p.blessing].name}`);
   if (G.on.scholarly && p.counsel.length) bits.push('Counsel: ' + p.counsel.map(id => L.COUNSEL_BY[id].name).join(', '));
   if (G.on.political && p.statesman) bits.push(`${L.STATESMAN_BY[p.statesman].name}`);
+  if (p.other && !G.lastStand) bits.push('Can’t be knocked out until everyone else is');
   if (G.tablet === p.id) bits.push('Holds the Tablet of Destinies');
   if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => L.RELIC_BY[r.id].name).join(', '));
   if (G.on.monumental) { const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', ')); }
@@ -1286,7 +1300,7 @@ function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallow
   G=null;
   useMatchArena(null);
   openSundering(null);
-  delete document.documentElement.dataset.sundering;
+  delete document.documentElement.dataset.sundering; document.body.classList.remove('finale');
   soundPhase('');
 }
 // Saga: which encounter this is, and what its results screen offers. The win itself is kept as soon as it is settled.
@@ -1322,6 +1336,7 @@ function travelChoice() {
 function postMortem() {
   const me = R.you(G), k = me.carry, empty = me.lvl - R.places(me), rest = me.tray.length;
   if (k && !me.entered) return `${byId[k.cid].name} never got in. To open the door: ${L.ENTRY[k.by].ask}.`;
+  if (R.inFinale(G) && G.act === 5 && G.wonders[L.LAST_GATE.id].by !== me.id) return G.wonders[L.LAST_GATE.id].by == null ? 'The gate was never finished, and the sea fought every round. Bring gold to Act V and lay bricks first.' : `${G.players[G.wonders[L.LAST_GATE.id].by].name} finished the gate, so you fought in the sea. Bring gold to Act V and lay bricks first.`;
   if (empty > 0 && me.bench.length) return `${empty === 1 ? 'A place' : empty + ' places'} on your floor stood empty while your bench watched.`;
   if (rest >= 3) return `${rest} item parts never left your tray. They fight better on someone.`;
   if (me.gold >= 20) return `You fell with ${me.gold} gold in hand. When health runs low, spend it.`;
@@ -1335,9 +1350,9 @@ function postMortem() {
 }
 function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
-  if (!G.over.won) return {title: ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + Saga.title(here) + '. What you have unlocked is safe.'};
+  if (!G.over.won) return {title: R.inFinale(G) ? 'Lost in Act ' + ACTS[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inFinale(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
-  if (!next) return {title: 'The water is gone', record: 'All five encounters won. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : ' You carried no one, and the gate opened anyway.')};
+  if (!next) return {title: 'The water is gone', record: 'The Saga is finished. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : ' You carried no one, and the gate opened anyway.')};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
@@ -1378,12 +1393,14 @@ function fight() {
   inspecting = false;
   const reversed = G.setup.lesson && R.you(G).board.find(u => u.cid === 'ifrit').r === HALF;
   sel = null;
-  const rd = roundOf(G.round), F = R.startFight(G);
+  const rd = R.roundAt(G), F = R.startFight(G);
+  if (F && R.atSea(G, R.you(G)) && !G.seaSaid) { G.seaSaid = true; toast(`The sea is in: your creatures lose health every second until you hold the gate.`, 5000); }
   if (!F) { banner(rd.label, restDay().name === 'The carousel' ? 'The carousel turns' : 'The day is over'); render(); tellBuilt(); return next(); }
   const opp = F.opp != null ? G.players[F.opp] : null;
   banner(opp ? `${opp.name}` : 'Wild creatures', opp ? `${rd.label} · ${opp.title || 'a rival'}` : rd.label);
   const opening=openingOf(F.B);
   soundPhase('combat');
+  if (R.inFinale(G)) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, opp && R.atSea(G, opp) ? 1 : 0);
   busy = true; drawLobby(); play(F.B, async () => {
     const before = depth(G);
     const res = R.finishFight(G);
@@ -1405,6 +1422,7 @@ function fight() {
       document.documentElement.dataset.sundering=G.over?'ended':'shrine';
       if(!G.setup.saga)$('sub').textContent='Sundering Depths';
     }
+    if (!G.over && R.inFinale(G) && G.act !== actShown) await crossAct();
     busy = false;
     if (res) {
       recordBattle(F.B,res,rd.label,opening);
@@ -1418,8 +1436,41 @@ function fight() {
       if (res.lost && !G.over) setTimeout(() => tipOnce('loss'), 3400);
       if (res.hatched && res.hatched.length) setTimeout(() => tipOnce('hatched'), 3600);
     }
-    render(); tellBuilt(); next();
+    render(); tellBuilt(); tellLast(); next();
   });
+}
+// The finale: a curtain between acts. It names the act and its rule while the next arena is built behind it.
+const ACTS = Saga.ENCOUNTERS.slice(0, 5), ACT_LINES = [
+  'The water rises again. So does the advice.',
+  'Choose a god. Your champion wants in, and so does its shadow.',
+  'One Tablet again. Beat whoever holds it.',
+  'Two votes, and the Tablet gets one of its own.',
+  'The sea is coming in. Whoever finishes the gate stops it.',
+];
+let actShown = 0;
+async function crossAct(opening) {
+  const game = G, act = G.act, e = ACTS[act - 1]; actShown = act; busy = true;
+  const el = $('act') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'act'}));
+  el.innerHTML = `<div class="act-in" role="status">${act === 1 ? '<em>The Confluence</em>' : ''}<div class="act-lamps" aria-hidden="true">${ACTS.map(x => `<img src="../art/saga/lamp-${x.n}.webp" alt="" class="${x.n < act ? 'lit' : x.n === act ? 'lit now' : ''}">`).join('')}</div>
+    <small>Act ${e.num}</small><h2>${esc(e.name)}</h2><p>${esc(ACT_LINES[act - 1])}</p></div>`;
+  el.className = ''; void el.offsetWidth; el.className = 'on';
+  const wait = ms => new Promise(done => setTimeout(done, auto ? 0 : ms));
+  const read = Promise.race([wait(reducedMotion() ? 2600 : 3600), new Promise(done => { el.onclick = done; })]);
+  await wait(reducedMotion() ? 0 : 450); // the curtain is fully drawn before anything behind it moves
+  if (opening) await opening; else await changeArena(ACT_ARENAS[act - 1]);
+  if (G !== game) { el.className = ''; return; }
+  document.documentElement.dataset.sundering = ACT_ARENAS[act - 1];
+  sel = null; render();
+  await Promise.all([read, wait(300)]);
+  el.className = 'off'; el.onclick = null;
+  if (G !== game) return;
+  busy = false; fetchArena(ACT_ARENAS[act]); // the next act's arena comes down the line while this one is played
+}
+// only two keepers left: you, and the one who chose otherwise
+function tellLast() {
+  if (!R.inFinale(G) || !G.lastStand || G.lastSaid || G.over) return; G.lastSaid = true;
+  const o = G.players.find(p => p.other), game = G;
+  setTimeout(() => { if (G === game) { banner('The Other You', `rises with ${o.hp} health. Only you two are left.`); sfx('levelup', .5); } }, auto ? 0 : 900);
 }
 // a course of the Ishtar Gate has just been finished, by anyone
 function tellBuilt() {
@@ -1440,7 +1491,7 @@ async function play(B, done) {
   const opp = G.fight && G.fight.opp != null ? G.players[G.fight.opp] : null; showFor = null;
   const rivalCounsel = G.on.scholarly && opp ? (opp.observer || opp.counsel?.at(-1) || null) : null;
   if (rivalCounsel && L.COUNSEL_BY[rivalCounsel]) toast(`Rival counsel: ${L.COUNSEL_BY[rivalCounsel].name} · ${L.COUNSEL_BY[rivalCounsel].base}`, 3600);
-  const ok = await play3d(B, {watchBattle, rivalCounsel, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? opp.name.split(' ')[0] : 'wild', auto,
+  const ok = await play3d(B, {watchBattle, rivalCounsel, counsel:R.you(G).observer || R.you(G).counsel.at(-1), region: G.region || G.home, foe: opp ? opp.name : 'Wild creatures', foeShort: opp ? shortName(opp) : 'wild', auto,
     speed: () => speed, setSpeed: s => { speed = s; localStorage.setItem('agora-modes-speed', s); },
     banner: (title, line) => {
       if (!$('restoreHud').hidden) bareCourt(false);
@@ -1516,7 +1567,7 @@ function autoStep() { if (!G || G.over || busy) return; R.autoTurn(G); render();
 // start from the same seed, down to the opponents and ability rolls.
 function restart() {
   if (G.setup.lesson) return lesson();
-  begin({layers: Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, trial: G.setup.trial && {...G.setup.carry}, shallows: G.setup.shallows, previewArena: G.setup.previewArena});
+  begin({layers: G.setup.saga ? G.setup.layers : Object.keys(G.on), region: G.home, quick: G.setup.quick, prototypeGame: G.setup.prototypeGame, sundering: G.setup.sundering, relaxed: G.setup.relaxed, saga: G.setup.saga, sagaMap: G.setup.sagaMap, trial: G.setup.trial && {...G.setup.carry}, shallows: G.setup.shallows, previewArena: G.setup.previewArena});
 }
 function lesson(reverse = null) {
   if (reverse === null) comparison = null;
@@ -1618,7 +1669,7 @@ function advice(p) {
     const d = byId[u.cid];
     return d.name + ' · ' + (d.range === 1 ? 'Try the front row.' : d.range > 2 ? 'Keep behind your front line.' : 'Try a middle row.') + ' Tap a tile or use arrows and Enter.';
   }
-  if (roundOf(G.round).kind === 'carousel') return 'No fight this round. Finish shopping, then advance.';
+  if (R.roundAt(G).kind === 'carousel') return 'No fight this round. Finish shopping, then advance.';
   if (!p.board.length && p.bench.length) return 'Drag ' + byId[p.bench[0].cid].name + ' onto the board, or tap Fill to place your reserves.';
   if (!p.board.length) return 'Recruit a creature from the shop before you fight.';
   if (p.bench.length && R.places(p) < p.lvl && p.bench.some(u => !byId[u.cid].dragon || (p.lvl - R.places(p) >= 2 && !p.board.some(x => byId[x.cid].dragon)))) return 'Space on the board. Field another creature from your bench.';
@@ -1820,8 +1871,8 @@ else if (qm === 'sundering') begin({layers:['scholarly'],region:'mideast',quick:
 // Saga (js/saga-progress.js), reached from saga.html. Encounter 1: Water, on The Sundering.
 else if (qm === 'saga') begin({layers:['scholarly','water'],region:'mideast',quick:true,saga:true,sundering:true,
   seed:/^\d{1,9}$/.test(Q.get('seed')) ? Number(Q.get('seed')) : undefined});
-// Encounters 2 to 5, each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
-else if (/^saga[2-5]$/.test(qm)) {
+// Encounters 2 to 5 and the finale, each opened by winning the one before. What each one teaches, and where, is in saga-progress.js.
+else if (/^saga[2-6]$/.test(qm)) {
   const here = Saga.ENCOUNTERS.find(e => e.mode === qm);
   // ?champion=peri&stars=4 tries a carried champion out: nothing is saved. &wait=1 makes it earn its entrance.
   const trial = RIGGED.has(Q.get('champion')) ? {cid: Q.get('champion'), star: Math.max(1, Math.min(4, Math.floor(Q.get('stars')) || 3)), scars: 1, by: Q.get('by') || 'ibnsina', now: Q.get('wait') !== '1'} : undefined;

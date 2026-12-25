@@ -54,6 +54,21 @@ export async function openSundering(level) {
   }
   if (B3?.arenaTheme==='sundering' && branch) B3.arena.align(branch);
 }
+// The finale walks through all five arenas. The next one is fetched while the last act is played, and swapped behind a curtain.
+export async function fetchArena(level) {
+  if (!SAGA_ARENAS[level] || sagaLoaded.has(level) || b3fail || flatOn()) return;
+  try { const m = await import(SAGA_ARENAS[level].path); await m.prepare('../'); sagaLoaded.set(level, m); }
+  catch (error) { console.warn('Could not load ' + SAGA_ARENAS[level].label, error); }
+}
+export async function changeArena(level) {
+  if (branch === level || b3fail || flatOn()) return;
+  await fetchArena(level); if (!sagaLoaded.has(level)) return; // without it the match goes on where it is
+  branch = level;
+  if (!B3) return;
+  B3.arenaMode = null; clearPointers(); B3.cameraChoices?.reset(); syncCameraControls(); // setSceneArena builds the new one on the next drawing
+}
+let sea = [0, 0];
+export function seaLevel(mine, theirs) { sea = [mine, theirs]; B3?.arena?.sea?.(...sea); }
 export async function crossSundering(sequence, next, auto=false) {
   const arena=B3?.arenaTheme==='sundering' ? B3.arena : null;
   if (arena && !auto && !b3fail && !B3.still && !reducedMotion()) {
@@ -82,7 +97,9 @@ function setSceneArena(board, region, phase) {
   const theme = applyArenaPresentation(region);
   const build = SAGA_ARENAS[branch] ? sagaLoaded.get(branch)?.makeArena : branch && makeCourt;
   if (build) {
+    const was = board.arena;
     board.setArena(region, theme, b=>build(b,branch,effects));
+    if (board.arena !== was) board.arena.sea?.(...sea);
   } else {
     board.setArena(region, theme);
     board.nocturne?.(isNocturne());
@@ -770,7 +787,7 @@ export async function scene(region, list, drift = .3) {
 export async function play3d(B, o, done) {
   const b = await board3d(); if (!b) return false;
   spd = o.speed || (() => 1); setSpd = o.setSpeed || null;
-  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
+  const list = () => B.units.map(u => ({key: 'b' + u.uid, cid: u.cid, star: u.star, plat: u.plat, shade: u.shadow, side: u.side, zone: 'board', c: u.c, r: u.r, unit: u}));
   b.highlight(() => ''); for (const t of b.tiles) t.material.emissive && t.material.emissive.setRGB(0, 0, 0); setSceneArena(b,o.region || 'mideast','combat'); skip = false; show3d('fight'); b.drift = 0; $('b3speed').textContent = spd() + '×'; $('b3speed').hidden = !setSpd;
   if(b.arena?.nocturne && !o.auto)b.arena.respond?.('combat');
   b.flightView=!b.still && B.units.some(u=>flights[u.cid]) ? 0 : null;

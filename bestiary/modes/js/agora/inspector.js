@@ -1,7 +1,6 @@
 import * as R from './rules.js';
 import {LVL_ODDS, TRAITS, traitsOf, byId} from '../../../js/data.js';
 import {previewFormation, tierOf, traitCounts} from '../../../js/sim.js';
-import {roundOf} from '../../../js/lobby.js';
 import {itemName} from '../../../js/items.js';
 import {icon,bonuses} from './equipment.js';
 
@@ -40,7 +39,7 @@ export function spending(G,cost) {
   return gold+' left'+(lost?' · −'+lost+' interest':'');
 }
 export function ledger(G) {
-  const p=R.you(G), rd=roundOf(G.round), base=interest(G,p);
+  const p=R.you(G), rd=R.roundAt(G), base=interest(G,p);
   function estimate(win) {
     const who={...p}, loot=win && rd.kind==='pve' && rd.stage>=2 ? 2 : 0;
     if (rd.kind==='pvp') who.streak=win?Math.max(1,p.streak+1):Math.min(-1,p.streak-1);

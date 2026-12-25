@@ -43,6 +43,7 @@ export function nocturneOffer(d, rank) {
 // A consistent portrait follows a player through changes to their army
 // and changes of standing. It does not reveal an opponent's formation.
 export function standingFace(player) {
+  if (player.other && player.carry) return '<span class="sentinel shade" aria-hidden="true">' + painting(byId[player.carry.cid]) + '</span>'; // the finale's last rival wears your champion's face, darkly
   const face = player.id < 6 ? panel(player.id) : painting(byId[player.id === 6 ? 'lamassu' : 'djinn']);
   return '<span class="sentinel" aria-hidden="true">' + face + '</span>';
 }

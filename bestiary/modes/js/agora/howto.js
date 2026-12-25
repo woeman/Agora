@@ -105,10 +105,16 @@ export const SAGA_PAGES = {
     list: [['🗳', 'Buy votes', 'with gold, or take a bribe to vote someone else’s way.'], ['⚖', 'A law', 'binds everyone until the next sitting, you included.'], ['🗡', 'No carousel.', 'You are paid an item part for attending.']]}],
   5: [{icon: '🧱', title: 'The Ishtar Gate', text: 'It rises in three courses: lions, bulls, dragons. Whoever finishes a course keeps its power for the match.',
     list: [['🧱', 'Bricks', 'cost a gold each. Tap the gate chip at the top.'], ['🦁', 'Mesopotamian creatures', 'on your floor each lay one free, every round.'], ['↩', 'Beaten to it?', 'You get half your bricks back as gold.']]}],
+  6: [{icon: '📖', title: 'Five acts, one match', text: 'Each act brings an encounter back, and its rule stays to the end.',
+    list: [['🌊', 'I', 'The tide, and one philosopher.'], ['⚡', 'II', 'A god. Your champion may come in.'], ['📜', 'III', 'The Tablet of Destinies, and a relic.'], ['🏛', 'IV', 'Two votes. Whoever holds the Tablet has one extra.'], ['🧱', 'V', 'The gate, and the sea.']]},
+    {icon: '🌊', title: 'The sea', text: 'In Act V your creatures lose health every second of a fight. Finish the gate first and the sea stops at your side of the floor.',
+    list: [['🧱', 'Bricks', 'cost a gold each. Save some for Act V.'], ['🐟', 'Sea creatures', 'don’t mind.']]},
+    {icon: '☠', title: 'The Other You', text: 'One rival took every choice you turned down, and brings your own champion’s shadow. You can’t be rid of them until everyone else is out.',
+    after: 'Then they get back up. Naturally.'}],
 };
 // the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
 export function howTo(layers, preset, {playing = false, saga = 0} = {}) {
-  if (saga) return [BASICS_SHORT, ...SAGA_PAGES[saga] || [], ...saga > 1 ? [TRAVELLER_PAGE] : []];
+  if (saga) return [BASICS_SHORT, ...SAGA_PAGES[saga] || [], ...saga === 6 ? [{...TRAVELLER_PAGE, text: TRAVELLER_PAGE.text.replace('stage 3', 'Act II'), list: TRAVELLER_PAGE.list.slice(0, 2)}] : saga > 1 ? [TRAVELLER_PAGE] : []];
   const id = INTRO[preset] ? preset : 'custom';
   const pages = [INTRO[id]];
   if (!layers.length) pages.push(...BASICS.slice(0, 8), BASICS[8]);
@@ -142,6 +148,7 @@ export const LAYER_TIPS = {
 export const SAGA_TIPS = {
   mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top. Tap it to choose who carries it.'},
   political: {icon: '🏛', title: 'The law', text: 'It binds everyone until the senate sits again, twice a stage. Tap it at the top to read it.'},
+  sea: {icon: '🌊', title: 'The sea is in', text: 'Your creatures lose health every second of a fight. Tap the gate at the top and lay bricks, a gold each. Finish it first and the sea stops at your side.'},
   monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},
 };
 // ------------------------------------------------------------------ the guided first game: words only; the page says where and when

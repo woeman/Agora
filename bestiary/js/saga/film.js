@@ -54,6 +54,27 @@ const FLAME_FRAGMENT = `uniform float hour; varying vec2 q; varying float seed;
     #include <colorspace_fragment>
   }`;
 
+// The sea coming in (the finale's last act): one sheet over the floor, meeting the relief of the walls. Each half of the
+// floor has its own height, so the water can stop at the middle.
+const SEA_VERTEX = `uniform vec2 rise; uniform float hour; varying vec3 spot; varying float up;
+  void main(){ vec4 w=modelMatrix*vec4(position,1.); up=mix(rise.y,rise.x,smoothstep(-.35,.35,w.z));
+    w.y=mix(-.35,.105,up)+.012*sin(w.x*1.3+hour*1.2)*sin(w.z*1.1-hour*.9); spot=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const SEA_FRAGMENT = `uniform float hour; varying vec3 spot; varying float up;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  void main(){
+    vec2 p=spot.xz; vec2 q=p+vec2(.5*n(p*1.1+hour*.23),.5*n(p*1.3-hour*.19));
+    float a=n(q*2.1+vec2(hour*.31,-hour*.17)), b=n(q*2.6-vec2(hour*.22,hour*.27)+7.);
+    float web=pow(1.-abs(a-b)*1.7,9.);                       // light netted on the floor
+    float swell=n(p*.7+vec2(hour*.4,hour*.21));
+    float glint=smoothstep(.80,.97,n(p*vec2(5.,9.)+vec2(hour*.9,-hour*.6)))*smoothstep(.45,.8,swell);
+    vec3 c=mix(vec3(.02,.16,.19),vec3(.07,.36,.38),swell)+web*vec3(.13,.30,.27)+glint*vec3(.75,.72,.58);
+    float edge=smoothstep(.12,.55,up)*(1.-smoothstep(.55,.98,up)); c+=edge*vec3(.55,.66,.62); // foam where it is held back
+    float far=1.-smoothstep(9.,16.,length(p));
+    gl_FragColor=vec4(c,clamp(.50+.22*web+.4*glint+.3*edge,0.,.92)*smoothstep(.04,.25,up)*far);
+    #include <colorspace_fragment>
+  }`;
+
 // Dust in the light.
 const MOTE_VERTEX = `attribute vec4 place; uniform float hour,tall; uniform vec3 low,size; varying float glow;
   void main(){ vec3 p=low+mod(place.xyz*size+vec3(.11*sin(hour*.13+place.w*40.),.05*hour*(place.w-.3),.09*cos(hour*.11+place.w*60.)),size);
@@ -150,6 +171,7 @@ export function filmSet(set) {
         uniforms: {hour, tall: {value: 800}, low: {value: new T.Vector3(...low)}, size: {value: new T.Vector3(...size)}, tone: {value: new T.Color(tone)}}}));
       motes.frustumCulled = false; motes.renderOrder = 2; root.add(motes);
     }
+    let sea = null; const rise = new T.Vector2(), want = new T.Vector2();
     // The picture brings its own floor, so the plain board furniture steps aside. Tiles stay pickable and show only their hints.
     const hiding = board.S.children.filter(x => x === board.midline || x === board.disc || x === board.dais || x.material === board.floorTrim);
     const seen = hiding.map(x => x.visible);
@@ -168,10 +190,21 @@ export function filmSet(set) {
     return {
       A: set.A, root, nocturne: true, paint,
       update(t) {
-        stir.value *= Math.exp(-Math.max(0, Math.min(.1, t - last)) * .9); if (stir.value < .01) stir.value = 0; last = t;
-        hour.value = t; if (motes) motes.material.uniforms.tall.value = R.domElement.height;
+        stir.value *= Math.exp(-Math.max(0, Math.min(.1, t - last)) * .9); if (stir.value < .01) stir.value = 0; const was = last; last = t;
+        hour.value = t;
+        if (sea) { const k = 1 - Math.exp(-Math.max(0, Math.min(.1, t - was)) * 1.1); rise.lerp(want, board.still ? 1 : k); sea.visible = rise.x + rise.y > .02; }
+        if (motes) motes.material.uniforms.tall.value = R.domElement.height;
       },
       align() {},
+      // the finale: how far the sea has come in on your half of the floor and on the other, 0 to 1
+      sea(mine, theirs, at = false) {
+        if (!sea) {
+          if (!mine && !theirs) return;
+          sea = new T.Mesh(new T.PlaneGeometry(30, 30, 30, 60).rotateX(-Math.PI / 2), new T.ShaderMaterial({name: 'saga-sea', vertexShader: SEA_VERTEX, fragmentShader: SEA_FRAGMENT, uniforms: {hour, rise: {value: rise}}, transparent: true, depthWrite: false, toneMapped: false}));
+          sea.frustumCulled = false; sea.renderOrder = 0; sea.visible = false; root.add(sea);
+        }
+        want.set(mine, theirs); if (at || board.still) { rise.copy(want); sea.visible = rise.x + rise.y > .02; }
+      },
       // fight3d.js calls these: a champion going down, the bell, and the result
       knockout() { if (set.crowd && !board.still) stir.value = Math.max(stir.value, .75); },
       respond(event) { if (set.crowd && !board.still && event !== 'combat') stir.value = 1; },
@@ -179,7 +212,7 @@ export function filmSet(set) {
         hiding.forEach((x, i) => { x.visible = seen[i]; });
         board.tiles.forEach((t, i) => { const m = t.material; [m.transparent, m.depthWrite, m.opacity, m.visible] = tileState[i]; m.needsUpdate = true; });
         for (const m of Object.values(shots)) { m.geometry.dispose(); m.material.uniforms.film.value.dispose(); m.material.uniforms.live.value.dispose(); m.material.dispose(); }
-        for (const m of [shade, flames, motes]) if (m) { m.geometry.dispose(); m.material.dispose(); }
+        for (const m of [shade, flames, motes, sea]) if (m) { m.geometry.dispose(); m.material.dispose(); }
         root.clear();
       },
     };

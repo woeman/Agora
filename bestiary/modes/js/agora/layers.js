@@ -260,7 +260,9 @@ export const GATE = [
   {id: 'gate-bulls', region: 'mideast', name: 'The Bulls of Adad', short: 'Bulls', shape: 'gate', cost: 20, txt: 'Your creatures gain 20 armour.'},
   {id: 'gate-dragons', region: 'mideast', name: 'The Dragons of Marduk', short: 'Dragons', shape: 'gate', cost: 26, txt: 'Your creatures deal 15% more.'},
 ];
-export const WONDER_BY = Object.fromEntries([...WONDERS, ...GATE].map(w => [w.id, w]));
+// The finale's gate is one race, run while the sea comes in (FINALE, below).
+export const LAST_GATE = {id: 'gate-last', region: 'mideast', name: 'The Ishtar Gate', short: 'Gate', shape: 'gate', cost: 20, txt: 'The sea stops at your side of the floor. Everyone else fights in it.'};
+export const WONDER_BY = Object.fromEntries([...WONDERS, ...GATE, LAST_GATE].map(w => [w.id, w]));
 
 // ------------------------------------------------------------------ Terrestrial: lands and dice
 export const TERRAIN = {
@@ -299,7 +301,7 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}};
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -343,6 +345,23 @@ export const LABOUR = [
   {id: 'wages', name: 'Take wages', n: 6, txt: '6 gold.'},
   {id: 'tools', name: 'Borrow tools', n: 2, txt: 'Two item parts. No one asks for them back.'},
 ];
+// The finale (Will, Dec 25: "encompass aspects of all the previous encounters"). One long match in five acts, one a stage.
+// Each act brings an encounter back with its main rule, simpler than it was, and every rule stays to the end:
+//   I water and one philosopher · II a god, your champion and its nemesis · III the Tablet, and a relic · IV two votes · V the gate, against the sea
+// Its stages after the first are five rounds, not seven, so a match gets through all five.
+//   hp        everyone's health
+//   entry     the champion may come in from this stage
+//   door      and from this one it comes in whatever its condition says: nobody misses their own finale
+//   last      the final rival, you with every choice reversed, can't be knocked out while others stand, and rises with this much health for the end
+//   sea       share of its health a creature loses each second of a fight in Act V, unless its keeper holds the gate
+//   vote      extra votes for whoever holds the Tablet
+export const FINALE = {hp: 100, entry: 2, door: 3, last: 40, sea: .045, vote: 1};
+export const FINALE_LAYERS = [['scholarly', 'water'], ['divine'], ['mythic'], ['political'], ['monumental']]; // what each act adds
+export function finaleRound(i) {
+  if (i <= 3) return {stage: 1, step: i, kind: 'pve', label: '1-' + i};
+  const k = i - 4, stage = Math.min(5, 2 + Math.floor(k / 5)), step = 1 + k - (stage - 2) * 5; // Act V runs until someone wins
+  return {stage, step, label: stage + '-' + step, kind: step === (stage === 5 ? 1 : 3) ? 'carousel' : stage < 5 && step === 5 ? 'pve' : 'pvp'};
+}
 export const TIDE = ['ankle-deep', 'knee-deep', 'waist-deep', 'chest-deep', 'over the lamps'];
 export const tideOf = stage => Math.max(0, Math.min(TIDE.length - 1, stage - 1));
 export const TIDE_HIGH = 2;
