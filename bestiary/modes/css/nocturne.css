@@ -35,6 +35,11 @@ body:has(#arena3d.planning) .dusk {display:none!important}
   position:fixed;inset:0;width:100%;height:100%;z-index:40;cursor:zoom-out;
   padding:0;background:transparent;border:0;outline:none;touch-action:manipulation;
 }
+#restoreHud.cue::after {
+  content:"Tap for health bars and Skip";position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(9% + env(safe-area-inset-bottom));padding:9px 16px;white-space:nowrap;
+  font:600 14px/1.2 Inter,system-ui,sans-serif;color:#f3e4cf;background:#070d1fd9;border:1px solid #a4906b;border-radius:99px;
+}
 html[data-nocturne] body.court:has(#arena3d.planning) {
   overflow:hidden;
   --ivory:#f3e4cf;
@@ -213,7 +218,7 @@ html[data-nocturne] body.court:has(#arena3d.planning) {
     .top #expand svg {width:40%;max-height:60%}
     #game :is(#traits,#lobby,#tools,#tray,#inspect,#bench,.logbox:not([open])) {left:var(--gap);width:var(--wing)}
     #game #traits {
-      top:7%;height:32.5%;display:flex;flex-direction:column;gap:0;
+      top:7%;height:32.5%;display:flex;flex-flow:column nowrap;gap:0;
       border:0;background:linear-gradient(#060c208c,#070a21c9),var(--valley) 6% center / auto 100%;
       box-shadow:inset 0 0 0 2px #998e8580,inset 0 0 16px #02041e;
       overflow-y:auto;overflow-x:hidden;
@@ -226,7 +231,7 @@ html[data-nocturne] body.court:has(#arena3d.planning) {
     }
     #game #traits::before {content:"Team Traits";flex:0 0 12%}
     /* Each name has its own line. Its tier sits UNDER it, sharing the icon. */
-    #game #traits {container-type:inline-size;scrollbar-width:none}
+    #game #traits {container-type:inline-size}
     #game #traits .bond {
       display:grid;grid-template:1fr 1fr / 22% minmax(0,1fr);gap:0 2%;align-items:center;
       flex:1 0 max(43px,16%);max-height:max(43px,26%);min-height:43px;min-width:0;width:100%;

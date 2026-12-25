@@ -67,9 +67,10 @@ const drawn = t => ({...t, svg: emblemArt(EMOJI[t.icon]), list: t.list?.map(([i,
 const sagaTip = k => k === 'monumental' && R.inFinale(G) ? 'saga-sea' : G?.setup.saga && SAGA_TIPS[k] ? 'saga-' + k : k; // Saga plays some layers by rules of its own
 function tipOnce(k) { const id = 'tip-' + sagaTip(k), t = sagaTip(k) !== k ? SAGA_TIPS[sagaTip(k).slice(5)] : LAYER_TIPS[k]; if (!tipOK() || T.seen(id) || !t) return; T.tip(id, {kicker: 'New', ...drawn(t)}); }
 const PICK_TIP = {blessing: 'divine', counsel: 'scholarly', relic: 'mythic', tile: 'terrestrial', statesman: 'political', senate: 'political'}; // the carousel explains itself in its own pick
-let tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
+let tipWait = 0, tipLvl = 0, tipRound = 0; const owed = []; // tips earned while a pick was still open
 function tipsNow() { // what the floor shows right now that the player has never been told about
   if (!tipOK() || R.openingCounsel(G)) return;
+  clearTimeout(tipWait); if ($('toast').classList.contains('show')) { tipWait = setTimeout(tipsNow, 700); return; } // one message at a time
   const me = R.you(G);
   while (owed.length) { const k = owed.shift(); if (!T.seen('tip-' + sagaTip(k))) { tipOnce(k); return; } }
   if (tipRound !== G.round) { const k = ['water', 'mercantile', 'monumental', 'caravans', 'odyssey'].find(k => G.on[k] && !T.seen('tip-' + sagaTip(k))); if (k) { tipRound = G.round; tipOnce(k); } } // one layer a round, so the full Agora doesn't open with a stack of cards
@@ -182,7 +183,7 @@ function begin(opts = {}) {
   sel = null; busy = false; inspecting = false; preview = null; previous = []; lastSave = null;
   $('game').hidden = false; $('menuBtn').hidden = false;
   $('game').classList.toggle('lesson', !!G.setup.lesson);
-  if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.textContent = '‹ Saga map'; }
+  if (G.setup.saga) { const back = document.querySelector('.top .back'); back.href = 'saga.html'; back.innerHTML = '<span>‹<span class="back-of"> Saga</span><span class="back-to"> map</span></span>'; }
   const p = L.PRESETS.find(p => p.id === presetFor(G.setup.layers));
   tideDrawn = null;
   $('sub').textContent = G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) : sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name : G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : initialDepth ? (initialDepth==='gate' ? 'Processional Gate' : 'Sundering Depths') : G.setup.lesson ? 'Formation lesson' : G.setup.prototypeGame ? 'Quick Play' : G.setup.quick ? 'Quick match' : G.setup.relaxed ? 'Practice' : p?.name || 'Your own mix';
@@ -222,6 +223,7 @@ function travelNews() {
   return `${byId[k.cid].name} waits outside. ${needs(k)}${hunter ? ` ${hunter.name} brings its nemesis: ${byId[hunter.carry.cid].name}.` : ''}`;
 }
 const needs = k => k.now ? '' : `It enters from ${R.entryStage(G)}-1, once you ${L.ENTRY[k.by].ask}${R.inFinale(G) ? `, or at ${L.FINALE.door}-1 regardless` : ''}.`;
+const soonToast = s => { const game = G; setTimeout(() => { if (G === game && !busy) toast(s, 7000); }, auto ? 0 : 1500); };
 // Said whenever the board is yours again: first the news, then whoever has just walked in.
 function tellNews() {
   if (!G || G.pending.length || busy || G.over) return;
@@ -230,6 +232,7 @@ function tellNews() {
     if (!G.entrances?.length) return;
   }
   const come = G.entrances || []; G.entrances = [];
+  if (R.you(G).shutOut === G.round) { const k = byId[R.you(G).carry.cid].name; news = ''; soonToast(`${k} is at the door, but there is nowhere to stand. Sell or place a creature from your bench, and ${k} comes in next round.`); if (!come.length) return; }
   if (!come.length) { if (news) { toast(news, 7000); news = ''; } return; }
   news = '';
   const mine = come.find(e => e.p === 0), theirs = come.filter(e => e.p !== 0), hunter = theirs.find(e => e.nemesis), yours = R.you(G).carry;
@@ -279,7 +282,7 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; if (R.inFinale(G) && !busy) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, G.act === 5 ? 1 : 0); if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); drawWater(); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
+function render() { if (!G) return; if (R.inFinale(G) && !busy) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, G.act === 5 ? 1 : 0); if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); drawWater(); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); fitStrip(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 let preview = null, expanded = false;
 function watching(me) {
   if (R.openingCounsel(G)) {
@@ -301,10 +304,13 @@ function layout() {
 }
 // Inspect the live formation with absolutely no HUD. A transparent button
 // captures the return tap, so it cannot move a selected piece underneath.
+const BARE_KEY = 'agora-bare-seen';
 function bareCourt(on) {
   dismissReadout();
   const back = $('restoreHud'), battle = $('arena3d').classList.contains('on');
   back.hidden = !on;
+  // Until the player has once brought the controls back in a fight, say that a tap does it.
+  back.classList.toggle('cue', on && battle && !localStorage.getItem(BARE_KEY));
   document.body.classList.toggle('bare-court',on);
   if (on) {
     if (!battle) guideTiles(null);
@@ -315,7 +321,10 @@ function bareCourt(on) {
     $(battle ? 'b3speed' : 'expand').focus({preventScroll:true});
   }
 }
-$('restoreHud').onclick = () => bareCourt(false);
+$('restoreHud').onclick = () => {
+  if ($('arena3d').classList.contains('on')) try { localStorage.setItem(BARE_KEY, '1'); } catch {}
+  bareCourt(false);
+};
 $('gl3').addEventListener('click', () => {
   if (isNocturne() && $('arena3d').classList.contains('on')) bareCourt(true);
 });
@@ -387,7 +396,7 @@ function drawStrip() {
   h += lawChip();
   if (G.on.divine && me.blessing) h += `<span class="chipx" data-k="bless">${GOD_IC[me.blessing]} <b>${esc(L.BLESSING_BY[me.blessing].name)}</b></span>`;
   if (G.on.scholarly) for (const id of me.counsel) { const c = L.COUNSEL_BY[id]; const fits = c.fit(me.board, R.ctxOf(G, me)); h += `<button class="chipx" data-k="c:${id}" aria-pressed="${(me.observer || me.counsel.at(-1))===id}" title="Invite ${esc(c.name)} to the terrace" aria-label="Invite ${esc(c.name)} to the terrace">${headSrc(id) ? `<img src="${headSrc(id)}" alt="">` : initials(c.name)}${fits ? '✦' : ''}</button>`; }
-  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} ${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</span>`; }
+  if (G.on.water) { const lv = L.tideOf(R.stageOf(G)), high = lv >= L.TIDE_HIGH; if (R.inFinale(G) && G.act === 5) { const wet = R.atSea(G, me); h += `<span class="chipx tide${wet ? ' sea' : ' high'}" data-k="tide" title="The sea">${emblemArt('tide')} <b>${wet ? 'The sea is in' : 'Held back'}</b></span>`; } else h += `<span class="chipx tide${high ? ' high' : ''}" data-k="tide" title="The tide">${emblemArt('tide')} <b>${high ? 'High tide' : esc(L.TIDE[lv][0].toUpperCase() + L.TIDE[lv].slice(1))}</b></span>`; }
   if (G.on.political && me.statesman) h += `<span class="chipx" data-k="sm">${SM_IC[me.statesman]} ${esc(L.STATESMAN_BY[me.statesman].name)}</span>`;
   if (G.tablet != null) { const mine = G.tablet === me.id; h += `<button class="chipx tablet${mine ? ' mine' : ''}" data-k="tablet" title="The Tablet of Destinies" aria-label="The Tablet of Destinies: held by ${mine ? 'you' : esc(G.players[G.tablet].name)}">${TABLET_IC}<b>${mine ? 'Yours' : esc(shortName(G.players[G.tablet]))}</b></button>`; }
   if (R.inFinale(G) && sagaGate() && !R.openCourse(G)) { const by = G.wonders[L.LAST_GATE.id].by; h += `<button class="chipx gate${by === me.id ? ' mine' : ''}" data-k="gate" title="The Ishtar Gate" aria-label="The Ishtar Gate: ${by === me.id ? 'yours' : esc(G.players[by].name) + '’s'}">${GATE_IC}<b>${by === me.id ? 'Yours' : esc(shortName(G.players[by]))}</b></button>`; }
@@ -405,9 +414,34 @@ function drawStrip() {
     const first = [['tide'], ['waits', 'bless'], ['tablet'], ['law', 'tablet'], ['gate', 'tide', 'tablet']][G.act - 1], round = $('strip').firstElementChild;
     for (const k of first.reverse()) { const c = $('strip').querySelector(`[data-k="${k}"]`); if (c) round.after(c); }
   }
+  fitStrip();
 }
-$('strip').onclick = e => {
-  const b = e.target.closest('[data-k]'); if (!b || !G) return; const k = b.dataset.k, me = R.you(G);
+// Chips that don't fit lose their words first; what still doesn't fit waits behind a "+2" that lists everything in force.
+function fitStrip() {
+  const strip = $('strip'), chips = [...strip.querySelectorAll('.chipx:not(.round,.more)')];
+  strip.querySelector('.more')?.remove(); strip.classList.remove('tight'); for (const c of chips) c.hidden = false;
+  const over = () => strip.scrollWidth > strip.clientWidth + 1;
+  if (!strip.clientWidth || !over()) return;
+  strip.classList.add('tight'); if (!over()) return;
+  const more = Object.assign(document.createElement('button'), {className: 'chipx more', type: 'button'}); more.dataset.k = 'more'; strip.append(more);
+  let n = 0;
+  for (let i = chips.length - 1; i > 0; i--) { chips[i].hidden = true; more.textContent = '+' + ++n; more.setAttribute('aria-label', n + ' more in force'); if (!over()) break; }
+}
+let fitting = 0;
+new ResizeObserver(() => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => { if (G) fitStrip(); }); }).observe($('strip')); // the board's own layout arrives after the first drawing
+function inForce() {
+  const name = c => c.title && !/^Invite /.test(c.title) ? c.title : c.dataset.k.startsWith('c:') ? L.COUNSEL_BY[c.dataset.k.slice(2)].name : c.dataset.k.startsWith('r:') ? L.RELIC_BY[c.dataset.k.slice(2)].name : c.dataset.k === 'law' ? 'The law' : c.dataset.k === 'bless' ? 'Your god' : '';
+  modal(`<h2>In force</h2><div class="in-force">${[...$('strip').querySelectorAll('.chipx:not(.round,.more)')].map(c => { const b = c.querySelector('b')?.textContent || '', n = name(c), pic = c.querySelector('img,svg,.chron-face')?.outerHTML || '';
+    return `<button type="button" data-k="${esc(c.dataset.k)}">${pic}<span><b>${esc(n || c.textContent.trim())}</b>${n && b && b !== n ? `<small>${esc(b)}</small>` : ''}</span></button>`; }).join('')}</div><div class="row"><button class="btn pri" data-done>Done</button></div>`, false);
+  $('box').onclick = e => {
+    const b = e.target.closest('[data-k]'); if (b) { close(); return stripChip(b.dataset.k); }
+    if (e.target.closest('[data-done]')) close();
+  };
+}
+$('strip').onclick = e => { const b = e.target.closest('[data-k]'); if (b && G) stripChip(b.dataset.k); };
+function stripChip(k) {
+  const me = R.you(G);
+  if (k === 'more') return inForce();
   if (k === 'law') toast(G.law ? `${R.lawName(G.law).name}: ${R.lawName(G.law).txt}${G.law.stages > 1 ? ' Set in stone: it stands through the next senate too.' : ''}` : `The senate first meets at ${G.setup.saga ? '2-1' : '2-2'}.`, 4000);
   else if (k === 'tablet') toast(`The Tablet of Destinies. ${L.TABLET_TXT}`, 7000);
   else if (k === 'gate') wondersModal();
@@ -419,10 +453,10 @@ $('strip').onclick = e => {
   else if (k === 'tile') toast('Your lands pay when their number is rolled. 6 and 8 come up most and pay least; 2 and 12 are rare and pay most. A seven sends raiders.', 6000);
   else if (k === 'tripod') { const d = R.tripodReroll(G); if (d) toast(`The Pythia rolls ${d[0] + d[1]} for your lands.`); render(); }
   else if (k === 'odyssey') toast('The Odyssey: each stage moves the lobby to a new region, with its own creatures and wonders.', 4500);
-  else if (k === 'waits') toast(`${byId[me.carry.cid].name} ${stars(me.carry.star)} is waiting outside. ${needs(me.carry)}${L.UPKEEP[me.carry.star] ? ` Then ${L.UPKEEP[me.carry.star]} gold a round.` : ''}`, 6000);
+  else if (k === 'waits') toast(`${byId[me.carry.cid].name} ${stars(me.carry.star)} is waiting outside. ${me.shutOut === G.round ? 'Your bench is full: free a space and it comes in next round.' : needs(me.carry)}${L.UPKEEP[me.carry.star] ? ` Then ${L.UPKEEP[me.carry.star]} gold a round.` : ''}`, 6000);
   else if (k === 'round') toast(roundTip(), 4500);
   else if (k === 'tide') toast(tideTip(), 6500);
-};
+}
 // Saga's water: a few words, then the numbers
 function tideTip() {
   const st = R.stageOf(G), lv = L.tideOf(st), high = lv >= L.TIDE_HIGH;
@@ -464,6 +498,7 @@ function relicSheet(id) {
   const all = [...me.board, ...me.bench];
   modal(`<h2>${RELIC_IC[id]} ${esc(r.name)}</h2><p>${esc(r.txt)}</p>${['draupnir', 'sampo', 'pandora', 'tripod'].includes(id) ? '<p class="fine">It works for you whoever carries it.</p>' : `<p class="fine">Who carries it?</p><div class="relic-row">${all.map(u =>
     `<button type="button" data-uid="${u.uid}" aria-pressed="${held.uid === u.uid}"><span class="chron-face">${portrait(byId[u.cid], undefined, u.star)}</span><b>${esc(byId[u.cid].name)}</b><small>${starsOf(u)}${me.bench.includes(u) ? ' · bench' : ''}</small></button>`).join('')}</div>`}
+    <p class="fine">${me.bench.some(u => u.uid === held.uid) && !['draupnir', 'sampo', 'pandora', 'tripod'].includes(id) ? 'Its carrier is on the bench. A relic only works in the fight.' : ''}</p>
     <div class="row"><button class="btn pri" data-done>Done</button></div>`, false);
   $('box').onclick = e => {
     const b = e.target.closest('[data-uid]'); if (b) { change(() => R.equipRelic(G, id, +b.dataset.uid)); render(); return relicSheet(id); }
@@ -867,7 +902,7 @@ function drawShop() {
     // Will (Dec 18): an offer always shows the champion's own one-star painting, so it is recognisable; the ★★ and
     // ★★★ art appears only on the champion once it has actually been promoted. The tag still says it would upgrade.
     const rank = promotionStar(owned,cid,isNocturne());
-    const tr = rank>1 ? 'Upgrade '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
+    const tr = rank>1 ? '→ '+stars(rank) : n >= 2 ? 'Upgrade now' : n === 1 ? 'Pair · 2 of 3' : bonus ? '✦ '+bonus.T.name : d.range === 1 ? 'Front line' : d.range >= 3 ? 'Back line' : 'Mid line';
     const card=`<button class="card ${costCls(d.cost)} ${n >= 2 ? 'pair' : ''}" data-long="${d.name.length > 10}" data-tier="${d.cost}" data-i="${i}" ${isNocturne()?'aria-label':'title'}="${esc(d.name + ' · ' + REALMS[d.realm].name + ' · ' + KINDS[d.kinds[0]].name + ' · ' + p + ' gold')}" ${!inspecting && purse < p ? 'disabled' : ''}>
       <span class="art" style="--a:${d.look[0]};--b:${d.look[1]}">${isNocturne() ? nocturneOffer(d,1) : shopPainting(d,undefined,1)}</span>
       <span class="pr ${p > base ? 'up' : p < base ? 'down' : ''}">${p !== base ? `<s>${base}</s>` : ''}${p}</span>
@@ -1006,6 +1041,7 @@ function showUnitDetails(uid,level) {
   const field=me.board.includes(u), night=isNocturne();
   const lost=field?tierChanges(me.board,me.board.filter(x=>x!==u)):[];
   modal(`<section class="unit-look"><div class="browse"><strong>Creature details</strong><button type="button" class="btn" data-done>Back to board</button></div>
+    ${u.scars ? `<p class="fine">Your carried champion${u.plat ? ', now platinum: +' + Math.round(100 * L.PLATINUM.hp - 100) + '% health and damage' : ''}. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
     ${night?championPanel(s,field?'Formation':'Reserve',me.tray,false,u.star,traitTags(d),planReady()&&!G.setup.lesson&&RIGGED.has(u.cid)):`<h2>${esc(d.name)} ${starsOf(u)}</h2>`}
     <div class="meta">${form ? esc(form.title)+' · ' : ''}Cost ${d.cost} · range ${d.range}${d.dragon?' · 2 places':''}</div>
     <button type="button" class="btn compare-moves" data-a="moves">Compare placements</button>
@@ -1014,7 +1050,6 @@ function showUnitDetails(uid,level) {
     ${u.items.map(itemLine).join('')}
     ${attributes(s,null,field)}
     ${lost.length?'<div class="withdraw">If removed'+changeList(lost)+'</div>':''}
-    ${u.scars ? `<p class="fine">Your carried champion${u.plat ? ', now platinum: +' + Math.round(100 * L.PLATINUM.hp - 100) + '% health and damage' : ''}. ${scarLine(u.scars)} It can only be traded between matches.</p>` : ''}
     <div class="row">${u.scars ? '' : `<button class="btn" data-a="sell">Sell for ⛁${R.sellValue(G, u)}</button>`}
     ${field ? `<button class="btn" data-a="bench">To the bench</button>` : ''}
     ${galleryLink(d,u.star)}
@@ -1122,7 +1157,7 @@ function next(forceChoice = false) {
       h += `<p>Something in the vault will part with a relic for ${L.BARGAIN.hp} health${k ? `, and a scar on ${esc(k)}` : ''}. It is not saying what it does with them.</p><div class="choices">${q.options.map(id => { if (id === 'refuse') return card(id, '<span class="pic">' + emblemArt('refuse') + '</span>', 'Walk away', '', 'Keep your health. You have ' + me.hp + '.'); const r = L.RELIC_BY[id]; return card(id, `<span class="pic">${RELIC_IC[id]}</span>`, r.name, r.from, esc(r.txt), `<span class="bigx price">−${L.BARGAIN.hp} health${k ? ' · +1 scar' : ''}</span>`); }).join('')}</div>`; break; }
     case 'labour': { const w = R.openCourse(G), W = w && G.wonders[w.id], n = R.masonsOf(me);
       h += `<p>${w ? `<b>${esc(w.name)}</b> ${R.inFinale(G) ? 'keeps the sea off whoever finishes it' : 'are rising'}: you have ${W.prog[me.id] || 0} of ${w.cost} bricks. ${n ? `${n > 1 ? `Your ${n} Mesopotamian creatures already lay ${n}` : 'Your Mesopotamian creature already lays one'} a round.` : 'Field Mesopotamian creatures and each lays a brick a round.'}` : 'The gate is finished, and everyone still wants paying.'}</p><div class="choices">${q.options.map(id => { const x = L.LABOUR.find(y => y.id === id); return card(id, `<span class="pic">${emblemArt(id)}</span>`, x.name, '', esc(x.txt)); }).join('')}</div>`; break; }
-    case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} times in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
+    case 'tile': h += `<p>Your land pays when its number comes up on the two dice rolled each round. Common numbers pay small; rare ones pay big. A seven sends raiders.</p><div class="choices">${q.options.map((t, i) => { const T = L.TERRAIN[t.t]; return card(i, `<span class="pic" style="border-color:${T.col}">${T.icon}</span>`, `${T.name} ${t.n}`, `Comes up ${L.ODDS36(t.n)} time${L.ODDS36(t.n) === 1 ? '' : 's'} in 36 · pays ${L.PAYS[t.n]}`, esc(T.txt)); }).join('')}</div>`; break;
     case 'carousel': h += `<p>Take one creature and the item it carries. Lower health picks first.</p><div class="choices two">${q.options.map((o, i) => { const d = byId[o.cid]; return card(i, `<span class="pic">${painting(d)}</span>`, d.name, `Cost ${d.cost} · ${REALMS[d.realm].name}`, `<em class="carries">${icon(o.item)}${esc(itemName(o.item))}</em>${esc(itemTxt(o.item))}`); }).join('')}</div>`; break;
     case 'statesman': h += `<p>A statesman takes your seat in the senate: extra votes, and a special move once a stage.</p><div class="choices">${q.options.map(id => { const s = L.STATESMAN_BY[id]; return card(id, `<span class="pic">${SM_IC[id]}</span>`, s.name, `of ${s.from}`, esc(s.txt), `<span class="bigx">${esc(s.move)}: ${esc(s.moveTxt)}</span>`); }).join('')}</div>`; break;
     case 'senate': return senateModal(q);
@@ -1146,7 +1181,7 @@ function senateModal(q) {
     let h = `<div class="senate"><h2>The senate meets</h2><p>Every keeper votes on one law. ${R.inFinale(G) && R.roundAt(G).step === 3 ? 'This one stands to the end.' : 'It stands until the next sitting.'}${G.law && G.setup.saga ? ` In force now: ${esc(R.lawName(G.law).name)}.` : ''} You have ${votes} vote${votes > 1 ? 's' : ''}${sm ? `, with ${esc(sm.name)}` : ''}.${holds ? G.tablet === me.id ? ' The Tablet casts one of them.' : ` ${esc(G.players[G.tablet].name)} has 2: the Tablet votes too.` : ''} The rivals vote for what suits their boards.</p>
       <div class="choices">${q.options.map((x, i) => { const n = R.lawName(x); return `<button class="choice ${pick === i ? 'on' : ''}" data-law="${i}"><span class="pic${code(x.id) ? ' code' : ''}">${emblemArt(code(x.id) ? 'hammurabi' : 'law')}</span><div><b>${esc(n.name)}</b>${code(x.id) ? `<i>The Code of Hammurabi, law ${code(x.id).no}</i>` : ''}<span>${esc(n.txt)}</span></div></button>`; }).join('')}</div>`;
     if (q.bribe) { const b = G.players[q.bribe.from], n = R.lawName(q.options[q.bribe.law]); h += `<div class="bribe">${esc(b.name)} offers you <b>${q.bribe.gold} gold</b> to vote for <b>${esc(n.name)}</b>. <button class="btn" data-a="bribe">Take the gold and vote</button></div>`; }
-    h += `<div class="vote">Buy votes (⛁${vc} each): <button class="btn" data-a="minus">−</button><b>${buy}</b><button class="btn" data-a="plus">+</button></div>`;
+    h += `<div class="vote">Buy votes (⛁${vc} each): <button class="btn" data-a="minus">−</button><b>${buy}</b><button class="btn" data-a="plus" ${buy < 3 && (buy + 1) * vc <= R.spendable(G) ? '' : 'disabled'}>+</button></div>`;
     if (sm) h += `<div class="vote"><label><input type="checkbox" id="smMove" ${ready ? '' : 'disabled'}> ${esc(sm.move)}: ${esc(sm.moveTxt)} ${ready ? '' : '(used this stage)'}</label></div>`;
     if (sm && sm.id === 'cleopatra' && ready) h += `<div class="vote">Her alliance names: <select id="cleo">${R.lawBook(G).filter(l => !l.who).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>`;
     h += `<div class="row"><button class="btn pri" data-a="vote" ${pick == null ? 'disabled' : ''}>Cast your vote</button><button class="btn" data-a="abstain">Abstain</button></div></div>`;
@@ -1157,7 +1192,7 @@ function senateModal(q) {
     const l = e.target.closest('[data-law]'); if (l) { pick = +l.dataset.law; return draw(); }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'minus') { buy = Math.max(0, buy - 1); return draw(); }
-    if (a === 'plus') { if ((buy + 1) * R.voteCost(G) <= me.gold && buy < 3) buy++; return draw(); }
+    if (a === 'plus') { if ((buy + 1) * R.voteCost(G) <= R.spendable(G) && buy < 3) buy++; return draw(); }
     const move = !!($('smMove') && $('smMove').checked), cleo = $('cleo') && $('cleo').value;
     if (a === 'vote' || a === 'bribe' || a === 'abstain') {
       R.answer(G, a === 'abstain' ? {law: null, move} : {law: pick, buy, bribe: a === 'bribe', move, pick: move && cleo ? cleo : null});
@@ -1181,7 +1216,8 @@ function wondersModal() {
         <div class="bar"><i style="width:${Math.min(100, mine / w.cost * 100)}%"></i><u style="left:${Math.min(100, top / w.cost * 100)}%"></u></div>${by ? `<small>${esc(by)}</small>` : ''}</div>
         ${gate && W.by == null && w !== now ? '<div><small>Waits its turn</small></div>' : W.by == null ? `<div><button class="btn" data-w="${w.id}" data-n="2" ${R.spendable(G) < 2 ? 'disabled' : ''}>Lay 2 ⛁2</button><br><button class="btn" data-w="${w.id}" data-n="5" ${R.spendable(G) < 5 ? 'disabled' : ''}>Lay 5 ⛁5</button></div>` : ''}</div>`;
     }
-    h += `</div><div class="row"><button class="btn pri" data-a="close">Done</button></div>`;
+    const held = Math.min(me.gold, R.upkeepOf(G));
+    h += `</div><p class="fine">You have ${R.spendable(G)} gold to spend${held ? `, and ${held} held for upkeep` : ''}.</p><div class="row"><button class="btn pri" data-a="close">Done</button></div>`;
     modal(h, false);
   };
   draw();
@@ -1203,7 +1239,7 @@ function showPlayer(p) {
   if (busy || !p) return;
   const army=R.armyOf(G,p);
   const reserves=p.bot?p.roster.filter(u=>!army.some(x=>x.uid0===u.uid)):p.bench;
-  let h = `<h2>${esc(p.bot ? p.name : 'You')}</h2>${p.title ? `<p><i>${esc(p.title)}</i></p>` : ''}<p>Health ${Math.max(0, p.hp)} · level ${p.lvl} · ${p.bot ? `${p.gold} gold · ` : ''}${p.streak > 1 ? `won ${p.streak} in a row` : p.streak < -1 ? `lost ${-p.streak} in a row` : ''}</p>`;
+  let h = `<h2>${esc(p.bot ? p.name : 'You')}</h2>${p.title ? `<p><i>${esc(p.title)}</i></p>` : ''}<p>Health ${Math.max(0, p.hp)} · level ${p.lvl}${p.bot ? ` · ${p.gold} gold` : ''}${p.streak > 1 ? ` · won ${p.streak} in a row` : p.streak < -1 ? ` · lost ${-p.streak} in a row` : ''}</p>`;
   const bits = [];
   if (G.on.divine && p.blessing) bits.push(`${L.BLESSING_BY[p.blessing].name}`);
   if (G.on.scholarly && p.counsel.length) bits.push('Counsel: ' + p.counsel.map(id => L.COUNSEL_BY[id].name).join(', '));
@@ -1213,6 +1249,8 @@ function showPlayer(p) {
   if (G.on.mythic && p.relics.length) bits.push(p.relics.map(r => L.RELIC_BY[r.id].name).join(', '));
   if (G.on.monumental) { const w = R.wondersOf(G, p); if (w.length) bits.push('Wonders: ' + w.map(id => L.WONDER_BY[id].name).join(', ')); }
   if (bits.length) h += `<p>${bits.map(esc).join(' · ')}</p>`;
+  if (p.bot && p.carry && p.entered) { const k = p.carry, name = byId[k.cid].name, yours = R.you(G).carry;
+    h += `<p class="fine"><b>${k.nemesis ? 'Your nemesis: ' : 'Its champion: '}${esc(name)} ${stars(k.star)}</b>, ${scarWord(k.scars)}.${k.nemesis && yours && !k.shadow ? ` It hunts ${esc(byId[yours.cid].name)}. ${esc(L.NEMESIS_WORDS[L.threatOf(byId[yours.cid])])}` : ''}</p>`; }
   const live=G.players.filter(x=>x.hp>0);
   const tabs='<div class="browse"><button class="btn" data-standings>Standings</button>'+
     '<button class="btn" data-other>Next keeper</button><button class="btn" data-done>Close</button></div>';
@@ -1295,6 +1333,14 @@ function showChronicle(state={}){
 // Leaving a match goes to the title, never the old setup screen (Will, Dec 18). Only the Shallows has a setup page of
 // its own (Will, Dec 22), so a finished Shallows match goes back there, with the same choices ticked.
 // A Saga match goes back to the Saga map, where its progress shows.
+// the corner link sits a thumb away from the game, and a match in progress is never saved
+document.querySelector('.top .back').addEventListener('click', e => {
+  if (!G || G.over || G.round < 2 || G.setup.lesson || previewOnly || e.ctrlKey || e.metaKey) return;
+  e.preventDefault(); if (busy) return location.assign(e.currentTarget.href);
+  const to = e.currentTarget.href;
+  modal('<h2>Leave this match?</h2><p>A match in progress isn’t saved. You are at ' + R.label(G) + '.</p><div class="row"><button class="btn pri" data-done>Keep playing</button><button class="btn" data-leave>Leave</button></div>', false);
+  $('box').onclick = e => { if (e.target.closest('[data-leave]')) location.assign(to); else if (e.target.closest('[data-done]')) { close(); if (G.pending.length) next(); } };
+});
 function leaveGame(to = G.setup.saga ? 'saga.html' : G.setup.shallows ? 'shallows.html?' + toQuery(fromQuery(location.search)) : '../../index.html'){
   location.assign(to);
   G=null;
@@ -1352,7 +1398,7 @@ function sagaEnding() {
   const here = sagaHere(), next = Saga.encounter(here.n + 1);
   if (!G.over.won) return {title: R.inFinale(G) ? 'Lost in Act ' + ACTS[G.act - 1].num : ordinal(G.over.place) + ' place', record: postMortem() + ' Finish first to clear ' + (R.inFinale(G) ? 'the finale' : Saga.title(here)) + '. What you have unlocked is safe.'};
   const kept = G.setup.trial ? 'A trial match: nothing is saved.' : G.sagaKept ? 'Progress saved.' : 'Progress was not saved on this device.';
-  if (!next) return {title: 'The water is gone', record: 'The Saga is finished. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : ' You carried no one, and the gate opened anyway.')};
+  if (!next) return {title: 'The water is gone', record: 'The Saga is finished. ' + kept + (G.travels?.cid ? ` You asked what you would carry. It was ${byId[G.travels.cid].name}.` : G.setup.trial ? '' : ' You carried no one, and the gate opened anyway.')};
   return {title: here.name + ' cleared', next: G.sagaKept && next?.mode ? next : null,
     record: next?.mode ? Saga.title(next) + ' is open. ' + kept : next ? kept + ' ' + Saga.title(next) + ' is still being built.' : kept};
 }
@@ -1444,7 +1490,7 @@ const ACTS = Saga.ENCOUNTERS.slice(0, 5), ACT_LINES = [
   'The water rises again. So does the advice.',
   'Choose a god. Your champion wants in, and so does its shadow.',
   'One Tablet again. Beat whoever holds it.',
-  'Two votes, and the Tablet gets one of its own.',
+  'The senate sits twice, and the Tablet has a vote of its own.',
   'The sea is coming in. Whoever finishes the gate stops it.',
 ];
 let actShown = 0;
@@ -1475,8 +1521,8 @@ function tellLast() {
 // a course of the Ishtar Gate has just been finished, by anyone
 function tellBuilt() {
   const w = (G.built || []).map(id => L.WONDER_BY[id]).pop(); G.built = []; if (!w || G.over || !sagaGate()) return;
-  const mine = G.wonders[w.id].by === R.you(G).id, game = G;
-  setTimeout(() => { if (G !== game) return; banner(w.name, mine ? 'Yours. ' + w.txt : 'Finished by ' + G.players[G.wonders[w.id].by].name); if (mine) sfx('levelup', .5); }, auto ? 0 : 900);
+  const mine = G.wonders[w.id].by === R.you(G).id, game = G, back = G.refund; G.refund = 0;
+  setTimeout(() => { if (G !== game) return; banner(w.name, mine ? 'Yours. ' + w.txt : 'Finished by ' + G.players[G.wonders[w.id].by].name + (back ? '. Your bricks return ' + back + ' gold.' : '')); if (mine) sfx('levelup', .5); }, auto ? 0 : 900);
 }
 let showFor = null;
 // while you shop, your own floor stands in 3D in the region behind the panels, as the Bestiary shows it
@@ -1622,12 +1668,12 @@ function combatDetails(u) {
     <div><span>Healing · ${u.healed}</span><b>Shields · ${u.shielded}</b></div></details>`;
 }
 function breakdown(team) {
-  const max = Math.max(1, ...team.map(u => u.dealt));
+  const max = Math.max(1, ...team.map(u => u.dealt)), sea = team.reduce((n, u) => n + (u.drowned || 0), 0);
   return '<table class="recap"><thead><tr><th>Creature</th><th>Dealt</th><th>Taken</th><th>Aid</th></tr></thead><tbody>' +
     team.map(u => '<tr><th scope="row">' + esc(byId[u.cid].name) +
       '<small>' + (u.alive ? 'Survived' : u.fellAt!=null ? 'Fell · '+u.fellAt.toFixed(1)+'s' : 'Fell') + '</small></th><td><b>' + u.dealt +
       '</b><i style="width:' + (100*u.dealt/max) + '%"></i></td><td>' + u.taken + '</td><td>' + u.aid + '</td></tr>').join('') +
-    '</tbody></table><p class="fine">Aid counts healing and shields granted. DPS is averaged across the full fight.</p>'+team.map(combatDetails).join('');
+    '</tbody></table><p class="fine">Aid counts healing and shields granted. DPS is averaged across the full fight.'+(sea?' The sea took '+sea+' of the health lost.':'')+'</p>'+team.map(combatDetails).join('');
 }
 function lessonResult(reverse) {
   const r = G.report, front = reverse ? 'Ifrit' : 'Girtablilu';
@@ -1650,7 +1696,7 @@ function recap(at=0,back=null) {
   const opponent=r.opponent===null?'Wild creatures':G.players[r.opponent]?.name;
   const select=recent.length>1?'<select aria-label="Select battle" data-round>'+
     recent.map((entry,i)=>`<option value="${i}" ${i===at?'selected':''}>${esc(entry.label)} · ${esc(entry.result)}</option>`).join('')+'</select>':'';
-  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(back?'Chronicle':G.over?'Results':'Back')+'</button></div>'+
+  modal('<div class="browse">'+select+'<button class="btn" data-done>'+(!back&&G.over?'Results':'Back')+'</button></div>'+
     '<h2>'+esc(r.label)+' · '+esc(r.result)+'</h2><p>'+(opponent?esc(opponent)+' · ':'')+(r.loss?r.loss+' health lost.':'No health lost.')+
     '</p>'+(!back&&isNocturne()&&G.history?.length?'<button class="btn rank-compare" data-story>Match chronicle (C)</button>':'')+tableOf(r),false);
   const selector=$('box').querySelector('[data-round]');
@@ -1840,7 +1886,7 @@ document.addEventListener('keydown', e => {
   if (toggleHud && isNocturne() && $('arena3d').classList.contains('on') && !document.querySelector('dialog[open]')) {
     e.preventDefault(); bareCourt(true); return;
   }
-  if(e.key==='Escape' && $('modal').classList.contains('show') && $('box').querySelector('[data-done]')) { $('box').querySelector('[data-done]').click(); return; }
+  if(e.key==='Escape' && $('modal').classList.contains('show')) { const out=$('box').querySelector('[data-done]')||$('box').querySelector('[data-a=close]'); if(out){ out.click(); return; } }
   if (locked() || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches('input,textarea,select')) return;
   if (toggleHud && isNocturne() && planReady() && !$('expand').hidden && !drag) {
     e.preventDefault(); bareCourt(true); return;

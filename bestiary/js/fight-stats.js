@@ -4,13 +4,13 @@ import {portrait} from '../modes/js/portraits.js';
 // Observers only. Never sort the simulation array or consume combat RNG.
 // A summon contributes to its own summoner, even with two Nasnas on a side.
 const stats = {dealt:'Damage', dps:'DPS', taken:'Taken', blocked:'Blocked', healed:'Healing', shielded:'Shields'};
-const totals=['dealt','taken','blocked','healed','shielded','basicDamage','powerDamage','otherDamage','casts','finishes'];
+const totals=['dealt','taken','blocked','healed','shielded','basicDamage','powerDamage','otherDamage','casts','finishes','drowned'];
 export function fightRows(B, side = 'A', stat = 'dealt') {
   const rows = new Map();
   for (const u of B.units) if (u.side === side && !u.clone) {
     rows.set(u.uid, {uid:u.uid, cid:u.cid, star:u.star, alive:!!u.alive,
       fellAt:u.fellAt, dealt:0, taken:0, blocked:0, healed:0, shielded:0,
-      basicDamage:0,powerDamage:0,otherDamage:0,casts:0,finishes:0});
+      basicDamage:0,powerDamage:0,otherDamage:0,casts:0,finishes:0,drowned:0});
   }
   for (const u of B.units) if (u.side === side) {
     const r = rows.get(u.originUid ?? u.uid);

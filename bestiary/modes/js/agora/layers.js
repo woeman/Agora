@@ -122,7 +122,7 @@ export const BLESSINGS = [
   {id: 'ishtar', name: 'Ishtar', pantheon: 'Mesopotamian', realms: ['mesopotamia'], col: '#ff9fd0',
     txt: 'Your creatures start each fight shielded for 12% of their health; Mesopotamian creatures for 30%.'},
   {id: 'marduk', name: 'Marduk', pantheon: 'Babylonian', realms: ['mesopotamia'], col: '#7fd0ff',
-    txt: 'Slayer of Tiamat: your creatures deal 30% more to fives and dragons. Mesopotamian creatures attack 10% faster.'},
+    txt: 'Slayer of Tiamat: your creatures deal 30% more to 5-cost creatures and dragons. Mesopotamian creatures attack 10% faster.'},
   {id: 'dagda', name: 'The Dagda', pantheon: 'Irish', realms: ['wild'], col: '#9fe09a',
     txt: 'The cauldron that never empties: heal 2 health after every fight, and your creatures heal 1% a second. Wildwood creatures double both.'},
 ];
@@ -332,7 +332,7 @@ export const SAGA_BLESSINGS = ['marduk', 'ishtar']; // Encounter 2 · Divine (cl
 // holds it and it is yours. Relics come at every carousel, because a Saga match is over before the usual stage 6.
 // Then the midpoint trade (saga-design.md): one more relic, paid for in health and with a scar on your champion.
 export const TABLET = {kin: 1.4, rest: 1.15, realm: 'mesopotamia'};
-export const TABLET_TXT = 'There is only one. While you hold it, your Mesopotamian creatures’ power fills 40% faster and everyone else’s 15%. Lose a fight and the winner takes it.';
+export const TABLET_TXT = 'There is only one. While you hold it, your Mesopotamian creatures’ power fills 40% faster and the rest of yours 15% faster. Lose a fight and the winner takes it.';
 export const BARGAIN = {round: '3-2', hp: 10};
 export const SAGA_NO_RELIC = ['tablet', 'tripod']; // the Tablet is fought over, and the Tripod needs lands to read
 // Encounter 4 · Political. Hammurabi or Cyrus takes your seat before round one. The senate sits twice a stage, and its second
@@ -341,7 +341,7 @@ export const SENATE_STEPS = {4: [1, 4]}, SAGA_STATESMEN = ['hammurabi', 'cyrus']
 // Encounter 5 · Monumental. Mesopotamian creatures on your floor lay a brick each, every round. The carousel's day is a building day.
 export const MASON = 'mesopotamia';
 export const LABOUR = [
-  {id: 'bricks', name: 'Lay bricks', n: 7, txt: '7 bricks on the course now rising.'},
+  {id: 'bricks', name: 'Lay bricks', n: 7, txt: '7 bricks on the gate, at once.'},
   {id: 'wages', name: 'Take wages', n: 6, txt: '6 gold.'},
   {id: 'tools', name: 'Borrow tools', n: 2, txt: 'Two item parts. No one asks for them back.'},
 ];
