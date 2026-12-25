@@ -260,10 +260,12 @@ function contactSound(e,critical=false,source=null){
   else if (e.t === 'die') { if (!say(f,'death')) sfx('ko', .35); }
   else if (e.t === 'dmg') {
     const spell=e.how==='ab',big=critical || e.n >= (f?.unit?.maxhp || Infinity) / 8;
-    // A spell has already sounded its landing (onCast), so only its victim answers here. Poison and light make no blow.
+    // A spell has already sounded its landing (onCast), so only its victim answers here. Poison and light make no blow,
+    // so nothing thuds: poison bites every second or so, and in a poisoned crowd that was a steady drumming.
     const struck=source && !spell && say(source,'strike',{gain:critical?1.25:big?1.1:.85});
     if (e.how!=='poison') say(f,'hit',{gain:big?1.15:.8});
-    if (!struck && !(spell && source && hasVoice(source.cid))) sfx(pick3(spell || e.n >= 120 ? 'punch' : 'thud'), spell || e.n >= 120 ? .3 : big ? .2 : .14);
+    const blow=e.how!=='poison' && e.how!=='light';
+    if (blow && !struck && !(spell && source && hasVoice(source.cid))) sfx(pick3(spell || e.n >= 120 ? 'punch' : 'thud'), spell || e.n >= 120 ? .3 : big ? .2 : .14);
     if (big) moveSound('heavy', 0, spell || e.n >= 120 ? 1 : .8);
   }
 }

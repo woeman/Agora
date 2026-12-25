@@ -2,7 +2,7 @@
 One mp3 per creature in bestiary/sounds/, all its parts one after another with silence between, and one index
 (bestiary/js/creature-sounds.js) that says where each part begins. Needs numpy, scipy and ffmpeg (libmp3lame).
 
-A creature is a class in flying.py, beasts.py, spirits.py or jinn.py with methods strike(r,v), hit(r,v), cast(r), death(r).
+A creature is a class in flying.py, beasts.py, spirits.py, jinn.py, nile.py or south.py with methods strike(r,v), hit(r,v), cast(r), death(r).
   strike  its blow at the moment it lands (two versions, v=0 and 1): starts on the impact
   hit     how it takes a blow (two versions): its own body and voice
   cast    its spell. CAST[id] seconds in, the spell lands; put the release exactly there
@@ -17,7 +17,10 @@ OUT = os.path.join(ROOT, 'bestiary/sounds'); INDEX = os.path.join(ROOT, 'bestiar
 # When each spell lands, seconds after it begins (nocturne-combat.js, `spells`).
 CAST = dict(anzu=.6, apep=.6, bahamut=.55, djinn=.48, fafnir=.58, falak=.6, garuda=.6, ghoul=.47, girtablilu=.6, huma=.6,
             humbaba=.5, ifrit=.54, jormungandr=.6, karkadann=.55, kraken=.33, kusarikku=.4, lamassu=.54, manticore=.47,
-            marid=.54, mushussu=.43, nasnas=.6, pazuzu=.6, peri=.4, roc=.91, simurgh=.6, tiamat=.6, whitediv=.53, zahhak=.58)
+            marid=.54, mushussu=.43, nasnas=.6, pazuzu=.6, peri=.4, roc=.91, simurgh=.6, tiamat=.6, whitediv=.53, zahhak=.58,
+            ammit=.52, anansi=.55, banshee=.56, bennu=.6, buffalo=.62, draugr=.5, fenrir=.5, grootslang=.6, ijapa=.52, jackal=.58,
+            kholumolumo=.58, mummy=.5, ninki=.62, sasabonsam=.6, scarab=.66, sleipnir=.6, sobek=.55, sphinx=.6)
+CAST['hai-uri'] = .52     # its class is hai_uri: Python allows no dash in a name
 PARTS = ['strike0', 'strike1', 'hit0', 'hit1', 'cast', 'death']
 LIMIT = dict(strike=.75, hit=.55, cast=2.1, death=2.1)      # seconds
 LEVEL = dict(strike=-17., hit=-20., cast=-17., death=-16.)  # loudness (dB, K-weighted, loudest 200 ms)
@@ -26,12 +29,12 @@ GAP = .09
 
 def books():
     out = {}
-    for m in ('flying', 'beasts', 'spirits', 'jinn'):
+    for m in ('flying', 'beasts', 'spirits', 'jinn', 'nile', 'south'):
         try: mod = importlib.import_module(m)
         except ModuleNotFoundError as e:
             if e.name != m: raise
             continue
-        out.update({k: v for k, v in vars(mod).items() if isinstance(v, type) and k in CAST})
+        out.update({k.replace('_', '-'): v for k, v in vars(mod).items() if isinstance(v, type) and k.replace('_', '-') in CAST})
     return out
 
 
