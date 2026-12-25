@@ -11,6 +11,7 @@ from stage_cams import CAMERAS
 
 FLOOR = .036
 FAR = 72.
+LEVEL = {'black-land': (5.56, 6.05, .018)}   # half width, half length and height of a floor of earth and worn brick, not slabs
 
 def relief(z, cam, cols, target):
     """Depth map (distance along the view axis) to a triangle mesh in game coordinates, torn where one thing stands before another."""
@@ -24,6 +25,9 @@ def relief(z, cam, cols, target):
     eye = np.array([look[0], look[1] + radius * sp, look[2] + radius * cp])
     f = np.array([0, -sp, -cp]); up = np.array([0, cp, -sp]); r = np.array([1, 0, 0.])
     P = eye + d[..., None] * (f + U[..., None] * r + V[..., None] * up)
+    if cam[0] in LEVEL:  # rough ground: the relief under the board is laid flat, so no clod pokes through a tile's hint and no kerb through a shadow
+        hx, hz, y0 = LEVEL[cam[0]]; ray = f + U[..., None] * r + V[..., None] * up; t = (y0 - eye[1]) / np.minimum(ray[..., 1], -1e-3); Q = eye + t[..., None] * ray
+        on = (np.abs(Q[..., 0]) < hx) & (np.abs(Q[..., 2]) < hz) & (np.abs(t - d) < .13); P[on] = Q[on]; d = np.where(on, t, d)
     i = np.arange(rows * (cols + 1)).reshape(rows, cols + 1)[:, :-1].ravel(); a, b, c, e = i, i + cols + 1, i + cols + 2, i + 1
     T = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, e], 1)]); D = d.ravel()[T]
     torn = (D.max(1) - D.min(1)) > np.maximum(.55, D.min(1) * .045)

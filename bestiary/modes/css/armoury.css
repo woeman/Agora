@@ -12,6 +12,8 @@
 .relic-art[data-sheet="2"]{background-image:url(../../art/armoury/treasures-3.webp)}
 .relic-art[data-sheet="3"]{background-image:url(../../art/armoury/arcana-1.webp);background-size:400% 400%}
 .relic-art[data-sheet="4"]{background-image:url(../../art/armoury/arcana-2.webp);background-size:400% 400%}
+.relic-art[data-sheet="5"]{background-image:url(../../art/armoury/arcana-3.webp);background-size:400% 400%}
+.relic-art[data-sheet="6"]{background-image:url(../../art/armoury/arcana-4.webp);background-size:400% 100%}
 .relic-art[data-part=sword]{background-image:url(../../../art/items/longsword.jpg)}
 .relic-art[data-part=bow]{background-image:url(../../../art/items/recurve-bow.jpg)}
 .relic-art[data-part=rod]{background-image:url(../../../art/items/spell-rod.jpg)}

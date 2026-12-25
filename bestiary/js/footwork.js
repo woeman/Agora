@@ -12,6 +12,18 @@ import {moveOf} from './formation.js';
 const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
 const flying=(board,f)=>airborne(f)&&!!f.air&&!(board.battle?.formation&&moveOf(byId[f.cid])!=='flier');
 
+// Ground covered by the planted feet in one second of each walk clip, for a figure of size 1, measured on the models.
+// The legs then turn over as fast as the creature travels, so its feet grip the floor. No step cycle runs quicker than
+// about a third of a second: a tortoise carried across the court at a champion's pace has to slide a little.
+const STRIDE={mummy:.37,ammit:.67,jackal:.58,sphinx:.79,bennu:.39,scarab:.92,'hai-uri':1.4,sobek:.59,anansi:1.17,ijapa:.27,ninki:.5,
+  sasabonsam:.59,buffalo:.73,kholumolumo:.59};
+export function stepRate(f,speed,circling){
+  const stride=STRIDE[f.cid];
+  if(!stride)return null;
+  const top=Math.max(2.6,f.acts.walk.getClip().duration/.36);
+  return Math.min(top,Math.max(circling?.45:1.2,speed/(stride*(f.size||1))));
+}
+
 export function sidestep(f,delay=.19){
   if(!f||f.dead||f.air||f.unit?.stun>0)return;
   f.dodgeSide=-(f.dodgeSide||1);

@@ -34,6 +34,8 @@ const P = {
   cleopatra: 'M4.5 19h15M5 19 3.5 8l4.5 4.5L12 5l4 7.5L20.5 8 19 19M12 5c-1-1-1-2.5 0-3',
   ashoka: 'M12 3a9 9 0 1 0 .01 0ZM12 10a2 2 0 1 0 .01 0ZM12 3v7M12 14v7M3 12h7M14 12h7M5.6 5.6l5 5M13.4 13.4l5 5M5.6 18.4l5-5M13.4 10.6l5-5',
   augustus: 'M12 21C4 19 3 11 6 4M12 21c8-2 9-10 6-17M5 9l3 1M4.5 13l3.5.5M6 17l3-.5M19 9l-3 1M19.5 13l-3.5.5M18 17l-3-.5',
+  // the Black Land
+  field: 'M12 21.5V9M12 9c-2-1.5-2-4.5 0-7 2 2.5 2 5.5 0 7ZM12 13c-2.5.2-4-1.3-4-3.7 2.5 0 4 1.3 4 3.7ZM12 13c2.5.2 4-1.3 4-3.7-2.5 0-4 1.3-4 3.7ZM12 17c-2.5.2-4-1.3-4-3.7 2.5 0 4 1.3 4 3.7ZM12 17c2.5.2 4-1.3 4-3.7-2.5 0-4 1.3-4 3.7ZM4 21.5h16',
   // the senate, the works and the vault
   law: 'M7 3.5h12v14a3 3 0 0 1-3 3H5a3 3 0 0 0 3-3v-14M5 20.5a3 3 0 0 1-3-3h6M11 8h5M11 11.5h5M11 15h3',
   book: 'M12 6.5C9.5 4.8 6 4.5 3 5v13c3-.5 6.5-.2 9 1.5 2.5-1.7 6-2 9-1.5V5c-3-.5-6.5-.2-9 1.5ZM12 6.5v13',
@@ -49,4 +51,4 @@ const P = {
 export const emblemArt = (id, cls = '') => P[id] ? `<svg class="emb${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[id]}"/></svg>` : '';
 export const EMBLEMS = Object.keys(P);
 // the emoji the rule cards (howto.js) and layers (layers.js) are written with, and the emblem each one stands for
-export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools'};
+export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools'};

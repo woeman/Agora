@@ -466,7 +466,9 @@ console.log('PASS Nocturne portraits, practice placement, purchase and combat');
   assert.deepEqual(Object.keys(cardCatalogue).sort(), CREATURES.map(d => d.id).sort());
   for (const {id} of CREATURES.filter(d=>RIGGED.has(d.id))) {
     for (const [i, entry] of cardCatalogue[id].entries()) {
-      assert.equal(entry.file, 'bestiary/art/paintings/'+id+'-'+(i+1)+'.jpg');
+      // A painting for each rank, or the one portrait that all ranks share.
+      if (cardCatalogue[id].length > 1) assert.equal(entry.file, 'bestiary/art/paintings/'+id+'-'+(i+1)+'.jpg');
+      else assert.match(entry.file, new RegExp('^bestiary/art/(paintings/'+id+'-1\\.jpg|portraits/'+id+'\\.(webp|jpg))$'));
       assert.ok(painting({id},undefined,i+1).includes(entry.file));
     }
   }

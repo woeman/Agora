@@ -1,6 +1,6 @@
 # Saga film sets
 
-The arenas of Saga II to V are filmed, not built live. Each has one fixed camera in the game, so its scene can be path-traced
+The arenas of Saga II to V, and the Black Land (Elephantine on the Nile), are filmed, not built live. Each has one fixed camera in the game, so its scene can be path-traced
 here in Blender Cycles, with real sun, shadow, bounce light and weathered materials, and shown in the game as a picture laid
 over a low relief of its own depth. The game draws three or four meshes per arena (it was 70 to 108), champions still pass
 behind what stands in front of them and cast live shadows on the floor, and the shader moves the fire, water, leaves and crowd.
@@ -8,11 +8,13 @@ behind what stands in front of them and cast live shadows on the floor, and the 
 | File | What it does |
 | :--- | :--- |
 | `stage.py` | Shared builders (worn blocks, brick walls, dunes, palms, statues, robed people, cloth, water) and materials |
-| `ishtar.py`, `sun.py`, `treasury.py`, `shrine.py` | One scene each |
+| `ishtar.py`, `sun.py`, `treasury.py`, `shrine.py`, `blackland.py` | One scene each |
 | `stage_cams.py` | The game's cameras. Change one here and the picture must be rendered again |
 | `grade.py` | Haze, painted sky, glow and film colour |
 | `bake.py` | The finished pictures, the "what may move" masks and the relief, into `bestiary/saga/film/` |
 | `patch.py` | Lays a re-rendered part over a finished frame, so a small change does not cost a whole render |
+| `barley.py` | The barley that grows on won ground in the Black Land, as one picture with see-through edges |
+| `lanterns.py` | The five lanterns on the African Saga map, `bestiary/art/saga/lamp-7.webp` to `lamp-11.webp` |
 | `grades.json` | The grade each arena shipped with |
 
 The game side is `bestiary/js/saga/film.js`; each arena's module there holds only its light for the champions, its fires and
@@ -32,3 +34,7 @@ python3 bake.py ishtar-gate d.exr p.exr ../../bestiary/saga/film "$(python3 -c '
 
 A full frame takes about ten minutes on four CPU cores. For a quick look, use a height of 480 and 16 samples.
 Keep each picture under 4096 px, the most some phones can hold.
+
+The Black Land needs no models from outside: `blackland.py` builds everything, and wants `scipy` as well. Its sun (`SUN` in the
+script) must match `sun` in `bestiary/js/saga/black-land.js`. Its floor is rough earth, so `bake.py` lays the relief under the
+board flat (`LEVEL`). See it at `bestiary/modes/agora.html?mode=black-land`, or pick it in the Shallows.

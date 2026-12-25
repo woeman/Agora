@@ -8,8 +8,9 @@ import {Vector3,Quaternion} from 'three';
 import {flying} from './signatures/flying.js';
 import {beasts} from './signatures/beasts.js';
 import {spirits} from './signatures/spirits.js';
+import {africa} from './signatures/africa.js';
 
-export const signatures={...flying,...beasts,...spirits};
+export const signatures={...flying,...beasts,...spirits,...africa};
 export const signatureOf=f=>signatures[f?.cid];
 
 import {clamp,ease} from './signatures/moves.js';
@@ -41,7 +42,7 @@ const o={x:0,y:0,z:0,rx:0,ry:0,rz:0,scale:1,f:null,turn(name,axis,angle){
 const AXES={x:new Vector3(1,0,0),y:new Vector3(0,1,0),z:new Vector3(0,0,1)};
 const _p=new Vector3(),_s=new Vector3(),_v=new Vector3(),_q=new Quaternion(),_f=new Quaternion(),_t=new Quaternion();
 function boneOf(f,name){
-  if(f.joints?.mixer!==f.mixer){
+  if(!f.joints || f.joints.mixer!==f.mixer){ // a stand-in picture has no mixer, and no bones either
     f.joints={mixer:f.mixer,map:new Map()};
     f.body.traverse(n=>{if(n.isBone && !f.joints.map.has(n.name))f.joints.map.set(n.name,n)});
   }
@@ -111,6 +112,8 @@ export function falls(board,f){
   if(f.act?.clip)f.act.clip.timeScale=1;
   f.act=f.hurt=null;f.slump=0;
   f.fall={d,t:0,T:d.T??FALL.T,gate:d.gate??FALL.gate,sink:d.sink??FALL.sink,side:Math.random()<.5?-1:1,open:false,air:f.air?d.air??.27:0};
+  // A death clip that takes its time is played so that the body is down before the floor opens.
+  if(d.lands && f.acts?.death)f.acts.death.timeScale=Math.max(1,d.lands*PACE/f.fall.sink);
   if(d.draw)board.battleLight?.sign(d.draw,f,{life:d.life??f.fall.T,follow:true,falling:f.fall,col:signatureOf(f).col});
   return true;
 }

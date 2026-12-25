@@ -38,7 +38,7 @@ import {createBackstage} from './backstage.js';
 import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
-import {sidestep,stagger,heavy,footwork,impact, fell} from './footwork.js';
+import {sidestep,stagger,heavy,footwork,impact, fell, stepRate} from './footwork.js';
 import {straighten,perform,settle,resetSignature} from './signatures.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
@@ -58,7 +58,7 @@ import {buildSapphireArena} from './arena-sapphire.js';
 const PODIUMS = [['lamassu', -6.8, -4.6, 1.8], ['kraken', -5.1, -5.7, 2], ['zahhak', -3.2, -6.5, 2], ['tiamat', -1.1, -7, 2.5], ['fafnir', 1.1, -7, 2.4], ['simurgh', 3.2, -6.5, 2], ['huma', 5.1, -5.7, 1.9], ['manticore', 6.8, -4.6, 1.8]]; // Kraken, Fafnir and Banshee joined (Will, Dec 13)
 const YOU = 0x4fc3ff, THEM = 0xff4d5e, GOLD = 0xe2b766;
 export const BENCH = 8;
-const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.3}; // Karkadann much bigger (Will, Dec 18; with the size pass it stands about 1.45x its old size) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
+const MODEL_SCALE = {girtablilu: .86, lamassu: 1.14, apep: .8, whitediv: 1.18, fafnir: 1.18, karkadann: 1.3, sobek: 1.13, scarab: .88}; // Karkadann much bigger (Will, Dec 18; with the size pass it stands about 1.45x its old size) // White Div and Fafnir a bit bigger (Will, Dec 13) // Apep stays dragon-big but a little smaller than she was (Will, Dec 13)
 import {graphics, reducedMotion} from './display.js';
 import {seaMotion,tiamatRelease} from './tiamat-sea.js';
 import {voidMotion,falakRelease} from './falak-void.js';
@@ -271,7 +271,7 @@ function walkClip(f) {
   const travel = Math.hypot(f.g.position.x - f.to.x, f.g.position.z - f.to.z) > .04;
   // footwork (circling a foe, a sidestep, a stagger) moves the body over the cell: the legs step with it (Will, Dec 18)
   const foot = !travel && (f.footSpeed || 0) > .07, go = travel || foot; f.walkHold = travel ? .35 : foot ? .2 : Math.max(0, (f.walkHold || 0) - f.dtLast);
-  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = foot ? Math.min(1.7, Math.max(.45, f.footSpeed / .7)) : Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4));
+  const mv = go || f.walkHold > 0; if (f.walking) f.acts.walk.timeScale = stepRate(f, foot ? f.footSpeed : f.pace || 2.4, foot) ?? (foot ? Math.min(1.7, Math.max(.45, f.footSpeed / .7)) : Math.min(f.cid === 'falak' ? 1.32 : f.cid === 'mushussu' ? 1.65 : 2.6, Math.max(1.2, (f.pace || 2.4) / 1.4)));
   if (mv === !!f.walking) return;
   f.walking = mv;
   const a = f.acts.walk, b = f.acts.idle;
@@ -767,6 +767,7 @@ export class Board {
           const fit = id.startsWith('ph-') ? Math.max(sz.y, sz.x * .75, sz.z * .75) : Math.max(sz.y, Math.max(sz.x, sz.z) * 1.15 / 1.7);
           const k = 1.15 * (form?.scale || 1) * (MODEL_SCALE[id] || (id.startsWith('ph-') ? .82 : 1)) / fit;
           sc.position.set(-ctr.x * k, -box.min.y * k, -ctr.z * k); sc.scale.setScalar(k);
+          if(id==='grootslang')sc.position.z-=.24; // it stands on its coil: that belongs on the tile, not the middle of its long tail
           if(['kusarikku','manticore','lamassu'].includes(form?.id))sc.position.z=0;
           if(form?.finish?.sky){
             // A long asymmetric tail mustn't move the feet off their tile.

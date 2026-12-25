@@ -30,7 +30,7 @@ const counsellors = (fullRoster ? L.COUNSEL : L.COUNSEL.filter(c => RIGGED.has('
 // Everything else (the Grand game, other regions) keeps the wide pool.
 // Quick Play, the Sundering and Saga open with a philosopher in round one; the Grand game waits for 2-1 (Will, Dec 22).
 const advisedFirst = G => G.setup.prototypeGame || G.setup.saga;
-export const counselPool = G => G.setup.saga || (G.setup.prototypeGame && G.home === 'mideast') ? L.SAGA_COUNSEL : counsellors;
+export const counselPool = G => G.setup.saga ? L.SAGA_COUNSELS[G.home] || L.SAGA_COUNSEL : G.setup.prototypeGame && G.home === 'mideast' ? L.SAGA_COUNSEL : counsellors;
 // Keep every stage of Odyssey playable while other regions are still being
 // rigged. Visitors bring their actual traits, names and shop prices with them.
 const shops = new Map(REGIONS.map(region => {
@@ -83,7 +83,7 @@ export function newGame(setup) {
     you(G).carry = {cid: d.id, star, scars, by, ...carried.now && {now: true}};
     if (G.foes) { // the rivals won their own first match, and each of them carries somebody too
       const gap = id => Math.abs(byId[id].cost - d.cost), near = ids => shuffle(R, ids.filter(id => id !== d.id)).sort((a, b) => gap(a) - gap(b));
-      const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
+      const hunters = near((L.HUNTERS[home] || L.NEMESES)[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
       rivals(G).forEach((p, i) => {
         const nemesis = i < G.foes.nemeses, kin = regionPool(home).filter(c => c.realm === p.realm || c.kinds[0] === p.kind);
         // the finale: your own champion's shadow, and beside it whoever you left behind on the way here
@@ -272,6 +272,8 @@ export function autoPlace(G, p = you(G)) {
 // one creature from the bench to the first free cell its range wants
 function stand(G, p, u) {
   const d = byId[u.cid], r0 = d.range >= 3 ? ROWS - 1 : d.range === 2 ? ROWS - 2 : HALF;
+  const field = G.on.fields && (p.fields || []).find(f => f.r === r0 && !p.board.some(x => x.c === f.c && x.r === f.r));
+  if (field) return place(G, u.uid, field.c, field.r);
   for (const r of [r0, ...[HALF, HALF + 1, HALF + 2, HALF + 3].filter(r => r !== r0)])
     for (const c of [3, 2, 4, 1, 5, 0, 6]) if (!p.board.some(x => x.c === c && x.r === r)) return place(G, u.uid, c, r);
 }
@@ -321,6 +323,7 @@ export function startRound(G) {
   }
   if ((saga(G, 4) || finale(G) && st === 4) && rd.kind === 'carousel') { for (const p of alive(G)) p.tray.push(randomComponent(R)); say(G, 'The senate takes the carousel’s day, and pays every keeper an item part.'); }
   if (saga(G, 5) || finale(G) && st === 5) masons(G);
+  if (G.on.fields && rd.kind === 'carousel') harvest(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
   // the dice
@@ -373,6 +376,38 @@ const best = p => p.board.slice().sort((a, b) => byId[b.cid].cost * b.star - byI
 function takeTablet(G, winner, loser) {
   if (G.tablet == null || G.tablet !== loser.id) return false;
   G.tablet = winner.id; say(G, `${winner === you(G) ? 'You take' : winner.name + ' takes'} the Tablet of Destinies from ${loser === you(G) ? 'you' : loser.name}.`); return true;
+}
+// Fields (Saga, the Black Land). A win leaves the winner a field where its best survivor started, or takes the loser's
+// newest. fought: the fight it was won in, side: the winner's. Returns {c, r, from: the loser's id or null}, or null.
+function winField(G, winner, loser, fought, side) {
+  const own = winner.fields = winner.fields || [], lost = loser?.fields || [];
+  const taken = lost.findLast(f => !L.hasField(winner, f.c, f.r));
+  let f = taken;
+  if (taken) lost.splice(lost.indexOf(taken), 1);
+  else {
+    const home = u => ({c: u.hc, r: side === 'A' ? u.hr : ROWS - 1 - u.hr});
+    const u = fought.units.filter(u => u.side === side && u.alive).sort((a, b) => b.dealt - a.dealt).find(u => { const h = home(u); return !L.hasField(winner, h.c, h.r); });
+    if (!u) return null;
+    f = home(u);
+  }
+  own.push({c: f.c, r: f.r}); if (own.length > L.FIELD.max) own.shift();
+  if (winner === you(G) || loser === you(G)) say(G, taken ? `${winner === you(G) ? 'You take' : winner.name + ' takes'} a field from ${loser === you(G) ? 'you' : loser.name}.` : winner === you(G) ? 'Your best creature’s square is now a field.' : `${winner.name} has a new field.`);
+  return {c: f.c, r: f.r, from: taken ? loser.id : null};
+}
+function harvest(G) {
+  for (const p of alive(G)) p.gold += (p.fields || []).length * L.FIELD.pay;
+  const n = (you(G).fields || []).length * L.FIELD.pay;
+  say(G, n ? `Harvest: your fields pay ${n} gold.` : 'Harvest: you have no fields. Everyone else is having a lovely day.');
+}
+// a rival farms too: it moves its creatures along their own rows, front row first, onto its fields
+export function onFields(G, p, army) {
+  if (!G.on.fields || !p?.fields?.length) return army;
+  for (const f of p.fields) {
+    const r = ROWS - 1 - f.r; if (army.some(u => u.c === f.c && u.r === r)) continue;
+    const u = army.filter(u => u.r === r && !L.hasField(p, u.c, f.r)).sort((a, b) => byId[b.cid].cost * b.star - byId[a.cid].cost * a.star)[0];
+    if (u) u.c = f.c;
+  }
+  return army;
 }
 // Saga V: Mesopotamian creatures lay a brick each, every round, and the carousel's day is spent on the works.
 export const masonsOf = p => (p.bot ? botArmyUnits(p) : p.board).filter(u => byId[u.cid].realm === L.MASON).length;
@@ -593,7 +628,7 @@ function botWants(p, cid) {
   return traitsOf(d).some(k => { const n = counts[k] || 0, next = TRAITS[k] && TRAITS[k].th.find(t => t > n); return next && n > 0 && next - n <= (d.dragon && k === d.realm ? 3 : 1) + 1; });
 }
 const specsOf = list => list.map(u => ({cid: u.cid, star: u.star, c: u.c, r: u.r, items: u.items, uid0: u.uid}));
-export function armyOf(G, p) { return p.bot ? placeArmy(specsOf(botArmyUnits(p))) : specsOf(p.board); }
+export function armyOf(G, p) { return p.bot ? onFields(G, p, placeArmy(specsOf(botArmyUnits(p)))) : specsOf(p.board); }
 function wildArmy(G) {
   const {stage, step} = roundAt(G), R = rng(G.seed + G.round * 104729), pool = shopList(G);
   const n = stage === 1 ? 1 + step : Math.min(9, 3 + stage), maxCost = Math.min(5, stage), star = stage >= 5 ? 2 : 1;
@@ -654,6 +689,10 @@ export function applyLayers(G, B, side, p, specs) {
       case 'ibnsina': mine.forEach(u => { u.shield += Math.round(u.maxhp * (big ? .25 : .08)); if (big && u.d.kinds[0] === 'guardian') u.abTaken *= .85; }); break;
       case 'alfarabi': mine.forEach(u => { const city = big && mine.some(v => v !== u && cheb(u, v) === 1); u.manaMul *= city ? 1.25 : 1.1; if (city) u.asMul *= 1.12; }); break;
       case 'alghazali': mine.forEach(u => { u.dodge += big ? .12 : .06; }); if (big) mine.filter(u => u.d.kinds[0] === 'deathless' && u.revive).forEach(u => u.revive = Math.max(u.revive, .7)); break;
+      // Saga, Africa
+      case 'ibnkhaldun': { const m = big ? alive(G).some(x => x.hp > p.hp) ? 1.12 : 1.06 : 1.04; mine.filter(u => mine.some(v => v !== u && cheb(u, v) === 1)).forEach(u => { hpMul(u, m); u.dmgMul *= m; }); break; }
+      case 'amo': mine.forEach(u => { u.unfeeling = big ? .5 : .85; if (big) u.abTaken *= .88; }); break;
+      case 'hypatia': for (const u of L.inLine(mine)) { u.dmgMul *= big ? 1.15 : 1.05; if (big) u.arm += 15; u.lined = 1; } break;
     }
   }
   // Water (Saga): high tide wakes Marid and Bahamut; the flooded square slows the dry-footed and suits sea creatures
@@ -662,6 +701,8 @@ export function applyLayers(G, B, side, p, specs) {
     if (L.tideHigh(st)) mine.filter(u => L.TIDE_SEA.has(u.cid)).forEach(u => { hpMul(u, L.TIDE_HP); u.dmgMul *= L.TIDE_DMG; u.tide = 1; X.tide = (X.tide || 0) + 1; });
     for (const u of mine) if (u.c === flood.c && u.r === flood.r) { u.flooded = 1; if (L.SEA.has(u.cid)) u.dmgMul *= L.FLOOD_SEA_DMG; else u.asMul *= L.FLOOD_SLOW; }
   }
+  // Fields (Saga): whoever starts on one is better fed
+  if (G.on.fields) for (const u of mine) if (L.hasField(p, u.c, side === 'A' ? u.r : ROWS - 1 - u.r)) { u.field = 1; hpMul(u, L.FIELD.hp); }
   // the finale's last act: the sea is in, and only the gate keeps it off a floor
   if (atSea(G, p)) { X.sea = 1; mine.forEach((u, i) => { u.seaAt = 1 + i % 5 * .2; }); } // a wave at a time, not everyone at once
   // Divine
@@ -747,6 +788,8 @@ function hookStep(B) {
       if (u.gyges > 0) { u.gyges -= dt; if (u.gyges <= 0) u.hidden = false; }
     }
     step0(dt);
+    // Amo: a stun wears off sooner on his side
+    for (const u of B.units) if (u.unfeeling) { const was = u.stunWas || 0; if (u.stun > was) u.stun = was + (u.stun - was) * u.unfeeling; u.stunWas = u.stun; }
     // An Eye for an Eye (Saga IV): the one who struck it down pays, though never with its life
     for (const v of B.units) {
       if (v.alive || v.eyeSeen || !B.side[v.side].lx?.eye) continue; v.eyeSeen = true;
@@ -784,7 +827,7 @@ export function startFight(G) {
     const live = rivals(G), recent = me.recent || [];
     let opts = live.filter(p => !recent.includes(p.id)); if (!opts.length) opts = live;
     opp = pick(G.R, opts); me.recent = [opp.id, ...recent].slice(0, Math.min(2, live.length - 1));
-    theirs = placeArmy(specsOf(botArmyUnits(opp)));
+    theirs = armyOf(G, opp);
   }
   G.fightNo++;
   const B = makeBattle(G, me, mine, opp, theirs, G.seed + G.round * 7919);
@@ -814,6 +857,8 @@ export function finishFight(G) {
     else { res.dmg = loseHp(me, STAGE_DMG[Math.min(st, 7)]); opp.hp -= STAGE_DMG[Math.min(st, 7)]; }
   }
   if (F.kind === 'pvp' && (won || lost)) { const o = G.players[F.opp]; if (takeTablet(G, won ? me : o, won ? o : me)) res.tablet = won ? 'won' : 'lost'; }
+  if (G.on.fields && won) res.field = winField(G, me, F.kind === 'pvp' ? G.players[F.opp] : null, F.B, 'A');
+  else if (G.on.fields && lost && F.kind === 'pvp') res.fieldLost = winField(G, G.players[F.opp], me, F.B, 'B');
   me.last = won ? 'won' : lost ? 'lost' : 'draw';
   // after-fight healing
   if (won && G.on.scholarly) { if (me.counsel.includes('epicurus')) me.hp = Math.min(G.startHp, me.hp + (L.COUNSEL_BY.epicurus.fit(me.board, ctxOf(G, me)) ? 5 : 2)); }
@@ -838,7 +883,7 @@ function botFights(G) {
   const rd = roundAt(G), st = rd.stage; if (rd.kind === 'carousel') return;
   const me = you(G), live = rivals(G).filter(p => !(G.fightLog && G.fightLog.includes(p.id)));
   const lastOpp = me.hp > 0 && G.history && G.history.length ? G.history[G.history.length - 1].opp : null;
-  if (rd.kind === 'pve') { for (const p of live) { const R = rng(G.seed + p.id * 31 + G.round); if (R() < Math.max(.05, .45 - st * .08)) p.hp -= 2; p.gold += R() < .6 ? 2 : 0; } return; }
+  if (rd.kind === 'pve') { for (const p of live) { const R = rng(G.seed + p.id * 31 + G.round); if (R() < Math.max(.05, .45 - st * .08)) p.hp -= 2; p.gold += R() < .6 ? 2 : 0; if (G.on.fields && R() < .6) { const u = pick(R, armyOf(G, p).filter(u => !L.hasField(p, u.c, ROWS - 1 - u.r))); if (u) { (p.fields = p.fields || []).push({c: u.c, r: ROWS - 1 - u.r}); if (p.fields.length > L.FIELD.max) p.fields.shift(); } } } return; }
   const rest = shuffle(G.R, live.filter(p => p.id !== lastOpp));
   while (rest.length >= 2) {
     const a = rest.pop(), b = rest.pop(), A = flip(armyOf(G, a)), Bs = armyOf(G, b);
@@ -850,6 +895,7 @@ function botFights(G) {
     else if (F.winner === 'B') { a.hp -= law(damageFor(st, sb)); b.streak = Math.max(1, b.streak + 1); a.streak = Math.min(-1, a.streak - 1); b.pvpWins++; }
     else { a.hp -= STAGE_DMG[Math.min(st, 7)]; b.hp -= STAGE_DMG[Math.min(st, 7)]; }
     if (F.winner === 'A') takeTablet(G, a, b); else if (F.winner === 'B') takeTablet(G, b, a);
+    if (G.on.fields && F.winner !== 'draw') F.winner === 'A' ? winField(G, a, b, F, 'A') : winField(G, b, a, F, 'B');
   }
 }
 
