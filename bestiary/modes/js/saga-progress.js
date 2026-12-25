@@ -8,6 +8,7 @@ export const ENCOUNTERS = [
   {n: 3, num: 'III', name: 'The Buried Treasury', mode: 'saga3', layers: ['mythic'], arena: 'buried-treasury', line: 'One Tablet. Four keepers.'},
   {n: 4, num: 'IV', name: 'The Sun Court', mode: 'saga4', layers: ['political'], arena: 'sun-court', line: 'The law is whatever passes.'},
   {n: 5, num: 'V', name: 'The Ishtar Gate', mode: 'saga5', layers: ['monumental'], arena: 'ishtar-gate', line: 'Build it, or watch it built.'},
+  {n: 6, num: 'Finale', name: 'The Confluence', mode: 'saga6', layers: ['scholarly', 'water'], line: 'Five acts. Every rule comes back, and stays.'}, // its other layers join act by act (layers.js FINALE_LAYERS)
 ];
 export const encounter = n => ENCOUNTERS.find(e => e.n === n);
 export const title = e => e.num + ' · ' + e.name;
@@ -32,6 +33,12 @@ export function win(n, traveller) {
 export function arriving(n) {
   const t = load().from?.[n - 1];
   return t?.alone ? {alone: true} : typeof t?.cid === 'string' && t.scars > 0 ? {cid: t.cid, star: [2, 3, 4].includes(t.star) ? t.star : 1, scars: Math.floor(t.scars), by: t.by || 'ibnsina'} : null;
+}
+// the finale: champions who walked out of an earlier encounter and were then left behind, newest first
+export function leftBehind(n) {
+  const from = load().from || {}, now = from[n - 1]?.cid, seen = new Set([now]), out = [];
+  for (let k = n - 2; k > 0; k--) { const t = from[k]; if (typeof t?.cid === 'string' && t.scars > 0 && !seen.has(t.cid)) { seen.add(t.cid); out.push({cid: t.cid, scars: Math.floor(t.scars)}); } }
+  return out;
 }
 export function reset() { try { localStorage.removeItem(KEY); } catch {} }
 

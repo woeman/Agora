@@ -1008,7 +1008,7 @@ const scaleBones={
 const hotScales=new WeakMap();
 function flameSites(f){
  let skin;
- f.body.traverse(o=>{if(o.isSkinnedMesh)skin=o});
+ f.body.traverse(o=>{if(o.isSkinnedMesh&&o.name!=='Shadow solid')skin=o}); // the shadow's solid (detail.js) has no normals to grow scales from
  const anchors=[];
  function site(mesh,index,j,side){anchors.push({mesh,index,j,side,pt:new V(),seed:rnd(j*9+103*side+35)})}
  if(skin&&scaleBones[f.cid]){
@@ -1144,7 +1144,7 @@ function sections(skin){
 }
 function venomRings(B,f,delay){
  if(B.still||f.dead)return;
- let skin;f.body.traverse(o=>{if(o.isSkinnedMesh)skin=o});if(!skin)return;
+ let skin;f.body.traverse(o=>{if(o.isSkinnedMesh&&o.name!=='Shadow solid')skin=o});if(!skin)return;
  const stations=sections(skin),points=stations.map(()=>new V()),rs=points.map(()=>0);
  const path=new T.CatmullRomCurve3(points,false,'centripetal'),p=new V(),radial=new V();
  const pulses=[0,.105,.21].map(lag=>({lag,c:new V(),t:new V(),a:new V(),b:new V()}));

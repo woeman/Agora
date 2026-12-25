@@ -143,6 +143,38 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   const at = G.wonders[bulls.id].prog[0] || 0; G.pending = []; R.startFight(G); R.finishFight(G); assert.equal(G.wonders[bulls.id].prog[0], at + 2, 'two masons, two bricks');
   skipTo(G, '2-4'); const q = G.pending.find(q => q.kind === 'labour'); assert(q && !G.pending.some(q => q.kind === 'carousel')); G.pending = [q]; const g = me.gold; R.answer(G, 'wages'); assert.equal(me.gold, g + 6);
 }
+// the finale: five acts, each adding its layers, all kept
+{
+  const ACT = (st, n) => L.FINALE_LAYERS.slice(0, st).flat().concat(n || []);
+  assert.deepEqual([1, 4, 6, 8, 9, 14, 18, 19, 20, 40].map(i => { const r = L.finaleRound(i); return r.label + r.kind[0]; }), ['1-1p', '2-1p', '2-3c', '2-5p', '3-1p', '4-1p', '4-5p', '5-1c', '5-2p', '5-22p']);
+  for (let seed = 1; seed < 13; seed++) {
+    const G = go(6, {seed, carry: seed % 3 ? {cid: 'peri', star: 1 + seed % 4, scars: 2, by: 'alfarabi'} : undefined, left: [{cid: 'nasnas', scars: 1}]}), me = R.you(G), other = G.players[1];
+    assert.equal(me.hp, L.FINALE.hp); assert(other.other);
+    if (me.carry) { assert.equal(other.carry.cid, 'peri'); assert(other.carry.shadow); assert.equal(G.players[2].carry.cid, 'nasnas'); assert(G.players[2].carry.left); }
+    sums(play(G, G => {
+      const st = R.stageOf(G); assert.deepEqual(Object.keys(G.on).filter(k => G.on[k]).sort(), ACT(st).sort());
+      assert.equal(G.tablet != null, st >= 3); assert.equal(R.atSea(G, me), st === 5 && G.wonders['gate-last'].by !== 0);
+      if (st >= 3 && me.carry) assert(me.entered, 'by Act III it is in, whatever its condition says');
+      if (rivalsLeft(G) > 1) assert(other.hp > 0, 'the other you outlasts the rest'); assert(G.pending.length < 4);
+    }));
+    if (G.over.won) assert(G.lastStand, 'the last duel is always with the other you');
+  }
+  function rivalsLeft(G) { return G.players.filter(p => p.bot && p.hp > 0).length; }
+  const G = go(6); R.answer(G, G.pending[0].options[0]); const o = G.players[1]; assert.notEqual(o.counsel[0], R.you(G).counsel[0]);
+  while (R.label(G) !== '2-1') { G.pending = []; if (R.startFight(G)) R.finishFight(G); }
+  R.answer(G, 'marduk'); assert.equal(o.blessing, 'ishtar', 'it takes the god you turned down');
+  while (R.label(G) !== '4-1') { G.pending = []; for (const p of G.players) p.hp = 90; if (R.startFight(G)) R.finishFight(G); }
+  G.tablet = 0; assert.equal(R.votesOf(G), 2); G.tablet = 1; assert.equal(R.votesOf(G), 1); assert(G.pending.some(q => q.kind === 'senate' && q.options.length === 3 && !q.bribe)); assert(!G.pending.some(q => q.kind === 'statesman'));
+  { // the sea wears down whoever lacks the gate, spares sea creatures, and never strikes the last blow
+    const F = go(6); while (R.label(F) !== '5-2') { F.pending = []; for (const p of F.players) p.hp = 90; if (R.startFight(F)) R.finishFight(F); }
+    F.wonders['gate-last'].by = 1; const B = R.makeBattle(F, R.you(F), [{cid: 'peri', star: 3, c: 0, r: 7, items: []}, {cid: 'marid', star: 3, c: 6, r: 7, items: []}], F.players[1], [{cid: 'ghoul', star: 1, c: 3, r: 0, items: []}], 5);
+    for (const u of B.units) { u.stun = 99; u.shield = 0; } const at = B.units.map(u => u.hp); for (let i = 0; i < 70; i++) B.step(.05);
+    const [peri, marid, foe] = B.units; assert(peri.hp < at[0] * .92, 'the sea bites'); assert.equal(marid.hp, at[1]); assert.equal(foe.hp, at[2], 'the gate holds it off');
+  }
+  const again = R.restore(R.snapshot(Object.assign(G, {pending: [], senate: null}))); assert.equal(R.label(again), '4-1');
+  store.set(S.KEY, JSON.stringify({won: [1, 2, 3, 4, 5], from: {1: {cid: 'peri', scars: 1}, 2: {cid: 'roc', scars: 2}, 3: {cid: 'peri', scars: 2}, 4: {alone: true}, 5: {cid: 'roc', star: 3, scars: 3}}}));
+  assert.deepEqual(S.leftBehind(6), [{cid: 'peri', scars: 2}]); assert(S.playable(6)); assert.equal(S.current().n, 6);
+}
 { // none of it leaks into other modes
   const G = R.newGame({layers: ['mythic', 'political', 'monumental'], region: 'mideast', quick: true, seed: 3}); assert(!R.regionWonders(G).some(w => L.GATE.includes(w))); assert(!R.lawBook(G).some(l => L.CODE_LAWS.includes(l))); play(G); assert.equal(G.tablet, undefined);
 }
@@ -153,6 +185,6 @@ assert.equal(S.win(1), false);
 
 // every built encounter is a mode the match page knows, and every encounter has a lamp
 const view = readFileSync(new URL('../bestiary/modes/js/agora/view.js', import.meta.url), 'utf8'), map = readFileSync(new URL('../bestiary/modes/saga.html', import.meta.url), 'utf8');
-for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-5]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line); }
-assert(view.includes('/^saga[2-5]$/'));
+for (const e of S.ENCOUNTERS) { assert(map.includes(`data-n="${e.n}"`)); assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-6]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line); }
+assert(view.includes('/^saga[2-6]$/'));
 console.log('saga progress ok');

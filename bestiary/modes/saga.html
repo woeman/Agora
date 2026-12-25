@@ -25,7 +25,7 @@ body.procession::before{background:radial-gradient(ellipse 60% 45% at 50% 58%,#0
   filter:drop-shadow(0 3px 10px #000);animation:light 7s ease-in-out infinite}
 @keyframes light{50%{background-position:100% 0}}
 .saga .ask{margin:0;max-width:30ch;font:italic 500 clamp(17px,4.6vw,24px)/1.3 'Cormorant Garamond',Georgia,serif;color:#cfe3df}
-.procession nav.lamps{display:flex;flex-wrap:wrap;width:auto;max-width:860px;margin:1vh 0 0;filter:none;gap:clamp(8px,1.8vh,20px) clamp(10px,3vw,34px);align-items:flex-start;justify-content:center}
+.procession nav.lamps{display:flex;flex-wrap:wrap;width:auto;max-width:1010px;margin:1vh 0 0;filter:none;gap:clamp(8px,1.8vh,20px) clamp(10px,3vw,34px);align-items:flex-start;justify-content:center}
 .procession main .lamp{pointer-events:auto;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;width:clamp(86px,25vw,132px);text-decoration:none;color:#9aa8a6;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation}
 /* painted lanterns (art/saga/lamp-n.webp). Unlit, the same painting goes cold; the glow is a gradient behind the glass, faded rather than filtered. */
@@ -33,6 +33,11 @@ body.procession::before{background:radial-gradient(ellipse 60% 45% at 50% 58%,#0
 @media (min-width:900px) and (min-height:600px){.lantern{height:clamp(150px,26vh,300px)}}
 .lantern img{position:relative;display:block;height:100%;width:auto;filter:grayscale(.8) brightness(.46) contrast(1.1)}
 .lantern::before{content:"";position:absolute;left:50%;top:60%;width:290%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,#ffb14a80,#ff8c2433 38%,transparent 68%);opacity:0;transition:opacity .4s}
+.last .lantern{display:flex;justify-content:center;align-items:flex-start}
+.last .lantern::before{width:135%}
+.last .lantern img{margin:0 -4.5%;height:74%}
+.last .lantern img:nth-child(3){height:100%;z-index:2}
+.last .lantern img:is(:nth-child(2),:nth-child(4)){height:86%;z-index:1}
 .lamp b{font:600 clamp(14px,3.9vw,19px)/1.1 Cinzel,Georgia,serif;letter-spacing:.04em}
 .lamp span{font:600 clamp(13px,3.6vw,16px)/1.15 'Cormorant Garamond',Georgia,serif}
 .lamp small{font:clamp(12px,3.3vw,15px)/1.25 Georgia,serif;color:#7d8a88}
@@ -70,13 +75,13 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
 .lamp .left{display:flex;align-items:center;gap:5px;font:600 13px/1.1 'Cormorant Garamond',Georgia,serif;color:#f3e2b6}
 .lamp .left i{font-style:normal}
 /* small phones: five lamps, their travellers and the button on one screen */
-@media (max-height:760px) and (max-width:560px){.procession main.saga{gap:8px}.saga h1{font-size:40px}.lantern{height:88px}.procession main .lamp{gap:3px}.procession nav.lamps{margin:0;row-gap:6px}}
+@media (max-height:870px) and (max-width:560px){.procession main.saga{gap:8px}.saga h1{font-size:40px}.lantern{height:88px}.procession main .lamp{gap:3px}.procession nav.lamps{margin:0;row-gap:6px}}
 .lamp .left img{width:32px;height:32px;border-radius:50%;border:1px solid #e9c37a;object-fit:cover;flex:none}
 /* a phone on its side: everything has to fit in about 360px */
 @media (max-height:480px){
   .procession main.saga{gap:6px;padding-top:8px;padding-bottom:8px}
   .saga h1{font-size:38px}.saga .ask{font-size:16px;max-width:none}
-  .procession nav.lamps{margin:0;flex-wrap:nowrap}
+  .procession nav.lamps{margin:0;flex-wrap:nowrap;gap:8px}.procession main .lamp{width:min(132px,15vw)}
   .lantern{height:88px}.procession main .lamp{gap:3px}
   .saga .with{font-size:15px}
   body.procession main .go{min-height:44px;padding:6px 22px;font-size:16px}
@@ -93,7 +98,7 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
 <main class="saga">
   <h1>Saga</h1>
   <p class="ask">What do you carry when the water takes everything else?</p>
-  <nav class="lamps" aria-label="The five encounters">
+  <nav class="lamps" aria-label="The five encounters and the finale">
     <!-- One lamp per encounter; the script below lights them from js/saga-progress.js.
          id="play": title.js swims up through the surface from this link, then hands its last frame to the match (Will, Dec 22). -->
     <a class="lamp" data-n="1" id="play" href="agora.html?mode=saga">
@@ -115,6 +120,10 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
     <a class="lamp" data-n="5">
       <span class="lantern"><img src="../art/saga/lamp-5.webp" width="224" height="670" alt=""></span>
       <b>V</b><span>The Ishtar Gate</span><small></small>
+    </a>
+    <a class="lamp last" data-n="6">
+      <span class="lantern"><img src="../art/saga/lamp-2.webp" width="224" height="670" alt=""><img src="../art/saga/lamp-4.webp" width="224" height="670" alt=""><img src="../art/saga/lamp-1.webp" width="224" height="670" alt=""><img src="../art/saga/lamp-5.webp" width="224" height="670" alt=""><img src="../art/saga/lamp-3.webp" width="224" height="670" alt=""></span>
+      <b>Finale</b><span>The Confluence</span><small></small>
     </a>
   </nav>
   <p class="with" id="with" hidden></p>

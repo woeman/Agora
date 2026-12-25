@@ -47,6 +47,10 @@ const allowed = (G, kind) => G.setup.shallows ? c => G.setup.shallows[kind].incl
 export const shopList = G => G.setup.shallows ? roster.filter(c => !c.dragon && allowed(G, 'champions')(c)) : regionPool(G.region);
 export const eggList = (G, region = G.region) => regionDragons(region).filter(allowed(G, 'champions'));
 const saga = (G, n) => !!G.setup.saga && G.setup.sagaMap === n;
+const finale = G => saga(G, 6); // Saga's last match: the five encounters again, an act each (layers.js FINALE)
+export const inFinale = finale;
+export const roundAt = (G, i = G.round) => finale(G) ? L.finaleRound(i) : roundOf(i);
+export const entryStage = G => finale(G) ? L.FINALE.entry : L.ENTRY_STAGE;
 const relicList = G => L.RELICS.filter(r => allowed(G, 'relics')(r) && !(G.setup.saga && L.SAGA_NO_RELIC.includes(r.id)));
 export const fullCopies = cid => COPIES[byId[cid].cost];
 
@@ -57,7 +61,7 @@ export function newGame(setup) {
   const seed = (setup.seed ?? Math.floor(Math.random() * 1e9)) >>> 0, R = rng(seed);
   const home = REGIONS.includes(setup.region) ? setup.region : 'mideast';
   const pool = {}; for (const c of roster) pool[c.id] = COPIES[c.cost];
-  const startHp = setup.saga ? L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
+  const startHp = setup.saga ? setup.sagaMap === 6 ? L.FINALE.hp : L.SAGA_HP : setup.quick ? 32 : on.odyssey ? L.ODYSSEY_HP : START_HP;
   const G = {setup, on, seed, R, home, region: home, pool, round: 1, uid: 1, log: [], pending: [], over: null, stageSeen: 0,
     law: null, lawPrev: null, dice: null, raid: null, wonders: {}, market: {last: {}, idle: {}}, eggs: null, fightNo: 0, startHp};
   G.eggs = makeEggs2(G, home);
@@ -68,11 +72,12 @@ export function newGame(setup) {
     p.style = w.style; p.lines = w.lines || []; p.kind = w.kind || pick(R, kinds); p.realm = homeRealm(G, w.home);
     G.players.push(p);
   }
-  for (const w of [...L.WONDERS, ...L.GATE]) G.wonders[w.id] = {by: null, prog: {}};
+  for (const w of [...L.WONDERS, ...L.GATE, L.LAST_GATE]) G.wonders[w.id] = {by: null, prog: {}};
   // Saga: the champion you carried here waits outside (enter, below). Coming alone costs health instead (layers.js).
   const carried = setup.saga && setup.carry && roster.some(c => c.id === setup.carry.cid) ? setup.carry : null;
   if (setup.saga && setup.alone) you(G).hp -= L.SAGA_ALONE;
   G.foes = setup.saga && L.SAGA_FOES[setup.sagaMap || 1] || null;
+  if (finale(G)) Object.assign(G.players[1], {name: 'The Other You', short: 'Other you', title: 'who chose the opposite, every time', other: true, lines: []});
   if (carried) {
     const star = carried.star || 1, scars = carried.scars || 1, by = L.ENTRY[carried.by] ? carried.by : 'ibnsina', d = byId[carried.cid];
     you(G).carry = {cid: d.id, star, scars, by, ...carried.now && {now: true}};
@@ -81,6 +86,10 @@ export function newGame(setup) {
       const hunters = near(L.NEMESES[L.threatOf(d)].filter(id => roster.some(c => c.id === id)));
       rivals(G).forEach((p, i) => {
         const nemesis = i < G.foes.nemeses, kin = regionPool(home).filter(c => c.realm === p.realm || c.kinds[0] === p.kind);
+        // the finale: your own champion's shadow, and beside it whoever you left behind on the way here
+        const left = finale(G) && !nemesis && (setup.left || []).filter(t => roster.some(c => c.id === t.cid))[i - 1];
+        if (finale(G) && nemesis) { p.carry = {...you(G).carry, nemesis, shadow: true}; delete p.carry.now; p.kind = d.kinds[0]; return; }
+        if (left) { p.carry = {cid: left.cid, star, scars: left.scars || 1, nemesis: false, left: true, by: pick(R, Object.keys(L.ENTRY))}; return; }
         const cid = nemesis ? hunters[i % hunters.length] : near((kin.length ? kin : regionPool(home)).map(c => c.id))[0] || hunters[0];
         p.carry = {cid, star, scars, nemesis, by: pick(R, Object.keys(L.ENTRY))}; if (nemesis) p.kind = byId[cid].kinds[0];
       });
@@ -116,8 +125,8 @@ function unit(G, cid, star, items) { return {uid: G.uid++, cid, star, items: ite
 export const you = G => G.players[0];
 export const alive = G => G.players.filter(p => p.hp > 0);
 export const rivals = G => G.players.filter(p => p.bot && p.hp > 0);
-export const stageOf = G => roundOf(G.round).stage;
-export const label = G => roundOf(G.round).label;
+export const stageOf = G => roundAt(G).stage;
+export const label = G => roundAt(G).label;
 const say = (G, s) => { G.log.push({r: label(G), s}); if (G.log.length > 80) G.log.shift(); };
 
 // ------------------------------------------------------------------ prices (Mercantile and the senate's laws)
@@ -166,7 +175,7 @@ function merge(G, p, cid) {
       const items = three.flatMap(u => u.items);
       for (const u of three) if (u !== keep) remove(p, u);
       const scars = three.find(isCarried)?.scars; if (scars) keep.scars = scars; if (three.some(u => u.plat)) keep.plat = true; // the carried champion lives on in the merged one
-      if (three.some(u => u.nemesis)) keep.nemesis = true;
+      if (three.some(u => u.nemesis)) keep.nemesis = true; if (three.some(u => u.shadow)) keep.shadow = true;
       keep.star = star + 1; keep.items = [];
       for (const it of items) { const r = giveItem(keep.items, it); if (r) keep.items = r.items; else if (!p.bot || G.foes) p.tray.push(it); }
       if (!p.bot) say(G, `${byId[cid].name} rose to ${'★'.repeat(keep.star)}.`);
@@ -193,16 +202,16 @@ export function buy(G, slot, p = you(G)) {
 export const isCarried = u => u.scars > 0;
 // a carried champion comes in once its keeper meets the condition, from ENTRY_STAGE on. True if it entered.
 function enter(G, p) {
-  const k = p.carry; if (!k || p.entered || !k.now && (stageOf(G) < L.ENTRY_STAGE || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
+  const k = p.carry; if (!k || p.entered || !k.now && !(finale(G) && stageOf(G) >= L.FINALE.door) && (stageOf(G) < entryStage(G) || !L.ENTRY[k.by].met(p.bot ? botArmyUnits(p) : p.board, p, G))) return false;
   const d = byId[k.cid], w = d.dragon ? 2 : 1, floor = !p.bot && places(p) + w <= p.lvl && !(d.dragon && p.board.some(x => byId[x.cid].dragon));
   if (!p.bot && !floor && benchFull(p)) return false; // nowhere to stand yet: it tries again next round
-  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars}, k.star > 3 && {plat: true}, k.nemesis && {nemesis: true});
+  const star = Math.min(3, k.star), u = Object.assign(unit(G, k.cid, star), {scars: k.scars}, k.star > 3 && {plat: true}, k.nemesis && {nemesis: true}, k.shadow && {shadow: true});
   take(G.pool, k.cid, STAR_COPIES[star]);
   if (p.bot) p.roster.push(u);
   else { p.bench.push(u); if (floor) stand(G, p, u); }
   p.entered = G.round; merge(G, p, k.cid);
   say(G, `${d.name} ${p.bot ? 'joins ' + p.name : 'has come for you'}.`);
-  (G.entrances = G.entrances || []).push({p: p.id, cid: k.cid, uid: u.uid, star: k.star, nemesis: !!k.nemesis});
+  (G.entrances = G.entrances || []).push({p: p.id, cid: k.cid, uid: u.uid, star: k.star, nemesis: !!k.nemesis, ...k.shadow && {shadow: true}, ...k.left && {left: true}});
   return true;
 }
 export function sell(G, uid, p = you(G)) {
@@ -273,11 +282,12 @@ export function equipRelic(G, relicId, uid) { const r = you(G).relics.find(x => 
 
 // ------------------------------------------------------------------ rounds
 export function startRound(G) {
-  const R = G.R, rd = roundOf(G.round), st = rd.stage, me = you(G);
+  const R = G.R, rd = roundAt(G), st = rd.stage, me = you(G);
   if (G.on.mercantile) marketTick(G);
   // a new stage
   if (st !== G.stageSeen) {
     G.stageSeen = st;
+    if (finale(G)) { G.act = st; for (const k of L.FINALE_LAYERS[st - 1] || []) G.on[k] = true; }
     if (G.on.odyssey) {
       const next = L.regionFor(st, G.home);
       if (next !== G.region) { G.region = next; Object.assign(G.eggs, makeEggs2(G, next)); say(G, `The journey reaches ${regionName(next)}.`); if (G.on.terrestrial) for (const p of G.players) p.tiles = []; }
@@ -290,33 +300,33 @@ export function startRound(G) {
       for (const p of rivals(G)) { if (st !== 4 || G.on.odyssey) p.tiles = []; p.tiles.push(pick(R, L.tileOffer(R))); }
     }
   }
-  if (G.round === 1 && G.on.divine) {
+  if (G.on.divine && (finale(G) ? rd.label === '2-1' : G.round === 1)) {
     // gods whose homeland has creatures in this shop come first, so the offer is never three blessings for creatures you can't buy
     const live = b => b.realms.some(k => shopList(G).some(c => c.realm === k)) ? 0 : 1;
     const offer = () => shuffle(R, L.BLESSINGS).sort((a, b) => live(a) - live(b)).slice(0, 3);
-    const opts = G.setup.sagaMap === 2 ? L.SAGA_BLESSINGS.map(id => L.BLESSING_BY[id]) : offer(); // Saga II: Marduk or Ishtar
+    const opts = [2, 6].includes(G.setup.sagaMap) ? L.SAGA_BLESSINGS.map(id => L.BLESSING_BY[id]) : offer(); // Saga II: Marduk or Ishtar
     G.pending.unshift({kind: 'blessing', options: opts.map(b => b.id), title: 'A god’s blessing'});
-    for (const p of rivals(G)) p.blessing = pick(R, G.setup.sagaMap === 2 ? opts : offer()).id; // rivals choose between the same two
+    for (const p of rivals(G)) p.blessing = pick(R, [2, 6].includes(G.setup.sagaMap) ? opts : offer()).id; // rivals choose between the same two
   }
   if (G.on.water && st > 1 && G.tideSeen !== st) { G.tideSeen = st; say(G, `The tide rises: ${L.TIDE[L.tideOf(st)]}.` + (L.tideHigh(st) && !L.tideHigh(st - 1) ? ' High tide: Marid and Bahamut wake.' : '')); }
   G.rain = !!(G.on.water && rd.kind === 'pve');
-  if (G.on.scholarly && (advisedFirst(G) ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
-  if (saga(G, 3) && rd.label === '2-1') { const p = pick(R, rivals(G)); G.tablet = p.id; say(G, `${p.name} has found the Tablet of Destinies.`); }
+  if (G.on.scholarly && (finale(G) ? G.round === 1 : advisedFirst(G) ? G.round === 1 || L.COUNSEL_ROUNDS.slice(1).includes(rd.label) : L.COUNSEL_ROUNDS.includes(rd.label))) offerCounsel(G);
+  if (saga(G, 3) && rd.label === '2-1' || finale(G) && rd.label === '3-1') { const p = pick(R, rivals(G)); G.tablet = p.id; say(G, `${p.name} has found the Tablet of Destinies.`); }
   if (saga(G, 3) && rd.label === L.BARGAIN.round) offerBargain(G);
   if (saga(G, 4) && G.round === 1) seatStatesmen(G);
   if (sits(G, rd)) { // a law set in stone stands through the sitting
     if (G.law && G.law.stages > 0) say(G, `${lawName(G.law).name} is set in stone. The senate goes home early.`);
     else senateOpen(G);
   }
-  if (saga(G, 4) && rd.kind === 'carousel') { for (const p of alive(G)) p.tray.push(randomComponent(R)); say(G, 'The senate takes the carousel’s day, and pays every keeper an item part.'); }
-  if (saga(G, 5)) masons(G);
+  if ((saga(G, 4) || finale(G) && st === 4) && rd.kind === 'carousel') { for (const p of alive(G)) p.tray.push(randomComponent(R)); say(G, 'The senate takes the carousel’s day, and pays every keeper an item part.'); }
+  if (saga(G, 5) || finale(G) && st === 5) masons(G);
   // Pandora's box
   for (const p of alive(G)) for (const r of p.relics) if (r.id === 'pandora' && !r.opened && G.round >= r.opens) openPandora(G, p, r);
   // the dice
   if (G.on.terrestrial && G.round > 1) rollDice(G);
   // the carousel (no fight that round)
-  if (rd.kind === 'carousel' && saga(G, 5)) labourDay(G);
-  else if (rd.kind === 'carousel' && !saga(G, 4)) {
+  if (rd.kind === 'carousel' && (saga(G, 5) || finale(G) && st === 5)) labourDay(G);
+  else if (rd.kind === 'carousel' && !saga(G, 4) && !(finale(G) && st === 4)) {
     const costs = st <= 2 ? [1, 1, 1, 2, 2, 2, 3, 3, 3] : st <= 3 ? [2, 2, 2, 3, 3, 3, 4, 4, 4] : [3, 3, 3, 4, 4, 4, 4, 5, 5];
     const offer = costs.map(c => drawCard(G, c)).filter(Boolean).map(cid => ({cid, item: randomComponent(R)}));
     const order = alive(G).slice().sort((a, b) => a.hp - b.hp || R() - .5);
@@ -326,7 +336,7 @@ export function startRound(G) {
     if (me.hp > 0 && offer.length) G.pending.push({kind: 'carousel', options: offer, title: 'The carousel'});
     else finishCarousel(G, offer);
     G.carouselOffer = offer;
-    if (G.on.mythic && (saga(G, 3) || [2, 4, 6].includes(st))) offerRelics(G);
+    if (G.on.mythic && (saga(G, 3) || finale(G) || [2, 4, 6].includes(st))) offerRelics(G);
   }
   for (const p of alive(G)) { if (!(p === me && me.lock && me.shop.length)) fillShop(G, p); }
   me.lock = false;
@@ -365,7 +375,8 @@ function takeTablet(G, winner, loser) {
 }
 // Saga V: Mesopotamian creatures lay a brick each, every round, and the carousel's day is spent on the works.
 export const masonsOf = p => (p.bot ? botArmyUnits(p) : p.board).filter(u => byId[u.cid].realm === L.MASON).length;
-export const openCourse = G => L.GATE.find(w => G.wonders[w.id].by == null) || null;
+const courses = G => finale(G) ? [L.LAST_GATE] : L.GATE;
+export const openCourse = G => courses(G).find(w => G.wonders[w.id].by == null) || null;
 const bricks = (G, p, n) => { const w = openCourse(G); if (w && n) lay(G, p, w.id, n, true); return !!w; };
 function masons(G) { for (const p of shuffle(G.R, alive(G))) bricks(G, p, masonsOf(p)); } // shuffled, so no seat always lays the last brick
 function labour(G, p, id) {
@@ -376,11 +387,16 @@ function labourDay(G) {
   if (you(G).hp > 0) G.pending.push({kind: 'labour', options: L.LABOUR.filter(x => x.id !== 'bricks' || openCourse(G)).map(x => x.id), title: 'A building day'});
   for (const p of rivals(G)) labour(G, p, openCourse(G) && G.R() < .5 ? 'bricks' : G.R() < .5 ? 'wages' : 'tools');
 }
+// the finale's last rival takes what you turned down
+function opposite(G, what, rest) {
+  const o = finale(G) && G.players.find(p => p.other); if (!o) return;
+  if (what === 'blessing') o.blessing = rest; else if (!rest.includes(o.counsel[0])) o.counsel = [pick(G.R, rest)];
+}
 export function answer(G, choice) {
   const q = G.pending[0], me = you(G); if (!q) return false;
   switch (q.kind) {
-    case 'blessing': me.blessing = choice; say(G, `You took ${L.BLESSING_BY[choice].name}’s blessing.`); break;
-    case 'counsel': if (!L.COUNSEL_BY[choice]) break; me.counsel.push(choice); me.observer = choice; say(G, `${L.COUNSEL_BY[choice].name} joins your counsel.`); break;
+    case 'blessing': me.blessing = choice; opposite(G, 'blessing', L.SAGA_BLESSINGS.find(b => b !== choice)); say(G, `You took ${L.BLESSING_BY[choice].name}’s blessing.`); break;
+    case 'counsel': if (!L.COUNSEL_BY[choice]) break; me.counsel.push(choice); me.observer = choice; opposite(G, 'counsel', counselPool(G).filter(c => c.id !== choice).map(c => c.id)); say(G, `${L.COUNSEL_BY[choice].name} joins your counsel.`); break;
     case 'relic': { me.relics.push({id: choice, uid: best(me)?.uid ?? null, opens: G.round + 3}); say(G, `You took ${L.RELIC_BY[choice].name}.`); break; }
     case 'bargain':
       if (choice === 'refuse' || !q.options.includes(choice)) { say(G, 'You left the vault’s trade on the table.'); break; }
@@ -432,27 +448,29 @@ function botLawScore(G, p, x) {
   }
   return 0;
 }
-const sits = (G, rd) => !!G.on.political && rd.stage >= 2 && (G.setup.saga && L.SENATE_STEPS[G.setup.sagaMap] || [2]).includes(rd.step);
+const sits = (G, rd) => finale(G) ? rd.stage === 4 && [1, 3].includes(rd.step) : !!G.on.political && rd.stage >= 2 && (G.setup.saga && L.SENATE_STEPS[G.setup.sagaMap] || [2]).includes(rd.step);
 // what the senate can pass here: Saga IV has the Code, and no trade routes to embargo
-export const lawBook = G => saga(G, 4) ? [...L.CODE_LAWS, ...L.LAWS.filter(l => l.id !== 'embargo')] : L.LAWS;
+export const lawBook = G => finale(G) ? L.CODE_LAWS : saga(G, 4) ? [...L.CODE_LAWS, ...L.LAWS.filter(l => l.id !== 'embargo')] : L.LAWS;
 function seatStatesmen(G) {
   G.pending.push({kind: 'statesman', options: L.SAGA_STATESMEN.slice(), title: 'Who speaks for you?'});
   for (const p of rivals(G)) p.statesman = pick(G.R, L.STATESMEN.filter(s => s.tier === 1)).id;
 }
 function senateOpen(G) {
   const me = you(G), st = stageOf(G);
-  const code = saga(G, 4) ? shuffle(G.R, L.CODE_LAWS.filter(l => l.id !== G.law?.id)).slice(0, 1) : []; // one of the three is always from the Code
+  const code = finale(G) ? shuffle(G.R, L.CODE_LAWS.filter(l => l.id !== G.law?.id)).slice(0, 3) : saga(G, 4) ? shuffle(G.R, L.CODE_LAWS.filter(l => l.id !== G.law?.id)).slice(0, 1) : []; // one of the three is always from the Code
   const laws = [...code, ...shuffle(G.R, L.LAWS.filter(l => lawBook(G).includes(l))).slice(0, 3 - code.length)].map(l => lawCopy(G, l));
-  if (!me.statesman && me.hp > 0) G.pending.push({kind: 'statesman', options: shuffle(G.R, L.STATESMEN.filter(s => s.tier === 1)).slice(0, 2).map(s => s.id), title: 'Seat a statesman'});
-  for (const p of rivals(G)) if (!p.statesman) p.statesman = pick(G.R, L.STATESMEN.filter(s => s.tier === 1)).id;
+  if (!finale(G) && !me.statesman && me.hp > 0) G.pending.push({kind: 'statesman', options: shuffle(G.R, L.STATESMEN.filter(s => s.tier === 1)).slice(0, 2).map(s => s.id), title: 'Seat a statesman'});
+  if (!finale(G)) for (const p of rivals(G)) if (!p.statesman) p.statesman = pick(G.R, L.STATESMEN.filter(s => s.tier === 1)).id;
   // a rival who wants another law offers you gold for your vote
   const prefs = rivals(G).map(p => ({p, best: laws.map((x, i) => [botLawScore(G, p, x), i]).sort((a, b) => b[0] - a[0])[0][1]}));
-  const briber = prefs.length ? pick(G.R, prefs) : null;
+  const briber = prefs.length && !finale(G) ? pick(G.R, prefs) : null;
   const bribe = briber ? {from: briber.p.id, law: briber.best, gold: (2 + Math.floor(st / 2)) * (me.statesman === 'cleopatra' ? 2 : 1)} : null;
   G.senate = {laws, prefs, bribe, stage: st};
   if (me.hp > 0) G.pending.push({kind: 'senate', options: laws, bribe, title: 'The senate meets'});
   else senateClose(G, null);
 }
+// the votes a keeper has before buying any
+export const votesOf = (G, p = you(G)) => 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + (finale(G) && G.tablet === p.id ? L.FINALE.vote : 0);
 export const voteCost = G => you(G).statesman === 'cyrus' ? 1 : 2;
 export const moveReady = G => you(G).statesman && G.round - you(G).smUsed >= 8;
 // choice: {law: index | null, buy: 0..3, bribe: bool, move: bool, pick: lawId (Cleopatra)}
@@ -474,13 +492,12 @@ function senateClose(G, choice) {
     if (move === 'themistocles') me.gold += 6;
     if (move === 'hatshepsut') me.tray.push(randomComponent(G.R), randomComponent(G.R));
     if (move === 'ashoka') { for (const p of alive(G)) p.hp = Math.min(G.startHp, p.hp + (p === me ? 12 : 6)); }
-    const smv = sm ? sm.votes : 0;
-    if (lawIdx != null && S.laws[lawIdx]) { tally[lawIdx] += (1 + smv + bought * (me.statesman === 'cicero' ? 2 : 1)) * mult; backers[lawIdx].push(me.id); }
+    if (lawIdx != null && S.laws[lawIdx]) { tally[lawIdx] += (votesOf(G) + bought * (me.statesman === 'cicero' ? 2 : 1)) * mult; backers[lawIdx].push(me.id); }
     if (me.statesman === 'pericles') me.gold += 3;
     if (me.statesman === 'ashoka') me.hp = Math.min(G.startHp, me.hp + 4);
     me.backed = lawIdx;
   }
-  for (const {p, best} of S.prefs) { if (p.hp <= 0) continue; const v = 1 + (p.statesman ? L.STATESMAN_BY[p.statesman].votes : 0) + (p.gold > 20 && G.R() < .4 ? 1 : 0); tally[best] += v; backers[best].push(p.id); }
+  for (const {p, best} of S.prefs) { if (p.hp <= 0) continue; const v = votesOf(G, p) + (p.gold > 20 && G.R() < .4 ? 1 : 0); tally[best] += v; backers[best].push(p.id); }
   if (S.bribe && !(choice && choice.bribe)) { /* the briber's gold stays home */ }
   if (keepOld && G.law) { G.law.stages = 1; say(G, `The senate is talked out. ${lawName(G.law).name} stands.`); G.senate = null; return; }
   if (cancel) { G.law = null; say(G, 'The senate sits, and lifts every law: none is in force this stage.'); G.senate = null; return; }
@@ -523,8 +540,8 @@ export function tripodReroll(G) {
 }
 
 // ------------------------------------------------------------------ wonders (Monumental)
-export const regionWonders = G => saga(G, 5) ? L.GATE : L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
-export const wondersOf = (G, p) => [...L.WONDERS, ...L.GATE].filter(w => G.wonders[w.id].by === p.id).map(w => w.id);
+export const regionWonders = G => finale(G) ? [L.LAST_GATE] : saga(G, 5) ? L.GATE : L.WONDERS.filter(w => w.region === G.region && allowed(G, 'wonders')(w));
+export const wondersOf = (G, p) => [...L.WONDERS, ...L.GATE, L.LAST_GATE].filter(w => G.wonders[w.id].by === p.id).map(w => w.id);
 const has = (G, p, wid) => G.on.monumental && G.wonders[wid] && G.wonders[wid].by === p.id;
 function focusWonder(G, p) { const open = regionWonders(G).filter(w => G.wonders[w.id].by == null); if (p.focus && open.some(w => w.id === p.focus)) return p.focus; return open[0] && open[0].id; }
 function lay(G, p, wid, n, free) {
@@ -576,7 +593,7 @@ function botWants(p, cid) {
 const specsOf = list => list.map(u => ({cid: u.cid, star: u.star, c: u.c, r: u.r, items: u.items, uid0: u.uid}));
 export function armyOf(G, p) { return p.bot ? placeArmy(specsOf(botArmyUnits(p))) : specsOf(p.board); }
 function wildArmy(G) {
-  const {stage, step} = roundOf(G.round), R = rng(G.seed + G.round * 104729), pool = shopList(G);
+  const {stage, step} = roundAt(G), R = rng(G.seed + G.round * 104729), pool = shopList(G);
   const n = stage === 1 ? 1 + step : Math.min(9, 3 + stage), maxCost = Math.min(5, stage), star = stage >= 5 ? 2 : 1;
   let opts = pool.filter(c => c.cost <= maxCost && c.cost >= Math.max(1, maxCost - 2));
   if (!opts.length) opts = pool; // only a Shallows roster can leave a cost empty
@@ -589,6 +606,8 @@ export function ctxOf(G, p) {
   return {empty: Math.max(0, p.lvl - placesOf(units)), routes: G.on.caravans && !(G.law && G.law.id === 'embargo') ? L.routesHeld(units).length : 0, streak: p.streak};
 }
 
+// does this keeper's team fight in the sea? Act V of the finale, for everyone but the gate's owner
+export const atSea = (G, p) => finale(G) && stageOf(G) === 5 && G.wonders[L.LAST_GATE.id].by !== p.id;
 // the layers, as a fight starts. side: 'A' or 'B'; p: the player (null for wild creatures); specs: the army in order.
 export function applyLayers(G, B, side, p, specs) {
   if (!p) return;
@@ -603,6 +622,7 @@ export function applyLayers(G, B, side, p, specs) {
     const own = (p.bot ? p.roster : p.board).find(x => x.uid === u.src); if (!own?.scars) continue;
     hpMul(u, L.scarHealth(own.scars)); u.dmgMul *= L.scarDamage(own.scars);
     if (own.plat) { u.plat = true; hpMul(u, L.PLATINUM.hp); u.dmgMul *= L.PLATINUM.dmg; }
+    if (own.shadow) u.shadow = true;
     if (!own.nemesis) continue;
     const yours = byId[you(G).carry.cid], kind = L.threatOf(yours), gap = 1 + L.EDGE.gap * Math.max(0, yours.cost - u.d.cost);
     hpMul(u, gap); u.dmgMul *= gap;
@@ -640,6 +660,8 @@ export function applyLayers(G, B, side, p, specs) {
     if (L.tideHigh(st)) mine.filter(u => L.TIDE_SEA.has(u.cid)).forEach(u => { hpMul(u, L.TIDE_HP); u.dmgMul *= L.TIDE_DMG; u.tide = 1; X.tide = (X.tide || 0) + 1; });
     for (const u of mine) if (u.c === flood.c && u.r === flood.r) { u.flooded = 1; if (L.SEA.has(u.cid)) u.dmgMul *= L.FLOOD_SEA_DMG; else u.asMul *= L.FLOOD_SLOW; }
   }
+  // the finale's last act: the sea is in, and only the gate keeps it off a floor
+  if (atSea(G, p)) X.sea = 1;
   // Divine
   const bl = G.on.divine && p.blessing;
   if (bl) {
@@ -714,6 +736,7 @@ function hookStep(B) {
       const mine = B.units.filter(u => u.alive && u.side === side), foes = B.units.filter(u => u.alive && u.side !== side);
       if (X.bless === 'zeus') { X.zeusT -= dt; if (X.zeusT <= 0) { X.zeusT += 3; const v = foes.sort((a, b) => b.hp - a.hp)[0]; if (v) hit(v, 110 + 35 * X.blessN, '#ffe680'); } }
       if (X.bless === 'ra' && B.t < 5 + X.blessN) for (const u of mine) { u.raAcc = (u.raAcc || 0) + u.maxhp * .04 * dt; if (u.raAcc >= 20) { heal(u, u.raAcc); u.raAcc = 0; } }
+      if (X.sea) for (const u of mine) if (!L.SEA.has(u.cid)) { u.sea = (u.sea || 0) + u.maxhp * L.FINALE.sea * dt; if (B.t >= (u.seaAt || (u.seaAt = 1 + (u.uid % 5) * .2))) { u.seaAt += 1; const n = Math.min(u.hp - 1, Math.round(u.sea)); u.sea = 0; if (n > 0) u.hp -= n; } } // it wears them down, but never strikes the last blow
       if (X.marcus) for (const u of mine) { const add = Math.min(60 - (u.aur || 0), 4 * dt); if (add > 0) { u.aur = (u.aur || 0) + add; u.arm += add; } }
       if (X.nietzsche) for (const u of mine) if (!u.nz && u.hp < u.maxhp / 2) { u.nz = true; u.dmgMul *= 1.15; }
     }
@@ -749,7 +772,7 @@ export function playOn(G) { if (!G.over && you(G).hp <= 0) endRound(G, {}); }
 // you: set up this round's fight. Returns null on a carousel round (no fight).
 export function startFight(G) {
   if (G.pending.length || G.over) return null;
-  const rd = roundOf(G.round), me = you(G);
+  const rd = roundAt(G), me = you(G);
   if (rd.kind === 'carousel') { endRound(G, {}); return null; }
   if (!me.board.length) autoPlace(G);
   const mine = specsOf(me.board);
@@ -774,7 +797,7 @@ function lawDamage(G, d) {
 // the rivals fight each other (out of sight), then everyone is paid and shops
 export function finishFight(G) {
   const F = G.fight; if (!F) return null; if (!F.B.over) runOut(F.B);
-  const rd = roundOf(G.round), st = rd.stage, me = you(G), won = F.B.winner === 'A', lost = F.B.winner === 'B';
+  const rd = roundAt(G), st = rd.stage, me = you(G), won = F.B.winner === 'A', lost = F.B.winner === 'B';
   const surv = side => F.B.units.filter(u => u.alive && u.side === side);
   const res = {won, lost, dmg: 0, loot: [], kind: F.kind, opp: F.opp};
   const loseHp = (p, base) => { const d = lawDamage(G, base); p.hp -= d; return d; };
@@ -810,7 +833,7 @@ export function finishFight(G) {
 }
 
 function botFights(G) {
-  const rd = roundOf(G.round), st = rd.stage; if (rd.kind === 'carousel') return;
+  const rd = roundAt(G), st = rd.stage; if (rd.kind === 'carousel') return;
   const me = you(G), live = rivals(G).filter(p => !(G.fightLog && G.fightLog.includes(p.id)));
   const lastOpp = me.hp > 0 && G.history && G.history.length ? G.history[G.history.length - 1].opp : null;
   if (rd.kind === 'pve') { for (const p of live) { const R = rng(G.seed + p.id * 31 + G.round); if (R() < Math.max(.05, .45 - st * .08)) p.hp -= 2; p.gold += R() < .6 ? 2 : 0; } return; }
@@ -855,6 +878,12 @@ export function incomeOf(G, p, won) {
 function endRound(G, results) {
   const st = stageOf(G), me = you(G);
   botFights(G);
+  // the finale: the other you outlasts the rest, then stands up for one last meeting
+  const other = finale(G) && G.players.find(p => p.other && !p.out);
+  if (other) {
+    if (other.hp <= 0 && !G.lastStand && rivals(G).some(p => p !== other)) other.hp = 1;
+    if (!G.lastStand && me.hp > 0 && !rivals(G).some(p => p !== other)) { G.lastStand = G.round; other.hp = Math.max(other.hp, L.FINALE.last); say(G, `Only you two are left. ${other.name} rises with ${other.hp} health.`); }
+  }
   // knock-outs: their creatures go back to the pool
   let order = G.players.filter(p => !p.out).length;
   // Lowest HP goes out first. Resolve simultaneous ties in seat order.
@@ -877,8 +906,8 @@ function endRound(G, results) {
       + (G.on.political && G.law && G.law.id === 'colonies' ? 1 : 0) + (G.on.political && p.statesman === 'augustus' ? 1 : 0) + (G.on.mythic && p.relics.some(r => r.id === 'sampo') ? 1 : 0));
     if (G.on.political && G.law && G.law.stages <= 0) { /* expired below */ }
   }
-  if (G.law && sits(G, roundOf(G.round + 1))) { G.law.stages--; if (G.law.stages <= 0) G.lawPrev = G.law; }
-  if (G.foes && roundOf(G.round).kind === 'pve') for (const p of rivals(G)) for (let n = G.foes.drops; n >= 1 || n > 0 && G.R() < n; n--) p.tray.push(randomComponent(G.R));
+  if (G.law && sits(G, roundAt(G, G.round + 1))) { G.law.stages--; if (G.law.stages <= 0) G.lawPrev = G.law; }
+  if (G.foes && roundAt(G).kind === 'pve') for (const p of rivals(G)) for (let n = G.foes.drops; n >= 1 || n > 0 && G.R() < n; n--) p.tray.push(randomComponent(G.R));
   for (const p of rivals(G)) botTurn(G, p, st);
   G.round++;
   G.entrances = []; for (const p of alive(G)) enter(G, p);
