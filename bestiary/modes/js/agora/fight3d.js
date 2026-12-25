@@ -5,6 +5,7 @@
 // The page needs the #arena3d block (see agora.html) and css/fight3d.css.
 // =====================================================================
 import {readMix,createSoundscape} from './nocturne-sound.js';
+import {createVoices,hasVoice} from '../../../js/creature-voices.js';
 import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
@@ -33,6 +34,7 @@ const SAGA_ARENAS = {
   'buried-treasury': {path: '../../../js/saga/buried-treasury.js', label: 'the Buried Treasury'},
   'sun-court':       {path: '../../../js/saga/sun-court.js',       label: 'the Sun Court'},
   'ishtar-gate':     {path: '../../../js/saga/ishtar-gate.js',     label: 'the Ishtar Gate'},
+  'black-land':      {path: '../../../js/saga/black-land.js',      label: 'the Black Land'},
 };
 const sagaLoaded = new Map();
 // The Sundering Depths ('shrine') keep one camera, set in stone, in planning and in fights (Will, Dec 20: "the camera angle keeps
@@ -69,6 +71,9 @@ export async function changeArena(level) {
 }
 let sea = [0, 0];
 export function seaLevel(mine, theirs) { sea = [mine, theirs]; B3?.arena?.sea?.(...sea); }
+let crops = [];
+// the Black Land: [{c, r, open}] for every square that is a field, on either half
+export function fieldTiles(list) { if (list.length === crops.length && list.every((f, i) => f.c === crops[i].c && f.r === crops[i].r && !!f.open === !!crops[i].open)) return; crops = list.map(f => ({c: f.c, r: f.r, open: !!f.open})); B3?.arena?.fields?.(crops); }
 export async function crossSundering(sequence, next, auto=false) {
   const arena=B3?.arenaTheme==='sundering' ? B3.arena : null;
   if (arena && !auto && !b3fail && !B3.still && !reducedMotion()) {
@@ -99,7 +104,7 @@ function setSceneArena(board, region, phase) {
   if (build) {
     const was = board.arena;
     board.setArena(region, theme, b=>build(b,branch,effects));
-    if (board.arena !== was) board.arena.sea?.(...sea);
+    if (board.arena !== was) { board.arena.sea?.(...sea); board.arena.fields?.(crops); }
   } else {
     board.setArena(region, theme);
     board.nocturne?.(isNocturne());
@@ -167,8 +172,8 @@ function prime() {
     if(!courtAudio&&active()&&mix.court)balance();
   } catch { /* browser policy */ }
 }
-window.addEventListener('pointerdown',prime);
-window.addEventListener('keydown',prime);
+// Android only counts a touch as a gesture once the finger lifts.
+for(const gesture of ['pointerdown','pointerup','click','keydown'])window.addEventListener(gesture,prime);
 function accent(kind) {
   const ctx=instrument;
   if (!effects() || !ctx || ctx.state!=='running' || ctx.currentTime-lastAccent<.21) return;
@@ -184,6 +189,15 @@ function accent(kind) {
     source.onended=()=>{source.disconnect();gain.disconnect()};
   });
 }
+// Each creature's own sounds (js/creature-voices.js). They share the one audio context and the Combat & shop level.
+const voices=createVoices({context:()=>instrument,level:effects});
+// left to right as the player sees it
+const panOf=f=>{
+  const b=B3;if(!b?.C || !f)return 0;
+  const e=b.C.matrixWorldInverse.elements,p=f.g.position,x=e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12];
+  return Math.max(-.5,Math.min(.5,x*.09));
+};
+const say=(f,part,o)=>!!f && voices.play(f.cid,part,{star:f.star||1,pan:panOf(f),speed:B3?.playbackRate||1,...o});
 const SFX = {}, sfxAt = {};
 export function sfx(n, vol = .5, rate = 1) {
   if (!effects()) return; const now = performance.now(); if (sfxAt[n] && now - sfxAt[n] < 70) return; sfxAt[n] = now;
@@ -238,14 +252,20 @@ export function moveSound(kind,delay=0,strength=1){
 
 // In Nocturne this runs on the contact frame, including when a player
 // pauses a spell in flight or changes the replay rate.
-function contactSound(e,critical=false){
+function contactSound(e,critical=false,source=null){
+  const f=B3?.byUid?.(e.u);
   if(critical)accent('crit');
   if (e.t==='block') moveSound('block');
   if (e.t==='crit' || e.t==='rise') accent(e.t);
-  else if (e.t === 'die') sfx('ko', .35);
-  else if (e.t === 'dmg' && (e.how === 'ab' || e.n >= 120)) { sfx(pick3('punch'), .3); if (critical || e.n >= (B3?.byUid?.(e.u)?.unit?.maxhp || Infinity) / 8) moveSound('heavy'); }
-  else if (e.t === 'dmg' && (critical || e.n >= (B3?.byUid?.(e.u)?.unit?.maxhp || Infinity) / 8)) { sfx(pick3('thud'), .2); moveSound('heavy', 0, .8); }
-  else if (e.t === 'dmg') sfx(pick3('thud'), .14);
+  else if (e.t === 'die') { if (!say(f,'death')) sfx('ko', .35); }
+  else if (e.t === 'dmg') {
+    const spell=e.how==='ab',big=critical || e.n >= (f?.unit?.maxhp || Infinity) / 8;
+    // A spell has already sounded its landing (onCast), so only its victim answers here. Poison and light make no blow.
+    const struck=source && !spell && say(source,'strike',{gain:critical?1.25:big?1.1:.85});
+    if (e.how!=='poison') say(f,'hit',{gain:big?1.15:.8});
+    if (!struck && !(spell && source && hasVoice(source.cid))) sfx(pick3(spell || e.n >= 120 ? 'punch' : 'thud'), spell || e.n >= 120 ? .3 : big ? .2 : .14);
+    if (big) moveSound('heavy', 0, spell || e.n >= 120 ? 1 : .8);
+  }
 }
 
 // The flat card floor is retired as a choice (Will, Dec 18): it shows only where WebGL fails or for ?flat=1 tests.
@@ -266,9 +286,10 @@ async function initialiseBoard() {
     const b = new Board($('gl3'), $('ov3'), {base: '../', deferArena: true});
     b.onAlgolReveal=()=>{if(b3on)sfx('algol',.73)};
     b.onRocDive=()=>{if(!skip&&b3on)sfx(pick3('whoosh'),.35)};
-    b.onContact=(event,critical)=>{
+    b.onCast=(f,contact)=>{if(!skip&&b3on)say(f,'cast',{contact})};
+    b.onContact=(event,critical,source)=>{
       if(skip||!b3on)return;
-      contactSound(event,critical);
+      contactSound(event,critical,source);
       if(event.t==='die')b.arena?.knockout?.(b.byUid(event.u)?.g.position); // Saga II's gallery stands
     };
     b.onMove=(kind,f,delay)=>{if(!skip&&b3on)moveSound(kind,delay)};
@@ -327,7 +348,7 @@ async function initialiseBoard() {
       if (r.width && r.height) b.resize(r.width, r.height);
     };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
-    $('b3skip').onclick = () => { skip = true; };
+    $('b3skip').onclick = () => { skip = true; voices.hush(); };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
     // these pages keep their own nine-place bench, so the Bestiary's eight-place 3D bench is left out
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
@@ -702,7 +723,7 @@ export function plan3d(host, region, list, hi, whole = false, counsel = null) {
   a.classList.remove('on', 'bg');
   a.classList.toggle('planning',isNocturne());
   b3on = true; b.drift = 0; setSceneArena(b,region,'planning'); b.intro = null; playFor(region);
-  b.seat(counsel); b.seatRival?.(null); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
+  voices.ready(list.map(u=>u.cid)); b.seat(counsel); b.seatRival?.(null); b.sync(list); framePlan(b, planWhole); lightTiles(b, hi); syncCameraControls(); return b;
 }
 // squares you can place on glow clearly blue, the chosen creature's square gold (stronger than the Bestiary's own tint)
 const BLUE = {r: .31, g: .76, b: 1}, GOLDC = {r: .94, g: .78, b: .45};
@@ -796,7 +817,7 @@ export async function play3d(B, o, done) {
   // on that clock even when the player has selected accelerated combat.
   const aerialOpening=b.flightView!=null && !o.auto;
   if(aerialOpening)b.playbackRate=1;
-  b.intro = null; b.seat(o.counsel || null); b.seatRival?.(o.rivalCounsel || null); b.sync(list(), B); frameFight(b);
+  b.intro = null; voices.ready(B.units.map(u=>u.cid)); b.seat(o.counsel || null); b.seatRival?.(o.rivalCounsel || null); b.sync(list(), B); frameFight(b);
   const stopMeter = startMeter(B,{you:o.you,foe:o.foeShort || o.foe});
   b.watch=o.watchBattle?.(B,{three:true});
   $('h3t').textContent = o.foe || '';
@@ -823,6 +844,7 @@ export async function play3d(B, o, done) {
       }
       if (e.t === 'zap' && !b.arena?.nocturne) { const f = b.byUid(e.u); if (f) b.ringFx(f, e.col || '#ffd27a', .8); }
       else if(e.ruby && !b.still)sfx('ruby',.38,b.playbackRate);
+      else if(e.t==='cast' && b.arena?.nocturne && voices.loaded(b.byUid(e.u)?.cid)){/* its own voice: onCast */}
       else if(e.t==='cast' && ev.some(x=>x.t==='spawn' && b.byUid(x.u)?.nasEcho && b.byUid(x.u).unit.originUid===e.u))sfx('nasnas',.4,b.playbackRate);
       else if (e.t === 'cast' && b.byUid(e.u)?.performance?.damavand) sfx('damavand',.32,b.playbackRate);
       else if (e.t === 'cast') {

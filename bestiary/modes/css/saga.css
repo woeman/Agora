@@ -2,6 +2,9 @@
    Everything here is placeholder dressing in the Sundering's teal and gold until the ChatGPT concept art lands. */
 .chipx.tide{display:inline-flex;align-items:center;gap:5px;color:#bfe9f2;border-color:#3d8fa3}
 .chipx.tide.high{color:#e9fbff;border-color:#7fd6e8;box-shadow:0 0 10px #2fb4d466}
+/* the Black Land's fields, on the flat board */
+.chipx.field{display:inline-flex;align-items:center;gap:5px;color:#f3dfa6;border-color:#a98a3c}
+#floor .field-sq{position:absolute;pointer-events:none;box-sizing:border-box;border:1px solid #d9b45a;border-radius:3px;background:repeating-linear-gradient(92deg,#c79a3c66 0 3px,#4d5a2066 3px 7px)}
 #floor .flood{position:absolute;pointer-events:none;box-sizing:border-box;border:1px solid #7fd6e880;border-radius:3px;
   background:repeating-linear-gradient(170deg,#1f8fae55 0 5px,#0e5a7044 5px 10px);box-shadow:inset 0 0 10px #47c6e266}
 #sagaWater{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}

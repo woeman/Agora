@@ -326,7 +326,7 @@ export const CREATURES = [
     look: ['#4a7a4a', '#e8d080'], meshy: 'a crowned woman with a long serpent tail instead of legs, snakes around her shoulders, gold jewellery'},
   {id: 'manticore', name: 'Manticore', cost: 3, realm: 'persia', kinds: ['beast'], range: 1, vellum: 'persian',
     myth: 'The Persian “man-eater”: a red lion with a human face, three rows of teeth and a tail that shoots poisoned spines.',
-    ab: {name: 'Tail Spines', type: 'multi', n: 3, p: 160, txt: 'Fires spines at the three nearest rivals for {p} each.'},
+    ab: {name: 'Tail Spines', type: 'multi', n: 3, p: 160, txt: 'Fires spines at the three nearest rivals for {p} each. Man-eater: each rival it kills heals it for 25% of its health, and it deals 20% more damage for the rest of the fight.'},
     look: ['#a03a2a', '#e8c090'], meshy: 'a red-maned lion with a grinning human face, rows of sharp teeth, scorpion tail bristling with spines'},
   {id: 'simurgh', name: 'Simurgh', cost: 4, realm: 'persia', kinds: ['winged'], range: 3, vellum: 'persian',
     myth: 'The great healing bird of the Shahnameh, which raised the abandoned prince Zal in its nest and later saved his son Rostam with a feather.',
@@ -598,16 +598,18 @@ for (const id of ['grootslang', 'simurgh', 'anzu', 'garuda']) { const c = CREATU
   const l = CREATURES.find(x => x.id === 'lamassu'); l.wasCost = l.cost; l.cost = 2; l.ab = {...l.ab, p: 190}; }
 // Balance pass (Dec 25, tools/balance-creatures.mjs): each creature swapped for another of the same cost in identical teams, and carried
 // into a Saga match at three stars. Before, swap wins ran from 39% (Algol) to 71% (the Manticore) and Saga wins from 18% (Algol) to 59% (the
-// Djinn). Now they sit at about 48 to 64% and 21 to 46%. Dragons, which cost a quest, win about 68 to 74% against two five-golds. The Manticore stays
-// good in a pack and poor as a lone champion: no number moves one without the other. p is the power at one star; hpMul and atkMul scale its cost's stats.
+// Djinn). Now they sit at about 48 to 64% and 21 to 46%. Dragons, which cost a quest, win about 68 to 74% against two five-golds. p is the power at one star; hpMul and atkMul scale its cost's stats.
 for (const [id, p, hpMul, atkMul, ab] of [
   ['ghoul', 180, 1.25, 1.25], ['peri', 140, .92, 1], ['nasnas', .55, 1.05, 1],
   ['kusarikku', 190, 1.1, 1], ['lamassu', 190, .93, 1], ['huma', .3, .92, 1], ['ifrit', 135, 1, 1.05, {poison: 30}],
-  ['humbaba', 180, .92, .92], ['manticore', 200, 1.15, .65], ['djinn', 130, 1, .9], ['marid', 120, 1, 1.1],
+  ['humbaba', 180, .92, .92], ['manticore', 200, 1, .5], ['djinn', 130, 1, .9], ['marid', 120, 1, 1.1],
   ['pazuzu', 80, .95, 1], ['whitediv', 200, 1, .7], ['bahamut', 200, 1, .85, {shieldAllies: 130}],
   ['anzu', 230, 1, .75, {stun: .8}], ['simurgh', 155, 1, .62], ['roc', 340, .9, .95], ['jormungandr', 235, .93, 1], ['garuda', 270, .97, 1],
-  ['zahhak', 325, 1.1, 1], ['fafnir', 260, 1.1, 1], ['falak', 360, .97, 1], ['apep', 170, 1.08, 1], ['tiamat', 350, .75, 1],
+  ['zahhak', 325, 1.1, 1], ['fafnir', 240, 1.08, 1], ['falak', 360, .97, 1], ['apep', 170, 1.08, 1], ['tiamat', 350, .72, 1],
 ]) { const c = CREATURES.find(x => x.id === id); Object.assign(c, {hpMul, atkMul}); c.ab = {...c.ab, p, ...ab}; }
+// The Manticore, the "man-eater", feeds on its kills (sim.js, kill): share of its health back and extra damage, each time. It used to be
+// strong in a pack and hopeless as a lone Saga champion, and no plain number moved one without the other; a strong lone hunter gets the most kills.
+CREATURES.find(x => x.id === 'manticore').feast = {heal: .25, dmg: .2};
 
 export const byId = Object.fromEntries(CREATURES.map(c => [c.id, c]));
 
@@ -632,7 +634,7 @@ export const realmsOf = mode => Object.keys(REALMS).filter(k => REALMS[k].region
 // (the Node tests run the whole roster, so every creature's rules stay checked)
 import {fullRoster} from './edition.js';
 export const MESHY_ONLY = !fullRoster && !(typeof process !== 'undefined' && process.versions && process.versions.node);
-export const MODELLED = new Set(['anzu', 'apep', 'bahamut', 'banshee', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'huma', 'humbaba', 'ifrit', 'jormungandr', 'karkadann', 'kraken', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mushussu', 'nasnas', 'pazuzu', 'peri', 'roc', 'shahmaran', 'simurgh', 'sleipnir', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
+export const MODELLED = new Set(['ammit', 'anansi', 'anzu', 'apep', 'bahamut', 'banshee', 'bennu', 'buffalo', 'djinn', 'draugr', 'fafnir', 'falak', 'fenrir', 'garuda', 'ghoul', 'girtablilu', 'grootslang', 'hai-uri', 'huma', 'humbaba', 'ifrit', 'ijapa', 'jackal', 'jormungandr', 'karkadann', 'kholumolumo', 'kraken', 'kusarikku', 'lamassu', 'manticore', 'marid', 'mummy', 'mushussu', 'nasnas', 'ninki', 'pazuzu', 'peri', 'roc', 'sasabonsam', 'scarab', 'shahmaran', 'simurgh', 'sleipnir', 'sobek', 'sphinx', 'tiamat', 'whitediv', 'zahhak']);
 import {RIGGED} from './roster.js';
 export const playable = c => !MESHY_ONLY || RIGGED.has(c.id);
 export const poolOf = mode => CREATURES.filter(c => REALMS[c.realm].region === mode && playable(c));

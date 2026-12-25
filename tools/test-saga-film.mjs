@@ -24,6 +24,7 @@ function webpSize(path) {
 const screens = {'a Pixel': [412, 915], 'a Pixel on its side': [915, 412], 'a Mac': [1440, 900], 'a wide monitor': [2560, 1080], 'a tablet': [820, 1180], 'an old phone': [320, 568]};
 const sets = readdirSync(here('js/saga/')).filter(f => readFileSync(here('js/saga/' + f), 'utf8').includes("from './film.js'"));
 assert(sets.length, 'no film sets');
+for (const file of ['ishtar-gate.js', 'sun-court.js', 'buried-treasury.js', 'sanctuary.js', 'black-land.js']) assert(sets.includes(file), file + ' is not a film set');
 
 for (const file of sets) {
   const {prepare, cameraPose, makeArena} = await import('../bestiary/js/saga/' + file), id = /id: '([^']+)'/.exec(readFileSync(here('js/saga/' + file), 'utf8'))[1];
@@ -57,5 +58,22 @@ for (const file of sets) {
     arena.dispose(); assert(midline.visible); assert.equal(tiles[0].material.opacity, 1); assert.equal(arena.root.children.length, 0);
   }
   console.log(`${id}: ${last.draws} draws, ${Math.round(last.tris)} triangles on a phone${last.risen ? ', with a crowd that stirs' : ''}`);
+}
+// The Black Land: the live sun stands where the picture's does, its ground is level under the board, and it can be chosen
+{
+  const module = readFileSync(here('js/saga/black-land.js'), 'utf8'), scene = readFileSync(new URL('../blender/saga-film/blackland.py', import.meta.url), 'utf8');
+  const [x, y, z] = /^SUN = \(([^)]+)\)/m.exec(scene)[1].split(',').map(Number), sun = /sun: \[0x\w+, ([^\]]+)\]/.exec(module)[1].split(',').map(Number).slice(1);
+  assert(new T.Vector3(...sun).angleTo(new T.Vector3(x, z, -y)) < .02, 'black-land: the shadows fall another way in the picture');
+  const meta = JSON.parse(readFileSync(here('saga/film/black-land.json'))), bin = readFileSync(here('saga/film/black-land.bin'));
+  for (const which of ['desk', 'phone']) {
+    const m = meta[which]; let on = 0;
+    for (let i = 0; i < m.verts; i++) {
+      const [px, py, pz] = [0, 1, 2].map(k => m.lo[k] + bin.readUInt16LE(m.at + (i * 3 + k) * 2) / 65535 * m.size[k]);
+      if (Math.abs(px) < 3.7 && Math.abs(pz) < 4.5 && Math.abs(py) < .3) { on++; assert(py < .043, `black-land ${which}: the ground pokes through the board at ${px.toFixed(2)}, ${pz.toFixed(2)}`); }
+    }
+    assert(on, 'black-land: no floor');
+  }
+  for (const file of ['agora/fight3d.js', 'agora/view.js', 'shallows-setup.js']) assert(readFileSync(here('modes/js/' + file), 'utf8').includes("'black-land'"), file + ' does not know the Black Land');
+  assert(existsSync(here('art/arena/pick-black-land.webp')), 'the Shallows has no picture of it');
 }
 console.log('saga film ok');

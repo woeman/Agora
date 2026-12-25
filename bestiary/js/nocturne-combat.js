@@ -21,31 +21,50 @@ import {cueGate} from './sun-gate.js';
 // Colour, path of the cast, residue, and seconds to the first contact.
 // Basic attacks use the four authored strikes, with exceptions for older rigs.
 export const spells={
+  ammit:      [0xff8a5c,null,null,.52],
+  anansi:     [0xffc95e,null,null,.55],
   anzu:       [0xffc86b,'quill','blessing',.60],
   apep:       [0xffac57,'fire','abyss',.60],
   bahamut:    [0x7dcce8,null,'fissure',.55],
+  banshee:    [0xc4dcf4,'wind',null,.56],
+  bennu:      [0xffb27a,'quill',null,.60],
+  buffalo:    [0xe8c48a,null,null,.62],
   djinn:      [0x82c6ff,'bolt',null,.48],
+  draugr:     [0x8fd3b8,null,'abyss',.50],
   fafnir:     [0xff762d,'fire',null,.58],
   falak:      [0xa897fa,null,'abyss',.60],
+  fenrir:     [0xb4c8ee,null,'fissure',.50],
   garuda:     [0xff9761,'blink','blessing',.60],
   ghoul:      [0xffb153,'blink',null,14/30],
   girtablilu: [0xffaf44,null,'gate',.60],
+  grootslang: [0xbfe0ff,null,null,.60],
+  'hai-uri':  [0xd8d2c0,null,null,.52],
   huma:       [0xc084ff,null,'blessing',.60],
   humbaba:    [0xb4de91,null,'seven',.50],
   ifrit:      [0xff682e,'fire','fissure',.54],
+  ijapa:      [0xffa552,null,null,.52],
+  jackal:     [0xffd27a,null,null,.58],
   jormungandr:[0x83d9cf,'tide','abyss',.60],
   karkadann:  [0xf4c278,null,'fissure',.55],
+  kholumolumo:[0xd9b48c,null,null,.58],
   kraken:     [0x83dbed,'grasp','tidepool',.33],
   kusarikku:  [0xff9462,null,'fissure',.40],
   lamassu:    [0xffcd70,null,'gate',.54],
   manticore:  [0xed745b,'quill',null,.47],
   marid:      [0x87d8fa,'tide','tidepool',.54],
+  mummy:      [0x6fb4ff,null,null,.50],
   mushussu:   [0xd6d678,'wind',null,13/30],
   nasnas:     [0xcbadfa,null,'abyss',.60],
+  ninki:      [0xb6d95c,null,null,.62],
   pazuzu:     [0xbb956e,'wind','tempest',.60],
   peri:       [0xbac9df,'blink',null,wingImpact],
   roc:        [0xff9135,null,null,.91],
+  sasabonsam: [0xe0644a,'blink',null,.60],
+  scarab:     [0xffd45c,null,null,.66],
   simurgh:    [0x87e6cf,'quill','blessing',.60],
+  sleipnir:   [0x9fcfff,null,'blessing',.60],
+  sobek:      [0x6fd0b0,null,null,.55],
+  sphinx:     [0xffcf74,'quill',null,.60],
   tiamat:     [0x71caff,'tide','tidepool',.60],
   whitediv:   [0xb456ff,null,'abyss',.53],
   zahhak:     [0x9fe9a9,'wind',null,.58]
@@ -89,7 +108,7 @@ export function playNocturne(B,list,choose,play){
   }
   function aftermath(source,f,e,info){
     if(!f||f.dead)return;
-    B.onContact?.(e,info.crit);
+    B.onContact?.(e,info.crit,source,info);
     const p=body(f),canMove=!B.still;
     const put=(kind,time,col,r)=>fx?.add('impact',kind,p,time,col,r);
     switch(e.t){
@@ -125,6 +144,7 @@ export function playNocturne(B,list,choose,play){
         f.dead=true;f.deadT=f.bite=f.lunge=0;f.rankAura?.dispose();f.rankAura=null;fell(B,f);
         if(!falls(B,f))put('fall',1.16,amber,Math.min(1.17,f.size));break;
       case 'miss':case 'dodge': B.num(f,e.t,'mi');break;
+      case 'feast': B.num(f,'Man-eater ×'+e.n,'cast');break;
       case 'rise': put('rise',1,ivory,1);B.num(f,e.weigh?'Weighed and returned':'Rises','cast');break;
       case 'block': put('block',.46,sea,.85);B.num(f,'Blocked','mi');break;
       case 'shield': put('ward',.74,ivory,.86);break;
@@ -290,7 +310,11 @@ export function playNocturne(B,list,choose,play){
       while(end<list.length&&!start(list[end]))end++;
       current=action(e,list.slice(i+1,end));
       // the creature's own way of moving, laid over its clip; it never changes when the blow lands
-      if(current && !(e.ruby))begins(B,current.a,{contact:current.lag||(e.t==='cast'?spells[current.a.cid]?.[3]:0),cast:e.t==='cast',target:current.v,ranged:e.ranged});
+      if(current && !(e.ruby)){
+        const contact=current.lag||(e.t==='cast'?spells[current.a.cid]?.[3]:0),cast=e.t==='cast';
+        begins(B,current.a,{contact,cast,target:current.v,ranged:e.ranged});
+        if(cast)B.onCast?.(current.a,contact);
+      }
       continue;
     }
     // Stomp damage is emitted at the footfall, already on the simulation clock.
@@ -322,14 +346,14 @@ export function playNocturne(B,list,choose,play){
     }
     if(e.t==='crit'){crit=f;continue}
     if(e.t==='scream'&&!B.still)f.scream=.7;
-    if(!['dmg','block','miss','dodge','die','rise','shield','heal','spawn'].includes(e.t))continue;
+    if(!['dmg','block','miss','dodge','die','rise','shield','heal','spawn','feast'].includes(e.t))continue;
     const follow=(e.t==='die'||e.t==='rise')&&last?.f===f;
     const linked=current&&e.how!=='poison'&&e.how!=='light'&&(
       (current.cast&&(e.how==='ab'||!e.how))||(!current.cast&&
         (e.how==='splash'||f===current.v||e.t==='miss'||(e.t==='heal'&&current.a===f))));
     const src=linked?current.a:null;
     // The central leaf of Palace Gate already covers its caster.
-    if(e.t==='shield'&&f===src&&spells[src.cid]?.[2]==='gate')continue;
+    if(e.t==='shield'&&f===src&&(spells[src.cid]?.[2]==='gate'||signatureOf(src)?.cast?.wards))continue; // so does a signature that is a ward
     const lag=follow?last.lag:linked?current.targets?.get(f)??current.lag:0;
     const info={crit:crit===f&&e.t==='dmg',ranged:current?.ranged};
     if(outcome(e)){last={f,lag};crit=null}

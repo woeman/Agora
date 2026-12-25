@@ -111,6 +111,10 @@ export const SAGA_PAGES = {
     list: [['🧱', 'Bricks', 'cost a gold each. Save some for Act V.'], ['🐟', 'Sea creatures', 'don’t mind.']]},
     {icon: '☠', title: 'The Other You', text: 'One rival took every choice you turned down, and brings your own champion’s shadow. You can’t be rid of them until everyone else is out.',
     after: 'Then they get back up. Naturally.'}],
+  7: [{img: C('sphinx'), title: 'Win ground', text: 'Win a fight, and the square your best survivor started on becomes your field.',
+    list: [['♥', 'A field', 'feeds whoever starts on it: a fifth more health.'], ['⛁', 'Harvest', 'comes on the carousel’s day. Each field pays gold.'], ['6', 'Six', 'is the most you can hold. Then the oldest goes back to grass.']]},
+    {img: C('ammit'), title: 'Keep it', text: 'Lose to a rival and they take your newest field. Beat one who has fields, and you take theirs.',
+    after: 'A rival’s best square may be nowhere near where you want to stand. That is farming.'}],
 };
 // the pages for a mode: its intro, the basics (in full for Classic, on one page otherwise), then a page per layer
 export function howTo(layers, preset, {playing = false, saga = 0} = {}) {
@@ -146,8 +150,9 @@ export const LAYER_TIPS = {
 
 // the same cards where Saga plays a layer by its own rules
 export const SAGA_TIPS = {
-  mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top. Tap it to choose who carries it.'},
+  mythic: {icon: '🏺', title: 'A relic', text: 'It is in the strip at the top, or behind the +number there if the strip is full. Tap it to read it and see who carries it.'},
   political: {icon: '🏛', title: 'The law', text: 'It binds everyone until the senate sits again, twice a stage. Tap it at the top to read it.'},
+  fields: {icon: '🌾', title: 'Ground you can keep', text: 'Win a fight and your best survivor’s square turns to barley. Start creatures on it: they gain a fifth more health. Tap the barley at the top to see who holds what.'},
   sea: {icon: '🌊', title: 'The sea is in', text: 'Your creatures lose health every second of a fight. Tap the gate at the top and lay bricks, a gold each. Finish it first and the sea stops at your side.'},
   monumental: {icon: '🧱', title: 'The Ishtar Gate', text: 'Tap the gate at the top to lay bricks. Mesopotamian creatures on your floor lay one each, every round. Finish a course first and its power is yours.'},
 };
