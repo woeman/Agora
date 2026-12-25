@@ -156,7 +156,7 @@ h1::after{transform:scaleX(-1)}
 #gStage{--hall-fit:fill;position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;
   background:var(--hall,none) center / 100% 100% no-repeat,#162531}
 #gStage::before{content:"";position:absolute;inset:0;pointer-events:none;background:
-  linear-gradient(#04080c90,transparent 29%,transparent 77%,#02080eb5),
+  linear-gradient(#04080c90,transparent 29%,transparent 80%,#02080e66),
   radial-gradient(ellipse at center,transparent 35%,#04122038 75%,#02060985)}
 #gHall{position:absolute;inset:0;z-index:-1;width:100%;height:100%;opacity:0;transition:opacity .4s}
 #gHall.live{opacity:1}

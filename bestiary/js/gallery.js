@@ -26,7 +26,6 @@ const creatures=everyone.filter(c=>(cheat||isUnlocked(c)) && (RIGGED.has(c.id)||
 const tones=['','#becaca','#75d69c','#7bbef8','#e1a4fa','#ffd475'];
 const motion=import('./showcase.js').then(({showcase})=>showcase($('gGl'),progress)).catch(()=>null);
 const hall=backdrop($('gStage'),$('gHall'));
-hall.show('europe');
 let viewer,request,active,playing=false,star=1,held=null;
 const initialStar=Number(new URLSearchParams(location.search).get('star'));
 if([1,2,3].includes(initialStar))star=initialStar;
@@ -238,6 +237,7 @@ async function show(d,switchRank=false){
   else if(!$('clips').disabled)held={clip:$('take').selectedOptions[0]?.dataset.clip,
     progress:+$('scrub').value/1000,playing};
   active=d;
+  hall.show(regionOf(d));
   count(d);
   for(const b of $('gList').querySelectorAll('button')){
     const selected=b.dataset.id===d.id;

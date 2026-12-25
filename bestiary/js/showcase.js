@@ -1,4 +1,6 @@
-import {addPodium} from './podium.js';
+import {podiums} from './podiums.js';
+import {HALLS} from './halls.js';
+import {homeOf} from './regions.js';
 import {seaGallery} from './tiamat-sea.js';
 import {falakVoid} from './falak-void.js';
 import {apepSun} from './apep-eclipse.js';
@@ -54,7 +56,7 @@ export function showcase(cv,progress) {
   fill.position.set(2,1.25,4.4);scene.add(fill);
   const turn=new T.Group();
   scene.add(turn,key,rim,new T.HemisphereLight(0xfff2e4,0x95776d,1.42));
-  addPodium(scene);
+  const stand=podiums(scene);
   let yaw=0, tilt=.19, zoom=1, drag=null, playing=false, rate=1, dirty=true;
   let model=null, mixer=null, action=null, clips=[], last=0, lastProgress=0;
   // Each Falak rank has a different profile. Preserve manual orbit adjustments on rank changes.
@@ -369,6 +371,9 @@ export function showcase(cv,progress) {
     key.intensity=ranked?3.09:2.55;
     rim.intensity=ranked?2.52:1.66;
     rim.color.setHex(ranked?0xb1d4ff:0x99dfff);
+    // The light from behind takes some of the hall's own colour.
+    stand(homeOf(id));
+    if(HALLS[homeOf(id)]?.rim)rim.color.lerp(new T.Color(HALLS[homeOf(id)].rim),.6);
     fill.intensity=ranked?.89:1.08;
     fill.color.setHex(ranked?0xe6e2ec:0xffe8ce);
     // Hold the last pose just long enough to see the loose scales settle.
