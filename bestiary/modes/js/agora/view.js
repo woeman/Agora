@@ -929,7 +929,8 @@ $('shopbar').onclick = e => {
     $('box').onclick=e=>{ if(e.target.closest('[data-done]')) close(); };
     return;
   }
-  if (a === 'roll') { change(() => R.roll(G)); sfx(pick3('whoosh'), .4); } if (a === 'xp') { change(() => R.buyXP(G)); sfx('levelup', .4); } if (a === 'lock') change(() => R.toggleLock(G)); if (a === 'wonders') return wondersModal();
+  if (a === 'roll') { if (R.roll(G)) previous = []; sfx(pick3('whoosh'), .4); } // a roll is final: undoing one would be a free look at the next shop
+  if (a === 'xp') { change(() => R.buyXP(G)); sfx('levelup', .4); } if (a === 'lock') change(() => R.toggleLock(G)); if (a === 'wonders') return wondersModal();
   if (a === 'fight') return fight();
   render();
 };
