@@ -10,7 +10,7 @@ export const ENCOUNTERS = [
   {n: 5, num: 'V', name: 'The Ishtar Gate', mode: 'saga5', layers: ['monumental'], arena: 'ishtar-gate', line: 'Build it, or watch it built.'},
   {n: 6, num: 'Finale', name: 'The Confluence', mode: 'saga6', layers: ['scholarly', 'water'], line: 'Five acts. Every rule comes back, and stays.'}, // its other layers join act by act (layers.js FINALE_LAYERS)
   {n: 7, num: 'I', name: 'The Black Land', region: 'africa', mode: 'saga7', layers: ['scholarly', 'fields'], arena: 'black-land', line: 'Win ground. Keep it.'},
-  {n: 8, num: 'II', name: 'The Salt Road', region: 'africa'},
+  {n: 8, num: 'II', name: 'The Salt Road', region: 'africa', mode: 'saga8', layers: ['scholarly', 'mats'], arena: 'salt-road', line: 'No one speaks. The prices do.'},
   {n: 9, num: 'III', name: 'The Last Pool', region: 'africa'},
   {n: 10, num: 'IV', name: 'The House of Stone', region: 'africa'},
   {n: 11, num: 'V', name: 'The Sealed Door', region: 'africa'},

@@ -43,6 +43,7 @@ const QUIPS = {
   carousel: ['Free creature. Free item. Suspicious, but free.', 'It’s going round in circles. My kind of place.'],
   tile: ['Land. For when talking isn’t enough.'],
   labour: ['Honest work. I’ve read about it.'],
+  mat: ['A trade where nobody may speak. They designed this to hurt me.', 'Silence. I’ve heard good things about it.', 'No questions allowed. I’ll wait outside.'],
   statesman: ['A politician. Hold your purse.'],
   senate: ['A vote. The last one I attended went badly.', 'Democracy. I have notes.'],
 };
@@ -109,6 +110,8 @@ function picks(m, G) {
     case 'refuse': return `The relic wouldn’t win you enough fights to be worth ${L.BARGAIN.hp} health.`;
     case 'carousel': return `It brings ${itemName(m.item)}, and ${w.want ? {third: 'it completes a star', light: 'it adds to a bonus you already have', pair: 'you already own a copy', body: 'you have an empty place', dear: 'it’s a costly one', spare: 'you could use a spare'}[w.want.k] : 'it’s the best of what’s left'}.`;
     case 'tile': return `Count the dice: ${w.n} comes up often enough, and pays enough, to earn about ${w.per} a round.`;
+    case 'mat': return {leave: `${m.cid ? name(m.cid) : ""} isn’t in your best team. See what they’ll put beside it. You can still take it back.`, nothing: 'Everyone you have is needed, or one copy short of a star.', take: `The shop would give ${w.sell}. This is ${w.gold}.`, keep: w.gold ? `The shop gives ${w.sell}, and the best pile here is ${w.gold}.` : 'Nobody left anything.',
+      bid: `${w.gold} is the usual price. It is enough three times in four.`, more: 'One over the usual price is always enough.', pass: 'Nothing here helps your team at a price you can pay.'}[w.w];
     case 'labour': return m.choice === 'bricks' ? 'The course is nearly done, and only the finisher gets the gift.' : 'The course is a long way off. Take what’s certain.';
     case 'statesman': return 'More votes than the others, and the senate counts votes, not arguments.';
     case 'senate': return w.rows.length > 1 && w.rows[0].p - w.rows.at(-1).p >= .02 ? 'I imagined your next fight under each law. Your team does best under this one.' : 'None of these changes your next fight. Vote for the one that annoys the others.';
@@ -129,6 +132,7 @@ function heads(m, G) {
     case 'answer': switch (m.kind) {
       case 'carousel': return `Take ${name(m.cid)}`;
       case 'tile': return `Take ${L.TERRAIN[q.options[m.choice].t].name} ${q.options[m.choice].n}`;
+      case 'mat': return {leave: `Leave ${m.cid ? name(m.cid) : ""} on the mat`, nothing: 'Leave nothing', take: `Take the ${w.gold} gold`, keep: `Take ${m.cid ? name(m.cid) : ""} back`, bid: `Put ${w.gold} gold beside ${m.cid ? name(m.cid) : ""}`, more: `Make it ${w.gold}`, pass: 'Walk on'}[w.w];
       case 'labour': return L.LABOUR.find(x => x.id === m.choice).name;
       case 'statesman': return `Take ${L.STATESMAN_BY[m.choice].name}`;
       case 'senate': return `Vote for the ${['first', 'second', 'third', 'fourth'][m.choice.law]} law`;

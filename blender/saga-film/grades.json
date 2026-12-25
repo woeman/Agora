@@ -3,5 +3,8 @@
   "sun-court": {"start": 32, "density": 0.012, "haze": [0.8, 0.7, 0.55], "sky": {"zenith": [0.22, 0.36, 0.6]}},
   "buried-treasury": {"start": 26, "density": 0.02, "far": 0.85, "haze": [0.15, 0.13, 0.17], "exposure": 1.2, "sky": {"zenith": [0.03, 0.055, 0.13], "clouds": 0.0}},
   "drowned-shrine": {"start": 21, "density": 0.035, "far": 0.985, "haze": [0.055, 0.15, 0.17], "exposure": 1.0, "melt": true, "sky": {"zenith": [0.012, 0.04, 0.048], "clouds": 0.0, "glow": [0, 0.6, 0.17, [0.08, 0.17, 0.16]]}},
-  "black-land": {"exposure": 2.05, "warm": [1.06, 1.0, 0.91], "sat": 1.08, "start": 45, "density": 0.006, "far": 0.92, "haze": [0.9, 0.72, 0.52], "sky": {"zenith": [0.22, 0.38, 0.66], "clouds": 0.25}}
+  "black-land": {"exposure": 2.05, "warm": [1.06, 1.0, 0.91], "sat": 1.08, "start": 45, "density": 0.006, "far": 0.92, "haze": [0.9, 0.72, 0.52], "sky": {"zenith": [0.22, 0.38, 0.66], "clouds": 0.25}},
+  "last-pool": {"exposure": 1.38, "warm": [1.02, 1.0, 0.97], "sat": 1.06, "start": 46, "density": 0.004, "far": 0.6, "haze": [0.4, 0.52, 0.72], "sky": {"zenith": [0.045, 0.15, 0.5], "clouds": 0.0}},
+  "house-of-stone": {"exposure": 1.7, "warm": [1.03, 1.0, 0.95], "sat": 1.1, "start": 50, "density": 0.0036, "far": 0.92, "haze": [0.92, 0.73, 0.55], "sky": {"zenith": [0.11, 0.27, 0.62], "clouds": 0.35}},
+  "salt-road": {"exposure": 1.06, "warm": [1.02, 1.0, 0.97], "sat": 1.12, "start": 55, "density": 0.0024, "far": 0.86, "haze": [0.74, 0.78, 0.8], "sky": {"zenith": [0.09, 0.27, 0.7], "clouds": 0.15}, "contrast": 1.1}
 }

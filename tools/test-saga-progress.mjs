@@ -2,6 +2,7 @@
 // Saga's saved progress: a win opens the next encounter, survives a reload, and bad data never locks anyone out.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {STAR_COPIES} from '../bestiary/js/pool.js';
 const store = new Map();
 globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k)};
 const S = await import('../bestiary/modes/js/saga-progress.js');
@@ -182,7 +183,7 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
 // Africa: the finale's champion walks in, and won ground is kept, fought over and harvested
 {
   store.set(S.KEY, JSON.stringify({won: [1, 2, 3, 4, 5, 6], from: {6: {cid: 'roc', star: 2, scars: 2, by: 'ibnsina'}}}));
-  assert.equal(S.current().n, 7); assert(S.playable(7) && !S.playable(8)); assert.equal(S.arriving(7).cid, 'roc');
+  assert.equal(S.current().n, 7); assert(S.playable(7) && !S.playable(8, [1, 2, 3, 4, 5, 6])); assert.equal(S.arriving(7).cid, 'roc');
   const land = extra => R.newGame({layers: S.encounter(7).layers, region: 'africa', quick: true, saga: true, sagaMap: 7, seed: 4, ...extra});
   const G = land({carry: S.arriving(7)}), me = R.you(G), foe = G.players[1];
   assert(G.pending[0].options.every(id => L.AFRICA_COUNSEL.some(c => c.id === id)), 'Africa has its own counsel');
@@ -222,6 +223,35 @@ const skipTo = (G, label) => { while (R.label(G) !== label) { G.pending = []; fo
   const step = calm.step; u.stun = 2; step(.05); assert(u.stun < 1.8, 'a stun is shorter');
 }
 
+// The Salt Road: a creature on your mat, gold beside it, gold beside theirs
+{
+  const road = extra => R.newGame({layers: S.encounter(8).layers, region: 'africa', quick: true, saga: true, sagaMap: 8, seed: 4, ...extra}), M = L.MATS;
+  const at = (label, extra) => { const G = skipTo(road(extra), label), q = G.pending.find(q => q.kind === 'mat'); G.pending = [q]; for (const p of G.players) p.gold = 60; return {G, q, me: R.you(G)}; };
+  const count = G => { const n = {...G.pool}, add = (cid, k) => { n[cid] += k; }; for (const p of G.players) { for (const u of [...p.board, ...p.bench, ...p.roster]) add(u.cid, STAR_COPIES[u.star]); for (const c of p.shop) if (c) add(c, 1); } for (const q of G.pending) for (const o of q.mats || []) add(o.cid, 1); return n; };
+  for (const label of ['2-1', '2-4', '3-1', '3-4']) { const {G, q} = at(label); assert(q, label); assert.equal(q.mats.every(o => !!o.item), label.endsWith('4')); assert(q.mats.every(o => o.ask >= o.usual - M.under && o.ask < o.usual - M.under + M.play || o.ask === 1)); assert(!G.pending.some(q => q.kind === 'carousel')); }
+  { // sold: the best pile is theirs who want it most, the creature goes to them without its items, and no copy is lost
+    const {G, q, me} = at('2-4'), foe = G.players[1]; me.board = []; me.bench = [{uid: 7001, cid: 'jackal', star: 1, items: ['fang']}, {uid: 7002, cid: 'ammit', star: 1, items: [], scars: 1}]; me.tray = [];
+    foe.roster = [{uid: 7003, cid: 'jackal', star: 1, items: []}, {uid: 7004, cid: 'jackal', star: 1, items: []}];
+    R.answer(G, 7002); assert.equal(q.step, 'leave', 'the carried champion is not for sale'); const before = count(G);
+    R.answer(G, 7001); assert.equal(q.step, 'offers'); const mine = q.options.find(o => o.from === 1); assert(mine.third && mine.gold >= Math.max(...q.options.map(o => o.gold)));
+    const mg = me.gold, fg = foe.gold; R.answer(G, q.options.indexOf(mine)); assert.equal(me.gold, mg + mine.gold); assert.equal(foe.gold, fg - mine.gold);
+    assert(foe.roster.some(u => u.cid === 'jackal' && u.star === 2)); assert.deepEqual(me.tray, ['fang']); assert.deepEqual(count(G), before);
+    R.answer(G, 'none'); assert(!G.pending.length); assert.deepEqual(count(G), before); assert(Object.values(G.pool).every(n => n >= 0));
+  }
+  { // taken back: nothing changes hands
+    const {G, q, me} = at('2-1'); me.board = []; me.bench = [{uid: 7001, cid: 'jackal', star: 2, items: []}]; const g = me.gold; R.answer(G, 7001); R.answer(G, 'keep'); assert.equal(me.gold, g); assert.equal(me.bench.length, 1); assert.equal(q.step, 'mats');
+  }
+  { // enough gold is all taken; too little lies there for one more try, and then comes home
+    let {G, q, me} = at('2-4'); me.bench = []; me.board = []; const o = q.mats[0], parts = me.tray.length; R.answer(G, 'none');
+    assert.equal(R.answer(G, {i: 0, gold: 61}) && G.pending[0], q, 'more than you have'); R.answer(G, {i: 0, gold: o.ask + 5}); assert.equal(me.gold, 60 - o.ask - 5); assert.equal(me.bench[0].cid, o.cid); assert.equal(me.tray.length, parts + 1); assert(G.lastTrade.ok && !G.pending.length);
+    ({G, q, me} = at('2-4')); me.bench = []; me.board = []; R.answer(G, 'none'); q.mats[0].ask = 9; q.mats[0].eyes = 0; R.answer(G, {i: 0, gold: 2}); assert.deepEqual(q.put, {i: 0, gold: 2}); R.answer(G, {i: 1, gold: 50}); assert.equal(G.pending[0], q, 'one mat a day');
+    R.answer(G, {i: 0, gold: 3}); assert.equal(me.gold, 60); assert(!me.bench.length && !G.pending.length);
+    ({G, q, me} = at('2-4')); me.bench = Array.from({length: R.BENCH}, (_, i) => ({uid: 7100 + i, cid: i % 2 ? 'ammit' : 'sobek', star: 2, items: []})); R.answer(G, 'none'); const c = q.mats.findIndex(o => !['ammit', 'sobek'].includes(o.cid)); R.answer(G, {i: c, gold: 40}); assert.equal(G.pending[0], q, 'no room, no trade');
+  }
+  assert.equal(R.nextMarket(skipTo(road(), '2-1')), 3); assert.equal(R.nextMarket(skipTo(road(), '2-4')), 4);
+  for (let seed = 1; seed < 9; seed++) sums(play(road({seed, carry: seed % 2 ? {cid: 'roc', star: 2, scars: 1, by: 'ibnsina'} : undefined})));
+}
+
 // storage that refuses: the win is reported as not kept
 localStorage.setItem = () => { throw new Error('full'); };
 assert.equal(S.win(1), false);
@@ -232,8 +262,8 @@ for (const e of S.ENCOUNTERS) {
   assert(e.name && e.num && S.SAGA_REGIONS.some(r => r.id === S.regionOf(e)));
   if (S.regionOf(e) === 'mideast') assert(map.includes(`data-n="${e.n}"`)); // the other regions' lamps are drawn by the page from this list
   if (!e.mode) { assert(!S.playable(e.n, [e.n - 1]), 'an encounter that is not built never opens'); continue; }
-  assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga[2-7]$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line);
+  assert(e.n === 1 ? view.includes("qm === 'saga'") : /^saga([2-9]|1[0-2])$/.test(e.mode)); assert(e.layers.every(k => L.LAYER[k]) && e.line);
 }
-assert(view.includes('/^(saga[2-7]|boss-\\w+)$/'));
+assert(view.includes('/^(saga([2-9]|1[0-2])|boss-\\w+)$/'));
 assert.deepEqual(S.SAGA_REGIONS.map(r => S.inRegion(r.id).length), [6, 6]);
 console.log('saga progress ok');

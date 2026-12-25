@@ -34,6 +34,8 @@ export const LAYERS = [
   // Saga only (the Africa act).
   {id: 'fields',     name: 'Fields',      icon: '🌾', line: 'Win ground and keep it',
     txt: 'Win a fight and the square your best survivor started on becomes your field. Whoever starts a fight on a field is tougher, and every field pays gold at harvest. Beat a keeper who has fields and you take their newest instead.'},
+  {id: 'mats',       name: 'Mats',        icon: '⛁', line: 'The silent trade',
+    txt: 'Twice a stage the keepers trade without a word. Leave a creature on your mat and each rival puts gold beside it: take a pile or take the creature back. Then put gold beside something of theirs.'},
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
@@ -351,7 +353,7 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}};
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}, 8: {drops: 1.5, nemeses: 1}};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -435,5 +437,17 @@ export const FLOOD_SEA_DMG = 1.15, FLOOD_SLOW = .88;
 //   pay     gold for each at harvest, on the carousel's day
 export const FIELD = {hp: 1.2, pay: 1, max: 6};
 export const hasField = (p, c, r) => !!p.fields?.some(f => f.c === c && f.r === r);
+
+// ------------------------------------------------------------------ Mats (Saga, Africa act: the Salt Road)
+// The silent trade as Herodotus tells it: goods are laid down, gold is laid beside them, and nobody touches either until
+// both sides are content. It opens twice a stage, and its second day takes the carousel's place.
+//   steps   the rounds of a stage it opens on; `laden` is the one where their mats carry an item part too
+//   costs   what lies on the four mats, by stage
+//   part    what an item part adds to the usual price
+//   want    how much a rival's pile grows for a creature it has no use for, one that suits it, a second copy, and a third
+//   play    their asking price runs from `under` below the usual one, in this many steps of 1. Nobody tells you which
+//   snatch  the chance, for each rival who also wants it, that your goods are gone while your first pile lies there
+export const MATS = {steps: [1, 4], laden: 4, costs: {2: [1, 2, 3, 3], 3: [2, 3, 4, 4], 4: [3, 4, 4, 5]}, part: 2, want: [.9, 1.3, 1.7, 2.2], under: 2, play: 4, snatch: .2};
+export const marketStep = (step, stage) => stage >= 2 && MATS.steps.includes(step);
 
 export const realmName = k => (REALMS[k] || {}).name || k;

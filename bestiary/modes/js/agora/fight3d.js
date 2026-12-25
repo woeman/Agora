@@ -37,6 +37,9 @@ const SAGA_ARENAS = {
   'sun-court':       {path: '../../../js/saga/sun-court.js',       label: 'the Sun Court'},
   'ishtar-gate':     {path: '../../../js/saga/ishtar-gate.js',     label: 'the Ishtar Gate'},
   'black-land':      {path: '../../../js/saga/black-land.js',      label: 'the Black Land'},
+  'salt-road':       {path: '../../../js/saga/salt-road.js',       label: 'the Salt Road'},
+  'last-pool':       {path: '../../../js/saga/last-pool.js',       label: 'the Last Pool'},
+  'house-of-stone':  {path: '../../../js/saga/house-of-stone.js',  label: 'the House of Stone'},
   'salt-sea':        {path: '../../../js/saga/salt-sea.js',        label: 'the salt sea'},      // the bosses' two (boss.js)
   'black-night':     {path: '../../../js/saga/black-night.js',     label: 'the Black Land by night'},
 };
@@ -709,7 +712,8 @@ function closeIn(b, B, w) {
   if (choices && (choices.index || choices.rotating)) return;
   const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')).map(u => b.byUid(u.uid)).filter(Boolean); if (!keep.length) return;
   const cx = keep.reduce((t, f) => t + f.g.position.x, 0) / keep.length, cz = keep.reduce((t, f) => t + f.g.position.z, 0) / keep.length;
-  const L0 = b.look.clone(), H0 = b.home.clone(), L1 = L0.clone().set(cx * .6, 0, cz * .7), H1 = L1.clone().add(H0.clone().sub(L0).multiplyScalar(.72)); let t = 0, last = performance.now();
+  const L0 = b.look.clone(), H0 = b.home.clone(), film = b.arena?.film; // a film set is torn open by a close look, so there the camera only leans
+  const L1 = film ? L0.clone().add({x: cx * .06, y: 0, z: cz * .06}) : L0.clone().set(cx * .6, 0, cz * .7), H1 = L1.clone().add(H0.clone().sub(L0).multiplyScalar(film ? .95 : .72)); let t = 0, last = performance.now();
   const go = now => {
     if (!b3on || (choices && (choices.phase !== 'combat' || choices.revision !== revision))) return;
     t = Math.min(1, t + (now - last) / 1300); last = now;

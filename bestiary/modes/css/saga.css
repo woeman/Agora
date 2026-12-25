@@ -157,3 +157,50 @@ html[data-arena-theme] .descent #strip .round::before{content:none!important}
 .last-team>span{width:52px;text-align:center}
 .last-team small{display:block;color:#f0cf86;font-size:11px}
 .res.deep .held{margin-top:14px}
+
+/* The Salt Road (js/agora/market.js): palm-fibre mats on the sand, goods on them, gold beside them */
+.market{text-align:center}
+.market>p{max-width:36em;margin-inline:auto;text-wrap:pretty}
+.market .stall{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin:14px 0}
+.market .stall.four{grid-template-columns:repeat(4,1fr)}
+.market :is(.mat-of,.pile,.your-mat){position:relative;box-sizing:border-box;color:#f7ead0;border:0;border-radius:3px;
+  background:repeating-linear-gradient(90deg,#0000 0 5px,#2a160833 5px 6px),repeating-linear-gradient(0deg,#d9b27a14 0 3px,#1a0d0433 3px 6px),linear-gradient(#7a4f24,#523214);
+  box-shadow:inset 0 0 0 3px #3a2310,inset 0 0 0 4px #b98a4d66,inset 0 0 26px #1a0c0299,0 5px 12px #0008}
+.market :is(.mat-of,.pile){padding:12px 8px 10px;min-height:44px;cursor:pointer;font:500 13px/1.25 Inter,system-ui,sans-serif;touch-action:manipulation;transition:filter .15s,transform .15s}
+.market :is(.mat-of,.pile):hover{filter:brightness(1.12)}
+.market :is(.mat-of,.pile):active{transform:translateY(1px)}
+.market .mat-of[disabled]{opacity:.38;cursor:default;filter:none}
+.market .mat-of.on{box-shadow:inset 0 0 0 3px #3a2310,inset 0 0 0 4px #ffd98a,inset 0 0 26px #1a0c0266,0 0 0 2px #ffd98a,0 6px 16px #000a}
+.market .goods{position:relative;display:block;width:76px;height:76px;margin:0 auto 7px}
+.market .face{display:block;width:100%;height:100%;box-sizing:border-box;overflow:hidden;border-radius:50%;border:2px solid #d9b27a;background:#120e0a;box-shadow:0 5px 9px #000a}
+.market .face :is(img,canvas,svg){display:block;width:100%!important;height:100%!important;object-fit:cover;object-position:50% 20%;transform:scale(1.16)}
+.market .goods em{position:absolute;inset:auto 0 -4px;font:700 13px/1 system-ui;color:#ffe08a;text-shadow:0 0 3px #000,0 1px 3px #000}
+.market b{display:block;font:600 14px/1.2 Cinzel,Georgia,serif;color:#ffeec4}
+.market small{display:block;margin-top:2px;font-size:12px;color:#e2cda6}
+.market .carries{display:flex;align-items:center;justify-content:center;gap:5px;margin:5px 0 3px;font-size:12px;color:#ffe6b5}
+.market .carries .relic-art{width:22px;height:22px;flex:none;border-radius:4px}
+.market .your-mat{width:150px;margin:12px auto;padding:14px 10px 10px}
+.market .your-mat .goods{width:104px;height:104px}
+.market .piles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;max-width:560px;margin:0 auto 12px}
+.market .piles{grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none}
+.market .pile{background:radial-gradient(ellipse at 50% 38%,#d8b27a40,#0000 70%),linear-gradient(#7a5c36,#543a1e);box-shadow:inset 0 0 24px #1a0c0288,0 5px 12px #0008}
+.market .pile.most{box-shadow:inset 0 0 0 1px #ffd98a88,inset 0 0 24px #1a0c0288,0 5px 12px #0008}
+.market .pile i{display:block;margin-top:4px;font-style:normal;font-size:12px;color:#ffb3a0}
+.market .heap{display:block;width:min(100%,118px);margin:0 auto 4px;filter:drop-shadow(0 2px 2px #0008)}
+.market .laid .heap{width:70px;margin:4px auto 0}
+.market .bid{margin:0 auto 10px;max-width:460px}
+.market .bid p{margin:0 0 4px;font-size:15px}
+.market .bid .no{color:#ffb3a0}
+.market .scale{display:flex;align-items:center;justify-content:center;gap:16px}
+.market .scale .btn{min-width:48px;min-height:48px;font-size:24px!important}
+.market .piles{align-items:stretch}.market .pile{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.market .scale span{width:118px}.market .scale span b{font-size:17px}
+.market .row{justify-content:center}
+#strip .chipx.market-day{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+@media(max-width:560px){
+  .market .stall{grid-template-columns:repeat(3,1fr);gap:8px}
+  .market .stall.four{grid-template-columns:1fr 1fr}
+  .market .goods{width:62px;height:62px}.market .your-mat{width:122px;margin:8px auto}.market .your-mat .goods{width:84px;height:84px}
+  .market .mat-of{padding:10px 6px 8px}
+}
+@media(max-height:480px){.market .goods{width:50px;height:50px}.market .your-mat{display:none}.market .stall{margin:8px 0}.market .scale .heap{width:70px}}

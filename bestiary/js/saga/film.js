@@ -6,6 +6,7 @@
 import * as T from 'three';
 import {graphics} from '../display.js';
 import {makeBarley} from './barley.js';
+import {makeWalls} from './walls.js';
 
 const FOV = Math.tan(19 * Math.PI / 180); // the game camera's half height at zoom 1 (38 degrees)
 const side = C => C.aspect >= 1 ? 'desk' : 'phone';
@@ -173,7 +174,7 @@ export function filmSet(set) {
         uniforms: {hour, tall: {value: 800}, low: {value: new T.Vector3(...low)}, size: {value: new T.Vector3(...size)}, tone: {value: new T.Color(tone)}}}));
       motes.frustumCulled = false; motes.renderOrder = 2; root.add(motes);
     }
-    let crops = null, asked = false;
+    let crops = null, asked = false, laid = null, built = false;
     let sea = null; const rise = new T.Vector2(), want = new T.Vector2();
     // The picture brings its own floor, so the plain board furniture steps aside. Tiles stay pickable and show only their hints.
     const hiding = board.S.children.filter(x => x === board.midline || x === board.disc || x === board.dais || x.material === board.floorTrim);
@@ -191,6 +192,7 @@ export function filmSet(set) {
       R.render(board.S, board.C);
     }
     return {
+      film: true, // a picture on a relief: it only looks right from about where it was painted
       A: set.A, root, nocturne: true, paint,
       update(t) {
         stir.value *= Math.exp(-Math.max(0, Math.min(.1, t - last)) * .9); if (stir.value < .01) stir.value = 0; const was = last; last = t;
@@ -214,6 +216,12 @@ export function filmSet(set) {
         if (!crops) { if (!list.length) return; crops = makeBarley(board, hour); root.add(crops.root); }
         crops.set(list, first || board.still);
       },
+      // the House of Stone: the squares with a wall on them, laid and pulled down the same way
+      walls(list) {
+        const first = !built; built = true;
+        if (!laid) { if (!list.length) return; laid = makeWalls(board, hour); root.add(laid.root); }
+        laid.set(list, first || board.still);
+      },
       // fight3d.js calls these: a champion going down, the bell, and the result
       knockout() { if (set.crowd && !board.still) stir.value = Math.max(stir.value, .75); },
       respond(event) { if (set.crowd && !board.still && event !== 'combat') stir.value = 1; },
@@ -222,7 +230,7 @@ export function filmSet(set) {
         board.tiles.forEach((t, i) => { const m = t.material; [m.transparent, m.depthWrite, m.opacity, m.visible] = tileState[i]; m.needsUpdate = true; });
         for (const m of Object.values(shots)) { m.geometry.dispose(); m.material.uniforms.film.value.dispose(); m.material.uniforms.live.value.dispose(); m.material.dispose(); }
         for (const m of [shade, flames, motes, sea]) if (m) { m.geometry.dispose(); m.material.dispose(); }
-        crops?.dispose();
+        crops?.dispose(); laid?.dispose();
         root.clear();
       },
     };

@@ -192,6 +192,14 @@ function* choose(G, q) {
       const rows = q.options.map((t, i) => ({i, s: L.ODDS36(t.n) * L.PAYS[t.n]})).sort((a, b) => b.s - a.s);
       return {do: 'answer', key, kind: q.kind, choice: rows[0].i, why: {k: 'tile', n: q.options[rows[0].i].n, per: Math.round(rows[0].s / 36 * 10) / 10}};
     }
+    case 'mat': {
+      const team = pickTeam(own(me), me.lvl), all = own(me), twin = u => all.filter(x => x.cid === u.cid && x.star === u.star).length > 1, step = q.step, k = key + step;
+      if (step === 'leave') { const u = all.filter(u => !team.includes(u) && R.canLeave(u) && !twin(u)).sort((a, b) => worth(b) - worth(a))[0]; return {do: 'answer', key: k, kind: q.kind, step, choice: u ? u.uid : 'none', cid: u?.cid, why: {k: 'mat', w: u ? 'leave' : 'nothing'}}; }
+      if (step === 'offers') { const u = all.find(x => x.uid === q.uid), top = q.options.map((o, i) => ({...o, i})).sort((a, b) => b.gold - a.gold)[0], sell = R.sellValue(G, u), good = top && top.gold >= sell; return {do: 'answer', key: k, kind: q.kind, step, choice: good ? top.i : 'keep', cid: u.cid, why: {k: 'mat', w: good ? 'take' : 'keep', gold: top?.gold, sell}}; }
+      const purse = R.spendable(G), rows = q.mats.map((o, i) => ({i, o, w: wants(G, o.cid, team)})).filter(x => x.w && KEEN[x.w.k] > 2 && x.o.usual <= purse && R.hasRoom(me, x.o.cid)).sort((a, b) => KEEN[b.w.k] - KEEN[a.w.k] || b.o.usual - a.o.usual);
+      const at = q.put ? {i: q.put.i, o: q.mats[q.put.i]} : rows[0], gold = q.put ? Math.max(q.put.gold, at.o.usual) + 1 : at?.o.usual;
+      return at && gold <= purse ? {do: 'answer', key: k + (q.put ? 2 : ''), kind: q.kind, step, choice: {i: at.i, gold}, cid: at.o.cid, why: {k: 'mat', w: q.put ? 'more' : 'bid', gold}} : {do: 'answer', key: k, kind: q.kind, step, choice: 'none', why: {k: 'mat', w: 'pass'}};
+    }
     case 'labour': {
       const w = R.openCourse(G), near = w && w.cost - (G.wonders[w.id].prog[me.id] || 0) <= 12;
       return {do: 'answer', key, kind: q.kind, choice: near && q.options.includes('bricks') ? 'bricks' : q.options.includes('wages') ? 'wages' : q.options[0], why: {k: 'labour'}};
