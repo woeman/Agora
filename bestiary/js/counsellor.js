@@ -258,6 +258,7 @@ function seatIn(world,h,id,rival) {
     if(wand)wand.gesture=t=>pose.react('cast',t); // the hand sweeps out as the spell leaves
     h.observe=t=>{pose(t);h.settle(t);lightSeat(world,h,rival);wand?.tick(t);};
     h.observe.react=(event,t)=>{pose.react(event,t);wand?.react(event,t);};
+    h.observe.cast=t=>wand?.due(t);
     const t=world.still?0:world.clock?.elapsedTime||0;
     h.observe(t); if(!world.still) h.observe.react('choose',t);
   });

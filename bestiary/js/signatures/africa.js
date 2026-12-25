@@ -164,8 +164,8 @@ export const africa={
       },
       mark(k,e,t){ // one length of linen whips round, twice, and pulls tight
         const {p,col,size}=e,q=ease(t*4),r=(.56-.2*ease((t-.1)/.3))*size,fade=1-ease((t-.62)/.38);
-        ribbon(k,(at,v)=>{const n=e.heading+PI+v*q*12.2,b=r*(1+.1*sin(n*3));at.set(p.x+cos(n)*b,.18+(.16+.72*v)*size+.05*sin(n*2),p.z+sin(n)*b)},.07*size,LINEN,fade,24,k.Y);
-        if(t>.3)ribbon(k,(at,v)=>{const n=e.heading+PI+q*12.2;at.set(p.x+cos(n)*(r+.42*v),.18+(.88-.2*v*v)*size+.1*sin(v*5+t*14)*v,p.z+sin(n)*(r+.42*v))},.06*size,LINEN,fade,5,k.Y);
+        ribbon(k,(at,v)=>{const n=e.heading+PI+v*q*12.2,b=r*(1+.1*sin(n*3));at.set(p.x+cos(n)*b,.18+(.16+.72*v)*size+.05*sin(n*2),p.z+sin(n)*b)},.07*Math.min(size,1.1),LINEN,fade,size>1.8?44:24,k.Y);
+        if(t>.3)ribbon(k,(at,v)=>{const n=e.heading+PI+q*12.2;at.set(p.x+cos(n)*(r+.42*v),.18+(.88-.2*v*v)*size+.1*sin(v*5+t*14)*v,p.z+sin(n)*(r+.42*v))},.06*Math.min(size,1.1),LINEN,fade,5,k.Y);
         k.gleam(near(k,p),.5,col,(1-ease(t*2.6))*.9);k.haze(p,t,e.seed,.55,0xa8946a,.55,4);
         shed(k,p,t*.6,e.seed,6,1,.09,.02,OLD,LINEN,fade,3,e.heading,.6);
       }

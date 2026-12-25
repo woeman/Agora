@@ -59,39 +59,56 @@ export const SEA = new Set(['kraken', 'jormungandr', 'kelpie', 'bahamut', 'marid
 
 // ------------------------------------------------------------------ Scholarly: philosophers as counsel
 // Each has a small boon for anyone (base) and a big one when the board fits (fit(units) -> true). art: ../../art/h/<id>.webp
-// Effects are applied by rules.js through the keys in fx/big: see applyCounsel there.
+// gift and greater: the same two boons as one large number and a few words, for the cards. The full-length paintings are
+// ../../art/counsel/<id>.webp. Effects are applied by rules.js applyLayers; counsel-ledger.js counts what they did.
 export const COUNSEL = [
   {id: 'heraclitus', name: 'Heraclitus', school: 'Everything flows', base: 'Your creatures’ attacks burn for 12 a second over 3 seconds.',
+    gift: ['12', 'burn a second, on every blow'], greater: ['36', 'burn a second, on every blow'],
     big: 'Burn is tripled with three or more fire creatures (Ifrit, Djinn, Firebird, Mushussu…).', fit: u => u.filter(x => FIRE.has(x.cid)).length >= 3},
   {id: 'suntzu', name: 'Sun Tzu', school: 'The art of war', base: 'Your front row strikes first and attacks 15% faster for the first 5 seconds.',
+    gift: ['+15%', 'speed for the front row, first 5 seconds'], greater: ['+25%', 'front row damage, all fight'],
     big: 'With two or more Chinese and Korean creatures, the front row also hits 25% harder all fight.', fit: u => realmCount(u, 'china') >= 2},
   {id: 'diogenes', name: 'Diogenes', school: 'Want nothing', base: 'Your creatures gain 4% health and attack. Cynic style: they dodge more, jeer at whoever missed, and shrug off one heavy blow a fight.',
+    gift: ['+4%', 'health and attack'], greater: ['+15%', 'health and attack for each empty place'],
     big: 'Field fewer creatures than your level allows: +15% health and attack for each empty place (up to four).', fit: (u, ctx) => ctx && ctx.empty > 0},
   {id: 'marcus', name: 'Marcus Aurelius', school: 'The inner citadel', stoic: true, base: 'Your creatures gain 12 armour. Stoic style: they guard, and a fifth of blows glance off. Raids on your lands pass you by.',
+    gift: ['+12', 'armour for everyone'], greater: ['+60', 'armour, growing as the fight goes on'],
     big: 'With two or more Guardians, every creature gains 4 armour a second as the fight goes on (up to 60).', fit: u => kindCount(u, 'guardian') >= 2},
   {id: 'epictetus', name: 'Epictetus', school: 'What is in our power', stoic: true, base: 'Your creatures take 8% less from powers. Stoic style: they guard, and a fifth of blows glance off. Raids on your lands pass you by.',
+    gift: ['−8%', 'damage from powers'], greater: ['100%', 'health for the Deathless who rise'],
     big: 'With two or more Deathless, those that rise come back at full health.', fit: u => kindCount(u, 'deathless') >= 2},
   {id: 'plato', name: 'Plato', school: 'The Forms', base: 'Your creatures gain 6% health.',
+    gift: ['+6%', 'health for everyone'], greater: ['+8%', 'health and damage for every other member of your largest realm'],
     big: 'Creatures of your largest realm (three or more) gain 8% health and damage for every other member of that realm.', fit: u => Math.max(0, ...Object.values(countBy(u, d => d.realm))) >= 3},
   {id: 'laozi', name: 'Laozi', school: 'The way that yields', base: 'Your creatures heal 1% of their health a second.',
+    gift: ['1%', 'health back every second'], greater: ['3%', 'health back every second'],
     big: 'With two or more Chinese and Korean or Japanese creatures, they heal 3% a second.', fit: u => realmCount(u, 'china') + realmCount(u, 'japan') >= 2},
   {id: 'socrates', name: 'Socrates', school: 'Know that you do not know', base: 'Rivals start every fight with their power emptied. Socratic style: each creature’s first blow freezes its target mid-swing.',
+    gift: ['0', 'power for rivals at the start'], greater: ['1.5s', 'stun on their whole front row'],
     big: 'With two or more Tricksters, the rival front row is also stunned for 1.5 seconds as the fight opens.', fit: u => kindCount(u, 'trickster') >= 2},
   {id: 'aristotle', name: 'Aristotle', school: 'The golden mean', base: 'Your creatures gain 5% attack speed.',
+    gift: ['+5%', 'attack speed'], greater: ['+15%', 'health, attack and speed'],
     big: 'With four or more different kinds and none fielded more than twice, everything gains 15% health, attack and speed.', fit: u => { const k = countBy(u, d => d.kinds[0]); return Object.keys(k).length >= 4 && Math.max(...Object.values(k)) <= 2; }},
   {id: 'hobbes', name: 'Hobbes', school: 'Leviathan', base: 'Your costliest creature gains 20% health.',
+    gift: ['+20%', 'health for your costliest creature'], greater: ['+60%', 'health for your costliest creature'],
     big: 'With a dragon or a five on the floor, it gains 60% health and 25% damage, and its allies 10 armour.', fit: u => u.some(x => byId[x.cid].cost >= 5)},
   {id: 'nietzsche', name: 'Nietzsche', school: 'Become who you are', base: 'Creatures below half health deal 15% more.',
+    gift: ['+15%', 'damage below half health'], greater: ['+25%', 'damage from two and three stars'],
     big: 'Your two- and three-star creatures deal 25% more all fight.', fit: u => u.filter(x => x.star >= 2).length >= 3},
   {id: 'descartes', name: 'Descartes', school: 'Doubt until certain', base: 'Your first creature to fall each fight rises at 40% health.',
+    gift: ['1', 'fallen creature rises'], greater: ['2', 'fallen creatures rise'],
     big: 'With two or more Hexers or Sorcerers, your first two to fall rise, at 40%.', fit: u => u.filter(x => ['hexer', 'sorcerer'].includes(byId[x.cid].role)).length >= 2},
   {id: 'smith', name: 'Adam Smith', school: 'The wealth of nations', econ: true, base: '+1 gold of interest each round.',
+    gift: ['+1', 'gold every round'], greater: ['+3', 'gold every round'],
     big: 'Holding a trade route: +3 gold each round instead.', fit: (u, ctx) => ctx && ctx.routes > 0},
   {id: 'keynes', name: 'Keynes', school: 'Spend in the slump', econ: true, base: 'Get back 25% of the gold you spent last round.',
+    gift: ['25%', 'of your spending comes back'], greater: ['50%', 'of your spending comes back'],
     big: 'On a losing streak of two or more, get back 50%.', fit: (u, ctx) => ctx && ctx.streak <= -2},
   {id: 'confucius', name: 'Confucius', school: 'Ritual and order', base: 'Creatures beside an ally gain 8 armour.',
+    gift: ['+8', 'armour beside an ally'], greater: ['+25', 'armour beside an ally'],
     big: 'On a win streak of two or more, they gain 25 armour and 10% damage.', fit: (u, ctx) => ctx && ctx.streak >= 2},
   {id: 'epicurus', name: 'Epicurus', school: 'A quiet pleasure', base: 'Heal 2 health after every fight you win.',
+    gift: ['+2', 'health after a win'], greater: ['+5', 'health after a win'],
     big: 'With a Mystic on the floor, heal 5, and your healers heal 30% more.', fit: u => u.some(x => byId[x.cid].role === 'mystic')},
 ];
 // The Middle East's three: the whole counsel pool in Saga, Quick Play and the Sundering (rules.js counselPool).
@@ -100,12 +117,15 @@ export const COUNSEL = [
 export const SAGA_COUNSEL = [
   {id: 'ibnsina', name: 'Ibn Sina', school: 'The floating man', saga: true, head: 'avicenna',
     base: 'Your creatures start each fight shielded for 8% of their health. They know they exist. That is most of the job.',
+    gift: ['8%', 'shield on every creature'], greater: ['25%', 'shield on every creature'],
     big: 'With two or more Guardians, the shield is 25%, and your Guardians take 15% less from powers.', fit: u => kindCount(u, 'guardian') >= 2},
   {id: 'alfarabi', name: 'Al-Farabi', school: 'The ideal city', saga: true,
     base: 'Your creatures’ power fills 10% faster.',
+    gift: ['+10%', 'faster powers'], greater: ['+25%', 'faster powers beside an ally'],
     big: 'With two or more Tricksters, the city is ideal: creatures beside an ally attack 12% faster and fill power 25% faster.', fit: u => kindCount(u, 'trickster') >= 2},
   {id: 'alghazali', name: 'Al-Ghazali', school: 'Causes are an illusion', saga: true,
     base: 'Your creatures dodge 6% more. The blow was never going to land. Probably.',
+    gift: ['6%', 'of blows never land'], greater: ['12%', 'of blows never land'],
     big: 'With two or more Deathless, those that rise come back at 70% health, and everyone dodges 12% more.', fit: u => kindCount(u, 'deathless') >= 2},
 ];
 // Africa's three, the counsel of Saga's second region. What each boon does comes from an idea the philosopher really held:
@@ -114,12 +134,15 @@ export const SAGA_COUNSEL = [
 export const AFRICA_COUNSEL = [
   {id: 'ibnkhaldun', name: 'Ibn Khaldun', school: 'Group feeling', saga: true,
     base: 'Your creatures beside an ally gain 4% health and damage.',
+    gift: ['+4%', 'health and damage beside an ally'], greater: ['+12%', 'health and damage beside an ally'],
     big: 'With two or more Beasts, 12%. But only 6% while no keeper has more health than you: comfort ruins everybody.', fit: u => kindCount(u, 'beast') >= 2},
   {id: 'amo', name: 'Anton Wilhelm Amo', school: 'The unfeeling mind', saga: true,
     base: 'Your creatures are stunned for 15% less time. The body feels it. The mind has other work.',
+    gift: ['−15%', 'time spent stunned'], greater: ['−50%', 'time spent stunned'],
     big: 'With two or more Deathless, half as long, and your creatures take 12% less from powers.', fit: u => kindCount(u, 'deathless') >= 2},
   {id: 'hypatia', name: 'Hypatia', school: 'The straight line', saga: true,
     base: 'Three of your creatures in an unbroken straight line deal 5% more damage. Diagonals count.',
+    gift: ['+5%', 'damage in a straight line'], greater: ['+15%', 'damage in a straight line'],
     big: 'With three or more from the Nile, 15% more, and 15 armour.', fit: u => realmCount(u, 'nile') >= 3},
 ];
 COUNSEL.push(...SAGA_COUNSEL, ...AFRICA_COUNSEL);

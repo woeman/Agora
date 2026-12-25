@@ -7,7 +7,7 @@ const S = await import('../bestiary/modes/js/saga-progress.js'), {STORY, sceneHt
 const {CREATURES} = await import('../bestiary/js/data.js'), {LORE} = await import('../bestiary/js/lore.js');
 const words = s => s.trim().split(/\s+/).length;
 
-assert.deepEqual(Object.keys(STORY).map(Number), S.ENCOUNTERS.map(e => e.n), 'every encounter has its scenes');
+assert.deepEqual(Object.keys(STORY).map(Number), [...S.ENCOUNTERS, ...S.BOSSES].map(e => e.n), 'every encounter and boss has its scenes');
 for (const [n, both] of Object.entries(STORY)) for (const when of ['before', 'after']) {
   const s = both[when];
   assert(words(s.say) <= 50, `${n} ${when}: the scene on the main path is ${words(s.say)} words, keep it to 50`);
