@@ -44,6 +44,7 @@ jobs:
       - run: node tools/test-saga-story.mjs
       - run: node tools/test-item-uses.mjs
       - run: node tools/test-shallows.mjs
+      - run: node tools/test-coach.mjs
       - run: node tools/test-descent.mjs
       - run: node tools/test-counsel-seat.mjs
       - run: node tools/test-counsel-ledger.mjs

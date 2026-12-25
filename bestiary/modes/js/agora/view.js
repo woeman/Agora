@@ -38,6 +38,7 @@ import './tutorial.js';
 import './parl-howto.js';
 import {emblemArt, EMOJI} from './emblems.js';
 import {fillWaffle} from '../../../js/waffle.js';
+import {openCoach} from './coach.js';
 import {howTo, LAYER_TIPS, SAGA_TIPS, FIRST_STEPS, ORACLE_PAGES, DESCENT_PAGES} from './howto.js';
 
 const $ = id => document.getElementById(id);
@@ -65,8 +66,8 @@ const previewOnly = Q.get('preview') === '1';
 let exhibition=previewOnly && Q.get('chronicle')==='1' && Q.get('mode')==='classic';
 const T = window.AgoraTut, TUT = !previewOnly && !auto && Q.get('tut') !== '0';
 if (Q.get('tut') === 'reset') T.reset();
-let guided = false;
-const tipOK = () => TUT && G && !G.setup.lesson && Object.keys(G.on).length && !busy && !T.busy() && !$('modal').classList.contains('show');
+let guided = false, coach = null; // coach: Socrates (coach.js), made at the foot of this file
+const tipOK = () => TUT && !coach?.on && G && !G.setup.lesson && Object.keys(G.on).length && !busy && !T.busy() && !$('modal').classList.contains('show');
 const drawn = t => ({...t, svg: emblemArt(EMOJI[t.icon]), list: t.list?.map(([i, b, r]) => [i, b, r, emblemArt(EMOJI[i])])}); // a card's emoji gives way to its emblem where there is one
 const sagaTip = k => k === 'monumental' && R.inFinale(G) ? 'saga-sea' : G?.setup.saga && SAGA_TIPS[k] ? 'saga-' + k : k; // Saga plays some layers by rules of its own
 function tipOnce(k) { if (G?.descent && ['loss', 'level', 'hatched'].includes(k)) return; const id = 'tip-' + sagaTip(k), t = sagaTip(k) !== k ? SAGA_TIPS[sagaTip(k).slice(5)] : LAYER_TIPS[k]; if (!tipOK() || T.seen(id) || !t) return; T.tip(id, {kicker: 'New', ...drawn(t)}); }
@@ -318,7 +319,7 @@ function guide() {
 }
 
 // ================================================================== drawing the game
-function render() { if (!G) return; if (R.inFinale(G) && !busy) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, G.act === 5 ? 1 : 0); if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); drawWater(); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); fitStrip(); persist(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
+function render() { if (!G) return; if (R.inFinale(G) && !busy) seaLevel(R.atSea(G, R.you(G)) ? 1 : 0, G.act === 5 ? 1 : 0); if(!busy)soundPhase(G.over?'results':'planning'); dismissReadout(); applyArenaPresentation(G.region || G.home); drawWater(); armyBack(); drawStats(); drawLobby(); drawStrip(); drawSky(); drawCouncil(); drawFloor(); drawBench(); drawTray(); drawShop(); drawSel(); drawTraits(); drawLog(); planning(); fitStrip(); persist(); coach?.refresh(); if (Object.keys(G.on).length) setTimeout(tipsNow, 600); }
 let preview = null, expanded = false;
 function watching(me) {
   if (R.openingCounsel(G)) {
@@ -1191,7 +1192,7 @@ $('traits').onclick = e => {
 function drawLog() { $('log').innerHTML = G.log.slice().reverse().map(l => `<p><b>${l.r}</b>${esc(l.s)}</p>`).join(''); }
 
 // ================================================================== picks (blessing, counsel, relic, tile, carousel, statesman, senate)
-function modal(html, wide = true) { dismissReadout(); hideTip(); $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); $('box').scrollTop=0; $('box').querySelector('[data-done]')?.focus({preventScroll:true}); }
+function modal(html, wide = true) { dismissReadout(); hideTip(); $('box').className = 'box pan' + (wide ? ' wide' : ''); $('box').innerHTML = html; $('modal').classList.add('show'); $('box').scrollTop=0; $('box').querySelector('[data-done]')?.focus({preventScroll:true}); if (G?.pending.length) coach?.refresh(true); }
 function close() { $('modal').classList.remove('show'); }
 const shownHall = new WeakSet();
 function next(forceChoice = false) {
@@ -1202,7 +1203,7 @@ function next(forceChoice = false) {
   if (!forceChoice && R.openingCounsel(G)) {
     close(); render();
     // the cards come out by themselves once; after that they are a tap away on the board
-    if (!shownHall.has(G) && !guided) { shownHall.add(G); const game = G; setTimeout(() => { if (G === game && !busy && R.openingCounsel(G) && !$('modal').classList.contains('show')) next(true); }, 700); }
+    if (!shownHall.has(G) && !guided && !coach?.on) { shownHall.add(G); const game = G; setTimeout(() => { if (G === game && !busy && R.openingCounsel(G) && !$('modal').classList.contains('show')) next(true); }, 700); }
     return;
   }
   const me = R.you(G), ctx = R.ctxOf(G, me);
@@ -1336,7 +1337,7 @@ function menu() {
   // Will (Dec 18): a short menu. The Armoury, traits and views live on the board; C and S still open the chronicle and star ranks.
   const arena = G.descent ? D.BANDS[D.bandAt(G.descent.depth)].name + ', depth ' + G.descent.depth + '.' : G.setup.saga ? 'Saga ' + Saga.title(sagaHere()) + '.' : sagaPreview(G) ? PREVIEW_ARENAS[sagaPreview(G)].name + '.' : inShrine(G) ? 'Drowned Shrine.' : G.setup.sundering ? 'The Sundering · ' + (depth(G)==='gate' ? 'the court falls when the first keeper is out.' : 'the Sundering Depths.') : (G.setup.shallows ? arenaOf(G.setup.shallows.arena).name : arenaName('sapphire-nocturne')) + '.';
   modal(`<h2>Menu</h2><p class="fine">Arena: ${arena}${on.length ? '<br>Layers: ' + on.map(l => esc(l.name)).join(', ') : ''}</p>
-    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button><button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? `<button class="btn" data-a="change">${G.descent ? 'The Shallows' : 'Change match'}</button>` : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
+    <div class="row"><button class="btn pri" data-a="close">Back to the game</button>${G.history?.length&&!G.setup.lesson?'<button class="btn" data-a="chronicle">Match chronicle</button>':''}<button class="btn" data-a="how">How to play</button>${G.setup.lesson||!coach?.knows?'':`<button class="btn" data-a="coach" aria-pressed="${coach.on}">Socrates: ${coach.on?'on':'off'}</button>`}<button class="btn" data-a="speed">Fight speed: ${speed}×</button><button class="btn" data-a="again">Start again</button>${G.setup.shallows ? `<button class="btn" data-a="change">${G.descent ? 'The Shallows' : 'Change match'}</button>` : ''}<button class="btn" data-a="setup">${G.setup.saga ? 'Saga map' : 'Main menu'}</button></div>
     <details class="mix"><summary>Sound</summary>${soundPanel()}</details>`, false);
   for(const slider of $('box').querySelectorAll('[data-mix]'))slider.oninput=()=>{
     setSoundLevel(slider.dataset.mix,Number(slider.value));
@@ -1347,6 +1348,7 @@ function menu() {
     if(a==='chronicle')return showChronicle();
     if (a === 'speed') { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; localStorage.setItem('agora-modes-speed', speed); return menu(); }
     if (a === 'how') { close(); return howToFor(null); }
+    if (a === 'coach') { close(); return coach.set(!coach.on); }
     if (a === 'again') { close(); return askLeave(restart, 'Start again?', 'Start again'); }
     if (a === 'change') { close(); return askLeave(() => leaveGame()); }
     if (a === 'setup') { close(); return askLeave(() => G.setup.shallows ? leaveGame('../../index.html') : leaveGame()); }
@@ -1542,6 +1544,7 @@ function fight() {
     if (!G.over && G.descent && D.arenaFor(G) !== bandShown) await crossBand();
     busy = false;
     if (res) {
+      coach?.fought(res.won ? 'won' : res.lost ? 'lost' : 'draw');
       recordBattle(F.B,res,rd.label,opening);
       if (G.setup.lesson){soundPhase('planning');return lessonResult(reversed)}
       const parts = [];
@@ -2063,6 +2066,27 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'd') $('shopbar').querySelector('[data-a=roll]').click();
   if (e.key.toLowerCase() === 'f') $('shopbar').querySelector('[data-a=xp]').click();
 });
+
+// ------------------------------------------------------------------ Socrates the coach (coach.js)
+// His moves go through the same functions a tap does. `run` makes the move in the rules; false means it was refused.
+if (!auto && !previewOnly) coach = openCoach({game: () => G, busy: () => busy, toast,
+  act(m, run) {
+    sel = null; inspecting = false; let ok;
+    switch (m.do) {
+      case 'fight': return fight();
+      case 'buy': recruit(m.slot, m.cid); return R.you(G).shop[m.slot] !== m.cid;
+      case 'sell': ok = [...R.you(G).bench]; unitAction('sell', m.uid); return ok.length > R.you(G).bench.length;
+      case 'roll': ok = run(); if (ok) previous = []; sfx(pick3('whoosh'), .4); break; // final, like the button
+      case 'answer': {
+        const senate = m.kind === 'senate'; ok = R.openingCounsel(G) ? change(run) : run();
+        if (senate) { const g = G.log.at(-1); if (g) toast(g.s, 3500); render(); }
+        next(); return ok;
+      }
+      default: ok = change(run); if (ok) sfx(m.do === 'xp' ? 'levelup' : m.do === 'stand' ? pick3('thud') : 'coin', .35);
+    }
+    render(); if (m.do === 'lay') tellBuilt();
+    return ok;
+  }}, Q.get('coach'));
 
 // ------------------------------------------------------------------ start
 // a creature's joke entry is fetched when its myth is first opened (toggle doesn't bubble, so it is caught on the way down)

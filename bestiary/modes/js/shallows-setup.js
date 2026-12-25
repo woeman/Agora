@@ -76,3 +76,6 @@ export function matchOptions(search) {
   return {layers: setup.layers, region: 'mideast', quick: setup.rivals === 3, prototypeGame: true,
     shallows: {arena: setup.arena, all: setup.all, champions: chosen(setup, 'champions'), relics: chosen(setup, 'relics'), wonders: chosen(setup, 'wonders')}};
 }
+
+// "Watch him win": Socrates plays this whole match himself (agora/coach.js). A fixed deal, so that he does win it.
+export const COACH_MATCH = 'arena=sapphire-nocturne&layers=scholarly&rivals=3&seed=5&coach=play';
