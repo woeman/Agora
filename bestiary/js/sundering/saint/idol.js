@@ -243,8 +243,26 @@ export function createSaint(scene,q){
  niche.scale.set(1.52,2.27,.719);niche.position.set(0,-.93,-.592);idol.add(niche);
  const key=new T.PointLight(0xfff5e4,91,23,2),rim=new T.PointLight(0xa2e7eb,38,19,2);
  scene.add(key,rim);rim.position.set(14,12,-10);
+ // She seems asleep when the page opens. Then the eyes part, find you, and follow the pointer a beat too late.
+ let awake=0,gx=0,gy=0,turn=0;
+ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+ function watch(f){
+  const eyes=ash.watch.value,{still,pointer}=f,dt=f.dt||0;
+  if(still){eyes.set(.62,0,0,.75);idol.rotation.z=-.04;return}
+  awake+=dt;ash.weep.value=awake;
+  // Whoever has not moved for a while is simply stared at.
+  const idle=(performance.now()-(pointer?.at||-1e6))>9000,k=1-exp(-dt*(idle?.55:1.5));
+  gx+=((idle?0:clamp(pointer.x-.38,-1,1))-gx)*k;gy+=((idle?0:clamp(pointer.y-.35,-1,1))-gy)*k;
+  turn+=((idle?0:clamp(pointer.x-.38,-1,1))-turn)*(1-exp(-dt*.35));
+  const beat=awake%17.3,blink=awake>17?smooth(0,.55,beat)*(1-smooth(.8,2.3,beat)):0;
+  const parted=smooth(2.2,6.4,awake)*(.62+.05*sin(awake*.31));
+  // When the great shadow passes over and the lamps drown, the eyes are the last thing left.
+  eyes.set(max(parted*(1-blink),1.05*f.eclipse),gx+.05*sin(awake*.9)*sin(awake*.23),gy,.72+.9*f.eclipse);
+  idol.rotation.y+=.055*turn;idol.rotation.z=-.04-.045*smooth(5,40,awake)-.012*sin(awake*.13);
+ }
  return f=>{
   const t=f.t;drapery(t*.67,0,0,.96);
+  watch(f);
   key.position.set(3.6+1.1*sin(.234*t),11.44+.84*cos(.132*t),-2.4);
   key.intensity=(87+14*sin(.83*t)+21*cos(.486*t))*(1-.94*f.eclipse);
   rim.intensity=(44+8*sin(.493*t))*(1-.86*f.eclipse);

@@ -16,7 +16,6 @@ body{margin:0;display:grid;min-height:100vh;min-height:100svh;align-items:center
 header{display:flex;gap:10px;position:absolute;right:calc(22px + env(safe-area-inset-right));top:calc(20px + env(safe-area-inset-top));z-index:1}
 .round{width:44px;height:44px;padding:11px;clip-path:circle();border-radius:50%}
 .round svg{width:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#audio[aria-pressed=true] .mute,#audio[aria-pressed=false] .waves{display:none}
 main{--width:clamp(320px,32vw,540px);width:var(--width);margin-left:calc(7.7vw + env(safe-area-inset-left));padding:36px 0;text-align:center}
 .seal{color:var(--gold);filter:drop-shadow(0 2px 5px #190e08);margin:auto;width:51%}
 .seal svg{width:100%;display:block}
