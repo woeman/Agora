@@ -1,52 +1,66 @@
 /* A fold-out scorebook. Tabular numbers and fixed slots keep values steady. */
 .meter {
   --ink:#fff5d8; --edge:#d9b572; --tone:#7ce6e2; --deep:#168999;
+  --foe:#ffb08c; --foe-deep:#c75b61;
   position:fixed; z-index:18; top:calc(64px + env(safe-area-inset-top));
   right:calc(14px + env(safe-area-inset-right)); color:var(--ink);
-  width:min(234px, calc(100vw - 28px)); font:500 13px/1.3 system-ui,sans-serif;
+  width:min(316px, calc(100vw - 28px)); font:500 13px/1.3 system-ui,sans-serif;
   border:1px solid #c39d5b99; border-radius:14px 4px;
   background:linear-gradient(135deg,#162732f5,#09111bee 65%);
   box-shadow:inset 0 0 0 3px #0b151c88,0 5px 24px #0005;
   font-variant-numeric:tabular-nums; color-scheme:dark;
 }
-.meter.enemy {--tone:#ffb08c;--deep:#c75b61}
 .meter button,.meter select {
   background:none; border:0; color:inherit; margin:0; padding:0; font:inherit;
   cursor:pointer; letter-spacing:0; min-width:0; text-transform:none
 }
 .meter :focus-visible,.rival-report summary:focus-visible{outline:2px solid var(--tone,#7ce6e2);outline-offset:2px}
 .meter button:hover,.meter select:hover{background:#ffffff0d}
-.meter .meter-head {display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:5px 12px;border-radius:inherit}
-.meter-head i{width:3px;height:15px;background:var(--tone);box-shadow:-5px 5px var(--tone),5px -3px var(--tone);margin:0 5px;transform:scaleY(.7)}
-.meter-head b {color:var(--edge);transform:translateY(2px)}
-.meter-head[aria-expanded=false] b{transform:rotate(180deg) translateY(2px)}
-.meter-head strong{margin-left:auto;font-size:16px;color:var(--tone)}
-.meter-head span,.meter li span,.meter-tools button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.meter-tools {display:grid;grid-template-columns:1fr 1fr 1.48fr;gap:2px;padding:0 7px 7px;border-bottom:1px solid #fbd99b36}
-.meter-tools :is(select,button) {border-radius:5px;font-size:12px;padding:0 3px;min-height:34px}
-.meter-tools option {background:#0b1b23}
-.meter-tools select{border:1px solid #c39d5b55}
-.meter-tools [aria-pressed=true] {background:#8adee41a;color:var(--tone);box-shadow:inset 0 -2px var(--tone)}
-.meter ol {margin:0;padding:3px 10px;max-height:min(54dvh,calc(100dvh - 300px - env(safe-area-inset-top)));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.meter li {display:grid;grid-template-columns:35px 1fr auto;grid-template-rows:22px 5px;align-content:center;align-items:center;gap:3px 7px;min-height:46px}
-.meter li+li{border-top:1px solid #eed4a011}
-.meter li i {grid-column:2/4;overflow:hidden;border-radius:4px;height:5px;background:#0009}
-.meter em {display:block;height:100%;background:linear-gradient(90deg,var(--deep),var(--tone));transform-origin:left;transition:transform .19s ease-out}
-.meter small{font-size:9px;color:var(--edge)}
-.meter-art {grid-row:1/3;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:50%;height:35px;background:radial-gradient(#51636a,#101922);box-shadow:0 0 0 1px #d9b57288}
+.meter .meter-head {display:grid;grid-template-columns:1fr auto 1fr;gap:4px 8px;align-items:end;width:100%;min-height:48px;padding:6px 12px 8px;border-radius:inherit}
+.meter-head small,.meter-head strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meter-head small{font-size:11px;text-transform:capitalize;color:#cfd8da}
+.meter-head strong{font-size:16px;line-height:1.15}
+.meter-you,.meter-foe,.meter-what{min-width:0}
+.meter-you{text-align:left}.meter-you strong{color:var(--tone)}
+.meter-foe{text-align:right}.meter-foe strong{color:var(--foe)}
+.meter-what{text-align:center}.meter-what small{color:var(--edge)}
+.meter-what b{display:block;color:var(--edge);line-height:1;height:12px}
+.meter-head[aria-expanded=false] .meter-what b{transform:rotate(180deg)}
+/* Your share of the two totals pushes against theirs. */
+.meter-tug{grid-column:1/-1;display:block;height:6px;border-radius:4px;overflow:hidden;position:relative;background:linear-gradient(90deg,var(--foe),var(--foe-deep))}
+.meter-tug:after{content:'';position:absolute;inset:0 auto 0 calc(50% - 1px);width:2px;background:#fff5d8}
+.meter-sides{display:grid;grid-template-columns:1fr 1fr;max-height:min(58dvh,calc(100dvh - 300px - env(safe-area-inset-top)));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-top:1px solid #fbd99b36}
+.meter ol{list-style:none;margin:0;padding:3px 8px;min-width:0}
+.meter .theirs{border-left:1px solid #fbd99b36}
+.meter li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:18px 5px;align-content:center;align-items:center;gap:3px 6px;min-height:40px}
+.meter li span{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meter li b{font-size:12px}
+.meter li i{grid-column:2/4;overflow:hidden;border-radius:4px;height:5px;background:#0009}
+.meter em{display:block;height:100%;background:linear-gradient(90deg,var(--deep),var(--tone));transform-origin:left;transition:transform .19s ease-out}
+/* Their side is a mirror: faces on the outer edge, bars growing outwards from it. */
+.theirs li{grid-template-columns:auto minmax(0,1fr) 30px}
+.theirs .meter-art{grid-column:3}
+.theirs li b{grid-area:1/1}
+.theirs li span{grid-area:1/2;text-align:right}
+.theirs li i{grid-area:2/1/3/3}
+.theirs em{background:linear-gradient(270deg,var(--foe-deep),var(--foe));transform-origin:right}
+.meter-art{grid-row:1/3;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:50%;height:30px;background:radial-gradient(#51636a,#101922);box-shadow:0 0 0 1px #d9b57288}
 .meter-art img{height:100%;width:100%;object-fit:cover;transform:scale(1.3);transform-origin:50% 20%}
-.meter .fallen .meter-art {filter:grayscale(1);opacity:.65}
-.meter .fallen .meter-art:after{content:'×';position:absolute;inset:auto 0 0 auto;background:#000b;padding:0 5px}
-.meter footer{font-size:11px;color:#bfcbcf;padding:7px 10px 10px;text-align:center}
+.meter-art small{position:absolute;inset:auto 0 0;text-align:center;font-size:7px;line-height:9px;color:#ffdf8f;background:#000a}
+.meter .fallen .meter-art{filter:grayscale(1);opacity:.65}
+.meter .fallen .meter-art:after{content:'×';position:absolute;inset:0;display:grid;place-items:center;font-size:20px;line-height:1}
+.meter-tools{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-top:1px solid #fbd99b36;font-size:12px;color:#cfd8da}
+.meter-tools select{border:1px solid #c39d5b55;border-radius:5px;font-size:12px;padding:0 6px;min-height:34px}
+.meter-tools option{background:#0b1b23}
 .rival-report summary{cursor:pointer;color:#eacb8d;padding:10px 0}
 @media(max-width:700px),(max-aspect-ratio:1/1){
- .meter:has([aria-expanded=false]) {width:min(204px,64vw)}
+ .meter:has([aria-expanded=false]) {width:min(232px,66vw)}
  .meter {top:calc(53px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right))}
- .meter-tools :is(select,button){min-height:42px}
+ .meter-tools select{min-height:42px}
 }
 @media(max-height:460px){
- .meter{top:calc(4px + env(safe-area-inset-top));right:6px;width:200px}
- .meter ol{max-height:calc(100dvh - 174px)}
- .meter footer{display:none}
+ .meter{top:calc(4px + env(safe-area-inset-top));right:6px;width:232px}
+ .meter-sides{max-height:calc(100dvh - 174px)}
+ .meter li span{visibility:hidden}
 }
 @media(prefers-reduced-motion:reduce){.meter em{transition:none}}
