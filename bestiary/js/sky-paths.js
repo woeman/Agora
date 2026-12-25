@@ -2,6 +2,8 @@
 // simulation seconds. These profiles affect presentation only.
 // period, lateral radius, depth radius, altitude, wing frequency, bank, path
 export const flights={
+  bennu:      [9.6,2.74,3.09,1.98,5.0,.31,'thermal'],
+  sasabonsam: [6.7,2.68,2.97,1.62,7.0,.47,'dart'],
   roc:        [11.1,4.43,5.12,2.18,5.3,.41,'perimeter'],
   huma:       [9.3,2.92,2.69,1.85,6.7,.43,'eight'],
   simurgh:    [10.1,2.79,3.14,2.16,4.6,.26,'thermal'],

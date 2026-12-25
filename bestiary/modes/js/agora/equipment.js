@@ -7,14 +7,16 @@ const paintings = [
   'cloak+rod cloak+sword cloak+tear girdle+girdle girdle+glove girdle+mail girdle+rod girdle+sword girdle+tear glove+glove glove+mail glove+rod',
   'glove+tear mail+mail mail+rod mail+sword mail+tear rod+rod rod+sword rod+tear sword+sword sword+tear tear+tear chest',
   'glove+sword girtablilu humbaba pazuzu peri ghoul jormungandr kraken apep anzu mushussu lamassu tiamat kusarikku manticore simurgh',
-  'zahhak huma karkadann whitediv nasnas djinn bahamut roc ifrit marid falak garuda fafnir magic compass helm'
+  'zahhak huma karkadann whitediv nasnas djinn bahamut roc ifrit marid falak garuda fafnir magic compass helm',
+  'mummy ammit jackal sphinx bennu scarab sobek anansi ijapa ninki sasabonsam buffalo kholumolumo hai-uri grootslang draugr',
+  'fenrir sleipnir banshee field'
 ];
 export const atlas=new Map();
 paintings.forEach((row,sheet)=>row.split(' ').forEach((name,i)=>atlas.set(name,[sheet,i])));
 export function icon(id) {
   if(isComp(id))return '<span class="relic-art" data-part="'+id+'" aria-hidden="true"></span>';
   const [sheet,i]=atlas.get(id)||atlas.get('magic');
-  const y=Math.floor(i/4)*100/(sheet<3?2:3);
+  const y=Math.floor(i/4)*100/(sheet<3?2:3); // the last sheet is a single row, always y 0
   return '<span class="relic-art" data-sheet="'+sheet+'" style="background-position:'+((i%4)*100/3)+'% '+y+'%" aria-hidden="true"></span>';
 }
 export const bonuses=id=>itemStats(id);

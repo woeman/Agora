@@ -31,6 +31,9 @@ export const LAYERS = [
   // Saga only (the Middle East act). Not part of any preset.
   {id: 'water',      name: 'Water',       icon: '🌊', line: 'The tide rises',
     txt: 'The tide rises every stage. One square of your floor is flooded. From waist-deep on, Marid and Bahamut are at high tide. Wild rounds bring shrine guardians up in the rain.'},
+  // Saga only (the Africa act).
+  {id: 'fields',     name: 'Fields',      icon: '🌾', line: 'Win ground and keep it',
+    txt: 'Win a fight and the square your best survivor started on becomes your field. Whoever starts a fight on a field is tougher, and every field pays gold at harvest. Beat a keeper who has fields and you take their newest instead.'},
 ];
 export const LAYER = Object.fromEntries(LAYERS.map(l => [l.id, l]));
 
@@ -105,7 +108,31 @@ export const SAGA_COUNSEL = [
     base: 'Your creatures dodge 6% more. The blow was never going to land. Probably.',
     big: 'With two or more Deathless, those that rise come back at 70% health, and everyone dodges 12% more.', fit: u => kindCount(u, 'deathless') >= 2},
 ];
-COUNSEL.push(...SAGA_COUNSEL);
+// Africa's three, the counsel of Saga's second region. What each boon does comes from an idea the philosopher really held:
+// Ibn Khaldun's group feeling, which wins power and is softened by it; Amo's case that the mind does not feel, only the
+// body does; Hypatia's geometry.
+export const AFRICA_COUNSEL = [
+  {id: 'ibnkhaldun', name: 'Ibn Khaldun', school: 'Group feeling', saga: true,
+    base: 'Your creatures beside an ally gain 4% health and damage.',
+    big: 'With two or more Beasts, 12%. But only 6% while no keeper has more health than you: comfort ruins everybody.', fit: u => kindCount(u, 'beast') >= 2},
+  {id: 'amo', name: 'Anton Wilhelm Amo', school: 'The unfeeling mind', saga: true,
+    base: 'Your creatures are stunned for 15% less time. The body feels it. The mind has other work.',
+    big: 'With two or more Deathless, half as long, and your creatures take 12% less from powers.', fit: u => kindCount(u, 'deathless') >= 2},
+  {id: 'hypatia', name: 'Hypatia', school: 'The straight line', saga: true,
+    base: 'Three of your creatures in an unbroken straight line deal 5% more damage. Diagonals count.',
+    big: 'With three or more from the Nile, 15% more, and 15 armour.', fit: u => realmCount(u, 'nile') >= 3},
+];
+COUNSEL.push(...SAGA_COUNSEL, ...AFRICA_COUNSEL);
+export const SAGA_COUNSELS = {mideast: SAGA_COUNSEL, africa: AFRICA_COUNSEL}; // by region
+// every creature that stands in a straight run of three or more: along a row, down a column or on a diagonal
+export function inLine(units) {
+  const at = new Map(units.map(u => [u.c + ',' + u.r, u])), out = new Set();
+  for (const u of units) for (const [x, y] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const run = [0, 1, 2].map(k => at.get((u.c + x * k) + ',' + (u.r + y * k)));
+    if (run.every(Boolean)) run.forEach(v => out.add(v));
+  }
+  return out;
+}
 export const SAGA_COUNSEL_IDS = SAGA_COUNSEL.map(c => c.id);
 export const COUNSEL_BY = Object.fromEntries(COUNSEL.map(c => [c.id, c]));
 export const COUNSEL_ROUNDS = ['2-1', '3-2', '4-2'];
@@ -301,7 +328,7 @@ export const SAGA_HP = 60;
 //   nemeses  when you carry a champion every rival carries one too, at the same stars and scars; this many of them are nemeses,
 //            picked to counter yours. All of them follow your rules: held back until a condition is met, then paid for.
 // Tuned with tools/playtest-saga.mjs.
-export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}};
+export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}, 4: {drops: 1.5, nemeses: 1}, 5: {drops: 1.5, nemeses: 1}, 6: {drops: 1.5, nemeses: 1}, 7: {drops: 1.5, nemeses: 1}};
 // Who hunts whom. In 28,000 test fights the creature alone hardly mattered (within about 6 points), so a nemesis also gets an
 // edge that answers your kind of champion (applyLayers in rules.js). One that costs less than your champion is also that
 // much bigger, GAP for each gold between them.
@@ -310,6 +337,8 @@ export const SAGA_FOES = {2: {drops: 1, nemeses: 1}, 3: {drops: 1.5, nemeses: 1}
 //   near   fights in front without the bulk: a wall, with WALL more health
 export const EDGE = {gap: .12, shred: .5, pierce: .1, wall: .1};
 export const NEMESES = {far: ['ghoul', 'nasnas', 'peri'], tank: ['mushussu', 'ifrit', 'djinn', 'pazuzu'], near: ['girtablilu', 'kusarikku', 'humbaba', 'whitediv', 'bahamut']};
+// In Africa the hunters are Africa's.
+export const HUNTERS = {mideast: NEMESES, africa: {far: ['sasabonsam', 'hai-uri', 'anansi'], tank: ['sobek', 'ammit', 'jackal', 'ninki'], near: ['scarab', 'kholumolumo', 'buffalo', 'grootslang']}};
 export const NEMESIS_WORDS = {far: 'They leap your front line.', tank: 'They shred armour.', near: 'They are hard to move.'};
 export const threatOf = d => d.range >= 2 ? 'far' : d.kinds[0] === 'guardian' || ['bulwark', 'juggernaut'].includes(d.role) ? 'tank' : 'near';
 // Upkeep (Will, Dec 22): a champion that arrived starred up costs gold every round, and that much is held back from every
@@ -375,5 +404,13 @@ export const floodTile = (seed, side = 'A', cols = 7, rows = 8) => {
   return side === 'A' ? {c, r: FLOOD_ROW} : {c: cols - 1 - c, r: rows - 1 - FLOOD_ROW};
 };
 export const FLOOD_SEA_DMG = 1.15, FLOOD_SLOW = .88;
+
+// ------------------------------------------------------------------ Fields (Saga, Africa act: the Black Land)
+// A field is a square of its keeper's own floor, kept in that keeper's frame (your side: rows HALF..ROWS-1), so it stays
+// put whichever side they fight on. Newest last. Past `max`, the oldest goes back to grass.
+//   hp      what a creature that starts a fight on one gains
+//   pay     gold for each at harvest, on the carousel's day
+export const FIELD = {hp: 1.2, pay: 1, max: 6};
+export const hasField = (p, c, r) => !!p.fields?.some(f => f.c === c && f.r === r);
 
 export const realmName = k => (REALMS[k] || {}).name || k;
