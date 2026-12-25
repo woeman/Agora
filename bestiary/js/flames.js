@@ -37,13 +37,52 @@ export function flameIt(id, root) {
   try { flameParticles(c, root); } catch (e) { console.warn('flame particles', e); }
 }
 
+// These clouds used to be one drawing call per bone, 22 for a Kraken. Now each kind of cloud is one draw. Every frame the drops
+// are placed by their bones here, a handful of sums, and handed over farthest bone first, the order they were drawn in before.
+class Cloud extends THREE.Points {
+  constructor(geometry, material) { super(geometry, material); this.frustumCulled = false; this.crew = []; this.bones = null; }
+  copy(from, deep) { super.copy(from, deep); this.crew = from.crew; this.bones = null; return this; }   // a copied model has bones of its own
+  onBeforeRender(renderer, scene, camera) {
+    if (!this.bones) { const named = {}; this.parent.traverse(o => { if (o.isBone) named[o.name] ??= o; }); this.bones = this.crew.map(c => named[c.bone]); this.line = this.crew.map((c, i) => ({c, i, far: 0})); }
+    const {uAt, uSeed} = this.material.uniforms, look = camera.matrixWorldInverse; let n = 0;
+    for (const x of this.line) x.far = this.bones[x.i] ? _at.copy(x.c.middle).applyMatrix4(this.bones[x.i].matrixWorld).applyMatrix4(look).z : 0;
+    this.line.sort((a, b) => a.far - b.far || a.i - b.i);
+    for (const {c, i} of this.line) {
+      const m = this.bones[i]?.matrixWorld, e = m?.elements, size = m ? Math.hypot(e[0], e[1], e[2]) : 0;
+      for (let k = 0; k < c.base.length; k += 3, n += 4) {
+        if (m) _at.fromArray(c.base, k).applyMatrix4(m);
+        uAt.value[n] = _at.x; uAt.value[n + 1] = _at.y; uAt.value[n + 2] = _at.z; uAt.value[n + 3] = size;
+        for (let j = 0; j < 4; j++) uSeed.value[n + j] = c.seed[k / 3 * 4 + j];
+      }
+    }
+    this.material.uniformsNeedUpdate = true;   // two Krakens share the material
+  }
+}
+const _at = new THREE.Vector3();
+// `by`: for each bone, its drops as [place, speed, size, kind]
+function cloud(root, by, vertexShader, fragmentShader, blending, renderOrder) {
+  const crew = [], all = []; let top = null;
+  for (const [b, xs] of by) {
+    const base = new Float32Array(xs.length * 3), seed = new Float32Array(xs.length * 4);
+    xs.forEach(([p, sp, sz, k], i) => { const l = b.worldToLocal(p.clone()); base.set([l.x, l.y, l.z], i * 3); seed.set([Math.random(), sp, sz, k], i * 4); all.push(p); });
+    crew.push({bone: b.name, base, seed, middle: new THREE.Box3().setFromArray(base).getCenter(new THREE.Vector3())}); top ||= b;
+  }
+  if (!top) return;
+  while (top.isBone && top.parent) top = top.parent;
+  const n = all.length, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({length: n * 3}, (_, i) => i % 3 ? 0 : i / 3), 3));
+  g.boundingSphere = new THREE.Sphere().setFromPoints(all.map(p => top.worldToLocal(p.clone())));
+  const uniforms = {uFT, uVH, uAt: {value: new Float32Array(n * 4)}, uSeed: {value: new Float32Array(n * 4)}};
+  const pts = new Cloud(g, new THREE.ShaderMaterial({uniforms, vertexShader: `uniform vec4 uAt[${n}], uSeed[${n}];\n` + vertexShader, fragmentShader, transparent: true, depthWrite: false, blending}));
+  pts.crew = crew; pts.renderOrder = renderOrder; top.add(pts);
+}
+
 // Real-looking fire on top of the model (Will, Dec 13: less cartoony, and smoke at the bottom of his fire):
 // soft flame wisps that rise off his hair and his fiery lower body, shifting from white-gold through orange to red as they cool,
 // a few embers drifting higher, and dark smoke curling up off the bottom of the flame. Each cloud rides the nearest bone,
 // so it follows him as he moves. All in one shader per cloud; nothing to update but a clock.
-const PV = `uniform float uFT, uVH; attribute vec3 aBase; attribute vec4 aSeed; varying float vT, vK, vS;
-  void main(){ float k = aSeed.w, t = fract(uFT * aSeed.y + aSeed.x);
-    vec4 wp = modelMatrix * vec4(aBase, 1.); float sc = length(modelMatrix[0].xyz);
+const PV = `uniform float uFT, uVH; varying float vT, vK, vS;
+  void main(){ vec4 at = uAt[int(position.x)], aSeed = uSeed[int(position.x)]; float k = aSeed.w, t = fract(uFT * aSeed.y + aSeed.x);
+    vec4 wp = vec4(at.xyz, 1.); float sc = at.w;
     float rise = k < .5 ? .28 : k < 1.5 ? 1.1 : .55;
     wp.y += t * rise * sc;
     wp.x += sc * t * (.04 * sin(uFT * 3.1 + aSeed.x * 41.) + (k > 1.5 ? .18 * cos(aSeed.x * 77.) : 0.));
@@ -99,14 +138,8 @@ function flameParticles(c, root) {
   const smokeParts = smoke.length ? pick(smoke, 14).map(s => [s, .28 + Math.random() * .18, .16 + Math.random() * .12, 2]) : [];
   const near = p => { let best = root, bd = 1e9; for (const b of bones) { const d = b.getWorldPosition(v).distanceToSquared(p); if (d < bd) { bd = d; best = b; } } return best; };
   const build = (list, frag, blend) => {
-    const by = new Map(); for (const x of list) { const b = near(x[0].p); if (!by.has(b)) by.set(b, []); by.get(b).push(x); }
-    for (const [b, xs] of by) {
-      const base = new Float32Array(xs.length * 3), seed = new Float32Array(xs.length * 4);
-      xs.forEach(([s, sp, sz, k], i) => { const l = b.worldToLocal(s.p.clone()); base.set([l.x, l.y, l.z], i * 3); seed.set([Math.random(), sp, sz, k], i * 4); });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3)); g.setAttribute('aBase', new THREE.BufferAttribute(base, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-      const pts = new THREE.Points(g, new THREE.ShaderMaterial({uniforms: {uFT, uVH}, vertexShader: PV, fragmentShader: frag, transparent: true, depthWrite: false, blending: blend}));
-      pts.frustumCulled = false; pts.renderOrder = blend === THREE.AdditiveBlending ? 3 : 2; b.add(pts);
-    }
+    const by = new Map(); for (const [s, ...x] of list) { const b = near(s.p); if (!by.has(b)) by.set(b, []); by.get(b).push([s.p, ...x]); }
+    cloud(root, by, PV, frag, blend, blend === THREE.AdditiveBlending ? 3 : 2);
   };
   build(smokeParts, SMOKE_F, THREE.NormalBlending);
   build(parts, FIRE_F, THREE.AdditiveBlending);
@@ -141,13 +174,7 @@ function boneFire(root, re, frag, nF, nE, minW, vert = PV, blend = THREE.Additiv
   const by = new Map(), add = (n, sp, sz, k) => { for (let i = 0; i < n; i++) { const s = pool[Math.floor(Math.random() * pool.length)]; if (!by.has(s.b)) by.set(s.b, []); by.get(s.b).push([s.p, sp(), sz(), k]); } };
   add(nF, () => .7 + Math.random() * .5, () => .05 + Math.random() * .05, 0);   // the flames
   add(nE, () => .25 + Math.random() * .2, () => .012, 1);                        // embers drifting higher
-  for (const [b, xs] of by) {
-    const base = new Float32Array(xs.length * 3), seed = new Float32Array(xs.length * 4);
-    xs.forEach(([p, sp, sz, k], i) => { const l = b.worldToLocal(p.clone()); base.set([l.x, l.y, l.z], i * 3); seed.set([Math.random(), sp, sz, k], i * 4); });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3)); g.setAttribute('aBase', new THREE.BufferAttribute(base, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-    const pts = new THREE.Points(g, new THREE.ShaderMaterial({uniforms: {uFT, uVH}, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: blend}));
-    pts.frustumCulled = false; pts.renderOrder = 3; b.add(pts);
-  }
+  cloud(root, by, vert, frag, blend, 3);
 }
 
 // Tiamat's eyes (Will, Dec 13): a faint light-blue glow sitting just on each eye, found on the model in Blender
@@ -173,9 +200,9 @@ function tiamatEyes(root) {
 
 // The Kraken's water (Will, Dec 13: he couldn't see any): drops gather on his arms, slide a little and fall, speeding up as they go,
 // and thin sheets of water run slowly down the limbs. Normal blending with a bright core, so it reads on light and dark floors alike.
-const WATER_V = `uniform float uFT, uVH; attribute vec3 aBase; attribute vec4 aSeed; varying float vT, vK, vS;
-  void main(){ float k = aSeed.w, t = fract(uFT * aSeed.y + aSeed.x);
-    vec4 wp = modelMatrix * vec4(aBase, 1.); float sc = length(modelMatrix[0].xyz);
+const WATER_V = `uniform float uFT, uVH; varying float vT, vK, vS;
+  void main(){ vec4 at = uAt[int(position.x)], aSeed = uSeed[int(position.x)]; float k = aSeed.w, t = fract(uFT * aSeed.y + aSeed.x);
+    vec4 wp = vec4(at.xyz, 1.); float sc = at.w;
     if (k < .5) wp.y -= sc * (t < .3 ? t * .05 : .015 + (t - .3) * (t - .3) * 2.4); else wp.y -= sc * t * .14;
     vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv;
     float sz = aSeed.z * sc * (k < .5 ? (t < .3 ? .7 + t : 1.) : 1.6);

@@ -22,7 +22,7 @@ import {hoardFire} from './hoard-fire.js';
 import {playNocturne,fafnirStrike} from './nocturne-combat.js';
 import {sunMetal, eclipse} from './sun-metal.js';
 import {rankForm,modelFile} from './rank-forms.js';
-import {createRankPodium} from './rank-podium.js';
+import {createRankPodium, createPodiums} from './rank-podium.js';
 import {cueGate, gateFrame} from './sun-gate.js';
 import {fourthRig,fourthCast,fourthShot,fourthAura,removeFourthAura,finalRig,finalShot,finalCast,alignImpact,legendary,legendGrab,legendCast,legendShot} from './bestiary-batch-four.js';
 import {thirdRig,thirdCast,thirdBlow} from './bestiary-batch-three.js';
@@ -382,7 +382,7 @@ export class Board {
     shadowSolids(this.R, () => this.understudy ? [this.understudy] : this.standing());
     this.R.outputColorSpace = THREE.SRGBColorSpace; this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.S = new THREE.Scene(); this.S.background = new THREE.Color(0x07060a); this.S.fog = new THREE.Fog(0x07060a, 16, 30);
-    this.S.onBeforeRender = () => this.stage();
+    this.S.onBeforeRender = (_, __, camera) => this.stage(camera);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = new GLTFLoader(); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
     this.onLand = f => dust(this, f); // a flier touching down to strike kicks up dust
@@ -535,7 +535,7 @@ export class Board {
   // a creature's fitted model, loaded once and shared with the figures
   // everyone with a sculpted model on show: the champions and the two seated philosophers
   // three.js calls this once everything is in its place for a frame, just before it decides what to draw.
-  stage() {
+  stage(camera = this.C) {
     if (this.understudy || !this.figs) return;
     // Saga's courts bring their own floor and keep the squares only as hints, so most of the 56 are fully clear.
     (this.squares ||= createSquares(this)).gather();
@@ -546,6 +546,7 @@ export class Board {
     }
     if (this.figs.size && !this.plinths) this.plinths = createPlinths(this);
     this.plinths?.gather(this.figs.values());
+    this.rankTrim?.gather(this.figs.values(), camera);
   }
   *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) { yield h.sitter; if (h.desk) yield h.desk; } }
   seat(id) { seat(this,id); }
@@ -687,7 +688,8 @@ export class Board {
   }
   rankPodium(f) {
     f.rankAura?.dispose();
-    f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key});
+    f.rankAura = f.dead ? null : createRankPodium({root:f.g, star:f.star, cid:f.cid, lite:graphics().lite, still:this.still, seed:f.key, together:true});
+    if (f.rankAura && !this.rankTrim) this.warm((this.rankTrim = createPodiums(this)).group);
   }
   dropFigure(f){
     dropWind(this,f); if (this.aim?.f === f) this.aim = null;
@@ -842,6 +844,7 @@ export class Board {
     if (this.still || !this.R.compileAsync) return;
     this.warm(this.rehearsal ??= commonEffects());
     this.warm((this.plinths ||= createPlinths(this)).group); this.warm((this.squares ||= createSquares(this)).mesh);
+    this.warm((this.rankTrim ||= createPodiums(this)).group);
     for (const m of this.battleLight?.group.children || []) if (m.isMesh) this.warm(m);
   }
   // Warm the cache for champions likely to appear soon (your shop, bench and every rival's army).
