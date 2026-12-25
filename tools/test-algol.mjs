@@ -32,7 +32,7 @@ const id='ghoul',d=byId[id];
 assert.equal(d.name,'Algol');
 assert.equal(d.cost,1);
 assert.equal(d.range,1);
-assert.deepEqual([d.ab.name,d.ab.type,d.ab.p],['False Traveller','blink',150]);
+assert.deepEqual([d.ab.name,d.ab.type,d.ab.p],['False Traveller','blink',180]);
 assert.equal(promotionStar([1,1,2,2].map(star=>({cid:id,star})),id),3);
 const sound=readFileSync(new URL('ranks/nocturne/ghoul-unmask.wav',root));
 assert.equal(sound.toString('ascii',8,12),'WAVE');
