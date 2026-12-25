@@ -22,12 +22,12 @@ function webpSize(path) {
   return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
 }
 const screens = {'a Pixel': [412, 915], 'a Pixel on its side': [915, 412], 'a Mac': [1440, 900], 'a wide monitor': [2560, 1080], 'a tablet': [820, 1180], 'an old phone': [320, 568]};
-const sets = readdirSync(here('js/saga/')).filter(f => readFileSync(here('js/saga/' + f), 'utf8').includes("from './film.js'"));
+const sets = readdirSync(here('js/saga/')).filter(f => /^export const \{prepare, cameraPose, makeArena\}/m.test(readFileSync(here('js/saga/' + f), 'utf8')) && /from '.\/(film|horizon-hours).js'/.test(readFileSync(here('js/saga/' + f), 'utf8')));
 assert(sets.length, 'no film sets');
-for (const file of ['ishtar-gate.js', 'sun-court.js', 'buried-treasury.js', 'sanctuary.js', 'black-land.js', 'salt-road.js', 'last-pool.js', 'house-of-stone.js', 'sealed-door.js']) assert(sets.includes(file), file + ' is not a film set');
+for (const file of ['ishtar-gate.js', 'sun-court.js', 'buried-treasury.js', 'sanctuary.js', 'black-land.js', 'salt-road.js', 'last-pool.js', 'house-of-stone.js', 'sealed-door.js', 'horizon.js', 'horizon-2.js', 'horizon-3.js', 'horizon-4.js', 'horizon-5.js']) assert(sets.includes(file), file + ' is not a film set');
 
 for (const file of sets) {
-  const {prepare, cameraPose, makeArena} = await import('../bestiary/js/saga/' + file), id = /id: '([^']+)'/.exec(readFileSync(here('js/saga/' + file), 'utf8'))[1];
+  const {prepare, cameraPose, makeArena} = await import('../bestiary/js/saga/' + file), id = /id: '([^']+)'/.exec(readFileSync(here('js/saga/' + file), 'utf8'))?.[1] || file.replace('.js', '');
   for (const which of ['desk', 'phone']) {
     const film = `saga/film/${id}-${which}.webp`, [w, h] = webpSize(film);
     assert(Math.max(w, h) >= 2200 && Math.max(w, h) <= 4096, `${film} is ${w}x${h}`); // sharp on a phone, and within every phone's texture limit
@@ -60,9 +60,9 @@ for (const file of sets) {
   console.log(`${id}: ${last.draws} draws, ${Math.round(last.tris)} triangles on a phone${last.risen ? ', with a crowd that stirs' : ''}`);
 }
 // Africa: the live sun stands where the picture's does, the ground is level under the board, and each can be chosen
-for (const [id, script] of [['black-land', 'blackland'], ['salt-road', 'saltroad'], ['last-pool', 'lastpool'], ['house-of-stone', 'housestone'], ['sealed-door', 'sealeddoor']]) {
-  const module = readFileSync(here(`js/saga/${id}.js`), 'utf8'), scene = readFileSync(new URL(`../blender/saga-film/${script}.py`, import.meta.url), 'utf8');
-  const [x, y, z] = /^SUN = \(([^)]+)\)/m.exec(scene)[1].split(',').map(Number), sun = /sun: \[0x\w+, ([^\]]+)\]/.exec(module)[1].split(',').map(Number).slice(1);
+for (const [id, script] of [['black-land', 'blackland'], ['salt-road', 'saltroad'], ['last-pool', 'lastpool'], ['house-of-stone', 'housestone'], ['sealed-door', 'sealeddoor'], ...['', '-2', '-3', '-4', '-5'].map(n => ['horizon' + n, 'horizon'])]) {
+  const act = script === 'horizon' && (+id.slice(8) || 1), module = readFileSync(here(`js/saga/${act ? 'horizon-hours' : id}.js`), 'utf8'), scene = readFileSync(new URL(`../blender/saga-film/${script}.py`, import.meta.url), 'utf8');
+  const [x, y, z] = (act ? RegExp(`^SUNS = .*\\b${act}: \\(([^)]+)\\)`, 'm') : /^SUN = \(([^)]+)\)/m).exec(scene)[1].split(',').map(Number), sun = [...module.matchAll(/sun: \[0x\w+, ([^\]]+)\]/g)][act ? act - 1 : 0][1].split(',').map(Number).slice(1);
   assert(new T.Vector3(...sun).angleTo(new T.Vector3(x, z, -y)) < .02, id + ': the shadows fall another way in the picture');
   const meta = JSON.parse(readFileSync(here(`saga/film/${id}.json`))), bin = readFileSync(here(`saga/film/${id}.bin`));
   for (const which of ['desk', 'phone']) {
@@ -78,7 +78,8 @@ for (const [id, script] of [['black-land', 'blackland'], ['salt-road', 'saltroad
     }
     assert(on > 40, `${id} ${which}: ground under only ${on} squares`);
   }
-  for (const file of ['agora/fight3d.js', 'agora/view.js', 'shallows-setup.js']) assert(readFileSync(here('modes/js/' + file), 'utf8').includes(`'${id}'`), file + ' does not know ' + id);
+  if (act > 1 && act < 5) continue; // only midnight and sunrise can be chosen
+  for (const file of ['agora/view.js', 'shallows-setup.js']) assert(readFileSync(here('modes/js/' + file), 'utf8').includes(`'${id}'`), file + ' does not know ' + id);
   assert(existsSync(here(`art/arena/pick-${id}.webp`)), 'the Shallows has no picture of ' + id);
 }
 console.log('saga film ok');

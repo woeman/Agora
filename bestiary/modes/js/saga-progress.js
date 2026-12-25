@@ -14,7 +14,7 @@ export const ENCOUNTERS = [
   {n: 9, num: 'III', name: 'The Last Pool', region: 'africa', mode: 'saga9', layers: ['scholarly', 'oasis'], arena: 'last-pool', line: 'Enough for everyone. That has never helped.'},
   {n: 10, num: 'IV', name: 'The House of Stone', region: 'africa', mode: 'saga10', layers: ['scholarly', 'walls'], arena: 'house-of-stone', line: 'No mortar. No gate. No comment.'},
   {n: 11, num: 'V', name: 'The Sealed Door', region: 'africa', mode: 'saga11', layers: ['scholarly', 'tomb'], arena: 'sealed-door', line: 'Sealed for eternity. Eternity is two rounds.'},
-  {n: 12, num: 'Finale', name: 'The Horizon', region: 'africa'}, // no mode yet: not built (docs/saga-africa.md)
+  {n: 12, num: 'Finale', name: 'The Horizon', region: 'africa', mode: 'saga12', layers: ['scholarly', 'fields'], arena: 'horizon', line: 'Night falls on five rules. The sun is due.'}, // its other layers join act by act (layers.js HORIZON_LAYERS)
 ];
 // One giant for each region (js/agora/boss.js), a match of its own beside the numbered ones: nothing after it waits on it.
 export const BOSSES = [

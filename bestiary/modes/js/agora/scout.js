@@ -11,15 +11,15 @@ export function openingOf(B) {
 }
 
 export function armyMap(army,side) {
-  const enemy=side==='B';
+  const enemy=side==='B', ahead=army.some(u=>enemy?u.r>=HALF:u.r<HALF)?1:0; // the Horizon: a side can hold a row of the other's ground
   const cells=[];
-  for(let r=enemy?0:HALF;r<(enemy?HALF:ROWS);r++)for(let c=0;c<COLS;c++){
+  for(let r=enemy?0:HALF-ahead;r<(enemy?HALF+ahead:ROWS);r++)for(let c=0;c<COLS;c++){
     const unit=army.find(u=>u.c===c && u.r===r);
     if(!unit){cells.push('<span></span>');continue}
     cells.push(`<span class="occupied">${portrait(byId[unit.cid],undefined,unit.star)}<b>${'★'.repeat(unit.star)}</b></span>`);
   }
   const list=army.slice().sort((a,b)=>(enemy?b.r-a.r:a.r-b.r)||a.c-b.c).map(u=>{
-    const row=enemy?HALF-u.r:u.r-HALF+1;
+    const row=enemy?HALF+ahead-u.r:u.r-HALF+ahead+1;
     const items=u.items?.length?' · '+u.items.map(itemName).join(', '):'';
     return `<li><b>${String.fromCharCode(65+u.c)}${row}</b><span>${byId[u.cid].name} ${'★'.repeat(u.star)}${items}</span></li>`;
   }).join('');

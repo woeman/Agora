@@ -52,6 +52,7 @@ const P = {
   wages: 'M12 4c4 0 7 1.2 7 3s-3 3-7 3-7-1.2-7-3 3-3 7-3ZM5 7v5c0 1.8 3 3 7 3s7-1.2 7-3V7M5 12v5c0 1.8 3 3 7 3s7-1.2 7-3v-5',
   tools: 'M3.5 8.5l5-5L13 8l-5 5ZM11 10l9 9-1.5 1.5-9-9M4 21l6-6',
   refuse: 'M5 21V3.5h9V21M3 21h13M17 12h5M20 9.5l2.5 2.5-2.5 2.5M11 12.5h.01',
+  horizon: 'M2 17.5h20M6 17.5a6 6 0 0 1 12 0M12 8.6V5.4M5.6 11.2 3.4 9M18.4 11.2 20.6 9M5 21h14',
   tide: 'M2 9c3.3-3.5 6.7 3.5 10 0s6.7 3.5 10 0M2 15c3.3-3.5 6.7 3.5 10 0s6.7 3.5 10 0',
   camel: 'M3 20c0-6 1-8 3-8 1-3 3-3 4 0 1-3 3-3 4 0 2 0 2.5-2 2.5-6h3L21 8h-3c0 5-.5 7-2.5 8v4M7 16v4',
   // the Endless Descent: its lamps and strange relics (descent.js)
@@ -92,4 +93,4 @@ const P = {
 export const emblemArt = (id, cls = '') => P[id] ? `<svg class="emb${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[id]}"/></svg>` : '';
 export const EMBLEMS = Object.keys(P);
 // the emoji the rule cards (howto.js) and layers (layers.js) are written with, and the emblem each one stands for
-export const EMOJI = {'📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools', '💧': 'pool', '🏹': 'bow', '⚱': 'tomb'};
+export const EMOJI = {'🌅': 'horizon', '📜': 'tablet', '⚡': 'zeus', '🏺': 'pandora', '⚖': 'solon', '🐪': 'camel', '🏛': 'law', '🗿': 'pericles', '🧭': 'compass', '🌊': 'tide', '🌾': 'field', '🧱': 'bricks', '⛁': 'wages', '📖': 'book', '🛒': 'basket', '🦁': 'tools', '💧': 'pool', '🏹': 'bow', '⚱': 'tomb'};

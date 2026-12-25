@@ -23,6 +23,8 @@ const pool = process.argv.indexOf('--pool'); if (pool > 0) Object.assign(L.POOL,
 const tomb = process.argv.indexOf('--tomb'); if (tomb > 0) Object.assign(L.TOMB, JSON.parse(process.argv[tomb + 1])); // --tomb '{"bots":0.4}'
 const mats = process.argv.indexOf('--mats'); if (mats > 0) Object.assign(L.MATS, JSON.parse(process.argv[mats + 1])); // --mats '{"under":3}'
 if (arg('gate', 0)) L.LAST_GATE.cost = arg('gate', 0);
+const fo = process.argv.indexOf('--drops'); if (fo > 0) L.SAGA_FOES[MAP].drops = +process.argv[fo + 1];
+const hor = process.argv.indexOf('--horizon'); if (hor > 0) Object.assign(L.HORIZON, JSON.parse(process.argv[hor + 1])); // --horizon '{"last":30}'
 const fin = process.argv.indexOf('--finale'); if (fin > 0) Object.assign(L.FINALE, JSON.parse(process.argv[fin + 1])); // --finale '{"last":30}'
 if (!arg('upkeep', 1)) L.UPKEEP.fill(0);
 
@@ -83,6 +85,9 @@ function turn(G) {
   for (const u of all) { delete u.c; delete u.r; }
   me.board = pick; me.bench = all.filter(u => !pick.includes(u)).slice(0, R.BENCH);
   for (const s of spots) Object.assign(pick.find(u => u.uid === s.uid), {c: s.c, r: s.r});
+  // the line is yours: the front row steps forward. It is theirs: whoever stood there steps back
+  const top = R.frontRow(G), open = (c, r) => !R.solidAt(G, me, c, r) && !pick.some(x => x.c === c && x.r === r);
+  for (const u of pick) if (top < 4 && u.r === 4 && open(u.c, 3) && LAYER) u.r = 3; else if (u.r < top) for (let r = top; r < 8 && u.r < top; r++) for (const c of [u.c, 3, 2, 4, 1, 5, 0, 6]) if (open(c, r)) { u.c = c; u.r = r; break; }
   // --drink n: a keeper who brings up to n from the back rows down to the water before every fight
   if (G.on.oasis) for (const u of pick.filter(u => !L.isBank(u.c, u.r)).sort((a, b) => b.r - a.r).slice(0, arg('drink', 0))) { const s = L.POOL.shore.map(f => [f.c, f.r]).find(([c, r]) => !pick.some(x => x.c === c && x.r === r)); if (s) [u.c, u.r] = s; }
   if (ITEMS) for (const u of pick.slice().sort((a, b) => worth(b) - worth(a))) for (let i = me.tray.length - 1; i >= 0; i--) R.giveItemTo(G, i, u.uid);
@@ -93,6 +98,7 @@ const CID = process.argv.includes('--cid') && process.argv[process.argv.indexOf(
 const acts = [0, 0, 0, 0, 0, 0], gate = [0, 0, 0], gateWon = [0, 0, 0]; let duel = 0, duelLen = 0; // the finale only
 let held = 0, theirsHeld = 0; // the Black Land: fields when the match ends
 const tombs = {sealed: 0, risen: 0, robbed: 0, robberies: 0, gold: 0};
+let heirBest = 0; const lines = [0, 0, 0]; // the Horizon: rounds with the line on your ground, in the middle, on theirs
 let stood = 0, theyStood = 0;
 const water = {n: 0, t: 0, mine: 0, theirs: 0, none: 0, A: 0, B: 0};
 let won = 0, place = 0, rounds = 0, hp = 0;
@@ -100,19 +106,21 @@ const REGION = regionOf(encounter(MAP)), shopping = R.regionPool(REGION).filter(
 for (let g = 0; g < GAMES; g++) {
   const G = R.newGame({layers: encounter(MAP).layers, region: REGION, quick: true, saga: true, sundering: MAP === 1, sagaMap: MAP > 1 ? MAP : undefined,
     seed: SEED * 1e5 + g * 31, ...(STAR && MAP > 1 ? {carry: {cid: CID || shopping[g % shopping.length].id, star: STAR, scars: Math.min(3, Math.max(1, STAR - 1)), by: BY || Object.keys(L.ENTRY)[g % 3]}} : {})});
-  for (let i = 0; i < 80 && !G.over; i++) { turn(G); const F = R.startFight(G); if (!F) continue; const end = R.finishFight(G); if (end?.robbery) tombs.robbed++; if (end?.robbed) { tombs.robberies++; tombs.gold += end.robbed.gold; } const w = F.B.water; if (w) { water.n++; water.t += F.B.t; water.mine += w.held.A; water.theirs += w.held.B; water.none += F.B.t - w.held.A - w.held.B; water.A += w.healed.A; water.B += w.healed.B; } }
+  for (let i = 0; i < 80 && !G.over; i++) { turn(G); const F = R.startFight(G); if (!F) continue; const end = R.finishFight(G); if (end?.robbery) tombs.robbed++; if (G.on.line && F.opp != null) { lines[R.lineOf(G) + 1]++; } if (end?.robbed) { tombs.robberies++; tombs.gold += end.robbed.gold; } const w = F.B.water; if (w) { water.n++; water.t += F.B.t; water.mine += w.held.A; water.theirs += w.held.B; water.none += F.B.t - w.held.A - w.held.B; water.A += w.healed.A; water.B += w.healed.B; } }
   if (R.you(G).carry) { if (R.you(G).entered) entered.push(R.you(G).entered); for (const p of G.players.slice(1)) { rivalSeats++; if (p.entered) theirs.push(p.entered); } }
   if (MAP === 6) { const by = G.wonders['gate-last'].by; acts[R.stageOf(G)]++; duel += G.lastStand ? 1 : 0; duelLen += G.lastStand ? G.round - G.lastStand : 0; gate[by == null ? 2 : by ? 1 : 0]++; gateWon[by == null ? 2 : by ? 1 : 0] += !!G.over?.won; }
+  if (MAP === 12) { acts[R.stageOf(G)]++; duel += G.lastStand ? 1 : 0; duelLen += G.lastStand ? G.round - G.lastStand : 0; }
   if (G.on.fields) { held += (R.you(G).fields || []).length; theirsHeld += Math.max(...G.players.slice(1).map(p => (p.fields || []).length)); }
   if (G.on.walls) { stood += (R.you(G).walls || []).length; theyStood += G.players.slice(1).reduce((n, p) => n + (p.walls || []).length, 0) / 3; }
   tombs.risen += (G.risen || []).length;
-  won += !!G.over?.won; place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;
+  won += !!G.over?.won; if (MAP === 12 && !G.over?.won) { const w = G.players.slice(1).sort((a, b) => b.hp - a.hp)[0]; if (w.other) heirBest++; } place += G.over?.place || 4; rounds += G.round; hp += R.you(G).hp;
 }
 
-const mid = a => { const s = a.slice().sort((x, y) => x - y), r = s[s.length >> 1]; return r ? (MAP === 6 ? L.finaleRound(r) : roundOf(r)).label : 'never'; };
+const mid = a => { const s = a.slice().sort((x, y) => x - y), r = s[s.length >> 1]; return r ? (MAP === 6 || MAP === 12 ? L.finaleRound(r) : roundOf(r)).label : 'never'; };
 if (entered.length || rivalSeats) console.log(`  yours entered in ${Math.round(100 * entered.length / GAMES)}% of matches, half of them by ${mid(entered)}; rivals' in ${Math.round(100 * theirs.length / rivalSeats)}%, by ${mid(theirs)}`);
 console.log(`map ${MAP}, ${STAR && MAP > 1 ? `${CID || 'a ' + COST + '-cost'} at ${STAR} star` : 'no champion'}, ${ITEMS ? 'items used' : 'items ignored'}: wins ${Math.round(100 * won / GAMES)}% of ${GAMES}, average place ${(place / GAMES).toFixed(2)}, ${(rounds / GAMES).toFixed(1)} rounds, ${(hp / GAMES).toFixed(0)} health left`);
 if (MAP === 6) console.log(`  ended in act I to V: ${acts.slice(1).join(' ')} · last duel in ${duel}, about ${(duelLen / (duel || 1)).toFixed(1)} rounds · gate yours ${gate[0]} (won ${gateWon[0]}), a rival's ${gate[1]} (won ${gateWon[1]}), nobody's ${gate[2]} (won ${gateWon[2]})`);
+if (MAP === 12) console.log(`  ended in act I to V: ${acts.slice(1).join(' ')} · last duel in ${duel}, about ${(duelLen / (duel || 1)).toFixed(1)} rounds · the Heir led ${heirBest} of the lost · after a fight the line is yours ${lines[2]}, level ${lines[1]}, theirs ${lines[0]} · ${(tombs.sealed / GAMES).toFixed(1)} buried, ${(tombs.risen / GAMES).toFixed(1)} back`);
 if (MAP === 7) console.log(`  fields at the end: yours ${(held / GAMES).toFixed(1)}, the best rival's ${(theirsHeld / GAMES).toFixed(1)}`);
 if (MAP === 8) console.log(`  a match: ${(trades.left / GAMES).toFixed(1)} left on the mat, ${(trades.sold / GAMES).toFixed(1)} sold for ${(trades.over / (trades.sold || 1)).toFixed(1)} over the shop's price; ${(trades.bids / GAMES).toFixed(1)} bids, ${(trades.got / GAMES).toFixed(1)} bought`);
 if (MAP === 9) console.log(`  a fight: you hold the water ${Math.round(100 * water.mine / water.t)}% of the time, they do ${Math.round(100 * water.theirs / water.t)}%, nobody ${Math.round(100 * water.none / water.t)}%; it gives you ${Math.round(water.A / water.n)} health and them ${Math.round(water.B / water.n)}`);

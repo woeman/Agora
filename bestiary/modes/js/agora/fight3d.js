@@ -18,6 +18,7 @@ import {createCameraChoices, matchCameraPose, courtCameraPose, flightCameraPose,
 import {flights} from '../../../js/sky-paths.js';
 import {reducedMotion} from '../../../js/display.js';
 import {makeMarks} from '../../../js/boss-marks.js';
+import {makeLine} from '../../../js/horizon-line.js';
 musicBase('../');
 export {playFor, cue, musicOn};
 
@@ -42,6 +43,7 @@ const SAGA_ARENAS = {
   'last-pool':       {path: '../../../js/saga/last-pool.js',       label: 'the Last Pool'},
   'house-of-stone':  {path: '../../../js/saga/house-of-stone.js',  label: 'the House of Stone'},
   'sealed-door':     {path: '../../../js/saga/sealed-door.js',     label: 'the Sealed Door'},
+  ...Object.fromEntries(['', '-2', '-3', '-4', '-5'].map(n => ['horizon' + n, {path: `../../../js/saga/horizon${n}.js`, label: 'the Horizon'}])), // Giza, five times in one night
   'salt-sea':        {path: '../../../js/saga/salt-sea.js',        label: 'the salt sea'},      // the bosses' two (boss.js)
   'black-night':     {path: '../../../js/saga/black-night.js',     label: 'the Black Land by night'},
 };
@@ -784,6 +786,13 @@ export function wallTiles(list, quiet = false) {
 let shore = null, drinking = null;
 const DAMP = {r: .1, g: .5, b: .55}, DRINK = {A: {r: .1, g: .62, b: 1}, B: {r: 1, g: .22, b: .16}}, GLOW = {A: [.02, .2, .36], B: [.36, .05, .03]};
 export function shoreAt(has) { shore = has; }
+// the Horizon: 1 if you hold a row of theirs, -1 if they hold one of yours, null where the middle never moves
+export function lineAt(n) {
+  const b = B3; if (!b) return;
+  if (n == null) { if (b.line) b.line.mesh.visible = false; return; }
+  const fresh = !b.line; if (fresh) { b.line = makeLine(); b.S.add(b.line.mesh); }
+  b.line.mesh.visible = true; b.line.set(n, fresh || b.still || reducedMotion());
+}
 export function shoreTiles(side) { if (side === drinking) return; drinking = side; if (B3?.battle) lightTiles(B3, null); }
 const isFlooded = d => flooded.some(f => f.c === d.c && f.r === d.r);
 function lightTiles(b, hi) {

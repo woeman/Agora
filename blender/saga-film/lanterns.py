@@ -1,5 +1,5 @@
 # The lanterns of the African map, one for each encounter: hammered bronze and fired clay, a flame inside, and a cut-out
-# standing in front of it.   python3 lanterns.py <1..5> out.png [height] [samples]
+# standing in front of it.   python3 lanterns.py <1..6> out.png [height] [samples]
 import math, random, sys
 import bpy
 from mathutils import Vector
@@ -138,6 +138,11 @@ elif which == 4:  # the round tower and the long curved wall
     cut(ground(-.72)); cut([(-1, -.75), (-1, -.12), (-.6, -.17), (-.2, -.25), (.2, -.36), (.6, -.47), (1, -.52), (1, -.75)])
     cut([(-.02, -.75), (.10, .52), (.20, .60), (.38, .60), (.48, .52), (.62, -.75)])
     for i in range(9): cut([(-.95 + i * .09, -.14), (-.915 + i * .09, -.075), (-.88 + i * .09, -.14)])
+elif which == 6:  # the Sphinx seen from the front, a pyramid at each shoulder
+    cut([(-1, -.98), (-1, -.34), (-.62, .16), (-.22, -.34), (.10, -.34), (.56, .24), (1, -.30), (1, -.98)])
+    cut([(-.44, -.90), (-.44, -.42), (-.34, -.18), (-.20, -.06), (-.17, .04), (-.40, -.02), (-.34, .22), (-.27, .40), (-.16, .50), (0, .53), (.16, .50), (.27, .40), (.34, .22), (.40, -.02), (.17, .04), (.20, -.06), (.34, -.18), (.44, -.42), (.44, -.90)])
+    for s in (-1, 1): cut([(s * .24, -.92), (s * .24, -.60), (s * .32, -.54), (s * .58, -.54), (s * .66, -.60), (s * .66, -.92)])
+    cut(ground(-.88))
 else:  # a doorway cut in the cliff, sealed
     cut([(-1, -.98), (-1, .60), (-.7, .72), (-.35, .66), (-.05, .80), (.3, .70), (.62, .78), (1, .62), (1, -.98), (.40, -.98), (.33, .30), (.42, .30), (.42, .42), (-.42, .42), (-.42, .30), (-.33, .30), (-.40, -.98)])
     cut([(-.28, -.70), (-.24, .22), (.24, .22), (.28, -.70)], ground(-.78))
@@ -146,7 +151,7 @@ else:  # a doorway cut in the cliff, sealed
 flame = [(math.sin(k / 24 * math.pi) ** 1.3 * .055 * (1 - k / 34) * s + math.sin(k * .3) * .006, k / 24 * .33) for s, ks in ((1, range(25)), (-1, range(24, -1, -1))) for k in ks]
 c = bpy.data.curves.new('flame', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; sp = c.splines.new('POLY'); sp.points.add(len(flame) - 1); sp.use_cyclic_u = True
 for p, (x, z) in zip(sp.points, flame): p.co = (x, z, 0, 1)
-f = bpy.data.objects.new('flame', c); f.rotation_euler = (math.pi / 2, 0, 0); f.location = (0, -.352 + .043, {1: .1, 2: .12, 3: -.12, 4: -.05, 5: -.05}[which]); c.materials.append(glow((1, .80, .42), 1.6)); S.collection.objects.link(f)
+f = bpy.data.objects.new('flame', c); f.rotation_euler = (math.pi / 2, 0, 0); f.location = (0, -.352 + .043, {1: .1, 2: .12, 3: -.12, 4: -.05, 5: -.05, 6: .27}[which]); c.materials.append(glow((1, .80, .42), 1.6)); S.collection.objects.link(f)
 f.location.y = -.3125  # in front of the pane's flat, behind the cut-out
 
 
