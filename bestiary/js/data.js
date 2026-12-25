@@ -189,7 +189,7 @@ export const CREATURES = [
     look: ['#2a2420', '#d8b04a'], meshy: 'a tall black jackal-headed warden standing on two legs, gold collar and armbands, holding a staff'},
   {id: 'scarab', name: 'Giant Scarab', cost: 4, realm: 'nile', kinds: ['guardian', 'beast'], range: 1, vellum: 'egyptian',
     myth: 'Khepri, the scarab god, rolled the sun across the sky each morning as a beetle rolls its ball of dung.',
-    ab: {name: 'Rolling Sun', type: 'stomp', p: 230, r: 1, shieldAllies: 180, txt: 'Rolls the sun over everything beside it for {p} and shields nearby allies for 180.'},
+    ab: {name: 'Rolling Sun', type: 'stomp', p: 230, r: 1, shieldAllies: 180, txt: 'Rolls the sun over everything beside it for {p} and shields nearby allies for 150, more at each star.'},
     look: ['#2a5a6a', '#e0b040'], meshy: 'a giant blue-green scarab beetle with a shiny shell, pushing a glowing golden sun disc'},
   {id: 'sobek', name: 'Great Crocodile of Sobek', cost: 5, realm: 'nile', kinds: ['beast', 'serpent'], range: 1, vellum: 'egyptian', mana: 90,
     myth: 'Sobek, the crocodile god, gave the Nile its flood and its fear; sacred crocodiles lived in pools at his temples and were mummified when they died.',
@@ -605,7 +605,11 @@ for (const [id, p, hpMul, atkMul, ab] of [
   ['humbaba', 180, .92, .92], ['manticore', 200, 1, .5], ['djinn', 130, 1, .9], ['marid', 120, 1, 1.1],
   ['pazuzu', 80, .95, 1], ['whitediv', 200, 1, .7], ['bahamut', 200, 1, .85, {shieldAllies: 130}],
   ['anzu', 230, 1, .75, {stun: .8}], ['simurgh', 155, 1, .62], ['roc', 340, .9, .95], ['jormungandr', 235, .93, 1], ['garuda', 270, .97, 1],
-  ['zahhak', 325, 1.1, 1], ['fafnir', 240, 1.08, 1], ['falak', 360, .97, 1], ['apep', 170, 1.08, 1], ['tiamat', 350, .72, 1],
+  // Africa and the later Norse and Celtic arrivals (Dec 25, second pass, --region africa): 20 to 80% before, 43 to 62% after
+  ['mummy', 200, 1.22, 1], ['ijapa', 180, .9, 1], ['sleipnir', .3, .93, .95], ['ammit', 175, 1.12, 1.1],
+  ['kholumolumo', 260, .95, 1], ['sphinx', 190, 1.1, 1], ['bennu', 135, .9, 1], ['ninki', 56, .92, 1], ['hai-uri', .65, .86, .92], ['fenrir', .6, .9, .82],
+  ['scarab', 215, .93, 1, {shieldAllies: 150}], ['sasabonsam', 280, 1.1, 1.1], ['sobek', 345, .87, .88], ['buffalo', 260, .85, .8], ['grootslang', 300, 1.05, 1.05],
+  ['zahhak', 325, 1.1, 1], ['fafnir', 240, 1.08, 1], ['falak', 360, .97, 1], ['apep', 190, 1.12, 1.1], ['tiamat', 350, .72, 1],
 ]) { const c = CREATURES.find(x => x.id === id); Object.assign(c, {hpMul, atkMul}); c.ab = {...c.ab, p, ...ab}; }
 // The Manticore, the "man-eater", feeds on its kills (sim.js, kill): share of its health back and extra damage, each time. It used to be
 // strong in a pack and hopeless as a lone Saga champion, and no plain number moved one without the other; a strong lone hunter gets the most kills.

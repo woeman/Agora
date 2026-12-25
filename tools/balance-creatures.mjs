@@ -1,9 +1,10 @@
-// node tools/balance-creatures.mjs [--fights 1200] [--ids ghoul,peri] [--stars 1,2,3] [--seed 1] [--tune json|file] [--json out.json] [--jobs 4]
+// node tools/balance-creatures.mjs [--fights 1200] [--ids ghoul,peri] [--region africa] [--stars 1,2,3] [--seed 1] [--tune json|file] [--json out.json] [--jobs 4]
 // How strong is each creature for its price? It swaps one creature for another of the same cost in otherwise identical teams
 // (the same allies on both sides, both sides of the floor), so 50% means "exactly as good as its peers".
 //   mixed  allies drawn at random    kin  allies that share a trait with the creature, as a player building round it would have
 //   lead   its win rate at one, two and three stars (both kinds of allies)
 // Five-golds are compared with five-golds, one-golds with one-golds. A dragon stands against two five-golds, as in playtest-agora.
+// --region keeps to the creatures of one region's shop, as a match there does; otherwise every region's creatures meet.
 // Healthy: 42 to 58% (dragons 60 to 75%, since they cost a quest). Everything is seeded, so a run repeats exactly, however
 // many --jobs share the work (one creature a job).
 import fs from 'node:fs';
@@ -19,8 +20,9 @@ applyTune();
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const FIGHTS = +arg('fights', 1200), SEED = +arg('seed', 1), STARS = arg('stars', '1,2,3').split(',').map(Number), IDS = arg('ids', '') && arg('ids').split(',');
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
-export const SHOP = [...new Map(G.REGIONS.flatMap(r => G.regionPool(r)).map(c => [c.id, c])).values()];
-export const DRAGONS = [...new Map(G.REGIONS.flatMap(r => G.regionDragons(r)).map(c => [c.id, c])).values()];
+const WHERE = G.REGIONS.filter(r => !arg('region', '') || r === arg('region'));
+export const SHOP = [...new Map(WHERE.flatMap(r => G.regionPool(r)).map(c => [c.id, c])).values()];
+export const DRAGONS = [...new Map(WHERE.flatMap(r => G.regionDragons(r)).map(c => [c.id, c])).values()];
 
 function fight(a, b, seed) {
   const B = createBattle(flip(placeArmy(a)), placeArmy(b), seed, {formation: true});
@@ -59,7 +61,7 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   if (process.argv.includes('--raw')) { console.log(JSON.stringify(list.map(c => measure(c)))); process.exit(); } // one job's share
   if (JOBS < 2) rows.push(...list.map(c => measure(c)));
   else {
-    const todo = list.map((c, i) => [c.id, i]), pass = ['tune', 'fights', 'seed', 'stars'].flatMap(k => arg(k, '') ? ['--' + k, arg(k)] : []);
+    const todo = list.map((c, i) => [c.id, i]), pass = ['region', 'tune', 'fights', 'seed', 'stars'].flatMap(k => arg(k, '') ? ['--' + k, arg(k)] : []);
     await Promise.all(Array.from({length: JOBS}, async () => { for (let t; (t = todo.shift());) {
       const {stdout} = await promisify(execFile)(process.execPath, [process.argv[1], '--raw', '--ids', t[0], ...pass], {maxBuffer: 1e7}); rows[t[1]] = JSON.parse(stdout)[0];
     } }));

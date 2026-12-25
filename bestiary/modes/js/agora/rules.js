@@ -386,7 +386,8 @@ function winField(G, winner, loser, fought, side) {
   if (taken) lost.splice(lost.indexOf(taken), 1);
   else {
     const home = u => ({c: u.hc, r: side === 'A' ? u.hr : ROWS - 1 - u.hr});
-    const u = fought.units.filter(u => u.side === side && u.alive).sort((a, b) => b.dealt - a.dealt).find(u => { const h = home(u); return !L.hasField(winner, h.c, h.r); });
+    // a copy made mid-fight (Hai-uri’s) started on no square of its own
+    const u = fought.units.filter(u => u.side === side && u.alive && u.hc != null).sort((a, b) => b.dealt - a.dealt).find(u => { const h = home(u); return !L.hasField(winner, h.c, h.r); });
     if (!u) return null;
     f = home(u);
   }
