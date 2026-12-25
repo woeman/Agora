@@ -584,7 +584,7 @@ function focusWonder(G, p) { const open = regionWonders(G).filter(w => G.wonders
 function lay(G, p, wid, n, free) {
   if (!wid) { p.gold += Math.ceil(n / 3); return false; }
   const W = G.wonders[wid], def = L.WONDER_BY[wid]; if (W.by != null || (L.GATE.includes(def) && openCourse(G) !== def)) return false;
-  if (!free) { if (spendable(G, p) < n) return false; p.gold -= n; p.spent += n; }
+  if (!free) { n = Math.min(n, def.cost - (W.prog[p.id] || 0)); if (spendable(G, p) < n) return false; p.gold -= n; p.spent += n; } // never charge past the finish
   W.prog[p.id] = (W.prog[p.id] || 0) + n;
   if (W.prog[p.id] >= def.cost) {
     W.by = p.id; (G.built = G.built || []).push(wid); say(G, `${p === you(G) ? 'You' : p.name} finished ${def.name}.`);
