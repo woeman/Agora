@@ -96,6 +96,10 @@ const fragmentShader=`
     }else if(k<8.5){
       // Irregular scorched footprints, with a clear, dark centre.
       a*=(1.-smoothstep(.58,.98,r+.125*(vapour(7.*p+t)-.8)));
+    }else if(k>11.5){
+      // A finishing move's cut-outs (finishers/stage.js): 14 flat, 13 a hard round, 12 the dark that closes round a pair.
+      if(k<12.5)a*=smoothstep(.05,.34,r);
+      else if(k<13.5)a*=1.-smoothstep(1.-max(.004,fwidth(r)*1.5),1.,r);
     }else{
       // Pigmented ridges and a paired row of suckers on a twisting arm.
       float rough=noise(p*vec2(47.,5.));
@@ -148,6 +152,13 @@ function batch(group,add,limit){
       write(p.x+dx+hx,p.y+dy+hy,p.z+dz+hz,1,1,c,a,k,t);
       write(p.x-dx+hx,p.y-dy+hy,p.z-dz+hz,-1,1,c,a,k,t);
     },
+    // Four corners placed by hand, each with its own colour. Position triples in `at`, in order round the edge.
+    corners(at,c0,c1,c2,c3,a,k,t=0){
+      if(n>=data.length||a<.003)return;
+      write(at[0],at[1],at[2],-1,-1,c0,a,k,t);write(at[3],at[4],at[5],1,-1,c1,a,k,t);
+      write(at[6],at[7],at[8],1,1,c2,a,k,t);write(at[9],at[10],at[11],-1,1,c3,a,k,t);
+    },
+    front(on){mesh.renderOrder=(on?900:0)+(add?10:9)},
     end(){
       mesh.visible=n>0;geo.setDrawRange(0,n/44*6);
       if(n){buffer.clearUpdateRanges();buffer.addUpdateRange(0,n);buffer.needsUpdate=true}
@@ -162,7 +173,7 @@ const pearl=0xfff1ce, sea=0x89e6fb, gold=0xffb354;
 export function nocturneEffects(scene,lite){
   const group=new T.Group();
   group.name='Nocturne · battle light'; scene.add(group);
-  const glow=batch(group,true,lite?1100:3500), smoke=batch(group,false,lite?240:740);
+  const glow=batch(group,true,lite?1100:3500), smoke=batch(group,false,lite?620:1100);
   // Keep the number of lights fixed, so individual impacts cannot force the
   // renderer to recompile all the champion and court shaders.
   const lamps=Array.from({length:lite?1:2},()=>{
@@ -502,9 +513,11 @@ export function nocturneEffects(scene,lite){
     p.y=Math.max(.12,p.y+.39*f.size);
     return p;
   }
-  function paint(camera){
-    if(!cues.length&&!glowMeshActive)return;
-    glowMeshActive=cues.length>0;
+  // `over` draws a finishing move across the whole picture, after everything else.
+  function paint(camera,over=null){
+    if(!cues.length&&!glowMeshActive&&!over)return;
+    glowMeshActive=cues.length>0||!!over;
+    smoke.front(!!over);glow.front(!!over);
     camera.updateMatrixWorld();
     right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1);
     view.setFromMatrixColumn(camera.matrixWorld,2);
@@ -516,6 +529,7 @@ export function nocturneEffects(scene,lite){
       else if(e.style==='sign')e.draw(brush,e,t);
       else invocation(e,t);
     }
+    over?.(smoke,glow,camera);
     smoke.end();glow.end();
   }
   function reset(){

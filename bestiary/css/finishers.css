@@ -1,0 +1,15 @@
+/* A three-star creature's finishing move (js/finishers.js): two bars close in and its name comes with them. Only
+   transforms and opacity move, so the page never lays itself out again in a fight. */
+.finisher{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:7;visibility:hidden;transition:visibility 0s .3s}
+.finisher.on{visibility:visible;transition:none}
+.finisher i{position:absolute;left:-2%;right:-2%;height:11%;background:#050409;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.finisher i:nth-of-type(1){top:0;transform:translateY(-104%);border-bottom:1px solid var(--glow,#f0d48a)}
+.finisher i:nth-of-type(2){bottom:0;transform:translateY(104%);border-top:1px solid var(--glow,#f0d48a)}
+.finisher.on i{transform:none}
+.finisher p{position:absolute;left:0;right:0;bottom:12.5%;margin:0;padding:0 5%;text-align:left;opacity:0;transform:translateX(-14%);transition:transform .3s cubic-bezier(.1,.9,.2,1) .05s,opacity .18s linear}
+.finisher.theirs p{text-align:right;transform:translateX(14%)}
+.finisher.on p{opacity:1;transform:none}
+.finisher small{display:block;font:600 clamp(12px,3.2vmin,20px) 'Cinzel',serif;letter-spacing:.14em;color:#f0e6d0;text-shadow:0 1px 3px #000,0 0 8px #000}
+.finisher b{display:block;font:900 clamp(27px,8.4vmin,74px)/1.04 'Cinzel',serif;letter-spacing:.01em;color:#fff6e2;text-shadow:0 2px 0 #000,0 0 18px var(--glow,#f0d48a),0 0 4px #000}
+.finishing #ov3,.finishing .hud3{opacity:0}
+#ov3,.hud3{transition:opacity .18s linear}
