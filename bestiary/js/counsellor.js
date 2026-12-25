@@ -7,7 +7,9 @@ import {wear,shed} from './detail.js';
 
 // The imported idle is a combat stance. Pose the upper body from rest,
 // leaving the hips, robe and feet planted. All angles are relative to bind.
-export function observe(model, id) {
+// With a lectern (`desk`, two points in the model's own space) the free hand rests on the open book, and the gestures are
+// made above it.
+export function observe(model, id, desk) {
   const v=new T.Vector3(), q=new T.Quaternion(), world=new T.Quaternion();
   const bones={}, from=new T.Vector3();
   model.traverse(b=>{ if(b.isBone) bones[b.name]={b,rest:b.quaternion.clone()}; });
@@ -22,6 +24,29 @@ export function observe(model, id) {
     const to=v.set(x,y,z).normalize().applyQuaternion(q).applyQuaternion(world);
     from.copy(child.position).normalize().applyQuaternion(b.quaternion);
     b.quaternion.premultiply(q.setFromUnitVectors(from,to));
+  }
+  // Put a hand on a point: the elbow bends down and outward as far as the two bones need.
+  const shoulder=new T.Vector3(), elbow=new T.Vector3(), wrist=new T.Vector3(), goal=new T.Vector3(), along=new T.Vector3(), out=new T.Vector3();
+  function rest(side,s,at,lift){
+    const a=bones[side+'Arm']?.b,b=bones[side+'ForeArm']?.b,c=bones[side+'Hand']?.b;
+    if(!a||!b||!c)return;
+    model.updateWorldMatrix(true,false);a.updateWorldMatrix(true,true);
+    for(const [o,p] of [[a,shoulder],[b,elbow],[c,wrist]])model.worldToLocal(o.getWorldPosition(p));
+    const upper=shoulder.distanceTo(elbow),fore=elbow.distanceTo(wrist);
+    along.copy(goal.copy(at).setY(at.y+lift)).sub(shoulder);
+    const far=Math.min(along.length(),(upper+fore)*.995),k=(upper*upper-fore*fore+far*far)/(2*far);
+    along.normalize();out.set(s*.75,-1,-.25);out.addScaledVector(along,-out.dot(along)).normalize();
+    const bend=Math.sqrt(Math.max(0,upper*upper-k*k));
+    aim(side+'Arm',side+'ForeArm',along.x*k+out.x*bend,along.y*k+out.y*bend,along.z*k+out.z*bend);
+    elbow.copy(shoulder).addScaledVector(along,k).addScaledVector(out,bend);
+    goal.copy(shoulder).addScaledVector(along,far).sub(elbow);
+    b.parent.updateWorldMatrix(true,false);
+    aim(side+'ForeArm',side+'Hand',goal.x,goal.y,goal.z);
+    // the fingers run down the hand's own y: lay them up the slope of the page
+    c.parent.updateWorldMatrix(true,false);c.parent.getWorldQuaternion(world).invert();model.getWorldQuaternion(q);
+    from.set(0,1,0).applyQuaternion(c.quaternion);
+    c.quaternion.premultiply(q.setFromUnitVectors(from,v.set(-s*.25,.44,.86).normalize().applyQuaternion(q).applyQuaternion(world)));
+    c.rotateY(s*1.3); // palm down
   }
   const joints=['LeftArm','RightArm','RightForeArm','LeftForeArm','Spine','Head','LeftHand','RightHand'];
   let cue='', start=0;
@@ -55,10 +80,13 @@ export function observe(model, id) {
       if(side===raised){
         // Keep the elbow outside the sleeve as the forearm unfolds.
         aim(side+'Arm',side+'ForeArm',s*(wide+.19*sweep),-.68-.3*bow+.95*gloat,(thoughtful?.82:.48)+.13*sweep);
-        aim(side+'ForeArm',side+'Hand',s*(-.76+.06*slow+.84*sweep),
-          (thoughtful?.86+.18*pause:.32+.22*pause)*(1-.79*sweep)+.7*gloat,.16+.065*look+.92*sweep);
+        // over a lectern the hand talks in the open, clear of the face; without one it is drawn in to the chest
+        aim(side+'ForeArm',side+'Hand',s*((desk?.02:-.76)+.06*slow+(desk?.3:.84)*sweep),
+          (thoughtful?.86+.18*pause:.32+.22*pause)*(1-.79*sweep)+.7*gloat,(desk?.62:.16)+.065*look+(desk?.46:.92)*sweep);
         bones[side+'Hand']?.b.rotateY(s*(.08+.44*sweep));
         bones[side+'Hand']?.b.rotateX(-.09*sweep);
+      }else if(desk){
+        rest(side,s,desk[side],.012*slow+.03*gloat);
       }else{
         aim(side+'Arm',side+'ForeArm',s*(wide+.025*slow-.08*bow),-1,.035+.12*bow);
         aim(side+'ForeArm',side+'Hand',s*.055,-1,.24+.04*slow+.16*sweep);
@@ -83,17 +111,52 @@ function welded(pieces,look){
   return new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,...look}));
 }
 
-function balustrade(group, posts, trim) {
-  // A low, open reading terrace. Keep the view from the board unobstructed.
-  const enamel=[],brass=[];
-  for(let i=0;i<=6;i++){
-    const a=.72+i*Math.PI*.85/6,at=y=>new T.Matrix4().makeTranslation(.53*Math.cos(a),y,-.53*Math.sin(a));
-    enamel.push([new T.CylinderGeometry(.039,.05,.32,8),posts,at(.46)]);
-    brass.push([new T.OctahedronGeometry(.071),trim,at(.67)]);
+// Worn stone, worked out here rather than fetched: soft blotches, a fine grain and a few pits. Every podium shares it.
+let grain;
+function stoneGrain(){
+  if(grain)return grain;
+  const n=256,data=new Uint8Array(n*n*4);
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const layer=cells=>{const g=Float32Array.from({length:cells*cells},rnd),k=cells/n,e=t=>t*t*(3-2*t);
+    return (x,y)=>{const X=x*k,Y=y*k,i=X|0,j=Y|0,u=e(X-i),v=e(Y-j),at=(a,b)=>g[(b%cells)*cells+a%cells];
+      return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v;};};
+  const wide=layer(5),mid=layer(17),fine=layer(61);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const pit=fine(x,y)>.86&&mid(x,y)>.55?.3:0,v=.62+.2*wide(x,y)+.14*mid(x,y)+.1*fine(x,y)+.06*rnd()-pit,i=(y*n+x)*4;
+    data[i]=data[i+1]=data[i+2]=255*Math.min(1,Math.max(0,v));data[i+3]=255;
   }
-  brass.push([new T.TorusGeometry(.53,.033,6,24,Math.PI*.85),trim,
-    new T.Matrix4().makeRotationFromEuler(new T.Euler(-Math.PI/2,0,.72)).setPosition(0,.618,0)]);
-  group.add(welded(enamel,{roughness:.58}),welded(brass,{metalness:.38,roughness:.38}));
+  grain=new T.DataTexture(data,n,n);
+  grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;
+  grain.generateMipmaps=true;grain.anisotropy=4;grain.needsUpdate=true;
+  return grain;
+}
+
+// The podium's plan: round behind the philosopher, drawn out to a narrower round under the lectern. +z is where he faces.
+const BACK=-.16,FRONT=.36;
+function slab(back,front,y,height,bevel){
+  const turn=Math.acos((back-front)/(FRONT-BACK)),plan=new T.Shape(); // where the straight sides leave each round
+  plan.absarc(0,-BACK,back,Math.PI/2-(Math.PI-turn),Math.PI/2+(Math.PI-turn),false);
+  plan.absarc(0,-FRONT,front,-Math.PI/2-turn,-Math.PI/2+turn,false);
+  plan.closePath();
+  const g=new T.ExtrudeGeometry(plan,{depth:height-2*bevel,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:20});
+  // extruded along z with the plan's -y forward: stand it up
+  return g.rotateX(-Math.PI/2).translate(0,y+bevel,0);
+}
+
+function balustrade(group, posts, trim, look) {
+  // A low, open rail behind the philosopher. Keep the view from the board unobstructed.
+  const stone=[],brass=[],r=.435,arc=Math.PI*.86,start=(Math.PI-arc)/2;
+  const turned=[[.034,0],[.034,.022],[.019,.034],[.017,.05],[.031,.095],[.028,.125],[.014,.18],[.013,.2],[.024,.214],[.024,.232]].map(p=>new T.Vector2(...p));
+  for(let i=0;i<=8;i++){
+    const a=start+i*arc/8;
+    stone.push([new T.LatheGeometry(turned,12),posts,new T.Matrix4().makeTranslation(r*Math.cos(a),.36,BACK-r*Math.sin(a))]);
+  }
+  stone.push([new T.TorusGeometry(r,.03,8,40,arc),posts,
+    new T.Matrix4().makeRotationFromEuler(new T.Euler(-Math.PI/2,0,start)).setPosition(0,.608,BACK)]);
+  for(const a of [start,start+arc])brass.push([new T.SphereGeometry(.046,14,10),trim,new T.Matrix4().makeTranslation(r*Math.cos(a),.615,BACK-r*Math.sin(a))]);
+  const rail=welded(stone,look),knobs=welded(brass,{metalness:.45,roughness:.36});
+  rail.castShadow=rail.receiveShadow=knobs.castShadow=true;
+  group.add(rail,knobs);
 }
 
 // One lamp for each philosopher's seat, in the scene from the start and dark while the seat is empty. A lamp that came and
@@ -115,8 +178,11 @@ function lightSeat(world,h,rival){
 // bronze trim everywhere else (Will, Dec 23: a podium in place of the cage).
 const PODIUM={
   enamel:{tiers:[0x10284a,0xf3be69,0x196775,0xf9ce79,0x163353],posts:0x184560,trim:0xe4aa54},
-  stone:{tiers:[0x9c8b70,0xa9793c,0xb8a684,0xa9793c,0x857660],posts:0xa89675,trim:0xa9793c}
+  stone:{tiers:[0xa39479,0x94703f,0xc4b596,0x94703f,0xb0a182],posts:0xbdad8d,trim:0xa9793c}
 };
+// The lectern: how large it stands, how far in front, and where a hand rests on its open book (in the stand's units).
+const LECTERN={scale:1.06,z:.36,book:[.13,.68,.215]};
+const FACING=.86; // each philosopher looks half across the board and half out to you
 
 // In the Sundering Depths each philosopher floats in one slow bubble of air (Will, Dec 23). A plain clear one looked too
 // plain (Dec 18), so the skin wavers, its rim shifts between sea-green and rose, and light slides over it.
@@ -156,12 +222,23 @@ function seatIn(world,h,id,rival) {
   if(h.terrace&&h.terraceKind!==kind){world.S.remove(h.terrace);h.terrace=null;}
   if(!h.terrace){
     const group=h.terrace=new T.Group(),podium=new T.Group(),{tiers,posts,trim}=PODIUM[kind];world.S.add(group);group.add(podium);
-    const stack=welded([[.57,.03,.27],[.6,.17,.06],[.5,.24,.105],[.49,.31,.04],[.44,.34,.04]].map(([r,y,h],i)=>
-      [new T.CylinderGeometry(r,r,h,kind==='stone'?32:12),tiers[i],new T.Matrix4().makeTranslation(0,y,0)]),{metalness:.22,roughness:.54});
+    const facing=rival?-FACING:FACING,worn={map:stoneGrain(),bumpMap:stoneGrain(),bumpScale:kind==='stone'?1.6:.5};
+    podium.rotation.y=facing;
+    const stack=welded([[.6,.44,-.09,.2],[.575,.415,.11,.04],[.55,.39,.15,.14],[.525,.365,.29,.025],[.51,.35,.315,.045]].map(([back,front,y,h],i)=>
+      [slab(back,front,y,h,Math.min(.012,h*.3)),tiers[i]]),{metalness:.06,roughness:.8,...worn});
     stack.castShadow=stack.receiveShadow=true;podium.add(stack);
-    balustrade(podium,posts,trim);
-    const spot=h.lampSpot=new T.Object3D();spot.position.set(.95,1.96,.97);group.add(spot);
-    const guest=h.guest=new T.Group();guest.position.y=.36;guest.rotation.y=rival?1.02+Math.PI:1.02;guest.scale.setScalar(1.66);group.add(guest);
+    balustrade(podium,posts,trim,{metalness:.04,roughness:.78,...worn});
+    const spot=h.lampSpot=new T.Object3D();spot.position.set(rival?-.95:.95,1.96,.97);group.add(spot);
+    // the philosopher and his lectern keep together, on the podium or afloat
+    const stand=new T.Group();stand.rotation.y=facing;stand.position.y=.36;group.add(stand);
+    const guest=h.guest=new T.Group();guest.position.z=BACK+.02;guest.scale.setScalar(1.66);stand.add(guest);
+    const lectern=new T.Group();lectern.name='Lectern';lectern.position.z=LECTERN.z;lectern.rotation.y=Math.PI;lectern.scale.setScalar(LECTERN.scale);stand.add(lectern);
+    world.loadModel('ph-lectern',m=>{
+      const wood=m.scene.clone();
+      wood.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+      lectern.add(wood);
+      wear(h.desk={g:group,body:lectern},wood,m.detail);
+    });
     const x=kind==='stone'?4.2:4.37; // a little closer in, clear of the Sun Court's desks
     group.position.set(rival?x:-x,.02,rival?-1.43:1.43);
     h.terraceKind=kind;
@@ -186,7 +263,10 @@ function seatIn(world,h,id,rival) {
     h.guest.clear();h.guest.add(guest);
     h.sitter??={g:h.terrace,body:h.guest};
     shed(h.sitter);wear(h.sitter,guest,m.detail);
-    const pose=observe(guest,id);
+    // the book's two pages, seen from inside the model
+    const [x,y,z]=LECTERN.book,page=side=>guest.worldToLocal(h.guest.parent.localToWorld(new T.Vector3(side*x,y,z)));
+    h.terrace.updateWorldMatrix(true,true);
+    const pose=observe(guest,id,{Left:page(1),Right:page(-1)});
     h.wand?.dispose();h.wand=arm(world,h,guest,id,rival);
     const wand=h.wand;
     h.observe=t=>{pose(t);h.settle(t);lightSeat(world,h,rival);wand?.tick(t);};

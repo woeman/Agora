@@ -34,6 +34,7 @@ export function arm(world,h,model,id,side){
   // the hand bone carries the rig's own units; undo its scale so the wand has the same size on every philosopher
   wand.scale.set(1/s.x,1/s.y,1/s.z);
   wand.rotation.set(.6,0,.35);
+  wand.position.y=.075/s.y; // from the palm, not the wrist
   hand.add(wand);
   const motes=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:glow,transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}),MOTES);
   motes.frustumCulled=false;motes.visible=false;motes.count=MOTES;world.S.add(motes);

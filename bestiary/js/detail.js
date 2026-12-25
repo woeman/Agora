@@ -84,7 +84,7 @@ export function oneSkeleton(model){
 }
 
 // Prepare a loaded model, before it is first shown. `casts` says which of its meshes throw a shadow on the board.
-export async function lighten(model,casts){
+export async function lighten(model,casts,seams=false){
   oneSkeleton(model);
   model.updateMatrixWorld(true);
   const list=[],arrays=[],known=new Map();
@@ -99,7 +99,7 @@ export async function lighten(model,casts){
     const g=o.geometry;
     if(!solid(o) || !g?.index || g.index.count<SMALL*3 || g.groups.length || !g.attributes.position)return null;
     const {position,normal,uv,color}=g.attributes;
-    return {count:position.count,position:attr(position),normal:attr(normal),uv:attr(uv),color:attr(color),index:take(g.index.array),scale:growth(o)};
+    return {count:position.count,position:attr(position),normal:attr(normal),uv:attr(uv),color:attr(color),index:take(g.index.array),scale:growth(o),seams};
   });
   // One shadow solid needs one skeleton. The parts are joined in its bind space.
   const casters=list.map((o,i)=>[o,i]).filter(([o])=>solid(o) && casts(o) && plainCaster(o));

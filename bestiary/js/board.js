@@ -546,7 +546,7 @@ export class Board {
     if (this.figs.size && !this.plinths) this.plinths = createPlinths(this);
     this.plinths?.gather(this.figs.values());
   }
-  *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) yield h.sitter; }
+  *standing() { if (this.figs) yield* this.figs.values(); for (const h of [this, this.rival]) if (h?.sitter && h.terrace?.visible) { yield h.sitter; if (h.desk) yield h.desk; } }
   seat(id) { seat(this,id); }
   seatRival(id) { seatRival(this,id); }
   loadModel(id, cb) {
@@ -786,7 +786,7 @@ export class Board {
         m.casts = o => m.jinn ? jinnShadow(o.material) : !((id==='peri'||form?.finish?.firstBlood) && o.material?.transparent);
         const ready = detail => { m.detail = detail; m.scene = wrap; m.clips = id==='whitediv' ? divBattleClips(gl.animations) : m.jinn?.actions ?? gl.animations; };
         const show = () => { m.state = 'ok'; m.wait.forEach(w => w.podium ? w.podium(m) : this.swap(w)); m.wait = []; };
-        const built = Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal), this.R.compileAsync && lighten(wrap, m.casts).catch(() => null)]);
+        const built = Promise.all([this.warm(wrap), m.rehearsal && this.warm(m.rehearsal), this.R.compileAsync && lighten(wrap, m.casts, id.startsWith('ph-')).catch(() => null)]);
         // then a dress rehearsal out of sight, so its first real entrance doesn't stall the picture (backstage.js)
         if (this.R.compileAsync) built.then(([,, detail]) => { ready(detail);
           return (this.backstage ||= createBackstage(this)).rehearse({m, key, cid: id, star: f.star || 1, night: !!f.night, whole: !!byId[id] && !f.nasEcho});
