@@ -12,7 +12,7 @@ registerHooks({resolve(name,context,next){
 }});
 const T=await import('three');
 const {RIGGED}=await import('../bestiary/js/roster.js');
-const {signatures}=await import('../bestiary/js/signatures.js');
+const {signatures,perform}=await import('../bestiary/js/signatures.js');
 const {rankForm,modelFile}=await import('../bestiary/js/rank-forms.js');
 const {nightForm}=await import('../bestiary/js/nocturne-ranks.js');
 const {nocturneEffects}=await import('../bestiary/js/nocturne-effects.js');
@@ -48,6 +48,13 @@ function painter(lite){
     }
     return most;
   };
+}
+// A creature may fight as its stand-in picture while its model loads: no bones, no mixer, and no error.
+for(const id of ids){
+  if(!signatures[id]?.strike)continue;
+  const g=new T.Group(),body=new T.Group();g.add(body);
+  const f={cid:id,g,body,size:1,act:{move:signatures[id].strike,t:0,contact:.4,n:0}};
+  try{for(let i=0;i<20;i++)perform({battle:true},f,.05)}catch(e){check(false,`${id}: its picture can't strike: ${e.message}`)}
 }
 const full=painter(false),light=painter(true);
 const seen=new Map();

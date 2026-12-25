@@ -42,7 +42,7 @@ const o={x:0,y:0,z:0,rx:0,ry:0,rz:0,scale:1,f:null,turn(name,axis,angle){
 const AXES={x:new Vector3(1,0,0),y:new Vector3(0,1,0),z:new Vector3(0,0,1)};
 const _p=new Vector3(),_s=new Vector3(),_v=new Vector3(),_q=new Quaternion(),_f=new Quaternion(),_t=new Quaternion();
 function boneOf(f,name){
-  if(f.joints?.mixer!==f.mixer){
+  if(!f.joints || f.joints.mixer!==f.mixer){ // a stand-in picture has no mixer, and no bones either
     f.joints={mixer:f.mixer,map:new Map()};
     f.body.traverse(n=>{if(n.isBone && !f.joints.map.has(n.name))f.joints.map.set(n.name,n)});
   }
