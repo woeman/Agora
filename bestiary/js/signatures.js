@@ -78,7 +78,7 @@ export function straighten(f){
 export function resetSignature(f){straighten(f);if(f.act?.clip)f.act.clip.timeScale=1;f.act=f.hurt=f.fall=null;f.body?.scale.setScalar(f.size||1)}
 
 // An attack or a spell has begun. `contact` is when it lands, in seconds; it is the fight's, and is only read here.
-export function begins(board,f,{contact,cast,target,ranged}){
+export function begins(board,f,{contact,cast,target,ranged,quiet}){
   const s=signatureOf(f),move=s?.[cast?'cast':'strike'];
   if(!move || board.still || f.dead)return;
   if(f.act?.clip)f.act.clip.timeScale=1;
@@ -86,7 +86,7 @@ export function begins(board,f,{contact,cast,target,ranged}){
   // A clip whose swing lands later than the fight does winds up quicker, then finishes at its own pace.
   const swing=move.lands?.[f.active?.getClip().name];
   if(swing){f.act.clip=f.active;f.active.timeScale=swing/f.act.contact}
-  if(cast && move.draw)board.battleLight?.sign(move.draw,f,{life:Math.max(.3,(contact||.3)+(move.after??.5)),contact:contact||.3,follow:true,target,col:s.col});
+  if(cast && move.draw && !quiet)board.battleLight?.sign(move.draw,f,{life:Math.max(.3,(contact||.3)+(move.after??.5)),contact:contact||.3,follow:true,target,col:s.col});
 }
 // The mark an ordinary blow leaves, and the way the one it hit takes it. Returns true if it drew the mark.
 export function lands(board,source,f,p,{spell,crit,power,heading}){

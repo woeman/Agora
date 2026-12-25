@@ -358,6 +358,12 @@ export function playNocturne(B,list,choose,play){
     const info={crit:crit===f&&e.t==='dmg',ranged:current?.ranged};
     if(outcome(e)){last={f,lag};crit=null}
     if(e.t==='dodge' && !B.still){evade(f,lag||.19);sidestep(f,lag||.19);B.onMove?.('dodge',f,lag||.19);}
-    at(lag,f,()=>aftermath(src,f,e,info));
+    const show=e.t==='die' && B.finishers?.plan(f); // a three-star's killing blow: finishers.js
+    at(lag,f,()=>{
+      const fall=()=>aftermath(src,f,e,info);
+      if(show && B.finishers.begin(show,fall,play))return;
+      if(e.t==='die' && B.finishers?.holds(fall))return;
+      fall();
+    });
   }
 }

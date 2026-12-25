@@ -7,6 +7,7 @@ import {SOUNDS} from './creature-sounds.js';
 const VOICES=14;       // sounding at once; past that, the quietest thing to lose goes
 const CROWD=7;        // with this many sounding, taking a hit goes unvoiced: blows, spells and deaths tell the fight
 const RANK={death:4,cast:3,strike:2,hit:1};
+const FILM=.95,FILMRANK=5;   // a finishing move's own sound, over everything else
 const LEVEL={death:.9,cast:.8,strike:.62,hit:.42};
 const AGAIN={death:0,cast:.12,strike:.09,hit:.2}; // the same creature's same sound, no closer than this
 const STAR=[1,1,.94,.88]; // the higher ranks are bigger, and sound it
@@ -19,7 +20,7 @@ export function meet(lands,contact){
 }
 
 export function createVoices({context,level,base='../'}){
-  const store=new Map(),live=new Set(),last=new Map();
+  const store=new Map(),films=new Map(),live=new Set(),last=new Map();
   let out=null,ctxOf=null,turn=0,decoding=Promise.resolve();
   function bus(ctx){
     if(ctxOf===ctx)return out;
@@ -44,7 +45,13 @@ export function createVoices({context,level,base='../'}){
     const data=s.data;s.data=null;
     decoding=decoding.then(()=>ctx.decodeAudioData(data)).then(b=>{s.sound=b},()=>{s.failed=true});
   }
+  // The sound of a finishing move's film (finishers.js), handed over when the film is fetched, and taken back with null.
+  function film(cid,data){
+    if(!data){films.delete(cid);return}
+    const s={data,sound:null,failed:false};films.set(cid,s);decode(s);
+  }
   function ready(cids){
+    for(const s of films.values())if(s.data)decode(s);
     for(const cid of new Set(cids)){const s=fetchOne(cid);if(s?.data)decode(s)}
   }
   function drop(v,fade=.05){
@@ -90,6 +97,21 @@ export function createVoices({context,level,base='../'}){
     node.start(begin,slice[0]+skip);node.stop(end+.01);
     return true;
   }
+  // Plays it from `at` seconds in. Returns false if there is nothing to play yet, so that the creature's own voice can stand in.
+  function playFilm(cid,{at=0,rate=1}={}){
+    const vol=level(),ctx=context(),s=films.get(cid);
+    if(!vol)return true;
+    if(!ctx || ctx.state!=='running')return false;
+    if(!s?.sound){if(s?.data)decode(s);return false}
+    const now=ctx.currentTime,node=ctx.createBufferSource(),g=ctx.createGain(),v={ctx,node,gain:g,rank:FILMRANK,at:now};
+    node.buffer=s.sound;node.playbackRate.value=rate;
+    g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(FILM*vol,now+.02);
+    node.connect(g).connect(bus(ctx));live.add(v);
+    node.onended=()=>{live.delete(v);node.disconnect();g.disconnect()};
+    node.start(now,at);
+    return true;
+  }
+  const stopFilm=()=>{for(const v of [...live])if(v.rank===FILMRANK)drop(v,.12)};
   const hush=()=>{for(const v of [...live])drop(v,.08)};
-  return {ready,play,hush,get sounding(){return live.size},loaded:cid=>!!store.get(cid)?.sound};
+  return {ready,play,hush,film,playFilm,stopFilm,get sounding(){return live.size},loaded:cid=>!!store.get(cid)?.sound};
 }

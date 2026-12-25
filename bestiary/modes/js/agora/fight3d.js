@@ -6,6 +6,7 @@
 // =====================================================================
 import {readMix,createSoundscape} from './nocturne-sound.js';
 import {createVoices,hasVoice} from '../../../js/creature-voices.js';
+import {HIT} from '../../../js/finishers/stage.js';
 import {playFor, cue, musicBase, toggleMusic as switchSound, musicOn, scoreVolume} from '../../../js/music.js';
 import {framing, planningFraming, nocturneZoom} from '../../../js/framing.js';
 import {startMeter} from '../../../js/fight-stats.js';
@@ -252,6 +253,7 @@ export function moveSound(kind,delay=0,strength=1){
     air(t0,.05,6000,3000,.7,.07,'highpass');
     if(kind==='lock'){tone(t0+.07,f*1.03,f*1.03,.5,.03,'triangle');air(t0+.04,.45,2600,1800,6,.05);last=t0+.9;}
   }
+  else if(kind==='finish'){tone(t0,88,27,1.15,.5);tone(t0,176,40,.3,.22,'triangle');air(t0,.7,1500,90,.6,.3,'lowpass');last=t0+1.3;}
   else if(kind==='heavy'){tone(t0,120,42,.4,.34);air(t0,.16,900,180,.8,.18,'lowpass');last=t0+.5;}
   end(last);
 }
@@ -299,6 +301,14 @@ async function initialiseBoard() {
       if(skip||!b3on)return;
       contactSound(event,critical,source);
       if(event.t==='die')b.arena?.knockout?.(b.byUid(event.u)?.g.position); // Saga II's gallery stands
+    };
+    // A finishing move brings its film's own sound, over one deep blow. Until that is decoded, the creature's spell stands in.
+    b.onReel=voices.film;
+    b.onFinisher=(part,a,v,at)=>{
+      if(part==='over')return voices.stopFilm();
+      if(skip||!b3on)return;
+      if(part==='sound' && !voices.playFilm(a.cid,at))say(a,'cast',{contact:(HIT-at.at)/at.rate,speed:1,gain:1.2});
+      else if(part==='land')moveSound('finish',0,.6);
     };
     b.onMove=(kind,f,delay)=>{if(!skip&&b3on)moveSound(kind,delay)};
     b.perspectiveCamera = b.C;
@@ -357,7 +367,7 @@ async function initialiseBoard() {
       if (r.width && r.height) b.resize(r.width, r.height);
     };
     addEventListener('resize', () => { if (!b3on) return; if (planHost) return framePlan(b, planWhole); if ($('arena3d').classList.contains('bg')) frameFight(b, tall() ? .9 : .84); else frameFight(b); });
-    $('b3skip').onclick = () => { skip = true; voices.hush(); };
+    $('b3skip').onclick = () => { skip = true; voices.hush(); b.finishers.cancel(); };
     $('b3speed').onclick = () => { if (!setSpd) return; const s = spd() >= 4 ? 1 : spd() * 2; setSpd(s); $('b3speed').textContent = s + '×'; };
     // these pages keep their own nine-place bench, so the Bestiary's eight-place 3D bench is left out
     for (const o of b.S.children) if (o.isMesh && Math.abs(o.position.z - (8 / 2 + 1.35)) < .01) o.visible = false;
@@ -848,11 +858,14 @@ export async function play3d(B, o, done) {
   $('h3t').textContent = o.foe || '';
   let acc = 0, last = performance.now(), hold = o.auto ? 0 : 1.6, said = false, score = ''; // a beat to look at both sides before the first blow
   sfx('horn', .45);
+  b.noFinishers = !!o.auto;
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     soundPause(!!b.watch?.paused && !skip);
     if(b.watch?.paused && !skip){requestAnimationFrame(frame);return}
     b.playbackRate=aerialOpening && hold>0 ? 1 : spd();
+    // A finishing move holds the fight between two steps. The one that ends the round is waited for before the result.
+    if(!skip && b.finishers.on){requestAnimationFrame(frame);return}
     if (hold > 0) { hold -= dt; if (hold <= .45 && !said) { said = true; pop('Fight!'); sfx(pick3('whoosh'), .5); } } else acc += dt * spd() * (o.auto ? 6 : 1);
     if (skip) { while (!B.over && !(o.timeLimit && B.t > o.timeLimit)) B.step(.05); acc = 0; }
     while (acc >= .05 && !B.over) { B.step(.05); acc -= .05; }
@@ -894,7 +907,7 @@ export async function play3d(B, o, done) {
       score = a + '/' + n;
       $('h3a').textContent = (o.you || 'You') + ' ' + a; $('h3b').textContent = n + (o.foeShort ? ' ' + o.foeShort : '');
     }
-    if (B.over) {
+    if (B.over && (skip || !(b.finishers.on || b.finishers.coming))) {
       b.watch?.stop();
       b.watch=null;
       const w = B.winner, [t, p] = o.end ? o.end(w) : [w === 'A' ? 'Victory' : w === 'B' ? 'Defeat' : 'A draw', ''];

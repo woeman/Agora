@@ -41,6 +41,8 @@ import {fullRoster} from './edition.js';
 import {RIGGED} from './roster.js';
 import {moveOf} from './formation.js';
 import {sidestep,stagger,heavy,footwork,impact, fell, stepRate} from './footwork.js';
+import {createFinishers} from './finishers.js';
+import {LAYER as FILM} from './finishers/film.js';
 import {straighten,perform,settle,resetSignature} from './signatures.js';
 import {windup, dropWind, targetLine, flinch, flinchFrame, critFlash, cheerFrame, pullIn, dust} from './readability.js';
 import {buildFigure, eyeMat, eyeColour, SLITHER} from './figures.js';
@@ -389,6 +391,7 @@ export class Board {
     this.S.onBeforeRender = (_, __, camera) => this.stage(camera);
     this.C = new THREE.PerspectiveCamera(38, 1, .1, 80);
     this.still = reducedMotion(); this.figs = new Map(); this.fx = []; this.models = {}; this.loader = sharePictures(new GLTFLoader()); if (this.base) this.loader.setPath(this.base); this.clock = new THREE.Clock();
+    this.finishers = createFinishers(this);
     this.onLand = f => dust(this, f); // a flier touching down to strike kicks up dust
     this.ray = new THREE.Raycaster(); this.tiles = []; this.benchTiles = [];
     this.light(); this.floor();
@@ -865,6 +868,7 @@ export class Board {
   }
   swap(f) {
     const m = this.models[f.modelKey || f.cid]; if (!m || !m.scene || this.figs.get(f.key) !== f) return;
+    if (f.star === 3) this.finishers?.prepare(f.cid); // its finishing move's picture, fetched long before it can be earned
     land(f);
     f.skyFire?.dispose(); f.skyFire=null;
     f.jinn?.dispose(); f.jinn=null;
@@ -1008,6 +1012,7 @@ export class Board {
   endBattleLight(){
     for(const f of this.figs.values())if(f.nasLink)releaseNasnas(f);
     if(!this.arena?.nocturne)return;
+    this.finishers?.cancel();
     this.battleLight?.dispose();
     this.battleLight=null;
     this.pendingFX=[];
@@ -1511,7 +1516,9 @@ export class Board {
     const rate = this.battle ? Math.min(4,this.playbackRate || 1) : 1;
     let elapsed = dt * rate;
     this.lastDt = dt;
-    if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
+    const held = this.finishers?.tick(dt); // a finishing move holds the rest of the floor still
+    if (held != null) elapsed = held;
+    else if (this.hitStop > 0) { this.hitStop -= dt; elapsed *= .08; } // a heavy blow holds the picture for an instant
     else if (this.slowMo > 0) { this.slowMo -= dt; elapsed *= .3 + .7 * Math.max(0, 1 - this.slowMo / .7) ** 2; } // the round's final blow, in slow motion
     if (this.pendingFX?.length) {
       const due=this.pendingFX.filter(x=>(x.remaining-=elapsed)<=0);
@@ -1521,7 +1528,7 @@ export class Board {
     if (this.onTick) this.onTick(dt); if (!this.still) flameTick(dt, this.R.domElement.height); if (this.gly && !this.still) { const e = .42 + .22 * Math.sin(T * 1.7) + .06 * Math.sin(T * 5.3); this.gly.top.emissiveIntensity = this.gly.A.emissiveIntensity = this.gly.B.emissiveIntensity = e; } // the carvings breathe like embers
     const rect = this.span(), v = new THREE.Vector3();
     for (const f of this.figs.values()) {
-      const dt = elapsed;
+      const dt = this.finishers ? this.finishers.clock(f, elapsed) : elapsed;
       const u = f.unit;
       if (u && this.battle) { f.to = cellPos(u.c, u.r); if (f.sortie) sortieTo(f, dt); }
       if (f.homeMk) f.homeMk.visible = !f.dead;
@@ -1719,12 +1726,24 @@ export class Board {
   // Resizing clears the WebGL buffer, even when the fight is paused. Paint the
   // same pose and project its overlays with the freshly updated camera matrix.
   paintFrame(rect = this.span(), v = new THREE.Vector3()) {
-    if(this.algolCues?.size)return paintUnmask(this,()=>this.paintBoard(rect,v));
-    this.paintBoard(rect,v);
+    const back=this.finishers?.closer();
+    try{
+      if(this.algolCues?.size)return paintUnmask(this,()=>this.paintBoard(rect,v));
+      this.paintBoard(rect,v);
+    }finally{back?.()}
+  }
+  // A finishing move's film covers the whole frame: draw it and its sparks, and leave the court and its shadows alone.
+  paintFilm() {
+    this.battleLight.paint(this.C,this.finishers);
+    const {layers}=this.C,mask=layers.mask,{shadowMap}=this.R,auto=shadowMap.autoUpdate;
+    layers.set(FILM);shadowMap.autoUpdate=false;
+    try{this.R.render(this.S,this.C)}
+    finally{layers.mask=mask;shadowMap.autoUpdate=auto}
   }
   paintBoard(rect,v) {
+    if(this.finishers?.covers)return this.paintFilm();
     this.arena?.placeShadows?.(this.figs);
-    this.battleLight?.paint(this.C);
+    this.battleLight?.paint(this.C,this.finishers?.on?this.finishers:null);
     chooseDetail(this);
     this.backstage?.tick();
     // On a phone the perimeter view can put the camera more than forty
