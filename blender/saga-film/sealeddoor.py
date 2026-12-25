@@ -233,6 +233,7 @@ def build():
         return mesh(name, np.stack([X, Y, hill(X, Y)], -1).reshape(-1, 3), Q, slope, smooth=True)
     ground('hill', -34, 34, -14, 34, .09, lambda x, y: (np.abs(x) < W + .75) & (y < BACK + .75)); ground('hill2', -90, 90, 33.9, 100, .30); ground('hill3', -90, -33.9, -14, 34, .30); ground('hill4', 33.9, 90, -14, 34, .30); hz = table(hill, -45, 45, -14, 90, .1)
 
+    for sg in (-1, 1): X, Y = np.meshgrid(np.arange(W + .04, W + 1.0, .04) * sg, np.arange(BACK + .04, BACK + 1.0, .04)); sheet('corner', X, Y, hill(X, Y) - .02, slope); mesh('plug', [(sg * (W - .1), BACK + .12, 0), (sg * (W + .9), BACK + .12, 0), (sg * (W + .9), BACK + .12, 5.46), (sg * (W - .1), BACK + .12, 5.46), (sg * (W + .12), BACK - .7, 0), (sg * (W + .12), BACK + .9, 0), (sg * (W + .12), BACK + .9, 5.46), (sg * (W + .12), BACK - .7, 5.30)], [(0, 1, 2, 3), (4, 5, 6, 7)], rock)      # the hill's own corner, behind where the walls meet
     # ---- the walls of the court
     for sg in (-1, 1):
         door = (lambda s, z: (s > 16.2) & (s < 17.5) & (z < 2.05)) if sg < 0 else (lambda s, z: (s > 14.4) & (s < 15.7) & (z < 2.0)); cut_wall(f'side{sg}', (sg * W, -12.5), (0, 1), 22.2, lambda s: side_top(s - 12.5), rock, door, (sg, 0), seed=20 + sg)
@@ -313,9 +314,8 @@ def build():
     pyramid('own', (0, 14.4, 5.35), 5.0, 5.6, brick, wash, 3, dressed)
     blocks('kerb', [(-2.9 + i * .83, 11.55, 5.70 + R.normal(0, .02)) for i in range(8)], (.80, .42, .34), dressed, wear=.05, bump=.02, cuts=(7, 5, 5), seed=120, chip=.6)
     for i, (x, y, b) in enumerate([(-15.5, 21.5, 3.4), (13.6, 24.5, 3.8), (-25.5, 34, 4.4), (25, 38, 4.0), (6.5, 43, 3.6), (-9.0, 45, 4.0)]): pyramid(f'p{i}', (x, y, hz(x, y) - .35), b, b * 1.16, brick, wash, 10 + i, dressed)
-    litm = glow('lit', (1., .50, .16), 2.6)
     for i, (x, n) in enumerate([(-11.5, 0), (10.8, 0), (-20.5, 0), (20.5, 0), (-6.4, 1), (3.6, 1), (15.5, 1), (-15.8, 1), (29, 1), (-30, 1), (-2, 2), (10, 2), (-12, 2), (22, 2), (-24, 2), (-36, 2), (36, 2), (5, 3), (-8, 3), (18, 3), (-20, 3), (31, 3)]):
-        y = RISER(x, n) - .35; z = hz(x, y - .3) - .15; w = R.uniform(.9, 1.2); h = R.uniform(1.4, 1.75); mesh('hole', [(x - w / 2, y, z), (x + w / 2, y, z), (x + w / 2, y, z + h), (x - w / 2, y, z + h)], [(0, 1, 2, 3)], litm if i in (1, 5, 13) else dark)
+        y = RISER(x, n) - .35; z = hz(x, y - .3) - .15; w = R.uniform(.9, 1.2); h = R.uniform(1.4, 1.75); mesh('hole', [(x - w / 2, y, z), (x + w / 2, y, z), (x + w / 2, y, z + h), (x - w / 2, y, z + h)], [(0, 1, 2, 3)], dark)
         blocks('tombdoor', [(x - w / 2 - .20, y + .3, z + h / 2), (x + w / 2 + .20, y + .3, z + h / 2), (x, y + .3, z + h + .2)], [(.42, .8, h + .3), (.42, .8, h + .3), (w + 1.5, .8, .42)], wash if i % 3 else dressed, wear=.05, bump=.03, cuts=(5, 5, 7), seed=130 + i, chip=.6)
     def anywhere(R): return next((x, y) for x, y in ((R.uniform(-32, 32), R.uniform(-13, 60) if R.random() < .7 else R.uniform(10, 24)) for _ in range(99)) if abs(x) > W + 1.2 or y > BACK + 1.6)
     rubble('scatter', 9000, anywhere, chip, (.03, .26), 140, hz); rubble('big', 170, anywhere, slope, (.2, .75), 141, lambda x, y: hz(x, y) - .06)
