@@ -142,6 +142,11 @@ h1::after{transform:scaleX(-1)}
 .gi.locked .art{filter:grayscale(.9) brightness(.5)}
 .gi.locked .cost{opacity:.75}
 .gi .bar{position:absolute;z-index:2;left:5px;top:5px;color:#e9d8b2;filter:drop-shadow(0 1px 2px #000)}
+#gCheat{flex:none;min-height:44px;margin:0 var(--gap) max(12px,env(safe-area-inset-bottom));padding:4px 12px;border:1px dashed var(--line);
+  color:var(--mute);font:14px Georgia,serif}
+#gCheat[aria-checked=true]{color:#ffe4a5;border:1px solid #d9b06c}
+#gCheat[aria-checked=true]::after{content:" · on"}
+.gi .bar:not(:has(svg)){font:italic 13px/1 var(--serif)}
 .gi .bar svg{width:16px;height:16px;stroke-width:1.8}
 .gi:focus-visible{outline-offset:1px;outline:2px solid #b5edff}
 
