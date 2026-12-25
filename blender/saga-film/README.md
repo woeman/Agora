@@ -9,6 +9,7 @@ behind what stands in front of them and cast live shadows on the floor, and the 
 | :--- | :--- |
 | `stage.py` | Shared builders (worn blocks, brick walls, dunes, palms, statues, robed people, cloth, water) and materials |
 | `ishtar.py`, `sun.py`, `treasury.py`, `shrine.py`, `blackland.py`, `saltroad.py`, `lastpool.py`, `housestone.py`, `sealeddoor.py` | One scene each |
+| `horizon.py` | Giza, five times in one night: `horizon.py desk3 …` is act 3. `sphinx-head.npz` is the Sphinx's head, taken from Will's Meshy sculpt |
 | `stage_cams.py` | The game's cameras. Change one here and the picture must be rendered again |
 | `grade.py` | Haze, painted sky, glow and film colour |
 | `bake.py` | The finished pictures, the "what may move" masks and the relief, into `bestiary/saga/film/` |
@@ -38,3 +39,7 @@ Keep each picture under 4096 px, the most some phones can hold.
 The Black Land needs no models from outside: `blackland.py` builds everything, and wants `scipy` as well. Its sun (`SUN` in the
 script) must match `sun` in `bestiary/js/saga/black-land.js`. Its floor is rough earth, so `bake.py` lays the relief under the
 board flat (`LEVEL`). See it at `bestiary/modes/agora.html?mode=black-land`, or pick it in the Shallows.
+
+The Horizon is five sets, one an act (`horizon` to `horizon-5`), rendered one at a time: each needs about 5 GB of memory. Its light
+directions (`SUNS`) must match `HOURS` in `bestiary/js/saga/horizon-hours.js`. The Sphinx is built larger for a tall screen, and the
+pyramids stand closer in, so that its face clears the bars at the top of the planning screen on both.
