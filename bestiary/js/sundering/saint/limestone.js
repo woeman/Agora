@@ -10,6 +10,9 @@ export function calcite(mesh,sockets,lids){
 
  lens.tissue={value:0};lens.pressure={value:0};lens.travel={value:0};lens.vigil={value:0};
  lens.anger={value:0};lens.grief={value:0};
+ // The watcher in the stone (Will, Dec 25: eerier). x: how far the lids have parted, yz: where it looks,
+ // w: how strongly the eyes catch the light. weep is the clock of the black water below them.
+ lens.watch={value:new T.Vector4(0,0,0,.6)};lens.weep={value:0};
  mesh.userData.grief=lens.grief;
  mesh.userData.anger=lens.anger;
  mesh.castShadow=mesh.receiveShadow=true;
@@ -18,7 +21,7 @@ export function calcite(mesh,sockets,lids){
  lens.effort={value:new T.Vector4()};
  m.addEventListener('dispose',()=>{salt.dispose();folds.dispose();lichen.dispose()});
  const hasCuts=()=>!!mesh.geometry.getAttribute('scarData');
- m.customProgramCacheKey=()=>hasCuts()?'sanctuary-burial-alabaster-12-cut':'sanctuary-burial-alabaster-12';
+ m.customProgramCacheKey=()=>hasCuts()?'sanctuary-burial-alabaster-13-cut':'sanctuary-burial-alabaster-13';
  m.onBeforeCompile=s=>{
   s.uniforms.reliefStone=m.userData.reliefStone;
   s.uniforms.calciteSkin={value:salt};
@@ -29,6 +32,7 @@ export function calcite(mesh,sockets,lids){
   s.uniforms.dormant=lens;s.uniforms.underTime=lens.tissue;
   s.uniforms.beatStrength=lens.pressure;s.uniforms.veinPath=lens.travel;
   s.uniforms.saintWake=lens.vigil;
+  s.uniforms.watcher=lens.watch;s.uniforms.weep=lens.weep;
   s.uniforms.browTension=lens.anger;s.uniforms.grief=lens.grief;
   s.vertexShader=`
   ${hasCuts()?'attribute vec3 scarData;':'const vec3 scarData=vec3(0.);'}
@@ -62,7 +66,8 @@ export function calcite(mesh,sockets,lids){
    transformed+=vec3(.012,.009,.062)*compression;`);
   s.fragmentShader=`
    uniform sampler2D reliefStone,calciteSkin,foldAtlas,lichenMap;
-   uniform vec4 agePose;
+   uniform vec4 agePose,watcher;
+   uniform float weep;
    uniform vec3 sunkenLid[34];
    uniform float dormant,saintWake,browTension,grief;
    #ifndef USE_NORMALMAP_OBJECTSPACE
@@ -426,6 +431,59 @@ export function calcite(mesh,sockets,lids){
     reflectedLight.indirectDiffuse*=hoodShade;
     reflectedLight.directDiffuse*=hoodShade;
     totalEmissiveRadiance*=mix(vec3(1.),hoodShade,.52);
+    // Everything below is laid over the finished stone, so no highlight can lift it.
+    {
+    float sinister=step(0.,restCarving.x);                       // 1 on her left, the slower, heavier lid
+    float front=smoothstep(.40,.56,restCarving.z);
+    vec2 orbit=vec2(ageX-.336,focus);
+    // Sockets sunk to the bone, deepest at the inner corner.
+    vec2 pit=vec2((orbit.x+.02)*5.6,(orbit.y-.012)*(orbit.y>.012?10.5:7.6));
+    float hollow=exp(-dot(pit,pit))*front;
+    // Cheeks and temples fallen in.
+    vec2 gaunt=vec2((ageX-.47+.16*(ageY+.4))*7.2,(ageY+.40)*3.5);
+    float famine=exp(-dot(gaunt,gaunt))*front;
+    // Black water that has run from the eyes for centuries, and still does.
+    float below=-.012-focus;
+    float run=0.;
+    for(int i=0;i<3;i++){
+     float n=float(i);
+     float lane=.262+.071*n+.012*sin(ageY*(13.+4.*n)+2.1*n+3.*sinister)+.016*(wash.r-.5);
+     float reach=.30+.21*fract(n*.618+.37*sinister+.21)+.05*sin(weep*.11+n*2.+sinister);
+     float w=.0085+.006*fract(n*.71+.3*sinister)+.010*smoothstep(0.,.07,.07-below);
+     float dx=(ageX-lane)/w;
+     run=max(run,exp(-dx*dx)*smoothstep(0.,.02,below)*(1.-smoothstep(reach*.55,reach,below+.07*(detail.r-.5))));
+     // One slow bead at the head of each stream.
+     float fall=fract(weep*.021+n*.37+.5*sinister);
+     vec2 bead=vec2(dx*.7,(below-fall*reach)*55.);
+     run=max(run,.9*exp(-dot(bead,bead)));
+    }
+    run*=front*(1.-lipTint);
+    // The seam of the mouth carries on past its corners, a little too far and a little too high.
+    float past=max(0.,labU-.235);
+    float seam=(restCarving.y+.648-.62*past-1.1*past*past+.006*(pores.r-.5))*(125.+240.*past);
+    float grin=exp(-seam*seam)*smoothstep(.02,.24,labU)*(1.-smoothstep(.33,.44,labU+.05*(detail.r-.5)))*front;
+    float gloom=(1.-.90*hollow)*(1.-.58*famine)*(1.-.95*run)*(1.-.92*grin);
+    // The lids part. Behind them there is no stone, only depth and something looking out.
+    // Seen small, on a phone, the eyes open a little wider and burn a little brighter to stay legible.
+    float small=smoothstep(.0035,.0095,fwidth(restCarving.x));
+    float lidOpen=watcher.x*(1.-.24*sinister)*(1.+.40*small);
+    float span=max(0.,1.-orbit.x*orbit.x*46.);
+    float upper=.066*lidOpen*span,lower=.022*lidOpen*span;
+    float slit=smoothstep(-.003,.004,upper-orbit.y)*smoothstep(-.003,.004,orbit.y+lower)*smoothstep(.02,.16,lidOpen)*step(.001,span)*front;
+    vec2 iris=vec2(restCarving.x-(sinister*2.-1.)*.332-watcher.y*.062,orbit.y-.016-watcher.z*.018)/(1.+.40*small);
+    float ring=length(iris);
+    float cataract=(1.-smoothstep(.025,.034,ring))*(.30+.70*smoothstep(.009,.029,ring))*(.72+.5*fibres.r);
+    float pupil=1.-smoothstep(.0075,.0110,ring);
+    float spark=exp(-dot(iris-vec2(-.013,.014),iris-vec2(-.013,.014))*21000.);
+    float lash=smoothstep(-.004,.026,upper-orbit.y);              // shade cast by the upper lid
+    vec3 inner=vec3(.0015,.0025,.003)+(vec3(.22,.29,.29)*cataract*(1.-pupil)*lash+vec3(.75,.88,.86)*spark)*watcher.w*(1.+1.1*sinister)*(1.+.6*small);
+    float rimLid=exp(-pow((orbit.y-upper-.006)*190.,2.))*span*smoothstep(.1,.5,lidOpen)*front;
+    vec3 chill=mix(vec3(1.),vec3(.66,.80,.88),front);
+    reflectedLight.directDiffuse*=chill*gloom*(1.-slit);reflectedLight.indirectDiffuse*=chill*gloom*(1.-slit);
+    reflectedLight.directSpecular*=gloom*(1.-slit);reflectedLight.indirectSpecular*=gloom*(1.-slit);
+    totalEmissiveRadiance*=chill*gloom*(1.-slit);
+    totalEmissiveRadiance+=vec3(.035,.043,.043)*rimLid*(1.-slit)+inner*slit;
+    }
 
    `).replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
