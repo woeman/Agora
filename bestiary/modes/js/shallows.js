@@ -63,6 +63,13 @@ function drawChampions() {
   }
   $('champs').innerHTML = h;
 }
+// Socrates the coach (agora/coach.js). The switch is remembered for every mode; his own match is always the same one,
+// which tools/test-coach.mjs plays to the end to be sure he still wins it.
+const COACH = 'agora-coach';
+const coached = () => { try { return localStorage.getItem(COACH) === '1'; } catch { return false; } };
+function drawCoach() { $('coach').setAttribute('aria-checked', coached()); }
+$('coach').onclick = () => { try { coached() ? localStorage.removeItem(COACH) : localStorage.setItem(COACH, '1'); } catch { /* the match's own Menu has him too */ } drawCoach(); };
+$('coachPlay').href = 'agora.html?mode=shallows&' + S.COACH_MATCH;
 function drawFooter() {
   const wrong = S.problem(setup), mode = S.modeOf(setup.layers);
   $('play').disabled = !!wrong;
@@ -75,7 +82,7 @@ function drawDescent() {
   $('descent').href = 'agora.html?mode=descent&' + S.toQuery(setup);
   $('deepest').textContent = (best ? `Your deepest: ${best}. ` : 'One fight after another, and no finish. ') + (few || setup.all ? 'Uses the champions picked below.' : best ? 'There is more.' : '');
 }
-function draw() { drawDescent(); drawArenas(); drawModes(); drawLayers(); drawChampions(); drawFooter(); }
+function draw() { drawDescent(); drawArenas(); drawModes(); drawLayers(); drawChampions(); drawCoach(); drawFooter(); }
 
 const flip = (set, id) => set.has(id) ? set.delete(id) : set.add(id);
 document.querySelector('main').addEventListener('click', e => {
