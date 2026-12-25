@@ -110,7 +110,7 @@ export function championPanel(u,context,tray,quick=false,actual=u.star,tags='',c
       `<div class="kit"><div><h4>Core build</h4><div class="suggestions">${choices.slice(0,3).join('')}</div></div>
       <div><h4>Alternatives</h4><div class="suggestions">${choices.slice(3).join('')}</div></div></div>
       <div class="reading-note">Select an item for its recipe and effects. Damage shown before defence and critical hits.</div>
-      ${d.myth?'<details class="myth"><summary>From the Bestiary</summary><p>'+escape(d.myth)+'</p></details>':''}`}
+      ${d.myth?'<details class="myth"><summary>From the Bestiary</summary><p>'+escape(d.myth)+'</p><div data-waffle="'+d.id+'"></div></details>':''}`}
   </div>`;
 }
 

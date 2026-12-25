@@ -444,3 +444,8 @@ body:has(#comparison[open]){overflow:hidden}
 .focused h1::before,.focused h1::after{display:none}
 .focused #clips{padding-bottom:max(6px,env(safe-area-inset-bottom));padding-left:max(24px,env(safe-area-inset-left))}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* the joke entry under a creature's real myth (js/waffle.js) */
+.waffle{margin:12px 0 10px;padding:12px 14px;text-align:left;border:1px solid #c9a86955;border-radius:4px;background:#0000003d}
+.waffle small{display:block;color:#c9a869;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.03em}
+.waffle b{display:block;margin:4px 0 5px;color:#f3e2b6;font:600 17px/1.2 Georgia,serif}
+.waffle p{margin:0;color:#e4dccb;font:16px/1.45 Georgia,serif}

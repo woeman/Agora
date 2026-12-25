@@ -1,4 +1,5 @@
 import {CREATURES,MODELLED,REALMS,TRAITS,realmsOf,traitsOf,vellumLink} from './data.js';
+import {fillWaffle} from './waffle.js';
 import {REGIONS,isUnlocked,regionOf} from './regions.js';
 import {fullRoster} from './edition.js';
 import {emblem} from './synergies.js';
@@ -151,6 +152,7 @@ function info(d){
   $('gCost').textContent=d.cost+' gold';
   $('gName').textContent=d.name;
   $('gMyth').textContent=d.myth||'';
+  fillWaffle($('gWaffle'),d.id);
   if(d.vellum){
     const link=document.createElement('a');link.href=vellumLink(d);
     link.target='_blank';link.rel='noopener';link.textContent='Read the myth ↗';$('gMyth').append(link);

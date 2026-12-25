@@ -81,6 +81,26 @@ body.opening .lamp:nth-child(2){animation:fade 1s ease 1.6s both}
 body.opening .lamp:nth-child(n+3){animation:fade 1s ease 2.1s both}
 @keyframes fade{from{opacity:0}}
 body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transition:opacity .45s}
+.saga .more{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px}
+/* the story so far: every scene you have reached in this region, to read again */
+#tales{box-sizing:border-box;width:min(680px,calc(100% - 24px));max-height:min(86dvh,900px);padding:0 20px 24px;overflow-y:auto;overscroll-behavior:contain;color:#e8dcbd;background:#07161c;border:1px solid #8c7442;border-radius:6px;text-align:center}
+[data-region=africa] #tales{background:#1a0e06}
+#tales::backdrop{background:#000a}
+#tales header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:0 -20px;padding:8px 12px 8px 20px;background:inherit;border-bottom:1px solid #8c744266}
+#tales h2{margin:0;font:600 21px/1.2 Cinzel,Georgia,serif;color:#f6e6bd}
+body.procession #talesShut{width:auto;min-height:44px;padding:0 14px;color:#f3e2b6;background:none;border:0;font:600 16px Georgia,serif;cursor:pointer}
+#tales section{padding:20px 0;border-bottom:1px solid #8c744244}
+#tales section:last-child{border:0;padding-bottom:0}
+#tales h3{margin:0 0 10px;font:600 20px/1.2 Cinzel,Georgia,serif;color:#f0cf86}
+#tales h3 small{color:#a9945f;font-size:16px}
+#tales .won-it{margin-top:14px;padding-top:14px;border-top:1px dashed #8c744266}
+.say{margin:0 auto;max-width:32em;text-wrap:pretty;font:500 20px/1.36 'Cormorant Garamond',Georgia,serif;color:#eef0e4}
+.unabridged summary{display:inline-flex;align-items:center;min-height:44px;color:#c9b88f;font:italic 600 16px/1.2 'Cormorant Garamond',Georgia,serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none}
+.unabridged summary::-webkit-details-marker{display:none}
+.unabridged>div{padding:14px 16px;text-align:left;background:#00000052;border:1px solid #c9a86944;border-radius:4px}
+.unabridged h4{margin:0 0 8px;font:600 16px/1.25 Cinzel,Georgia,serif;color:#f0cf86}
+.unabridged p{margin:0 0 9px;font:500 18px/1.4 'Cormorant Garamond',Georgia,serif}
+.unabridged p:last-child{margin:0}
 /* who walked out of a won lamp */
 .lamp .left{display:flex;align-items:center;gap:5px;font:600 13px/1.1 'Cormorant Garamond',Georgia,serif;color:#f3e2b6}
 .lamp .left i{font-style:normal}
@@ -96,7 +116,8 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
   .saga .with{font-size:15px}
   .saga .regions{position:fixed;left:50%;top:max(2px,env(safe-area-inset-top));translate:-50% 0;margin-left:28vw}
   body.procession main .go{min-height:44px;padding:6px 22px;font-size:16px}
-  body.procession main .over{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top))}
+  body.procession main #story{position:fixed;left:calc(max(12px,env(safe-area-inset-left)) + 70px);top:max(4px,env(safe-area-inset-top))}
+  body.procession main #over{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top))}
 }
 @media (prefers-reduced-motion:reduce){body.opening *{animation:none!important}.lamp .lantern,.lamp .lantern::before,.saga h1{animation:none}}
 </style>
@@ -141,8 +162,9 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
   </nav>
   <p class="with" id="with" hidden></p>
   <button type="button" class="go" id="go"></button>
-  <button type="button" class="over" id="over" hidden>Start Saga over</button>
+  <div class="more"><button type="button" class="over" id="story" hidden>The story so far</button><button type="button" class="over" id="over" hidden>Start Saga over</button></div>
 </main>
+<dialog id="tales" aria-labelledby="talesName"><header><h2 id="talesName">The story so far</h2><button type="button" id="talesShut">Close</button></header><div id="talesText"></div></dialog>
 <script>
   // The opening plays once a visit; a tap skips it.
   setTimeout(()=>document.body.classList.remove('opening'),4600);
@@ -151,6 +173,8 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
 <script type="importmap">{"imports":{"three":"../js/vendor/three.module.min.js"}}</script>
 <script type="module">
   import {SAGA_REGIONS,inRegion,regionOf,wins,playable,current,href,title,reset,arriving} from './js/saga-progress.js';
+  import {told} from './js/saga-progress.js';
+  import {sceneHtml} from './js/agora/saga-story.js';
   import {byId} from '../js/data.js';
   import {cardCatalogue} from './js/portraits.js';
   const face=(id,star)=>{const a=cardCatalogue[id],f=a[Math.min(star,a.length)-1];return '<img src="../../'+f.file+'" style="object-position:'+f.x+'% '+f.y+'%" alt="">'};
@@ -195,9 +219,20 @@ body:is(.diving,.rising) .saga,body:is(.diving,.rising) .back{opacity:0;transiti
     const who=now&&arriving(now.n),name=who?.cid&&byId[who.cid]?.name,line=document.getElementById('with');
     line.hidden=!!now&&(!who||!name&&!who.alone);
     line.textContent=!now?'The act is complete. Tap a lamp to walk it again.':name?name+' '+'★'.repeat(who.star)+' travels with you · '+who.scars+(who.scars===1?' scar':' scars'):'You travel alone';
+    story.hidden=!here.some(e=>won.includes(e.n)||told().includes(e.n));
     over.hidden=!won.length;
     over.textContent='Start Saga over';clearTimeout(sure);sure=0;
   }
+  // The region's scenes again, as far as you have got: before a match once you have seen it, after it once it is won.
+  const story=document.getElementById('story'),tales=document.getElementById('tales');
+  story.onclick=()=>{
+    const won=wins(),seen=told();
+    document.getElementById('talesText').innerHTML=here.filter(e=>won.includes(e.n)||seen.includes(e.n)).map(e=>
+      '<section><h3><small>'+e.num+'</small> '+e.name+'</h3>'+sceneHtml(e.n,'before')+(won.includes(e.n)?'<div class="won-it">'+sceneHtml(e.n,'after')+'</div>':'')+'</section>').join('');
+    tales.showModal();tales.scrollTop=0;
+  };
+  document.getElementById('talesShut').onclick=()=>tales.close();
+  tales.onclick=e=>{if(e.target===tales)tales.close()};
   over.onclick=()=>{
     if(sure){reset();return draw()}
     over.textContent='Tap again to erase Saga progress';

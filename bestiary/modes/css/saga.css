@@ -110,3 +110,33 @@ body:has(#act.on) .at-tip{visibility:hidden}
 #strip .waits{position:relative}
 #strip .waits::after{content:"";position:absolute;inset:-7px -3px}
 @media(max-height:520px){.top .back .back-of{display:none}.top .back{white-space:nowrap}html[data-nocturne] #game #shopbar .btn:not(.fight){letter-spacing:-.02em;padding-inline:0}}
+
+/* The Saga's story (saga-story.js): the curtain before a match, the scene on the results, and the same words on the Saga map */
+#tale{position:fixed;inset:0;z-index:90;display:grid;place-items:center;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;color:#e8dcbd;background:radial-gradient(ellipse 70% 55% at 50% 45%,#0b2b33,#030d12 75%)}
+#tale.africa{background:radial-gradient(ellipse 70% 55% at 50% 45%,#3a2210,#0f0703 75%)}
+#tale.open{align-items:end;background:linear-gradient(#030d1200 25%,#030d12d9 62%,#030d12f5)}
+#tale.on{animation:actIn .5s ease both}
+#tale.off{pointer-events:none;animation:actOut .7s ease both}
+#tale .tale-in{width:min(100%,620px)}
+#tale .tale-lamps{display:flex;justify-content:center;gap:clamp(4px,1.6vw,14px);height:clamp(84px,19vh,190px)}
+#tale .tale-lamps img{height:100%;width:auto;min-width:0}
+#tale.open .tale-lamps{display:none}
+#tale small{display:block;margin-top:14px;font:600 clamp(15px,4vw,19px)/1 Cinzel,Georgia,serif;letter-spacing:.14em;color:#c9a869}
+#tale h2{margin:8px 0 12px;font:500 clamp(30px,8.4vw,54px)/1.05 Cinzel,Georgia,serif;color:#f6e6bd;text-shadow:0 2px 8px #000}
+#tale .begin{min-width:190px;min-height:50px;margin-top:18px;padding:10px 26px;color:#2a1a06;background:linear-gradient(#f3d897,#c99a4a);border:1px solid #ffe9b5;border-radius:4px;cursor:pointer;font:600 19px/1.2 Cinzel,Georgia,serif;letter-spacing:.03em;touch-action:manipulation}
+#tale .begin:disabled{color:#cfc3a4;background:#1c1a14;border-color:#6f6a55}
+/* over the first court nothing else shows until the scene is done */
+body:has(#tale.open.on) :is(#game,.top,#ov3,#cnt3,.b3-cams){visibility:hidden!important}
+body:has(#tale.open.on) :is(#arena3d,#gl3){visibility:visible}
+.say{margin:0 auto;max-width:34em;text-wrap:pretty;font:500 clamp(20px,5.2vw,25px)/1.34 'Cormorant Garamond',Georgia,serif;color:#eef0e4}
+.unabridged summary{display:inline-flex;align-items:center;min-height:44px;color:#c9b88f;font:italic 600 16px/1.2 'Cormorant Garamond',Georgia,serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none}
+.unabridged summary::-webkit-details-marker{display:none}
+.unabridged>div{max-width:36em;margin:2px auto 0;padding:14px 18px;text-align:left;color:#e9dcc0;background:#00000052;border:1px solid #c9a86944;border-radius:4px}
+.unabridged h4{margin:0 0 8px;font:600 16px/1.25 Cinzel,Georgia,serif;color:#f0cf86}
+.unabridged p{margin:0 0 9px!important;max-width:none!important;font:500 18px/1.4 'Cormorant Garamond',Georgia,serif!important}
+.unabridged p:last-child{margin:0!important}
+#box .tale-after{padding:16px 18px 6px;border-top:1px solid #857150;text-align:center;background:#0c1a26}
+#box .tale-after .say{margin:0 auto;font:500 21px/1.34 'Cormorant Garamond',Georgia,serif;color:#eef0e4;text-align:center}
+@media (max-height:480px){#tale .tale-lamps{display:none}#tale small{margin-top:0}#tale h2{font-size:30px;margin:4px 0 8px}#tale .say{font-size:19px}#tale .begin{margin-top:8px;min-height:44px}}
+@media (prefers-reduced-motion:reduce){#tale.on,#tale.off{animation:none}#tale.off{display:none}}
+body:has(#tale.on) :is(.at-tip,#sagaWater){visibility:hidden}
