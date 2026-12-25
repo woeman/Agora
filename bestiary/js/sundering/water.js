@@ -223,7 +223,7 @@ export function water(renderer,q){
     vec3 marble=mix(vec3(.252,.338,.359),vec3(1.04,1.058,.982),.213+.756*lit);
     marble*=.728+.297*radiance+.316*net;
     marble*=mix(1.18,.56,smoothstep(8.51,10.73,world.x));
-    rgb=mix(rgb,vec3(1.041,1.027,.999)*dot(rgb,vec3(.258,.658,.084)),face*.897);
+    rgb=mix(rgb,vec3(.90,1.01,1.06)*dot(rgb,vec3(.258,.658,.084)),face*.897);
     illumination=mix(illumination,marble,face*.905);
     rgb*=mix(illumination,vec3(1.26,1.106,.923),emission);
     float saltEdge=smoothstep(.301,.81,dot(N,sun))*(.19+.68*grazing)+.72*highlight;
