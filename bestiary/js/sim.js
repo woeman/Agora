@@ -9,7 +9,8 @@ import {applyItems} from './items.js';
 import {formationTarget, reachOf, sortieTime, STRIKE_HOLD, moveOf, holdsRange, STEP_CELL, leapTime} from './formation.js';
 
 export const COLS = 7, ROWS = 8, HALF = ROWS / 2, MAX_T = 45;
-const cheb = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
+// A boss (modes/js/agora/boss.js) covers `big` squares every way round its own, so distance is measured to its edge.
+const cheb = (a, b) => { const d = Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)), w = (a.big || 0) + (b.big || 0); return w ? Math.max(0, d - w) : d; };
 export function rng(seed) { let s = seed >>> 0; const next = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; next.state = () => s; return next; }
 
 // how many distinct creatures of each trait a side has on the floor, and the tier reached (0 = none).
@@ -53,15 +54,17 @@ export function createBattle(aSpecs, bSpecs, seed = 1, opts = {}) {
   const B = {t: 0, units: [], events: [], over: false, winner: null, R, side: {A: {}, B: {}}, formation: !!opts.formation};
   for (const s of aSpecs) B.units.push(makeUnit(s, 'A'));
   for (const s of bSpecs) B.units.push(makeUnit(s, 'B'));
-  for (const side of ['A', 'B']) applySynergies(B, side);
+  if (opts.boss) B.units.find(u => u.side === 'B').big = opts.boss; // the first of side B is the boss; it stands on (2 × boss + 1)² squares
+  for (const side of opts.boss ? ['A'] : ['A', 'B']) applySynergies(B, side); // a boss and its brood light no traits
   if (B.formation) for (const u of B.units) { u.hc = u.c; u.hr = u.r; }
   B.step = dt => step(B, dt);
+  B.strike = (t, n) => damage(B, null, t, n, 'light'); // a blow from the place itself, with no creature behind it
   return B;
 }
 
 const foes = (B, u) => B.units.filter(v => v.alive && v.side !== u.side);
 const friends = (B, u) => B.units.filter(v => v.alive && v.side === u.side);
-const at = (B, c, r) => B.units.find(v => v.alive && v.c === c && v.r === r);
+const at = (B, c, r) => B.units.find(v => v.alive && (v.big ? Math.max(Math.abs(v.c - c), Math.abs(v.r - r)) <= v.big : v.c === c && v.r === r));
 const free = (B, c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !at(B, c, r);
 const emit = (B, e) => { B.events.push(e); if (B.events.length > 4000) B.events.splice(0, 1000); };
 
@@ -173,7 +176,7 @@ function stepToward(B, u, t) {
   let best = null, bd = cheb(u, t) + .5;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
     if (!dc && !dr) continue; const c = u.c + dc, r = u.r + dr; if (!free(B, c, r)) continue;
-    const d = Math.max(Math.abs(c - t.c), Math.abs(r - t.r)) + (Math.abs(c - t.c) + Math.abs(r - t.r)) * .01;
+    const d = cheb({c, r}, t) + (Math.abs(c - t.c) + Math.abs(r - t.r)) * .01;
     if (d < bd) { bd = d; best = [c, r]; }
   }
   if (best) { u.c = best[0]; u.r = best[1]; emit(B, {t: 'move', u: u.uid}); }
@@ -190,7 +193,7 @@ function landBeside(B, u, t, far) {
 // Hauls v to the free square beside u nearest to where it stood. Unlike the caster's own jumps (landBeside), this moves
 // the target for good in formation fights too: what it was doing stops, and it fights on from where it lands.
 function dragBeside(B, u, v) {
-  if (cheb(u, v) <= 1) return false;
+  if (v.big || cheb(u, v) <= 1) return false; // nobody hauls a boss
   let best = null, bd = Infinity;
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
     const c = u.c + dc, r = u.r + dr; if (!free(B, c, r)) continue;
@@ -249,13 +252,15 @@ function kill(B, u, src) {
   const eat = src && src.alive && src.side !== u.side && src.d.feast;
   if (eat) { src.feasts = (src.feasts || 0) + 1; src.dmgMul *= 1 + eat.dmg; emit(B, {t: 'feast', u: src.uid, b: u.uid, n: src.feasts}); heal(B, src, src.maxhp * eat.heal); }
 }
-const stun = (B, u, s) => { s *= B.stunMul || 1; if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
+const stun = (B, u, s) => { s *= B.stunMul || 1; if (u.big) s = Math.min(.4, s * .25); // a boss barely notices
+  if (u.alive && s > 0) { u.stun = Math.max(u.stun, s); emit(B, {t: 'stun', u: u.uid, s}); } };
 const poison = (u, dps, t, src) => { if (u.alive) u.poison.push({dps, t, src}); };
 
 // Footfalls in the 2.6 s Hoard Fire clip, in simulation seconds. The two steps
 // and the double slam share one cast's power and mana gain for those struck.
 const footfalls = [[.4, .25], [1.2, .25], [2, .5]];
 function pushBack(B, u, v) {
+  if (v.big) return;
   const dc = v.c - u.c, dr = v.r - u.r;
   // Try straight out, then the two nearest outward directions. Reserve each
   // landing immediately so simultaneous stomps cannot stack units on a cell.
@@ -337,7 +342,7 @@ function cast(B, u, t) {
     case 'stampede': E.filter(v => v.c === t.c).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
     case 'roots': near(t, 1).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
     case 'storm': near(t, a.r).forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break;
-    case 'devour': damage(B, u, t, P, 'ab'); if (t.alive && t.hp / t.maxhp < a.exec) { emit(B, {t: 'devour', u: t.uid}); t.hp = 0; kill(B, t, u); heal(B, u, u.maxhp * .15); } break;
+    case 'devour': damage(B, u, t, P, 'ab'); if (t.alive && !t.big && t.hp / t.maxhp < a.exec) { emit(B, {t: 'devour', u: t.uid}); t.hp = 0; kill(B, t, u); heal(B, u, u.maxhp * .15); } break;
     case 'blind': E.forEach(v => { damage(B, u, v, P, 'ab'); v.miss = a.miss; v.missT = a.dur; }); break;
     case 'web': { const two = [t, ...E.filter(v => v !== t).sort((x, y) => cheb(x, t) - cheb(y, t)).slice(0, 1)]; two.forEach(v => { damage(B, u, v, P, 'ab'); stun(B, v, a.stun); }); break; }
     case 'cloud': near(t, a.r).forEach(v => poison(v, P, a.dur, u)); emit(B, {t: 'cloud', u: t.uid}); break;
@@ -461,7 +466,7 @@ function blow(B, u, t) {
   }
   // Blade lock: two melee champions swinging at each other sometimes catch blades. They strain; the stronger
   // shoves the weaker back a square, staggering it, and lands the blow.
-  if (u.range <= 1 && t.range <= 1 && t.target === u && cheb(u, t) === 1 && !isSkyborne(u.d) && !isSkyborne(t.d) &&
+  if (!u.big && !t.big && u.range <= 1 && t.range <= 1 && t.target === u && cheb(u, t) === 1 && !isSkyborne(u.d) && !isSkyborne(t.d) &&
       !(u.lockT > B.t) && !(t.lockT > B.t) && !(t.stun > 0) && B.R() < .14) {
     u.lockT = t.lockT = B.t + 4;
     const pu = u.atk * u.atkMul * (u.hp / u.maxhp + .5), pt = t.atk * t.atkMul * (t.hp / t.maxhp + .5);
@@ -480,8 +485,8 @@ function blow(B, u, t) {
 // A half-winged champion's one bound over the front row (an Assassin's: over everyone, to the back row), to the free cell
 // beside its target nearest to it.
 function hopBeside(B, u, t) {
-  let best = null, bd = Infinity;
-  for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+  let best = null, bd = Infinity; const w = 1 + (t.big || 0);
+  for (let dc = -w; dc <= w; dc++) for (let dr = -w; dr <= w; dr++) {
     const c = t.c + dc, r = t.r + dr; if ((!dc && !dr) || !free(B, c, r)) continue;
     const d = cheb({c, r}, u) + .01 * Math.abs(c - u.c); if (d < bd) { bd = d; best = [c, r]; }
   }
