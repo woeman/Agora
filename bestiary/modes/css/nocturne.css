@@ -798,3 +798,14 @@ html[data-nocturne] body.court:has(#arena3d.planning) {
     .pin-moves p {font-size:11.5px}
   }
 }
+
+/* The fight camera's own buttons, and the way back from a zoomed plan (js/fight-camera.js). */
+html[data-nocturne] {
+  #arena3d .battle-camera [hidden] {display:none!important}
+  #arena3d .battle-camera .btn {white-space:nowrap}
+  #arena3d.on #gl3 {cursor:grab}
+  #arena3d.on #gl3:active {cursor:grabbing}
+  body.court #game #floor #lensReset {position:absolute;z-index:4;inset:auto auto 1.4dvh 50%;transform:translateX(-50%);width:max-content;min-height:40px;padding:6px 14px;font:600 13px/1.2 Georgia,serif}
+  @media (aspect-ratio<1) {body.court #game #floor #lensReset {bottom:calc(var(--dock) + 8px)}}
+  body.court #game #floor #lensReset[hidden] {display:none}
+}
