@@ -20,9 +20,11 @@ export function createStage(){
   const place=(v,x,y)=>v.copy(middle).addScaledVector(right,x).addScaledVector(up,y);
   s.open=(camera,g)=>{
     glow=g;
-    const e=camera.matrixWorld,h=NEAR*Math.tan((camera.fov||38)*PI/360)/(camera.zoom||1);
-    right.setFromMatrixColumn(e,0).multiplyScalar(h);up.setFromMatrixColumn(e,1).multiplyScalar(h);
-    middle.setFromMatrixPosition(e).addScaledVector(z.setFromMatrixColumn(e,2),-NEAR);
+    // read off the lens itself, so the sheet fills the screen however far the fight camera has closed in, and off centre
+    const e=camera.matrixWorld,m=camera.projectionMatrix.elements,h=NEAR/m[5];
+    right.setFromMatrixColumn(e,0);up.setFromMatrixColumn(e,1);
+    middle.setFromMatrixPosition(e).addScaledVector(z.setFromMatrixColumn(e,2),-NEAR).addScaledVector(right,NEAR*m[8]/m[0]).addScaledVector(up,h*m[9]);
+    right.multiplyScalar(h);up.multiplyScalar(h);
     s.W=camera.aspect||1;
   };
   // Where something in the fight is on the sheet, kept off the very edge.

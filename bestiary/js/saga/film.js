@@ -13,7 +13,7 @@ const side = C => C.aspect >= 1 ? 'desk' : 'phone';
 
 const VERTEX = `uniform mat4 lens; varying vec4 at; varying vec3 spot;
   void main(){ vec4 w=modelMatrix*vec4(position,1.); spot=w.xyz; at=lens*w; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uniform vec3 crowd[4],tint; varying vec4 at; varying vec3 spot;
+const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uniform float veil; uniform vec3 crowd[4],tint; varying vec4 at; varying vec3 spot;
   void main(){
     vec2 uv=at.xy/at.w*.5+.5; vec3 move=texture2D(live,uv).rgb;
     vec2 p=spot.xz;
@@ -31,6 +31,8 @@ const FRAGMENT = `uniform sampler2D film,live; uniform float hour,fire,stir; uni
     c*=1.+move.r*fire*beat;
     float glint=sin(p.x*23.+wave.x*2.+hour*1.7)*sin(p.y*31.+wave.y*2.-hour*2.3);
     c*=1.+move.g*(.10*wave.x*wave.y*.4+.38*smoothstep(-15.,-9.,spot.z)*smoothstep(.92,1.,glint));
+    // seen from the side or from above the picture has gaps, so all but the floor falls into the dark
+    c*=1.-veil*.96*smoothstep(1.3,4.2,length(max(abs(p-vec2(0.,-.2))-vec2(3.7,4.2),0.)));
     gl_FragColor=vec4(c*mix(tint,vec3(1.),step(.5,move.r)*.6),1.); // lamps keep most of their own light under a tint
     #include <colorspace_fragment>
   }`;
@@ -127,21 +129,25 @@ export function filmSet(set) {
   function relief(m) {
     const q = new Uint16Array(bin, m.at, m.verts * 3), P = new Float32Array(q.length);
     for (let i = 0; i < q.length; i++) P[i] = m.lo[i % 3] + q[i] / 65535 * m.size[i % 3];
+    // One more sheet under it all, with the picture thrown on it too. From the picture's own spot it can't be told apart;
+    // from any other it fills the gaps behind things, where the relief has nothing (js/fight-camera.js turns the view).
+    const under = [-15, -.5, -14, 15, -.5, -14, -15, -.5, 9, 15, -.5, 9], N = m.verts, all = new Float32Array(P.length + 12); all.set(P); all.set(under, P.length);
     const start = m.at + Math.ceil(q.byteLength / 4) * 4, g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(P, 3));
-    g.setIndex(new T.BufferAttribute(m.wide ? new Uint32Array(bin, start, m.tris * 3) : new Uint16Array(bin, start, m.tris * 3), 1));
+    const tris = m.wide ? new Uint32Array(bin, start, m.tris * 3) : new Uint16Array(bin, start, m.tris * 3), index = new (N + 4 > 65535 ? Uint32Array : Uint16Array)(tris.length + 6);
+    index.set(tris); index.set([N, N + 2, N + 1, N + 1, N + 2, N + 3], tris.length);
+    g.setAttribute('position', new T.BufferAttribute(all, 3)); g.setIndex(new T.BufferAttribute(index, 1));
     return g;
   }
 
   function makeArena(board) {
-    const R = board.R, root = new T.Group(), hour = {value: 0}, stir = {value: 0}; let last = 0; root.name = set.name;
+    const R = board.R, root = new T.Group(), hour = {value: 0}, stir = {value: 0}, dark = {value: 0}; let last = 0; root.name = set.name;
     const shots = {};
     function shot(which) {
       const got = reels[which]?.ready;
       if (!got) { reel(which).catch(e => console.warn('Could not load the view', e)); return null; }
       if (shots[which]) return shots[which];
       const material = new T.ShaderMaterial({name: 'saga-film', vertexShader: VERTEX, fragmentShader: FRAGMENT, side: T.DoubleSide, toneMapped: false,
-        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, fire: {value: set.fire ?? .22}, tint: {value: new T.Vector3(...(set.tint || [1, 1, 1]))}, crowd: {value: (set.crowd || [[9, 9, 9], [0, 0, 0], [9, 9, 9], [0, 0, 0]]).map(p => new T.Vector3(...p))}}});
+        uniforms: {film: {value: texture(got.film, true)}, live: {value: texture(got.live, false)}, lens: {value: lens(meta[which])}, hour, stir, veil: dark, fire: {value: set.fire ?? .22}, tint: {value: new T.Vector3(...(set.tint || [1, 1, 1]))}, crowd: {value: (set.crowd || [[9, 9, 9], [0, 0, 0], [9, 9, 9], [0, 0, 0]]).map(p => new T.Vector3(...p))}}});
       const mesh = new T.Mesh(relief(meta[which]), material); mesh.frustumCulled = false; mesh.name = 'film ' + which; root.add(mesh);
       R.initTexture?.(material.uniforms.film.value); R.initTexture?.(material.uniforms.live.value);
       return shots[which] = mesh;
@@ -189,8 +195,10 @@ export function filmSet(set) {
         const hint = !(m.color.equals(t.userData.base) && m.emissive.getHex() === 0);
         m.opacity = hint ? .45 : 0; m.visible = hint; // a tile with nothing to say isn't drawn, but can still be tapped
       }
-      R.render(board.S, board.C);
+      const sky = dark.value && board.S.background?.isColor ? board.S.background : null; if (sky) { clear.copy(sky); sky.multiplyScalar(1 - .96 * dark.value); }
+      R.render(board.S, board.C); if (sky) sky.copy(clear);
     }
+    const clear = new T.Color();
     return {
       film: true, // a picture on a relief: it only looks right from about where it was painted
       A: set.A, root, nocturne: true, paint,
@@ -201,6 +209,7 @@ export function filmSet(set) {
         if (motes) motes.material.uniforms.tall.value = R.domElement.height;
       },
       align() {},
+      veil(k) { dark.value = k; }, // js/fight-camera.js: how far the camera has left the picture's own spot
       // the finale: how far the sea has come in on your half of the floor and on the other, 0 to 1
       sea(mine, theirs, at = false) {
         if (!sea) {
