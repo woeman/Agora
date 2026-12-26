@@ -36,10 +36,10 @@ for (const m of MODES.filter(m => m.ready)) {
   }
 }
 for (const c of CREATURES) for (const s of [1, 2, 3]) { const st = statsOf(c.id, s); ok(st.hp > 0 && st.atk > 0, c.id + ' stats'); const B = runBattle([{cid: c.id, star: s, c: 3, r: 4}, {cid: c.id, star: s, c: 2, r: 5}], [{cid: 'cyclops', star: 1, c: 3, r: 1}, {cid: 'anansi', star: 1, c: 1, r: 0}], 3); ok(B.over, c.id + ' solo fight'); n++; }
-// the set: 92 creatures and 13 dragons, costs spread like TFT's, and the shared pool hands out copies, runs dry and refills on a sale
-ok(CREATURES.length === 105, 'the set has 105 creatures (' + CREATURES.length + ')');
+// the set: 97 creatures and 13 dragons, costs spread like TFT's, and the shared pool hands out copies, runs dry and refills on a sale
+ok(CREATURES.length === 110, 'the set has 110 creatures (' + CREATURES.length + ')');
 const byCost = [1, 2, 3, 4, 5].map(k => CREATURES.filter(c => c.cost === k).length);
-ok(byCost.join() === '22,22,22,15,11', 'cost spread ' + byCost.join('/'));
+ok(byCost.join() === '23,22,25,16,11', 'cost spread ' + byCost.join('/'));
 // 30 synergies: 13 homelands, 6 kinds, 10 roles and Dragonkin, and one dragon for every homeland
 ok(Object.keys(TRAITS).length === 30 && Object.keys(REALMS).length === 13 && Object.keys(ROLES).length === 10, '30 synergies (' + Object.keys(TRAITS).length + ')');
 for (const k of Object.keys(REALMS)) ok(CREATURES.filter(c => c.dragon && c.realm === k).length === 1, k + ' has one dragon');
