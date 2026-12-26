@@ -2207,7 +2207,7 @@ document.addEventListener('keydown', e => {
 
 // ------------------------------------------------------------------ Socrates the coach (coach.js)
 // His moves go through the same functions a tap does. `run` makes the move in the rules; false means it was refused.
-const hands = {game: () => G, busy: () => busy, toast,
+if (!auto && !previewOnly) coach = openCoach({game: () => G, busy: () => busy, toast,
   act(m, run) {
     sel = null; inspecting = false; let ok;
     switch (m.do) {
@@ -2224,9 +2224,7 @@ const hands = {game: () => G, busy: () => busy, toast,
     }
     render(); if (m.do === 'lay') tellBuilt();
     return ok;
-  }};
-if (!auto && !previewOnly && !window.agoraWatch) coach = openCoach(hands, Q.get('coach'));
-window.agoraWatch?.({...hands, fight, render, next, close, setSpeed: n => { speed = n; }}); // "watch me play" (watch-inside.js)
+  }}, Q.get('coach'));
 
 // ------------------------------------------------------------------ start
 // a creature's joke entry is fetched when its myth is first opened (toggle doesn't bubble, so it is caught on the way down)
