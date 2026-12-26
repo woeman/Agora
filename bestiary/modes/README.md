@@ -24,6 +24,13 @@ Open `bestiary/modes/` for a small page that links to them all.
 - Quests: tap a card, then a blue square, to set a creature; tap it again to send it back. Enter or March to start. In the fight, tap one of yours, then a square. Space changes speed.
 - Three Lanes on a phone: left thumb stick, Strike button with three skills around it, Recall. On a computer: WASD or arrows (or right-click to walk), Space or click a rival to strike, Q E R or 1 2 3 for skills, B to recall, wheel to zoom.
 
+## Watch me play
+
+`watch.html` (or `index.html?watch=1`) plays the Shallows by itself for the TV channel. `&style=` is `persia`, `mesopotamia`, `arabia`, `marathon`, `finals` or `places`; `&chapter=3` plays one match; `&tv=1` is for inside the channel's frame; `&quick=6` hurries it for checks.
+
+- `js/agora/watch-show.js` is the show, `js/agora/watch-inside.js` keeps it off the player's saves, settings and records, `js/agora/watch-runs.json` holds the recorded matches.
+- After changing the rules or creature numbers, run `node tools/watch-record.mjs --check`. If a match no longer ends as it did, record that run again: `--run persia`, then `--pack persia mesopotamia arabia`.
+
 ## Test hooks
 
 - `agora.html?mode=saga&seed=7&auto=1` plays a Saga encounter by itself.
