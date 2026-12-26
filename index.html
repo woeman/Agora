@@ -25,6 +25,9 @@
   // Keep existing links to the separate Parliament game working.
   if (new URLSearchParams(location.search).get('form') === 'parliament')
     location.replace('sixty-minds.html' + location.search + location.hash);
+  // ?watch=1: the game plays itself, for the TV channel (bestiary/modes/js/agora/watch-show.js).
+  else if (new URLSearchParams(location.search).get('watch') === '1')
+    location.replace('bestiary/modes/watch.html' + location.search);
 </script>
 </head>
 <body class="procession">
