@@ -25,7 +25,10 @@ const MANNER={
   nietzsche:{talk:['quarrel','quarrel2','appeal','insist','conduct','order'],cast:['crescendo','slash','hurl'],gap:[3,1.4]}, // shouting
   ibnsina:{talk:['survey','explain','lecture','weigh','beckon'],cast:['conjure','summon'],gap:[6,2.4]},
   alfarabi:{talk:['conduct','conduct2','adagio','open','conduct'],cast:['sweep','crescendo'],gap:[4,1.6]},            // conducts
-  alghazali:{talk:['appeal','insist','accuse','survey','dismiss'],cast:['conjure','heave'],gap:[5,2.2]}
+  alghazali:{talk:['appeal','insist','accuse','survey','dismiss'],cast:['conjure','heave'],gap:[5,2.2]},
+  ibnkhaldun:{talk:['survey','weigh','count','dismiss','beckon','explain'],cast:['summon','heave'],gap:[6,2.4]},     // has seen it all before, four times
+  amo:{talk:['reason','argue','count','point','lecture'],cast:['summon','slash'],gap:[7,2.8]},                        // exact, and not to be hurried
+  hypatia:{talk:['survey','point','explain','wide','open'],cast:['crescendo','summon'],gap:[5,2.2]}                // draws it in the air for you
 };
 export const mannerOf=id=>MANNER[id]||{talk:TALK,cast:['summon','heave'],gap:[5,2.2]};
 const WIN=['triumph','triumph2','triumph3'],CHOSEN=['wide','quarrel2','appeal'],PROMOTED=['summon','heave'];

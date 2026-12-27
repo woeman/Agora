@@ -71,6 +71,21 @@ const WANDS={
   alghazali:c=>({tip:.385,
     made:[rod(.009,.014,-.09,.315,0x2a1512),hoop(.016,.005,.03,GOLD),hoop(.014,.004,.29,GOLD),hoop(.058,.009,.375,GOLD,0,0,PI*1.3,PI*.85)],
     glows:[[new T.SphereGeometry(.025,10,8),c[0],at(0,.365,0)],[new T.ConeGeometry(.0225,.075,10),c[0],at(0,.409,0)],ball(.014,.368,c[1])]}),
+  // carved from a tent pole; four crowns on it, each smaller than the one before, and an ember that outlives them
+  ibnkhaldun:c=>({tip:.375,
+    made:[rod(.01,.015,-.1,.33,0x6b3f1e),hoop(.017,.005,-.05,GOLD),hoop(.016,.004,.02,0x8f2130),hoop(.0155,.004,.034,0x8f2130),
+      ...[[.034,.15],[.029,.2],[.024,.245],[.019,.285]].flatMap(([r,y],j)=>[hoop(r,.0045,y,j%2?BRONZE:GOLD),...ring(5,g=>[new T.ConeGeometry(.006,.02,4),j%2?BRONZE:GOLD,at(r*Math.cos(g+j),y+.012,r*Math.sin(g+j))])])],
+    glows:[[new T.SphereGeometry(.026,10,8),c[0],at(0,.355,0)],[new T.ConeGeometry(.022,.075,9),c[0],at(0,.4,0)],ball(.014,.362,c[1])]}),
+  // a professor's pen
+  amo:c=>({tip:.385,
+    made:[rod(.0095,.0135,-.1,.27,0x141216,12),hoop(.0145,.004,-.08,GOLD),hoop(.012,.004,.12,0xcfd6dd),hoop(.012,.004,.135,0xcfd6dd),rod(.016,.012,.265,.292,GOLD,12),
+      [new T.ConeGeometry(.024,.1,4),GOLD,at(0,.338,0,0,PI/4,0,1,1,.42)]],
+    glows:[[new T.OctahedronGeometry(.03),c[1],at(0,.395,0,0,0,0,.42,1.35,.42)],[new T.OctahedronGeometry(.03),c[0],at(0,.395,0,0,0,PI/2,.34,1,.34)],ball(.013,.395,c[1])]}),
+  // a bronze pointer with a cone on it, already cut in the interesting places
+  hypatia:c=>({tip:.36,
+    made:[rod(.008,.012,-.1,.28,0xa9793f,10),hoop(.014,.0045,-.03,0x2f7f6c),hoop(.013,.004,.05,GOLD),hoop(.05,.0045,.285,GOLD),hoop(.034,.0035,.33,GOLD,PI/2-.42),hoop(.019,.003,.372,GOLD),
+      ...ring(4,g=>[new T.CylinderGeometry(.0024,.0024,.148,4),GOLD,at(.025*Math.cos(g),.354,.025*Math.sin(g),-.345*Math.sin(g),0,.345*Math.cos(g))])],
+    glows:[[new T.ConeGeometry(.036,.11,18),c[0],at(0,.343,0)],ball(.013,.428,c[1])]}),
   plain:c=>({tip:.36,made:[rod(.009,.014,-.09,.34,EBONY),hoop(.016,.005,.21,GOLD)],glows:[ball(.026,.36,c[1])]})
 };
 

@@ -10,7 +10,8 @@ export const COLOURS={
   socrates:[0x3f7bff,0xe8f0ff,0xe0693a], plato:[0xa965ea,0xf6e6ff,0xf0bc4e], aristotle:[0x3fc97c,0xf4edb8,0xe2b64a],
   diogenes:[0xffb347,0xfff0c8,0x7fc0f5], confucius:[0xe0463e,0xffe0a0,0xff9fbc], descartes:[0x6fb6ff,0xe4f3ff,0xffb84d],
   hobbes:[0xa9bccd,0xf0f5fa,0xd94a3a], kant:[0x7d8cff,0xe6e8ff,0xc9b8ff], nietzsche:[0xd23a4a,0xffe2a8,0xffb63e],
-  ibnsina:[0x5f7dff,0xfff0cc,0xf2b950], alfarabi:[0xe9a53a,0xfff2cf,0x3fbf9a], alghazali:[0xc8573c,0xfff3e2,0x9fd8ff]
+  ibnsina:[0x5f7dff,0xfff0cc,0xf2b950], alfarabi:[0xe9a53a,0xfff2cf,0x3fbf9a], alghazali:[0xc8573c,0xfff3e2,0x9fd8ff],
+  ibnkhaldun:[0xff8a3c,0xffedcf,0xd9ad4c], amo:[0xf0bf58,0xfff6dc,0x8db6ff], hypatia:[0x4fd6bd,0xf0fff8,0xf2c65a]
 };
 export const PLAIN=[0xbfe0ff,0xffffff,0xbfe0ff];
 
@@ -275,6 +276,70 @@ export const SPELLS={
     fire(b,foot,.55*size,2.3*size*grow,4,[c[2],0xe8f6ff],.75*a,t,s+3,-1.4,.24*size); // a cool flame inside that burns nothing
     b.floor(foot,1.45*size,0xff7a30,.8*a,1);b.floor(foot,1.35*size*grow,c[2],.8*a,4,t*.25);
     b.gleam(mid,.95*size,c[2],.45*a);rise(b,foot,1.05*size,2.6*size,18,[0xffc27a,0xff8a34,c[2]],a,t*1.4,s);
+  },
+  // Four dynasties go up, each on the ruins of the last, and each comes down as sand. What holds is the fire they shared.
+  ibnkhaldun(b,c,at,k,a,t,s){
+    const {mid,foot,head,size}=at,sand=0x8a5a2e,R=1.12*size;
+    cloud(b,m.copy(foot).setY(.5*size).clone(),1.35*size,10,sand,.6*a,t*1.3,s,.35);
+    for(let i=0;i<4;i++){
+      const life=(k-.05-i*.15)/.42;if(life<=0)continue;
+      const up=b.ease(life*3.2),down=b.ease((life-.55)*2.4),tall=(1.5+.28*i)*size*up*(1-.86*down),g=i*PI/2+.6+t*.12;
+      round(p,foot,R,g,.03);round(q,foot,R,g,.03+tall);
+      w.subVectors(q,p).cross(b.view).normalize().multiplyScalar(.34*size);
+      b.smoke.strip(p,w,q,w,NIGHT,.35*a*up*(1-down),0);b.glow.strip(p,w,q,w,i%2?c[2]:c[0],.75*a*(1-.7*down),.2*a*(1-down));
+      w.multiplyScalar(.3);b.glow.strip(p,w,q,w,c[1],.9*a*(1-down),.25*a*(1-down));
+      b.gleam(q,.42*size*up*(1-down),c[1],a);
+      if(down>0)for(let j=0,n=few(b,9);j<n;j++){ // it runs out like an hourglass
+        const u=(b.rand(s+i*11+j)+t*.8)%1;round(p,foot,R+(b.rand(s+j+i*7)-.5)*.5*size,g+(b.rand(s+j*3+i)-.5)*.5,(1.6+.28*i)*size*(1-u)*(1-.5*down));
+        b.gleam(p,.075*size,j%3?c[2]:0xffd9a0,a*(1-u)*(1-.6*down));
+      }
+    }
+    halo(b,m.copy(head).setY(head.y+.35*size).clone(),1.2*size*b.ease(k*3),c[2],.5*a,-t*.3);
+    fire(b,foot,.66*size,1.35*size*b.ease(k*3),7,[c[0],0xffb65a,c[0]],a,t,s,1.6,.32*size); // one fire for all of them
+    b.floor(foot,1.45*size,c[0],.75*a,4,t*.3);b.gleam(mid,.95*size,c[0],.3*a);
+    rise(b,foot,1.05*size,2.3*size,16,[c[1],c[0],c[2]],a,t,s);
+  },
+  // The body is struck, repeatedly. The mind has been informed.
+  amo(b,c,at,k,a,t,s){
+    const {mid,foot,head,size}=at,calm=b.ease(k*3),R=1.12*size,o0=new V().copy(mid);o0.y+=.1*size;
+    const above=new V().copy(head).setY(head.y+1.75*size);
+    cloud(b,above,1.35*size,10,0x1a2238,.95*a,t*1.4,s,.32);
+    for(let j=0;j<few(b,5);j++){ // each stroke comes down on the calm and runs off round it
+      const beat=Math.floor(t*3.1+j*.37),g=b.rand(s+beat*3+j)*tau,x=(b.rand(s+beat+j*5)-.5)*1.5*size,struck=1-((t*3.1+j*.37)%1);
+      bolt(b,(o,u)=>{
+        if(u<.42)o.set(above.x+x*(1-u),above.y,above.z).lerp(h.copy(o0).setY(o0.y+R),u/.42);
+        else{const v=(u-.42)/.58*PI*.62;o.set(o0.x+R*sin(v)*cos(g),o0.y+R*cos(v),o0.z+R*sin(v)*sin(g));if(o.y<.06)o.y=.06;}
+      },.024*size,c[2],a*struck,t,s+j*3+beat,.12*size,18);
+    }
+    for(let i=0;i<3;i++){ // the edge of it: three circles that do not so much as tremble
+      const y=(i-.9)*.62*size,rr=Math.sqrt(Math.max(.05,R*R-y*y))*calm;p.copy(o0);p.y=Math.max(.05,o0.y+y);
+      b.glow.tile(p,b.X,b.Z,rr*1.12,rr*1.12,c[0],.5*a,7,0);
+    }
+    b.gleam(o0,1.75*size*calm,c[0],.3*a);
+    flat(b,p,head,0,.42*size);b.gleam(p,.62*size*calm,c[0],.9*a);b.gleam(p,.24*size*calm,0xffffff,1.1*a);
+    halo(b,p.clone(),.72*size*calm,c[0],.8*a,0);
+    pillar(b,foot,2.3*size,.5*size*calm,c[0],c[1],.4*a);b.floor(foot,1.35*size*calm,c[0],.95*a,4,0);b.floor(foot,1.6*size,c[2],.45*a,7,t*2);
+    rise(b,foot,1.3*size,2*size,10,[c[2],c[1]],.8*a,t*1.5,s);
+  },
+  // A cone, cut every way it can be, the heavens keeping time round it, and one line that is perfectly straight.
+  hypatia(b,c,at,k,a,t,s){
+    const {mid,foot,head,size}=at,grow=b.ease(k*2.6),tall=2.35*size*grow,wide=.98*size,apex=new V().copy(foot).setY(.05+tall+.5*size);
+    const base=.12*size,rad=y=>wide*Math.max(0,(apex.y-y)/(apex.y-base));
+    cloud(b,m.copy(head).setY(head.y+.5*size).clone(),1.5*size,10,0x0c2030,.75*a,t*.5,s,.8);
+    for(let i=0,n=b.lite?7:12;i<n;i++){round(p,foot,wide*grow,i*tau/n+t*.22,base);line(b,apex,p,.013*size,c[0],.6*a);}
+    for(let i=0;i<4;i++){ // circle, ellipse, wider ellipse, parabola
+      const v=b.ease(k*5-.5-i*.55),y=base+(apex.y-base)*(.74-.2*i),tilt=[0,.38,.72,1.05][i],turn=t*(.5+.12*i)+i*1.7;if(v<=0)continue;
+      b.curve((o,u)=>{const g=u*tau*v,r0=rad(y)/(1+tilt*.62*cos(g));round(o,foot,r0,g+turn,y+tilt*.62*r0*cos(g)*(apex.y-base)/wide*.55);if(o.y<.05)o.y=.05;},(i%2?.075:.055)*size,i%2?c[2]:c[1],a,b.lite?18:28);
+    }
+    b.gleam(apex,.6*size*grow,c[0],a);b.gleam(apex,.22*size*grow,0xffffff,1.2*a);
+    for(let i=0;i<4;i++){ // the wandering stars, each on its own circle
+      const r0=(1.15+.2*i)*size,g=t*(1.5-.28*i)+i*1.9+s,lean=.2+.1*i;
+      b.curve((o,u)=>{const z=g-u*2.3;round(o,mid,r0,z,.25*size+lean*size*sin(z+i));},.05*size,i%2?c[2]:c[0],.55*a*grow,12);
+      round(p,mid,r0,g,.25*size+lean*size*sin(g+i));b.gleam(p,(.16+.03*(i%3))*size,i%2?c[2]:c[1],1.1*a*grow);
+    }
+    const far=2.5*size*b.ease(k*4-.8);
+    if(far>.05){p.copy(foot).addScaledVector(b.right,-far).setY(.09);q.copy(foot).addScaledVector(b.right,far).setY(.09);line(b,p,q,.07*size,c[1],a);b.gleam(p,.3*size,c[0],a);b.gleam(q,.3*size,c[0],a);}
+    b.floor(foot,1.4*size*grow,c[0],.85*a,4,-t*.2);rise(b,foot,size,2.2*size,10,[c[1],c[2]],a,t*.7,s);
   },
   // for a thinker whose own hasn't been drawn yet
   plain(b,c,at,k,a,t,s){
