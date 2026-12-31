@@ -54,8 +54,15 @@ const sagaLoaded = new Map();
 // still zoom in and move about. Saga's painted arenas keep the same rule. Fights have their own camera on every map
 // (js/fight-camera.js; Will, Dec 26: "i'm really, really zoomed out and can hardly see the fight").
 export const fixedCamera = () => (branch==='shrine' || !!SAGA_ARENAS[branch]) && B3?.arenaTheme==='sundering';
-const VIEW_KEY = 'agora-fight-view';
-const fight = createFightCamera({get: () => { try { return localStorage.getItem(VIEW_KEY); } catch { return null; } }, set: id => { try { localStorage.setItem(VIEW_KEY, id); } catch {} }});
+const VIEW_KEY = 'agora-fight-view', TOUCH_VIEW_KEY = 'concord.agora-fight-view.touch';
+// Concord's touch users start with the entire board. Keep a distinct choice
+// so explicitly selecting Action, or switching to desktop, is not overridden.
+const concordTouch = () => !!window.CONCORD?.combatSound && matchMedia('(pointer:coarse)').matches;
+const fight = createFightCamera({
+  get: () => { try { return localStorage.getItem(concordTouch() ? TOUCH_VIEW_KEY : VIEW_KEY) || (concordTouch() ? 'whole' : null); } catch { return concordTouch() ? 'whole' : null; } },
+  set: id => { try { localStorage.setItem(concordTouch() ? TOUCH_VIEW_KEY : VIEW_KEY, id); } catch {} },
+});
+const concordWhole = () => !!window.CONCORD?.combatSound && fight.view.id === 'whole';
 let planLens = homeLens(); // zooming and moving about while planning; the shop, the tiles and the taps all follow it
 const fighting = () => !planHost && B3?.cameraChoices?.phase === 'combat';
 const painted = () => !!B3?.arena?.film;
@@ -141,7 +148,13 @@ function setSceneArena(board, region, phase) {
 let instrument, lastAccent=-Infinity, courtAudio, phase='', paused=false;
 const mix=readMix(localStorage),playing=new Set();
 const active=()=>!!phase && isNocturne();
-const effects=()=>!musicOn()?0:active()?(document.hidden?0:mix.effects/100):1;
+// In linked Concord, its master gain governs all game effects independently
+// of the shared score. Standalone Agora retains the existing music/sound gate.
+const effects=()=>{
+  const shared=window.CONCORD?.combatSound;
+  if(shared ? !shared.level() : !musicOn()) return 0;
+  return active()?(document.hidden?0:mix.effects/100):1;
+};
 function balance(){
   const night=active(),hidden=!!document.hidden;
   scoreVolume(night?(hidden?0:mix.music/100):1);
@@ -186,7 +199,7 @@ document.addEventListener?.('visibilitychange',balance);
 window.addEventListener('pagehide',()=>{courtAudio?.dispose();courtAudio=null});
 window.addEventListener('pageshow',balance);
 function prime() {
-  if (!musicOn() || !window.AudioContext) return;
+  if ((!musicOn() && !window.CONCORD?.combatSound?.level()) || !window.AudioContext) return;
   B3?.arena?.unlock?.();
   try {
     instrument ||= new AudioContext();
@@ -820,7 +833,7 @@ export function frameFight(b, k) {
 }
 // the end of a fight: the view leans in on whoever is still standing
 function closeIn(b, B, w) {
-  if (isNocturne()) return;
+  if (isNocturne() || concordWhole()) return;
   const choices = b.cameraChoices, revision = choices?.revision;
   if (choices && (choices.index || choices.rotating)) return;
   const keep = B.units.filter(u => u.alive && (w === 'B' ? u.side !== 'A' : u.side === 'A')).map(u => b.byUid(u.uid)).filter(Boolean); if (!keep.length) return;
@@ -1056,6 +1069,9 @@ export async function play3d(B, o, done) {
         el.innerHTML = `${w === 'A' ? 'Your' : 'Their'} top damage: <b>${name}</b> ${'★'.repeat(top.star || 1)} · ${Math.round(top.dealt).toLocaleString()}`;
         el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
       });
+      // Keep the final blow/cheer effects, but do not pull the whole-board
+      // view towards a winner. Other camera presets retain their native shot.
+      if (concordWhole()) b.pull = null;
       if(b.arena?.nocturne){
         if(!skip && !o.auto)b.arena.respond?.(w);
         soundResult(w);
