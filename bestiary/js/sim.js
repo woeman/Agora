@@ -85,7 +85,7 @@ function applySynergies(B, side) {
       case 'trickster': members.forEach(u => u.mana = Math.max(u.mana, Math.round(u.maxMana * [0, .5, .6, 1][t]))); break;
       case 'deathless': members.forEach(u => u.revive = Math.max(u.revive, [0, .25, .4, .6][t])); break;
       case 'olympus': mine.forEach(u => u.dmgMul *= [1, 1.1, 1.2, 1.35, 1.55][t]); break;
-      case 'norse': other.forEach(u => u.asMul *= [1, .9, .8, .65][t]); break;
+      case 'norse': other.forEach(u => u.asMul *= [1, .9, .82, .72, .65][t]); break;
       case 'wild': members.forEach(u => { u.arm += [0, 25, 50][t]; u.regen += [0, .02, .04][t]; }); break;
       // roles
       case 'bulwark': members.forEach(u => { u.maxhp = Math.round(u.maxhp * [1, 1.35, 1.5, 1.75][t]); u.hp = u.maxhp; }); break;

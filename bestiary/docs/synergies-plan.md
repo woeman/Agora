@@ -22,7 +22,7 @@ The North splits into Norse and Wildwood (Slavic and Celtic forest). The other t
 | Homeland | Creatures (with its dragon) | Tiers | Bonus |
 |---|---|---|---|
 | Olympus | 11 | 3 / 5 / 7 / 9 | your side deals more damage |
-| Norse | 7 | 2 / 4 / 6 | rivals attack slower (Fimbulwinter) |
+| Norse | 12 | 2 / 4 / 6 / 8 | rivals attack slower (Fimbulwinter: 10 / 18 / 28 / 35%) |
 | Wildwood | 6 | 2 / 4 | Wildwood creatures gain armour and heal over time (new) |
 | The Nile | 8 | 2 / 4 / 6 / 8 | fallen allies return |
 | West Africa | 9 | 2 / 4 / 6 / 8 | powers fill West Africans' power |
@@ -35,7 +35,7 @@ The North splits into Norse and Wildwood (Slavic and Celtic forest). The other t
 | China and Korea | 9 | 2 / 4 / 6 / 8 | they hit harder |
 | Japan | 9 | 2 / 4 / 6 / 8 | rivals miss attacks |
 
-Norse: Draugr, Sleipnir, Banshee, Fenrir, Jörmungandr, Kraken and the dragon Fafnir. Wildwood: Kelpie, Baba Yaga's Hut, Firebird, Leshy, Koschei and the dragon Zmey Gorynych.
+Norse: Draugr, Dwarf Smith, Sleipnir, Banshee, Stone Troll, Valkyrie, Emerald Lindworm, Fenrir, Frost Giant, Jörmungandr, Kraken and the dragon Fafnir (the five new ones and the fourth level came in Dec 12, see below). Wildwood: Kelpie, Baba Yaga's Hut, Firebird, Leshy, Koschei and the dragon Zmey Gorynych.
 
 ### Kinds (6)
 
@@ -113,14 +113,19 @@ Dragons use the stats of a cost above five (about one and a half to two five-cos
 | Hydra | 5 | Serpent | Hunter | Dragonkin |
 | Ladon | 6 | Serpent | Hunter | **Dragon**, Dragonkin |
 
-### Norse (7)
+### Norse (12)
 
 | Creature | Cost | Kind | Role | Notes |
 |---|---|---|---|---|
 | Draugr | 1 | Deathless | Devourer |  |
+| Dwarf Smith | 1 | Trickster | Mystic |  |
 | Banshee | 2 | Deathless | Hexer |  |
 | Sleipnir | 2 | Beast | Mystic |  |
+| Stone Troll | 3 | Guardian | Bulwark |  |
+| Valkyrie | 3 | Winged | Assassin |  |
+| Emerald Lindworm | 3 | Serpent | Devourer | Dragonkin |
 | Fenrir | 4 | Beast | Brawler |  |
+| Frost Giant | 4 | Guardian | Sorcerer |  |
 | Jörmungandr | 5 | Serpent | Sorcerer | Dragonkin |
 | Kraken | 5 | Serpent | Hunter |  |
 | Fafnir | 8 | Beast | Devourer | **Dragon**, Dragonkin |

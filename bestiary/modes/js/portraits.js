@@ -33,6 +33,8 @@ const paintings = {
   zahhak:[[49,37],[51,38],[48,38]],
   banshee:[[43,22]], draugr:[[42,35]], fenrir:[[32,42]],
   shahmaran:[[46,28]], sleipnir:[[25,30]], sphinx:[[46,45]],
+  dwarfsmith:[[50,22]], troll:[[54,28]], valkyrie:[[50,16]],
+  emeraldserpent:[[28,20]], frostgiant:[[50,14]],
 };
 
 // Full-roster illustrations (3:2). Follow the subject even on a narrow phone.
